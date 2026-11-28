@@ -15,6 +15,7 @@ import {
   pgRpc,
   requireEnv,
   requireLimitedEnv,
+  serviceDelete,
 } from './_helpers';
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -97,6 +98,11 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
       // leave issued invoices that delete_invoice (drafts only) can never remove.
       await pgRpc('update_invoice', jwt, { p_invoice_id: id, p_patch: { status: 'draft' } });
       await pgRpc('delete_invoice', jwt, { p_invoice_id: id });
+    }
+    // An issued factura is final (K2, 20261128170000): neither draft nor
+    // delete_invoice takes it back. Only the service role removes the test row.
+    if (invoiceIds.length > 0) {
+      await serviceDelete('invoice', new URLSearchParams({ id: `in.(${invoiceIds.join(',')})` }));
     }
     // Detach the workspace override before deleting the identity it points at.
     await pgRpc('update_workspace', jwt, { p_workspace_id: wsId, p_patch: { fiscal_identity_id: '', invoicing_mode: '' } });
@@ -278,6 +284,24 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     expect(facIssued.data!.number).toMatch(/^FAC \d{4}-\d{4}$/);
     expect(facIssued.data!.issuer_snapshot).toBeTruthy();
     expect(facIssued.data!.payer_snapshot).toBeTruthy();
+
+    // K2: an issued factura is final. It neither goes back to draft nor is
+    // cancelled, its printed fields do not change, and its taxes cannot be
+    // written straight through PostgREST. Only the expected date moves.
+    const facId = fac.data!.id;
+    for (const patch of [{ status: 'draft' }, { status: 'cancelled' }, { notes: 'x' }, { payment_condition: 'x' }]) {
+      const res = await pgRpc('update_invoice', jwt, { p_invoice_id: facId, p_patch: patch });
+      expect(res.status, JSON.stringify(patch)).toBeGreaterThanOrEqual(400);
+    }
+    const expected = await pgRpc<InvoiceRow & { expected_on: string }>('update_invoice', jwt, {
+      p_invoice_id: facId, p_patch: { expected_on: '2099-01-15' },
+    });
+    expect(expected.status).toBe(200);
+    expect(expected.data!.status).toBe('issued');
+    const taxWrite = await pgPatch('invoice_tax_line', jwt, { amount: 0 }, new URLSearchParams({ invoice_id: `eq.${facId}` }));
+    expect([401, 403]).toContain(taxWrite.status);
+    const gone = await pgRpc('delete_invoice', jwt, { p_invoice_id: facId });
+    expect(gone.status).toBeGreaterThanOrEqual(400);
   });
 
   it('create_payment rejects an invoice + a scope anchor together (no anchor smuggling)', async () => {
