@@ -334,52 +334,6 @@
       overflow-wrap: anywhere;
     }
 
-    /* Narrow (a phone): each line is a small card, the concept on top and
-       quantity, price and amount under it with their own word. */
-    @container (inline-size < 32rem) {
-      .inv-sheet__lines thead {
-        position: absolute;
-        inline-size: 0;
-        block-size: 0;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
-
-      .inv-sheet__lines,
-      .inv-sheet__lines tbody {
-        display: block;
-      }
-
-      .inv-sheet__lines tr {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: var(--space-2xs) var(--space-s);
-        padding-block: var(--space-xs);
-        border-block-end: var(--line-hairline) solid var(--border-color-light);
-      }
-
-      .inv-sheet__lines td {
-        border: 0;
-        padding: 0;
-      }
-
-      .inv-sheet__lines .inv-sheet__concept {
-        grid-column: 1 / -1;
-      }
-
-      .inv-sheet__lines .inv-sheet__num {
-        padding-inline-start: 0;
-        white-space: normal;
-      }
-
-      .inv-sheet__lines .inv-sheet__num::before {
-        content: attr(data-label);
-        display: block;
-        font-size: var(--text-xs);
-        color: var(--text-faint);
-      }
-    }
-
     .inv-sheet__lines {
       inline-size: 100%;
       border-collapse: collapse;
@@ -426,6 +380,52 @@
     .inv-sheet__mention,
     .inv-sheet__foot {
       font-size: var(--text-s);
+    }
+
+    /* Narrow (a phone), after the table rules so it wins: each line is a small card, the concept on top and
+       quantity, price and amount under it with their own word. */
+    @container (inline-size < 32rem) {
+      .inv-sheet__lines thead {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .inv-sheet__lines,
+      .inv-sheet__lines tbody {
+        display: block;
+      }
+
+      .inv-sheet__lines tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-2xs) var(--space-s);
+        padding-block: var(--space-xs);
+        border-block-end: var(--line-hairline) solid var(--border-color-light);
+      }
+
+      .inv-sheet__lines td {
+        border: 0;
+        padding: 0;
+      }
+
+      .inv-sheet__lines .inv-sheet__concept {
+        grid-column: 1 / -1;
+      }
+
+      .inv-sheet__lines .inv-sheet__num {
+        padding-inline-start: 0;
+        white-space: normal;
+      }
+
+      .inv-sheet__lines .inv-sheet__num::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--text-xs);
+        color: var(--text-faint);
+      }
     }
 
     @media print {
