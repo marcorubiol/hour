@@ -7,6 +7,7 @@ import {
 	esTaxLines,
 	fmtCurrency,
 	fmtFee,
+	taxLineLabel,
 	fmtMoney,
 	fmtMoneyCompact,
 	invoiceStatusLabel,
@@ -217,7 +218,16 @@ describe('money formatting follows the language (one formatter for Cuentas and D
 
 	it('Desk and Cuentas write the same amount the same way', () => {
 		expect(fmtCurrency(8070, 'EUR', 'es').replace(/\s/g, ' ')).toBe('8.070 €');
-		expect(fmtFee(3500, 'CHF', 'es')).toBe('3.500,00 CHF');
+		expect(fmtFee(3500, 'CHF', 'es').replace(/\s/g, ' ')).toBe('3.500,00 CHF');
+		expect(fmtFee(4876, 'EUR', 'es').replace(/\s/g, ' ')).toBe('4.876,00 €');
+	});
+});
+
+describe('taxLineLabel', () => {
+	it('says the rate once, also when the label already carries it', () => {
+		expect(taxLineLabel({ label: 'IVA', kind: 'add', rate_pct: 21 })).toBe('IVA 21%');
+		expect(taxLineLabel({ label: 'IVA 21%', kind: 'add', rate_pct: 21 })).toBe('IVA 21%');
+		expect(taxLineLabel({ label: 'Exento', kind: 'exempt', rate_pct: 0 })).toBe('Exento');
 	});
 });
 

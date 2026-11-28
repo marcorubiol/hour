@@ -19,7 +19,7 @@
   import RecordState from '$lib/components/RecordState.svelte';
   import Button from '$lib/components/Button.svelte';
   import { dayMonthYear } from '$lib/datetime';
-  import { fmtMoney, invoiceStatusLabel } from '$lib/money';
+  import { fmtMoney, invoiceStatusLabel, taxLineLabel } from '$lib/money';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import {
     issuerFixHref,
@@ -154,7 +154,7 @@
         <div><dt>{t('books.subtotal', locale)}</dt><dd>{money(doc.subtotal)}</dd></div>
         {#each orderedTaxes(doc.tax_lines) as tax (tax.id)}
           <div>
-            <dt>{tax.label}{#if tax.kind !== 'exempt'} {tax.rate_pct}%{/if}</dt>
+            <dt>{taxLineLabel(tax)}</dt>
             <dd>
               {#if tax.kind === 'exempt'}
                 {t('books.exempt', locale)}{#if tax.exempt_reason} · {tax.exempt_reason}{/if}

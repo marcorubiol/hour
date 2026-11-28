@@ -995,7 +995,7 @@
           {#each shownPosition as pos, i (pos.currency)}
             {#if i > 0 && isQuietPosition(pos)}
             {#if pos.sold > 0 || pos.holds > 0}
-            <p class="figs__quiet" data-currency={pos.currency}>{t('books.fig_quiet_currency', locale, { amount: fmtMoneyCompact(pos.sold), currency: pos.currency, season: seasonLabel(season, startMonth) })}{#if pos.holds > 0}{` · ${t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}`}{/if}</p>
+            <p class="figs__quiet" data-currency={pos.currency}>{t('books.fig_quiet_currency', locale, { amount: fmtCurrency(pos.sold, pos.currency), season: seasonLabel(season, startMonth) })}{#if pos.holds > 0}{` · ${t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}`}{/if}</p>
             {/if}
             {:else}
             <div class="figs__row" data-currency={pos.currency}>
@@ -1119,7 +1119,7 @@
               {@render ghost(3)}
             {:else}
               {#each position.filter((p) => p.overdue > 0) as p (p.currency)}
-                <p class="mny__note inflow__overdue">{t('books.inflow_plus_overdue', locale, { amount: fmtMoneyCompact(p.overdue), currency: p.currency })}</p>
+                <p class="mny__note inflow__overdue">{t('books.inflow_plus_overdue', locale, { amount: fmtCurrency(p.overdue, p.currency) })}</p>
               {/each}
               {#each inflow as f (f.currency)}
                 {@const max = Math.max(1, ...f.months.map((m) => m.expected + m.contracted))}
@@ -1259,7 +1259,7 @@
                                 {#each docs as d (d.id)}
                                   <p>
                                     <button type="button" class="sheet__link" onclick={() => void showDocument(d.id)}>{d.number ?? invoiceStatusLabel(d.status, locale)}</button>
-                                    {#if d.number}· {invoiceStatusLabel(d.status, locale)}{/if} · <span class="sheet__num">{fmtMoney(Number(d.total))} {d.currency}</span>
+                                    {#if d.number}· {invoiceStatusLabel(d.status, locale)}{/if} · <span class="sheet__num">{fmtFee(Number(d.total), d.currency)}</span>
                                     {#if d.doc_type === 'proforma'}· <a class="sheet__a" href={`/proforma/${d.id}`} target="_blank" rel="noopener">{t('proforma.print', locale)}</a>{/if}
                                   </p>
                                   {#if d.id === m.doc?.id && m.aging?.expectedOn && d.status === 'issued'}
@@ -1329,7 +1329,7 @@
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
                           <span class="mny__expense-description">{e.description}</span>
                           <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.reimbursed_mark', locale)}</Button></span>
-                          <strong>{fmtMoney(e.amount)} {e.currency}</strong>
+                          <strong>{fmtFee(e.amount, e.currency)}</strong>
                         </li>
                       {/each}
                     </ul>
@@ -1343,7 +1343,7 @@
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
                   <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
-                  <strong>− {fmtMoney(expense.amount)} {expense.currency}</strong>
+                  <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
                 </li>
               {/each}
             </ul>
@@ -1412,7 +1412,7 @@
       <Input label={t('books.payment_condition', locale)} bind:value={iPaymentCondition} placeholder={t('books.ph_condition', locale)} />
       <button type="submit" hidden aria-hidden="true"></button>
     </form>
-    <p class="mny__inv-total-preview">{t('books.total_label', locale)} <strong>{fmtMoney(invTotal)} {invBolo.fee_currency ?? 'EUR'}</strong></p>
+    <p class="mny__inv-total-preview">{t('books.total_label', locale)} <strong>{fmtFee(invTotal, invBolo.fee_currency)}</strong></p>
   {/if}
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (invOpen = false)}>{t('create.cancel', locale)}</Button>

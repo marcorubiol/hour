@@ -59,7 +59,7 @@
   import ChatDone from '$lib/components/ChatDone.svelte';
   import { chatWhen, chatWho } from '$lib/chat-row';
   import { relationInputOf, type ConversationItem } from '$lib/conversation';
-  import { lastActivity, relationLabel } from '$lib/conversation-relation';
+  import { lastEventAt, relationLabel } from '$lib/conversation-relation';
   import { boloLabel, nearestBolo, rowLast, rowTurn } from '$lib/conversation-row';
   import { SALES, keyLabel, type WorkspaceTag } from '$lib/conversation-tags';
 
@@ -261,7 +261,7 @@
       turn: rowTurn({ ...relation, reply_settled_at: item.reply_settled_at, next_action_at: item.next_action_at, bolos: item.bolos ?? undefined }, now, locale),
       bolo: item.bolos ? nearestBolo(item.bolos, now) : null,
       last: rowLast({ last: relation.last ? (item.last_turn?.[0] ?? null) : null, last_in: relation.last_in, last_mailout: item.last_mailout }, locale),
-      lastAt: lastActivity(relation),
+      lastAt: lastEventAt(relation),
     };
   }
 

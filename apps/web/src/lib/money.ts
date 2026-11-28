@@ -127,6 +127,13 @@ export function esTaxLines(vatPct: number | null, irpfPct: number | null): TaxLi
 	return lines;
 }
 
+/** «IVA 21%»: a tax line's name with its rate, once — a typed label may already carry it. */
+export function taxLineLabel(tax: { label: string; kind: string; rate_pct: number | null }): string {
+	if (tax.kind === 'exempt' || tax.rate_pct == null) return tax.label;
+	const rate = `${tax.rate_pct}%`;
+	return tax.label.replace(/\s+/g, '').endsWith(rate) ? tax.label : `${tax.label} ${rate}`;
+}
+
 export interface MoneyInvoiceItem {
 	id: string;
 	workspace_id: string;
@@ -381,10 +388,10 @@ export function fmtMoney(amount: number, locale: Locale = appLocale()): string {
 	return numberFormat(locale, 2).format(amount);
 }
 
-/** "3.200,00 EUR" — full form for tables and totals. */
+/** "3.200,00 €" — full form for tables and totals; the same sign as the header stats. */
 export function fmtFee(amount: number | null, currency: string | null, locale: Locale = appLocale()): string {
 	if (amount === null) return '—';
-	return `${fmtMoney(amount, locale)} ${currency ?? 'EUR'}`;
+	return numberFormat(locale, 2, currency || 'EUR').format(amount);
 }
 
 /** "22.900" — whole-number form for header stats where decimals are noise. */
