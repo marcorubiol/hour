@@ -46,7 +46,11 @@ export function awayRest(
   to: string,
   words: AwayWords,
   dayMonth: (iso: string) => string,
+  /** Today: a run that has not begun says only its end (Neon M4), never
+      «queda 1 día» two weeks ahead. Omitted, the day is taken as today. */
+  today: string = day,
 ): string {
+  if (day > today) return `${words.until} ${dayMonth(to)}`;
   const left = daysBetween(day, to);
   if (left === 0) return words.back;
   const count = left === 1 ? words.leftOne : words.left.replace('{n}', String(left));

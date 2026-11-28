@@ -470,9 +470,18 @@
     .date-record__of .eyebrow {
       min-inline-size: var(--record-label-inline);
     }
+    /* «Del bolo» wraps on a phone instead of losing its end (Neon M8). */
+    .date-record__of {
+      flex-wrap: wrap;
+    }
+    .date-record__bolo :global(.fact-act) {
+      white-space: normal;
+      text-align: start;
+    }
     .date-record__bolo {
       display: inline-flex;
       flex-wrap: wrap;
+      min-inline-size: 0;
       align-items: baseline;
       gap: var(--space-s);
     }

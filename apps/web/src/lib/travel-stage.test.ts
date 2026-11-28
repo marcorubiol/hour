@@ -6,6 +6,7 @@ import {
   chainedFrom,
   arrivesDaysLater,
   legRoute,
+  primaryTripMode,
   placeStage,
   sameOrder,
   stageLine,
@@ -234,10 +235,11 @@ describe('tripGroupName and tripGroupHead (P3)', () => {
   it('is the title when there is one', () => {
     expect(tripGroupName({ title: ' Furgo ', stages: [] }, word)).toBe('Furgo');
   });
-  it('is the first leg mode, capitalised, without a title', () => {
+  it('is the mode that carries it, capitalised, without a title', () => {
     const stages = [
-      { mode: 'car' as const, depart_at: '2026-11-28T10:00:00Z' },
-      { mode: 'train' as const, depart_at: '2026-11-28T08:00:00Z' },
+      { mode: 'metro' as const, depart_at: '2026-11-28T08:20:00Z' },
+      { mode: 'train' as const, depart_at: '2026-11-28T08:55:00Z' },
+      { mode: 'taxi' as const, depart_at: '2026-11-28T10:25:00Z' },
     ];
     expect(tripGroupName({ title: null, stages }, word)).toBe('Tren');
   });
@@ -316,5 +318,17 @@ describe('arrivesDaysLater (review 5)', () => {
       arrivesDaysLater({ depart_at: '2026-12-26T22:30:00Z', arrive_at: '2026-12-26T23:50:00Z', arrive_tz: 'Europe/London' }, 'Europe/Madrid'),
     ).toBe(0);
     expect(arrivesDaysLater({ depart_at: null, arrive_at: '2026-12-27T06:00:00Z' }, 'Europe/Madrid')).toBe(0);
+  });
+});
+
+describe('primaryTripMode (review B3)', () => {
+  it('the AVE is a train, not the metro to Sants nor the taxi after it', () => {
+    expect(primaryTripMode([{ mode: 'metro' }, { mode: 'train' }, { mode: 'taxi' }])).toBe('train');
+    expect(primaryTripMode([{ mode: 'taxi' }, { mode: 'train' }])).toBe('train');
+  });
+  it('a plane beats a train, a van is a car, nothing is null', () => {
+    expect(primaryTripMode([{ mode: 'train' }, { mode: 'plane' }])).toBe('plane');
+    expect(primaryTripMode([{ mode: 'car' }, { mode: 'walk' }])).toBe('car');
+    expect(primaryTripMode([])).toBeNull();
   });
 });

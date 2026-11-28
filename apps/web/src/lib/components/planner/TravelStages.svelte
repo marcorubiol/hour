@@ -197,6 +197,17 @@
 
   let open = $state(true);
 
+  /* A TRIP WITHOUT LEGS SHOWS WHERE TO PUT THEM (Neon M8): the new trip
+     opens itself, and its first leg's row comes into view instead of
+     waiting under the pase's «Falta». Once, on arrival. */
+  let addRow = $state<HTMLElement | null>(null);
+  let broughtUp = false;
+  $effect(() => {
+    if (broughtUp || !addRow || !$feed.isSuccess || stages.length > 0) return;
+    broughtUp = true;
+    addRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
   // ── Adding: an hour, a mode, where it goes. ───────────────────────────
   let aClock = $state('');
   /** The arrival, in the same row (P6): a train is typed once, whole. */
@@ -433,8 +444,19 @@
   function onEditKey(ev: KeyboardEvent) {
     if (ev.key === 'Escape') {
       ev.preventDefault();
+      ev.stopPropagation();
       cancelEdit();
     }
+  }
+
+  /** Esc in a leg being typed empties nothing and closes nothing (Neon B5):
+      the vistazo stays, the leg stays, the focus leaves the field. */
+  function onAddKey(ev: KeyboardEvent) {
+    if (ev.key !== 'Escape') return;
+    if (!(aClock.trim() || aArrive.trim() || aFrom.trim() || aTo.trim())) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    (ev.target as HTMLElement | null)?.blur?.();
   }
 
   /** Focus the first field of a row the moment it becomes a form. */
@@ -665,7 +687,7 @@
       {/each}
 
       {#if canEdit}
-        <li class="hours__row hours__row--add">
+        <li class="hours__row hours__row--add" bind:this={addRow}>
           <form class="hours__form" onsubmit={add}>
             <span class="hours__at hours__at--edit">
               <input
@@ -676,6 +698,7 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
+                onkeydown={onAddKey}
                 disabled={pending}
               />
               <span class="hours__dash" aria-hidden="true">–</span>
@@ -687,6 +710,7 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aArrive}
+                onkeydown={onAddKey}
                 disabled={pending}
               />
             </span>
@@ -696,6 +720,7 @@
                   class="hours__in ts__mode"
                   aria-label={t('planner.trip_mode', locale)}
                   bind:value={aMode}
+                  onkeydown={onAddKey}
                   disabled={pending}
                 >
                   {#each TRANSPORT_MODES as m (m)}<option value={m}>{modeWord(m)}</option>{/each}
@@ -704,6 +729,7 @@
                 <PlaceField
                   bind:value={aFrom}
                   bind:picked={aFromPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_from', locale)}
                   placeholder={chain.place || chain.city || t('planner.trip_from_ph', locale)}
                   {prefer}
@@ -716,6 +742,7 @@
                 <PlaceField
                   bind:value={aTo}
                   bind:picked={aToPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_to', locale)}
                   placeholder={offer
                     ? t('planner.trip_to_suggest', locale, { venue: offer.name })
@@ -775,6 +802,10 @@
     }
     .ts__mode {
       cursor: pointer;
+    }
+    /* «9h – llega»: the two hours of a leg are two fields, apart (Neon M8). */
+    .ts .hours__at--edit .hours__dash {
+      margin-inline: var(--space-2xs);
     }
     /* The zone, under the hours it qualifies: only when an end is not on the
        space's clock. */

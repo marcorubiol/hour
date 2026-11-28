@@ -768,7 +768,12 @@
 
   // ── Hechos y «Falta» (ADR-139 p2 A) ────────────────────────────────────
   // La hora de la función, en el reloj de la sala (regla de zona horaria).
-  let startTime = $derived(passFigure(perf?.start_at, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
+  /* THE PASE SAYS THE HOUR THE DAY SAYS (Neon B4): the running order tells
+     its show's hour, a change kept offline included; until it does, the
+     row's. Two hours side by side was the bug. */
+  let orderStart = $state<string | null | undefined>(undefined);
+  let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
+  let startTime = $derived(passFigure(effectiveStart, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
 
   // Los enlaces de la hoja de ruta: la misma lectura (y caché) que su página.
   // Solo los ve quien edita la función; para el resto la respuesta es un
@@ -829,7 +834,7 @@
           hold_notice_days: perf.hold_notice_days,
           roster: performanceRoster(bundle),
           commitments: perf.commitments,
-          start_at: perf.start_at,
+          start_at: effectiveStart,
           hasBolo: boloReadable ? currentBoloId !== null : null,
           // An expired link opens nothing (ADR-163 § 2): it does not count.
           roadsheetLinks: $sharesQuery.isSuccess
@@ -1569,8 +1574,9 @@
         {viewerTz}
         {locale}
         placing="stops"
-        title={t(perf.start_at ? 'pass.day_title' : 'pass.day_title_open', locale)}
+        title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
+        onstart={(at) => (orderStart = at)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />

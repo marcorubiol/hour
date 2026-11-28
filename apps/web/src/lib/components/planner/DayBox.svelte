@@ -115,6 +115,15 @@
     .dbox--done {
       opacity: 0.55;
     }
+    /* On dark paper the dimmed box still reads (Neon M9). */
+    :global(:root[data-theme='dark']) .dbox--done {
+      opacity: 0.75;
+    }
+    @media (prefers-color-scheme: dark) {
+      :global(:root:not([data-theme='light'])) .dbox--done {
+        opacity: 0.75;
+      }
+    }
     .dbox__band {
       display: flex;
       justify-content: space-between;
@@ -227,6 +236,14 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    /* A trip's legs wrap: their destination and «llega» are the point
+       (Neon B2), never cut at the box's edge. */
+    .dbox--compact .dbox__more {
+      white-space: normal;
+    }
+    .dbox--compact:has(.dbox__more:not(:empty)) .dbox__body {
+      white-space: normal;
     }
     .dbox--compact .dbox__what {
       display: inline-flex;

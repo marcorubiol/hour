@@ -77,6 +77,7 @@
   import PlannerSteps, { type StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
   import { timedStages } from '$lib/pulse';
+  import { primaryTripMode } from '$lib/travel-stage';
   import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
 
   interface Props {
@@ -122,6 +123,8 @@
     pendingId?: string | null;
     confirmLabel?: string;
     awayUntilWord?: string;
+    /** «Compañía cerrada»: a company absence, named as the Month names it. */
+    closedWord?: string;
     awayLeftWord?: string;
     awayLeftOneWord?: string;
     awayBackWord?: string;
@@ -192,6 +195,10 @@
     pendingId = null,
     confirmLabel = t('planner.dec_confirm_short', L),
     awayUntilWord = t('planner.away_until', L),
+    closedWord = (() => {
+      const w = t('planner.bar_closed', L);
+      return w.charAt(0).toLocaleUpperCase() + w.slice(1);
+    })(),
     awayLeftWord = t('planner.away_left', L, { n: '{n}' }),
     awayLeftOneWord = t('planner.away_left_one', L),
     awayBackWord = t('planner.away_back', L),
@@ -326,8 +333,8 @@
     if (row.kind === 'perf') return sl.city ? sl.name : null;
     // A TRIP SAYS HOW IT GOES (P3, S3): «Coche · Furgoneta amb
     // l'escenografia», «Tren»: one line per trip, its mode and its title.
-    const leg = row.date.kind === 'travel_day' ? timedStages(row.date)[0] : undefined;
-    const raw = leg ? modeWord(leg.mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
+    const mode = row.date.kind === 'travel_day' ? primaryTripMode(row.date.stages ?? []) : null;
+    const raw = mode ? modeWord(mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
     const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
     const what = sl.subtitle ?? (sl.city ? sl.name : null);
     if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;
@@ -383,12 +390,12 @@
   /** The day's steps and notes are one line until it is opened (P2). */
   const stepsOpen = new SvelteSet<string>();
   /** «8 pasos · 2 notas ›». */
-  function marginFoldLabel(steps: number, notes: number): string {
+  function marginFoldLabel(steps: number, notes: number, open = false): string {
     const parts = [
       steps > 0 ? stepsFoldLabel(steps).replace(/\s*›\s*$/, '') : null,
       notes > 0 ? (notes === 1 ? t('planner.notes_one', L) : t('planner.notes_n', L, { n: notes })) : null,
     ].filter(Boolean);
-    return `${parts.join(' · ')} ›`;
+    return `${parts.join(' · ')} ${open ? '▴' : '›'}`;
   }
 
   /* THE POST-IT'S WRITER (ADR-093): a day with one entry pre-fills that
@@ -446,7 +453,11 @@
   // ── An absence is a sentence at the foot of the first row it covers ──
   let railItems = $derived([
     // Its reason too, when somebody wrote one: «Pau · no disponible, boda».
-    ...blackouts.map((b) => ({ from: b.from, to: b.to, label: b.note?.trim() ? `${b.label}, ${b.note.trim()}` : b.label, tentative: b.tentative, deduced: undefined as string | undefined })),
+    // The company closed says so, as the Month does (Neon M4).
+    ...blackouts.map((b) => {
+      const who = b.company ? closedWord : b.label;
+      return { from: b.from, to: b.to, label: b.note?.trim() ? `${who}, ${b.note.trim()}` : who, tentative: b.tentative, deduced: undefined as string | undefined };
+    }),
     ...aways.map((a) => ({ from: a.from, to: a.to, label: a.label, tentative: false, deduced: deducedPhrase(a.deduced) })),
   ]);
   /* AN ABSENCE IS ALWAYS SAID (P7, revisión 28-11): «Pau fuera, boda» gets
@@ -462,7 +473,7 @@
             {
               key: `${i}:${day}`,
               who: item.label,
-              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale)) + (item.deduced ? ` · ${item.deduced}` : ''),
+              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale), todayIso) + (item.deduced ? ` · ${item.deduced}` : ''),
               tentative: Boolean(item.tentative),
             },
           ]
@@ -635,7 +646,7 @@
             {@const sl = row.slip}
             {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
             {@const sub = under(row)}
-            {@const cast = row.kind === 'perf' && !phone.current ? (castOf?.(row.perf) ?? null) : null}
+            {@const cast = row.kind === 'perf' ? (castOf?.(row.perf) ?? null) : null}
             {@const open = row.kind === 'date' && onDateOpen ? () => onDateOpen?.(row.date) : undefined}
             <div
               class="ag__it"
@@ -669,7 +680,7 @@
                   >
                 {/if}
                 <!-- WHO GOES, the third line (Marco, 16-11; `styles/cast.css`),
-                     on a desktop: the phone keeps the row to two lines. -->
+                     on every width since Neon B7: «van 5 · falta Marco» is short. -->
                 {#if cast && row.kind === 'perf'}
                   <span class="ag__cast cast-line" class:cast-line--none={cast.length === 0}
                     >{cast.length > 0 ? cast.join(' · ') : noCastWord(tradeFor(perfWorkspaceId(row.perf)))}</span
@@ -694,7 +705,7 @@
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
             <p class="away-line ag__away" class:away-line--tent={a.tentative}>
-              <span class="away-line__who">{a.who}</span>{a.rest}
+              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
             </p>
           {/each}
         </div>
@@ -712,8 +723,21 @@
               onclick={() => stepsOpen.add(day)}
               >{marginFoldLabel(steps.length, notes.length)}</button
             >
-          {:else if steps.length > 0}
-            <PlannerSteps {steps} label={stepsLabel} />
+          {:else}
+            {#if stepsOpen.has(day) && steps.length + notes.length > 0}
+              <!-- And it folds back (Neon M3): opened, it said nothing more. -->
+              <button
+                type="button"
+                class="ag__fold"
+                aria-expanded="true"
+                data-testid="agenda-unfold"
+                onclick={() => stepsOpen.delete(day)}
+                >{marginFoldLabel(steps.length, notes.length, true)}</button
+              >
+            {/if}
+            {#if steps.length > 0}
+              <PlannerSteps {steps} label={stepsLabel} />
+            {/if}
           {/if}
           {#each cards as card (card.key)}
             <div class="ag__card" data-severity={card.severity}>
@@ -1138,6 +1162,8 @@
       border: 0;
     }
     .ag__fold {
+      /* A tap target on a phone (Neon M1): the token is 44px there, 0 here. */
+      min-block-size: var(--touch-target);
       padding: 0;
       border: 0;
       background: none;

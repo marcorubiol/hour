@@ -249,7 +249,7 @@
             >{day.month}{#if dayEnd} – {dayEnd.short}{/if}{#if !timeOptional} · {t('pass.no_time', locale)}{/if}</span
           >
           <span class="pass__time pass__time--date">
-            {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{day.big}</button
+            {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{day.big}<span class="pass__edit-caret pass__edit-caret--big" aria-hidden="true">▾</span></button
               >{:else}{day.big}{/if}
           </span>
         {/if}
@@ -300,7 +300,7 @@
           {#each shownBoxes as b (b.id)}
             <li class="stub__box" class:stub__box--done={b.done} class:stub__box--urgent={b.urgent} data-box={b.id} data-done={b.done}>
               <span class="stub__mark" aria-hidden="true"></span>
-              <span class="stub__name">{b.label}</span>
+              <span class="stub__name" title={b.label}>{b.label}</span>
               <span class="visually-hidden">{t(b.done ? 'pass.box_done' : 'pass.box_open', locale)}</span>
             </li>
           {/each}
@@ -569,6 +569,7 @@
        its caret, the piece's own act fill. */
     .pass__edit--date {
       display: inline-flex;
+      min-block-size: var(--touch-target);
       align-items: center;
       gap: var(--space-2xs);
       padding: var(--space-2xs) var(--space-xs);
@@ -584,6 +585,12 @@
     }
     .pass__edit-caret {
       font-size: var(--text-2xs);
+    }
+    /* The date without an hour is a button too, and says so (Neon M8). */
+    .pass__edit-caret--big {
+      margin-inline-start: var(--space-xs);
+      vertical-align: middle;
+      color: var(--surface-focus-muted);
     }
     /* «Poner lugar»: a place still to write reads as one, underlined, in the
        piece's ink. */
@@ -736,6 +743,14 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    /* Five boxes or more: a name takes two short lines, never «Reserv…»
+       (Neon M7). */
+    .stub__boxes:has(> :nth-child(5)) .stub__name {
+      white-space: normal;
+      overflow-wrap: break-word;
+      hyphens: auto;
+      line-height: 1.15;
     }
     .stub__lines {
       display: grid;
@@ -920,10 +935,16 @@
       border-block-start: 0;
     }
     /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */
+    /* Four acts in a 380px pase: a step smaller, so «Compartir» fits whole
+       (Neon M7). */
+    .pass__acts:has(> :nth-child(4)) :global(.pass__act) {
+      font-size: var(--text-s);
+    }
     .pass__acts :global(.pass__act) {
       display: flex;
       align-items: center;
       justify-content: center;
+      min-inline-size: 0;
       min-block-size: 2.75rem;
       padding: var(--space-2xs) var(--space-xs);
       border-radius: var(--radius);

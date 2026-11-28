@@ -40,3 +40,15 @@ describe('the absence, as a sentence for one day', () => {
     expect(daysBetween('2026-10-24', '2026-10-31')).toBe(7);
   });
 });
+
+describe('awayRest ahead of today (Neon M4)', () => {
+  const words = { until: 'hasta', back: 'vuelve mañana', left: 'quedan {n} días', leftOne: 'queda 1 día' };
+  const dm = (iso: string) => iso.slice(5);
+  it('a run that has not begun says only its end', () => {
+    expect(awayRest('2026-12-15', '2026-12-16', words, dm, '2026-11-28')).toBe('hasta 12-16');
+    expect(awayRest('2026-12-16', '2026-12-16', words, dm, '2026-11-28')).toBe('hasta 12-16');
+  });
+  it('a run under way still counts', () => {
+    expect(awayRest('2026-11-28', '2026-11-29', words, dm, '2026-11-28')).toBe('hasta 11-29 · queda 1 día');
+  });
+});
