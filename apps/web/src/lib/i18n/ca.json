@@ -3810,9 +3810,9 @@
   "pass.change_venue_title": "Canviar de sala",
   "pass.done": "Fet",
   "pass.saved": "Desat",
-  "pass.talk": "Parlar",
-  "pass.talk_new": "Parlar, {n} nous",
-  "pass.talk_title": "Parlar amb…",
+  "pass.talk": "Equip",
+  "pass.talk_new": "Equip, {n} nous",
+  "pass.talk_title": "Equip",
   "threads.count": "{n} missatges",
   "threads.empty_short": "sense missatges",
   "threads.pick": "Triar el fil",
@@ -3970,5 +3970,7 @@
   "late.whatsapp": "WhatsApp",
   "late.wa_eta": "Arribo tard: cap a les {time} a {moment} ({at}).",
   "late.wa_moment": "Arribo tard a {moment} ({at}).",
-  "late.wa_plain": "Arribo tard."
+  "late.wa_plain": "Arribo tard.",
+  "pass.act_load": "Moll de càrrega",
+  "pass.line_hotel": "Hotel sense apuntar"
 }

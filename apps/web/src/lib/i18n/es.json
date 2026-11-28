@@ -3810,9 +3810,9 @@
   "pass.change_venue_title": "Cambiar de sala",
   "pass.done": "Listo",
   "pass.saved": "Guardado",
-  "pass.talk": "Hablar",
-  "pass.talk_new": "Hablar, {n} nuevos",
-  "pass.talk_title": "Hablar con…",
+  "pass.talk": "Equipo",
+  "pass.talk_new": "Equipo, {n} nuevos",
+  "pass.talk_title": "Equipo",
   "threads.count": "{n} mensajes",
   "threads.empty_short": "sin mensajes",
   "threads.pick": "Elegir el hilo",
@@ -3970,5 +3970,7 @@
   "late.whatsapp": "WhatsApp",
   "late.wa_eta": "Llego tarde: hacia las {time} a {moment} ({at}).",
   "late.wa_moment": "Llego tarde a {moment} ({at}).",
-  "late.wa_plain": "Llego tarde."
+  "late.wa_plain": "Llego tarde.",
+  "pass.act_load": "Muelle de carga",
+  "pass.line_hotel": "Hotel sin apuntar"
 }

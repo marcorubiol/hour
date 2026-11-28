@@ -66,7 +66,9 @@
   import type { Commitment } from '$lib/people';
   import { performanceRoster } from '$lib/planner';
   import Select from '$lib/components/Select.svelte';
-  import { boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
+  import { boloCollect, boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
+  import { fmtCurrency, type MoneyBolo } from '$lib/money';
+  import { stayMapParts, stayOn } from '$lib/stay';
   import { usePins } from '$lib/stores/pins.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { performanceBoloQueryOptions, projectBolosQueryOptions } from '$lib/bolo-queries';
@@ -924,6 +926,7 @@
         if (m.state.estado === 'hecho') boxes.push({ id: m.id, label: m.name, done: true, rank: thingRank(preparation, m.id) });
       }
     }
+    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: dayStays.length > 0, rank: Number.MAX_SAFE_INTEGER });
     return boxes.sort((x, y) => x.rank - y.rank).map(({ rank: _rank, ...b }) => b);
   });
 
@@ -1003,7 +1006,7 @@
   const LINE_THING: Record<string, string> = { hold_deadline: 'status', no_time: 'hours', nobody_going: 'team', roadsheet_unshared: 'sheet' };
   const lineThing = (id: string) => LINE_THING[id] ?? id;
   let urgentIds = $derived(new Set(readiness.filter((b) => b.urgent && b.id !== 'status').map((b) => b.id as string)));
-  let passLines = $derived<PassLine[]>(
+  let passLines = $derived.by<PassLine[]>(() =>
     canEdit
       ? [
           ...readiness.filter((b) => !b.done).flatMap((b) => boxLine(b) ?? []),
@@ -1017,6 +1020,11 @@
           .concat(handLines.map((l) => (l.urgent ? { ...l, reason: urgentReason() } : l)))
           .sort((a, b) => thingRank(preparation, lineThing(a.id)) - thingRank(preparation, lineThing(b.id)))
           .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
+          .concat(
+            hotelAsked && !projectHotelThing && dayStays.length === 0
+              ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
+              : [],
+          )
       : [],
   );
 
@@ -1024,27 +1032,49 @@
   let passPlace = $derived(
     [perf?.venue?.name ?? perf?.venue_name, placeLine].filter(Boolean).join(' · '),
   );
+  /* H8 (ADR-259): THE PASS IN TWO MODES. Until the eve, preparing: the stub
+     says what is missing. On the day, the gig: what is done folds and the
+     acts are the ones you need there, big: the load-in dock, the hotel,
+     the venue's call and the team. */
+  let gigMode = $derived(Boolean(perf && perf.status !== 'cancelled' && perf.performed_at.slice(0, 10) === today));
   let passActs = $derived.by<PassAct[]>(() => {
     if (!perf) return [];
     const out: PassAct[] = [];
-    // «Hablar» (ADR-214): only with a bolo behind it (no bolo, no board).
-    if (boardView?.bolo) {
-      out.push({
-        id: 'talk',
-        label: t('pass.talk', locale),
-        lead: true,
-        count: boardNew,
-        ariaLabel: boardNew > 0 ? t('pass.talk_new', locale, { n: boardNew }) : undefined,
-        onclick: () => (talkOpen = true),
-        testid: 'pass-talk',
-      });
-    }
     const call = venueCall(perf.venue?.contacts);
-    if (call?.phone) {
-      out.push({ id: 'call', label: t('ahora.call', locale), href: telHref(call.phone), ariaLabel: t('ahora.call_aria', locale, { name: call.name }) });
-    }
     const v = perf.venue;
     const mapParts = v?.address ? [v.address, v.city ?? perf.city] : [v?.name ?? perf.venue_name, v?.city ?? perf.city];
+    // «Hablar» is «Equipo» now (S9): the board of the bolo's people, next to
+    // «Llamar» to the venue. Only with a bolo behind it (no bolo, no board).
+    const team: PassAct | null = boardView?.bolo
+      ? {
+          id: 'talk',
+          label: t('pass.talk', locale),
+          lead: !gigMode,
+          count: boardNew,
+          ariaLabel: boardNew > 0 ? t('pass.talk_new', locale, { n: boardNew }) : undefined,
+          onclick: () => (talkOpen = true),
+          testid: 'pass-talk',
+        }
+      : null;
+    const callAct: PassAct | null = call?.phone
+      ? {
+          id: 'call',
+          label: gigMode ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale),
+          href: telHref(call.phone),
+          ariaLabel: t('ahora.call_aria', locale, { name: call.name }),
+        }
+      : null;
+    if (gigMode) {
+      if (mapsHref(mapParts) !== null)
+        out.push({ id: 'load', label: t(logistics.load_access ? 'pass.act_load' : 'stay.venue_map', locale), map: mapParts, ariaLabel: logistics.load_access ?? undefined, testid: 'pass-load' });
+      const night = stayOn(dayStays, dayIso).tonight;
+      if (night) out.push({ id: 'hotel', label: t('stay.map', locale), map: stayMapParts(night), testid: 'pass-hotel' });
+      if (callAct) out.push(callAct);
+      out.push(team ?? { id: 'team', label: t('pass.talk', locale), href: '#who-goes' });
+      return out;
+    }
+    if (team) out.push(team);
+    if (callAct) out.push(callAct);
     if (mapsHref(mapParts) !== null) out.push({ id: 'map', label: t('ahora.map', locale), map: mapParts });
     // «Compartir» (ADR-222, ADR-230): sharing lives in the pass. The dialog
     // opens for everyone; whoever cannot edit the performance cannot manage
@@ -1054,6 +1084,30 @@
       out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
     }
     return out;
+  });
+
+  /* S9 (ADR-259): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
+     cobrado en parte · 5.512 € · con Teatro de las Esquinas ›»: a tap to its
+     money (Cuentas), another to the conversation. The money only for whoever
+     reads it (`read:money`, the bolo link); the venue for everyone. */
+  // The project's bolos come from the money feed (`MoneyBolo`): fee and collected ride along.
+  let boloMoney = $derived(currentBolo as unknown as MoneyBolo | null);
+  let boloHead = $derived.by(() => {
+    if (!perf?.project || !currentBolo || !boloReadable) return null;
+    const m = boloMoney;
+    const state = m ? boloCollect(m) : 'none';
+    return {
+      href: lensOn('books') ? booksHref(perf.project.id, { boloId: currentBolo.id }) : null,
+      text: [
+        currentBolo.function_count === 1
+          ? t('perf.bolo_functions_one', locale)
+          : t('perf.bolo_functions_other', locale, { n: currentBolo.function_count }),
+        state === 'none' ? null : t(state === 'full' ? 'books.status_paid' : state === 'partial' ? 'books.pill_partial' : 'books.pill_unpaid', locale),
+        m?.fee_amount ? fmtCurrency(m.fee_amount, m.fee_currency, locale) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
   });
 
   // ── El día, parada a parada (ADR-213) ──────────────────────────────────
@@ -1167,6 +1221,21 @@
     toStore(() => ({ ...staysOfDayQuery(perf?.project?.id ?? '', dayIso), enabled: Boolean(perf?.project?.id && dayIso) })),
   );
   let dayStays = $derived($staysQuery.data?.items ?? []);
+  /* THE HOTEL IN «FALTA» (H8): asked of a confirmed performance still ahead
+     when a trip of it leaves or comes back on another day (someone sleeps
+     away); done once a stay touches the day. */
+  let hotelAsked = $derived(
+    Boolean(perf && canEdit && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today && $staysQuery.isSuccess) &&
+      (dayStays.length > 0 || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
+  );
+  /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
+  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => /hotel|allotjament|alojamiento|hébergement/i.test(m.name)));
+  function writeHotel() {
+    const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
+    add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    add?.click();
+  }
+
   let dayExtras = $derived<ExtraStop[]>([
     // The show without an hour: a stop with a dash (the running order drops
     // it once a row is the show).
@@ -1314,6 +1383,7 @@
       boxes={passBoxes}
       lines={passLines}
       closed={passClosed}
+      mode={gigMode ? 'gig' : 'prep'}
     >
       {#snippet tag()}
         {#if canEdit}
@@ -1352,6 +1422,19 @@
         {/if}
       {/snippet}
     </RecordPass>
+
+    {#if boloHead || withWhom}
+      <!-- S9: the bolo and who it is with, one tap each. -->
+      <p class="perf__bolo-head" data-testid="perf-bolo-head">
+        <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
+        {#if boloHead}
+          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text}</a>{:else}<span>{boloHead.text}</span>{/if}
+        {/if}
+        {#if withWhom}{boloHead ? ' · ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
+            >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+          >{/if}
+      </p>
+    {/if}
 
 
     <!-- ADR-103: «quién va», con el reparto al lado. Sube: es lo que se
@@ -1936,6 +2019,28 @@
 
 <style>
   @layer components {
+    /* S9: the bolo under the pass, one line, each part a door. */
+    .perf__bolo-head {
+      margin: 0;
+      line-height: 1.6;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+    }
+    .perf__bolo-head a {
+      padding-block: var(--space-xs);
+      color: var(--text-color);
+      text-decoration: none;
+    }
+    .perf__bolo-head a:hover {
+      text-decoration: underline;
+    }
+    .perf__bolo-eye {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing-loose);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
     .perf__bolo-line {
       display: flex;
       flex-wrap: wrap;

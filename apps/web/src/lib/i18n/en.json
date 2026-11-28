@@ -3810,9 +3810,9 @@
   "pass.change_venue_title": "Change venue",
   "pass.done": "Done",
   "pass.saved": "Saved",
-  "pass.talk": "Talk",
-  "pass.talk_new": "Talk, {n} new",
-  "pass.talk_title": "Talk with…",
+  "pass.talk": "Team",
+  "pass.talk_new": "Team, {n} new",
+  "pass.talk_title": "Team",
   "threads.count": "{n} messages",
   "threads.empty_short": "no messages",
   "threads.pick": "Pick the thread",
@@ -3970,5 +3970,7 @@
   "late.whatsapp": "WhatsApp",
   "late.wa_eta": "Running late: around {time} for {moment} ({at}).",
   "late.wa_moment": "Running late for {moment} ({at}).",
-  "late.wa_plain": "Running late."
+  "late.wa_plain": "Running late.",
+  "pass.act_load": "Loading dock",
+  "pass.line_hotel": "No hotel yet"
 }

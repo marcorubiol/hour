@@ -167,6 +167,9 @@
     stubTestid?: string;
     /** The «Mapa» link, so the page can open its chooser from «Cambiar». */
     mapLink?: ReturnType<typeof MapLink> | undefined;
+    /** H8 (ADR-259): «prep» until the eve, the stub says what is missing;
+        «gig» on the day, what is done folds and the acts grow for the thumb. */
+    mode?: 'prep' | 'gig';
   }
 
   let {
@@ -198,10 +201,13 @@
     stubLine = null,
     stubTestid,
     mapLink = $bindable(),
+    mode = 'prep',
   }: Props = $props();
 
   /** The hand row whose «Hecho» / «Aquí no hace falta» is open (one at a time). */
   let expanded = $state<string | null>(null);
+  /** On the gig's day what is done folds away (H8): only the open boxes. */
+  let shownBoxes = $derived(mode === 'gig' ? boxes.filter((b) => !b.done) : boxes);
 
   let day = $derived(dayParts(dayIso, locale));
   let dayEnd = $derived(dayIsoEnd && dayIsoEnd !== dayIso ? dayParts(dayIsoEnd, locale) : null);
@@ -282,7 +288,7 @@
       <p class="pass__stubline" data-testid={stubTestid}>{stubLine}</p>
     {/if}
 
-    {#if boxes.length > 0}
+    {#if shownBoxes.length > 0 || (mode === 'gig' && lines.length > 0)}
       <!-- The stub, cut from the piece: the perforation with its two notches. -->
       <div class="pass__perf" aria-hidden="true"></div>
       <div class="stub" data-testid="pass-stub">
@@ -291,7 +297,7 @@
           <span class="stub__title">{t(boxes.every((b) => b.done) && lines.length === 0 ? 'pass.ready_done' : 'pass.ready', locale)}</span>
         </p>
         <ul class="stub__boxes" role="list">
-          {#each boxes as b (b.id)}
+          {#each shownBoxes as b (b.id)}
             <li class="stub__box" class:stub__box--done={b.done} class:stub__box--urgent={b.urgent} data-box={b.id} data-done={b.done}>
               <span class="stub__mark" aria-hidden="true"></span>
               <span class="stub__name">{b.label}</span>
@@ -359,7 +365,7 @@
       </div>
     {/if}
 
-    {#if closed.length > 0}
+    {#if closed.length > 0 && mode !== 'gig'}
       <p class="stub__closed pass__closed" data-testid="pass-closed">
         <span class="stub__closed-head">{t('pass.closed', locale)}</span>
         {#each closed as c, i (c.id)}
@@ -376,7 +382,7 @@
     {/if}
 
     {#if acts.length > 0}
-      <nav class="pass__acts" aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
+      <nav class="pass__acts" class:pass__acts--gig={mode === 'gig'} aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
         {#each acts as a (a.id)}
           {#if a.map}
             <MapLink bind:this={mapLink} class="pass__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink>
@@ -896,6 +902,16 @@
       gap: var(--space-xs);
       padding-block-start: var(--space-s);
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+    }
+    /* THE DAY OF THE GIG (H8): two big acts a row, for the thumb. */
+    .pass__acts--gig {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pass__acts--gig :global(.pass__act) {
+      min-block-size: var(--pass-act-gig);
+      white-space: normal;
+      text-align: center;
     }
     /* A piece with no stub has no perforation either: the acts need no rule. */
     .pass__lead + .pass__acts,
