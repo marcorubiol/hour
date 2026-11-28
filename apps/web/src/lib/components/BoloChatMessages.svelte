@@ -9,7 +9,7 @@
   import { toStore } from 'svelte/store';
   import { fetchJSON } from '$lib/api';
   import ThreadIcon from '$lib/components/ThreadIcon.svelte';
-  import { localeDayMonth } from '$lib/datetime';
+  import { localeDayMonth, hourMark, timeInTz, viewerTimeZone } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { attachmentKey } from '$lib/whatsapp-export';
   import type { BoloChatMessage } from '$lib/wa-import';
@@ -35,7 +35,7 @@
   let unfolded = $state(false);
   let shown = $derived(unfolded ? items : items.slice(-FOLDED));
 
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(LOCALE_TAG[locale], { hour: '2-digit', minute: '2-digit' });
+  const time = (iso: string) => hourMark(timeInTz(iso, viewerTimeZone()));
 </script>
 
 {#if items.length > 0}

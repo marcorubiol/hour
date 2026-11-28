@@ -240,6 +240,19 @@ Con `pointer: coarse` cada control alcanza 44 × 44 px; la caja dibujada no crec
 (`::after`, `--touch-target`). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
 grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lentes, las fichas y los vistazos a 390 px.
 
+### 22. Un formato por cosa: fecha, hora y dinero. DECIDIDO (S4, ADR-288)
+
+| Cosa | Formato | Dónde se escribe |
+|---|---|---|
+| Un día | «sáb 28 nov»; el año solo fuera de este año y de los próximos doce meses («mié 15 ene 2031»); sin coma ni cero delante | `formatDay` (`$lib/datetime`) |
+| Una hora | «20h», «9h20»; sin cero delante; nunca «20:00» salvo el reloj | `hourMark` |
+| Dinero | «2.544 €», y los céntimos solo si los hay («148,35 €») | `formatMoney` (`$lib/money`; `fmtAmount`, `fmtFee`) |
+| Un mes, un día como título, el reloj, un momento | «noviembre», «sábado, 28 de noviembre», «21:05», «sáb 21 nov, 15h25» | `formatMonth`, `formatDayLong`, `formatClock`, `formatMoment` |
+
+La guarda (`lib/formats-guard.test.ts`) no deja a ningún otro fichero construir un formateador de fecha, hora o
+moneda: solo los cálculos en una configuración fija de máquina (`'en-CA'`), los números que no son dinero y lo que sale
+de Hour en la lengua de quien lo recibe (un envío, un correo citado).
+
 ## Contra los cinco principios (`03_AGENCY/_area-methød/code/philosophy.md`)
 
 - **Medio nativo:** la tira de lo que viene es `overflow-x` con `scroll-snap`; la marca de calma, un `<svg>` con

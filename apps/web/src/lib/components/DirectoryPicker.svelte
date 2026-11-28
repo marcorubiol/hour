@@ -10,6 +10,7 @@
    * «not listed since». The credit line names the sources and leads to the
    * licences page: the licences ask for attribution where the data appears.
    */
+  import { formatDay } from '$lib/datetime';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
   import Input from '$lib/components/Input.svelte';
@@ -99,8 +100,7 @@
   }
 
   /** A day in the reader's language (the source's day, so UTC). */
-  const dateOf = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+  const dateOf = (iso: string) => formatDay(iso, { locale });
 
   function whereOf(e: DirectoryEntry): string {
     return [e.city, countryName(e.country), t(KIND_KEY[e.kind], locale), e.capacity ? t('directory.capacity', locale, { n: e.capacity }) : '']

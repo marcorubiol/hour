@@ -177,7 +177,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
-  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeWeekdayShort, dualTime, viewerTimeZone } from '$lib/datetime';
+  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
   import { peekHref } from '$lib/peek';
   import {
     holdDeadlineLabel,
@@ -1460,10 +1460,7 @@
       page re-words the whole-month fold label. The italic month-start name
       goes through the `monthWord` prop instead — same writer, one word. */
   function boardMonthWord(iso: string): string {
-    return new Date(`${iso}T00:00:00Z`)
-      .toLocaleDateString(localeTag, { month: 'short', timeZone: 'UTC' })
-      .replace(/\.$/, '')
-      .toLowerCase();
+    return formatMonth(iso, localeTag, 'short').toLowerCase();
   }
   let boardWordedColumns = $derived(
     boardColumns.map((c) => ({
@@ -1823,12 +1820,7 @@
 
   /** The Day's title IS its date — the whole day, spelled out. */
   let dayLabel = $derived(
-    new Date(`${selectedDay}T00:00:00Z`).toLocaleDateString(localeTag, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      timeZone: 'UTC',
-    }),
+    formatDayLong(selectedDay, localeTag),
   );
   let dayWin = $derived(stripWindow(dayThreads));
   /* WRITING THE RIGHT HOUR IS NEVER OPTIONAL (design law): the now mark
@@ -2791,7 +2783,7 @@
   /** A day as a screen reader should say it («jue 22 oct»), never the ISO
       string it would spell out digit by digit (móvil #10). */
   function spokenDay(iso: string): string {
-    return `${localeWeekdayShort(iso, localeTag)} ${localeDayMonth(iso, localeTag)}`;
+    return `${formatDay(iso, { locale: localeTag })}`;
   }
 
   /* THE TITLE IS THE MONTH, its year small beside it (ADR-209 head): the
@@ -3760,12 +3752,7 @@
           class="dayopen__date"
           aria-expanded="true"
           onclick={() => openDayHere(iso)}
-          >{new Date(`${iso}T00:00:00Z`).toLocaleDateString(localeTag, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'UTC',
-          })}</button
+          >{formatDayLong(iso, localeTag)}</button
         >
         {#if canPlan}
           <button

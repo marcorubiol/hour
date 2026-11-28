@@ -71,7 +71,7 @@
   import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -371,7 +371,7 @@
     return localeWeekdayShort(iso, locale).toLowerCase();
   }
   function monthName(iso: string): string {
-    const raw = new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+    const raw = formatMonth(iso, locale);
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   }
 

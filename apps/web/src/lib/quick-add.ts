@@ -17,7 +17,7 @@
 
 import { blockDays, blockLimit } from './block';
 import { addDaysIso } from './planner';
-import { hourMark, localeDayMonth, localeWeekdayShort, wallClockToInstant } from './datetime';
+import { hourMark, localeDayMonth, localeWeekdayShort, wallClockToInstant, formatDay } from './datetime';
 import type { TravelDirection } from './date';
 import type { PerformanceCreate, PerformanceSeriesCreate, PerformanceStatus } from './performance';
 
@@ -584,7 +584,7 @@ export function whenLabel(type: QuickType, when: When, tag: string, daysUnit: st
   if (!ISO_DAY.test(when.day)) return '';
   const sk = skeletonFor(type);
   const hasUntil = when.until_on && ISO_DAY.test(when.until) && when.until > when.day;
-  let out = hasUntil ? `${localeDayMonth(when.day, tag)} – ${localeDayMonth(when.until, tag)}` : `${localeWeekdayShort(when.day, tag)} ${localeDayMonth(when.day, tag)}`;
+  let out = hasUntil ? `${localeDayMonth(when.day, tag)} – ${localeDayMonth(when.until, tag)}` : `${formatDay(when.day, { locale: tag })}`;
   if (sk.when.hours && when.timed && /^\d{2}:\d{2}$/.test(when.start) && !(type === 'travel_day' && hasUntil)) {
     out += ` · ${hourMark(when.start)}${/^\d{2}:\d{2}$/.test(when.end) ? `–${hourMark(when.end)}` : ''}`;
   }

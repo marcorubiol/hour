@@ -36,7 +36,7 @@
   import { toStore } from 'svelte/store';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import YNotes from '$lib/components/YNotes.svelte';
-  import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
+  import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, t } from '$lib/i18n';
   import { fetchJSON } from '$lib/api';
   import { projectBolosQueryOptions } from '$lib/bolo-queries';
@@ -178,7 +178,7 @@
     if (f.next) {
       const tag = LOCALE_TAG[locale];
       const day = localDayISO(new Date(f.next.at));
-      const when = [`${localeWeekdayShort(day, tag)} ${localeDayMonth(day, tag)}`, f.next.city].filter(Boolean).join(' · ');
+      const when = [`${formatDay(day, { locale: tag })}`, f.next.city].filter(Boolean).join(' · ');
       out.push(t('project.facts_next', locale, { when }));
     }
     const ours = $oursQuery.data?.total ?? 0;

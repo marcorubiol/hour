@@ -9668,3 +9668,28 @@ organización y el círculo de color a Ajustes.
 
 **Cómo se revierte.** Quitar las clases añadidas a la regla de alcance de `base.css`, el `min-block-size` de `ChatRow`
 y los casos nuevos de la guardia.
+
+## [2026-11-28] ADR-288 · Un formato por fecha, hora y dinero, escrito en un sitio y vigilado (S4)
+
+**Contexto.** Revisión de usabilidad del 28-11, S4 (opción A). Una fecha salía en ocho formatos («29 DOM NOV», «sáb,
+28 nov 2026», «05 dic»…), una hora en cinco («15:14», «20:00», «20h», «07h30», «7h30») y el dinero en cinco («2.544,00»,
+«2.544 EUR»…). Unos 24 ficheros montaban su propio formateador.
+
+**Decisión.**
+1. **Tres formateadores y una regla** (`build/design-system.md` § 22): `formatDay` («sáb 28 nov», el año solo fuera de
+   este año y de los próximos doce meses), `hourMark` («20h», «9h20», sin cero delante) y `formatMoney` («2.544 €», los
+   céntimos solo si los hay). Los ayudantes de siempre (`dayLabel`, `dayMonth`, `dayMonthYear`, `localeDayMonth`,
+   `localeDayMonthNear`, `fmtFee`, `fmtMoney`, `fmtAmount`) conservan su nombre y dicen lo mismo.
+2. **La familia de la fecha** también en `$lib/datetime`: `formatMonth`, `formatDayLong` (el título del día),
+   `formatClock` (el reloj: el único sitio con dos puntos) y `formatMoment`.
+3. **Fuera los formateadores sueltos**: el pase de la función dice «18h», el aviso de llegar tarde «15h20», los
+   mensajes del bolo «9h05», los meses del Planificador, el Mes, la Agenda y Ajustes, el reloj del marco, las fechas de
+   Cuentas, de la función, del directorio, de la invitación y del aviso legal pasan por los ayudantes.
+4. **La guarda** (`lib/formats-guard.test.ts`): ningún fichero fuera de esos dos construye un formateador de fecha,
+   hora o moneda; quedan los cálculos en una configuración de máquina, los números que no son dinero y lo que sale de
+   Hour en la lengua de quien lo recibe (envíos, correo citado) o se lee al escribir una fecha.
+
+**Qué no cambia.** Los documentos de fuera (factura, Facturae, hoja de ruta exportada) y las cifras de cabecera sin
+moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
+
+**Cómo se revierte.** Devolver a `formatDay`, `hourMark` y `formatMoney` las formas de antes y retirar la guarda.

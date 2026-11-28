@@ -81,7 +81,7 @@
   import { fetchJSON } from '$lib/api';
   import { hydrateFromBootstrap } from '$lib/bootstrap-client';
   import { useAhoraPreload } from '$lib/ahora-feeds.svelte';
-  import { viewerTimeZone } from '$lib/datetime';
+  import { formatClock, localDayISO, localeMonthShort, localeWeekdayLong, viewerTimeZone } from '$lib/datetime';
   import { dayKeyInTz, plannerEntryView } from '$lib/planner';
   import { lensWarmReads, lineSparesData, warmLenses } from '$lib/lens-warm';
   import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
@@ -830,20 +830,12 @@
   // § 3): the device cache keeps what was asked, so the frame asks.
   const shellTz = viewerTimeZone();
   useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz));
-  let clockTime = $derived(
-    new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(clockNow),
-  );
+  let clockTime = $derived(formatClock(clockNow, LOCALE_TAG[locale]));
 
   // The phone's clock is a piece with the date (ADR-202 § 10, design-system
   // rule 5): the weekday over the day and month, in two lines beside it.
-  let clockWeekday = $derived(new Intl.DateTimeFormat(LOCALE_TAG[locale], { weekday: 'long' }).format(clockNow));
-  let clockDay = $derived(
-    `${clockNow.getDate()} ${new Intl.DateTimeFormat(LOCALE_TAG[locale], { month: 'short' }).format(clockNow).replace(/\.$/, '')}`,
-  );
+  let clockWeekday = $derived(localeWeekdayLong(localDayISO(clockNow), LOCALE_TAG[locale]));
+  let clockDay = $derived(`${clockNow.getDate()} ${localeMonthShort(localDayISO(clockNow), LOCALE_TAG[locale])}`);
 
   /** Clear from the scope tag = abandoning the working combo too. */
   function clearScope() {

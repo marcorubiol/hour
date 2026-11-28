@@ -26,7 +26,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { isFreeSpace, longPress } from '$lib/cell-create';
   import { dayKeyInTz, monthUnderStrip } from '$lib/planner';
-  import { dayMonthLong, weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
+  import { dayMonthLong, weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth } from '$lib/datetime';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { accentVarFor } from '$lib/utils/accent';
   import { workspacesQueryOptions } from '$lib/nav-queries';
@@ -195,7 +195,7 @@
     locale = appLocaleTag(),
     dateKindLabel = (kind: string) => kind.replace(/_/g, ' '),
     createLabel = (iso: string) => t('planner.new_on', L, { day: dayMonthLong(iso, appLocaleTag()) }),
-    openDayLabel = (iso: string) => t('planner.open_day', L, { day: `${localeWeekdayShort(iso, appLocaleTag())} ${localeDayMonth(iso, appLocaleTag())}` }),
+    openDayLabel = (iso: string) => t('planner.open_day', L, { day: formatDay(iso, { locale: appLocaleTag() }) }),
     stateLabel = (status: string) => {
       const key = statusFootKey(status);
       return key ? t(key, L) : null;
@@ -450,9 +450,8 @@
      the GROUND (every other month a step darker, `--month-alt-ground`) and
      the NAME: the 1st carries the month instead of its number, long where
      the cell gives room, short where it does not. */
-  const MONTH_LONG = $derived(new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }));
   function monthWords(iso: string): { long: string; short: string } {
-    const long = MONTH_LONG.format(new Date(`${iso}T00:00:00Z`));
+    const long = formatMonth(iso, locale);
     return { long: `${long.charAt(0).toUpperCase()}${long.slice(1)}`, short: localeMonthShort(iso, locale) };
   }
   /** Every other month on the darker ground: even months, so a month keeps

@@ -37,7 +37,7 @@
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { marksInform } from '$lib/utils/identity';
   import MapLink from '$lib/components/MapLink.svelte';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
   import { LOCALE_TAG, t, tradeFor, type Locale, type Voice } from '$lib/i18n';
   import { holdDeadlineLabel } from '$lib/performance';
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
@@ -524,7 +524,7 @@
     const d = dayKeyInTz(iso, viewerTz);
     return d === today
       ? t('ahora.fresh', locale, { time })
-      : t('ahora.fresh_day', locale, { day: `${localeWeekdayShort(d, locale)} ${localeDayMonth(d, locale)}`, time });
+      : t('ahora.fresh_day', locale, { day: `${formatDay(d, { locale: locale })}`, time });
   });
 
   // ── «Sales a las 9h10 para llegar a las 11h40» (G3, ADR-277) ──────────

@@ -7,7 +7,7 @@
   import { spaceName } from '$lib/utils/identity';
   import { chooseLocale, LOCALE_NAME, LOCALE_TAG, LOCALES, loadLocale, setTrade, t, tradeOf, type Locale } from '$lib/i18n';
   import Segmented from '$lib/components/Segmented.svelte';
-  import { dayMonthLong } from '$lib/datetime';
+  import { dayMonthLong, dayMonthYearTs } from '$lib/datetime';
 
   let { data }: { data: { locale: Locale } } = $props();
 
@@ -209,7 +209,7 @@
         {/if}
         <div>
           <dt>{isBolo ? t('invite.link_valid_until', locale) : t('invite.valid_until', locale)}</dt>
-          <dd>{new Date(invitation.expires_at).toLocaleDateString(LOCALE_TAG[locale])}</dd>
+          <dd>{dayMonthYearTs(invitation.expires_at, LOCALE_TAG[locale])}</dd>
         </div>
       </dl>
 

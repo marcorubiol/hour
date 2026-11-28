@@ -344,7 +344,7 @@
                       >{` · ${t('books.paid_by_named', locale, { name: e.paid_by_name ?? t('books.owed_someone', locale) })}`}{#if e.reimbursed}{` · ${t('books.reimbursed', locale)}`}{/if}</span
                     >{/if}{#if e.receipt_url}<span class="lmm__cell-muted">{' · '}<a class="hit" href={e.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</td
                 >
-                <td class="lmm__cell-amount">{fmtMoney(e.amount)} {e.currency}</td>
+                <td class="lmm__cell-amount">{fmtAmount(e.amount, e.currency)}</td>
                 <td class="lmm__cell-actions">
                   <Menu
                     label={t('books.expense_actions', locale)}

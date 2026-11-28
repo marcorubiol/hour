@@ -210,16 +210,16 @@ describe('money labels', () => {
 
 describe('money formatting follows the language (one formatter for Cuentas and Desk)', () => {
 	it('groups thousands in Spanish, also four-digit amounts', () => {
-		expect(fmtMoney(1200, 'es')).toBe('1.200,00');
+		expect(fmtMoney(1200, 'es')).toBe('1.200');
 		expect(fmtMoneyCompact(3710, 'es')).toBe('3.710');
 		expect(fmtMoneyCompact(14430, 'ca')).toBe('14.430');
-		expect(fmtMoney(1200, 'en')).toBe('1,200.00');
+		expect(fmtMoney(1200, 'en')).toBe('1,200');
 	});
 
 	it('Desk and Cuentas write the same amount the same way', () => {
 		expect(fmtCurrency(8070, 'EUR', 'es').replace(/\s/g, ' ')).toBe('8.070 €');
-		expect(fmtFee(3500, 'CHF', 'es').replace(/\s/g, ' ')).toBe('3.500,00 CHF');
-		expect(fmtFee(4876, 'EUR', 'es').replace(/\s/g, ' ')).toBe('4.876,00 €');
+		expect(fmtFee(3500, 'CHF', 'es').replace(/\s/g, ' ')).toBe('3.500 CHF');
+		expect(fmtFee(4876, 'EUR', 'es').replace(/\s/g, ' ')).toBe('4.876 €');
 	});
 });
 

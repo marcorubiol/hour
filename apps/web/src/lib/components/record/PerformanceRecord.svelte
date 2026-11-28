@@ -43,7 +43,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import type { Json } from '$lib/db-types';
   import type { KVObject } from '$lib/kv-lines';
-  import { dayLabel, dayMonth, dayParts, localDayISO, viewerTimeZone } from '$lib/datetime';
+  import { dayLabel, dayMonth, dayParts, localDayISO, viewerTimeZone, formatDay, dayInTz } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, tHere, setRecordSpace, tradeFor } from '$lib/i18n';
   import {
     HOLD_NOTICE_DEFAULT,
@@ -727,11 +727,7 @@
   }): string {
     if (d.all_day) return dayMonth(d.starts_at);
     const tz = d.venue?.timezone ?? perf?.venue?.timezone ?? workspaceTz ?? viewerTz;
-    return new Date(d.starts_at).toLocaleDateString(LOCALE_TAG[locale], {
-      day: '2-digit',
-      month: 'short',
-      timeZone: tz,
-    });
+    return formatDay(dayInTz(d.starts_at, tz), { locale: LOCALE_TAG[locale] });
   }
 
   /** The word for a DB enum value (date kind, asset direction/kind); the raw

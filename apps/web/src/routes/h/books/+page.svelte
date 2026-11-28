@@ -52,7 +52,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { toastCreated } from '$lib/created';
   import { FormErrors } from '$lib/form-errors.svelte';
-  import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
+  import { localDayISO, localeDayMonthNear, localeWeekdayShort, formatDay, formatMonth } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
   import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, remindKey, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
@@ -133,7 +133,7 @@
   /** A day as the rest of the app says it («Thu 8 Oct»; the year only when
       it is not near), not «Thu, 08 Oct 2026» (ADR-248). */
   function dayLabel(iso: string): string {
-    return `${localeWeekdayShort(iso, localeTag)} ${localeDayMonthNear(iso, localDayISO(), localeTag)}`;
+    return `${formatDay(iso, { locale: localeTag, today: localDayISO() })}`;
   }
 
   const accessQuery = createQuery(moneyAccessAnyQueryOptions());
@@ -285,10 +285,7 @@
   let seasonBolos = $derived(bolos.filter((b) => boloSeason(b, today, seasonStarts()) === season));
   function seasonSpan(start: number): string {
     const { start: from, end: to } = seasonAt(start, startMonth);
-    const m = (day: string) =>
-      new Intl.DateTimeFormat(localeTag, { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(
-        new Date(`${day}T00:00:00Z`),
-      );
+    const m = (day: string) => `${formatMonth(day, localeTag, 'short')} ${day.slice(2, 4)}`;
     return t('books.season_span', locale, { from: m(from), to: m(to) });
   }
 
@@ -660,9 +657,8 @@
     openBolo(b);
   }
 
-  const shortDayFormat = new Intl.DateTimeFormat(localeTag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   function shortDay(day: string): string {
-    return shortDayFormat.format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
+    return formatDay(day, { locale: localeTag });
   }
   // One amber per screen, and it is «Me deben»'s (S1): the book says late and
   // to invoice in words, in ink.
@@ -1576,7 +1572,7 @@
               <!-- Every season, unlike «Ha quedado» (review M6): it says so. -->
               <p class="mny__expense-totals" title={t('books.filter_all_seasons', locale)}>
                 <span class="mny__expense-scope">{t('books.filter_all_seasons', locale)}</span>
-                {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtMoney(amount)} {currency}</span>{/each}
+                {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtAmount(amount, currency)}</span>{/each}
               </p>
             {/if}
             <Button size="xs" variant="secondary" onclick={() => openExpense()} disabled={bolos.length === 0}>{t('books.add_expense', locale)}</Button>

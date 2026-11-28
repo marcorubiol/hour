@@ -56,6 +56,7 @@ export function dayLabel(
   style: 'short' | 'long' = 'short',
   locale: string = appLocaleTag(),
 ): string {
+  if (style === 'short') return formatDay(iso, { locale });
   return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, {
     weekday: style,
     day: '2-digit',
@@ -79,7 +80,7 @@ export function dayParts(
   const up = (s: string) => s.charAt(0).toLocaleUpperCase(locale) + s.slice(1);
   const strip = (s: string) => s.replace(/\.$/, '').replace(/\.,/, ',');
   return {
-    short: strip(fmt({ weekday: 'short', day: 'numeric', month: 'short' })),
+    short: formatDay(iso, { locale }),
     big: up(`${strip(fmt({ weekday: 'short' }))} ${fmt({ day: 'numeric' })}`),
     month: up(fmt({ month: 'long' })),
   };
@@ -90,11 +91,7 @@ export function dayParts(
  * dayLabel. For tight metadata columns (next-action dates, agenda rows).
  */
 export function dayMonth(iso: string, locale: string = appLocaleTag()): string {
-  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, {
-    day: '2-digit',
-    month: 'short',
-    timeZone: 'UTC',
-  });
+  return formatDay(iso, { locale });
 }
 
 /**
@@ -114,12 +111,7 @@ export function dayMonthLong(iso: string, locale: string = appLocaleTag()): stri
  * "09 Jul 2026" — no weekday. Same UTC-anchored contract as dayLabel.
  */
 export function dayMonthYear(iso: string, locale: string = appLocaleTag()): string {
-  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(locale, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return formatDay(iso, { locale });
 }
 
 /**
@@ -130,11 +122,7 @@ export function dayMonthYear(iso: string, locale: string = appLocaleTag()): stri
  * zone.
  */
 export function dayMonthYearTs(iso: string, locale: string = appLocaleTag()): string {
-  return new Date(iso).toLocaleDateString(locale, {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return formatDay(localDayISO(new Date(iso)), { locale });
 }
 
 /** The viewer's IANA time zone, as the browser reports it. One call for the
@@ -267,8 +255,16 @@ export function hourMark(t: string | null | undefined): string {
   // function is exported, so «the caller only ever passes times» is a
   // promise the function cannot keep.
   const m = /^(\d{1,2}):([0-5]\d)(?::\d\d)?$/.exec(s);
-  if (!m) return s;
-  return m[2] === '00' ? `${m[1]}h` : `${m[1]}h${m[2]}`;
+  if (m) return formatHourParts(m[1], m[2]);
+  // An `h` form already: only the zero in front goes («07h30» → «7h30», S4).
+  const h = /^0(\d)h(\d\d)?$/.exec(s);
+  return h ? `${h[1]}h${h[2] ?? ''}` : s;
+}
+
+/** «20h», «9h20»: the hour without a zero in front, the minutes only if any (S4). */
+function formatHourParts(hh: string, mm: string): string {
+  const h = String(Number(hh));
+  return mm === '00' ? `${h}h` : `${h}h${mm}`;
 }
 
 /**
@@ -335,9 +331,36 @@ export function localeWeekdayLong(iso: string, locale: string): string {
   return utcPartFormatter(locale, 'weekday', 'long').format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }
 
-/** "17 jul" — bare day number + locale short month; the honest compact date. */
-export function localeDayMonth(iso: string, locale: string): string {
+/** The day number and the short month, bare («28 nov»): the core of `formatDay`. */
+function bareDayMonth(iso: string, locale: string): string {
   return `${Number(iso.slice(8, 10))} ${localeMonthShort(iso, locale)}`;
+}
+
+/**
+ * THE ONE DAY FORMAT (S4, ADR-288): «sáb 28 nov», and the year only when it is
+ * not this year nor within the next twelve months («mié 15 ene 2031»). No comma, no zero in front, no dot. Every
+ * date the app writes for a person goes through here; the helpers below keep
+ * their names for their callers and say the same.
+ */
+export function formatDay(
+  iso: string,
+  opts: { locale?: string; today?: string; weekday?: boolean } = {},
+): string {
+  const locale = opts.locale ?? appLocaleTag();
+  const day = iso.slice(0, 10);
+  const weekday = opts.weekday === false ? '' : `${localeWeekdayShort(day, locale)} `;
+  // The year only when it is news: not this year, nor the next twelve months
+  // ahead (in December, «lun 4 ene» is next month, not a riddle).
+  const today = opts.today ?? localDayISO();
+  const horizon = `${Number(today.slice(0, 4)) + 1}${today.slice(4, 10)}`;
+  const near = day.slice(0, 4) === today.slice(0, 4) || (day >= today && day < horizon);
+  const year = near ? '' : ` ${day.slice(0, 4)}`;
+  return `${weekday}${bareDayMonth(day, locale)}${year}`;
+}
+
+/** The same day, said with its weekday (S4): kept for its callers. */
+export function localeDayMonth(iso: string, locale: string): string {
+  return formatDay(iso, { locale });
 }
 
 /**
@@ -347,10 +370,7 @@ export function localeDayMonth(iso: string, locale: string): string {
  * «15 ene» for January 2031).
  */
 export function localeDayMonthNear(iso: string, today: string, locale: string): string {
-  const y = Number(today.slice(0, 4));
-  const horizon = `${y + 1}${today.slice(4, 10)}`;
-  const near = iso.slice(0, 4) === today.slice(0, 4) || (iso >= today && iso.slice(0, 10) < horizon);
-  return near ? localeDayMonth(iso, locale) : `${localeDayMonth(iso, locale)} ${iso.slice(0, 4)}`;
+  return formatDay(iso, { locale, today });
 }
 
 /**
@@ -385,4 +405,33 @@ export function keepSpan(was: string, now: string, end: string): string {
   const [a, b, e] = [ms(was), ms(now), ms(end)];
   if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(e) || e < a) return end;
   return new Date(b + (e - a)).toISOString().slice(0, end.length);
+}
+
+/**
+ * The rest of the date's family (S4, ADR-288), so no screen builds its own
+ * formatter: a month's name («noviembre», «nov»), a day as a title («sábado,
+ * 28 de noviembre»: the Day's own heading, spelled out), and the clock
+ * («21:05»: a clock is a clock, the one place a colon stays).
+ */
+export function formatMonth(iso: string, locale: string = appLocaleTag(), width: 'long' | 'short' = 'long'): string {
+  return width === 'short' ? localeMonthShort(iso, locale) : utcPartFormatter(locale, 'month', 'long').format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+
+const longDayFormatters = new Map<string, Intl.DateTimeFormat>();
+export function formatDayLong(iso: string, locale: string = appLocaleTag()): string {
+  let fmt = longDayFormatters.get(locale);
+  if (!fmt) {
+    fmt = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    longDayFormatters.set(locale, fmt);
+  }
+  return fmt.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+
+export function formatClock(now: Date, locale: string = appLocaleTag()): string {
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+}
+
+/** A moment's day and hour where it is read: «sáb 21 nov, 15h25». */
+export function formatMoment(iso: string, timeZone: string, locale: string = appLocaleTag()): string {
+  return `${formatDay(dayInTz(iso, timeZone), { locale })}, ${hourMark(timeInTz(iso, timeZone))}`;
 }

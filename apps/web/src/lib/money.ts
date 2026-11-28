@@ -429,15 +429,17 @@ function numberFormat(locale: Locale, digits: 0 | 2, currency?: string): Intl.Nu
 	return found;
 }
 
-/** "22.900,00" in Spanish, "22,900.00" in English: bare full-form number (caller renders the currency). */
+const hasCents = (amount: number) => !Number.isInteger(Math.round(amount * 100) / 100);
+
+/** "22.900" (and "148,35" with cents) in Spanish: the bare number, the caller renders the currency (S4). */
 export function fmtMoney(amount: number, locale: Locale = appLocale()): string {
-	return numberFormat(locale, 2).format(amount);
+	return numberFormat(locale, hasCents(amount) ? 2 : 0).format(amount);
 }
 
-/** "3.200,00 €" — full form for tables and totals; the same sign as the header stats. */
+/** "3.200 €", "148,35 €" with cents (S4): the one money format; a missing amount is «—». */
 export function fmtFee(amount: number | null, currency: string | null, locale: Locale = appLocale()): string {
 	if (amount === null) return '—';
-	return numberFormat(locale, 2, currency || 'EUR').format(amount);
+	return formatMoney(amount, currency, locale);
 }
 
 /** "22.900" — whole-number form for header stats where decimals are noise. */
@@ -455,7 +457,15 @@ export function fmtCurrency(amount: number, currency: string | null, locale: Loc
  * B7): what is paid to a person, or a sum that must add up, keeps its cents.
  */
 export function fmtAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
-	return Number.isInteger(Math.round(amount * 100) / 100) ? fmtCurrency(amount, currency, locale) : fmtFee(amount, currency, locale);
+	return formatMoney(amount, currency, locale);
+}
+
+/**
+ * THE ONE MONEY FORMAT (S4, ADR-288): «2.544 €», and the cents only when there
+ * are any («148,35 €»). Grouped always, the currency's sign after.
+ */
+export function formatMoney(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return numberFormat(locale, hasCents(amount) ? 2 : 0, currency || 'EUR').format(amount);
 }
 
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */

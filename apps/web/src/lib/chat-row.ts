@@ -3,7 +3,7 @@
  * como en una app de mensajería. Puro: sin red y con `now` inyectable.
  */
 
-import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, timeInTz } from './datetime';
+import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, timeInTz, formatDay } from './datetime';
 import { LOCALE_TAG, t, type Locale } from './i18n';
 import type { ConversationItem } from './conversation';
 import { daysSince, notNowInForce, relationLabel, type Relation, type RelationInput } from './conversation-relation';
@@ -98,7 +98,7 @@ export function chatNextStep(
   const day = row.next_action_at?.slice(0, 10);
   if (!day || daysSince(day, now) >= 0 || notNowInForce(row, now)) return null;
   const tag = LOCALE_TAG[locale];
-  return t('chat.next_step', locale, { day: `${localeWeekdayShort(day, tag)} ${localeDayMonthNear(day, localDayISO(now), tag)}` });
+  return t('chat.next_step', locale, { day: `${formatDay(day, { locale: tag, today: localDayISO(now) })}` });
 }
 
 /**

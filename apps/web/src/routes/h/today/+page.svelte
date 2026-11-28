@@ -46,7 +46,7 @@
   import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
   import { appLocale, LOCALE_TAG, t, tradeFor } from '$lib/i18n';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMoment } from '$lib/datetime';
   import { setCommitment } from '$lib/commitments';
   import { plusDays } from '$lib/set-aside';
   import type { Stay } from '$lib/stay';
@@ -200,14 +200,7 @@
       save();
     };
   });
-  const sinceLabel = new Intl.DateTimeFormat(LOCALE_TAG[locale], {
-    weekday: 'short',
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).format(new Date(since));
+  const sinceLabel = formatMoment(new Date(since).toISOString(), viewerTimeZone(), LOCALE_TAG[locale]);
 
   // ── Containers and scope ──────────────────────────────────────────────
   const workspacesQuery = createQuery(workspacesQueryOptions());
@@ -762,7 +755,7 @@
       .map((p) => {
         const day = perfDayKey(p);
         const at = p.start_at ? hourMark(dualTime(p.start_at, p.venue?.timezone ?? null, viewerTz).primary) : null;
-        const when = `${localeWeekdayShort(day, locale)} ${localeDayMonth(day, locale)}${at ? `, ${at}` : ''}`;
+        const when = `${formatDay(day, { locale: locale })}${at ? `, ${at}` : ''}`;
         return {
           id: p.id,
           subject: `${p.city || p.venue_name || p.project?.name || ''} · ${when}`,
