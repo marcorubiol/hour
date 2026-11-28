@@ -16,6 +16,8 @@
 
   interface Props {
     view: PlannerView;
+    /** The drawings' words (Agenda · Month · Board); calm hides them (S8). */
+    views?: boolean;
     laneAxis: LaneAxis;
     /** Blackout entry points hide while availability/team feeds are absent. */
     canBlackout: boolean;
@@ -43,6 +45,7 @@
 
   let {
     view,
+    views = true,
     laneAxis,
     canBlackout,
     locale,
@@ -86,12 +89,13 @@
        where every other row starts. -->
   <div
     class="cal__views"
+    class:cal__views--calm={!views}
     class:cal__views--lens={view === 'day'}
     role="group"
     aria-label={t('planner.view_label', locale)}
     data-help-step="planner-views"
   >
-    {#each VIEW_ORDER as v (v)}
+    {#each views ? VIEW_ORDER : [] as v (v)}
       <button
         type="button"
         class="cal__view hit"

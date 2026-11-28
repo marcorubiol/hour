@@ -136,7 +136,10 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 - **Por qué:** una palabra cambia con el idioma y el tema; una marca no. Y un tema punk la engorda sin redibujarla.
 - **Decisión:** 13-11 noche (a); calma a la barra de arriba, en el DECIDIDO de quitar la hoja del reloj. El dibujo, 16-11
   (ADR-208): al entrar en calma el reloj de la app pasa un segundo por `--:--` y la hora vuelve.
-- Qué hace calma en Hoy (dejar el día, lo que viene y las pastillas, sin filas) está PROPUESTO.
+- **Qué hace calma en cada lente (S8, ADR-283), DECIDIDO:** su bloque de ahora y nada más, en una columna de
+  `--calm-measure` centrada. Hoy: la pieza y lo que viene. Planificador: la Agenda sin pasos. Conversaciones: lo que te
+  toca. Cuentas: lo que pide atención. Lo demás se dice en una línea que apaga calma. Desde ADR-229 calma es la palabra
+  en su botón, no la marca.
 
 ### 15. Qué ves se elige arriba; el campo solo busca. DECIDIDO (S10, ADR-281)
 

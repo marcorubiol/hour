@@ -93,6 +93,7 @@
     type RecordedPayment,
   } from '$lib/desk-bands';
   import { shows } from '$lib/calm';
+  import CalmLine from '$lib/components/CalmLine.svelte';
   import { blockDrawn } from '$lib/dashboard-blocks';
   import { daysAgoLabel } from '$lib/conversation';
   import { upcoming } from '$lib/pulse';
@@ -1202,7 +1203,12 @@
         wide={wide.current}
       />
       </div>
-      {#if drawWaits}
+      {#if calm.on}
+        <!-- S8 (ADR-283): calm is the block of now; what waits is said, never denied. -->
+        <div class="desk__slot" data-slot="waits">
+          <CalmLine text={t('desk.calm_rest', locale)} action={t('calm.see_all', locale)} onclick={() => calm.set(false)} />
+        </div>
+      {:else if drawWaits}
       <div class="slot slot--waits" data-slot="waits" data-help-step="desk-waits">
         <DeskWaiting
           {waiting}
@@ -1289,19 +1295,22 @@
         inset-block-start: calc(var(--header-height) + var(--space-l));
       }
     }
-    /* Calm: one column at a reading measure, from the lens's own left edge
-       (the edge never moves between routes, tokens.css `--page-width`). The
-       head keeps the page's width, so the lens switcher does not move. */
+    /* Calm (S8, ADR-283): one column at a reading measure, CENTRED in the
+       page, the same in every lens: the block of now, and air around it. */
     .desk--calm .desk__grid {
       grid-template-columns: minmax(0, 1fr);
       max-inline-size: var(--calm-measure);
+      inline-size: 100%;
+      margin-inline: auto;
     }
     .slot--season {
       max-inline-size: var(--pass-grid-max);
       padding-block-start: var(--space-s);
     }
-    .desk--calm .slot--season {
+    .desk--calm .slot--season,
+    .desk--calm .desk__composer {
       max-inline-size: var(--calm-measure);
+      margin-inline: auto;
     }
 
     /* The two columns are one in the order of the eye (day, what comes, what

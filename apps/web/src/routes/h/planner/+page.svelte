@@ -710,6 +710,23 @@
       as the way in for every space on screen. The write never blocks the
       drawing: the feed's cache moves at once, the PUTs go behind, and a
       failed one only means the next visit opens where it did before. */
+  // CALM IS THE AGENDA (S8, ADR-283): on, the Month or the Board give way to
+  // the Agenda, without its margin of steps; off, the drawing you had comes
+  // back. The address keeps your drawing, so calm never rewrites a choice.
+  let viewBeforeCalm: PlannerView | null = null;
+  $effect(() => {
+    const on = !shows('planner', 'views', calm.on);
+    untrack(() => {
+      if (on && (view === 'month' || view === 'board')) {
+        viewBeforeCalm = view;
+        openDay = null;
+        view = 'agenda';
+      } else if (!on && viewBeforeCalm) {
+        view = viewBeforeCalm;
+        viewBeforeCalm = null;
+      }
+    });
+  });
   function chooseView(v: PlannerView) {
     entryOwed = false;
     // Another drawing chosen in the bar starts closed (ADR-249).
@@ -3411,6 +3428,7 @@
 
 <section
   class="cal"
+  class:cal--calm={calm.on}
   class:cal--pinned={view === 'month' || view === 'agenda'}
   data-pinned-head={view === 'month' || view === 'agenda' ? '' : undefined}
   aria-busy={busy}
@@ -3713,6 +3731,7 @@
     {laneAxis}
     {canBlackout}
     {locale}
+    views={shows('planner', 'views', calm.on)}
     onSetView={chooseView}
     onSetLaneAxis={setLaneAxis}
     onCreate={canPlan ? () => openCreate() : undefined}
@@ -4055,8 +4074,8 @@
       pendingId={decisionPendingId}
       confirmLabel={t('planner.dec_confirm_short', locale)}
       onDateOpen={openDate}
-      {notesByDay}
-      stepsByDay={stepVMsByDay}
+      notesByDay={shows('planner', 'margin', calm.on) ? notesByDay : undefined}
+      stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       stepsLabel={t('planner.steps', locale)}
       onNoteCreate={notesAbsent ? undefined : createNote}
       onNoteDelete={notesAbsent ? undefined : deleteNote}
@@ -4126,6 +4145,13 @@
      weekday axis under it (MonthGrid, at `--month-axis-top`). Its air above
      is lent and paid back, so at rest nothing moves. The bar of views scrolls
      away here, and with no stacking of its own it passes under the strip. */
+  /* Calm (S8, ADR-283): the Agenda alone, at the reading measure, centred,
+     as every lens draws its block of now. */
+  .cal--calm :global(.ag) {
+    inline-size: 100%;
+    max-inline-size: var(--calm-measure);
+    margin-inline: auto;
+  }
   .cal--pinned {
     /* A hairline under the bar's foot, which paints over it: edge to edge,
        the columns showed through the sub-pixel seam (Marco, 17-11). */

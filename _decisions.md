@@ -9405,3 +9405,27 @@ La bandeja «Sin colocar» y el apunte con Mayús+Intro siguen en la fase 3 de l
 
 **Cómo se revierte.** Quitar `.shell__add`, el modo `add` de `CommandPalette` y `$lib/palette-mode`, y la `n` del
 layout; devolver `btn--primary` a los botones de lente.
+
+## [2026-11-28] ADR-283 · Calma que calma en todas partes: cada lente, su bloque de ahora, centrado (S8; enmienda ADR-139 § 5 y ADR-203 § 5)
+
+**Contexto.** Revisión de usabilidad del 28-11, S8 (opción A). Calma está pensada para el TDAH, pero fuera de Hoy
+apenas cambiaba: el Planificador seguía con su columna de pasos, y en Hoy de escritorio la pieza se ensanchaba a media
+pantalla y la otra mitad quedaba vacía. Conversaciones y Cuentas ya dejaban solo lo que te toca (C y K del repaso),
+pegado a la izquierda.
+
+**Decisión.** En calma cada lente enseña solo su bloque de ahora, en una columna de `--calm-measure`, centrada:
+1. **Hoy:** la pieza y lo que viene. «Te espera» y lo que ha cambiado salen de calma y se dicen en una línea que la
+   apaga («… esperan fuera de calma · ver todo»).
+2. **Planificador:** la Agenda, sin margen de pasos ni notas (una decisión que tomar se queda). El Mes y el Tablero
+   ceden a la Agenda mientras dura la calma y vuelven al salir; la dirección conserva tu dibujo. Las palabras de los
+   dibujos no se pintan en calma.
+3. **Conversaciones:** solo lo que te toca (ya era así); centrado.
+4. **Cuentas:** solo lo que pide atención (ya era así); centrado.
+La tabla de `$lib/calm` lo dice (`desk.waiting_pills`, `planner.views`, `planner.margin` a `false`) y su test lo fija.
+De paso, en el móvil la línea de estado del Planificador ya no encoge sus partes: la frase de calma se montaba sobre
+«ver todo».
+
+**Qué no cambia.** Calma no apaga nada ni gris: oculta y lo dice. La marca, la tecla `c`, el raíl.
+
+**Cómo se revierte.** Volver a `true` las tres entradas de la tabla, quitar el efecto de vista del Planificador y los
+`margin-inline: auto` de las cuatro lentes.

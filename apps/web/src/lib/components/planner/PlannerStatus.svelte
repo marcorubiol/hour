@@ -129,6 +129,11 @@
       .pstat__line::-webkit-scrollbar {
         display: none;
       }
+      /* Each part keeps its width and the line scrolls: shrunk, the calm
+         phrase ran under «ver todo» (S8, 28-11). */
+      .pstat__line :global(.cal__stat) {
+        flex: none;
+      }
       .pstat__line :global(.cal__stat--soft) {
         white-space: nowrap;
       }

@@ -1366,10 +1366,12 @@
       flex-direction: column;
       gap: var(--space-m);
     }
-    /* Calm: one column at the reading measure, from the same left edge; the
-       head keeps the page's width, so the lens switcher does not move. */
+    /* Calm (S8, ADR-283): one column at the reading measure, centred, as in
+       every lens; the head keeps the page's width. */
     .conversations--calm > :global(:not(.lenshead)) {
+      inline-size: 100%;
       max-inline-size: var(--calm-measure);
+      margin-inline: auto;
     }
     .conversations__none {
       margin: 0;
