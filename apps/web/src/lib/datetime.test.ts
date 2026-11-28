@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  keepSpan,
   dayParts,
   dayMonthLong,
   dualTime,
@@ -188,5 +189,17 @@ describe('dayParts', () => {
     expect(d.month).toBe('Diciembre');
     expect(d.short).not.toMatch(/2026/);
     expect(d.short).toMatch(/11/);
+  });
+});
+
+describe('keepSpan', () => {
+  it('moves the end with the start, keeping the length', () => {
+    expect(keepSpan('2026-12-10T10:00', '2026-12-11T11:00', '2026-12-10T12:30')).toBe('2026-12-11T13:30');
+    expect(keepSpan('2026-12-10', '2026-12-14', '2026-12-12')).toBe('2026-12-16');
+  });
+
+  it('leaves an end it cannot read, or one already before the start, alone', () => {
+    expect(keepSpan('2026-12-10T10:00', '', '2026-12-10T12:00')).toBe('2026-12-10T12:00');
+    expect(keepSpan('2026-12-10T10:00', '2026-12-10T11:00', '2026-12-09T12:00')).toBe('2026-12-09T12:00');
   });
 });
