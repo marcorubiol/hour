@@ -347,3 +347,10 @@ describe('the card is your day (ADR-256)', () => {
     expect(agendaPoints({ performances: [], dates: [theirs], viewerTz: TZ }, DAY)).toHaveLength(1);
   });
 });
+
+describe('the rail’s NEXT is the next leg of your trip (ADR-270)', () => {
+  test('before the train of today, NEXT is the train, not tomorrow', () => {
+    const now = agendaNow({ performances: [], dates: [train], viewerTz: TZ }, at('08:30'));
+    expect(now.then).toMatchObject({ word: { of: 'stage' }, at: iso('09:12') });
+  });
+});

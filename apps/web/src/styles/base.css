@@ -2422,12 +2422,28 @@
       display: none;
     }
   }
+  /* S9 (ADR-270): on the pass's page «‹ Volver» is there at any width, with
+     its word (the browser's arrow was the only way back on a desktop). */
+  @media (min-width: 48rem) {
+    .record-head--slim .record-head__back {
+      display: inline-flex;
+      align-items: center;
+      color: var(--text-muted);
+      font-size: var(--text-s);
+      text-decoration: none;
+    }
+    .record-head--slim .record-head__back:hover {
+      color: var(--text-color);
+    }
+    .peek .record-head__back {
+      display: none;
+    }
+  }
   /* The slim head (the pass's page): the address and the verbs, one line. */
   .record-head--slim {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-xs) var(--space-m);
   }
   .record-head--slim .record-head__crumbs {

@@ -309,7 +309,17 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
   // ADR-227: one amber a screen. At most one tile carries it, with the line
   // under the strip that names it and opens its pase; the rest is grey and
   // opens the Agenda. No per-tile «falta» any more.
+  test('at night the work of «Coming up» keeps quiet (ADR-270)', async ({ page }) => {
+    await page.clock.setFixedTime(new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })}T22:30:00Z`));
+    await page.goto(DESK);
+    await waitForLoaded(page);
+    await expect(page.getByTestId('desk-coming-urgent')).toHaveCount(0);
+    await expect(page.getByTestId('desk-coming-open')).toHaveCount(0);
+  });
+
   test('«Coming up» has one amber at most, and the rest is one grey line (ADR-227)', async ({ page }) => {
+    // In the day: from 22h to 8h the amber keeps quiet (ADR-270) and this would prove nothing.
+    await page.clock.setFixedTime(new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })}T10:00:00Z`));
     await page.goto(DESK);
     await waitForLoaded(page);
     await expect(page.getByTestId('desk-tile-missing')).toHaveCount(await page.getByTestId('desk-coming-urgent').count());

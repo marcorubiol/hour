@@ -462,3 +462,45 @@ describe('composerSpace: «+» writes where today is (ADR-256)', () => {
     expect(composerSpace(spaces, [null, null, null])).toBe('personal');
   });
 });
+
+describe('«Mañana» inside the piece and the quiet night (H5, ADR-270)', async () => {
+  const { tomorrowInPiece, workQuiet } = await import('./hoy');
+  const at = (x: string | null) => ({ at: x });
+  it('nothing of today left: tomorrow goes in the piece', () => {
+    expect(tomorrowInPiece(null, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+    expect(tomorrowInPiece({ next: null, points: [at('2026-11-28T20:00:00Z')] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+  });
+  it('something of today still ahead, or what comes is not tomorrow: no', () => {
+    expect(tomorrowInPiece({ next: 0, points: [at('2026-11-28T20:00:00Z')] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(false);
+    expect(tomorrowInPiece(null, { day: '2026-11-30' }, '2026-11-28')).toBe(false);
+    expect(tomorrowInPiece(null, null, '2026-11-28')).toBe(false);
+  });
+  it('a day of no hours lets tomorrow in', () => {
+    expect(tomorrowInPiece({ next: 0, points: [at(null)] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+  });
+  it('work keeps quiet from 22h to 8h on the viewer clock', () => {
+    expect(workQuiet(new Date('2026-11-28T22:55:00Z'), 'Europe/Madrid')).toBe(true); // 23:55
+    expect(workQuiet(new Date('2026-11-28T06:59:00Z'), 'Europe/Madrid')).toBe(true); // 7:59
+    expect(workQuiet(new Date('2026-11-28T07:00:00Z'), 'Europe/Madrid')).toBe(false); // 8:00
+    expect(workQuiet(new Date('2026-11-28T20:59:00Z'), 'Europe/Madrid')).toBe(false); // 21:59
+  });
+});
+
+describe('«Cerrar el bolo» the day after (G6, ADR-270)', async () => {
+  const { bolosToClose } = await import('./hoy');
+  const bolo = (over: Record<string, unknown>) =>
+    ({
+      id: 'b1', project_id: 'p', line_id: null, conversation_id: null, venue_name: 'Teatro de las Esquinas', city: 'Zaragoza', country: 'ES',
+      fee_amount: 5512, fee_currency: 'EUR', status: 'confirmed', collected: 0, function_count: 2,
+      first_performed_at: '2026-11-28', last_performed_at: '2026-11-29', project: null, ...over,
+    }) as never;
+  const ctx = { invoicesByBolo: new Map(), termsByPayer: new Map(), modeOf: () => 'legal' as const, today: new Date('2026-11-30T09:00:00Z') };
+  it('the day after its last performance, a bolo to invoice asks', () => {
+    expect(bolosToClose([bolo({})], ctx, '2026-11-30').map((x) => x.bolo.id)).toEqual(['b1']);
+  });
+  it('not on the day, not after three days, not without a fee', () => {
+    expect(bolosToClose([bolo({})], { ...ctx, today: new Date('2026-11-29T20:00:00Z') }, '2026-11-29')).toEqual([]);
+    expect(bolosToClose([bolo({})], { ...ctx, today: new Date('2026-12-03T09:00:00Z') }, '2026-12-03')).toEqual([]);
+    expect(bolosToClose([bolo({ fee_amount: null })], ctx, '2026-11-30')).toEqual([]);
+  });
+});

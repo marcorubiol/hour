@@ -43,7 +43,8 @@
   import { momentWordKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
   import { dayKeyInTz } from '$lib/planner';
   import { computePulse, type PulseWord } from '$lib/pulse';
-  import { agendaNow } from '$lib/day-agenda';
+  import { agendaNow, notYourTrip } from '$lib/day-agenda';
+  import type { DateEvent } from '$lib/month-events';
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import Slip from '$lib/components/planner/Slip.svelte';
   import { railNextShows } from '$lib/calm';
@@ -91,7 +92,13 @@
   });
   // NOW is today's agenda, the card's own (ADR-256): one answer, two places.
   let nowIs = $derived(agendaNow(rows, now));
-  let pulse = $derived(computePulse({ ...rows, nextKeeps: (ref) => railNextShows(ref.family, calm.on) }, now));
+  // NEXT never names a trip that is not yours (ADR-256 § 2 in the rail too, review of 28-11).
+  let pulse = $derived(
+    computePulse(
+      { ...rows, nextKeeps: (ref) => railNextShows(ref.family, calm.on) && !(ref.of === 'date' && notYourTrip(ref.row as DateEvent, feeds.personId)) },
+      now,
+    ),
+  );
 
   // Nothing has landed yet: draw the frame, claim nothing. «free» is a
   // statement about the day and an empty cache is not one.

@@ -44,6 +44,7 @@
   import RecordState from '$lib/components/RecordState.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
+  import StayBlock from '$lib/components/StayBlock.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
   import { TYPE_LABEL_KEYS, type DateTypeKey } from '$lib/quick-add';
@@ -126,6 +127,16 @@
   });
 
   let stagesEl: HTMLElement | undefined = $state();
+
+  /* Who may write the trip's hotel (ADR-270, review of 28-11): the same
+     answer the running order reads (`can_edit` of its schedule). */
+  const editQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['schedule', 'date', id] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/date/${id}`, signal),
+    })),
+  );
+  let canEdit = $derived($editQuery.data?.can_edit === true);
 
   // ── Del bolo (ADR-245, fase 3 de «el viaje se ata a su bolo») ─────────
   // Los bolos se leen por la puerta de `read:money`: sin filas no hay nada que
@@ -421,6 +432,22 @@
           workspaceId={row.project?.workspace_id ?? null}
         />
       </section>
+      <!-- H2 (ADR-270): where the trip sleeps, written from the trip. The
+           arrival day's hotels, and the one it leaves that morning. -->
+      {#if row.project}
+        <section class="date-record__section" aria-label={t('stay.name', locale)} data-testid="trip-stay">
+          <h3 class="eyebrow">{t('stay.name', locale)}</h3>
+          <StayBlock
+            projectId={row.project.id}
+            dayIso={info?.last ?? row.starts_at.slice(0, 10)}
+            dateId={row.id}
+            city={row.destination_city ?? row.city ?? null}
+            country={row.country ?? null}
+            {canEdit}
+            {locale}
+          />
+        </section>
+      {/if}
     {:else}
       <RunningOrder
         target="date"
