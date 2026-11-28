@@ -5,8 +5,8 @@
   import {
     PAYMENT_METHODS,
     agingState,
-    fmtFee,
-    fmtMoney,
+    fmtDocAmount,
+    fmtDocMoney,
     invoiceStatusLabel,
     invoiceTone,
     observedPayerTermsDays,
@@ -356,7 +356,7 @@
             {#if needsPayerFiscal(invoice)}<span class="mny-inv__muted">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
           </span>
           <span class="mny-inv__age mny-inv__age--{aging.state}">{agingCopy(invoice)}</span>
-          <span class="mny-inv__total">{fmtFee(invoice.total, invoice.currency)}</span>
+          <span class="mny-inv__total">{fmtDocAmount(invoice.total, invoice.currency)}</span>
           <span class="mny-inv__actions">
             <button
               type="button"
@@ -391,13 +391,13 @@
           <!-- ADR-271: its corrections, inside it; the total above is what stands after them. -->
           <ul class="mny-inv__rects" aria-label={t('rectify.list', locale)}>
             {#if invoice.printed_total !== undefined && invoice.printed_total !== invoice.total}
-              <li class="mny-inv__muted">{t('rectify.printed', locale, { amount: fmtFee(invoice.printed_total, invoice.currency) })}</li>
+              <li class="mny-inv__muted">{t('rectify.printed', locale, { amount: fmtDocAmount(invoice.printed_total, invoice.currency) })}</li>
             {/if}
             {#each invoice.rectifications as rect (rect.id)}
               <li>
                 <span class="mny-inv__number">{rect.number ?? t('books.no_number', locale)}</span>
                 <span class="mny-inv__muted">{t(`invoice_doc.mode_${rect.rectification_mode ?? 'difference'}`, locale)}</span>
-                <span class="mny-inv__total">{fmtFee(rect.total, rect.currency)}</span>
+                <span class="mny-inv__total">{fmtDocAmount(rect.total, rect.currency)}</span>
                 <StateBadge label={invoiceStatusLabel(rect.status, locale)} tone={invoiceTone(rect.status)} />
                 {#if rect.status === 'draft'}
                   <Button size="xs" onclick={() => openIssue(rect.id)}>{t('issue.verb', locale)}</Button>
@@ -514,7 +514,7 @@
             <div class="mny-inv__progress-head">
               <span>
                 <span class="mny-inv__label">{t('books.collected_cap', locale)}</span>
-                {fmtMoney(collectedOf(invoice))} / {fmtFee(invoice.total, invoice.currency)}
+                {fmtDocMoney(collectedOf(invoice))} / {fmtDocAmount(invoice.total, invoice.currency)}
               </span>
               {#if invoice.status === 'issued' && !settled(invoice)}
                 <Button size="xs" variant="secondary" onclick={() => openPayment(invoice)}>
@@ -528,7 +528,7 @@
 
             {#if creditOf(invoice) > 0}
               <p class="mny-inv__provenance">
-                {t('books.advance_on_bolo', locale, { amount: fmtFee(creditOf(invoice), invoice.currency) })}
+                {t('books.advance_on_bolo', locale, { amount: fmtDocAmount(creditOf(invoice), invoice.currency) })}
               </p>
             {/if}
             {#if invoice.payments.length > 0}
@@ -538,7 +538,7 @@
                     <span>{dayLabel(payment.received_on)}</span>
                     <span>{paymentMethodLabel(payment.method, locale)}</span>
                     <span>{payment.reference ?? '—'}</span>
-                    <strong>{fmtFee(payment.amount, invoice.currency)}</strong>
+                    <strong>{fmtDocAmount(payment.amount, invoice.currency)}</strong>
                     <Button
                       size="xs"
                       variant="secondary"
@@ -554,7 +554,7 @@
             {/if}
 
             <dl class="mny-inv__tax">
-              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtFee(invoice.subtotal, invoice.currency)}</dd></div>
+              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtDocAmount(invoice.subtotal, invoice.currency)}</dd></div>
               {#each invoice.tax_lines as tax (tax.id)}
                 <div>
                   <dt>{taxLineLabel(tax)}</dt>
@@ -562,12 +562,12 @@
                     {#if tax.kind === 'exempt'}
                       {t('books.exempt', locale)}{#if tax.exempt_reason} · {tax.exempt_reason}{/if}
                     {:else}
-                      {tax.kind === 'withhold' ? '−' : '+'} {fmtMoney(Math.abs(tax.amount))}
+                      {tax.kind === 'withhold' ? '−' : '+'} {fmtDocMoney(Math.abs(tax.amount))}
                     {/if}
                   </dd>
                 </div>
               {/each}
-              <div><dt>{t('books.total', locale)}</dt><dd>{fmtFee(invoice.total, invoice.currency)}</dd></div>
+              <div><dt>{t('books.total', locale)}</dt><dd>{fmtDocAmount(invoice.total, invoice.currency)}</dd></div>
             </dl>
           </div>
         {/if}
@@ -583,7 +583,7 @@
   {#if paymentInvoice}
     <p class="mny-inv__dialog-who">
       {paymentInvoice.number ?? t('books.invoice', locale)} · {payerName(paymentInvoice)} ·
-      {fmtFee(paymentInvoice.total, paymentInvoice.currency)}
+      {fmtDocAmount(paymentInvoice.total, paymentInvoice.currency)}
     </p>
     <form
       class="mny-inv__payment-form"

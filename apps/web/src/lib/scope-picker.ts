@@ -172,3 +172,13 @@ export function defaultCreateSpace(
   const companies = companySpaces(workspaces, projects);
   return companies[0]?.id ?? workspaces[0]?.id ?? null;
 }
+
+/**
+ * What choosing a row writes, or null when nothing changes. «Todo» always
+ * clears: with one company its own pin reads as «Todo» (`pickedRow`), and an
+ * old link with that pin must still be undone from here (review B1).
+ */
+export function pickPins(row: PickerRow, picked: PickerRow | null, pins: readonly string[]): string[] | null {
+  if (row.kind === 'all') return pins.length > 0 ? [] : null;
+  return picked?.key === row.key ? null : [...row.pins];
+}

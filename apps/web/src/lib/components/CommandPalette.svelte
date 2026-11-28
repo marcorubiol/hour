@@ -413,7 +413,8 @@
   let scopeGroups = $derived<Group[]>(
     mode === 'search'
       ? ([
-          { key: 'scope', header: t('shell.saved', locale), rows: scopes.saved.map((sc) => scopeRow(sc, 'saved')) },
+          // Saved scopes are no longer shown (review m2): since the selector at
+          // the top (S10) nothing can rename or delete one. The recents renew themselves.
           {
             key: 'scope',
             header: t('shell.recent', locale),

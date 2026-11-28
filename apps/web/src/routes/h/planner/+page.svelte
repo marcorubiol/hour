@@ -713,16 +713,20 @@
   // CALM IS THE AGENDA (S8, ADR-283): on, the Month or the Board give way to
   // the Agenda, without its margin of steps; off, the drawing you had comes
   // back. The address keeps your drawing, so calm never rewrites a choice.
+  // It reads the view too (review M2): whatever brings the Month or the Board
+  // back while calm is on (the space's saved drawing, «back», the Day's ×) is
+  // turned to the Agenda again, and remembered as the drawing to return to.
   let viewBeforeCalm: PlannerView | null = null;
   $effect(() => {
     const on = !shows('planner', 'views', calm.on);
+    const v = view;
     untrack(() => {
-      if (on && (view === 'month' || view === 'board')) {
-        viewBeforeCalm = view;
+      if (on && (v === 'month' || v === 'board')) {
+        viewBeforeCalm = v;
         openDay = null;
         view = 'agenda';
       } else if (!on && viewBeforeCalm) {
-        view = viewBeforeCalm;
+        if (view === 'agenda') view = viewBeforeCalm;
         viewBeforeCalm = null;
       }
     });

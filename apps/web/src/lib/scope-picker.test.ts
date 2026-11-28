@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { NavLine, NavProject, NavWorkspace } from './nav';
-import { companySpaces, defaultCreateSpace, pickedRow, pickerRows, pickerTrigger } from './scope-picker';
+import { companySpaces, defaultCreateSpace, pickPins, pickedRow, pickerRows, pickerTrigger } from './scope-picker';
 
 const ws = (id: string, name: string, kind: 'personal' | 'team' = 'personal', my_role: NavWorkspace['my_role'] = 'owner'): NavWorkspace => ({
   id,
@@ -110,5 +110,25 @@ describe('defaultCreateSpace', () => {
   });
   it('without a company, the first space', () => {
     expect(defaultCreateSpace([], [me], [])).toBe('me');
+  });
+});
+
+describe('pickPins (review B1)', () => {
+  const W = [me, cia];
+  const P = [vr, fp];
+  const rows = pickerRows(W, P, []);
+  const all = rows.find((r) => r.kind === 'all')!;
+  const vrRow = rows.find((r) => r.key === 'p:vr')!;
+  it('«Todo» clears the company pin that reads as «Todo»', () => {
+    const pins = ['s:cia'];
+    expect(pickedRow(rows, pins, W, P)?.kind).toBe('all');
+    expect(pickPins(all, pickedRow(rows, pins, W, P), pins)).toEqual([]);
+  });
+  it('«Todo» with nothing pinned changes nothing', () => {
+    expect(pickPins(all, all, [])).toBeNull();
+  });
+  it('a show already chosen changes nothing; another one writes its pin', () => {
+    expect(pickPins(vrRow, vrRow, ['p:vr'])).toBeNull();
+    expect(pickPins(vrRow, all, [])).toEqual(['p:vr']);
   });
 });

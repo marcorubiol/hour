@@ -435,3 +435,12 @@ export function formatClock(now: Date, locale: string = appLocaleTag()): string 
 export function formatMoment(iso: string, timeZone: string, locale: string = appLocaleTag()): string {
   return `${formatDay(dayInTz(iso, timeZone), { locale })}, ${hourMark(timeInTz(iso, timeZone))}`;
 }
+
+/**
+ * A DOCUMENT'S DATE (review B2): «28 nov 2026», the year always. An invoice is
+ * read by someone else, later, and its date of issue must stand on its own; it
+ * is not the app's «sáb 28 nov».
+ */
+export function formatDocDay(iso: string, locale: string = appLocaleTag()): string {
+  return `${bareDayMonth(iso.slice(0, 10), locale)} ${iso.slice(0, 4)}`;
+}

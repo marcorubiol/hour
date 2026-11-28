@@ -117,7 +117,8 @@ export function chatNextDay(
   const days = -daysSince(day, now);
   const tag = LOCALE_TAG[locale];
   const dm = localeDayMonthNear(day, localDayISO(now), tag);
-  const long = `${localeWeekdayLong(day, tag)} ${dm}`;
+  // Said in full for a reader: «martes 8 dic», not «martes mar 8 dic» (review m1).
+  const long = `${localeWeekdayLong(day, tag)} ${formatDay(day, { locale: tag, today: localDayISO(now), weekday: false })}`;
   // Due or late (Neon M1): its own day stays on the right, not the last message's.
   if (days <= 0) {
     const when = days === 0 ? t('chat.today', locale) : days === -1 ? t('chat.yesterday', locale) : dm;

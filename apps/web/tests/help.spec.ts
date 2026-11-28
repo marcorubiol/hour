@@ -172,7 +172,7 @@ test.describe('Contextual help (approach A)', () => {
     await expect(terms).toHaveAttribute('open', '');
     await expect(terms).toContainText('Waiting for you');
     await expect(terms).toContainText('to decide');
-    await expect(terms).toContainText('Scope');
+    await expect(terms).toContainText('What you see');
 
     await desk.getByRole('button', { name: 'Got it' }).click();
     await expect(desk).toHaveCount(0);

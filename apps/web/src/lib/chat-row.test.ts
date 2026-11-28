@@ -148,6 +148,9 @@ describe('chatNextDay (Neon M1)', () => {
     expect(chatNextDay(row('2026-12-01'), now, 'es')).toMatchObject({ short: '→ mar', late: false });
     expect(chatNextDay(row('2026-11-29'), now, 'es')).toMatchObject({ short: '→ mañana' });
     expect(chatNextDay(row('2026-11-27'), now, 'es')).toMatchObject({ short: 'ayer', late: true });
+    // Said in full once: the weekday is not repeated (review m1).
+    expect(chatNextDay(row('2026-12-08'), now, 'es')?.long).not.toMatch(/martes mar/);
+    expect(chatNextDay(row('2026-12-08'), now, 'es')?.long).toContain('martes 8 dic');
     expect(chatNextDay(row('2026-11-28'), now, 'es')).toMatchObject({ short: 'hoy', late: true });
   });
 });

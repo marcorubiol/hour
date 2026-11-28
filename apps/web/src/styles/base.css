@@ -464,9 +464,11 @@
      the text links and acts of the records, the Agenda's rows and acts, the
      crumbs, the plain links of a page. A control that draws its own ::after
      stays out of this list (it would lose its drawing) and opts in with
-     `.hit` on another element, or is a larger box already. */
+     `.hit` on another element, or is a larger box already: the stretched
+     links of a row (`.chat__title`, `.piece__what`, `.row__title`,
+     `.feed__body > a`) must not become their own containing block. */
   @media (pointer: coarse) {
-    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt, .touch-reach, main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what),
+    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt, .touch-reach, main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a),
         .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite, .cast__phone, .lid, .pill--sm,
         .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
         .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
@@ -478,7 +480,7 @@
        the «·» that closes it in the sub line (ADR-167 § 2), which the target
        used to pull out of the line on a phone. */
     :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt, .touch-reach,
-        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite,
+        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite,
         .cast__phone, .lid, .pill--sm, .block-head__act, .stub__hand-text, .organization__row-name,
         .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
         .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,

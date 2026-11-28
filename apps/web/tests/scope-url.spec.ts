@@ -52,15 +52,16 @@ test('Everything clears ?scope= from the URL after opening a scoped link', async
   expect(page.url()).not.toContain('scope=');
 });
 
-test('a saved scope applied from the palette, then the selector’s All, cleans the URL (replaceState staleness)', async ({ page }) => {
-  // Seed a saved multi-token scope owned by the fixture (space + project).
+test('a recent scope applied from the palette, then the selector’s All, cleans the URL (replaceState staleness)', async ({ page }) => {
+  // Seed a recent multi-token scope owned by the fixture (space + project); saved
+  // scopes are no longer listed (review m2).
   await page.addInitScript(
     ([space, project]) => {
       localStorage.setItem(
         'hour_scopes',
         JSON.stringify({
-          saved: [{ name: 'E2E scope', tokens: [space, project] }],
-          recent: [],
+          saved: [],
+          recent: [{ name: 'E2E scope', tokens: [space, project] }],
         }),
       );
       localStorage.removeItem('hour_pins');
@@ -73,11 +74,11 @@ test('a saved scope applied from the palette, then the selector’s All, cleans 
   await page.waitForURL(/\/h\/today/, { timeout: 10000 });
   await waitForLoaded(page);
 
-  // 2. The field opens the palette: its first rows are the saved scopes.
+  // 2. The field opens the palette: its first rows are the recent scopes.
   await expect(everythingPill(page)).toBeVisible();
   await searchField(page).click();
   const palette = searchDialog(page);
-  await expect(palette.locator('.cmdk__group').first()).toHaveText('Saved');
+  await expect(palette.locator('.cmdk__group').first()).toHaveText('Recent');
   const row = palette.getByRole('option', { name: /E2E scope/ });
   await expect(row).toBeVisible();
 

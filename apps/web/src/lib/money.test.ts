@@ -255,3 +255,20 @@ describe('lastBoloFee', () => {
 		expect(lastBoloFee([], 'p1')).toBeNull();
 	});
 });
+
+describe('a document keeps its cents (review B2)', () => {
+  it('two decimals always on an invoice', async () => {
+    const { fmtDocMoney, fmtDocAmount } = await import('./money');
+    expect(fmtDocMoney(1200, 'es')).toBe('1.200,00');
+    expect(fmtDocAmount(148.35, 'EUR', 'es')).toMatch(/^148,35\s€$/);
+  });
+});
+
+describe('a column of money aligns (review m4)', () => {
+  it('a cent anywhere gives the whole column two decimals', async () => {
+    const { moneyColumn } = await import('./money');
+    const col = moneyColumn([1200, 148.35], 'es');
+    expect([col(1200), col(148.35)]).toEqual(['1.200,00', '148,35']);
+    expect(moneyColumn([1200, 300], 'es')(1200)).toBe('1.200');
+  });
+});

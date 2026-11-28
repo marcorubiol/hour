@@ -461,6 +461,30 @@ export function fmtAmount(amount: number, currency: string | null, locale: Local
 }
 
 /**
+ * A COLUMN OF MONEY (review m4): one precision for the whole column, so the
+ * figures align. With a cent anywhere in it, every figure says two decimals;
+ * without, none. The bare number: the column's head says the currency.
+ */
+export function moneyColumn(amounts: readonly (number | null | undefined)[], locale: Locale = appLocale()): (n: number) => string {
+	const digits = amounts.some((n) => typeof n === 'number' && hasCents(n)) ? 2 : 0;
+	return (n) => numberFormat(locale, digits).format(n);
+}
+
+/**
+ * A DOCUMENT'S AMOUNT (review B2): two decimals always («1.200,00»), the bare
+ * number. An invoice's columns add up and align; the app's «2.544 €» is not
+ * for a legal document.
+ */
+export function fmtDocMoney(amount: number, locale: Locale = appLocale()): string {
+	return numberFormat(locale, 2).format(amount);
+}
+
+/** The same with its currency's sign («1.200,00 €»): an invoice's figures inside the app. */
+export function fmtDocAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return numberFormat(locale, 2, currency || 'EUR').format(amount);
+}
+
+/**
  * THE ONE MONEY FORMAT (S4, ADR-288): «2.544 €», and the cents only when there
  * are any («148,35 €»). Grouped always, the currency's sign after.
  */

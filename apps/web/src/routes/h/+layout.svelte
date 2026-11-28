@@ -738,7 +738,9 @@
     if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && authChecked && !blocked) {
       const el = document.activeElement as HTMLElement | null;
       const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
-      if (!typing && !paletteOpen && routedLens !== 'planner' && !document.querySelector('dialog[open]')) {
+      // Nor inside an open menu (the selector at the top, review m3).
+      const inMenu = !!el?.closest('[role="menu"], [role="listbox"]') || !!document.querySelector('[role="menu"]');
+      if (!typing && !inMenu && !paletteOpen && routedLens !== 'planner' && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         openPaletteCreate();
       }

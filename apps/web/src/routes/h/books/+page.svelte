@@ -71,6 +71,7 @@
     esTaxLines,
     fmtFee,
     fmtAmount,
+    moneyColumn,
     fmtMoney,
     invoicesByBolo as groupInvoicesByBolo,
     boloCredits,
@@ -588,6 +589,10 @@
     }
     return [...map.values()];
   });
+  /* One precision per table (review m4): «1.200,00» beside «148,35», never «1.200». */
+  let bookMoney = $derived(
+    moneyColumn(ledgerGroups.flatMap((g) => g.rows.flatMap((b) => { const m = moneyOf(b); return [b.fee_amount === null ? null : Number(b.fee_amount), m.collected, m.owed]; }))),
+  );
   /** Group by obra only when there is more than one: with one, the group is noise. */
   let grouped = $derived(ledgerGroups.length > 1);
   const FILTER_LABEL: Record<LedgerFilter, string> = {
@@ -1518,9 +1523,9 @@
                       </td>
                       <td class="book__status"><StateBadge label={boloStatusLabel(boloCertainty(b.status), locale)} tone={boloStatusTone(boloCertainty(b.status))} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
-                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : bookMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
+                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{bookMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{bookMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__collect">
                         {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
                         <!-- K7: what is owed is settled from the row, in two words. -->
@@ -1590,7 +1595,7 @@
                   <div class="mny__owed-person">
                     <p class="mny__owed-who">
                       <b>{o.name ?? t('books.owed_someone', locale)}</b>
-                      <span class="mny__owed-total">{o.totals.map(([c, n]) => `${fmtMoney(n)} ${c}`).join(' · ')}</span>
+                      <span class="mny__owed-total">{o.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ')}</span>
                     </p>
                     <ul class="mny__expenses mny__expenses--rm" role="list">
                       {#each o.items as e (e.id)}

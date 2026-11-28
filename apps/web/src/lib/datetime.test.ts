@@ -203,3 +203,10 @@ describe('keepSpan', () => {
     expect(keepSpan('2026-12-10T10:00', '2026-12-10T11:00', '2026-12-09T12:00')).toBe('2026-12-09T12:00');
   });
 });
+
+describe('a document keeps its year and its cents (review B2)', () => {
+  it('the date of an invoice always says the year', async () => {
+    const { formatDocDay } = await import('./datetime');
+    expect(formatDocDay('2026-11-28', 'es-ES')).toBe('28 nov 2026');
+  });
+});

@@ -14,7 +14,7 @@
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
   import { scopePillLabel, type ScopeDoor } from '$lib/scope-door';
-  import { pickedRow, pickerRows, pickerTrigger, type PickerRow } from '$lib/scope-picker';
+  import { pickPins, pickedRow, pickerRows, pickerTrigger, type PickerRow } from '$lib/scope-picker';
   import type { NavLine, NavProject, NavWorkspace } from '$lib/nav';
   import { appLocale, t } from '$lib/i18n';
 
@@ -81,7 +81,8 @@
           class:pick__row--on={on}
           onclick={() => {
             close();
-            if (!on) onpick(r.pins);
+            const next = pickPins(r, picked, pins.pins);
+            if (next) onpick(next);
           }}
         >
           {#if r.kind === 'project'}
