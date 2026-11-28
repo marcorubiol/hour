@@ -108,7 +108,7 @@
   import { performanceThread, dateThread, stripWindow, hourOf } from '$lib/day-strip';
   import DayBox from '$lib/components/planner/DayBox.svelte';
   import TripLeg from '$lib/components/TripLeg.svelte';
-  import { peopleOf } from '$lib/people';
+  import { goingLine, peopleOf } from '$lib/people';
   import { timedStages } from '$lib/pulse';
   import { tripGroupHead, tripGroupName } from '$lib/travel-stage';
   import { hasAppEntryBefore } from '$lib/back';
@@ -950,6 +950,26 @@
       one: t('planner.cast_you_one', locale),
       many: t('planner.cast_you', locale),
     });
+  /** «van 5 · falta Marco» (P7): the cast counted, who of it is out named
+      (a «no voy», or an absence of theirs over the day). [] is «sin reparto». */
+  function goingOf(p: PerformanceEvent): string[] {
+    const roster = p.person_ids ?? [];
+    const going = roster.length > 0 ? roster : peopleOf({ commitments: p.commitments }).personIds;
+    const day = perfDayKey(p);
+    const ws = perfWorkspaceId(p);
+    const out = new Map<string, { tentative: boolean }>();
+    for (const b of allBlackouts) {
+      if (!b.person_id || b.workspace_id !== ws || day < b.starts_on || day > b.ends_on) continue;
+      if (!out.has(b.person_id) || out.get(b.person_id)!.tentative) out.set(b.person_id, { tentative: b.certainty === 'tentative' });
+    }
+    for (const c of p.commitments ?? []) if (c.state === 'not_going') out.set(c.person_id, { tentative: false });
+    const line = goingLine(going, out, personNames, {
+      going: (n) => t('planner.cast_going', locale, { n }),
+      missing: (names, n) => t(n === 1 ? 'planner.cast_missing_one' : 'planner.cast_missing_n', locale, { names }),
+      maybe: (name) => `${name}?`,
+    });
+    return line ? [line] : [];
+  }
   let personNames = $derived.by(() => {
     const m = new Map<string, string>();
     for (const item of $teamQuery.data?.items ?? []) m.set(item.person_id, item.full_name);
@@ -3985,7 +4005,7 @@
       gaps={agendaGaps}
       gapLabel={(n) => `${n} ${t('planner.stat_free', locale)}`}
       missingOf={agendaMissing}
-      castOf={(p) => (p.person_ids || p.commitments ? goesOf(p) : null)}
+      castOf={(p) => (p.person_ids || p.commitments ? goingOf(p) : null)}
       noCastWord={(voice) => t('planner.no_cast', locale, undefined, voice)}
       twoPlacesLabel={t('planner.agenda_two_places', locale)}
       stepsFoldLabel={(n) => `${n === 1 ? t('planner.steps_one', locale) : t('planner.steps_n', locale, { n })} ›`}

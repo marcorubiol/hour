@@ -294,6 +294,7 @@
   function kept(day: string): boolean {
     return Boolean(
       byDay.rows.get(day)?.length ||
+        awayStarts.has(day) ||
         stepsByDay?.get(day)?.length ||
         decisionsByDay?.get(day)?.length ||
         notesByDay?.get(day)?.length ||
@@ -439,9 +440,14 @@
 
   // ── An absence is a sentence at the foot of the first row it covers ──
   let railItems = $derived([
-    ...blackouts.map((b) => ({ from: b.from, to: b.to, label: b.label, tentative: b.tentative, deduced: undefined as string | undefined })),
+    // Its reason too, when somebody wrote one: «Pau · no disponible, boda».
+    ...blackouts.map((b) => ({ from: b.from, to: b.to, label: b.note?.trim() ? `${b.label}, ${b.note.trim()}` : b.label, tentative: b.tentative, deduced: undefined as string | undefined })),
     ...aways.map((a) => ({ from: a.from, to: a.to, label: a.label, tentative: false, deduced: deducedPhrase(a.deduced) })),
   ]);
+  /* AN ABSENCE IS ALWAYS SAID (P7, revisión 28-11): «Pau fuera, boda» gets
+     its day even when the day holds nothing else; it used to need a row to
+     hang from, and the wedding on two empty days was nowhere. */
+  let awayStarts = $derived(new Set(railItems.flatMap((it) => days.find((d) => d >= it.from && d <= it.to) ?? [])));
   let railLabelDay = $derived(railItems.map((it) => keptDays.find((d) => d >= it.from && d <= it.to) ?? null));
   let awayWords = $derived({ until: awayUntilWord, back: awayBackWord, left: awayLeftWord, leftOne: awayLeftOneWord });
   function awayLines(day: string) {

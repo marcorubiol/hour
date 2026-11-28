@@ -287,3 +287,28 @@ export function personRowKeys(
   if (people.personIds.length > 0) return { keys: people.personIds, link: people.link };
   return { keys: projectId ? [noCastKey(projectId)] : [], link: 'unknown' };
 }
+
+/**
+ * «VAN 5 · FALTA MARCO» (P7, revisión 28-11): what matters of who goes, in
+ * one line, instead of the six names of the cast. `going` is who the row
+ * counts (its roster, else whoever said «voy»); `out` is who of them will
+ * not be there (a «no voy», or an absence over the day). Null when the row
+ * names nobody: the host says its own «sin reparto».
+ */
+export function goingLine(
+  going: readonly string[],
+  out: ReadonlyMap<string, { tentative: boolean }>,
+  names: ReadonlyMap<string, string>,
+  words: { going: (n: number) => string; missing: (names: string, n: number) => string; maybe: (name: string) => string },
+): string | null {
+  const ids = dedupe(going);
+  if (ids.length === 0) return null;
+  const first = (id: string) => (names.get(id) ?? '').trim().split(/\s+/)[0] || null;
+  const missing = ids.filter((id) => out.has(id));
+  const said = missing.map((id) => {
+    const n = first(id);
+    return n && out.get(id)?.tentative ? words.maybe(n) : n;
+  }).filter((n): n is string => Boolean(n));
+  const head = words.going(ids.length - missing.length);
+  return said.length > 0 ? `${head} · ${words.missing(said.join(', '), said.length)}` : head;
+}

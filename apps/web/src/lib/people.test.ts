@@ -3,6 +3,7 @@ import {
   attributionFor,
   buildPersonAttribution,
   goesNames,
+  goingLine,
   noCastKey,
   noCastProjectId,
   peopleOf,
@@ -202,5 +203,33 @@ describe('goesNames (ADR-154: «sin reparto» never contradicts a «voy»)', () 
   it('a «no voy» wins; nobody is guessed', () => {
     expect(goesNames({ roster: [], commitments: [going('joe'), notGoing('joe')] }, names, 'me', you)).toEqual([]);
     expect(goesNames({ roster: [], commitments: [] }, names, 'me', you)).toEqual([]);
+  });
+});
+
+describe('goingLine (P7)', () => {
+  const names = new Map([
+    ['m', 'Marco Rubiol'],
+    ['j', 'Júlia Mas'],
+    ['p', 'Pau Serra'],
+  ]);
+  const words = {
+    going: (n: number) => `van ${n}`,
+    missing: (s: string, n: number) => (n === 1 ? `falta ${s}` : `faltan ${s}`),
+    maybe: (s: string) => `${s}?`,
+  };
+  it('counts who goes and names who does not', () => {
+    expect(goingLine(['m', 'j', 'p'], new Map([['m', { tentative: false }]]), names, words)).toBe('van 2 · falta Marco');
+  });
+  it('a provisional absence asks', () => {
+    expect(goingLine(['m', 'j'], new Map([['j', { tentative: true }]]), names, words)).toBe('van 1 · falta Júlia?');
+  });
+  it('everyone there is only the count; nobody named is null', () => {
+    expect(goingLine(['m', 'j', 'j'], new Map(), names, words)).toBe('van 2');
+    expect(goingLine([], new Map(), names, words)).toBeNull();
+  });
+  it('several missing', () => {
+    expect(goingLine(['m', 'j', 'p'], new Map([['m', { tentative: false }], ['p', { tentative: false }]]), names, words)).toBe(
+      'van 1 · faltan Marco, Pau',
+    );
   });
 });
