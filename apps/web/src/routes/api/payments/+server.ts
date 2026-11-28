@@ -1,5 +1,8 @@
 /**
  * GET  /api/payments — active payment rows by invoice, bolo or workspace/date window.
+ *      `other=1` (with workspace_ids): only what came in that is not a bolo's
+ *      nor an invoice's, the other income hung from a project or a line (K4,
+ *      ADR-259): grants, sponsors, co-productions.
  *      `recorded_since` (an instant) + `others=1`: what was RECORDED after it
  *      by anyone but the caller, newest first: the Desk's «cobrado» (ADR-133).
  * POST /api/payments — record an observed payment through the locking RPC.
@@ -24,6 +27,7 @@ const QuerySchema = v.object({
   to: v.optional(v.pipe(v.string(), v.isoDate())),
   recorded_since: v.optional(v.pipe(v.string(), v.isoTimestamp())),
   others: v.optional(v.picklist(['1'])),
+  other: v.optional(v.picklist(['1'])),
   limit: v.optional(
     v.pipe(
       v.string(),
@@ -51,20 +55,25 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   const parsed = v.safeParse(QuerySchema, Object.fromEntries(url.searchParams.entries()));
   if (!parsed.success) return json({ error: 'invalid_query' }, 400);
-  const { invoice_id, bolo_id, workspace_ids, from, to, recorded_since, others, limit } = parsed.output;
+  const { invoice_id, bolo_id, workspace_ids, from, to, recorded_since, others, other, limit } = parsed.output;
   const workspaceIds = parseUuidList(workspace_ids);
   if (!invoice_id && !bolo_id && workspaceIds.length === 0) {
     return json({ error: 'invalid_query', hint: 'Pass invoice_id, bolo_id or workspace_ids.' }, 400);
   }
 
   const search = new URLSearchParams({
-    select: 'id,workspace_id,invoice_id,bolo_id,amount,received_on,method,reference,notes,created_at',
+    select:
+      'id,workspace_id,invoice_id,bolo_id,line_id,project_id,amount,received_on,method,reference,notes,counterparty,category,created_at',
     deleted_at: 'is.null',
     order: recorded_since ? 'created_at.desc' : 'received_on.desc,created_at.desc',
     limit: String(limit),
   });
   if (invoice_id) search.set('invoice_id', `eq.${invoice_id}`);
   if (bolo_id) search.set('bolo_id', `eq.${bolo_id}`);
+  if (other) {
+    search.set('invoice_id', 'is.null');
+    search.set('bolo_id', 'is.null');
+  }
   if (workspaceIds.length > 0) search.set('workspace_id', `in.(${workspaceIds.join(',')})`);
   if (from) search.set('received_on', `gte.${from}`);
   if (to) search.append('received_on', `lte.${to}`);

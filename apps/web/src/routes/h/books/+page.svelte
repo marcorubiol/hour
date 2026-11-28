@@ -52,7 +52,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -204,6 +204,20 @@
     };
   });
 
+  // Other income (K4, ADR-259): what came in that is no bolo's nor invoice's,
+  // hung from a project or a line. Read per space; the scope cuts it below.
+  let allWorkspaceIds = $derived([...workspaceSlugById.keys()].sort());
+  const incomesOptions = toStore(() => {
+    const ids = filterIds.workspaceIds.length > 0 ? filterIds.workspaceIds : allWorkspaceIds;
+    return {
+      queryKey: ['payments', 'other', ids] as const,
+      enabled: ids.length > 0 && !scopeUnresolved && !noAccess,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: OtherIncome[] }>(`/api/payments?other=1&limit=500&workspace_ids=${ids.join(',')}`, signal),
+    };
+  });
+  const incomesQuery = createQuery(incomesOptions);
+
   const bolosQuery = createQuery(bolosOptions);
   const invoicesQuery = createQuery(invoicesOptions);
   const expensesQuery = createQuery(expensesOptions);
@@ -269,10 +283,95 @@
   let owedList = $derived(owedRows(bolos, moneyOf));
   let invoiceList = $derived(toInvoiceRows(bolos, moneyOf, today));
   let debts = $derived(teamDebts(expenses));
-  /** Other income (K4): grants, sponsors, co-productions, hung from a project or a line. */
-  let incomes = $derived<OtherIncome[]>([]);
-  let lineNames = $derived(new Map(lineIndex.map((l) => [l.id, { name: l.name, projectId: l.projectId }]))) ;
+  let lineNames = $derived(new Map(lineIndex.map((l) => [l.id, { name: l.name, projectId: l.projectId }])));
   let projectNames = $derived(new Map(projectIndex.map((p) => [p.id, { name: p.name }])));
+  /** Other income (K4): grants, sponsors, co-productions, hung from a project or a line. */
+  let incomes = $derived(
+    ($incomesQuery.data?.items ?? []).filter((i) => {
+      if (scope.isEmpty || scope.workspaceIds.includes(i.workspace_id)) return true;
+      const projectId = i.project_id ?? lineNames.get(i.line_id ?? '')?.projectId ?? null;
+      if (projectId && scope.projects.some((p) => p.id === projectId)) return true;
+      return Boolean(i.line_id && scope.lineIds.includes(i.line_id));
+    }),
+  );
+  function incomeHome(i: OtherIncome): string {
+    if (i.line_id) return lineNames.get(i.line_id)?.name ?? DASH;
+    return projectNames.get(i.project_id ?? '')?.name ?? DASH;
+  }
+  function incomeKindLabel(kind: string | null): string {
+    const key = `books.income_${kind ?? 'other'}`;
+    const out = t(key, locale);
+    return out === key ? (kind ?? t('books.income_other', locale)) : out;
+  }
+
+  // ── Otro ingreso (K4): a grant, a sponsor, a co-production ──────────────
+  let incomeOpen = $state(false);
+  let incKind = $state<IncomeKind>('grant');
+  let incAmount = $state('');
+  let incOn = $state('');
+  let incFrom = $state('');
+  let incHome = $state('');
+  let incNote = $state('');
+  let incKey = $state('');
+  /** Where an income can hang: the projects on screen and their lines. */
+  let incomeHomes = $derived([
+    ...projectIndex
+      .filter((p) => scope.isEmpty || scope.workspaceIds.includes(p.workspaceId) || scope.projects.some((x) => x.id === p.id))
+      .map((p) => ({ value: `project:${p.id}`, label: p.name })),
+    ...lineIndex
+      .filter((l) => scope.isEmpty || scope.workspaceIds.includes(l.workspaceId) || scope.projects.some((x) => x.id === l.projectId) || scope.lineIds.includes(l.id))
+      .map((l) => ({ value: `line:${l.id}`, label: `${projectNames.get(l.projectId)?.name ?? ''} · ${l.name}` })),
+  ]);
+  function openIncome() {
+    incKind = 'grant';
+    incAmount = '';
+    incOn = localDayISO();
+    incFrom = '';
+    incHome = incomeHomes[0]?.value ?? '';
+    incNote = '';
+    incKey = crypto.randomUUID();
+    formErrors.clear();
+    incomeOpen = true;
+  }
+  const createIncome = createMutation({
+    mutationFn: async () => {
+      const [kind, id] = incHome.split(':');
+      const body = await mutateJSON<{ payment?: { id: string } }>('POST', '/api/payments', {
+        amount: Number(String(incAmount).trim()),
+        received_on: incOn || localDayISO(),
+        method: 'transfer',
+        ...(kind === 'line' ? { line_id: id } : { project_id: id }),
+        counterparty: incFrom.trim() || null,
+        category: incKind,
+        notes: incNote.trim() || null,
+        idempotency_key: incKey,
+      });
+      if (!body?.payment) throw new Error(t('books.unexpected_response', locale));
+      return body.payment;
+    },
+    onSuccess: (payment) => {
+      incomeOpen = false;
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      toastCreated({
+        locale,
+        message: t('books.income_recorded', locale),
+        undo: async () => {
+          await mutateJSON('DELETE', `/api/payments/${payment.id}`);
+          await queryClient.invalidateQueries({ queryKey: ['payments'] });
+        },
+      });
+    },
+    onError: (err) => addToast({ tone: 'danger', title: t('books.income_not_recorded', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
+  });
+  function submitIncome() {
+    if ($createIncome.isPending) return;
+    formErrors.clear();
+    const amount = Number(String(incAmount).trim());
+    if (!Number.isFinite(amount) || amount <= 0) formErrors.set('inc-amount', t('books.amount_gt_zero', locale));
+    if (!incHome) formErrors.set('inc-home', t('books.income_home_required', locale));
+    if (formErrors.any) return void formErrors.focusFirst();
+    $createIncome.mutate();
+  }
   let result = $derived(
     moneyResult({ bolos, moneyOf, expenses, incomes, lines: lineNames, projects: projectNames, season, today, seasonStarts: seasonStarts() }),
   );
@@ -416,7 +515,7 @@
   }
 
   // ── The ledger ────────────────────────────────────────────────────────
-  type Tab = 'bolos' | 'documents' | 'expenses';
+  type Tab = 'bolos' | 'documents' | 'expenses' | 'income';
   let tab = $state<Tab>('bolos');
   let filter = $state<LedgerFilter>('all');
   let expandedId = $state<string | null>(null);
@@ -1133,6 +1232,7 @@
         <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
           <BlockHead title={t('books.card_result', locale)} display>
             {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
+            <button type="button" class="block-head__act" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
           </BlockHead>
           {@render cardFigure([[r.currency, r.left], ...result.total.slice(1).map((x): [string, number] => [x.currency, x.left])], t('books.no_taxes', locale))}
           {#if loading}
@@ -1190,6 +1290,7 @@
             <button type="button" role="tab" aria-selected={tab === 'documents'} onclick={() => (tab = 'documents')}>{t('books.documents', locale)}</button>
           {/if}
           <button type="button" role="tab" aria-selected={tab === 'expenses'} onclick={() => (tab = 'expenses')}>{t('books.expenses', locale)}</button>
+          <button type="button" role="tab" aria-selected={tab === 'income'} onclick={() => (tab = 'income')}>{t('books.income_tab', locale)}</button>
         </div>
         </div>
 
@@ -1324,6 +1425,28 @@
           {:else}
             <MoneyInvoices {invoices} {payers} {credits} focusId={focusInvoiceId} />
           {/if}
+        {:else if tab === 'income'}
+          <!-- Otros ingresos (K4): no bolo's, counted in collected and in what is left. -->
+          <div class="mny__section-head">
+            <p class="mny__note">{t('books.income_lede', locale)}</p>
+            <Button size="xs" variant="secondary" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add', locale)}</Button>
+          </div>
+          {#if $incomesQuery.isError}
+            {@render failed('books.err_income', () => $incomesQuery.refetch())}
+          {:else if incomes.length === 0}
+            <EmptyLine text={t('books.income_none', locale)} busy={$incomesQuery.isLoading} />
+          {:else}
+            <ul class="mny__expenses" role="list" data-testid="books-income">
+              {#each [...incomes].sort((a, b) => b.received_on.localeCompare(a.received_on)) as i (i.id)}
+                <li>
+                  <span class="mny__cell-date">{dayLabel(i.received_on)}</span>
+                  <span class="mny__expense-description"><b>{i.counterparty ?? incomeKindLabel(i.category)}</b><span class="mny__expense-counter">{` · ${incomeHome(i)}`}</span>{#if i.notes}<span class="mny__expense-counter">{` · ${i.notes}`}</span>{/if}</span>
+                  <span class="mny__expense-category">{incomeKindLabel(i.category)}</span>
+                  <strong class="mny__income-amt">{fmtFee(Number(i.amount), INCOME_CURRENCY)}</strong>
+                </li>
+              {/each}
+            </ul>
+          {/if}
         {:else}
           <div class="mny__section-head">
             {#if expenseTotals.length > 0}
@@ -1442,6 +1565,22 @@
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (invOpen = false)}>{t('create.cancel', locale)}</Button>
     <Button onclick={submitInvoice} loading={$createInvoice.isPending}>{t('books.create_draft', locale)}</Button>
+  {/snippet}
+</Dialog>
+
+<Dialog bind:open={incomeOpen} title={t('books.income_title', locale)} size="s" description={t('books.income_desc', locale)}>
+  <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitIncome(); }}>
+    <Select label={t('books.income_kind', locale)} bind:value={incKind} options={INCOME_KINDS.map((k) => ({ value: k, label: incomeKindLabel(k) }))} />
+    <Input id="inc-amount" label={t('books.amount_cur', locale, { currency: INCOME_CURRENCY })} type="number" step="0.01" bind:value={incAmount} required error={formErrors.of('inc-amount')} />
+    <Select id="inc-home" label={t('books.income_home', locale)} bind:value={incHome} options={incomeHomes} error={formErrors.of('inc-home')} />
+    <Input label={t('books.income_from', locale)} bind:value={incFrom} placeholder={t('books.income_from_ph', locale)} />
+    <Input label={t('books.received_on', locale)} type="date" bind:value={incOn} />
+    <Input label={t('books.income_note', locale)} bind:value={incNote} />
+    <button type="submit" hidden aria-hidden="true"></button>
+  </form>
+  {#snippet actions()}
+    <Button variant="quiet" onclick={() => (incomeOpen = false)}>{t('create.cancel', locale)}</Button>
+    <Button onclick={submitIncome} loading={$createIncome.isPending}>{t('books.record', locale)}</Button>
   {/snippet}
 </Dialog>
 
@@ -1573,7 +1712,9 @@
     .mny__expense-totals { display: flex; flex-wrap: wrap; gap: var(--space-m); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); }
     .mny__expenses { display: flex; flex-direction: column; }
     .mny__expenses li { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto; gap: var(--space-m); align-items: baseline; padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); font-size: var(--text-s); }
-    .mny__expenses strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--danger); }
+    /* An expense is money out in ink, not in red (S1: red is a clash). */
+    .mny__expenses strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-color); }
+    .mny__income-amt::before { content: "+ "; }
     .mny__expense-category { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); text-transform: lowercase; }
     .mny__expense-description { color: var(--text-color); }
     .mny__expense-counter { color: var(--text-muted); }

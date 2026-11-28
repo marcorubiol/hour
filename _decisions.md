@@ -9175,3 +9175,8 @@ borrador de Zaragoza estaba listo.
 3. **El libro de bolos va debajo**, igual que antes, en segundo plano.
 4. **Calma** (S8) deja «Me deben», «Tengo que facturar» y «Pide atención»; «Debo», «Ha quedado» y el libro se pliegan.
 
+5. **Otros ingresos** (K4): subvención, patrocinio, coproducción u otro, colgados de un proyecto o de una línea. Son un
+   `payment` sin bolo ni factura, con `project_id` o `line_id` y `category` (`grant`, `sponsorship`, `coproduction`,
+   `other`): la columna y la RPC `create_payment` ya existían (ADR-086 § 4), así que no hay migración. Se apuntan
+   desde «Ha quedado» («+ ingreso») o la pestaña «Otros ingresos» del libro, con «Deshacer»; `GET /api/payments?other=1`
+   los lee. Cuentan en lo cobrado y en lo que ha quedado, por su fecha de cobro, en euros (ADR-258 § 6).
