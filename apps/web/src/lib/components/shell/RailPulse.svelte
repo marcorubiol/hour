@@ -87,6 +87,7 @@
     ...scopePulseInput({ performances: feeds.performances, dates: feeds.dates }, scope),
     viewerTz,
     axis: feeds.axis,
+    me: feeds.personId,
   });
   // NOW is today's agenda, the card's own (ADR-HOY): one answer, two places.
   let nowIs = $derived(agendaNow(rows, now));

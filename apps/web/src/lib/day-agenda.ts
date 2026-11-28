@@ -26,6 +26,7 @@ import { dayMoments, type DateEvent, type MomentKey, type PerformanceEvent } fro
 import { addDaysIso, dayKeyInTz } from './planner';
 import { pulseRef, pulseRows, timedStages, type PulseInputRows, type PulseRef, type PulseWord } from './pulse';
 import type { TransportMode, TravelStageRow } from './travel-stage';
+import { peopleOf } from './people';
 
 /** What a point is, as vocabulary: the caller owns the words. */
 export type AgendaWhat =
@@ -176,6 +177,26 @@ export function agendaRows(points: readonly AgendaPoint[]): PulseRef[] {
   return out;
 }
 
+/**
+ * A TRIP THAT IS NOT YOURS (ADR-HOY): you said «no puedo», or its «voy» list
+ * names others and not you. It leaves your day; the card names it in one
+ * quiet line («También hoy»). A trip nobody answered stays: it may be yours.
+ */
+export function notYourTrip(d: DateEvent, me: string | null | undefined): boolean {
+  if (!me || (d.kind !== 'travel_day' && !d.stages?.length)) return false;
+  const said = d.commitments ?? [];
+  if (said.some((c) => c.person_id === me && c.state === 'not_going')) return true;
+  const going = peopleOf({ commitments: said }).personIds;
+  return going.length > 0 && !going.includes(me);
+}
+
+/** Today's trips that are not yours, for «También hoy». */
+export function theirTrips(input: PulseInputRows, day: string): DateEvent[] {
+  return pulseRows(input).flatMap((r) =>
+    r.of === 'date' && notYourTrip(r.row, input.me) && dateOnDay(r.row, day, pulseRef(r).tz || input.viewerTz) ? [r.row] : [],
+  );
+}
+
 /** Every point of one day, in time order (all-day rows first). */
 export function agendaPoints(input: PulseInputRows, day: string): AgendaPoint[] {
   const out: AgendaPoint[] = [];
@@ -183,7 +204,7 @@ export function agendaPoints(input: PulseInputRows, day: string): AgendaPoint[] 
     const ref = pulseRef(r);
     if (r.of === 'performance') {
       if (r.row.performed_at.slice(0, 10) === day) out.push(...performancePoints(r.row, ref, input.viewerTz));
-    } else if (dateOnDay(r.row, day, ref.tz || input.viewerTz)) {
+    } else if (!notYourTrip(r.row, input.me) && dateOnDay(r.row, day, ref.tz || input.viewerTz)) {
       out.push(...datePoints(r.row, ref, day, input.viewerTz));
     }
   }

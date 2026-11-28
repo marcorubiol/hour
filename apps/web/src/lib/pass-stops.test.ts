@@ -38,6 +38,13 @@ describe('weaveStops', () => {
     expect(out.map((s) => (s.type === 'row' ? s.index : s.stop.key))).toEqual(['d', 'a', 0, 1, 2, 3]);
   });
 
+  test('two trips before one row go by the clock, not trip by trip', () => {
+    const van = [{ key: 'v1', kind: 'depart', at: '2026-11-21T06:30:00Z' }, { key: 'v2', kind: 'arrive', at: '2026-11-21T10:15:00Z' }] as ExtraStop[];
+    const train = [{ key: 't1', kind: 'depart', at: '2026-11-21T08:20:00Z' }, { key: 't2', kind: 'arrive', at: '2026-11-21T10:40:00Z' }] as ExtraStop[];
+    const out = weaveStops(ROWS, [...van, ...train]);
+    expect(out.map((s) => (s.type === 'row' ? s.index : s.stop.key))).toEqual(['v1', 't1', 'v2', 't2', 0, 1, 2, 3]);
+  });
+
   test('the night is always last, and an extra later than every row goes at the end before it', () => {
     const night: ExtraStop = { key: 'n', kind: 'night', at: null };
     const late: ExtraStop = { key: 'l', kind: 'arrive', at: '2026-11-21T23:00:00Z' };

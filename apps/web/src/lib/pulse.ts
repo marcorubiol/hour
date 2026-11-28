@@ -139,13 +139,16 @@ interface PulseInput {
   /** The person axis, already resolved. Inactive (nobody pinned, or a login
       with no person) means the pulse speaks for the whole company. */
   axis?: PersonAttributionScope | null;
+  /** The viewer's person: today's agenda leaves out a trip that is not
+      theirs (`notYourTrip`, ADR-HOY). Absent: every trip stays. */
+  me?: string | null;
   /** Which rows NEXT may name. Absent: every row. Calm passes its rule
       (`railNextShows`, enmienda a ADR-096 § 5); NOW never asks it. */
   nextKeeps?: (ref: PulseRef) => boolean;
 }
 
 /** What a reader of the rows needs: the feeds, the zone and the person axis. */
-export type PulseInputRows = Pick<PulseInput, 'performances' | 'dates' | 'axis' | 'viewerTz'>;
+export type PulseInputRows = Pick<PulseInput, 'performances' | 'dates' | 'axis' | 'viewerTz' | 'me'>;
 
 /** A stretch of the day one row occupies. `hard` = the end is a real
     moment; soft means «until the day is out», which is not an hour. */

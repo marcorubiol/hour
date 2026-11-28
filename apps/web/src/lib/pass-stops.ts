@@ -79,6 +79,11 @@ export function weaveStops<E extends ExtraStop>(
     else put(i, e);
   }
 
+  // Two trips' stops before one row go by the clock, not trip by trip.
+  const key = (e: E) => (e.at === null ? Number.MAX_SAFE_INTEGER : ms(e.at));
+  const byTime = (a: E, b: E) => key(a) - key(b);
+  for (const list of before.values()) list.sort(byTime);
+  tail.sort(byTime);
   const out: StopItem<E>[] = [];
   rows.forEach((_, index) => {
     for (const stop of before.get(index) ?? []) out.push({ type: 'extra', stop });

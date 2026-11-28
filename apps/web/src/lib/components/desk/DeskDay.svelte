@@ -42,6 +42,7 @@
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { stagePlace } from '$lib/travel-stage';
+  import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, yourStop } from '$lib/hoy';
@@ -82,6 +83,8 @@
     workspaces: readonly NavWorkspace[];
     /** The viewer's person (`/api/me`): «tu hora» when the list names them (ADR-234). */
     me?: string | null;
+    /** Today's trips that are not yours (`theirTrips`, ADR-HOY): one quiet line. */
+    also?: readonly DateEvent[];
     /** The piece's performance calls you and you have not answered (ADR-234):
         it is answered here, not in «Te espera» (Marco, 23-11-2026). */
     ask?: boolean;
@@ -106,6 +109,7 @@
     slipCtx,
     workspaces,
     me = null,
+    also = [],
     ask = false,
     onask,
     locale,
@@ -266,7 +270,20 @@
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
-  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig })));
+  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
+  /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-HOY): the trips of the day that are not yours. */
+  let alsoLine = $derived.by(() => {
+    if (also.length === 0) return '';
+    const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
+    const list = also.map((d) => {
+      const leg = timedStages(d)[0];
+      const way = leg ? t(`planner.mode_${leg.mode}`, locale) : kindLabel('travel_day');
+      const going = peopleOf({ commitments: d.commitments }).personIds;
+      const who = going.length === 1 ? names.get(going[0])?.split(' ')[0] : going.length > 1 ? String(going.length) : null;
+      return who ? `${way} (${who})` : way;
+    });
+    return t('desk.also_today', locale, { list: list.join(' · ') });
+  });
   // Being on the list is not going (Marco, 23-11): until somebody says «voy»,
   // the names are «On the list», not «Going» — else the piece says you go and,
   // two lines down, asks whether you are going (24-11-2026).
@@ -487,6 +504,8 @@
         </ol>
       {/if}
 
+      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+
       {#if facts.length > 0}
         <dl class="piece__facts" data-testid="desk-facts">
           {#each facts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
@@ -557,6 +576,7 @@
             >{:else if next.at}<span class="piece__left">{hour(next.at, next.ref.tz)}</span>{/if}
         </div>
       {/if}
+      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
     </div>
   {/if}
 
@@ -723,6 +743,9 @@
   }
   .piece--hollow .piece__sub {
     color: var(--text-muted);
+  }
+  .piece--hollow .piece__fresh {
+    color: var(--text-faint);
   }
   .piece__left {
     font-family: var(--font-mono);

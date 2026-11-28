@@ -98,7 +98,7 @@
   import { upcoming } from '$lib/pulse';
   import { splitWaiting } from '$lib/set-aside';
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
-  import { agendaDay, agendaPoints, dayAgenda } from '$lib/day-agenda';
+  import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { perfDayKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
   import { clashesInSeason, seasonWindow } from '$lib/season';
@@ -236,7 +236,7 @@
    * the line under the piece counts what of yours today stays out (§ 14,
    * ADR-203 § 8) from the difference, with no second read.
    */
-  let rawPulseInput = $derived({ performances: feeds.performances, dates: feeds.dates, viewerTz, axis: feeds.axis });
+  let rawPulseInput = $derived({ performances: feeds.performances, dates: feeds.dates, viewerTz, axis: feeds.axis, me: feeds.personId });
   let pulseInput = $derived(scopeUnresolved ? { ...rawPulseInput, performances: [], dates: [] } : scopePulseInput(rawPulseInput, scope));
   /**
    * The day as an agenda inside the piece, what is on now opened as its
@@ -282,6 +282,8 @@
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
+  /** Today's trips that are not yours (ADR-HOY): one quiet line in the piece. */
+  let alsoToday = $derived(theirTrips(pulseInput, today));
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -1179,6 +1181,7 @@
           boardNew={nextBoardNew}
           {slipCtx}
           {me}
+          also={alsoToday}
           ask={pieceAsk !== null}
           onask={answerPiece}
           {locale}
