@@ -1,5 +1,6 @@
 <script lang="ts">
   import { accentVar } from '$lib/utils/accent';
+  import { initials as monogramInitials } from '$lib/monogram';
   import { appLocale, t } from '$lib/i18n';
 
   type Size = 'xs' | 's' | 'm' | 'l';
@@ -36,14 +37,8 @@
     signal = false,
   }: Props = $props();
 
-  function deriveInitials(value?: string): string {
-    if (!value) return '?';
-    const parts = value.trim().split(/\s+/);
-    if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
-    return (parts[0][0] + parts[1][0]).toUpperCase();
-  }
-
-  let initials = $derived(deriveInitials(name));
+  // One rule for initials (S7, ADR-286): the outsiders' monogram's.
+  let initials = $derived(name?.trim() ? monogramInitials(name).toUpperCase() : '?');
   let classes = $derived(
     accentSlug
       ? `avatar avatar--${size}`

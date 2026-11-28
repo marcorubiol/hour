@@ -3,7 +3,7 @@
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { onMount } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { accentVar } from '$lib/utils/accent';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { spaceName } from '$lib/utils/identity';
   import { session } from '$lib/session.svelte';
   import { ApiError, mutateJSON } from '$lib/api';
@@ -29,13 +29,6 @@
     if (name) userName = name;
   });
 
-  let initials = $derived(
-    userName
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('') || 'MR',
-  );
 
   // ─── where I exist as a person ────────────────────────────────────────
   // A login and a person are two different things. Being a PERSON in a
@@ -172,12 +165,9 @@
       </div>
       <div class="set-row__ctrl">
         <div class="set-avatar-pick">
-          <span
-            class="set-avatar-pick__big"
-            style={`background: ${accentVar(workspaceSlug)}`}
-          >
-            {initials}
-          </span>
+          <!-- You in the one grey of the people (S7, ADR-286): the same piece
+               as the rail's and every outsider's initials, bigger. -->
+          <Avatar size="l" name={userName || 'MR'} />
           <!-- No «Upload image»: there is no endpoint that stores an avatar yet
                (`user_profile.avatar_url` has no writer). The hint says it is a
                monogram for now; the button comes back with the upload. -->
@@ -306,17 +296,5 @@
   }
   .set-person__lead em {
     font-style: italic;
-  }
-  .set-avatar-pick__big {
-    inline-size: 3.5rem;
-    block-size: 3.5rem;
-    border-radius: 50%;
-    color: var(--bg);
-    display: grid;
-    place-items: center;
-    font-family: var(--font-mono);
-    font-size: var(--text-l);
-    font-weight: 600;
-    flex: none;
   }
 </style>

@@ -232,7 +232,7 @@
     padding: var(--space-s) var(--space-m);
     border-block-end: var(--line-hairline) solid var(--border-color-light);
   }
-  .mde__bar .eyebrow {
+  .mde__bar .block-title {
     margin: 0;
   }
   .mde__hint {

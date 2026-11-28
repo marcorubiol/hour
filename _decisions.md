@@ -9493,3 +9493,22 @@ de la Línea.
 
 **Cómo se revierte.** Recuperar la variante mono de `BlockHead` y su prop `display`, y las clases `eyebrow` de los
 títulos escritos a mano.
+
+## [2026-11-28] ADR-286 · El monograma solo cuando informa; dos formas, no tres (S7; enmienda la regla 7 del sistema, ADR-210 y ADR-177 § 3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S7 (opción A). En la pieza de Hoy «VR» salía en las catorce filas
+aunque el titular ya decía «Vol Ras» y todo era de Vol Ras. Había tres piezas de iniciales (`IdentityMark`,
+`ChatMonogram` cuadrado o redondo, `Avatar`) y dos colores para ti (gris en el raíl, verde grande en Ajustes).
+
+**Decisión.**
+1. **Solo con mezcla** (`marksInform`, con test): las filas llevan el monograma de su proyecto solo si la lista mezcla
+   dos o más; con uno, la cabecera lo dice y las filas no lo repiten. Aplicado a la pieza de Hoy; las listas que
+   mezclan (Lo que viene, la Agenda, Conversaciones) lo conservan.
+2. **Dos formas:** `IdentityMark` para lo tuyo (proyecto, espacio); para la gente y las organizaciones de fuera,
+   iniciales grises en un círculo. `ChatMonogram` deja el cuadrado de la organización; `Avatar` toma la misma regla de
+   iniciales (`$lib/monogram`); tu avatar de Ajustes es el `Avatar` gris, no un círculo del color del espacio.
+
+**Qué no cambia.** La ficha de tres del monograma (ADR-210), los colores de identidad, el monograma de la cabecera.
+
+**Cómo se revierte.** Quitar la condición `rowMarks` de `DeskDay`, devolver el radio de `ChatMonogram` a la
+organización y el círculo de color a Ajustes.

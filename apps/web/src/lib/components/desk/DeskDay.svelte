@@ -35,6 +35,7 @@
   import { toStore } from 'svelte/store';
   import Button from '$lib/components/Button.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
+  import { marksInform } from '$lib/utils/identity';
   import MapLink from '$lib/components/MapLink.svelte';
   import { dualTime, hourMark, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
   import { LOCALE_TAG, t, tradeFor, type Locale, type Voice } from '$lib/i18n';
@@ -540,6 +541,9 @@
   /** What comes names you: «estás a las 16h» instead of its own hour (ADR-234). */
   let nextStop = $derived(next && next.ref.of === 'performance' ? yourStop(next.ref.row as PerformanceEvent, me) : null);
 
+  /** S7 (ADR-286): the rows carry their project's mark only when the day mixes
+      projects; one project, and the head already says whose. */
+  let rowMarks = $derived(agenda ? marksInform(agenda.points.map((p) => p.ref.row.project?.id)) : false);
   /** A row's own address: its record, else the day in the Planner. */
   const rowHref = (p: AgendaPoint) => pulseSlip(p.ref, agenda!.day, slipCtx).href ?? undefined;
 </script>
@@ -641,7 +645,7 @@
               <span class="piece__h">{p.at ? hour(p.at, p.tz) : t('planner.all_day', locale)}</span>
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
                 <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
-                {@render mark(p.ref.row.project)}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
+                {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
                     ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
                   >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span

@@ -72,7 +72,13 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Decisión:** 146, pedido de Marco: «la hora al tamaño de la cosa, no solo la cuenta atrás».
 - **Enmienda (ADR-207):** a la izquierda va de quién es, no qué es; la palabra baja a la segunda línea (regla 19).
 
-### 7. El monograma del proyecto delante de cada cosa. DECIDIDO
+### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
+
+**Desde S7:** si todas las filas son de un proyecto (y la cabecera ya lo dice), las filas no lo repiten
+(`marksInform` en `$lib/utils/identity`); con mezcla, cada fila lo lleva. Dos formas, no tres: el monograma
+(`IdentityMark`) para lo tuyo, proyecto y espacio; iniciales grises en un círculo para la gente y las organizaciones de
+fuera (`ChatMonogram` y `Avatar`, con una sola regla de iniciales), y tu avatar en ese mismo gris. Lo de abajo es la
+regla de origen.
 
 Cada cosa de la pieza llena, del día y de las fichas lleva el monograma de su proyecto (`IdentityMark` mini, tres
 letras sobre su tinte). Sustituye a los cuadraditos de color. En una pieza estrecha va encima de la palabra, no al
