@@ -1046,7 +1046,10 @@
     // «Compartir» (ADR-222, ADR-230): sharing lives in the pass. The dialog
     // opens for everyone; whoever cannot edit the performance cannot manage
     // links (the endpoint would answer 403), so it shows them only the preview.
-    out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+    // While «Hoja de ruta sin compartir» offers it right above, once (neon M7).
+    if (!missing.some((m) => m.kind === 'roadsheet_unshared')) {
+      out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+    }
     return out;
   });
 
