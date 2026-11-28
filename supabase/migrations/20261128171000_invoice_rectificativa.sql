@@ -1,0 +1,477 @@
+-- K2 (repaso 28-11) · Facturas rectificativas y los campos fiscales que
+-- faltaban. ADR-261.
+--
+-- Una factura emitida no se toca (20261128170000): se corrige con una
+-- rectificativa (RD 1619/2012, art. 15), que es otra factura, con su propia
+-- serie correlativa por emisor y año («REC 2026-0001»), que dice a cuál
+-- rectifica (número y fecha), por qué y de qué modo:
+--   · por diferencias: lleva solo lo que cambia (−1.000 si el caché bajó mil;
+--     todo en negativo si la operación se anula entera).
+--   · por sustitución: lleva la factura entera, corregida, y sustituye a la
+--     original (sirve para corregir datos, como el NIF del cliente).
+-- El motivo, con los códigos de Verifactu (R1 a R4; R5 es para simplificadas,
+-- que Hour no hace).
+--
+--   1. Columnas: `rectifies_invoice_id`, `rectification_mode`,
+--      `rectification_code`, `rectification_reason`, y `operation_date` (la
+--      fecha de la operación cuando no es la de expedición, art. 6.1.f).
+--   2. `doc_type` admite 'rectificativa'; la serie admite 'rectificativa',
+--      ligada a la identidad fiscal emisora como la legal.
+--   3. Los impuestos de una rectificativa por diferencias pueden ir en
+--      negativo: el signo se mide contra la base, no contra cero.
+--   4. `next_invoice_number`: misma firma; REC para la rectificativa.
+--   5. `issue_invoice`: la rectificativa pide lo mismo que la factura, más que
+--      su original siga emitida y que el emisor sea el mismo. Fija
+--      `operation_date` con la última función del bolo si no es hoy.
+--   6. `create_rectificativa`: hace el borrador de la rectificativa desde una
+--      factura emitida, con los impuestos de la original sobre la base nueva.
+--   7. `set_invoice_tax_lines`: cambiar los impuestos de un borrador (antes de
+--      emitir se ve la factura y se puede pasar, por ejemplo, a inversión del
+--      sujeto pasivo para un teatro de otro país de la UE).
+--
+-- Rollback: DROP de las dos funciones nuevas; volver a las definiciones de
+-- 20261128170000 (issue_invoice) y 20260722104500 (next_invoice_number); los
+-- CHECK a su forma anterior (no debe quedar ninguna rectificativa); DROP de
+-- las columnas.
+
+-- ── 1 · Columnas ──────────────────────────────────────────────────────────
+ALTER TABLE public.invoice
+  ADD COLUMN rectifies_invoice_id uuid REFERENCES public.invoice (id),
+  ADD COLUMN rectification_mode text,
+  ADD COLUMN rectification_code text,
+  ADD COLUMN rectification_reason text,
+  ADD COLUMN operation_date date;
+
+COMMENT ON COLUMN public.invoice.rectifies_invoice_id IS
+  'The issued invoice this rectificativa corrects (RD 1619/2012 art. 15). Set only by create_rectificativa.';
+COMMENT ON COLUMN public.invoice.rectification_mode IS
+  'difference (lleva solo lo que cambia, Verifactu I) or substitution (sustituye a la original, Verifactu S).';
+COMMENT ON COLUMN public.invoice.rectification_code IS
+  'Verifactu TipoFactura of the rectificativa: R1 (art. 80 Uno, Dos y Seis LIVA, o error fundado en derecho), R2 (art. 80.Tres), R3 (art. 80.Cuatro), R4 (resto).';
+COMMENT ON COLUMN public.invoice.operation_date IS
+  'Fecha de la operación when it is not the issue date (RD 1619/2012 art. 6.1.f): the last function of the bolo, set by issue_invoice.';
+
+ALTER TABLE public.invoice DROP CONSTRAINT invoice_doc_type_valid;
+ALTER TABLE public.invoice ADD CONSTRAINT invoice_doc_type_valid
+  CHECK (doc_type IN ('factura', 'proforma', 'rectificativa'));
+
+ALTER TABLE public.invoice ADD CONSTRAINT invoice_rectificativa_shape CHECK (
+  (doc_type = 'rectificativa'
+    AND rectifies_invoice_id IS NOT NULL
+    AND rectification_mode IN ('difference', 'substitution')
+    AND rectification_code IN ('R1', 'R2', 'R3', 'R4')
+    AND length(btrim(coalesce(rectification_reason, ''))) BETWEEN 1 AND 500)
+  OR
+  (doc_type <> 'rectificativa'
+    AND rectifies_invoice_id IS NULL
+    AND rectification_mode IS NULL
+    AND rectification_code IS NULL
+    AND rectification_reason IS NULL)
+);
+
+CREATE INDEX invoice_rectifies_idx ON public.invoice (rectifies_invoice_id)
+  WHERE rectifies_invoice_id IS NOT NULL;
+
+-- ── 2 · La serie de las rectificativas ────────────────────────────────────
+ALTER TABLE public.invoice_number_series DROP CONSTRAINT invoice_series_scope_kind_valid;
+ALTER TABLE public.invoice_number_series ADD CONSTRAINT invoice_series_scope_kind_valid
+  CHECK (scope_kind IN ('legal', 'proforma', 'rectificativa'));
+ALTER TABLE public.invoice_number_series DROP CONSTRAINT invoice_series_scope_shape;
+ALTER TABLE public.invoice_number_series ADD CONSTRAINT invoice_series_scope_shape CHECK (
+  (scope_kind IN ('legal', 'rectificativa') AND fiscal_identity_id IS NOT NULL AND scope_ref = fiscal_identity_id)
+  OR (scope_kind = 'proforma' AND fiscal_identity_id IS NULL AND scope_ref = workspace_id)
+);
+
+-- ── 3 · El signo de un impuesto, contra su base ───────────────────────────
+ALTER TABLE public.invoice_tax_line DROP CONSTRAINT invoice_tax_line_amount_sign;
+ALTER TABLE public.invoice_tax_line ADD CONSTRAINT invoice_tax_line_amount_sign CHECK (
+  (kind = 'exempt' AND amount = 0)
+  OR (kind = 'add' AND amount * base_amount >= 0)
+  OR (kind = 'withhold' AND amount * base_amount <= 0)
+);
+
+-- ── 4 · next_invoice_number ───────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.next_invoice_number(p_workspace_id uuid, p_doc_type text, p_fiscal_identity_id uuid, p_year integer)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_scope_kind text := CASE p_doc_type WHEN 'factura' THEN 'legal' WHEN 'rectificativa' THEN 'rectificativa' ELSE 'proforma' END;
+  v_prefix     text := CASE p_doc_type WHEN 'factura' THEN 'FAC' WHEN 'rectificativa' THEN 'REC' ELSE 'PRO' END;
+  v_scope_ref  uuid := CASE WHEN v_scope_kind = 'proforma' THEN p_workspace_id ELSE p_fiscal_identity_id END;
+  v_seq        integer;
+BEGIN
+  IF p_doc_type NOT IN ('factura', 'proforma', 'rectificativa') THEN
+    RAISE EXCEPTION 'doc_type must be factura, proforma or rectificativa' USING ERRCODE = '22023';
+  END IF;
+  IF v_scope_kind <> 'proforma' AND p_fiscal_identity_id IS NULL THEN
+    RAISE EXCEPTION 'a legal invoice requires an issuer fiscal identity' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.invoice_number_series (
+    workspace_id, scope_kind, fiscal_identity_id, scope_ref, year, next_seq
+  ) VALUES (
+    p_workspace_id, v_scope_kind,
+    CASE WHEN v_scope_kind = 'proforma' THEN NULL ELSE p_fiscal_identity_id END,
+    v_scope_ref, p_year, 2
+  )
+  ON CONFLICT (scope_kind, scope_ref, year) DO UPDATE
+    SET next_seq = public.invoice_number_series.next_seq + 1, updated_at = now()
+  RETURNING next_seq - 1 INTO v_seq;
+
+  RETURN v_prefix || ' ' || p_year::text || '-' || lpad(v_seq::text, 4, '0');
+END;
+$function$;
+
+-- ── 5 · issue_invoice ─────────────────────────────────────────────────────
+CREATE OR REPLACE FUNCTION public.issue_invoice(p_invoice_id uuid)
+ RETURNS invoice
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller    uuid := auth.uid();
+  v_inv       public.invoice;
+  v_orig      public.invoice;
+  v_ws        public.workspace;
+  v_issuer_id   uuid;
+  v_payer_id    uuid;
+  v_issuer_snap jsonb;
+  v_payer_snap  jsonb;
+  v_year        integer;
+  v_number      text;
+  v_missing     text[];
+  v_operation   date;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_inv
+  FROM public.invoice
+  WHERE id = p_invoice_id AND deleted_at IS NULL
+  FOR UPDATE;
+
+  IF v_inv.id IS NULL OR NOT (
+    (v_inv.project_id IS NOT NULL AND public.has_permission(v_inv.project_id, 'edit:money'))
+    OR (v_inv.project_id IS NULL AND public.is_workspace_admin(v_inv.workspace_id))
+  ) THEN
+    RAISE EXCEPTION 'invoice not found or edit:money required' USING ERRCODE = '42501';
+  END IF;
+
+  IF v_inv.status <> 'draft' THEN
+    RAISE EXCEPTION 'only a draft invoice can be issued' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_ws FROM public.workspace WHERE id = v_inv.workspace_id;
+
+  -- Issuer: per-workspace override wins, else the account default.
+  v_issuer_id := coalesce(
+    v_ws.fiscal_identity_id,
+    (SELECT a.default_fiscal_identity_id FROM public.account a WHERE a.id = v_ws.account_id)
+  );
+  v_payer_id := v_inv.payer_fiscal_identity_id;
+
+  -- Re-validate ownership at the snapshot boundary (defence-in-depth).
+  IF v_issuer_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.fiscal_identity fi
+    WHERE fi.id = v_issuer_id AND fi.kind = 'issuer' AND fi.deleted_at IS NULL
+      AND (fi.workspace_id = v_inv.workspace_id OR fi.account_id = v_ws.account_id)
+  ) THEN
+    v_issuer_id := NULL;
+  END IF;
+  IF v_payer_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.fiscal_identity fi
+    WHERE fi.id = v_payer_id AND fi.kind = 'receiver' AND fi.deleted_at IS NULL
+      AND fi.workspace_id = v_inv.workspace_id
+  ) THEN
+    v_payer_id := NULL;
+  END IF;
+
+  v_issuer_snap := CASE WHEN v_issuer_id IS NOT NULL
+    THEN public.fiscal_identity_snapshot(v_issuer_id) ELSE NULL END;
+  v_payer_snap := CASE WHEN v_payer_id IS NOT NULL
+    THEN public.fiscal_identity_snapshot(v_payer_id) ELSE NULL END;
+
+  IF v_inv.doc_type IN ('factura', 'rectificativa') THEN
+    IF v_issuer_snap IS NULL THEN
+      RAISE EXCEPTION 'set a valid issuer fiscal identity before issuing a factura' USING ERRCODE = '22023';
+    END IF;
+    IF v_payer_snap IS NULL THEN
+      RAISE EXCEPTION 'a factura requires a valid receiver fiscal identity' USING ERRCODE = '22023';
+    END IF;
+    -- K2 (RD 1619/2012 art. 6.1): name, NIF and address of both parties.
+    v_missing := private.fiscal_snapshot_missing(v_issuer_snap);
+    IF cardinality(v_missing) > 0 THEN
+      RAISE EXCEPTION 'the issuer fiscal data is incomplete: %', array_to_string(v_missing, ', ')
+        USING ERRCODE = '22023', HINT = 'issuer_incomplete';
+    END IF;
+    v_missing := private.fiscal_snapshot_missing(v_payer_snap);
+    IF cardinality(v_missing) > 0 THEN
+      RAISE EXCEPTION 'the payer fiscal data is incomplete: %', array_to_string(v_missing, ', ')
+        USING ERRCODE = '22023', HINT = 'payer_incomplete';
+    END IF;
+  END IF;
+
+  -- A rectificativa: its original is still an issued invoice of the same
+  -- issuer (a correlative series is per issuer, and so is what it corrects).
+  IF v_inv.doc_type = 'rectificativa' THEN
+    SELECT * INTO v_orig FROM public.invoice
+    WHERE id = v_inv.rectifies_invoice_id AND deleted_at IS NULL;
+    IF v_orig.id IS NULL OR v_orig.status NOT IN ('issued', 'paid') THEN
+      RAISE EXCEPTION 'the invoice to rectify is not an issued invoice' USING ERRCODE = '22023';
+    END IF;
+    IF v_orig.issuer_fiscal_identity_id IS DISTINCT FROM v_issuer_id THEN
+      RAISE EXCEPTION 'a rectificativa is issued by the same issuer as the invoice it corrects'
+        USING ERRCODE = '22023', HINT = 'issuer_changed';
+    END IF;
+  END IF;
+
+  -- The date of the operation, when it is not today: the last function of
+  -- the invoice's bolos (a rectificativa keeps its original's).
+  v_operation := coalesce(
+    v_inv.operation_date,
+    v_orig.operation_date,
+    (SELECT max(pf.performed_at)::date
+       FROM public.invoice_line il
+       JOIN public.performance pf ON pf.bolo_id = il.bolo_id AND pf.deleted_at IS NULL
+      WHERE il.invoice_id = v_inv.id)
+  );
+  IF v_operation = CURRENT_DATE THEN
+    v_operation := NULL;
+  END IF;
+
+  -- Number is assigned only after every guard passes — no burnt correlatives.
+  -- K2: the invoice is dated the day it is issued (fecha de expedición).
+  v_year := extract(year FROM CURRENT_DATE)::integer;
+  v_number := public.next_invoice_number(v_inv.workspace_id, v_inv.doc_type, v_issuer_id, v_year);
+
+  UPDATE public.invoice SET
+    status                    = 'issued',
+    number                    = v_number,
+    issued_on                 = CURRENT_DATE,
+    operation_date            = v_operation,
+    due_on                    = CASE WHEN due_on < CURRENT_DATE THEN CURRENT_DATE ELSE due_on END,
+    expected_on               = CASE WHEN expected_on < CURRENT_DATE THEN CURRENT_DATE ELSE expected_on END,
+    issuer_fiscal_identity_id = v_issuer_id,
+    issuer_snapshot           = v_issuer_snap,
+    payer_snapshot            = v_payer_snap,
+    updated_at                = now()
+  WHERE id = v_inv.id
+  RETURNING * INTO v_inv;
+
+  RETURN v_inv;
+END;
+$function$;
+
+-- ── 6 · create_rectificativa ──────────────────────────────────────────────
+-- p_subtotal is the base the invoice SHOULD have had (0 to cancel it whole).
+-- By difference the rectificativa carries p_subtotal − the original's; by
+-- substitution, p_subtotal itself. The taxes are the original's, on the new
+-- base. The payer is the original's organization with its fiscal record as it
+-- is now (a corrected NIF is what a substitution is for).
+CREATE OR REPLACE FUNCTION public.create_rectificativa(
+  p_invoice_id uuid,
+  p_mode text,
+  p_code text,
+  p_reason text,
+  p_subtotal numeric
+)
+ RETURNS invoice
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_orig   public.invoice;
+  v_inv    public.invoice;
+  v_base   numeric;
+  v_total  numeric;
+  v_desc   text;
+  v_bolo   uuid;
+  v_t      record;
+  v_amount numeric;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+  IF p_mode NOT IN ('difference', 'substitution') THEN
+    RAISE EXCEPTION 'mode must be difference or substitution' USING ERRCODE = '22023';
+  END IF;
+  IF p_code NOT IN ('R1', 'R2', 'R3', 'R4') THEN
+    RAISE EXCEPTION 'code must be R1, R2, R3 or R4' USING ERRCODE = '22023';
+  END IF;
+  IF length(btrim(coalesce(p_reason, ''))) NOT BETWEEN 1 AND 500 THEN
+    RAISE EXCEPTION 'a rectificativa needs a reason' USING ERRCODE = '22023';
+  END IF;
+  IF p_subtotal IS NULL OR p_subtotal < 0 THEN
+    RAISE EXCEPTION 'the corrected base cannot be negative' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_orig FROM public.invoice
+  WHERE id = p_invoice_id AND deleted_at IS NULL
+  FOR UPDATE;
+
+  IF v_orig.id IS NULL OR NOT (
+    (v_orig.project_id IS NOT NULL AND public.has_permission(v_orig.project_id, 'edit:money'))
+    OR (v_orig.project_id IS NULL AND public.is_workspace_admin(v_orig.workspace_id))
+  ) THEN
+    RAISE EXCEPTION 'invoice not found or edit:money required' USING ERRCODE = '42501';
+  END IF;
+  IF v_orig.doc_type NOT IN ('factura', 'rectificativa') OR v_orig.status NOT IN ('issued', 'paid') THEN
+    RAISE EXCEPTION 'only an issued invoice is rectified' USING ERRCODE = '22023';
+  END IF;
+  -- One open correction at a time: a second draft would race for the same base.
+  IF EXISTS (
+    SELECT 1 FROM public.invoice r
+    WHERE r.rectifies_invoice_id = v_orig.id AND r.status = 'draft' AND r.deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'this invoice already has a draft rectificativa' USING ERRCODE = '22023', HINT = 'draft_exists';
+  END IF;
+
+  v_base := round(CASE WHEN p_mode = 'difference' THEN p_subtotal - v_orig.subtotal ELSE p_subtotal END, 2);
+  IF p_mode = 'difference' AND v_base = 0 THEN
+    RAISE EXCEPTION 'a rectificativa by difference needs a different amount; to correct data, substitute'
+      USING ERRCODE = '22023', HINT = 'no_difference';
+  END IF;
+
+  SELECT il.description, il.bolo_id INTO v_desc, v_bolo
+  FROM public.invoice_line il WHERE il.invoice_id = v_orig.id
+  ORDER BY il.created_at LIMIT 1;
+
+  INSERT INTO public.invoice (
+    workspace_id, project_id, status, doc_type, country, subtotal, total, currency,
+    payer_organization_id, payer_fiscal_identity_id, operation_date, created_by,
+    rectifies_invoice_id, rectification_mode, rectification_code, rectification_reason
+  ) VALUES (
+    v_orig.workspace_id, v_orig.project_id, 'draft', 'rectificativa', v_orig.country, v_base, v_base,
+    v_orig.currency, v_orig.payer_organization_id,
+    coalesce(
+      (SELECT fi.id FROM public.workspace_organization o
+         JOIN public.fiscal_identity fi ON fi.id = o.fiscal_identity_id
+          AND fi.workspace_id = o.workspace_id AND fi.kind = 'receiver' AND fi.deleted_at IS NULL
+        WHERE o.id = v_orig.payer_organization_id AND o.deleted_at IS NULL),
+      v_orig.payer_fiscal_identity_id
+    ),
+    v_orig.operation_date, v_caller,
+    v_orig.id, p_mode, p_code, btrim(p_reason)
+  ) RETURNING * INTO v_inv;
+
+  INSERT INTO public.invoice_line (workspace_id, invoice_id, bolo_id, description, quantity, unit_amount)
+  VALUES (v_orig.workspace_id, v_inv.id, v_bolo, coalesce(v_desc, v_orig.number), 1, v_base);
+
+  v_total := v_base;
+  FOR v_t IN
+    SELECT label, kind, rate_pct, exempt_reason, ordinal
+    FROM public.invoice_tax_line WHERE invoice_id = v_orig.id ORDER BY ordinal
+  LOOP
+    v_amount := CASE v_t.kind
+      WHEN 'add'      THEN round(v_base * v_t.rate_pct / 100, 2)
+      WHEN 'withhold' THEN -round(v_base * v_t.rate_pct / 100, 2)
+      ELSE 0
+    END;
+    v_total := v_total + v_amount;
+    INSERT INTO public.invoice_tax_line (
+      workspace_id, invoice_id, label, kind, rate_pct, base_amount, amount, exempt_reason, ordinal
+    ) VALUES (
+      v_orig.workspace_id, v_inv.id, v_t.label, v_t.kind, v_t.rate_pct, v_base, v_amount, v_t.exempt_reason, v_t.ordinal
+    );
+  END LOOP;
+
+  UPDATE public.invoice SET total = v_total WHERE id = v_inv.id RETURNING * INTO v_inv;
+  RETURN v_inv;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.create_rectificativa(uuid, text, text, text, numeric) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.create_rectificativa(uuid, text, text, text, numeric) TO authenticated;
+
+-- ── 7 · set_invoice_tax_lines ─────────────────────────────────────────────
+-- The taxes of a draft, replaced whole and the total recomputed: the same
+-- validation as create_invoice_from_bolo. Not on an issued invoice (its guard
+-- refuses it anyway).
+CREATE OR REPLACE FUNCTION public.set_invoice_tax_lines(p_invoice_id uuid, p_tax_lines jsonb)
+ RETURNS invoice
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_inv    public.invoice;
+  v_elem   jsonb;
+  v_label  text;
+  v_kind   text;
+  v_rate   numeric;
+  v_reason text;
+  v_amount numeric;
+  v_total  numeric;
+  v_ordinal integer := 0;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+  IF jsonb_typeof(coalesce(p_tax_lines, '[]'::jsonb)) <> 'array' THEN
+    RAISE EXCEPTION 'tax_lines must be a JSON array' USING ERRCODE = '22023';
+  END IF;
+
+  SELECT * INTO v_inv FROM public.invoice
+  WHERE id = p_invoice_id AND deleted_at IS NULL
+  FOR UPDATE;
+
+  IF v_inv.id IS NULL OR NOT (
+    (v_inv.project_id IS NOT NULL AND public.has_permission(v_inv.project_id, 'edit:money'))
+    OR (v_inv.project_id IS NULL AND public.is_workspace_admin(v_inv.workspace_id))
+  ) THEN
+    RAISE EXCEPTION 'invoice not found or edit:money required' USING ERRCODE = '42501';
+  END IF;
+  IF v_inv.status <> 'draft' THEN
+    RAISE EXCEPTION 'only a draft changes its taxes' USING ERRCODE = '22023', HINT = 'invoice_final';
+  END IF;
+
+  DELETE FROM public.invoice_tax_line WHERE invoice_id = v_inv.id;
+  v_total := v_inv.subtotal;
+
+  FOR v_elem IN SELECT value FROM jsonb_array_elements(coalesce(p_tax_lines, '[]'::jsonb))
+  LOOP
+    v_label  := btrim(coalesce(v_elem->>'label', ''));
+    v_kind   := coalesce(v_elem->>'kind', '');
+    v_rate   := coalesce((v_elem->>'rate_pct')::numeric, 0);
+    v_reason := nullif(btrim(coalesce(v_elem->>'exempt_reason', '')), '');
+    IF v_label = '' OR length(v_label) > 60 THEN
+      RAISE EXCEPTION 'tax line label is required' USING ERRCODE = '22023';
+    END IF;
+    IF v_kind NOT IN ('add', 'withhold', 'exempt') THEN
+      RAISE EXCEPTION 'tax line kind must be add, withhold or exempt' USING ERRCODE = '22023';
+    END IF;
+    IF v_rate < 0 OR v_rate > 100 THEN
+      RAISE EXCEPTION 'tax line rate must be between 0 and 100' USING ERRCODE = '22023';
+    END IF;
+    IF v_kind = 'exempt' AND v_reason IS NULL THEN
+      RAISE EXCEPTION 'an exempt tax line needs a reason' USING ERRCODE = '22023';
+    END IF;
+    v_amount := CASE v_kind
+      WHEN 'add'      THEN round(v_inv.subtotal * v_rate / 100, 2)
+      WHEN 'withhold' THEN -round(v_inv.subtotal * v_rate / 100, 2)
+      ELSE 0
+    END;
+    v_total := v_total + v_amount;
+    INSERT INTO public.invoice_tax_line (
+      workspace_id, invoice_id, label, kind, rate_pct, base_amount, amount, exempt_reason, ordinal
+    ) VALUES (
+      v_inv.workspace_id, v_inv.id, v_label, v_kind, v_rate, v_inv.subtotal, v_amount, v_reason, v_ordinal
+    );
+    v_ordinal := v_ordinal + 1;
+  END LOOP;
+
+  UPDATE public.invoice SET total = v_total WHERE id = v_inv.id RETURNING * INTO v_inv;
+  RETURN v_inv;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.set_invoice_tax_lines(uuid, jsonb) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.set_invoice_tax_lines(uuid, jsonb) TO authenticated;
