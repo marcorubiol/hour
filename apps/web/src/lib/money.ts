@@ -12,6 +12,7 @@ import { localDayISO } from './datetime';
 import { DEFAULT_SEASON_START_MONTH, seasonStartFor, seasonYearOf, type SeasonStarts } from './season-year';
 import { appLocale, LOCALE_TAG, t, type Locale } from './i18n';
 import type { ResolvedScope } from './nav';
+import { performanceStatusTone, type StatusTone } from './performance';
 
 export type PaymentMethod = Enums<'payment_method'>;
 export const PAYMENT_METHODS = Constants.public.Enums.payment_method;
@@ -132,6 +133,40 @@ export function taxLineLabel(tax: { label: string; kind: string; rate_pct: numbe
 	if (tax.kind === 'exempt' || tax.rate_pct == null) return tax.label;
 	const rate = `${tax.rate_pct}%`;
 	return tax.label.replace(/\s+/g, '').endsWith(rate) ? tax.label : `${tax.label} ${rate}`;
+}
+
+/**
+ * The taxes of a document as one short note, «+21 % IVA −15 % IRPF» (K8,
+ * ADR-258): the figures of the bank (invoices, payments) carry their taxes,
+ * and this says which, next to them. An exempt line says its name. Empty when
+ * the document has none.
+ */
+export function taxNote(
+	lines: readonly { label: string; kind: string; rate_pct: number | null }[],
+	locale: Locale = appLocale(),
+): string {
+	const pct = new Intl.NumberFormat(LOCALE_TAG[locale], { style: 'percent', maximumFractionDigits: 2 });
+	return [...lines]
+		.sort((a, b) => (a.kind === 'add' ? 0 : 1) - (b.kind === 'add' ? 0 : 1))
+		.map((l) => {
+			if (l.kind === 'exempt' || l.rate_pct == null) return l.label;
+			const label = l.label.replace(/\s*\d+([.,]\d+)?\s*%\s*$/, '');
+			return `${l.kind === 'withhold' ? '\u2212' : '+'}${pct.format(Number(l.rate_pct) / 100)} ${label}`;
+		})
+		.join(' ');
+}
+
+/**
+ * One note for many documents: theirs when they all say the same, else null.
+ * An empty string is an answer: they agree on carrying no taxes, and nothing
+ * is said (review 5); null is «they differ», «con impuestos».
+ */
+export function sharedTaxNote(
+	docs: readonly { tax_lines: readonly { label: string; kind: string; rate_pct: number | null }[] }[],
+	locale: Locale = appLocale(),
+): string | null {
+	const notes = new Set(docs.map((d) => taxNote(d.tax_lines, locale)));
+	return notes.size === 1 ? [...notes][0]! : null;
 }
 
 export interface MoneyInvoiceItem {
@@ -404,6 +439,14 @@ export function fmtCurrency(amount: number, currency: string | null, locale: Loc
 	return numberFormat(locale, 0, currency || 'EUR').format(amount);
 }
 
+/**
+ * «148,35 €» when there are cents, «300 €» when there are none (S4, review
+ * B7): what is paid to a person, or a sum that must add up, keeps its cents.
+ */
+export function fmtAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return Number.isInteger(Math.round(amount * 100) / 100) ? fmtCurrency(amount, currency, locale) : fmtFee(amount, currency, locale);
+}
+
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */
 function wordOr(key: string, locale: Locale, fallback: string): string {
 	const out = t(key, locale);
@@ -428,12 +471,35 @@ export function paymentMethodLabel(method: string, locale: Locale): string {
 	return wordOr(`books.method_${method}`, locale, method);
 }
 
-/** Invoice lifecycle → StateBadge tone. */
-export function invoiceTone(status: string): 'neutral' | 'warning' | 'faint' | 'danger' {
-	if (status === 'issued') return 'warning';
-	if (status === 'paid') return 'faint';
-	if (status === 'cancelled') return 'danger';
+/**
+ * Invoice lifecycle → StateBadge tone. In ink (S1, review B4): the amber of
+ * a money screen is what is late, said once, and red is a clash, never a
+ * document. Issued is the normal state of an invoice.
+ */
+export function invoiceTone(status: string): 'neutral' | 'faint' {
+	if (status === 'paid' || status === 'cancelled') return 'faint';
 	return 'neutral';
+}
+
+/**
+ * What a bolo's status says in the book (review M2): only how certain the deal
+ * is. «facturado» and «cobrado» are old words of the same column; billing and
+ * collecting live in their own columns (document, collect), so here they read
+ * «hecho».
+ */
+export function boloCertainty(status: string): string {
+	return status === 'invoiced' || status === 'paid' ? 'done' : status;
+}
+
+/**
+ * A bolo's status → StateBadge tone on the money screens (Cuentas, a tour's
+ * money, the bolo's sheet): the function's tones, but «facturado» in ink and
+ * «cancelado» faint (S1, review B4). The Planner keeps its own.
+ */
+export function boloStatusTone(status: string): StatusTone {
+	if (status === 'invoiced') return 'neutral';
+	if (status === 'cancelled') return 'faint';
+	return performanceStatusTone(status);
 }
 
 /**
@@ -689,10 +755,32 @@ export interface BoloMoney {
 	 * so the figure can say why it reads 0 with confirmed fees on screen.
 	 */
 	toInvoiceLater: boolean;
+	/**
+	 * Why the bolo is in «Tengo que facturar» (K1, review B2), the ONE rule the
+	 * card and the book's «Por facturar» filter read: `done` (last function
+	 * past, nothing issued), `draft` (a draft is ready), `soon` (its last
+	 * function within `INVOICE_SOON_DAYS`). Null: it does not ask yet.
+	 */
+	invoiceWhy: InvoiceWhy | null;
 	/** Contracted and no fee yet. */
 	noFee: boolean;
 	collect: CollectState;
+	/**
+	 * What came in, in the business's base (K8, ADR-258). A payment against a
+	 * document is cash, taxes in; it is brought to base at that document's own
+	 * ratio (subtotal / total), so a 2.544 € transfer for a 2.400 € fee is
+	 * 2.400 € collected. A payment against the bolo (an advance on the fee) is
+	 * base already.
+	 */
+	collectedBase: number;
+	/** Still to come in, in base: the contracted fee less `collectedBase`, never below 0. */
+	pendingBase: number;
 }
+
+/** Days before the last function when a bolo already asks for its invoice (M4: «esta semana se factura»). */
+export const INVOICE_SOON_DAYS = 7;
+
+export type InvoiceWhy = 'draft' | 'done' | 'soon';
 
 export interface MoneyContext {
 	invoicesByBolo: ReadonlyMap<string, readonly MoneyInvoiceItem[]>;
@@ -745,6 +833,30 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		(doc === null || doc.status === 'draft');
 	const toInvoice = billable && performed;
 	const toInvoiceLater = billable && !performed;
+	const lastDay = b.last_performed_at?.slice(0, 10) ?? null;
+	const invoiceWhy: InvoiceWhy | null = !billable
+		? null
+		: doc?.status === 'draft'
+			? 'draft'
+			: performed
+				? 'done'
+				: lastDay && lastDay <= addDays(todayDay(ctx.today), INVOICE_SOON_DAYS)
+					? 'soon'
+					: null;
+	// In base (K8): what was paid against a document, at that document's own
+	// ratio; what was paid against the bolo itself (an advance on the fee,
+	// ADR-086 D3), as it is: it was agreed on the fee, without taxes.
+	// Only the documents wholly of this bolo count, as in `collected` and
+	// `boloCredits`: a two-bolo invoice is not paid twice. And never more than
+	// the fee: an advance (base) and the rest of the invoice (total less the
+	// advance, taxes in) would count the advance's taxes twice; the fee is what
+	// was sold, so once everything is in, collected is the fee (ADR-258 § 3).
+	const onDocs = docs
+		.filter((d) => d.lines.every((l) => !l.bolo_id || l.bolo_id === b.id))
+		.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
+	const anchored = Math.max(0, collected - onDocs.reduce((sum, d) => sum + d.paid, 0));
+	const rawBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
+	const collectedBase = fee !== null ? Math.min(fee, rawBase) : rawBase;
 	const target = issued ? Number(issued.total) : fee ?? 0;
 	const collect: CollectState =
 		fee === null && !issued
@@ -768,9 +880,23 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		daysLate,
 		toInvoice,
 		toInvoiceLater,
+		invoiceWhy,
 		noFee: contracted && fee === null,
 		collect,
+		collectedBase,
+		pendingBase: contracted && fee !== null ? Math.max(0, cents(fee - collectedBase)) : 0,
 	};
+}
+
+function cents(n: number): number {
+	return Math.round(n * 100) / 100;
+}
+
+/** subtotal / total of a document: what one euro of it is worth in base. 1 without taxes. */
+export function baseRatio(doc: Pick<MoneyInvoiceItem, 'subtotal' | 'total'> | null): number {
+	const total = Number(doc?.total ?? 0);
+	const subtotal = Number(doc?.subtotal ?? 0);
+	return doc && total > 0 && subtotal > 0 ? subtotal / total : 1;
 }
 
 /**
@@ -838,8 +964,9 @@ interface MoneyPosition {
 	inflow30: number;
 	inflow30Count: number;
 	/**
-	 * Season figures: only bolos of the chosen season. `sold` is the issued or
-	 * paid document's total (taxes in) where there is one, else the fee.
+	 * Season figures: only bolos of the chosen season, all in base (K8,
+	 * ADR-258): `sold` is the contracted fees, `collected` what came in without
+	 * taxes. Issuing an invoice changes none of them.
 	 */
 	sold: number;
 	collected: number;
@@ -924,16 +1051,15 @@ export function moneyPosition(
 		pos.seasonCount += 1;
 		if (m.fee === null) continue;
 		if (m.contracted) {
-			// One base for the whole bar (ADR-123): what the invoice says, taxes
-			// included, where there is one; the fee where there is none yet. So
-			// a bolo collected in full is 100 %, never 121 % of its fee.
-			const invoiced = m.doc && m.doc.status !== 'draft' ? Number(m.doc.total) : null;
-			const value = invoiced ?? m.fee;
-			const collected = Math.min(m.collected, value);
-			pos.sold += value;
+			// The business in base (K8, ADR-258; supersedes ADR-125 § 3): sold is
+			// the fee, collected is what came in without its taxes. Issuing an
+			// invoice moves nothing here; a bolo collected in full is 100 %.
+			const collected = Math.min(m.collectedBase, m.fee);
+			const invoicedOpen = Math.min(cents(m.owed * baseRatio(m.doc)), m.fee - collected);
+			pos.sold += m.fee;
 			pos.collected += collected;
-			pos.invoicedOpen += m.owed;
-			pos.uninvoiced += Math.max(0, value - collected - m.owed);
+			pos.invoicedOpen += invoicedOpen;
+			pos.uninvoiced += Math.max(0, m.fee - collected - invoicedOpen);
 		} else if (m.inProgress) {
 			pos.holds += m.fee;
 			pos.holdsCount += 1;
@@ -1156,7 +1282,8 @@ export function matchesLedgerFilter(m: BoloMoney, filter: LedgerFilter): boolean
 		case 'overdue':
 			return m.overdue;
 		case 'to_invoice':
-			return m.toInvoice;
+			// The same bolos as «Tengo que facturar» (review B2).
+			return m.invoiceWhy !== null;
 		case 'in_progress':
 			return m.inProgress;
 		default:

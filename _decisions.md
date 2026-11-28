@@ -4105,6 +4105,9 @@ carril de Desk.
 
 ## [2026-10-18] ADR-125 · Cuentas: a qué se ata un cobro y en qué base cuentan las cifras
 
+> **Superseded by ADR-258 (2026-11-28), solo en § 3.** La temporada mide en base: «vendido» es el caché y lo
+> cobrado se cuenta sin sus impuestos. El resto sigue.
+
 **Contexto.** Revisión de Cuentas del 2026-10-18 (uso, diseño, cifras y permisos; `build/coordination/review-books/`,
 fuera de git): las cifras no cuadraban entre Cuentas, Documentos y Desk. El cobro desde Cuentas iba siempre al bolo y
 nunca a la factura, el diálogo proponía el caché sin impuestos, y la base de «vendido» y «cobrado» no era la misma.
@@ -9122,3 +9125,80 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
+
+## [2026-11-28] ADR-258 · Cuentas: el negocio sin impuestos, el banco con impuestos (enmienda ADR-125 § 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`, M1 y M5; decisión
+K8 de Marco, opción A). Cuentas mezclaba sin decirlo cachés sin impuestos (2.400) y facturas con impuestos (2.544 =
++21 % IVA −15 % IRPF): «vendido» sumaba el total de lo facturado y el caché del resto (ADR-125 § 3), así que al
+emitir la factura de Zaragoza subía 312 € sin vender nada, y la ficha decía «cobrado 0 / 2.400» de una deuda de 2.544.
+
+**Decisión.**
+1. **El negocio, en base.** El caché, lo vendido, lo que falta por facturar y el resultado (ingresos menos gastos) se
+   cuentan siempre sin impuestos. «Vendido» es la suma de cachés contratados.
+2. **El banco, con impuestos y diciéndolo.** Lo que entra o entrará en el banco (lo que me deben de una factura emitida,
+   lo que entra en 30 días, los cobros, el total de una factura) va con su total, y a su lado la nota de sus impuestos,
+   «+21 % IVA −15 % IRPF» (`taxNote` en `$lib/money`; si varias facturas no coinciden, «con impuestos»).
+3. **Lo cobrado, pasado a base por su factura.** Un cobro contra una factura es dinero del banco, con impuestos: para
+   contarlo en el negocio se multiplica por la proporción de esa factura (subtotal / total), y 2.544 € de Olot son
+   2.400 € cobrados. Un cobro contra el bolo (el anticipo a la firma, ADR-086 D3) se pactó sobre el caché: es base
+   tal cual, y el anticipo de Zaragoza, 1.560 €, cuenta 1.560 € (`BoloMoney.collectedBase`, `pendingBase`).
+4. **Ninguna cifra se mueve sola al emitir.** Emitir solo pasa un bolo de «tengo que facturar» (en base) a «me deben»
+   (con impuestos): dos sitios distintos, cada uno con su base escrita.
+5. **Los gastos, como se apuntan.** Hour no sabe el IVA de un ticket: un gasto cuenta por su importe. El resultado
+   queda un poco por debajo del real cuando la compañía se deduce ese IVA; lo afina la gestoría.
+6. **Otros ingresos** (subvención, patrocinio, coproducción, ADR-259) no llevan impuestos en Hour: cuentan por su
+   importe, en euros (el cobro no tiene moneda propia).
+
+**Fuera.** Un cobro contra una factura cancelada sigue contando (ADR-125 § 8), con la proporción de esa factura.
+
+## [2026-11-28] ADR-259 · La portada de Cuentas son cuatro preguntas; el libro, debajo (enmienda ADR-117 § 1 a 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`; decisiones K1, K3,
+K4, K5 y K7 de Marco, todas en A). Marco: «no entro porque no entiendo». La portada daba unas veinte cifras de
+contable (vendido, facturado, esperado, contratado) antes del primer bolo, y ninguna contestaba sus cuatro preguntas
+del lunes: quién me debe, qué tengo que facturar, qué debo y cuánto ha quedado. «Por facturar 0 €» el día que el
+borrador de Zaragoza estaba listo.
+
+**Decisión.**
+1. **Cuatro tarjetas** (K1, `$lib/books-front`), cada una la suma de las filas que enseña (tres como mucho, «Ver los N»
+   lleva al libro filtrado):
+   - **Me deben**: lo emitido y sin cobrar, con impuestos y su nota (ADR-258); lo vencido es el único ámbar de la
+     pantalla (S1); «entra en 30 días» en la misma línea. Cada fila, «Ha pagado».
+   - **Tengo que facturar**: un trato confirmado o hecho, con caché y sin factura emitida, cuando ya está hecho, cuando
+     su borrador está listo o cuando su última función cae en los próximos 7 días (`INVOICE_SOON_DAYS`, M4). En base.
+     El verbo es «Hacer factura», o «Ver borrador» si lo hay (K2 lo convertirá en «Emitir»).
+   - **Debo**: por persona, lo que adelantó y nadie le ha devuelto.
+   - **Ha quedado**, de la temporada elegida: cobrado + por cobrar − gastado, en base, con la resta escrita.
+2. **«Pide atención» queda para lo que las tarjetas no dicen**: un contrato sin firmar y un trato sin caché. «Lo que
+   entra» mes a mes y la barra de la temporada salen de la portada.
+3. **El libro de bolos va debajo**, igual que antes, en segundo plano.
+4. **Calma** (S8) deja «Me deben», «Tengo que facturar» y «Pide atención»; «Debo», «Ha quedado» y el libro se pliegan.
+
+5. **Otros ingresos** (K4): subvención, patrocinio, coproducción u otro, colgados de un proyecto o de una línea. Son un
+   `payment` sin bolo ni factura, con `project_id` o `line_id` y `category` (`grant`, `sponsorship`, `coproduction`,
+   `other`): la columna y la RPC `create_payment` ya existían (ADR-086 § 4), así que no hay migración. Se apuntan
+   desde «Ha quedado» («+ ingreso») o la pestaña «Otros ingresos» del libro, con «Deshacer»; `GET /api/payments?other=1`
+   los lee. Cuentan en lo cobrado y en lo que ha quedado, por su fecha de cobro, en euros (ADR-258 § 6).
+6. **Resultado por espectáculo y gira** (K3): en Cuentas, debajo de «Pide atención», una tabla de la temporada con
+   cada proyecto y sus líneas (cobrado, por cobrar, gastado, queda, sin impuestos); en la ficha de la línea, el mismo
+   resultado de toda la gira encima de sus cachés (`ResultSum`). Los gastos de una gira suman los suyos y los de sus
+   bolos (A3); un espectáculo suma sus giras. Sustituye las tres cifras «confirmado sin facturar · facturado · cobrado»
+   del módulo de la línea.
+7. **Debo, por persona** (K5): sus adelantos sin devolver y un «Pagado» que los marca devueltos hoy, todos a la vez, con
+   «Deshacer». El caché por función de quien fue aún no existe en Hour (ni caché por persona y espectáculo ni su
+   cruce con «Quién va»): `TeamDebt.fees` es el sitio, hoy siempre vacío, para que entre sin tocar la tarjeta.
+8. **Una ficha del bolo** (K7): el vistazo del bolo, el mismo desde Cuentas, Hoy, la función y el buscador. En el libro,
+   la fila entera lo abre (la ficha desplegada en la tabla desaparece) y `#bolo-<id>` marca la fila y lo abre. La
+   ficha lleva los verbos de la fila: «Ha pagado», «Recordar» (si se debe) y «Hacer factura» (si no hay documento);
+   van a Cuentas con su diálogo abierto (`act=pay|remind|invoice`), también estando ya en Cuentas. Sobre Cuentas no
+   dice «Abrir en Cuentas».
+9. **«Ha pagado» y «Recordar» en la fila** de lo que se debe, en «Me deben» y en el libro. «Recordar» sustituye a
+   «Reclamar» en Cuentas y en la ficha: propone el texto (factura, importe, función, fecha esperada), que se copia,
+   se abre en el correo o se lleva a la conversación del bolo. En el libro, vencido y por facturar van en tinta: el
+   ámbar de la pantalla es el de «Me deben» (S1).
+10. **Una factura pasa a pagada con su anticipo** (revisión de Neon, B1; migración `20261128140000`): lo pagado de una
+    factura es lo cobrado contra ella más lo cobrado contra su bolo sin factura, si la factura es entera de ese bolo
+    (la regla de `boloCredits`). Lo calcula `invoice_paid_amount`, que leen el disparador que deriva el estado y el
+    guardián que impide ponerlo a mano. Un anticipo que se apunta o se quita después de emitir recalcula las facturas
+    de su bolo. Prueba local: `supabase/tests/invoice_paid_counts_bolo_advance.sql`; RLS: `payment.test.ts`.
