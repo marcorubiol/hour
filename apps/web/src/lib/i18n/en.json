@@ -399,6 +399,7 @@
   "perf.hold_notice_suffix": "days before",
   "perf.hold_notice_none": "no notice: this hold never turns urgent",
   "perf.hold_notice_not_saved": "Created, but the notice wasn't saved. Set it from the performance page.",
+  "perf.start_not_saved": "Added, but without its time: set it on the pass.",
   "perf.hold_notice_not_saved@music": "Created, but the notice wasn’t saved. Set it from the show page.",
   "perf.hold_notice_invalid": "Notice must be a whole number of days between 0 and 365: nothing was saved.",
   "perf.bolo": "Deal",

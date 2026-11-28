@@ -718,8 +718,9 @@
         return { what, day, undo: async () => (id ? undoAvailability(id, queryClient) : undefined), made: [] };
       }
       if (draft.type === 'performance') {
-        const { rows, noticeFailed } = await createPerformances(performanceBody(draft, plan), draft.notice);
+        const { rows, noticeFailed, startFailed } = await createPerformances(performanceBody(draft, plan), draft.notice);
         if (noticeFailed) addToast({ tone: 'warning', message: tr('perf.hold_notice_not_saved') });
+        if (startFailed) addToast({ tone: 'warning', message: tr('perf.start_not_saved') });
         const made = rows.map((r) => r.id);
         return { what, day, undo: () => undoPerformances(made, queryClient), perf: rows[0], made };
       }

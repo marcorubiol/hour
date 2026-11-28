@@ -11,7 +11,8 @@
  * Best effort: the gig is already created. Returns the instant written, or
  * null when it could not be.
  */
-import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { dayKeyInTz } from '$lib/planner';
 
 export async function writeShowStart(
   env: SupabaseEnv,
@@ -34,4 +35,22 @@ export async function writeShowStart(
     console.warn('[performances] show start not written:', err);
     return null;
   }
+}
+
+/** The clock a new gig's hour is read in: its space's (it is born without a venue). */
+export async function projectTimezone(env: SupabaseEnv, jwt: string, projectId: string): Promise<string | null> {
+  const search = new URLSearchParams({ select: 'workspace:workspace_id(timezone)', id: `eq.${projectId}`, limit: '1' });
+  const { data } = await pgGet<{ workspace: { timezone: string | null } | null }>(env, 'project', jwt, { search });
+  return data[0]?.workspace?.timezone ?? null;
+}
+
+/**
+ * The days whose hour does not fall on them in the space's clock (review 4):
+ * «20h on the 27th» must be the 27th there. A day not in the gig's days is off
+ * too. Empty is all good.
+ */
+export function startOffDays(starts: Readonly<Record<string, string>>, days: readonly string[], tz: string): string[] {
+  return Object.entries(starts)
+    .filter(([day, at]) => !days.includes(day) || dayKeyInTz(at, tz) !== day)
+    .map(([day]) => day);
 }
