@@ -291,7 +291,7 @@
   let attentionRest = $derived(attention.filter((a) => a.kind === 'contract' || a.kind === 'no_fee'));
   const CARD_ROWS = 3;
   let owedList = $derived(owedRows(bolos, moneyOf));
-  let invoiceList = $derived(toInvoiceRows(bolos, moneyOf, today));
+  let invoiceList = $derived(toInvoiceRows(bolos, moneyOf));
   let debts = $derived(teamDebts(expenses));
   let lineNames = $derived(new Map(lineIndex.map((l) => [l.id, { name: l.name, projectId: l.projectId }])));
   let projectNames = $derived(new Map(projectIndex.map((p) => [p.id, { name: p.name }])));
@@ -645,7 +645,7 @@
   // to invoice in words, in ink.
   function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'neutral' | 'faint'; label: string } | null {
     if (m.overdue) return { tone: 'neutral', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
-    if (m.toInvoice) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
+    if (m.invoiceWhy) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
     // A deal whose status already says «paid» needs no second «collected».
     if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'success', label: t('books.collected', locale) };
     // Owed and not late yet: when it is expected says more than «unpaid».
