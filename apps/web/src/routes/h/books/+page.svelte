@@ -468,6 +468,11 @@
     url.hash = expandedId ? `bolo-${expandedId}` : '';
     replaceState(url, {});
   }
+  /** A click anywhere on the row opens its sheet; its own buttons keep theirs (the venue one is the keyboard path). */
+  function rowClick(event: MouseEvent, b: MoneyBolo) {
+    if ((event.target as HTMLElement).closest('button, a, input, select')) return;
+    toggleRow(b);
+  }
 
   const shortDayFormat = new Intl.DateTimeFormat(localeTag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   function shortDay(day: string): string {
@@ -1209,7 +1214,8 @@
                     {@const m = moneyOf(b)}
                     {@const pill = collectLabel(b, m)}
                     {@const open = expandedId === b.id}
-                    <tr class="book__row" class:is-open={open} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined}>
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                    <tr class="book__row" class:is-open={open} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
                         <button type="button" class="book__toggle" aria-expanded={open} aria-controls={`bolo-sheet-${b.id}`} onclick={() => toggleRow(b)}>
@@ -1538,7 +1544,7 @@
     .book td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
     .book .book__collect { padding-inline-start: var(--space-m); }
     .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .book__row { scroll-margin-block: var(--space-xl); }
+    .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
     .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
     .book__row[data-overdue] .book__date { color: var(--danger); }
     .book__date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
