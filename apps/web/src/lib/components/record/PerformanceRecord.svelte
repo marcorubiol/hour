@@ -931,7 +931,7 @@
         if (m.state.estado === 'hecho') boxes.push({ id: m.id, label: m.name, done: true, rank: thingRank(preparation, m.id) });
       }
     }
-    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: dayStays.length > 0, rank: Number.MAX_SAFE_INTEGER });
+    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: sleepsHere, rank: Number.MAX_SAFE_INTEGER });
     return boxes.sort((x, y) => x.rank - y.rank).map(({ rank: _rank, ...b }) => b);
   });
 
@@ -1026,7 +1026,7 @@
           .sort((a, b) => thingRank(preparation, lineThing(a.id)) - thingRank(preparation, lineThing(b.id)))
           .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
           .concat(
-            hotelAsked && !projectHotelThing && dayStays.length === 0
+            hotelAsked && !projectHotelThing && !sleepsHere
               ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
               : [],
           )
@@ -1229,9 +1229,11 @@
   /* THE HOTEL IN «FALTA» (H8): asked of a confirmed performance still ahead
      when a trip of it leaves or comes back on another day (someone sleeps
      away); done once a stay touches the day. */
+  /** A stay holds the night of the performance (not the one left that morning: review of 28-11). */
+  let sleepsHere = $derived(stayOn(dayStays, dayIso).tonight !== null);
   let hotelAsked = $derived(
     Boolean(perf && canEdit && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today && $staysQuery.isSuccess) &&
-      (dayStays.length > 0 || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
+      (sleepsHere || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
   );
   /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
   let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => /hotel|allotjament|alojamiento|hébergement/i.test(m.name)));

@@ -53,7 +53,7 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
   import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
-  import { stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
+  import { operativeDay, stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -279,10 +279,14 @@
   /* THE HOTEL AS DATA (H2, ADR-270): tonight's, from the days and not from
      a performance, so it is there at midnight and on the second of several
      nights; and the one you leave this morning, until you have left it. */
-  let stay = $derived(stayOn(stays, today));
+  /** At 00:30 the night is yesterday's (`operativeDay`): «noche 1 de 2», not 2. */
+  let night = $derived(operativeDay(now, viewerTz));
+  let stay = $derived(stayOn(stays, night));
   let leaving = $derived.by(() => {
     const s = stay.leaving;
     if (!s) return null;
+    // Once a leg of today has left, you have left the hotel too (M4).
+    if (agenda?.points.some((p) => p.what.of === 'stage' && p.at && Date.parse(p.at) <= now.getTime())) return null;
     const by = stayClock(s.check_out_time) ?? '12:00';
     const clock = new Intl.DateTimeFormat('en-GB', { timeZone: viewerTz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     return clock < by ? s : null;
@@ -433,14 +437,16 @@
      and tomorrow's hotel when it is another. Tomorrow's tile is not drawn
      again (the page asks `tomorrowInPiece` too). */
   type TomorrowRow = { key: string; h: string; what: string; href?: string; map?: string[] | null };
-  let tomorrowIso = $derived(plusDays(today, 1));
+  /* The rows are the next thing's day (not the calendar's tomorrow): at 00:30
+     with nothing on the 29th, the hotel you leave on the 30th is the 30th's,
+     and the eyebrow says «lunes», not «mañana» (review of 28-11). */
   let tomorrowRows = $derived.by((): TomorrowRow[] => {
     if (!next || !tomorrowInPiece(agenda, next, today)) return [];
     const rows: TomorrowRow[] = [];
-    const out = stay.tonight && stay.tonight.check_out === tomorrowIso ? stay.tonight : null;
+    const out = stay.tonight && stay.tonight.check_out === next.day ? stay.tonight : null;
     if (out) rows.push({ key: 'out', h: out.check_out_time ? hourMark(out.check_out_time) : '', what: `${t('stay.leaving', locale)} · ${out.name}` });
     rows.push({ key: 'first', ...firstTomorrow(next), href: nextHref });
-    const sleep = stayOn(stays, tomorrowIso).tonight;
+    const sleep = stayOn(stays, next.day).tonight;
     if (sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
     return rows;
   });
@@ -543,7 +549,7 @@
 {#snippet tomorrow()}
   {#if tomorrowRows.length > 0}
     <div class="piece__tomorrow" data-testid="desk-tomorrow">
-      <span class="piece__tomorrow-eye">{t('desk.next_tomorrow', locale)}</span>
+      <span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>
       <ol class="piece__day piece__day--tomorrow">
         {#each tomorrowRows as r (r.key)}
           <li class="piece__row">

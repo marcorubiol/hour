@@ -78,7 +78,11 @@
     editing = s ? s.id : 'new';
   }
 
-  const changed = () => void queryClient.invalidateQueries({ queryKey: ['stays'] });
+  /* The road sheet carries the stays too (`ahora-roadsheet`): it reads again. */
+  const changed = () => {
+    void queryClient.invalidateQueries({ queryKey: ['stays'] });
+    void queryClient.invalidateQueries({ queryKey: ['ahora-roadsheet'] });
+  };
   const fail = (err: unknown) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
 
   const save = createMutation({

@@ -301,7 +301,7 @@
       enabled: workspaces.length > 0,
       staleTime: 5 * 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ items: Stay[] }>(`/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${today}&to=${plusDays(today, 1)}`, signal),
+        fetchJSON<{ items: Stay[] }>(`/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${plusDays(today, -1)}&to=${plusDays(today, 1)}`, signal),
     })),
   );
   let hoyStays = $derived.by(() => {

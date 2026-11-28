@@ -135,3 +135,15 @@ export function stayClock(t: string | null | undefined): string | null {
 export function staysTouching(stays: readonly Stay[], from: string, to: string): Stay[] {
   return stays.filter((s) => s.check_in <= to && s.check_out >= from);
 }
+
+/** The night is not over at midnight: until this hour, the day is still yesterday's (ADR-270). */
+export const NIGHT_ENDS_HOUR = 5;
+
+/**
+ * THE DAY YOU ARE LIVING (ADR-270, review of 28-11): at 00:30 after the
+ * show you sleep the night that began yesterday, so the hotel and «Mañana»
+ * read the day of `now − 5 h` on the viewer's clock, not the calendar's.
+ */
+export function operativeDay(now: Date, tz: string): string {
+  return new Date(now.getTime() - NIGHT_ENDS_HOUR * 3_600_000).toLocaleDateString('en-CA', { timeZone: tz });
+}
