@@ -3987,5 +3987,6 @@
   "late.line_app_eta_more": "{name} llega hacia las {time} o más",
   "pass.gig_open_one": "1 cosa por cerrar",
   "pass.gig_open_n": "{n} cosas por cerrar",
-  "pass.see_sheet": "Ver hoja"
+  "pass.see_sheet": "Ver hoja",
+  "stay.dest_map": "Mapa · destino"
 }

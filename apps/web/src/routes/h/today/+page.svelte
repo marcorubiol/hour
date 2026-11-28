@@ -580,7 +580,9 @@
   let waiting = $derived(rankWaiting(feed, clockNow, { limit: Infinity }));
   let waitingRows = $derived(
     waitingRowCount({
-      calm: calm.on,
+      // From 22h to 8h the work folds as in calm (H5, review of 28-11): the
+      // figures stay, a word opens them.
+      calm: calm.on || workQuiet(clockNow, viewerTz),
       empty: todayPoints.length === 0,
     }),
   );

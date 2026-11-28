@@ -3987,5 +3987,6 @@
   "late.line_app_eta_more": "{name} gets there around {time} or later",
   "pass.gig_open_one": "1 thing still open",
   "pass.gig_open_n": "{n} things still open",
-  "pass.see_sheet": "See the sheet"
+  "pass.see_sheet": "See the sheet",
+  "stay.dest_map": "Map · destination"
 }

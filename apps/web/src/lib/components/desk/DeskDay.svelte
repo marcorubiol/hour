@@ -386,7 +386,15 @@
   });
   let map = $derived(mapsHref(mapParts) !== null);
   /** The venue's map says where it goes when the hotel's sits beside it (H2): «Mapa · teatro». */
-  let venueMapWord = $derived(sheet ? t('stay.venue_map', locale, undefined, actionPerf ? tradeFor(perfWorkspaceId(actionPerf)) : undefined) : t('ahora.map', locale));
+  /* It says where it goes from the start, not once the sheet lands (M5):
+     the venue, or the leg's end when the piece is a trip. */
+  let venueMapWord = $derived(
+    !sheet && focus?.what.of === 'stage'
+      ? t('stay.dest_map', locale)
+      : actionPerf
+        ? t('stay.venue_map', locale, undefined, tradeFor(perfWorkspaceId(actionPerf)))
+        : t('ahora.map', locale),
+  );
   /** The headline's door (ADR-223): the pase of the thing that rules the piece, the
       focus when it has one, else the day's main performance. With several shows the
       headline is the day's, not one of them: no door. */
@@ -722,7 +730,8 @@
             >{:else if next.at}<span class="piece__left">{hour(next.at, next.ref.tz)}</span>{/if}
         </div>
       {/if}
-      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+      <!-- The day is over: the trips of others are not news any more (M5). -->
+
       {#if stayFacts.length > 0}
         <!-- H2: the hotel does not vanish when the day is over. -->
         <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
@@ -730,7 +739,11 @@
         </dl>
         {#if stayMap}
           <nav class="piece__acts piece__acts--single" aria-label={t('ahora.actions', locale)}>
-            <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map">{t('stay.map', locale)}</MapLink>
+            <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
+              ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
+              >{t('stay.map', locale)}</MapLink
+            >
           </nav>
         {/if}
       {/if}
@@ -903,9 +916,6 @@
   }
   .piece--hollow .piece__sub {
     color: var(--text-muted);
-  }
-  .piece--hollow .piece__fresh {
-    color: var(--text-faint);
   }
   .piece__left {
     font-family: var(--font-mono);

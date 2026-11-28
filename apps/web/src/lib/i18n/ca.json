@@ -3987,5 +3987,6 @@
   "late.line_app_eta_more": "{name} arriba cap a les {time} o més",
   "pass.gig_open_one": "1 cosa per tancar",
   "pass.gig_open_n": "{n} coses per tancar",
-  "pass.see_sheet": "Veure el full"
+  "pass.see_sheet": "Veure el full",
+  "stay.dest_map": "Mapa · destinació"
 }
