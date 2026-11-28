@@ -34,7 +34,7 @@ type RecipientRow = {
 /** Ids per `in.(…)` read: about 5.5 kB of URL, under any proxy's limit. */
 const IDS_PER_READ = 150;
 
-function batches<T>(xs: readonly T[], n = IDS_PER_READ): T[][] {
+export function batches<T>(xs: readonly T[], n = IDS_PER_READ): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n));
   return out;

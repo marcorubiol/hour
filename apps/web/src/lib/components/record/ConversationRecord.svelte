@@ -695,7 +695,8 @@
           >{t('thread.more_bolos', locale, { n: bolos.length - 2 })}</button
         >
       {/if}
-      {#if canOpenBolo && !liveBolo}
+      <!-- While the sala is not in Bolo this season (ADR-258): a bolo of a past season does not hide it. -->
+      {#if canOpenBolo && stage !== 'bolo'}
         <!-- El momento más importante de la difusión, a la vista (C4). -->
         <span class="chat__fact"
           ><button type="button" class="btn--secondary btn--xs" data-testid="said-yes-open" onclick={() => (yesOpen = true)}

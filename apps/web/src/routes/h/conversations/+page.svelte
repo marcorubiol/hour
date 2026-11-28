@@ -156,7 +156,8 @@
     isAudienceLink(page.url.searchParams) || (page.url.searchParams.get('view') === 'envios' && parseMailoutType(page.url.searchParams.get('tipo')) === 'invitaciones'),
   );
   let audienceHome = $derived.by(() => {
-    const p = scope.projects[0] ?? projectIndex[0];
+    // A show of the scope; else one of the spaces on screen (never another space's).
+    const p = scope.projects[0] ?? projectIndex.find((x) => scopeWorkspaceIds.includes(x.workspaceId));
     const ws = p ? workspaceSlugById.get(p.workspaceId) : null;
     const slug = p ? ($projectsQuery.data?.items ?? []).find((x) => x.id === p.id)?.slug : null;
     return ws && slug ? `/h/${ws}/project/${slug}#publico` : null;
@@ -996,6 +997,7 @@
         {workspaceSlugById}
         {locale}
         canRead
+        audienceOnlyWorkspaceIds={scopeWorkspaceIds.filter((w) => !projectIndex.some((p) => p.workspaceId === w))}
         {conversationsHref}
         onstage={filterSeasonStage}
         online={filterSeasonLine}

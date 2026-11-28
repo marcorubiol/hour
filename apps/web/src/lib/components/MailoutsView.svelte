@@ -23,6 +23,7 @@
     type MailoutType,
   } from '$lib/mailout-list';
   import type { NavWorkspace } from '$lib/nav';
+  import AudiencePanel from '$lib/components/AudiencePanel.svelte';
   import Button from '$lib/components/Button.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import SeasonBand from '$lib/components/SeasonBand.svelte';
@@ -36,6 +37,11 @@
     locale: Locale;
     /** Who reads conversations sees the mailouts. */
     canRead: boolean;
+    /**
+     * Spaces on screen without any show: their audience has no «Público» to
+     * live in (ADR-266), so their lists stay here, only if they have any.
+     */
+    audienceOnlyWorkspaceIds?: string[];
     /** A link into the Conversaciones view, with these filters (`envio=…&r=respuestas`). */
     conversationsHref: (qs: string) => string;
     onstage: (stage: Stage, linea?: string) => void;
@@ -49,6 +55,7 @@
     workspaceSlugById,
     locale,
     canRead,
+    audienceOnlyWorkspaceIds = [],
     conversationsHref,
     onstage,
     online,
@@ -87,6 +94,9 @@
   // The list names of the invitations: the same read as the panel beside it.
   const audienceQuery = createQuery(toStore(() => audienceListQueryOptions(scopeWorkspaceIds)));
   let listName = $derived(new Map(($audienceQuery.data?.items ?? []).map((a) => [a.id, a.name])));
+  let orphanLists = $derived(
+    audienceOnlyWorkspaceIds.filter((w) => ($audienceQuery.data?.items ?? []).some((a) => a.workspace_id === w)),
+  );
 
   /** What has yet to go out (diseño 2026-11-05): its own section, on top. */
   const PENDING = new Set(['draft', 'review', 'queued', 'paused']);
@@ -115,7 +125,7 @@
     <SeasonBand {filters} {locale} allHref={conversationsHref('etiqueta=sales&temporada=actual')} {onstage} {online} />
   {/if}
 
-  <div class="envios__body envios__body--solo">
+  <div class="envios__body" class:envios__body--solo={orphanLists.length === 0}>
     {#if canRead}
       <section class="envios__main" aria-labelledby="envios-list" data-testid="mailout-list">
         <h2 class="visually-hidden" id="envios-list">{t('envios.list_title', locale)}</h2>
@@ -176,7 +186,11 @@
         {/if}
       </section>
     {/if}
-
+    {#if orphanLists.length > 0}
+      <aside class="envios__aside">
+        <AudiencePanel workspaceIds={orphanLists} {workspaces} {locale} />
+      </aside>
+    {/if}
   </div>
 </div>
 
@@ -285,6 +299,9 @@
     }
     .mrow__warn {
       color: var(--warning-dark);
+    }
+    .envios__aside {
+      min-inline-size: 0;
     }
     .envios__more {
       padding-block-start: var(--space-xs);

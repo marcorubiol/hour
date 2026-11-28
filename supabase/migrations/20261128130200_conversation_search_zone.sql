@@ -17,17 +17,17 @@
 --     La búsqueda (`p_q`) mira también la ciudad de la organización y del
 --     contacto, y lo dicho: el cuerpo y el asunto de su historia, y el texto de
 --     un mensaje de chat importado. La misma firma (CREATE OR REPLACE).
---   * Índice de trigramas sobre `lower(conversation_event.body)` para el LIKE.
+--   * Sin índice nuevo: la búsqueda en lo dicho es un EXISTS por candidata que
+--     va por `conversation_event_conversation_idx`; uno de trigramas no lo
+--     usaría y costaría en cada correo sincronizado.
 --
 -- Cuerpo de partida: el de 20261128130100_conversation_feed_said (base local).
 --
 -- Según § 34: una tabla nueva de referencia en `private` (sin datos de nadie,
--- sin RLS: no está expuesta y sólo la lee la función SECURITY DEFINER), un
--- índice y la función. Puede ir antes que el Worker. El índice se crea en una
--- tabla pequeña (en producción, miles de filas): sin CONCURRENTLY.
+-- sin RLS: no está expuesta y sólo la lee la función SECURITY DEFINER) y la
+-- función. Puede ir antes que el Worker.
 --
--- Rollback: volver a correr la función de 20261128130100; DROP INDEX
--- public.conversation_event_body_trgm_idx; DROP TABLE private.place_zone;
+-- Rollback: volver a correr la función de 20261128130100; DROP TABLE private.place_zone;
 -- DROP FUNCTION private.zone_key(text).
 
 CREATE OR REPLACE FUNCTION private.zone_key(p text)
@@ -1222,10 +1222,6 @@ INSERT INTO private.place_zone (city_key, zone_key) VALUES
   ('zarautz', 'pais vasco'),
   ('zarautz', 'pays basque');
 
-CREATE INDEX IF NOT EXISTS conversation_event_body_trgm_idx
-  ON public.conversation_event USING gin (lower(body) extensions.gin_trgm_ops)
-  WHERE body IS NOT NULL;
-
 CREATE OR REPLACE FUNCTION public.conversation_feed(p_workspace_ids uuid[] DEFAULT NULL::uuid[], p_project_ids uuid[] DEFAULT NULL::uuid[], p_tag text DEFAULT NULL::text, p_q text DEFAULT NULL::text, p_limit integer DEFAULT 100, p_list boolean DEFAULT false, p_offset integer DEFAULT 0, p_order text DEFAULT NULL::text, p_relation text DEFAULT NULL::text, p_line text DEFAULT NULL::text, p_season boolean DEFAULT false, p_season_line_ids uuid[] DEFAULT NULL::uuid[], p_turn text DEFAULT NULL::text, p_temp text DEFAULT NULL::text, p_mailout_id uuid DEFAULT NULL::uuid, p_mailout_pick text DEFAULT NULL::text, p_ids_only boolean DEFAULT false, p_kind text DEFAULT NULL::text, p_city text DEFAULT NULL::text, p_stage text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -1442,7 +1438,7 @@ BEGIN
     conv_rows AS (
       SELECT c.*,
              lt.direction AS last_direction, lt.occurred_at AS last_occurred_at, lt.kind AS last_kind,
-             lt.subject AS last_subject, lt.snippet AS last_snippet,
+             lt.subject AS last_subject,
              li.occurred_at AS last_in_at,
              coalesce(ev.unread, 0) AS event_unread,
              th.id AS thread_id, th.last_message_at AS thread_last_at, coalesce(th.unread, 0) AS thread_unread,
@@ -1461,11 +1457,8 @@ BEGIN
       LEFT JOIN public.conversation_read cr ON cr.conversation_id = c.id AND cr.user_id = v_caller
       -- El último correo, mensaje o llamada con dirección, no automático: el turno.
       LEFT JOIN LATERAL (
-        SELECT e.direction::text AS direction, e.occurred_at, e.kind::text AS kind, e.metadata->>'subject' AS subject,
-               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo, sin la cita.
-               private.said_snippet(coalesce(e.body, cm.body)) AS snippet
+        SELECT e.direction::text AS direction, e.occurred_at, e.kind::text AS kind, e.metadata->>'subject' AS subject
         FROM public.conversation_event e
-        LEFT JOIN public.channel_message cm ON cm.id = e.channel_message_id AND cm.deleted_at IS NULL
         WHERE e.conversation_id = c.id
           AND e.direction IS NOT NULL
           AND e.kind::text IN ('email', 'message', 'call')
@@ -1642,8 +1635,7 @@ BEGIN
                          'direction', r.last_direction,
                          'occurred_at', r.last_occurred_at,
                          'kind', r.last_kind,
-                         'subject', r.last_subject,
-                         'snippet', r.last_snippet) END,
+                         'subject', r.last_subject) END,
                'last_in', CASE WHEN r.last_in_at IS NULL THEN NULL
                                ELSE jsonb_build_object('occurred_at', r.last_in_at) END,
                'last_at', greatest(r.last_occurred_at, r.last_in_at, r.thread_last_at, r.last_contacted_at),
@@ -1815,6 +1807,18 @@ BEGIN
                'solo', ct.solo,
                'city', ct.city,
                'tags', coalesce(tg.keys, '[]'::jsonb),
+               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo del último del
+               -- turno, sin la cita; sólo para las filas de la página.
+               'last', CASE WHEN jsonb_typeof(rec.d->'last') = 'object' THEN (rec.d->'last') || jsonb_build_object('snippet', (
+                         SELECT private.said_snippet(coalesce(e.body, cm.body))
+                         FROM public.conversation_event e
+                         LEFT JOIN public.channel_message cm ON cm.id = e.channel_message_id AND cm.deleted_at IS NULL
+                         WHERE e.conversation_id = rec.id
+                           AND e.direction IS NOT NULL
+                           AND e.kind::text IN ('email', 'message', 'call')
+                           AND e.metadata->>'auto' IS NULL
+                         ORDER BY e.occurred_at DESC, e.recorded_at DESC
+                         LIMIT 1)) ELSE rec.d->'last' END,
                'due', rec.due,
                'relation', coalesce(rec.relation, private.relation_of(
                              rec.not_now_at, rec.not_now_until, rec.last_in_at, rec.activity, rec.wrote, rec.answered,

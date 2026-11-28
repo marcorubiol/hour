@@ -3966,5 +3966,9 @@
   "audience.invite": "Invitar al público",
   "audience.no_invitations": "Aún ninguna invitación.",
   "audience.no_domain": "Falta el dominio de envío del público: está en Ajustes, Buzones.",
-  "envios.audience_moved": "Las listas del público y sus invitaciones están en cada espectáculo, en «Público»."
+  "envios.audience_moved": "Las listas del público y sus invitaciones están en cada espectáculo, en «Público».",
+  "mailout.r_booked": "Ya es bolo",
+  "mailout.err_unknown_fields": "El texto tiene un campo que no existe: saldría tal cual. Cámbialo o quítalo.",
+  "call.after_not_saved": "Llamada apuntada; lo de después no se guardó",
+  "call.after_not_saved_hint": "Pon el siguiente paso en su conversación."
 }

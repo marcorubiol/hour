@@ -16,14 +16,16 @@
 --     embebido `last_turn`), para la ficha, Hoy y la lista: una regla.
 --   * `conversation_feed`: el último evento del turno (`last`) lleva `snippet`,
 --     de su cuerpo o, si vino de un chat importado, del de su `channel_message`.
+--     Sólo para las filas de la página (al armarlas), no para todas las
+--     candidatas que cuenta la lista.
 --     La misma firma (CREATE OR REPLACE): ningún parámetro nuevo.
 --
 -- Cuerpo de partida: el de 20261128130000_conversation_stage (la base local).
 --
 -- Según § 34: sin tablas ni datos; una función de lectura y una auxiliar. Puede
--- ir antes que el Worker (el de ahora ignora la clave nueva). Coste: el LATERAL
--- del último evento ya leía esa fila por `conversation_event_last_turn_idx`;
--- ahora lee también su cuerpo y, si lo hay, el de su mensaje de chat por su pk.
+-- ir antes que el Worker (el de ahora ignora la clave nueva). Coste: una
+-- lectura por fila de la página, por `conversation_event_last_turn_idx`, y el
+-- mensaje de chat por su pk.
 --
 -- Rollback: volver a correr el bloque de la función de 20261128130000 y
 -- DROP FUNCTION public.conversation_event_said(public.conversation_event),
@@ -43,7 +45,9 @@ AS $function$
                '(\n[ \t]*>|\n[^\n]{0,200}(wrote|escribió|va escriure|escrigué|a écrit|schrieb|scrisse):[ \t]*\n|\n-{2,}[ \t]*(Original Message|Mensaje original|Missatge original|Message d''origine)|\n_{5,}).*$',
                ''),
              -- El saludo de la primera línea («Hola Marco,»): la fila va a lo que dicen.
-             '^\s*(hola|hello|hi|hey|bon dia|bona tarda|bones|buenos días|buenas|bonjour|salut|dear|estimad[oa]s?|benvolgud[ao]s?|apreciad[oa]s?)\M[^\n]{0,40}\n',
+             -- Sólo una línea que es el saludo y nada más: acaba en «,», «:» o «!»
+             -- («Hola, sí nos interesa el 12» es lo que dijeron, y se queda).
+             '^\s*(hola|hello|hi|hey|bon dia|bona tarda|bones|buenos días|buenas|bonjour|salut|dear|estimad[oa]s?|benvolgud[ao]s?|apreciad[oa]s?)\M[^\n]{0,40}[,:!][ \t]*\n',
              '', 'i'),
            '\s+', ' ', 'g')), 160), '');
 $function$;
@@ -272,7 +276,7 @@ BEGIN
     conv_rows AS (
       SELECT c.*,
              lt.direction AS last_direction, lt.occurred_at AS last_occurred_at, lt.kind AS last_kind,
-             lt.subject AS last_subject, lt.snippet AS last_snippet,
+             lt.subject AS last_subject,
              li.occurred_at AS last_in_at,
              coalesce(ev.unread, 0) AS event_unread,
              th.id AS thread_id, th.last_message_at AS thread_last_at, coalesce(th.unread, 0) AS thread_unread,
@@ -291,11 +295,8 @@ BEGIN
       LEFT JOIN public.conversation_read cr ON cr.conversation_id = c.id AND cr.user_id = v_caller
       -- El último correo, mensaje o llamada con dirección, no automático: el turno.
       LEFT JOIN LATERAL (
-        SELECT e.direction::text AS direction, e.occurred_at, e.kind::text AS kind, e.metadata->>'subject' AS subject,
-               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo, sin la cita.
-               private.said_snippet(coalesce(e.body, cm.body)) AS snippet
+        SELECT e.direction::text AS direction, e.occurred_at, e.kind::text AS kind, e.metadata->>'subject' AS subject
         FROM public.conversation_event e
-        LEFT JOIN public.channel_message cm ON cm.id = e.channel_message_id AND cm.deleted_at IS NULL
         WHERE e.conversation_id = c.id
           AND e.direction IS NOT NULL
           AND e.kind::text IN ('email', 'message', 'call')
@@ -472,8 +473,7 @@ BEGIN
                          'direction', r.last_direction,
                          'occurred_at', r.last_occurred_at,
                          'kind', r.last_kind,
-                         'subject', r.last_subject,
-                         'snippet', r.last_snippet) END,
+                         'subject', r.last_subject) END,
                'last_in', CASE WHEN r.last_in_at IS NULL THEN NULL
                                ELSE jsonb_build_object('occurred_at', r.last_in_at) END,
                'last_at', greatest(r.last_occurred_at, r.last_in_at, r.thread_last_at, r.last_contacted_at),
@@ -641,6 +641,18 @@ BEGIN
                'solo', ct.solo,
                'city', ct.city,
                'tags', coalesce(tg.keys, '[]'::jsonb),
+               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo del último del
+               -- turno, sin la cita; sólo para las filas de la página.
+               'last', CASE WHEN jsonb_typeof(rec.d->'last') = 'object' THEN (rec.d->'last') || jsonb_build_object('snippet', (
+                         SELECT private.said_snippet(coalesce(e.body, cm.body))
+                         FROM public.conversation_event e
+                         LEFT JOIN public.channel_message cm ON cm.id = e.channel_message_id AND cm.deleted_at IS NULL
+                         WHERE e.conversation_id = rec.id
+                           AND e.direction IS NOT NULL
+                           AND e.kind::text IN ('email', 'message', 'call')
+                           AND e.metadata->>'auto' IS NULL
+                         ORDER BY e.occurred_at DESC, e.recorded_at DESC
+                         LIMIT 1)) ELSE rec.d->'last' END,
                'due', rec.due,
                'relation', coalesce(rec.relation, private.relation_of(
                              rec.not_now_at, rec.not_now_until, rec.last_in_at, rec.activity, rec.wrote, rec.answered,

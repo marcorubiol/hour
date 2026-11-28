@@ -70,12 +70,19 @@ export async function holdCall(p: PendingCall) {
 export async function commitCall(): Promise<boolean> {
   const p = take();
   if (!p) return true;
+  let written = false;
   try {
     const res = await mutateJSON<{ item?: { occurred_at?: string } }>('POST', `/api/conversations/${p.conversationId}/events`, p.event);
+    written = true;
     const patch = p.after?.(res?.item?.occurred_at ?? new Date().toISOString());
     if (patch) await mutateJSON('PATCH', `/api/conversations/${p.conversationId}`, patch);
     return true;
   } catch (err) {
+    // The call is written and only «¿Y ahora?» failed: say so, and do not ask to log it again (it would double).
+    if (written) {
+      addToast({ tone: 'warning', title: t('call.after_not_saved', p.locale), message: t('call.after_not_saved_hint', p.locale) });
+      return true;
+    }
     addToast({
       tone: 'danger',
       title: t('conversations.not_recorded', p.locale),
@@ -115,8 +122,9 @@ export function flushCall() {
   try {
     const send = (method: string, url: string, body: unknown) =>
       fetch(url, { method, keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    // Without waiting for the event's instant: a minute ahead covers the server's stamp.
-    const patch = p.after?.(new Date(Date.now() + 60_000).toISOString());
+    // Without waiting for the event's instant: the call's own, or now (never ahead: what
+    // comes in after the call must still be ours to answer).
+    const patch = p.after?.(p.event.occurred_at ?? new Date().toISOString());
     void send('POST', `/api/conversations/${p.conversationId}/events`, p.event)
       .then(() => (patch ? send('PATCH', `/api/conversations/${p.conversationId}`, patch) : undefined))
       .catch(() => {});

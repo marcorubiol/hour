@@ -128,7 +128,9 @@ export type MailoutSkipReason =
   | 'duplicate'
   | 'cancelled'
   | 'unavailable'
-  | 'not_now';
+  | 'not_now'
+  /** Un bolo firme de esta temporada (ADR-264): la difusión no le llega. */
+  | 'booked';
 
 export type MailoutKind = 'outreach' | 'invitation';
 
@@ -266,6 +268,7 @@ export type RecipientState =
   | 'unavailable'
   | 'cancelled'
   | 'not_now'
+  | 'booked'
   | 'missing_fields'
   | 'queued'
   | 'sent'

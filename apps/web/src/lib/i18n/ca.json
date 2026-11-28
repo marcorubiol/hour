@@ -3966,5 +3966,9 @@
   "audience.invite": "Convidar el públic",
   "audience.no_invitations": "Encara cap invitació.",
   "audience.no_domain": "Falta el domini d'enviament del públic: és a Configuració, Bústies.",
-  "envios.audience_moved": "Les llistes del públic i les seves invitacions són a cada espectacle, a «Públic»."
+  "envios.audience_moved": "Les llistes del públic i les seves invitacions són a cada espectacle, a «Públic».",
+  "mailout.r_booked": "Ja és bolo",
+  "mailout.err_unknown_fields": "El text té un camp que no existeix: sortiria tal qual. Canvia'l o treu-lo.",
+  "call.after_not_saved": "Trucada apuntada; el que ve després no s'ha desat",
+  "call.after_not_saved_hint": "Posa el pas següent a la seva conversa."
 }

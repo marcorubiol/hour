@@ -19,8 +19,7 @@ import { jsonNoStore } from '$lib/server/http';
 import { MAILOUT_PG_CODES, readBody } from '$lib/server/mailout/route';
 import { MailoutCreateSchema, type MailoutItem } from '$lib/mailout';
 import type { MailoutEnv } from '$lib/server/mailout';
-import { loadConversationBolos } from '$lib/server/conversation-overview';
-import { mailoutPickOut, type PickOut } from '$lib/mailout-pick';
+import { mailoutLeftOut } from '$lib/server/mailout-pick';
 import { currentSeason, normalizeStartMonth } from '$lib/season-year';
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
@@ -39,31 +38,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     // Who is left out (ADR-264): a firm bolo of this season, or «no esta vez».
     const now = new Date();
     const seasonStart = currentSeason(now, normalizeStartMonth(p.workspace.season_start_month)).start;
-    const [facts, bolos] = await Promise.all([
-      pgGet<{ id: string; not_now_at: string | null; not_now_until: string | null; last_in: { occurred_at: string }[] | null }>(env, 'conversation', jwt, {
-        search: {
-          select: 'id,not_now_at,not_now_until,last_in:conversation_event(occurred_at)',
-          id: `in.(${body.conversation_ids.join(',')})`,
-          'last_in.direction': 'eq.inbound',
-          'last_in.order': 'occurred_at.desc',
-          'last_in.limit': '1',
-        },
-      }),
-      loadConversationBolos(env, jwt, body.conversation_ids),
-    ]);
-    const leftOut: Record<PickOut, number> = { firm: 0, not_now: 0 };
-    const out = new Set<string>();
-    for (const c of facts.data) {
-      const why = mailoutPickOut(
-        { not_now_at: c.not_now_at, not_now_until: c.not_now_until, last_in: c.last_in?.[0] ?? null, bolos: bolos.get(c.id) ?? [] },
-        now,
-        seasonStart,
-      );
-      if (why) {
-        leftOut[why] += 1;
-        out.add(c.id);
-      }
-    }
+    const { out, counts: leftOut } = await mailoutLeftOut(env, jwt, body.conversation_ids, now, seasonStart);
     const conversationIds = body.conversation_ids.filter((id) => !out.has(id));
     if (conversationIds.length === 0) return jsonNoStore({ error: 'nobody_left', left_out: leftOut }, 409);
     const domains = await pgGet<{ id: string }>(env, 'mail_domain', jwt, {

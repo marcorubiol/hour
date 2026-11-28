@@ -31,7 +31,7 @@
   import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { STAGE_SLUG } from '$lib/conversation-stage';
   import { refreshAfterWrite } from '$lib/query-refresh';
-  import type { DifusionResult } from '$lib/contact-import-difusion';
+  import { addDifusion, type DifusionResult } from '$lib/contact-import-difusion';
   import { spaceName } from '$lib/utils/identity';
   import { readXlsx, sheetKind, XLSX_MAX_BYTES } from '$lib/xlsx-read';
   import {
@@ -327,8 +327,17 @@
     if (!result?.import_id || !difusionProject || addingDifusion) return;
     addingDifusion = true;
     try {
-      const r = await mutateJSON<DifusionResult>('POST', `/api/contact-imports/${result.import_id}/difusion`, { project_id: difusionProject });
-      difusion = r ?? { opened: 0, existing: 0, failed: 0 };
+      // In batches (`DIFUSION_BATCH` per request), until the server says there is no next.
+      let total: DifusionResult = { opened: 0, existing: 0, failed: 0 };
+      for (let offset: number | null = 0; offset !== null; ) {
+        const r: (DifusionResult & { next: number | null }) | null = await mutateJSON('POST', `/api/contact-imports/${result.import_id}/difusion`, {
+          project_id: difusionProject,
+          offset,
+        });
+        total = addDifusion(total, r ?? { opened: 0, existing: 0, failed: 0 });
+        offset = r?.next ?? null;
+      }
+      difusion = total;
       for (const key of ['conversations', 'conversation-overview', 'conversation-feed', 'line-eng-stats']) void refreshAfterWrite(queryClient, [key]);
     } catch (err) {
       addToast({

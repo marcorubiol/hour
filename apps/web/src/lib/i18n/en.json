@@ -3966,5 +3966,9 @@
   "audience.invite": "Invite the audience",
   "audience.no_invitations": "No invitations yet.",
   "audience.no_domain": "The audience sending domain is missing: it is in Settings, Mailboxes.",
-  "envios.audience_moved": "The audience lists and their invitations are in each show, under «Audience»."
+  "envios.audience_moved": "The audience lists and their invitations are in each show, under «Audience».",
+  "mailout.r_booked": "Already booked",
+  "mailout.err_unknown_fields": "The text has a field that does not exist: it would go out as it is. Change it or remove it.",
+  "call.after_not_saved": "Call logged; what comes next was not saved",
+  "call.after_not_saved_hint": "Set the next step in its conversation."
 }

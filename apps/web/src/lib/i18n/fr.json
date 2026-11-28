@@ -3966,5 +3966,9 @@
   "audience.invite": "Inviter le public",
   "audience.no_invitations": "Aucune invitation pour l'instant.",
   "audience.no_domain": "Il manque le domaine d'envoi du public : dans Réglages, Boîtes.",
-  "envios.audience_moved": "Les listes du public et leurs invitations sont dans chaque spectacle, sous « Public »."
+  "envios.audience_moved": "Les listes du public et leurs invitations sont dans chaque spectacle, sous « Public ».",
+  "mailout.r_booked": "Déjà programmée",
+  "mailout.err_unknown_fields": "Le texte contient un champ qui n'existe pas : il partirait tel quel. Change-le ou enlève-le.",
+  "call.after_not_saved": "Appel noté ; la suite n'a pas été enregistrée",
+  "call.after_not_saved_hint": "Indique l'étape suivante dans sa conversation."
 }

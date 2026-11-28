@@ -44,3 +44,17 @@ export interface DifusionResult {
   existing: number;
   failed: number;
 }
+
+/** Altas por petición: cada una es una subpetición del Worker, y su plan tiene un tope. */
+export const DIFUSION_BATCH = 200;
+
+/** Una tanda de las salas a abrir, y desde dónde sigue la siguiente (null: era la última). */
+export function difusionBatch<T>(targets: readonly T[], offset: number, size = DIFUSION_BATCH): { batch: T[]; next: number | null } {
+  const batch = targets.slice(offset, offset + size);
+  return { batch, next: offset + size < targets.length ? offset + size : null };
+}
+
+/** Suma una tanda al total. */
+export function addDifusion(a: DifusionResult, b: DifusionResult): DifusionResult {
+  return { opened: a.opened + b.opened, existing: a.existing + b.existing, failed: a.failed + b.failed };
+}

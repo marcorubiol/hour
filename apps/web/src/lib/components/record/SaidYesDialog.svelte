@@ -3,8 +3,8 @@
    * «Dijo que sí» (C4, ADR-262): el sí de una sala se convierte en bolo desde
    * su conversación, en una pantalla. Sala, espectáculo y estado ya puestos;
    * la fecha (una o varias funciones) y el caché, si se saben. Al guardar, el
-   * bolo nace colgado de la conversación (`POST /api/money/bolos`) y cada
-   * fecha es una función suya (`POST /api/performances` con `bolo_id`), así
+   * bolo nace colgado de la conversación y cada fecha es una función suya, en
+   * una transacción (`POST /api/conversations/:id/said-yes`), así
    * que la sala pasa a la etapa Bolo (ADR-258) y la función sale en el
    * Planificador. Sin fecha, queda como opción en los bolos del espectáculo.
    */
@@ -18,7 +18,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { refreshAfterWrite } from '$lib/query-refresh';
   import { t, type Locale } from '$lib/i18n';
-  import { SAID_YES_STATUSES, saidYesBodies, type SaidYesStatus } from '$lib/said-yes';
+  import { SAID_YES_STATUSES, saidYesBody, type SaidYesStatus } from '$lib/said-yes';
 
   interface Props {
     open?: boolean;
@@ -66,28 +66,18 @@
     if (!ready || !conv.project) return;
     busy = true;
     try {
-      const { bolo, performances } = saidYesBodies({
-        projectId: conv.project.id,
-        conversationId: conv.id,
-        lineId: conv.line_id,
-        venue,
-        city,
-        status,
-        days,
-        fee: feeNumber,
-      });
-      const created = await mutateJSON<{ bolo?: { id?: string } }>('POST', '/api/money/bolos', bolo);
-      const boloId = created?.bolo?.id;
-      if (!boloId) throw new Error(t('perf.unexpected', locale));
-      for (const p of performances) await mutateJSON('POST', '/api/performances', { ...p, bolo_id: boloId });
+      // One call, one transaction (`public.said_yes`): all or nothing, so a retry never doubles the bolo.
+      const body = saidYesBody({ venue, city, status, days, fee: feeNumber });
+      const r = await mutateJSON<{ bolo_id: string | null; performances: number }>('POST', `/api/conversations/${conv.id}/said-yes`, body);
+      const performances = r?.performances ?? 0;
       open = false;
       for (const key of ['conversation-bolos', 'money-bolos', 'conversations', 'conversation-overview', 'performances', 'conversation']) {
         void refreshAfterWrite(queryClient, [key]);
       }
-      const href = performances.length === 0 ? projectBolosHref : null;
+      const href = performances === 0 ? projectBolosHref : null;
       addToast({
         tone: 'success',
-        message: t(performances.length > 0 ? 'said_yes.saved' : 'said_yes.saved_undated', locale, {
+        message: t(performances > 0 ? 'said_yes.saved' : 'said_yes.saved_undated', locale, {
           venue: venue.trim(),
           project: conv.project.name ?? '',
         }),

@@ -378,7 +378,7 @@
    */
   let totalCount = $derived(proRows.length + (invitation ? audienceReady : 0));
   let outReasons = $derived(
-    (['no_basis', 'no_address', 'missing_fields', 'not_now', 'suppressed', 'duplicate', 'unavailable', 'cancelled'] as const)
+    (['no_basis', 'no_address', 'missing_fields', 'not_now', 'booked', 'suppressed', 'duplicate', 'unavailable', 'cancelled'] as const)
       .map((s) => ({ state: s, n: rows.filter((x) => x.state === s).length }))
       .filter((x) => x.n > 0),
   );
@@ -402,6 +402,7 @@
     'suppressed',
     'no_basis',
     'not_now',
+    'booked',
     'duplicate',
     'unavailable',
     'cancelled',

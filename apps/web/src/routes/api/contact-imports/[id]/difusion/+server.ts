@@ -7,7 +7,9 @@
  * en «Por escribir». Las que ya tenían una en ese espectáculo se cuentan y se
  * dejan.
  *
- * Body: `{ project_id, line_id? }`. Respuesta: `{ opened, existing, failed }`.
+ * Body: `{ project_id, line_id?, offset? }`, de `DIFUSION_BATCH` en `DIFUSION_BATCH`
+ * (cada alta es una subpetición del Worker). Respuesta: `{ opened, existing,
+ * failed, next }`; `next` es el `offset` de la tanda siguiente, o null.
  * Auth: Bearer JWT; lo importado se lee con la RLS de quien llama.
  */
 
@@ -17,11 +19,13 @@ import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgPostRpc, PostgrestError, type SupabaseEnv } from '$lib/supabase';
 import { json, UUID_RE } from '$lib/server/http';
 import { pgErrorResponse } from '$lib/server/errors';
-import { difusionTargets, type DifusionResult, type ImportedOrganization, type ImportedPerson } from '$lib/contact-import-difusion';
+import { difusionBatch, difusionTargets, type DifusionResult, type ImportedOrganization, type ImportedPerson } from '$lib/contact-import-difusion';
 
 const BodySchema = v.object({
   project_id: v.pipe(v.string(), v.uuid()),
   line_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+  /** Desde qué sala de la importación sigue (las tandas de `DIFUSION_BATCH`). */
+  offset: v.optional(v.pipe(v.number(), v.integer(), v.minValue(0)), 0),
 });
 
 /** Lo que se abre de una vez, como mucho: una hoja de salas, no un directorio. */
@@ -44,7 +48,7 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
   }
   const parsed = v.safeParse(BodySchema, raw);
   if (!parsed.success) return json({ error: 'invalid_body' }, 400);
-  const { project_id, line_id } = parsed.output;
+  const { project_id, line_id, offset } = parsed.output;
 
   try {
     const [orgs, persons] = await Promise.all([
@@ -55,7 +59,8 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
         search: { select: 'person_id,organization_id', import_id: `eq.${params.id}`, deleted_at: 'is.null', order: 'created_at.asc', limit: String(MAX_TARGETS) },
       }),
     ]);
-    const targets = difusionTargets(orgs.data, persons.data).slice(0, MAX_TARGETS);
+    // One batch per request: each `create_conversation` is a subrequest of the Worker.
+    const { batch: targets, next } = difusionBatch(difusionTargets(orgs.data, persons.data).slice(0, MAX_TARGETS), offset);
     const out: DifusionResult = { opened: 0, existing: 0, failed: 0 };
     for (let i = 0; i < targets.length; i += PARALLEL) {
       await Promise.all(
@@ -76,7 +81,7 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
         }),
       );
     }
-    return json(out);
+    return json({ ...out, next });
   } catch (err) {
     return pgErrorResponse(
       err,
