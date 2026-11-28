@@ -88,7 +88,7 @@
     <div>
       <BlockHead title={t('envios.audience_lists', locale)} count={data.items.length}>
         {#if editable.length > 0}
-          <Button size="s" onclick={openNew}>{t('audience.new_list', locale)}</Button>
+          <Button size="s" variant="secondary" onclick={openNew}>+ {t('audience.new_list', locale)}</Button>
         {/if}
       </BlockHead>
       {#if data.items.length === 0}

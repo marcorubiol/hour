@@ -4018,5 +4018,11 @@
   "scope.personal": "Personal",
   "scope.picker_aria": "Què veus: {scope}. Canviar",
   "scope.picked": "triat",
-  "scope.more": "Veure només… (una persona, diverses coses)"
+  "scope.more": "Veure només… (una persona, diverses coses)",
+  "palette.add_head": "Afegir",
+  "palette.add_here": "Aquí",
+  "palette.add_any": "Qualsevol cosa",
+  "palette.add_placeholder": "Què afegeixes…",
+  "palette.add_hint": "afegir",
+  "shell.add_aria": "Afegir"
 }

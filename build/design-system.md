@@ -157,6 +157,12 @@ espacio de lo elegido; con «Todo», al de la compañía, nunca al personal vac�
   frase. La línea y los avisos evitan que elegir esconda algo urgente.
 - **Decisión:** 145, y 146 segunda tanda (c); S10 y S5 (28-11).
 
+### 15 b. Añadir desde un solo sitio: el «+» del marco. DECIDIDO (S5, ADR-282)
+
+Un «+» relleno junto al campo (y `n`) abre «Añadir»: «Aquí» lo que crea la pantalla, debajo «Cualquier cosa». Es el
+único botón relleno fuera de un diálogo; los de cada lente llevan filete. Lo creado va a la compañía si no se elige
+otra cosa arriba, y se dice con un aviso con «Deshacer».
+
 ### 17. Un tema cambia tokens, nunca la estructura. PROPUESTO
 
 Qué bloques hay, su orden, una sola superficie llena y la hora a la vista son del sistema. Un tema cambia lo que se

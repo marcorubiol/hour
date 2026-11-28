@@ -1182,7 +1182,7 @@
     {#snippet tools()}
       <!-- The section's act at the end of the title row, as Conversations' «Añadir» (tarea 131). -->
       {#if !noAccess}
-        <Button size="s" onclick={() => openDeal()} disabled={projectIndex.length === 0}>{t('books.new_deal', locale)}</Button>
+        <Button size="s" variant="secondary" onclick={() => openDeal()} disabled={projectIndex.length === 0}>+ {t('books.new_deal', locale)}</Button>
       {/if}
     {/snippet}
     {#snippet sub()}

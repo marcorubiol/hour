@@ -4018,5 +4018,11 @@
   "scope.personal": "Personnel",
   "scope.picker_aria": "Ce que vous voyez : {scope}. Changer",
   "scope.picked": "choisi",
-  "scope.more": "Voir seulement… (une personne, plusieurs choses)"
+  "scope.more": "Voir seulement… (une personne, plusieurs choses)",
+  "palette.add_head": "Ajouter",
+  "palette.add_here": "Ici",
+  "palette.add_any": "N’importe quoi",
+  "palette.add_placeholder": "Qu’ajoutez-vous…",
+  "palette.add_hint": "ajouter",
+  "shell.add_aria": "Ajouter"
 }

@@ -37,7 +37,7 @@
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
   import ScopePicker from '$lib/components/shell/ScopePicker.svelte';
-  import { companySpaces } from '$lib/scope-picker';
+  import { companySpaces, defaultCreateSpace } from '$lib/scope-picker';
   import CalmMark from '$lib/components/shell/CalmMark.svelte';
   import ClockFigures from '$lib/components/shell/ClockFigures.svelte';
   import PullRefresh from '$lib/components/shell/PullRefresh.svelte';
@@ -655,7 +655,7 @@
   // scope tag's «+ añadir» FILTERS («Ver solo…», the builder, Apply sets
   // the pins).
   let paletteOpen = $state(false);
-  let paletteMode = $state<'search' | 'filter'>('search');
+  let paletteMode = $state<'search' | 'filter' | 'add'>('search');
   // What the palette's BUILDING bar starts with. Opening from the scope tag
   // (+ add) seeds it with the current filters (you're adding to the scope);
   // opening from the field or ⌘K starts EMPTY — a fresh scope from zero. Reset on close so ⌘K is always
@@ -669,9 +669,15 @@
     paletteMode = 'search';
     paletteOpen = true;
   }
-  function openPaletteAdd() {
+  function openPaletteFilter() {
     paletteSeed = [...pins.pins];
     paletteMode = 'filter';
+    paletteOpen = true;
+  }
+  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir». */
+  function openPaletteCreate() {
+    paletteSeed = [];
+    paletteMode = 'add';
     paletteOpen = true;
   }
 
@@ -727,6 +733,17 @@
     wasAdding = adding;
   });
   function onPaletteKey(e: KeyboardEvent) {
+    // `n` anywhere opens «Añadir» (163, Marco 16-11): never while typing or
+    // with a dialog open, and the Planner keeps its own `n` (a new date).
+    if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && authChecked && !blocked) {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      if (!typing && !paletteOpen && routedLens !== 'planner' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        openPaletteCreate();
+      }
+      return;
+    }
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k' || !authChecked || blocked) return;
     e.preventDefault();
     if (paletteOpen) paletteOpen = false;
@@ -748,8 +765,18 @@
   //    shell's one quick add, task and conversation dialogs; whatever the
   //    door does not say comes from the pinned scope. ──
   let createScope = $derived(resolveScope(pins.pins, wsItems, lineIndex, projectIndex));
-  let createPresets = $derived(scopeCreatePresets(createScope, wsItems.map((w) => w.id)));
-  let taskTarget = $derived(scopeTaskTarget(createScope, taskWorkspaces(onScreen)));
+  // Where a new thing goes when the view does not say (S5): the company, never
+  // the empty personal space a signup leaves (the team does not see it).
+  const companyFirst = <W extends { id: string }>(list: readonly W[]): W[] => [
+    ...list.filter((w) => companyIds.has(w.id)),
+    ...list.filter((w) => !companyIds.has(w.id)),
+  ];
+  let createPresets = $derived.by(() => {
+    const p = scopeCreatePresets(createScope, wsItems.map((w) => w.id));
+    const writable = spaceWriteWorkspaces(wsItems);
+    return { ...p, workspaceId: p.workspaceId ?? defaultCreateSpace([], writable, projectIndex) };
+  });
+  let taskTarget = $derived(scopeTaskTarget(createScope, companyFirst(taskWorkspaces(onScreen))));
   // What the spaces take from the person (`$lib/workspace-role`): a guest of a
   // bolo makes no task, project or line in the company's space.
   let canTask = $derived(taskWorkspaces(onScreen).length > 0);
@@ -827,7 +854,7 @@
   // WHAT YOU SEE IS THE SELECTOR AT THE TOP (S10, ADR-281): it draws it, and
   // what it does lives here, beside the pins' companions.
   const scopeDoorValue: ScopeDoor = {
-    openPalette: openPaletteAdd,
+    openPalette: openPaletteFilter,
     tokenLabel,
     tokenAccent,
     tokenKind,
@@ -886,6 +913,17 @@
         <div class="shell__search">
           <ShellField onopen={openPaletteFresh} />
         </div>
+        <!-- ADD FROM ONE PLACE (S5, ADR-282): the app's one filled button. It
+             opens «Añadir» with what this screen makes first; `n` too. -->
+        <button
+          type="button"
+          class="shell__add"
+          aria-label={t('shell.add_aria', locale)}
+          aria-keyshortcuts="N"
+          title="{t('shell.add_aria', locale)} (N)"
+          onclick={openPaletteCreate}
+          ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg></button
+        >
       </div>
 
       <!-- The sections (ADR-140), against the right edge of the page since
@@ -964,6 +1002,8 @@
     <palette.component
       bind:open={paletteOpen}
       mode={paletteMode}
+      herePath={page.url.pathname}
+      hereSearch={page.url.search}
       initialTokens={paletteSeed}
       {onApplyScope}
       {onPickAction}
@@ -1056,7 +1096,7 @@
     <!-- Una llamada (163): los espacios en pantalla, como el «+» de Conversaciones. -->
     <dialogs.call.component
       bind:open={creation.callOpen}
-      workspaceIds={onScreen.map((w) => w.id)}
+      workspaceIds={companyFirst(onScreen).map((w) => w.id)}
       search={creation.callSearch}
       {locale}
     />
@@ -1067,6 +1107,7 @@
       scope={createScope}
       body={creation.note.body}
       day={creation.note.day}
+      workspaceId={createPresets.workspaceId}
     />
   {/if}
 {/if}
@@ -1239,6 +1280,40 @@
     flex: 1 1 auto;
     max-inline-size: 24rem;
     min-inline-size: 0;
+  }
+  /* The one filled button of the app (S5): a circle the field's height, ink
+     on paper inverted, the plus drawn. */
+  .shell__add {
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--shell-field-size, var(--control-size-m));
+    block-size: var(--shell-field-size, var(--control-size-m));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: var(--heading-color);
+    color: var(--bg);
+    cursor: pointer;
+    transition: background var(--transition);
+  }
+  .shell__add svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--mark-stroke);
+    stroke-linecap: round;
+  }
+  @media (hover: hover) {
+    .shell__add:hover {
+      background: var(--text-muted);
+    }
+  }
+  .shell__add:focus-visible {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
   }
   /* Wide, the rail's cut (64rem, $lib/breakpoints). A tablet with the rail beside it (48–64rem): the sections take most of
      the bar, so the field keeps what is left, never less than its lens. */

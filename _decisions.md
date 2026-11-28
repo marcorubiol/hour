@@ -9377,3 +9377,31 @@ fuera de…» de Hoy.
 
 **Cómo se revierte.** Recuperar `ScopeTag.svelte` y su sitio en `ShellField`, quitar `ScopePicker` de la barra y
 volver las claves de i18n de la historia.
+
+## [2026-11-28] ADR-282 · Añadir desde un solo sitio: el «+» del marco (S5; cierra la fase 2 de la tarea 163; enmienda ADR-178 y ADR-139 p3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S5 (opción A). Había seis puertas para añadir, cada una con su forma
+(«+ FECHA» relleno y en mono, «+ Añadir» relleno con menú, «Nuevo bolo» relleno, «Nuevo envío», «Nueva lista», el
+«Crear» de la paleta), y lo creado desde Hoy caía en el espacio personal vacío, donde el equipo no lo ve.
+
+**Decisión.**
+1. **Un «+» en el marco**, junto al campo (escritorio) y en la segunda fila de la barra (móvil): un círculo relleno de
+   la altura del campo, el único botón relleno de la app fuera de los diálogos. La tecla `n` hace lo mismo en toda la
+   app, nunca escribiendo ni con un diálogo abierto; en el Planificador `n` sigue creando una fecha.
+2. **Abre la paleta en una tercera puerta, «Añadir»** (`mode="add"`): sin escribir, el grupo «Aquí» con lo que crea la
+   pantalla (Hoy: tarea, nota, llamada; Planificador: fecha, función, nota; Conversaciones: conversación, llamada,
+   importar; Cuentas: bolo, gasto; una función: viaje, nota, tarea; una ficha de persona u organización: llamada,
+   conversación, tarea) y debajo «Cualquier cosa» en orden fijo. Las dos, filtradas por permisos (`allowed`).
+   Escribiendo, lo que nombran las palabras (`paletteCreates`). Pura y con test: `hereKinds`, `addMenu`.
+3. **El espacio por defecto es el de la compañía**: lo que elige el selector (ADR-281) y, con «Todo», la compañía
+   (`defaultCreateSpace`), nunca el personal vacío. Vale para la fecha, la tarea, la nota y la llamada.
+4. **Aviso con «Deshacer» y lo creado resaltado** sigue siendo el de cada alta (`toastCreated`, `markFresh`, ADR-139
+   p7). El bolo hecho a mano avisa sin «Deshacer»: no hay todavía cómo borrar un bolo por la API.
+5. **Los botones de cada lente se quedan, sin relleno** («+ fecha» del Planificador, «+ Añadir» de Conversaciones,
+   «+ Nuevo bolo», «Nuevo envío», «+ Nueva lista»): con filete, como secundarios.
+
+**Qué no cambia.** Los diálogos de alta, `paletteCreates` al escribir en la búsqueda, el «+ Añadir» en línea de Hoy.
+La bandeja «Sin colocar» y el apunte con Mayús+Intro siguen en la fase 3 de la 163.
+
+**Cómo se revierte.** Quitar `.shell__add`, el modo `add` de `CommandPalette` y `$lib/palette-mode`, y la `n` del
+layout; devolver `btn--primary` a los botones de lente.

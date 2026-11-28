@@ -4018,5 +4018,11 @@
   "scope.personal": "Personal",
   "scope.picker_aria": "What you see: {scope}. Change",
   "scope.picked": "chosen",
-  "scope.more": "Show only… (a person, several things)"
+  "scope.more": "Show only… (a person, several things)",
+  "palette.add_head": "Add",
+  "palette.add_here": "Here",
+  "palette.add_any": "Anything",
+  "palette.add_placeholder": "What are you adding…",
+  "palette.add_hint": "add",
+  "shell.add_aria": "Add"
 }

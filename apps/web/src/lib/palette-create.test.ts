@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_CREATES,
   CREATE_LABEL_KEYS,
+  addMenu,
+  hereKinds,
   createEventType,
   paletteCreates,
   scopeCreatePresets,
@@ -249,5 +251,28 @@ describe('scopeTaskTarget', () => {
     expect(scopeTaskTarget(scopeOf(['p:p2']), WS)).toMatchObject({ kind: 'project', id: 'p2' });
     expect(scopeTaskTarget(scopeOf(['s:otra']), WS)).toMatchObject({ kind: 'space', id: 'w2' });
     expect(scopeTaskTarget(scopeOf([]), WS)).toMatchObject({ kind: 'space', id: 'w1' });
+  });
+});
+
+describe('«Añadir» (S5): Aquí, then the rest', () => {
+  const all: CreateCan = { plan: true, converse: true, task: true, directory: true, organization: true, money: true, note: true };
+  it('each lens makes its own first', () => {
+    expect(hereKinds('/h/today')).toEqual(['task', 'note', 'call']);
+    expect(hereKinds('/h/planner')).toEqual(['date', 'performance', 'note']);
+    expect(hereKinds('/h/conversations')).toEqual(['conversation', 'call', 'import']);
+    expect(hereKinds('/h/books')).toEqual(['deal', 'expense']);
+  });
+  it('a record by its kind', () => {
+    expect(hereKinds('/h/ed4106ce/performance/zaragoza-1')).toEqual(['travel_day', 'note', 'task']);
+    expect(hereKinds('/h/ed4106ce/person/pau-serra')).toEqual(['call', 'conversation', 'task']);
+  });
+  it('«Cualquier cosa» never repeats «Aquí», and both follow who may', () => {
+    const m = addMenu('/h/books', '', all);
+    expect(m.here).toEqual(['deal', 'expense']);
+    expect(m.any).not.toContain('deal');
+    expect(m.any[0]).toBe('performance');
+    const noMoney = addMenu('/h/books', '', { ...all, money: false });
+    expect(noMoney.here).toEqual([]);
+    expect(noMoney.any).not.toContain('expense');
   });
 });
