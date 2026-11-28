@@ -399,7 +399,7 @@ export interface ConversationItem extends Tables<'conversation'> {
    * like it, and its city (else its contact's). Absent outside the lens.
    */
   place?: { kind: string | null; solo: boolean; city: string | null };
-  /** Its stage of the season (ADR-258), as the lens's list reads it; absent outside the lens. */
+  /** Its stage of the season (ADR-261), as the lens's list reads it; absent outside the lens. */
   stage?: Stage | null;
   /** Its bolos without money (ADR-138 § 3); absent without `read:performance` or when unread. */
   bolos?: ConversationBolo[];

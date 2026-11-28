@@ -1,5 +1,5 @@
 /**
- * POST /api/conversations/:id/said-yes (C4, ADR-262): «Dijo que sí». El bolo
+ * POST /api/conversations/:id/said-yes (C4, ADR-265): «Dijo que sí». El bolo
  * de la conversación y una función por fecha en una transacción
  * (`public.said_yes`): o todo, o nada; reintentar tras un fallo no duplica.
  * Con las puertas de `create_bolo` (`edit:money`) y `create_performance`.

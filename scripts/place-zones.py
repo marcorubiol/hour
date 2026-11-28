@@ -1,4 +1,4 @@
-# Zonas de Conversaciones (C7, ADR-265): región -> provincias -> ciudades. Genera el INSERT de private.place_zone (`python3 scripts/place-zones.py sql`) y los nombres que sugiere el campo Zona (`... ts`, en $lib/zones.ts).
+# Zonas de Conversaciones (C7, ADR-268): región -> provincias -> ciudades. Genera el INSERT de private.place_zone (`python3 scripts/place-zones.py sql`) y los nombres que sugiere el campo Zona (`... ts`, en $lib/zones.ts).
 import unicodedata, json, sys
 REGIONS = {
  'cataluna': ['Cataluña','Catalunya','Catalonia','Catalogne'],

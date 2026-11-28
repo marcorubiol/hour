@@ -1,11 +1,11 @@
 <script lang="ts">
   /**
-   * «Dijo que sí» (C4, ADR-262): el sí de una sala se convierte en bolo desde
+   * «Dijo que sí» (C4, ADR-265): el sí de una sala se convierte en bolo desde
    * su conversación, en una pantalla. Sala, espectáculo y estado ya puestos;
    * la fecha (una o varias funciones) y el caché, si se saben. Al guardar, el
    * bolo nace colgado de la conversación y cada fecha es una función suya, en
    * una transacción (`POST /api/conversations/:id/said-yes`), así
-   * que la sala pasa a la etapa Bolo (ADR-258) y la función sale en el
+   * que la sala pasa a la etapa Bolo (ADR-261) y la función sale en el
    * Planificador. Sin fecha, queda como opción en los bolos del espectáculo.
    */
   import { useQueryClient } from '@tanstack/svelte-query';

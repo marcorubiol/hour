@@ -1,5 +1,5 @@
 /**
- * La etapa de una sala en la temporada (ADR-258, C1 del repaso del 28-11):
+ * La etapa de una sala en la temporada (ADR-261, C1 del repaso del 28-11):
  * Por escribir · Esperando · Hablando · Bolo · No esta vez. Una sala está en
  * una sola. Se deriva de los mismos hechos que la relación (`relationOf`) y
  * de sus bolos, y no se guarda. Su espejo en SQL es la etapa de

@@ -151,7 +151,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
       'page',
     );
     await expect(page.locator('.conversations__chip[data-chip="equipo"]')).toHaveAttribute('aria-current', 'page');
-    // Las etapas de la temporada (ADR-258), y Equipo aparte; la etiqueta pasó a «Filtrar ▾».
+    // Las etapas de la temporada (ADR-261), y Equipo aparte; la etiqueta pasó a «Filtrar ▾».
     await expect(page.locator('.conversations__chip[data-chip="hablando"]')).toHaveText(/^Talking/);
 
     // Desk enseña lo nuevo del equipo y enlaza a la vista Equipo.
@@ -178,7 +178,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     await expect(rows.filter({ hasText: CONV })).toHaveCount(0);
     await expect(page.locator('.cfeed__note')).toBeVisible();
 
-    // Buscar cruza las etapas (ADR-258): la conversación sale; los hilos de los bolos son de Equipo, no de una etapa.
+    // Buscar cruza las etapas (ADR-261): la conversación sale; los hilos de los bolos son de Equipo, no de una etapa.
     await page.goto(`/h/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
     const conv = page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: CONV });
     await expect(conv).toHaveCount(1, { timeout: 30_000 });

@@ -31,7 +31,7 @@ export interface PendingCall {
   /** Las listas y el hilo se vuelven a leer tras escribir o deshacer. */
   refresh: (conversationId: string) => void;
   /**
-   * «¿Y ahora?» (C5, ADR-260): lo que la conversación cambia tras la llamada,
+   * «¿Y ahora?» (C5, ADR-263): lo que la conversación cambia tras la llamada,
    * desde el instante en que quedó escrita (lo de fuera hasta ahí, atendido;
    * el siguiente paso, si llamas tú). Se escribe con ella y se deshace con ella.
    */

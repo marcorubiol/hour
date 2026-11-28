@@ -1,8 +1,8 @@
 /**
- * A quién no se escribe en un envío de difusión (C8, ADR-264, lo que añadió
+ * A quién no se escribe en un envío de difusión (C8, ADR-267, lo que añadió
  * Neon): nunca a una sala con un bolo firme de esta temporada (confirmado,
  * hecho, facturado, cobrado) ni a una en «no esta vez». Se elige por etapa y
- * zona en la lista (ADR-258); esto sólo quita lo que no toca, también si se
+ * zona en la lista (ADR-261); esto sólo quita lo que no toca, también si se
  * eligió todo. Puro.
  */
 

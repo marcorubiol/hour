@@ -1,4 +1,4 @@
--- C8 del repaso del 28-11, revisión (ADR-264 § 4): «nunca se escribe a lo
+-- C8 del repaso del 28-11, revisión (ADR-267 § 4): «nunca se escribe a lo
 -- confirmado» valía sólo al crear el borrador (`POST /api/mailout`). Un
 -- borrador del lunes enviado el miércoles le llegaba a una sala que confirmó el
 -- martes. Ahora lo mira también la base al poner en cola, como «no esta vez».
@@ -44,7 +44,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION private.conversation_booked(uuid) IS
-  'ADR-264 (C8): la conversación tiene un bolo firme de esta temporada; la difusión no le llega (queue_mailout, skip_reason booked).';
+  'ADR-267 (C8): la conversación tiene un bolo firme de esta temporada; la difusión no le llega (queue_mailout, skip_reason booked).';
 
 REVOKE ALL ON FUNCTION private.conversation_booked(uuid) FROM PUBLIC;
 
@@ -118,7 +118,7 @@ BEGIN
   WHERE r.mailout_id = v_m.id AND r.status = 'pending' AND r.conversation_id IS NOT NULL
     AND private.conversation_not_now(r.conversation_id);
 
-  -- Un bolo firme de esta temporada (ADR-264, C8): la difusión no le llega a
+  -- Un bolo firme de esta temporada (ADR-267, C8): la difusión no le llega a
   -- una sala confirmada, hecha, facturada o cobrada, aunque lo fuera después
   -- de crear el borrador. Las invitaciones sí (se invita a quien programa).
   UPDATE public.mailout_recipient r

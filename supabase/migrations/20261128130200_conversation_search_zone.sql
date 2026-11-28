@@ -1,4 +1,4 @@
--- C7 del repaso del 28-11 · Buscar lo dicho y por zona (ADR-265). La lupa de
+-- C7 del repaso del 28-11 · Buscar lo dicho y por zona (ADR-268). La lupa de
 -- Conversaciones no buscaba en lo dicho ni en la ciudad, y «Zona» sólo
 -- aceptaba una ciudad exacta: «salas de Cataluña sin contactar» no se podía.
 --
@@ -42,7 +42,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION private.zone_key(text) IS
-  'ADR-265 (C7): una ciudad o una zona sin mayúsculas, acentos ni espacios de más; vacía, NULL.';
+  'ADR-268 (C7): una ciudad o una zona sin mayúsculas, acentos ni espacios de más; vacía, NULL.';
 
 REVOKE ALL ON FUNCTION private.zone_key(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.zone_key(text) TO authenticated, service_role;
@@ -56,7 +56,7 @@ CREATE TABLE private.place_zone (
 CREATE INDEX place_zone_zone_idx ON private.place_zone (zone_key);
 
 COMMENT ON TABLE private.place_zone IS
-  'ADR-265 (C7): la Zona de Conversaciones por regiones. Cada fila: una ciudad (private.zone_key) y una provincia o región que la contiene, en uno de sus nombres. Datos de referencia, no de ningún espacio.';
+  'ADR-268 (C7): la Zona de Conversaciones por regiones. Cada fila: una ciudad (private.zone_key) y una provincia o región que la contiene, en uno de sus nombres. Datos de referencia, no de ningún espacio.';
 
 INSERT INTO private.place_zone (city_key, zone_key) VALUES
   ('a coruna', 'galicia'),
@@ -1250,7 +1250,7 @@ DECLARE
   v_n       int := 0;
   v_more    boolean := false;
   v_extra   jsonb;
-  -- Zona (C7, ADR-265): una ciudad, o una provincia o región que la contiene (`private.place_zone`).
+  -- Zona (C7, ADR-268): una ciudad, o una provincia o región que la contiene (`private.place_zone`).
   v_city    text := private.zone_key(p_city);
   -- Buscar también en lo dicho: el texto, escapado para LIKE.
   v_like    text;
@@ -1293,7 +1293,7 @@ BEGIN
   IF p_city IS NOT NULL AND v_city IS NULL THEN
     RAISE EXCEPTION 'invalid city' USING ERRCODE = '22023';
   END IF;
-  -- La etapa de la temporada (ADR-258, `stageOf`).
+  -- La etapa de la temporada (ADR-261, `stageOf`).
   IF p_stage IS NOT NULL AND p_stage NOT IN ('to_write', 'waiting', 'talking', 'bolo', 'not_now') THEN
     RAISE EXCEPTION 'invalid stage %', p_stage USING ERRCODE = '22023';
   END IF;
@@ -1505,7 +1505,7 @@ BEGIN
         WHERE t.conversation_id = c.id AND t.facet_id IS NULL AND cnt.total > 0
         LIMIT 1
       ) th ON true
-      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-258; `seasonBolo`):
+      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-261; `seasonBolo`):
       -- en opción o firme, con su última función desde el inicio de la
       -- temporada de su espacio, o sin fecha. Con la puerta de
       -- `conversations_bolos`: sin `read:performance`, no se sabe.
@@ -1542,7 +1542,7 @@ BEGIN
                WHEN r.last_direction = 'inbound' THEN 'ours'
                ELSE 'theirs'
              END AS turn_side,
-             -- La etapa (`stageOf`, ADR-258): una sola por conversación.
+             -- La etapa (`stageOf`, ADR-261): una sola por conversación.
              CASE
                WHEN r.not_now THEN 'not_now'
                WHEN r.season_bolo THEN 'bolo'
@@ -1663,7 +1663,7 @@ BEGIN
         AND (p_kind IS NULL
              OR (p_kind = 'solo' AND r.solo)
              OR (p_kind <> 'solo' AND NOT r.solo AND r.org_kind = p_kind))
-        -- Zona (C7, ADR-265): la ciudad de la fila, sin mayúsculas, acentos ni
+        -- Zona (C7, ADR-268): la ciudad de la fila, sin mayúsculas, acentos ni
         -- espacios de más; o una provincia o región que la contiene.
         AND (v_city IS NULL
              OR private.zone_key(r.place_city) = v_city
@@ -1807,7 +1807,7 @@ BEGIN
                'solo', ct.solo,
                'city', ct.city,
                'tags', coalesce(tg.keys, '[]'::jsonb),
-               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo del último del
+               -- Lo que se dijo (C2, ADR-262): el trozo del cuerpo del último del
                -- turno, sin la cita; sólo para las filas de la página.
                'last', CASE WHEN jsonb_typeof(rec.d->'last') = 'object' THEN (rec.d->'last') || jsonb_build_object('snippet', (
                          SELECT private.said_snippet(coalesce(e.body, cm.body))

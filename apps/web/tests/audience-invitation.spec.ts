@@ -107,7 +107,7 @@ test.describe('audience invitation (simulated)', () => {
     let mailoutId: string | null = null;
 
     try {
-      // ── Público, en la ficha del espectáculo (ADR-266): «Nueva lista» ──
+      // ── Público, en la ficha del espectáculo (ADR-269): «Nueva lista» ──
       await page.goto('/h/playwright/project/zzz-e2e-collab#publico');
       await waitForLoaded(page);
       const panel = page.getByTestId('audience-panel');

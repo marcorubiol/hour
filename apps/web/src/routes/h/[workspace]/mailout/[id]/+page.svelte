@@ -367,13 +367,13 @@
       out.push({ key: 'basis', text: t(noBasis === 1 ? 'mailout.block_basis_one' : 'mailout.block_basis', locale, { n: noBasis }), onclick: showWho });
     }
     if (!subject.trim() || !body.trim()) out.push({ key: 'text', text: t('mailout.block_text', locale) });
-    // A field that does not exist goes out as it is: it blocks the send (C8, ADR-264).
+    // A field that does not exist goes out as it is: it blocks the send (C8, ADR-267).
     if (unknown.length > 0) out.push({ key: 'unknown', text: t('mailout.block_unknown', locale, { fields: unknown.join(', ') }) });
     return out;
   });
   let unknown = $derived(unknownFields(subject, body));
   /**
-   * One figure on top (C8, ADR-264): how many go out of how many. Why the
+   * One figure on top (C8, ADR-267): how many go out of how many. Why the
    * others do not, folded under it, each reason with its count.
    */
   let totalCount = $derived(proRows.length + (invitation ? audienceReady : 0));

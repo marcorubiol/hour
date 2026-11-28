@@ -53,7 +53,7 @@ export function setScope(search: URLSearchParams, projectIds: string[], workspac
   }
 }
 
-/** El último correo, mensaje o llamada con dirección: el que decide el turno, con el trozo de lo dicho (ADR-259). */
+/** El último correo, mensaje o llamada con dirección: el que decide el turno, con el trozo de lo dicho (ADR-262). */
 const LAST_TURN_EMBED =
   'last_turn:conversation_event(direction,occurred_at,kind,subject:metadata->>subject,snippet:conversation_event_said)';
 

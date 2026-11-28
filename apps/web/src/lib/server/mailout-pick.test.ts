@@ -7,7 +7,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('mailoutLeftOut (C8, ADR-264, revisión)', () => {
+describe('mailoutLeftOut (C8, ADR-267, revisión)', () => {
   it('lee en lotes de 150 (300 salas no dan 414), sin las automáticas, y cuenta lo firme y «no esta vez»', async () => {
     const asked: URL[] = [];
     vi.stubGlobal(

@@ -839,7 +839,7 @@
        rows and a bolo's indent start on one vertical. */
     --chat-mark: calc(var(--chat-mono) * 5 / 3);
     --chat-badge: 1.25rem;
-    /* El punto de «te toca» delante de lo último dicho (ADR-258). */
+    /* El punto de «te toca» delante de lo último dicho (ADR-261). */
     --chat-dot: 0.5rem;
     --chat-list-inline: 26rem;
     /* A conversation's details (ADR-184): a column beside the thread when the
@@ -952,7 +952,7 @@
   /* Asleep: the neutral, faded, as the faint pill fades it. */
   [data-relation='dormant'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
   [data-relation='not_now'] { --status: var(--danger); }
-  /* The stages of the season (ADR-258), for the season bar: quiet, one tone
+  /* The stages of the season (ADR-261), for the season bar: quiet, one tone
      each; the amber stays for what is late (S1). */
   [data-stage='to_write'] { --status: var(--neutral); }
   [data-stage='waiting'] { --status: var(--info); }

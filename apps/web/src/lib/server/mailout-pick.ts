@@ -1,5 +1,5 @@
 /**
- * Quién se queda fuera de un envío al crearlo (C8, ADR-264): lo firme de esta
+ * Quién se queda fuera de un envío al crearlo (C8, ADR-267): lo firme de esta
  * temporada y «no esta vez» (`mailoutPickOut`). Las lecturas van en lotes de
  * `in.(…)` (`batches`, el límite de URL de cualquier proxy) y por POST los
  * bolos; el último de fuera, con los filtros del turno (sin las automáticas).

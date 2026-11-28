@@ -303,7 +303,7 @@
     addToast({ tone: ok ? 'info' : 'danger', message: t(ok ? 'contact_import.copied' : 'contact_import.copy_failed_toast', locale) });
   }
 
-  // ── A la difusión (C3, ADR-263): «¿Las añades a la difusión de …?» ───────
+  // ── A la difusión (C3, ADR-266): «¿Las añades a la difusión de …?» ───────
   const projectsQuery = createQuery(activeProjectsQueryOptions());
   /** The shows of the space the sheet went into: where its salas are written to. */
   let projectOptions = $derived(

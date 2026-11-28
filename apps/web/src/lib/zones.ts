@@ -1,5 +1,5 @@
 /**
- * Las zonas que sugiere el campo «Zona» de Conversaciones (C7, ADR-265): las
+ * Las zonas que sugiere el campo «Zona» de Conversaciones (C7, ADR-268): las
  * regiones y provincias que la base sabe resolver (`private.place_zone`). Una
  * ciudad también vale. Generado por `python3 scripts/place-zones.py ts`:
  * cambian juntos.

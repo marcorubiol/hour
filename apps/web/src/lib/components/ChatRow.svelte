@@ -42,7 +42,7 @@
     lead?: string | null;
     last?: string | null;
     /**
-     * Te toca (ADR-258): un punto delante de lo último dicho, que sube la
+     * Te toca (ADR-261): un punto delante de lo último dicho, que sube la
      * fila a la vista; `dueLabel` lo dice al lector de pantalla.
      */
     due?: boolean;
@@ -279,7 +279,7 @@
     .chat__when--next {
       color: var(--text-color);
     }
-    /* Te toca: un punto de tinta delante de lo dicho (ADR-258). */
+    /* Te toca: un punto de tinta delante de lo dicho (ADR-261). */
     .chat__dot {
       display: inline-block;
       inline-size: var(--chat-dot);
@@ -341,7 +341,7 @@
     .chat__lead {
       color: var(--text-color);
     }
-    /* What is ours to answer says it whole, up to two lines (ADR-259): its
+    /* What is ours to answer says it whole, up to two lines (ADR-262): its
        words are what decides whether to open it. */
     .chat--due .chat__last {
       display: -webkit-box;

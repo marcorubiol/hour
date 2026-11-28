@@ -61,7 +61,7 @@ export interface FeedConversation {
   next_action_note: string | null;
   not_now_at: string | null;
   not_now_until: string | null;
-  /** La etapa de la temporada (ADR-258, `stageOf` en SQL); desde 20261128130000. */
+  /** La etapa de la temporada (ADR-261, `stageOf` en SQL); desde 20261128130000. */
   stage?: Stage;
   /** Sus bolos, sólo si lo último vino de fuera (`loadConversationFeed`): un trato hecho no da turno. */
   bolos?: TurnBolo[];

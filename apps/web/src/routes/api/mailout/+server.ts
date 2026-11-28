@@ -1,7 +1,7 @@
 /**
  * POST /api/mailout { project_id, conversation_ids } → { id, workspace_slug, left_out }:
  * «Escribir a N» desde Conversations (plan § 10). Nunca a una sala con un bolo
- * firme de esta temporada ni en «no esta vez» (C8, ADR-264, `mailoutPickOut`):
+ * firme de esta temporada ni en «no esta vez» (C8, ADR-267, `mailoutPickOut`):
  * se quitan antes y `left_out` dice cuántas y por qué. Crea el borrador con el
  * primer dominio verificado del espacio (si hay) y le pone los destinatarios;
  * todo con el JWT de quien escribe (`edit:conversation` en el proyecto). Las
@@ -35,7 +35,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     });
     const p = project.data[0];
     if (!p?.workspace) return jsonNoStore({ error: 'not_found' }, 404);
-    // Who is left out (ADR-264): a firm bolo of this season, or «no esta vez».
+    // Who is left out (ADR-267): a firm bolo of this season, or «no esta vez».
     const now = new Date();
     const seasonStart = currentSeason(now, normalizeStartMonth(p.workspace.season_start_month)).start;
     const { out, counts: leftOut } = await mailoutLeftOut(env, jwt, body.conversation_ids, now, seasonStart);

@@ -129,7 +129,7 @@ export type MailoutSkipReason =
   | 'cancelled'
   | 'unavailable'
   | 'not_now'
-  /** Un bolo firme de esta temporada (ADR-264): la difusión no le llega. */
+  /** Un bolo firme de esta temporada (ADR-267): la difusión no le llega. */
   | 'booked';
 
 export type MailoutKind = 'outreach' | 'invitation';

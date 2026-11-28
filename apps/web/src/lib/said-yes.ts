@@ -1,5 +1,5 @@
 /**
- * «Dijo que sí» (C4, ADR-262): lo que se escribe cuando una sala dice que
+ * «Dijo que sí» (C4, ADR-265): lo que se escribe cuando una sala dice que
  * sí. Un bolo colgado de la conversación, con su sala, su estado y su caché,
  * y una función por fecha, con el mismo estado, en una sola transacción
  * (`public.said_yes`, por `POST /api/conversations/:id/said-yes`). Aquí, el

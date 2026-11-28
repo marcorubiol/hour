@@ -263,7 +263,7 @@
   </section>
 
   {#if project}
-    <!-- Público (C9, ADR-266): its lists and invitations live with the show, not in Conversaciones. -->
+    <!-- Público (C9, ADR-269): its lists and invitations live with the show, not in Conversaciones. -->
     <section class="project__block" id="publico" aria-label={t('project.audience', locale)}>
       <BlockHead title={t('project.audience', locale)} />
       <ProjectAudience

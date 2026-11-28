@@ -25,7 +25,7 @@
     /** «Ver las N en Conversaciones»: la lista de la temporada. */
     allHref: string;
     /** Pulsar un tramo: esa relación en la temporada (y su línea). */
-    /** A stage of the bar (ADR-258): Conversaciones on that stage, and its line. */
+    /** A stage of the bar (ADR-261): Conversaciones on that stage, and its line. */
     onstage: (stage: Stage, linea?: string) => void;
     /** Pulsar el nombre de una línea: esa línea en la temporada. */
     online: (linea: string) => void;
@@ -54,7 +54,7 @@
   );
   let season = $derived($query.data?.season ?? null);
 
-  // The season in stages (ADR-258): the same five words as the lens's tabs.
+  // The season in stages (ADR-261): the same five words as the lens's tabs.
   function present(counts: StageCounts | undefined): Stage[] {
     return counts ? STAGES.filter((s) => counts[s].count > 0) : [];
   }

@@ -42,7 +42,7 @@
   };
 
   /**
-   * Quién empezó, dicho con el verbo (C6, ADR-261): «Le escribí · Me
+   * Quién empezó, dicho con el verbo (C6, ADR-264): «Le escribí · Me
    * escribió», «Le llamé · Me llamó». Los demás, «Yo · Elena».
    */
   const VERBS: Partial<Record<ConversationEventKind, [string, string]>> = {

@@ -64,7 +64,7 @@ test.describe('conversation tags', () => {
     // A red here must not leave its org-only row on top of the list: other
     // specs read the first row of Conversations and expect a contact.
     try {
-      // 1. The stages (ADR-258), one on; Press is the Tag filter. Selection, but no bulk send and no season outside Difusión.
+      // 1. The stages (ADR-261), one on; Press is the Tag filter. Selection, but no bulk send and no season outside Difusión.
       const chips = page.locator('.conversations__chips [data-chip]');
       await expect(chips.first()).toHaveAttribute('data-chip', 'por-escribir');
       await expect(page.locator('.conversations__chips [aria-current="page"]')).toHaveCount(1);
@@ -115,7 +115,7 @@ test.describe('conversation tags', () => {
       await page.locator('.conversations__active').getByRole('button', { name: 'Remove «Venues»' }).click();
       await expect(page).not.toHaveURL(/etiqueta=/);
       await search(page);
-      // A search cuts across the stages (ADR-258)
+      // A search cuts across the stages (ADR-261)
       // and the row names its tag.
       const all = page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: ORG });
       await expect(all).toHaveCount(1, { timeout: 15_000 });

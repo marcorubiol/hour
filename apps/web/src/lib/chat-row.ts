@@ -102,7 +102,7 @@ export function chatNextStep(
 }
 
 /**
- * El día de volver a escribir, a la derecha de la fila (ADR-258): «mañana»,
+ * El día de volver a escribir, a la derecha de la fila (ADR-261): «mañana»,
  * el día de la semana si es de los seis siguientes («mar»), si no el día y el
  * mes («4 dic»). Sólo lo que está por venir: vencido, la fila lleva el punto.
  * `long` lo dice entero para el lector de pantalla.

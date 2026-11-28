@@ -106,7 +106,7 @@
   let log = $state<ContactLog>(freshContactLog('call'));
   let note = $state('');
   let busy = $state(false);
-  // ── 3. ¿Y ahora? (C5, ADR-260): esperas que te llamen, o llamas tú un día.
+  // ── 3. ¿Y ahora? (C5, ADR-263): esperas que te llamen, o llamas tú un día.
   let after = $state<'wait' | 'me'>('wait');
   let backDay = $state('');
   let otherDay = $state(false);

@@ -93,7 +93,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
   test('te toca: Hablando cuenta, lleva el punto, filtra la lista y su cifra es la de las filas', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/h/conversations?etiqueta=sales');
-    // La temporada en etapas (ADR-258): se entra en Hablando, y la etapa con algo que te toca lleva un punto.
+    // La temporada en etapas (ADR-261): se entra en Hablando, y la etapa con algo que te toca lleva un punto.
     const talking = page.locator('.conversations__chip[data-chip="hablando"]');
     await expect(talking.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
     await expect(talking).toHaveAttribute('aria-current', 'page');
@@ -123,7 +123,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
   test('esperando: la que no contesta está ahí; la segunda ronda es un enlace que cruza las etapas y se quita', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/h/conversations?etiqueta=sales');
-    // Les escribimos y nunca contestaron: Esperando (ADR-258).
+    // Les escribimos y nunca contestaron: Esperando (ADR-261).
     const waiting = page.locator('.conversations__chip[data-chip="esperando"]');
     await expect(waiting.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
     await waiting.click();
@@ -214,7 +214,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     const season = page.getByTestId('block-season');
     await expect(season).toBeVisible({ timeout: 30_000 });
     await season.locator('.season__item').first().click();
-    // The season bar speaks in stages (ADR-258): a segment opens that tab.
+    // The season bar speaks in stages (ADR-261): a segment opens that tab.
     await expect(page).toHaveURL(/etapa=/);
     await expect(page).not.toHaveURL(/view=envios/);
     await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible({ timeout: 30_000 });

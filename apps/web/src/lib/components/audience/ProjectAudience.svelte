@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «Público» en la ficha de un espectáculo (C9, ADR-266): las listas del
+   * «Público» en la ficha de un espectáculo (C9, ADR-269): las listas del
    * público de su espacio (con consentimiento, RGPD) y sus invitaciones, que
    * antes vivían en Envíos de Conversaciones mezcladas con la difusión. Las
    * invitaciones son las de este espectáculo y las de su espacio sin

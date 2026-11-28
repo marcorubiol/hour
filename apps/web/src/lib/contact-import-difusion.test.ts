@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addDifusion, difusionBatch, difusionTargets } from './contact-import-difusion';
 
-describe('difusionTargets (C3, ADR-263)', () => {
+describe('difusionTargets (C3, ADR-266)', () => {
   it('una por organización, con su primer contacto importado; una persona sin casa, la suya', () => {
     const out = difusionTargets(
       [{ id: 'o1' }, { id: 'o2' }],

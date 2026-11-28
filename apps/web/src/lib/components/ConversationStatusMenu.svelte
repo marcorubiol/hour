@@ -27,7 +27,7 @@
     /** `badge` in a list's row; `word` in a record's facts line, a mono word
         and not a pill (ADR-139 p2): one menu, two placings. */
     look?: 'badge' | 'word';
-    /** The word shown instead of the relation's: a record says its stage (ADR-258). */
+    /** The word shown instead of the relation's: a record says its stage (ADR-261). */
     word?: string | null;
   }
 

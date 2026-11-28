@@ -1,4 +1,4 @@
--- C2 del repaso del 28-11 · La fila dice lo que se dijo (ADR-259): la segunda
+-- C2 del repaso del 28-11 · La fila dice lo que se dijo (ADR-262): la segunda
 -- línea de una conversación lleva el trozo del cuerpo de lo último dicho
 -- («Xavier: Ens interessa el 12. Ens podeu enviar el rider…»), no el asunto.
 -- Es lo que ADR-176 dejó pendiente («la vista previa del texto en la fila»).
@@ -53,7 +53,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION private.said_snippet(text) IS
-  'ADR-259 (C2): el trozo de lo dicho que enseña la fila de Conversaciones: el cuerpo hasta la cita del mensaje anterior, en una línea, 160 caracteres como mucho; vacío, NULL.';
+  'ADR-262 (C2): el trozo de lo dicho que enseña la fila de Conversaciones: el cuerpo hasta la cita del mensaje anterior, en una línea, 160 caracteres como mucho; vacío, NULL.';
 
 REVOKE ALL ON FUNCTION private.said_snippet(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION private.said_snippet(text) TO authenticated, service_role;
@@ -71,7 +71,7 @@ AS $function$
 $function$;
 
 COMMENT ON FUNCTION public.conversation_event_said(public.conversation_event) IS
-  'ADR-259 (C2): el trozo de lo dicho de un evento (private.said_snippet de su cuerpo o del de su mensaje de chat), como campo calculado de PostgREST.';
+  'ADR-262 (C2): el trozo de lo dicho de un evento (private.said_snippet de su cuerpo o del de su mensaje de chat), como campo calculado de PostgREST.';
 
 REVOKE ALL ON FUNCTION public.conversation_event_said(public.conversation_event) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.conversation_event_said(public.conversation_event) TO authenticated, service_role;
@@ -141,7 +141,7 @@ BEGIN
   IF p_city IS NOT NULL AND v_city IS NULL THEN
     RAISE EXCEPTION 'invalid city' USING ERRCODE = '22023';
   END IF;
-  -- La etapa de la temporada (ADR-258, `stageOf`).
+  -- La etapa de la temporada (ADR-261, `stageOf`).
   IF p_stage IS NOT NULL AND p_stage NOT IN ('to_write', 'waiting', 'talking', 'bolo', 'not_now') THEN
     RAISE EXCEPTION 'invalid stage %', p_stage USING ERRCODE = '22023';
   END IF;
@@ -343,7 +343,7 @@ BEGIN
         WHERE t.conversation_id = c.id AND t.facet_id IS NULL AND cnt.total > 0
         LIMIT 1
       ) th ON true
-      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-258; `seasonBolo`):
+      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-261; `seasonBolo`):
       -- en opción o firme, con su última función desde el inicio de la
       -- temporada de su espacio, o sin fecha. Con la puerta de
       -- `conversations_bolos`: sin `read:performance`, no se sabe.
@@ -380,7 +380,7 @@ BEGIN
                WHEN r.last_direction = 'inbound' THEN 'ours'
                ELSE 'theirs'
              END AS turn_side,
-             -- La etapa (`stageOf`, ADR-258): una sola por conversación.
+             -- La etapa (`stageOf`, ADR-261): una sola por conversación.
              CASE
                WHEN r.not_now THEN 'not_now'
                WHEN r.season_bolo THEN 'bolo'
@@ -641,7 +641,7 @@ BEGIN
                'solo', ct.solo,
                'city', ct.city,
                'tags', coalesce(tg.keys, '[]'::jsonb),
-               -- Lo que se dijo (C2, ADR-259): el trozo del cuerpo del último del
+               -- Lo que se dijo (C2, ADR-262): el trozo del cuerpo del último del
                -- turno, sin la cita; sólo para las filas de la página.
                'last', CASE WHEN jsonb_typeof(rec.d->'last') = 'object' THEN (rec.d->'last') || jsonb_build_object('snippet', (
                          SELECT private.said_snippet(coalesce(e.body, cm.body))

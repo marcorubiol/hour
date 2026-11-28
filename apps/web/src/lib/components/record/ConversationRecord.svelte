@@ -157,12 +157,12 @@
   let canOpenBolo = $derived(Boolean(conv?.can_edit && conv?.project));
   /** Los bolos de su espectáculo: donde vive uno sin fecha (no en el Planificador). */
   let projectBolosHref = $derived(conv?.project?.slug ? `/h/${workspaceSlug}/project/${conv.project.slug}#bolos` : null);
-  // «Dijo que sí» (C4, ADR-262): el sí se convierte en bolo aquí, con la sala,
+  // «Dijo que sí» (C4, ADR-265): el sí se convierte en bolo aquí, con la sala,
   // el espectáculo y el estado puestos. Antes, «+ Opción con esta sala» creaba
   // a ciegas una opción sin fecha (H5).
   let yesOpen = $state(false);
   /** Sin un bolo vivo, el sí es lo que falta: el botón va en los hechos, a la vista. */
-  /** Its stage (ADR-258): the facts say one word, the list's. */
+  /** Its stage (ADR-261): the facts say one word, the list's. */
   let stage = $derived(conv ? stageOf({ ...relationInputOf(conv), bolos }, new Date(), currentSeason(new Date(), seasonStartFor(seasonStarts(), conv.workspace_id)).start) : null);
   let liveBolo = $derived(bolos.some((b) => ['hold', 'hold_1', 'hold_2', 'hold_3', 'confirmed', 'done', 'invoiced', 'paid'].includes(b.status)));
 
@@ -695,7 +695,7 @@
           >{t('thread.more_bolos', locale, { n: bolos.length - 2 })}</button
         >
       {/if}
-      <!-- While the sala is not in Bolo this season (ADR-258): a bolo of a past season does not hide it. -->
+      <!-- While the sala is not in Bolo this season (ADR-261): a bolo of a past season does not hide it. -->
       {#if canOpenBolo && stage !== 'bolo'}
         <!-- El momento más importante de la difusión, a la vista (C4). -->
         <span class="chat__fact"

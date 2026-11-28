@@ -1,4 +1,4 @@
--- C4 del repaso del 28-11, revisión (ADR-262): «Dijo que sí» creaba el bolo y
+-- C4 del repaso del 28-11, revisión (ADR-265): «Dijo que sí» creaba el bolo y
 -- después una función por fecha, en serie desde el navegador. Si una función
 -- fallaba, el bolo quedaba a medias y reintentar creaba otro. Ahora es una
 -- sola llamada que crea el bolo y sus funciones en una transacción: o todo, o
@@ -52,7 +52,7 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.said_yes(uuid, text, text, performance_status, date[], numeric) IS
-  'ADR-262 (C4): «Dijo que sí»: el bolo de la conversación y una función por fecha, en una transacción, con las puertas de create_bolo y create_performance.';
+  'ADR-265 (C4): «Dijo que sí»: el bolo de la conversación y una función por fecha, en una transacción, con las puertas de create_bolo y create_performance.';
 
 REVOKE ALL ON FUNCTION public.said_yes(uuid, text, text, performance_status, date[], numeric) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.said_yes(uuid, text, text, performance_status, date[], numeric) TO authenticated, service_role;

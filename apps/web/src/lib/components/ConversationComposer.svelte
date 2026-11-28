@@ -193,7 +193,7 @@
   );
   /**
    * Sin buzón que envíe (o sin email del contacto), lo que se hace con una
-   * sala es apuntar lo que se dijo por otro sitio (C6, ADR-261): el campo
+   * sala es apuntar lo que se dijo por otro sitio (C6, ADR-264): el campo
    * es «Apuntar», primero, y el equipo una pestaña al final. Nunca con algo
    * escrito para el correo.
    */
@@ -716,7 +716,7 @@
       color: var(--heading-color);
       border-style: solid;
     }
-    /* For the team the field is drawn apart, without colour (C6, ADR-261;
+    /* For the team the field is drawn apart, without colour (C6, ADR-264;
        the system's rule S1: what is the team's goes with a dashed edge, the
        amber is for what is late): what is written here stays home. */
     .composer--team {

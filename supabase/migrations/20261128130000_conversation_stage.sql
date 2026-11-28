@@ -1,4 +1,4 @@
--- C1 del repaso del 28-11 · La temporada en etapas (ADR-258): Por escribir ·
+-- C1 del repaso del 28-11 · La temporada en etapas (ADR-261): Por escribir ·
 -- Esperando · Hablando · Bolo · No esta vez. Una sala está en una sola.
 --
 -- Qué cambia en `conversation_feed`:
@@ -96,7 +96,7 @@ BEGIN
   IF p_city IS NOT NULL AND v_city IS NULL THEN
     RAISE EXCEPTION 'invalid city' USING ERRCODE = '22023';
   END IF;
-  -- La etapa de la temporada (ADR-258, `stageOf`).
+  -- La etapa de la temporada (ADR-261, `stageOf`).
   IF p_stage IS NOT NULL AND p_stage NOT IN ('to_write', 'waiting', 'talking', 'bolo', 'not_now') THEN
     RAISE EXCEPTION 'invalid stage %', p_stage USING ERRCODE = '22023';
   END IF;
@@ -298,7 +298,7 @@ BEGIN
         WHERE t.conversation_id = c.id AND t.facet_id IS NULL AND cnt.total > 0
         LIMIT 1
       ) th ON true
-      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-258; `seasonBolo`):
+      -- Un bolo vivo de esta temporada (la etapa Bolo, ADR-261; `seasonBolo`):
       -- en opción o firme, con su última función desde el inicio de la
       -- temporada de su espacio, o sin fecha. Con la puerta de
       -- `conversations_bolos`: sin `read:performance`, no se sabe.
@@ -335,7 +335,7 @@ BEGIN
                WHEN r.last_direction = 'inbound' THEN 'ours'
                ELSE 'theirs'
              END AS turn_side,
-             -- La etapa (`stageOf`, ADR-258): una sola por conversación.
+             -- La etapa (`stageOf`, ADR-261): una sola por conversación.
              CASE
                WHEN r.not_now THEN 'not_now'
                WHEN r.season_bolo THEN 'bolo'
@@ -699,7 +699,7 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.conversation_feed(uuid[], uuid[], text, text, int, boolean, int, text, text, text, boolean, uuid[], text, text, uuid, text, boolean, text, text, text) IS
-  'ADR-138 fase 3, plan de la lista fase 3, ADR-177 § 2, 3 y 5 y ADR-258: la lectura común de Conversaciones y la única fuente de la lista. Conversaciones (private.can_read_conversation, la regla de conversation_select) e hilos de bolo o de conversación con mensajes (private.thread_readable, la de thread_select). Feed (Todas): no leídos arriba, después te toca, después lo último, hasta p_limit. Lista (p_list): solo conversaciones, con los filtros de etapa, relación, línea, temporada, turno, temperatura, envío, tipo (o solo) y ciudad, cinco órdenes (o el del bloque), total y offset. Cada fila lleva su etapa, org_kind, solo y city (la de la organización, si no la del contacto). Sin dinero. SECURITY DEFINER: corte por espacio primero y la regla fila a fila.';
+  'ADR-138 fase 3, plan de la lista fase 3, ADR-177 § 2, 3 y 5 y ADR-261: la lectura común de Conversaciones y la única fuente de la lista. Conversaciones (private.can_read_conversation, la regla de conversation_select) e hilos de bolo o de conversación con mensajes (private.thread_readable, la de thread_select). Feed (Todas): no leídos arriba, después te toca, después lo último, hasta p_limit. Lista (p_list): solo conversaciones, con los filtros de etapa, relación, línea, temporada, turno, temperatura, envío, tipo (o solo) y ciudad, cinco órdenes (o el del bloque), total y offset. Cada fila lleva su etapa, org_kind, solo y city (la de la organización, si no la del contacto). Sin dinero. SECURITY DEFINER: corte por espacio primero y la regla fila a fila.';
 
 REVOKE ALL ON FUNCTION public.conversation_feed(uuid[], uuid[], text, text, int, boolean, int, text, text, text, boolean, uuid[], text, text, uuid, text, boolean, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.conversation_feed(uuid[], uuid[], text, text, int, boolean, int, text, text, text, boolean, uuid[], text, text, uuid, text, boolean, text, text, text) TO authenticated, service_role;

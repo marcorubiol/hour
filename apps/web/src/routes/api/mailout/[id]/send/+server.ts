@@ -64,7 +64,7 @@ export const POST: RequestHandler = (event) =>
         return recipientState(r, false) === 'ready' && c && composeMailout(draft, c, '').missing.length > 0;
       }).length + d.audience_preview.filter((c) => composeMailout(draft, c, '').missing.length > 0).length;
     if (missing) return jsonNoStore({ error: 'missing_fields', count: missing }, 409);
-    // A field that does not exist would go out as it is (C8, ADR-264): the server refuses it too.
+    // A field that does not exist would go out as it is (C8, ADR-267): the server refuses it too.
     const unknown = unknownFields(draft.subject, draft.body);
     if (unknown.length) return jsonNoStore({ error: 'unknown_fields', fields: unknown }, 409);
 

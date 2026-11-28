@@ -9123,7 +9123,7 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
 
-## [2026-11-28] ADR-258 · Conversaciones es la temporada en etapas (enmienda ADR-176 § 4 y 5, ADR-177 § 4 y 5)
+## [2026-11-28] ADR-261 · Conversaciones es la temporada en etapas (enmienda ADR-176 § 4 y 5, ADR-177 § 4 y 5)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, `build/coordination/revision-usabilidad-2811/conversaciones.md`, hallazgos H1, H2 y H6). Marco la puntuó con un 3 «porque no acabo de entenderlo». Cada sala llevaba a la vez cinco ejes (turno, relación, temperatura, bolo y siguiente paso) en cinco vocabularios; «Nos toca» contaba tratos cerrados y al entrar abría uno; lo que se persigue esta semana no se veía hasta el día que vencía. Marco piensa en una lista de salas que avanza por etapas: «escribí a 150; estas contestaron; a estas las persigo esta semana; estas ya son bolo». Eligió la opción A (C1).
 
@@ -9140,34 +9140,34 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de C1 en la rama `claude/repaso-conversaciones` y la migración (DROP de la firma de 20 y el bloque de 20261103120000).
 
-## [2026-11-28] ADR-259 · La fila dice lo que se dijo: el trozo del cuerpo (cierra lo que ADR-176 dejó pendiente)
+## [2026-11-28] ADR-262 · La fila dice lo que se dijo: el trozo del cuerpo (cierra lo que ADR-176 dejó pendiente)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H3). La segunda línea de la fila leía el asunto del último evento; lo apuntado a mano no tiene asunto, así que sin buzón ninguna fila decía qué contestaron. El PR #81 puso un puente (el Worker leía la primera línea de lo apuntado sin asunto, sólo en la lista común). Marco eligió la opción A (C2): «Xavier: Ens interessa el 12. Ens podeu enviar el rider…».
 
 **Decisión.**
 1. **La fila dice el trozo del cuerpo de lo último dicho**, antes que el asunto: quién («Tú», o su contacto si no se llama como la casa) y lo que dijo. Una llamada o una reunión lo dicen delante («Tú: Llamada · tornar a trucar dimarts»). Sin cuerpo, el asunto; sin nada, la clase. La regla de la fila es `saidLine` (`$lib/conversation-row`), la misma para la lista, Hoy y las fichas.
 2. **El trozo lo calcula la base** (`private.said_snippet`, migración `20261128130100`): el cuerpo hasta la cita del mensaje anterior («>», «On … wrote:», «El … va escriure:», «-----Original Message-----»), sin la primera línea cuando es sólo el saludo («Hola Marco,», acaba en «,», «:» o «!»; «Hola, sí nos interesa el 12» se queda), en una línea y 160 caracteres como mucho. Se calcula sólo para las filas de la página. Llega en `conversation_feed` (`last.snippet`) y, para toda lectura por PostgREST, como campo calculado (`snippet:conversation_event_said` en el embebido `last_turn`). Un mensaje importado de un chat lee el cuerpo de su `channel_message`.
-3. **Lo que te toca lo dice entero**, hasta dos renglones (con el punto de ADR-258).
+3. **Lo que te toca lo dice entero**, hasta dos renglones (con el punto de ADR-261).
 4. Se quita el puente del PR #81 (`lastSnippets`).
 
-**Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-258 en esta rama (la fila trae `snippet`).
+**Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-261 en esta rama (la fila trae `snippet`).
 
 **Cómo se revierte.** Revertir el commit de C2 y volver a correr la función de 20261128130000; `DROP FUNCTION public.conversation_event_said(public.conversation_event), private.said_snippet(text)`.
 
-## [2026-11-28] ADR-260 · Apuntar una llamada acaba con «¿Y ahora?» (enmienda ADR-182)
+## [2026-11-28] ADR-263 · Apuntar una llamada acaba con «¿Y ahora?» (enmienda ADR-182)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H7). Apuntar «llamé y le vuelvo a llamar el martes» eran 9 clics, 2 textos y 2 pantallas: el diálogo no dejaba poner el día y anunciaba «esperando su respuesta» después de llamar tú. El PR #81 lo alivió llevando a la ficha con el siguiente paso abierto. Marco eligió la opción A (C5).
 
 **Decisión.**
 1. **El diálogo de llamada termina con «¿Y ahora?»**: «Espero que me llamen» (por defecto) o «Llamo yo» con atajos de día: mañana y los dos días laborables siguientes («mañana · lun 30 nov · mar 1 dic»), y «Otro día» con su fecha. Todo en la misma pantalla; ya no se salta a la ficha.
-2. **Las dos dan por atendido lo de antes** (habéis hablado): `reply_settled_at` = el instante de la llamada. «Llamo yo» deja además el día como siguiente paso (`next_action_at`, nota «llamar»), que la fila enseña a la derecha («mar», ADR-258).
+2. **Las dos dan por atendido lo de antes** (habéis hablado): `reply_settled_at` = el instante de la llamada. «Llamo yo» deja además el día como siguiente paso (`next_action_at`, nota «llamar»), que la fila enseña a la derecha («mar», ADR-261).
 3. **Se escribe y se deshace con la llamada**: el cambio viaja en la llamada pendiente (`$lib/call-log-pending`, `after`) y se escribe tras ella con el instante que devuelve; «Deshacer» no escribe ninguno de los dos. Al cerrar la pestaña sale con `keepalive`.
 
 **Sin cambios de datos.** Usa el PATCH de siempre. Sin `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C5.
 
-## [2026-11-28] ADR-261 · Sin buzón, el campo de una conversación es «Apuntar»; el equipo, una pestaña aparte sin color (enmienda ADR-184 y ADR-185)
+## [2026-11-28] ADR-264 · Sin buzón, el campo de una conversación es «Apuntar»; el equipo, una pestaña aparte sin color (enmienda ADR-184 y ADR-185)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H8). Sin buzón conectado (el caso de hoy), el campo de abajo caía en la nota del equipo, en una caja ámbar grande («David Casas no lo ve», «Guardar para el equipo»), y apuntar lo que dijo la sala era un botón de raya discreto en la esquina. Marco eligió la opción A (C6): lo que haces con una sala es apuntar, no escribir al equipo.
 
@@ -9175,19 +9175,19 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 1. **Sin buzón que envíe, o sin el correo del contacto, el campo es «Apuntar»**, la primera pestaña y la elegida: «Qué le dijiste o qué te dijo», con qué fue (correo, mensaje, llamada, reunión, apunte, en ese orden) y quién empezó dicho con el verbo («Le escribí · Me escribió», «Le llamé · Me llamó»). Por defecto, un correo suyo: lo que falta en la fila es lo que contestaron. Una sola frase de ayuda y, al pie, «Conectar un buzón». Con buzón, el orden de ADR-184 no cambia.
 2. **Equipo pasa a una pestaña secundaria**, al final y más pequeña.
 3. **El campo del equipo no lleva ámbar**: borde discontinuo, sin fondo (la regla S1 del repaso: el ámbar es para lo que falta y tiene prisa; lo del equipo va sin color).
-4. «Quién empezó» con el verbo vale también en el diálogo de llamada (ADR-260): «Le llamé · Me llamó».
+4. «Quién empezó» con el verbo vale también en el diálogo de llamada (ADR-263): «Le llamé · Me llamó».
 
 **Sin cambios de datos.** Sin API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C6.
 
-## [2026-11-28] ADR-262 · Un «sí» se convierte en bolo desde la conversación: «Dijo que sí» (enmienda ADR-138 § 3)
+## [2026-11-28] ADR-265 · Un «sí» se convierte en bolo desde la conversación: «Dijo que sí» (enmienda ADR-138 § 3)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H5). «+ Opción con esta sala» era un enlace de 11 px escondido en Detalles que creaba a ciegas una opción sin fecha y sin deshacer; el aviso mandaba al Planificador, donde no aparecía. Un sí con fechas eran 9 a 10 clics y 3 pantallas, y el caché iba aparte. Marco eligió la opción A (C4).
 
 **Decisión.**
 1. **«Dijo que sí» es un botón a la vista en los hechos de la ficha** mientras la sala no está en la etapa Bolo (un bolo de otra temporada no lo esconde). En Detalles, el mismo diálogo como «+ Otro bolo con esta sala» cuando ya lo tiene.
-2. **Abre un alta en una pantalla** (`SaidYesDialog`, `$lib/said-yes`) con la sala (lugar y ciudad de su organización), el espectáculo y el estado ya puestos (Confirmado; también opción o 1.ª opción), una o varias fechas y el caché. Al guardar, el bolo nace colgado de la conversación y cada fecha es una función suya, con el mismo estado, en una sola transacción (`public.said_yes`, migración `20261128130400`, por `POST /api/conversations/:id/said-yes`): o todo o nada, y reintentar tras un fallo no duplica el bolo. Sale en el Planificador y la sala pasa a la etapa Bolo (ADR-258). Sin fecha queda como opción, y el aviso enlaza a los bolos del espectáculo, nunca al Planificador.
+2. **Abre un alta en una pantalla** (`SaidYesDialog`, `$lib/said-yes`) con la sala (lugar y ciudad de su organización), el espectáculo y el estado ya puestos (Confirmado; también opción o 1.ª opción), una o varias fechas y el caché. Al guardar, el bolo nace colgado de la conversación y cada fecha es una función suya, con el mismo estado, en una sola transacción (`public.said_yes`, migración `20261128130400`, por `POST /api/conversations/:id/said-yes`): o todo o nada, y reintentar tras un fallo no duplica el bolo. Sale en el Planificador y la sala pasa a la etapa Bolo (ADR-261). Sin fecha queda como opción, y el aviso enlaza a los bolos del espectáculo, nunca al Planificador.
 3. **La ficha dice la etapa**, no la relación, en su línea de hechos («Bolo ▾», con el mismo menú de «No esta vez»).
 4. Se quita la creación a ciegas («+ Opción con esta sala»).
 
@@ -9195,20 +9195,20 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir el commit de C4.
 
-## [2026-11-28] ADR-263 · Lo importado llega a la difusión con una pregunta (cierra la tarea 118; enmienda ADR-201 § 1)
+## [2026-11-28] ADR-266 · Lo importado llega a la difusión con una pregunta (cierra la tarea 118; enmienda ADR-201 § 1)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H4). Importar una hoja de salas dejaba los contactos en el directorio: la lista de Conversaciones seguía igual y no se les podía escribir en bloque (ADR-201 § 1 lo decidió así para no llenar la lista sin preguntar). El primer gesto de un booker, «pego mi hoja y les escribo», acababa en un callejón. Marco eligió la opción A (C3).
 
 **Decisión.**
 1. **Al acabar de importar, una pregunta**: «¿Las añades a la difusión de <espectáculo>?» (con los espectáculos del espacio para elegir si hay varios), «Sí, añadirlas» y «Ahora no». Sólo si la importación trajo algo y el espacio tiene espectáculos.
-2. **Sí abre una conversación por sala** en ese espectáculo (`POST /api/contact-imports/:id/difusion`, `$lib/contact-import-difusion`): una por organización nacida o completada en la importación, con su primer contacto importado como principal, y una por persona sin casa. Por el alta de siempre (`create_conversation`, con `edit:conversation`). Nacen sin contactar: en «Por escribir» (ADR-258). Las que ya tenían una en ese espectáculo se cuentan («2 ya estaban») y se dejan. Al final, «N conversaciones abiertas en Vol Ras, en «Por escribir». Verlas».
+2. **Sí abre una conversación por sala** en ese espectáculo (`POST /api/contact-imports/:id/difusion`, `$lib/contact-import-difusion`): una por organización nacida o completada en la importación, con su primer contacto importado como principal, y una por persona sin casa. Por el alta de siempre (`create_conversation`, con `edit:conversation`). Nacen sin contactar: en «Por escribir» (ADR-261). Las que ya tenían una en ese espectáculo se cuentan («2 ya estaban») y se dejan. Al final, «N conversaciones abiertas en Vol Ras, en «Por escribir». Verlas».
 3. **Deshacer la importación** después de añadirlas deja lo que ya tiene conversación (`undo_contact_import` lo cuenta como tocado); las conversaciones se quedan.
 
 **Sin cambios de datos.** Un endpoint nuevo sobre funciones existentes; sin migración ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C3.
 
-## [2026-11-28] ADR-264 · Un envío que se entiende: una cifra, «por qué puedes escribirle» y nunca a lo cerrado (enmienda ADR-180)
+## [2026-11-28] ADR-267 · Un envío que se entiende: una cifra, «por qué puedes escribirle» y nunca a lo cerrado (enmienda ADR-180)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H10). El borrador de un envío hablaba en jerga («Sin base · Apuntar base» dieciséis veces) y contaba cuatro cifras distintas («19 destinatarios», «1 / 17», «la base de 16», «0 listos»). «Hola {{nom}},» salía tal cual sin aviso. El atajo de elegir metía las 19 salas del espectáculo, también las confirmadas y cobradas. Marco eligió la opción A (C8); Neon añadió elegir por etapa y zona excluyendo siempre lo confirmado, cobrado o «no esta vez».
 
@@ -9216,18 +9216,18 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 1. **Una cifra arriba: «16 listos de 19»**, encima de la lista y en la barra de enviar. Debajo, plegado, «Por qué no salen 3» con cada motivo y su cuenta.
 2. **«Base» se dice «Por qué puedes escribirle»** (el botón de la fila, el diálogo, el estado «Falta por qué puedes escribirle» y lo que falta para enviar). Una acción en bloque en el desglose: «Es su correo profesional (16)» apunta `sector` a todos los que no lo tienen.
 3. **Un campo que no existe** (`{nom}`, `{{nom}}`) se marca debajo del texto, además de en la vista previa, y **bloquea el envío** («Para enviar falta: un campo que no existe: {{nom}}»).
-4. **Se elige por etapa y zona** en la lista (ADR-258; «Escribir a N» sale ya desde cualquier etapa, no sólo bajo la etiqueta Difusión) y **nunca se escribe a lo cerrado**: `POST /api/mailout` quita las salas con un bolo firme de esta temporada (confirmado, hecho, facturado, cobrado) y las de «no esta vez» (`$lib/mailout-pick`, en lotes de 150), y lo dice («8 se quedan fuera: confirmadas, cobradas o «no esta vez»»). Una opción sí recibe. **La base lo vuelve a mirar al poner en cola** (`queue_mailout`, migración `20261128130300`): una sala que confirmó después de crear el borrador queda fuera con `booked` («Ya es bolo»), como «no esta vez». El servidor también rechaza un campo desconocido al enviar (409 `unknown_fields`).
+4. **Se elige por etapa y zona** en la lista (ADR-261; «Escribir a N» sale ya desde cualquier etapa, no sólo bajo la etiqueta Difusión) y **nunca se escribe a lo cerrado**: `POST /api/mailout` quita las salas con un bolo firme de esta temporada (confirmado, hecho, facturado, cobrado) y las de «no esta vez» (`$lib/mailout-pick`, en lotes de 150), y lo dice («8 se quedan fuera: confirmadas, cobradas o «no esta vez»»). Una opción sí recibe. **La base lo vuelve a mirar al poner en cola** (`queue_mailout`, migración `20261128130300`): una sala que confirmó después de crear el borrador queda fuera con `booked` («Ya es bolo»), como «no esta vez». El servidor también rechaza un campo desconocido al enviar (409 `unknown_fields`).
 
 **Sin cambios de datos.** Sin migración. `POST /api/mailout` devuelve además `left_out`; sin `CACHE_SCHEMA` (no se guarda en la caché).
 
 **Cómo se revierte.** Revertir el commit de C8.
 
-## [2026-11-28] ADR-265 · Buscar lo dicho y la ciudad; Zona por provincias y regiones (enmienda ADR-177 § 4)
+## [2026-11-28] ADR-268 · Buscar lo dicho y la ciudad; Zona por provincias y regiones (enmienda ADR-177 § 4)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H9). La lupa de la lista no buscaba en lo dicho («rider», lo que pidió Kursaal ayer: «ninguna coincide») ni en la ciudad («Girona» encontraba el Municipal pero no Temporada Alta, que está en Salt). «Zona» era una ciudad exacta: «salas de Cataluña sin contactar» no se podía. Marco eligió la opción A (C7).
 
 **Decisión.**
-1. **La lupa busca también en lo dicho y en la ciudad**: el cuerpo y el asunto de la historia de cada conversación, el texto de un mensaje de chat importado, y la ciudad de la organización y de su contacto, además de lo de antes (nombre, contacto, correo, espectáculo, línea). Cruza las etapas (ADR-258). Sin índice nuevo: es un `EXISTS` por candidata por el índice de la conversación; uno de trigramas no se usaría.
+1. **La lupa busca también en lo dicho y en la ciudad**: el cuerpo y el asunto de la historia de cada conversación, el texto de un mensaje de chat importado, y la ciudad de la organización y de su contacto, además de lo de antes (nombre, contacto, correo, espectáculo, línea). Cruza las etapas (ADR-261). Sin índice nuevo: es un `EXISTS` por candidata por el índice de la conversación; uno de trigramas no se usaría.
 2. **Zona acepta una ciudad, una provincia o una región** («Cataluña», «Catalunya», «Girona», «Gerona», «Lleida»…; sin mayúsculas ni acentos, `private.zone_key`). Una fila entra si su ciudad es esa o si esa zona la contiene (`private.place_zone`: las capitales de provincia de España, las ciudades y pueblos con sala más comunes de Cataluña, el País Valencià, Euskadi, Navarra y las Illes Balears, y unas de Occitania e Île-de-France, con sus nombres en las lenguas de la gira). El campo lo dice («Ciudad, provincia o región: Cataluña, Girona, Lleida…») y sugiere las regiones y provincias. Con la etapa, «Por escribir» + «Cataluña» son las salas de Cataluña sin contactar.
 3. **Los datos de zona salen de un guion** (`scripts/place-zones.py`) que genera el INSERT y los nombres que sugiere el campo (`$lib/zones.ts`). Una ciudad que no está, sólo se encuentra por su nombre. Lo siguiente, si hace falta: generar la tabla del nomenclátor de GeoNames que ya usa `/api/places` (sus códigos de provincia y comunidad), con cobertura completa.
 
@@ -9235,16 +9235,16 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir el commit de C7; volver a correr la función de 20261128130100; `DROP TABLE private.place_zone; DROP FUNCTION private.zone_key(text)`.
 
-## [2026-11-28] ADR-266 · El público sale de Conversaciones: vive en su espectáculo, «Público» (enmienda ADR-176 § 2 y § 8, ADR-173 § 3)
+## [2026-11-28] ADR-269 · El público sale de Conversaciones: vive en su espectáculo, «Público» (enmienda ADR-176 § 2 y § 8, ADR-173 § 3)
 
 **Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026; lo vio Neon). «Envíos» mezclaba tres trabajos: escribir a programadores, la temporada y las listas del público con consentimiento (RGPD); «Invitar al público» creaba borradores vacíos sin aviso. Marco eligió la opción A (C9): una lente, un trabajo.
 
 **Decisión.**
-1. **Conversaciones queda para salas y programadores.** Envíos lista sólo la difusión (`tipo=difusion`), sin el filtro Todos · Difusión · Invitaciones ni las listas del público al lado; una línea dice dónde están. «Nuevo envío» abre directamente la selección (por etapa y zona, ADR-264). «Invitar a N» desde la selección sigue: invita a profesionales a una invitación, que vive en su espectáculo.
+1. **Conversaciones queda para salas y programadores.** Envíos lista sólo la difusión (`tipo=difusion`), sin el filtro Todos · Difusión · Invitaciones ni las listas del público al lado; una línea dice dónde están. «Nuevo envío» abre directamente la selección (por etapa y zona, ADR-267). «Invitar a N» desde la selección sigue: invita a profesionales a una invitación, que vive en su espectáculo.
 2. **El público vive en la ficha del espectáculo, «Público»** (`#publico`, `ProjectAudience`): sus invitaciones (las del espectáculo y las de su espacio sin espectáculo, nacidas antes desde una lista) y las listas del público de su espacio (el mismo panel). «Invitar al público» crea la invitación ya con el espectáculo (`create_invitation` con `p_project_id`).
 3. **Las rutas antiguas redirigen**: `?etiqueta=audience`, `?view=audience` y `?view=envios&tipo=invitaciones` llevan a «Público» del espectáculo del ámbito, o del primero de sus espacios. Un espacio con listas y sin ningún espectáculo las sigue viendo en Envíos.
-4. **La barra de la temporada de Envíos habla en etapas** (ADR-258), no en relaciones: «Gira d'hivern 2026 · 9 Bolo» en vez de «9 Hablando» con ocho confirmados. Un tramo abre esa pestaña con su línea (`?etapa=…&linea=…`).
+4. **La barra de la temporada de Envíos habla en etapas** (ADR-261), no en relaciones: «Gira d'hivern 2026 · 9 Bolo» en vez de «9 Hablando» con ocho confirmados. Un tramo abre esa pestaña con su línea (`?etapa=…&linea=…`).
 
-**Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-258 en esta rama).
+**Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-261 en esta rama).
 
 **Cómo se revierte.** Revertir el commit de C9.

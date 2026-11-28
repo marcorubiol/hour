@@ -1,5 +1,5 @@
 /**
- * POST /api/contact-imports/:id/difusion (C3, ADR-263): lo importado llega a
+ * POST /api/contact-imports/:id/difusion (C3, ADR-266): lo importado llega a
  * la difusión de un espectáculo. Abre una conversación por organización
  * nacida o completada en esa importación (con su primer contacto), y una por
  * persona sin casa, por el alta de siempre (`create_conversation`, con sus

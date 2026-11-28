@@ -204,7 +204,7 @@ export function callEvent(input: {
   return contactEvent({ ...when, kind: 'call', via: 'whatsapp' }, note);
 }
 
-// ── ¿Y ahora? (C5, ADR-260) ──────────────────────────────────────────────
+// ── ¿Y ahora? (C5, ADR-263) ──────────────────────────────────────────────
 // Una llamada acaba con un acuerdo: o esperas que te llamen, o llamas tú un
 // día. Las dos dan por atendido lo que te habían escrito (habéis hablado);
 // «Llamo yo» deja además el día de volver a llamar como siguiente paso.

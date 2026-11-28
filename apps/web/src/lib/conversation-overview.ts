@@ -376,7 +376,7 @@ export interface SeasonLine {
   name: string | null;
   total: number;
   counts: RelationCounts;
-  /** Sus etapas (ADR-258): lo que la barra de la temporada dibuja. */
+  /** Sus etapas (ADR-261): lo que la barra de la temporada dibuja. */
   stages: StageCounts;
   answered: number;
   bolos: BoloCounts;
@@ -454,7 +454,7 @@ export interface ListFilter {
    */
   zona?: string;
   clase?: OrgClass;
-  /** La etapa de la temporada (ADR-258): `?etapa=hablando`. */
+  /** La etapa de la temporada (ADR-261): `?etapa=hablando`. */
   etapa?: Stage;
 }
 
@@ -638,7 +638,7 @@ export interface ConversationOverview {
     end: string;
     total: number;
     counts: RelationCounts;
-    /** Sus etapas (ADR-258). */
+    /** Sus etapas (ADR-261). */
     stages: StageCounts;
     /** Los bolos de la temporada, en opción y firmes (la puerta del Desk lee `option`). */
     bolos: BoloCounts;
@@ -664,7 +664,7 @@ export interface ConversationOverview {
   /** Abiertas sin ninguna fecha de contacto: fuera de todo bloque, contadas aparte. */
   undated: number;
   /**
-   * La temporada en etapas (ADR-258): cuántas hay en cada una y cuántas de
+   * La temporada en etapas (ADR-261): cuántas hay en cada una y cuántas de
    * ellas nos tocan (el punto de la pestaña). Una conversación cuenta en una.
    */
   stages: StageCounts;

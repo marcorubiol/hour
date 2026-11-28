@@ -85,7 +85,7 @@ describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
     expect(chatLast({ person: null, last: null, relation: 'contacted' }, 'es').lead).toBeNull();
     expect(chatLast({ person: null, last: null, relation: 'never' }, 'es').last).toBe('Sin contactar');
   });
-  it('la fila dice lo que se dijo (ADR-259): el trozo del cuerpo antes que el asunto', () => {
+  it('la fila dice lo que se dijo (ADR-262): el trozo del cuerpo antes que el asunto', () => {
     const call = { direction: 'outbound' as const, occurred_at: '2026-11-27T10:00:00Z', kind: 'call', subject: null, snippet: 'Tornar a trucar dimarts' };
     expect(chatLast({ person: null, last: call }, 'es')).toEqual({ lead: 'Tú', last: 'Llamada · Tornar a trucar dimarts' });
     const mail = { ...call, direction: 'inbound' as const, kind: 'email', subject: 'Re: Vol Ras', snippet: 'Ens interessa el 12' };

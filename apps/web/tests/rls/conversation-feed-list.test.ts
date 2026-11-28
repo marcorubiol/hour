@@ -80,7 +80,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
   const created: string[] = [];
   const bolos: string[] = [];
   let privateId = '';
-  /** C1/C2 (ADR-258/259): a body only the private one says, and the stage of three real bolos. */
+  /** C1/C2 (ADR-261/259): a body only the private one says, and the stage of three real bolos. */
   const SAID = `rider-${RUN}`;
   const stageOf: Record<string, string> = {};
   const ORG = (label: string) => `ZZZ RLS List ${label} ${RUN}`;
@@ -179,7 +179,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     });
     expect(said.status, said.error).toBe(200);
 
-    // Three bolos where the SQL and TS mirrors of the stage differ for real (ADR-258):
+    // Three bolos where the SQL and TS mirrors of the stage differ for real (ADR-261):
     // firm this season → Bolo; firm of a past season → not Bolo; an option without date → Bolo.
     const day = (d: number) => new Date(Date.now() + d * DAY).toISOString().slice(0, 10);
     for (const [label, status, days, stage] of [
@@ -206,7 +206,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     for (const id of created) await pgRpc('delete_conversation', admin, { p_conversation_id: id });
   });
 
-  test('the stage of real bolos (ADR-258): firm this season and an option are Bolo; a past season is not', async () => {
+  test('the stage of real bolos (ADR-261): firm this season and an option are Bolo; a past season is not', async () => {
     const rows = await all(admin);
     const byId = new Map(rows.map((r) => [r.id, (r as ListRow & { stage?: string }).stage]));
     for (const [id, stage] of Object.entries(stageOf)) expect(byId.get(id), id).toBe(stage);
@@ -214,7 +214,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     for (const [id, stage] of Object.entries(stageOf)) expect(bolo.includes(id), id).toBe(stage === 'bolo');
   });
 
-  test('search reads what was said (ADR-265); the row says it without the quote or the greeting (ADR-259)', async () => {
+  test('search reads what was said (ADR-268); the row says it without the quote or the greeting (ADR-262)', async () => {
     const found = await all(admin, { p_q: SAID });
     expect(found.map((r) => r.id)).toEqual([privateId]);
     const last = (found[0] as ListRow & { last?: { snippet?: string } }).last;
@@ -252,7 +252,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cases: { args: Record<string, unknown>; filter: ListFilter; orden?: Orden }[] = [
       ...ORDERS.map((orden) => ({ args: { p_order: orden }, filter: {}, orden })),
       ...RELATIONS.map((relacion) => ({ args: { p_relation: relacion }, filter: { relacion } })),
-      // La etapa (ADR-258): `stageOf` en SQL, la misma regla que el panel.
+      // La etapa (ADR-261): `stageOf` en SQL, la misma regla que el panel.
       ...STAGES.map((etapa) => ({ args: { p_stage: etapa }, filter: { etapa } })),
       { args: { p_turn: 'nuestro' }, filter: { turno: 'nuestro' } },
       { args: { p_turn: 'suyo' }, filter: { turno: 'suyo' } },
@@ -328,11 +328,11 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cities = new Set(rows.map((r) => r.city?.trim().toLowerCase()).filter((c): c is string => !!c));
     for (const city of cities) {
       const want = rows.filter((r) => r.city?.trim().toLowerCase() === city).map((r) => r.id);
-      // A city's name may also be a zone (ADR-265: «Girona» brings Salt too): every row that carries it is there.
+      // A city's name may also be a zone (ADR-268: «Girona» brings Salt too): every row that carries it is there.
       expect((await all(admin, { p_city: ` ${city.toUpperCase()} ` })).map((r) => r.id), city).toEqual(expect.arrayContaining(want));
     }
 
-    // Zona por regiones (C7, ADR-265): una provincia o una región trae las ciudades que contiene.
+    // Zona por regiones (C7, ADR-268): una provincia o una región trae las ciudades que contiene.
     const fest = orgOf.get(created[1]!)!;
     const salt = await pgRpc('update_workspace_organization', admin, { p_organization_id: fest.id, p_name: fest.name, p_kind: 'festival', p_city: 'Salt' });
     expect(salt.status, salt.error).toBe(200);
@@ -418,7 +418,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
           expect(JSON.stringify(p), JSON.stringify(args)).not.toContain(privateId);
         }
         expect((await page(limited, { p_q: ORG('Private') })).total).toBe(0);
-        // What was said in someone else's private conversation is not searchable (ADR-265).
+        // What was said in someone else's private conversation is not searchable (ADR-268).
         expect((await page(limited, { p_q: SAID })).total).toBe(0);
       });
     }

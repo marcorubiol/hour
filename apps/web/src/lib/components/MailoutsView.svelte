@@ -5,7 +5,7 @@
    * envíos de difusión, lo que va a salir y lo último arriba, con a quién y sus
    * cifras (`GET /api/mailout?list=1&tipo=difusion`, de 20 en 20). El público
    * (sus listas y sus invitaciones) vive en la ficha de su espectáculo desde
-   * C9 (ADR-266): Conversaciones queda para salas y programadores. Las
+   * C9 (ADR-269): Conversaciones queda para salas y programadores. Las
    * respuestas de un envío se leen en Conversaciones (`?envio=`).
    */
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
@@ -39,7 +39,7 @@
     canRead: boolean;
     /**
      * Spaces on screen without any show: their audience has no «Público» to
-     * live in (ADR-266), so their lists stay here, only if they have any.
+     * live in (ADR-269), so their lists stay here, only if they have any.
      */
     audienceOnlyWorkspaceIds?: string[];
     /** A link into the Conversaciones view, with these filters (`envio=…&r=respuestas`). */
@@ -61,7 +61,7 @@
     online,
   }: Props = $props();
 
-  // Only outreach (ADR-266): the invitations go with their show's audience.
+  // Only outreach (ADR-269): the invitations go with their show's audience.
   const shownType: MailoutType = 'difusion';
 
   // «Ver más» asks for the next page of 20 (`offset`): each request has a

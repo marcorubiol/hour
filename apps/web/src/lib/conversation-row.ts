@@ -86,12 +86,12 @@ export interface SaidEvent {
   direction: 'inbound' | 'outbound';
   kind?: string | null;
   subject?: string | null;
-  /** El trozo del cuerpo (`private.said_snippet`, ADR-259). */
+  /** El trozo del cuerpo (`private.said_snippet`, ADR-262). */
   snippet?: string | null;
 }
 
 /**
- * Lo que se dijo (ADR-259, C2): quién («Tú», o su contacto) y el trozo del
+ * Lo que se dijo (ADR-262, C2): quién («Tú», o su contacto) y el trozo del
  * cuerpo; sin cuerpo, el asunto. Una llamada o una reunión lo dicen delante
  * («Llamada · tornar a trucar dimarts»). Sin nadie a quien nombrar (de fuera,
  * sin contacto distinto de la casa), la clase va delante.

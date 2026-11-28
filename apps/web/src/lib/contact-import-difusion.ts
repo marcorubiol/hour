@@ -1,7 +1,7 @@
 /**
- * Lo importado llega a la difusión (C3, ADR-263): al acabar de importar, «¿Las
+ * Lo importado llega a la difusión (C3, ADR-266): al acabar de importar, «¿Las
  * añades a la difusión de <espectáculo>?». Sí abre una conversación por sala
- * en ese espectáculo, en «Por escribir» (ADR-258). Puro: con quién se abre
+ * en ese espectáculo, en «Por escribir» (ADR-261). Puro: con quién se abre
  * cada una, a partir de lo que nació o se completó en la importación.
  */
 

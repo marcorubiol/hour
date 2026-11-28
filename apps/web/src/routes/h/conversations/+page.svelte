@@ -149,7 +149,7 @@
 
   // ── The two views (ADR-176): in the URL, so a link says which one it shows ──
   let envios = $derived(page.url.searchParams.get('view') === 'envios');
-  // The audience left Conversaciones (C9, ADR-266): its lists and invitations
+  // The audience left Conversaciones (C9, ADR-269): its lists and invitations
   // live in their show's record («Público»). An old link (the Público chip,
   // Envíos › Invitaciones) lands there: the show of the scope, or the first.
   let audienceLink = $derived(
@@ -414,7 +414,7 @@
   }
   let filterChip = $derived(chipLabel(listFilter));
 
-  // ── The season in stages (ADR-258, replacing the chips of ADR-176 § 4):
+  // ── The season in stages (ADR-261, replacing the chips of ADR-176 § 4):
   //    Por escribir · Esperando · Hablando · Bolo · No esta vez, each with its
   //    figure, and a dot where something is ours to do. A conversation is in
   //    one stage. `?etapa=` says which; without it the lens opens Hablando
@@ -557,7 +557,7 @@
   const openTableRow = (c: ConversationItem, e: MouseEvent) => openBeside(c.workspace_id, c.id, e);
 
   // The pane at rest (diseño 2026-11-05): how many wait on us and the one that
-  // waits longest (`longestDue`). Nothing opens by itself (ADR-258): entering
+  // waits longest (`longestDue`). Nothing opens by itself (ADR-261): entering
   // opened a closed deal before, and what is first is the list.
   let dueCount = $derived(placed ? null : ($countsQuery.data?.due.count ?? null));
   let oldestDue = $derived($countsQuery.data ? ($countsQuery.data.due.longest ?? $countsQuery.data.due.rows[0] ?? null) : null);
@@ -607,7 +607,7 @@
   });
 
   /** A season segment, in Envíos: Conversaciones with that relation in the season (and its line). */
-  /** A stage of the season bar (ADR-258): that tab, with its line. */
+  /** A stage of the season bar (ADR-261): that tab, with its line. */
   async function filterSeasonStage(stage: Stage, linea?: string) {
     await goto(conversationsHref(`etiqueta=sales&etapa=${STAGE_SLUG[stage]}${linea ? `&linea=${linea}` : ''}`));
     await showList();
@@ -912,7 +912,7 @@
       }),
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
-      // Never to a confirmed or paid one, nor to «no esta vez» (ADR-264): said, not hidden.
+      // Never to a confirmed or paid one, nor to «no esta vez» (ADR-267): said, not hidden.
       const n = (r?.left_out?.firm ?? 0) + (r?.left_out?.not_now ?? 0);
       if (n > 0) addToast({ tone: 'info', message: t(n === 1 ? 'mailout.left_out_one' : 'mailout.left_out', locale, { n }) });
       if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
@@ -931,7 +931,7 @@
     },
   });
 
-  /** «Nuevo envío» is outreach only (ADR-266): the selection opens, to pick by stage and zone. */
+  /** «Nuevo envío» is outreach only (ADR-269): the selection opens, to pick by stage and zone. */
   let canNewMailout = $derived(canEdit && !noAccess);
 </script>
 
@@ -1192,7 +1192,7 @@
       {#if scopeLines.length > 0}
         <Select label={t('conversations.line', locale)} options={lineOptions} bind:value={() => lineFilter, setLine} />
       {/if}
-      <!-- A city, or a province or region that holds it (C7, ADR-265). -->
+      <!-- A city, or a province or region that holds it (C7, ADR-268). -->
       <Input
         label={t('chat.zone', locale)}
         placeholder={t('chat.zone_ph', locale)}
@@ -1480,7 +1480,7 @@
       justify-content: space-between;
       gap: var(--space-s);
     }
-    /* The stages take their own line (ADR-258): five words and their figures
+    /* The stages take their own line (ADR-261): five words and their figures
        do not fit beside the search in the list's measure; they wrap, never
        scroll out of sight. */
     .conversations__chips {
@@ -1491,7 +1491,7 @@
       flex-wrap: wrap;
       row-gap: var(--space-2xs);
     }
-    /* Something is ours to do in this stage (ADR-258): the row's dot, on its tab. */
+    /* Something is ours to do in this stage (ADR-261): the row's dot, on its tab. */
     .conversations__chip-dot {
       display: inline-block;
       inline-size: var(--chat-dot);

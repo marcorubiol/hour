@@ -27,7 +27,7 @@
     /** «Filtrar» by area and type (ADR-177): a city, a kind of organization or `solo`. */
     zona?: string;
     clase?: string;
-    /** The stage of the season (ADR-258). */
+    /** The stage of the season (ADR-261). */
     etapa?: Stage;
     /** The lens chip's tag key (ADR-138, fase 2); untagged rows read as `sales`. */
     etiqueta?: string;
@@ -111,7 +111,7 @@
     /** After a row's «Ya está» or its undo, the lists read again. */
     onchange?: () => void;
     /**
-     * The lens's season in stages (ADR-258): what is ours to do carries a dot
+     * The lens's season in stages (ADR-261): what is ours to do carries a dot
      * and its words, the day to write again sits on the right, and a list
      * across stages names each row's stage.
      */
@@ -268,7 +268,7 @@
     bolo: ReturnType<typeof nearestBolo>;
     last: ReturnType<typeof rowLast>;
     lastAt: string | null;
-    /** Ours to do (ADR-258): a reply or a next step due. */
+    /** Ours to do (ADR-261): a reply or a next step due. */
     due: boolean;
     next: ReturnType<typeof chatNextDay>;
   };

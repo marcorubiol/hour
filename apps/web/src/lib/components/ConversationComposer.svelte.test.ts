@@ -133,7 +133,7 @@ describe('ConversationComposer', () => {
     expect(field.getAttribute('aria-describedby')).toContain(screen.getByTestId('composer-reads').id);
   });
 
-  it('sin buzón el campo es «Apuntar» lo que se dijo, y el equipo va aparte (C6, ADR-261)', async () => {
+  it('sin buzón el campo es «Apuntar» lo que se dijo, y el equipo va aparte (C6, ADR-264)', async () => {
     render(Harness, { convId: 'c-nomail', mail: NO_MAIL });
     await settle();
     expect(pressed('composer-to-log')).toBe('true');
