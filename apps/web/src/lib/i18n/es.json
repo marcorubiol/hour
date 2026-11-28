@@ -3354,7 +3354,6 @@
   "call.time": "Hora",
   "call.future": "Esa hora aún no ha llegado.",
   "call.note": "Qué se habló",
-  "call.after": "Después se abre su conversación para apuntar cuándo volver a llamar.",
   "call.back": "Atrás",
   "call.open_and_save": "Abrir y apuntar",
   "call.saved": "Llamada con {name} apuntada.",
@@ -3931,5 +3930,12 @@
   "stage.not_now_until": "vuelve {day}",
   "chat.tomorrow": "mañana",
   "chat.next_step_long": "Volver a escribir el {day}",
-  "chat.write_again": "Volver a escribir"
+  "chat.write_again": "Volver a escribir",
+  "call.after_q": "¿Y ahora?",
+  "call.after_wait": "Espero que me llamen",
+  "call.after_me": "Llamo yo",
+  "call.after_days": "Qué día llamas",
+  "call.after_other": "Otro día",
+  "call.after_day": "Día",
+  "call.back_note": "llamar"
 }

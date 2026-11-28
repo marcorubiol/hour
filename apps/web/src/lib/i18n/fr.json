@@ -3354,7 +3354,6 @@
   "call.time": "Heure",
   "call.future": "Cette heure n’est pas encore arrivée.",
   "call.note": "Ce qui s’est dit",
-  "call.after": "Ensuite, sa conversation s'ouvre pour noter quand rappeler.",
   "call.back": "Retour",
   "call.open_and_save": "Ouvrir et noter",
   "call.saved": "Appel avec {name} noté.",
@@ -3931,5 +3930,12 @@
   "stage.not_now_until": "retour {day}",
   "chat.tomorrow": "demain",
   "chat.next_step_long": "Réécrire le {day}",
-  "chat.write_again": "Réécrire"
+  "chat.write_again": "Réécrire",
+  "call.after_q": "Et maintenant ?",
+  "call.after_wait": "J'attends qu'on me rappelle",
+  "call.after_me": "Je rappelle",
+  "call.after_days": "Quel jour tu rappelles",
+  "call.after_other": "Un autre jour",
+  "call.after_day": "Jour",
+  "call.back_note": "appeler"
 }

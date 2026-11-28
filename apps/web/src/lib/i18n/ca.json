@@ -3354,7 +3354,6 @@
   "call.time": "Hora",
   "call.future": "Aquesta hora encara no ha arribat.",
   "call.note": "Què es va parlar",
-  "call.after": "Després s'obre la conversa per apuntar quan tornar a trucar.",
   "call.back": "Enrere",
   "call.open_and_save": "Obrir i apuntar",
   "call.saved": "Trucada amb {name} apuntada.",
@@ -3931,5 +3930,12 @@
   "stage.not_now_until": "torna {day}",
   "chat.tomorrow": "demà",
   "chat.next_step_long": "Tornar a escriure el {day}",
-  "chat.write_again": "Tornar a escriure"
+  "chat.write_again": "Tornar a escriure",
+  "call.after_q": "I ara?",
+  "call.after_wait": "Espero que em truquin",
+  "call.after_me": "Truco jo",
+  "call.after_days": "Quin dia truques",
+  "call.after_other": "Un altre dia",
+  "call.after_day": "Dia",
+  "call.back_note": "trucar"
 }

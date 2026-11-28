@@ -9153,3 +9153,16 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-258 en esta rama (la fila trae `snippet`).
 
 **Cómo se revierte.** Revertir el commit de C2 y volver a correr la función de 20261128130000; `DROP FUNCTION public.conversation_event_said(public.conversation_event), private.said_snippet(text)`.
+
+## [2026-11-28] ADR-260 · Apuntar una llamada acaba con «¿Y ahora?» (enmienda ADR-182)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H7). Apuntar «llamé y le vuelvo a llamar el martes» eran 9 clics, 2 textos y 2 pantallas: el diálogo no dejaba poner el día y anunciaba «esperando su respuesta» después de llamar tú. El PR #81 lo alivió llevando a la ficha con el siguiente paso abierto. Marco eligió la opción A (C5).
+
+**Decisión.**
+1. **El diálogo de llamada termina con «¿Y ahora?»**: «Espero que me llamen» (por defecto) o «Llamo yo» con atajos de día: mañana y los dos días laborables siguientes («mañana · lun 30 nov · mar 1 dic»), y «Otro día» con su fecha. Todo en la misma pantalla; ya no se salta a la ficha.
+2. **Las dos dan por atendido lo de antes** (habéis hablado): `reply_settled_at` = el instante de la llamada. «Llamo yo» deja además el día como siguiente paso (`next_action_at`, nota «llamar»), que la fila enseña a la derecha («mar», ADR-258).
+3. **Se escribe y se deshace con la llamada**: el cambio viaja en la llamada pendiente (`$lib/call-log-pending`, `after`) y se escribe tras ella con el instante que devuelve; «Deshacer» no escribe ninguno de los dos. Al cerrar la pestaña sale con `keepalive`.
+
+**Sin cambios de datos.** Usa el PATCH de siempre. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C5.

@@ -3354,7 +3354,6 @@
   "call.time": "Time",
   "call.future": "That time has not come yet.",
   "call.note": "What was said",
-  "call.after": "Then its conversation opens to note when to call back.",
   "call.back": "Back",
   "call.open_and_save": "Open and log",
   "call.saved": "Call with {name} logged.",
@@ -3931,5 +3930,12 @@
   "stage.not_now_until": "back {day}",
   "chat.tomorrow": "tomorrow",
   "chat.next_step_long": "Write again on {day}",
-  "chat.write_again": "Write again"
+  "chat.write_again": "Write again",
+  "call.after_q": "And now?",
+  "call.after_wait": "I wait for their call",
+  "call.after_me": "I call back",
+  "call.after_days": "Which day you call",
+  "call.after_other": "Another day",
+  "call.after_day": "Day",
+  "call.back_note": "call"
 }

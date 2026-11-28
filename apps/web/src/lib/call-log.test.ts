@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  nextStepHref,
+  callAfterPatch,
+  callBackShortcuts,
   byLastTouched,
   callEvent,
   contactEvent,
@@ -182,9 +183,21 @@ describe('contactEvent: one form for the two doors (tarea 134)', () => {
   });
 });
 
-describe('nextStepHref (H7, 28-11)', () => {
-  it('después de apuntar una llamada, su ficha con el siguiente paso abierto', () => {
-    expect(nextStepHref('/h/cia/conversation/c1')).toBe('/h/cia/conversation/c1#next');
-    expect(nextStepHref(null)).toBeNull();
+describe('¿Y ahora? (C5, ADR-260)', () => {
+  it('se vuelve a llamar mañana o uno de los dos días laborables siguientes', () => {
+    // Sábado 28 de noviembre de 2026: mañana domingo, lunes 30, martes 1.
+    expect(callBackShortcuts(new Date(2026, 10, 28, 18, 0))).toEqual(['2026-11-29', '2026-11-30', '2026-12-01']);
+    // Jueves: mañana viernes, lunes, martes.
+    expect(callBackShortcuts(new Date(2026, 10, 26, 9, 0))).toEqual(['2026-11-27', '2026-11-30', '2026-12-01']);
+  });
+
+  it('las dos dan por atendido lo de antes; «Llamo yo» deja su día como siguiente paso', () => {
+    const at = '2026-11-28T17:00:00.000Z';
+    expect(callAfterPatch({ kind: 'wait' }, at, 'llamar')).toEqual({ reply_settled_at: at });
+    expect(callAfterPatch({ kind: 'me', day: '2026-12-01' }, at, 'llamar')).toEqual({
+      reply_settled_at: at,
+      next_action_at: '2026-12-01',
+      next_action_note: 'llamar',
+    });
   });
 });

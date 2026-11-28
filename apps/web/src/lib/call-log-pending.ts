@@ -30,6 +30,12 @@ export interface PendingCall {
   locale: Locale;
   /** Las listas y el hilo se vuelven a leer tras escribir o deshacer. */
   refresh: (conversationId: string) => void;
+  /**
+   * «¿Y ahora?» (C5, ADR-260): lo que la conversación cambia tras la llamada,
+   * desde el instante en que quedó escrita (lo de fuera hasta ahí, atendido;
+   * el siguiente paso, si llamas tú). Se escribe con ella y se deshace con ella.
+   */
+  after?: (occurredAt: string) => Record<string, unknown> | null;
 }
 
 let pending: PendingCall | null = null;
@@ -65,7 +71,9 @@ export async function commitCall(): Promise<boolean> {
   const p = take();
   if (!p) return true;
   try {
-    await mutateJSON('POST', `/api/conversations/${p.conversationId}/events`, p.event);
+    const res = await mutateJSON<{ item?: { occurred_at?: string } }>('POST', `/api/conversations/${p.conversationId}/events`, p.event);
+    const patch = p.after?.(res?.item?.occurred_at ?? new Date().toISOString());
+    if (patch) await mutateJSON('PATCH', `/api/conversations/${p.conversationId}`, patch);
     return true;
   } catch (err) {
     addToast({
@@ -105,13 +113,13 @@ export function flushCall() {
   const p = take();
   if (!p) return;
   try {
-    void fetch(`/api/conversations/${p.conversationId}/events`, {
-      method: 'POST',
-      keepalive: true,
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(p.event),
-    }).catch(() => {});
+    const send = (method: string, url: string, body: unknown) =>
+      fetch(url, { method, keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    // Without waiting for the event's instant: a minute ahead covers the server's stamp.
+    const patch = p.after?.(new Date(Date.now() + 60_000).toISOString());
+    void send('POST', `/api/conversations/${p.conversationId}/events`, p.event)
+      .then(() => (patch ? send('PATCH', `/api/conversations/${p.conversationId}`, patch) : undefined))
+      .catch(() => {});
   } catch {
     /* the page is going: nothing to tell */
   }

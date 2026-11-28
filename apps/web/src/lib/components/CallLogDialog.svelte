@@ -45,13 +45,14 @@
     callTargetWho,
     contactEvent,
     freshContactLog,
-    nextStepHref,
+    callAfterPatch,
+    callBackShortcuts,
     type ContactLog,
     type CallTarget,
     type CallTargetsResponse,
   } from '$lib/call-log';
   import { commitCall, flushCall, holdCall } from '$lib/call-log-pending';
-  import { goto } from '$app/navigation';
+  import { shortcutDay } from '$lib/next-step';
 
   interface Props {
     open?: boolean;
@@ -105,6 +106,11 @@
   let log = $state<ContactLog>(freshContactLog('call'));
   let note = $state('');
   let busy = $state(false);
+  // ── 3. ¿Y ahora? (C5, ADR-260): esperas que te llamen, o llamas tú un día.
+  let after = $state<'wait' | 'me'>('wait');
+  let backDay = $state('');
+  let otherDay = $state(false);
+  let backDays = $state(callBackShortcuts());
 
   let who = $derived(target ? callTargetWho(target, locale) : null);
   let conversations = $derived(target?.conversations ?? []);
@@ -118,7 +124,13 @@
       : [],
   );
   let future = $derived(callInFuture(log));
-  let ready = $derived(Boolean(target) && !busy && !future && (conversations.length > 0 ? Boolean(chosen) : Boolean(projectId)));
+  let ready = $derived(
+    Boolean(target) &&
+      !busy &&
+      !future &&
+      (after === 'wait' || Boolean(backDay)) &&
+      (conversations.length > 0 ? Boolean(chosen) : Boolean(projectId)),
+  );
 
   let searchEl = $state<HTMLElement>();
 
@@ -141,7 +153,17 @@
     log = freshContactLog('call');
     note = '';
     projectId = '';
+    after = 'wait';
+    backDays = callBackShortcuts();
+    backDay = '';
+    otherDay = false;
   }
+  let afterOptions = $derived([
+    { value: 'wait', label: tr('call.after_wait') },
+    { value: 'me', label: tr('call.after_me') },
+  ]);
+  /** «mañana», «lun 30»: the first is tomorrow, the rest say their weekday. */
+  const backLabel = (day: string, i: number) => (i === 0 ? tr('conversations.next_tomorrow') : shortcutDay(day, locale));
   // Un solo espectáculo en su espacio: ya está elegido.
   $effect(() => {
     if (projects.length === 1 && !projectId) projectId = projects[0]!.value;
@@ -196,11 +218,10 @@
         href: hrefOf(t0.workspace_id, id),
         locale,
         refresh,
+        // What was agreed travels with the call: written with it, undone with it.
+        after: (at) => callAfterPatch(after === 'me' ? { kind: 'me', day: backDay } : { kind: 'wait' }, at, tr('call.back_note')),
       });
       if (created) refresh(id);
-      // Tras una llamada, lo que falta es cuándo volver (H7): su ficha, con el siguiente paso abierto.
-      const next = nextStepHref(hrefOf(t0.workspace_id, id));
-      if (next) void goto(next);
     } catch (err) {
       addToast({
         tone: 'danger',
@@ -300,7 +321,33 @@
 
       <Textarea label={tr('call.note')} placeholder={tr('thread.log_placeholder')} bind:value={note} rows={3} maxlength={EVENT_BODY_MAX} />
       <p class="call__reads">{tr('thread.log_reads')}</p>
-      <p class="call__hint">{tr('call.after')}</p>
+
+      <!-- ¿Y ahora? (C5): what was agreed on the phone, in the same screen. -->
+      <fieldset class="call__after">
+        <legend class="call__after-q">{tr('call.after_q')}</legend>
+        <Segmented ariaLabel={tr('call.after_q')} options={afterOptions} bind:value={after} />
+        {#if after === 'me'}
+          <span class="call__days" role="group" aria-label={tr('call.after_days')}>
+            {#each backDays as day, i (day)}
+              <button
+                type="button"
+                class="btn--secondary btn--s"
+                aria-pressed={!otherDay && backDay === day}
+                onclick={() => {
+                  otherDay = false;
+                  backDay = day;
+                }}>{backLabel(day, i)}</button
+              >
+            {/each}
+            <button type="button" class="btn--secondary btn--s" aria-pressed={otherDay} onclick={() => (otherDay = true)}
+              >{tr('call.after_other')}</button
+            >
+          </span>
+          {#if otherDay}
+            <Input type="date" label={tr('call.after_day')} bind:value={backDay} />
+          {/if}
+        {/if}
+      </fieldset>
       <button type="submit" hidden aria-hidden="true"></button>
     </form>
   {/if}
@@ -392,6 +439,28 @@
     }
     .call__reads {
       margin: 0;
+    }
+    .call__after {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .call__after-q {
+      padding: 0;
+      font-weight: 500;
+    }
+    .call__days {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs);
+    }
+    .call__days > [aria-pressed='true'] {
+      background: var(--bg-light);
+      color: var(--text-color);
+      border-color: var(--text-color);
     }
     .call__what .call__hint {
       margin: 0;
