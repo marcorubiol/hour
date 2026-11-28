@@ -1458,8 +1458,10 @@
         {#if boloHead}
           {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
         {/if}
-        {#if withWhom}{boloHead ? ' · ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
-            >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+        {#if withWhom}<span class="perf__bolo-with"
+            >{boloHead ? '· ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
+              >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+            ></span
           >{/if}
       </p>
     {/if}
@@ -2055,9 +2057,11 @@
       font-size: var(--text-s);
       color: var(--text-muted);
     }
+    .perf__bolo-with {
+      white-space: nowrap;
+    }
     .perf__bolo-head a {
-      display: inline-flex;
-      align-items: center;
+      display: inline-block;
       min-block-size: var(--touch-target);
       padding-block: var(--space-xs);
       color: var(--text-color);
