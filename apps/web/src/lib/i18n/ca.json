@@ -2185,6 +2185,7 @@
   "mailout.prev": "Anterior",
   "mailout.next": "Següent",
   "mailout.missing": "Falta {fields} per a aquest destinatari: el seu correu no sortirà així.",
+  "mailout.unknown_fields": "{fields} no és un camp: sortirà tal qual. Els camps són els de sota el text.",
   "mailout.missing_n": "A {n} destinataris els falta un camp. Treu-los o canvia el text.",
   "mailout.ready_one": "{n} a punt per enviar",
   "mailout.ready_other": "{n} a punt per enviar",

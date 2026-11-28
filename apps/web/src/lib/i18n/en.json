@@ -2185,6 +2185,7 @@
   "mailout.prev": "Previous",
   "mailout.next": "Next",
   "mailout.missing": "{fields} is missing for this recipient: their email will not go out like this.",
+  "mailout.unknown_fields": "{fields} is not a field: it will go out as typed. The fields are the ones under the text.",
   "mailout.missing_n": "{n} recipients are missing a field. Remove them or change the text.",
   "mailout.ready_one": "{n} ready to send",
   "mailout.ready_other": "{n} ready to send",

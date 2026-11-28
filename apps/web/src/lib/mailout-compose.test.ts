@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   composeMailout,
   fieldsUsed,
+  unknownFields,
   footerLines,
   isAudienceRecipient,
   mailoutLanguage,
@@ -422,5 +423,15 @@ describe('{obra}, {fecha} y {hora} (102)', () => {
     expect(performanceDate('2027-03-06', 'es')).toBe('sábado, 6 de marzo');
     expect(performanceDate('2027-03-06', 'es', true)).toBe('sábado, 6 de marzo de 2027');
     expect(fieldsUsed('{fecha_completa} y {fecha}')).toEqual(['fecha', 'fecha_completa']);
+  });
+});
+
+describe('unknownFields (revisión 28-11)', () => {
+  test('lo que parece un campo y no lo es, sin repetir', () => {
+    expect(unknownFields('Hola {{nom}},', 'Hola {nom}, {nombre} de {sala}. {{nom}}')).toEqual(['{{nom}}', '{nom}']);
+  });
+  test('un campo bueno con llaves dobles o espacios no se rellena: también avisa', () => {
+    expect(unknownFields('{{nombre}} y { sala }')).toEqual(['{{nombre}}', '{ sala }']);
+    expect(unknownFields('Hola {nombre}, {fecha_completa} a las {hora}')).toEqual([]);
   });
 });

@@ -2180,6 +2180,7 @@
   "mailout.prev": "Précédent",
   "mailout.next": "Suivant",
   "mailout.missing": "{fields} manque pour ce destinataire : son e-mail ne partira pas ainsi.",
+  "mailout.unknown_fields": "{fields} n’est pas un champ : il partira tel quel. Les champs sont ceux sous le texte.",
   "mailout.missing_n": "Il manque un champ à {n} destinataires. Retirez-les ou changez le texte.",
   "mailout.ready_one": "{n} prêt à envoyer",
   "mailout.ready_other": "{n} prêts à envoyer",
