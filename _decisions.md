@@ -9180,3 +9180,8 @@ borrador de Zaragoza estaba listo.
    `other`): la columna y la RPC `create_payment` ya existían (ADR-086 § 4), así que no hay migración. Se apuntan
    desde «Ha quedado» («+ ingreso») o la pestaña «Otros ingresos» del libro, con «Deshacer»; `GET /api/payments?other=1`
    los lee. Cuentan en lo cobrado y en lo que ha quedado, por su fecha de cobro, en euros (ADR-258 § 6).
+6. **Resultado por espectáculo y gira** (K3): en Cuentas, debajo de «Pide atención», una tabla de la temporada con
+   cada proyecto y sus líneas (cobrado, por cobrar, gastado, queda, sin impuestos); en la ficha de la línea, el mismo
+   resultado de toda la gira encima de sus cachés (`ResultSum`). Los gastos de una gira suman los suyos y los de sus
+   bolos (A3); un espectáculo suma sus giras. Sustituye las tres cifras «confirmado sin facturar · facturado · cobrado»
+   del módulo de la línea.

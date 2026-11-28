@@ -25,13 +25,21 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { dayLabel } from '$lib/datetime';
   import {
+    boloMoney,
     boloStatusLabel,
+    fmtCurrency,
     fmtFee,
     fmtMoney,
+    invoicesByBolo,
     invoiceStatusLabel,
     invoiceTone,
     totalsByCurrency,
+    type MoneyBolo,
+    type MoneyInvoiceItem,
   } from '$lib/money';
+  import { moneyResult, type OtherIncome } from '$lib/books-front';
+  import type { ExpenseItem } from '$lib/expense';
+  import ResultSum from '$lib/components/ResultSum.svelte';
   import { categoryLabel, lineExpensesQuery } from '$lib/expense';
   import { appLocale, t } from '$lib/i18n';
   import { performanceStatusTone } from '$lib/performance';
@@ -114,18 +122,6 @@
   /** True masked-or-unset across the board — totals would lie as 0.00. */
   let allFeesNull = $derived(fees.length > 0 && fees.every((f) => f.fee_amount === null));
 
-  /** Same lifecycle bucketing as the Money lens; collected is payment-derived. */
-  let totals = $derived.by(() => {
-    const buckets = { pipeline: 0, invoiced: 0, collected: 0 };
-    for (const f of fees) {
-      buckets.collected += Number(f.collected ?? 0);
-      if (f.fee_amount === null) continue;
-      if (f.status === 'confirmed' || f.status === 'done') buckets.pipeline += f.fee_amount;
-      else if (f.status === 'invoiced') buckets.invoiced += f.fee_amount;
-    }
-    return buckets;
-  });
-
   // ── Invoices (project-scoped fetch, line-filtered client-side) ────────
   const invoicesOptions = toStore(() => ({
     queryKey: ['line-money-invoices', line.project_id] as const,
@@ -157,6 +153,35 @@
   let expenses = $derived($expensesQuery.data?.items ?? []);
 
   let expenseTotals = $derived(totalsByCurrency(expenses, (e) => e.currency, (e) => e.amount));
+
+  // ── What the tour left (K3, ADR-259): collected + to collect − spent ──
+  // In base, without taxes (ADR-258), over the whole line, not a season. The
+  // other income hung from the line (K4) counts in collected.
+  const incomesOptions = toStore(() => ({
+    queryKey: ['payments', 'other', [line.workspace_id]] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchJSON<{ items: OtherIncome[] }>(`/api/payments?other=1&limit=500&workspace_ids=${line.workspace_id}`, signal),
+  }));
+  const incomesQuery = createQuery(incomesOptions);
+  let result = $derived.by(() => {
+    const bolos = fees as unknown as MoneyBolo[];
+    const ctx = {
+      invoicesByBolo: invoicesByBolo(($invoicesQuery.data?.items ?? []) as unknown as MoneyInvoiceItem[]),
+      termsByPayer: new Map(),
+      modeOf: () => 'legal' as const,
+      today: new Date(),
+    };
+    return moneyResult({
+      bolos,
+      moneyOf: (b) => boloMoney(b, ctx),
+      expenses: expenses as unknown as ExpenseItem[],
+      incomes: ($incomesQuery.data?.items ?? []).filter((i) => i.line_id === line.id),
+      lines: new Map([[line.id, { name: line.name, projectId: line.project_id }]]),
+      projects: new Map(),
+      season: null,
+      today: new Date(),
+    }).total;
+  });
 
   let feesError = $derived($feesQuery.error instanceof Error ? $feesQuery.error.message : '');
   let invoicesError = $derived(
@@ -214,20 +239,13 @@
     {:else}
       {#if allFeesNull}
         <EmptyLine text={t('books.fees_hidden', locale)} />
-      {:else}
-        <div class="lmm__totals">
-          <span class="lmm__total">
-            <span class="eyebrow eyebrow--sub lmm__total-label">{t('books.confirmed_uninvoiced', locale)}</span>
-            {fmtMoney(totals.pipeline)}
-          </span>
-          <span class="lmm__total">
-            <span class="eyebrow eyebrow--sub lmm__total-label">{t('books.invoiced', locale)}</span>
-            {fmtMoney(totals.invoiced)}
-          </span>
-          <span class="lmm__total">
-            <span class="eyebrow eyebrow--sub lmm__total-label">{t('books.collected', locale)}</span>
-            {fmtMoney(totals.collected)}
-          </span>
+      {:else if result.length > 0}
+        <!-- Resultado (K3): a subtraction anyone can check. -->
+        <div class="lmm__result" data-testid="line-result">
+          {#each result as f (f.currency)}
+            <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtCurrency(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
+            <ResultSum figures={f} />
+          {/each}
         </div>
       {/if}
       <div class="table-wrap">
@@ -368,20 +386,19 @@
 
     /* Sub-eyebrow typography via base.css .eyebrow--sub. */
 
-    .lmm__totals {
+    .lmm__result {
       display: flex;
-      align-items: baseline;
-      gap: var(--space-l);
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: var(--space-xs);
+      max-inline-size: var(--calm-measure);
     }
 
-    .lmm__total {
-      font-family: var(--font-display);
-      font-size: var(--text-l);
-      color: var(--text-color);
+    .lmm__left {
       display: flex;
       align-items: baseline;
-      gap: var(--space-xs);
+      flex-wrap: wrap;
+      gap: var(--space-xs) var(--space-s);
+      margin: 0;
     }
 
     .lmm__cell-date {

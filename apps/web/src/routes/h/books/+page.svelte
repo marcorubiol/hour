@@ -36,6 +36,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import Chip from '$lib/components/Chip.svelte';
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
+  import ResultSum from '$lib/components/ResultSum.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
   import LensTitle from '$lib/components/LensTitle.svelte';
   import FirstVisitCard from '$lib/components/FirstVisitCard.svelte';
@@ -52,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -412,6 +413,11 @@
     if (m.overdue) return t(m.daysLate === 1 ? 'books.att_late_one' : 'books.att_late_many', locale, { n: m.daysLate });
     if (m.aging?.expectedOn) return t('books.card_owed_expected', locale, { date: dayLabel(m.aging.expectedOn) });
     return '';
+  }
+  /** A tour's page: its line, in its space. */
+  function lineHref(lineId: string): string {
+    const l = lineIndex.find((x) => x.id === lineId);
+    return l ? `/h/${l.workspaceSlug}/project/${l.projectSlug}/line/${l.slug}` : '#';
   }
   /** The bolo's one sheet (K7): its vistazo, over Cuentas. */
   function openBolo(b: MoneyBolo) {
@@ -1123,6 +1129,17 @@
       {@render failed('books.err_bolos', () => $bolosQuery.refetch())}
     {:else}
       <!-- 1 · Las cuatro preguntas (K1, ADR-259): Me deben · Tengo que facturar · Debo · Ha quedado -->
+      {#snippet resultRow(scope: ResultScope, nested: boolean)}
+        {#each scope.figures as f, i (f.currency)}
+          <tr class="res__row" class:res__row--line={nested} data-scope={scope.kind}>
+            <th scope="row">{#if i === 0}{#if nested}<a class="res__link" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
+            <td class="res__num">{fmtCurrency(f.collected, f.currency)}</td>
+            <td class="res__num">{fmtCurrency(f.pending, f.currency)}</td>
+            <td class="res__num">{fmtCurrency(f.spent, f.currency)}</td>
+            <td class="res__num res__left">{fmtCurrency(f.left, f.currency)}</td>
+          </tr>
+        {/each}
+      {/snippet}
       {#snippet cardFigure(rows: [string, number][], note: string | null)}
         {@const f = figure(rows)}
         <p class="card__num stat">{loading ? DASH : f.main}{#if !loading && f.rest}<span class="card__rest">{` · ${f.rest}`}</span>{/if}</p>
@@ -1239,12 +1256,7 @@
             {@render ghost(3)}
           {:else}
             <!-- A subtraction anyone can check: collected + to collect − spent (K3). -->
-            <dl class="card__sum">
-              <div><dt>{t('books.res_collected', locale)}</dt><dd>{fmtCurrency(r.collected, r.currency)}</dd></div>
-              {#if r.other > 0}<div class="card__sum-sub"><dt>{t('books.res_other', locale)}</dt><dd>{fmtCurrency(r.other, r.currency)}</dd></div>{/if}
-              <div><dt>{t('books.res_pending', locale)}</dt><dd>+ {fmtCurrency(r.pending, r.currency)}</dd></div>
-              <div><dt>{t('books.res_spent', locale)}</dt><dd>− {fmtCurrency(r.spent, r.currency)}</dd></div>
-            </dl>
+            <div class="card__sum"><ResultSum figures={r} /></div>
           {/if}
         </section>
         {/if}
@@ -1271,6 +1283,34 @@
               </li>
             {/each}
           </ul>
+        </section>
+      {/if}
+
+      <!-- 3 · Por gira y espectáculo (K3): cobrado, por cobrar, gastado y queda, sin impuestos -->
+      {#if shows('books', 'result', calm.on) && !loading && result.projects.length > 0}
+        <section class="res" aria-label={t('books.res_by', locale)} data-testid="books-result">
+          <BlockHead title={t('books.res_by', locale)}>
+            <span class="res__season">{t('books.res_by_note', locale, { season: seasonLabel(season, startMonth) })}</span>
+          </BlockHead>
+          <table class="res__table">
+            <thead>
+              <tr>
+                <th scope="col"><span class="visually-hidden">{t('books.res_what', locale)}</span></th>
+                <th scope="col" class="res__num">{t('books.res_collected', locale)}</th>
+                <th scope="col" class="res__num">{t('books.res_pending', locale)}</th>
+                <th scope="col" class="res__num">{t('books.res_spent', locale)}</th>
+                <th scope="col" class="res__num">{t('books.res_left', locale)}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {#each result.projects as p (p.id)}
+                {@render resultRow(p, false)}
+                {#each result.lines.filter((l) => l.projectId === p.id && l.id) as l (l.id)}
+                  {@render resultRow(l, true)}
+                {/each}
+              {/each}
+            </tbody>
+          </table>
         </section>
       {/if}
 
@@ -1642,13 +1682,20 @@
     .card__acts { display: inline-flex; gap: var(--space-2xs); justify-content: flex-end; }
     .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
     .card__more:hover { color: var(--text-color); }
-    /* «Ha quedado»: the subtraction written out, one figure per line. */
-    .card__sum { display: grid; gap: var(--space-2xs); margin: var(--space-s) 0 0; font-size: var(--text-s); }
-    .card__sum div { display: flex; justify-content: space-between; gap: var(--space-s); padding-block-start: var(--space-2xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
-    .card__sum dt { color: var(--text-muted); }
-    .card__sum dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .card__sum .card__sum-sub { border: 0; padding: 0; font-size: var(--text-xs); }
-    .card__sum .card__sum-sub dt { padding-inline-start: var(--space-s); }
+    .card__sum { margin-block-start: var(--space-s); }
+    /* ── 3 · by tour and show ── */
+    .res { display: flex; flex-direction: column; gap: var(--space-xs); }
+    .res__season { font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: auto; }
+    .res__table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-s); }
+    .res__table th, .res__table td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); text-align: start; font-weight: 400; }
+    .res__table thead th { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); }
+    .res__table .res__num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .res__row th { font-family: var(--font-sans); font-size: var(--text-s); letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--text-color); }
+    .res__row--line th { padding-inline-start: var(--space-m); font-weight: 400; }
+    .res__row--line td { color: var(--text-muted); }
+    .res__left { font-weight: 500; }
+    .res__link { color: inherit; text-decoration: none; }
+    .res__link:hover { text-decoration: underline; }
     .mny--calm .cards { grid-template-columns: minmax(0, 1fr); }
 
     /* ── 2 · what the cards do not say ── */

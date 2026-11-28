@@ -224,7 +224,8 @@ export interface ResultInput {
 	lines: ReadonlyMap<string, { name: string; projectId: string }>;
 	/** Los nombres de los proyectos que se ven. */
 	projects: ReadonlyMap<string, { name: string }>;
-	season: number;
+	/** The season to count, as its starting year; null counts everything (a tour's own page). */
+	season: number | null;
 	today: Date;
 	seasonStarts?: SeasonStarts;
 }
@@ -277,12 +278,13 @@ export function moneyResult(input: ResultInput): MoneyResult {
 		if (lineId) apply(fig(bucket(byLine, lineId), currency));
 	};
 	const lineProject = (lineId: string | null) => (lineId ? input.lines.get(lineId)?.projectId ?? null : null);
-	const daySeason = (day: string, workspaceId: string | undefined) =>
-		seasonYearOf(day.slice(0, 10), seasonStartFor(seasonStarts, workspaceId));
+	const inSeasonDay = (day: string, workspaceId: string | undefined) =>
+		season === null || seasonYearOf(day.slice(0, 10), seasonStartFor(seasonStarts, workspaceId)) === season;
+	const inSeasonBolo = (b: MoneyBolo) => season === null || boloSeason(b, today, seasonStarts) === season;
 
 	const boloById = new Map(input.bolos.map((b) => [b.id, b]));
 	for (const b of input.bolos) {
-		if (b.status === 'cancelled' || boloSeason(b, today, seasonStarts) !== season) continue;
+		if (b.status === 'cancelled' || !inSeasonBolo(b)) continue;
 		const m = input.moneyOf(b);
 		if (m.collectedBase <= 0 && m.pendingBase <= 0) continue;
 		add(b.project_id, b.line_id, m.currency, (f) => {
@@ -293,16 +295,13 @@ export function moneyResult(input: ResultInput): MoneyResult {
 	for (const e of input.expenses) {
 		const b = e.bolo_id ? boloById.get(e.bolo_id) : null;
 		if (e.bolo_id && !b) continue;
-		const inSeason = b
-			? boloSeason(b, today, seasonStarts) === season
-			: daySeason(e.incurred_on, e.workspace_id) === season;
-		if (!inSeason) continue;
+		if (!(b ? inSeasonBolo(b) : inSeasonDay(e.incurred_on, e.workspace_id))) continue;
 		const lineId = b ? b.line_id : e.line_id;
 		const projectId = b ? b.project_id : lineProject(e.line_id);
 		add(projectId, lineId, e.currency, (f) => (f.spent += Number(e.amount)));
 	}
 	for (const i of input.incomes) {
-		if (daySeason(i.received_on, i.workspace_id) !== season) continue;
+		if (!inSeasonDay(i.received_on, i.workspace_id)) continue;
 		const projectId = i.project_id ?? lineProject(i.line_id);
 		add(projectId, i.line_id, INCOME_CURRENCY, (f) => {
 			f.collected += Number(i.amount);

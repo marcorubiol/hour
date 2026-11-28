@@ -147,3 +147,19 @@ describe('Ha quedado', () => {
 		expect(fp.figures[0]).toMatchObject({ collected: 6000, other: 6000, spent: 250, left: 5750 });
 	});
 });
+
+describe('Ha quedado, a tour on its own page', () => {
+	it('with no season counts everything of the line', () => {
+		const r = moneyResult({
+			bolos: [salt],
+			moneyOf,
+			expenses: [expense({ id: 'old', line_id: 'gira', amount: 999, incurred_on: '2026-03-01' })],
+			incomes: [],
+			lines: new Map([['gira', { name: "Gira d'hivern", projectId: 'vr' }]]),
+			projects: new Map(),
+			season: null,
+			today: TODAY,
+		});
+		expect(r.total[0]).toMatchObject({ collected: 2800, spent: 999, left: 1801 });
+	});
+});

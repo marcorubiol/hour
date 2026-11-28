@@ -61,7 +61,6 @@
   "lens.off_ask_admin": "Per encendre-la, demana-ho a qui administra l’espai.",
   "lens.off_turn_on": "Encendre-la a Configuració",
   "books.collected": "cobrat",
-  "books.confirmed_uninvoiced": "confirmat sense facturar",
   "planner.stat_confirmed": "confirmades",
   "planner.stat_confirmed@music": "confirmats",
   "planner.stat_confirmed@mixed": "dates confirmades",
@@ -1086,7 +1085,6 @@
   "books.notes": "Notes",
   "books.fees": "Caixets",
   "books.fees_hidden": "Caixets ocults o sense posar.",
-  "books.invoiced": "facturat",
   "books.where": "On",
   "books.invoices": "Factures",
   "books.actions": "Accions",
@@ -3944,5 +3942,11 @@
   "books.income_note": "Nota",
   "books.income_recorded": "Ingrés apuntat",
   "books.income_not_recorded": "No s'ha apuntat l'ingrés",
-  "books.err_income": "No s'han pogut carregar els altres ingressos."
+  "books.err_income": "No s'han pogut carregar els altres ingressos.",
+  "books.res_by": "Per espectacle i gira",
+  "books.res_by_note": "temporada {season} · sense impostos",
+  "books.res_what": "Espectacle o gira",
+  "books.res_left": "Queda",
+  "books.res_title": "Resultat",
+  "books.res_line_note": "tota la gira, sense impostos"
 }

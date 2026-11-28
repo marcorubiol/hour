@@ -61,7 +61,6 @@
   "lens.off_ask_admin": "To turn it on, ask whoever administers the space.",
   "lens.off_turn_on": "Turn it on in Settings",
   "books.collected": "collected",
-  "books.confirmed_uninvoiced": "confirmed, not invoiced",
   "planner.stat_confirmed": "confirmed",
   "planner.stat_confirmed@music": "confirmed",
   "planner.stat_confirmed@mixed": "confirmed dates",
@@ -1086,7 +1085,6 @@
   "books.notes": "Notes",
   "books.fees": "Fees",
   "books.fees_hidden": "Fees hidden or unset.",
-  "books.invoiced": "invoiced",
   "books.where": "Where",
   "books.invoices": "Invoices",
   "books.actions": "Actions",
@@ -3944,5 +3942,11 @@
   "books.income_note": "Note",
   "books.income_recorded": "Income recorded",
   "books.income_not_recorded": "Income not recorded",
-  "books.err_income": "Could not load the other income."
+  "books.err_income": "Could not load the other income.",
+  "books.res_by": "By show and tour",
+  "books.res_by_note": "season {season} · before taxes",
+  "books.res_what": "Show or tour",
+  "books.res_left": "Left",
+  "books.res_title": "Result",
+  "books.res_line_note": "the whole tour, before taxes"
 }

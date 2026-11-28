@@ -30,7 +30,6 @@
   "lens.off_ask_admin": "Pour l’activer, demandez à qui administre l’espace.",
   "lens.off_turn_on": "L’activer dans les Paramètres",
   "books.collected": "encaissé",
-  "books.confirmed_uninvoiced": "confirmé non facturé",
   "planner.stat_confirmed": "confirmées",
   "planner.stat_confirmed_one": "confirmée",
   "planner.stat_holds": "options",
@@ -1051,7 +1050,6 @@
   "books.notes": "Notes",
   "books.fees": "Prix de cession",
   "books.fees_hidden": "Prix masqués ou non renseignés.",
-  "books.invoiced": "facturé",
   "books.where": "Où",
   "books.invoices": "Factures",
   "books.actions": "Actions",
@@ -3944,5 +3942,11 @@
   "books.income_note": "Note",
   "books.income_recorded": "Recette notée",
   "books.income_not_recorded": "Recette non notée",
-  "books.err_income": "Impossible de charger les autres recettes."
+  "books.err_income": "Impossible de charger les autres recettes.",
+  "books.res_by": "Par spectacle et tournée",
+  "books.res_by_note": "saison {season} · hors taxes",
+  "books.res_what": "Spectacle ou tournée",
+  "books.res_left": "Reste",
+  "books.res_title": "Résultat",
+  "books.res_line_note": "toute la tournée, hors taxes"
 }

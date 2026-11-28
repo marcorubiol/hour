@@ -61,7 +61,6 @@
   "lens.off_ask_admin": "Para encenderla, pídeselo a quien administra el espacio.",
   "lens.off_turn_on": "Encenderla en Ajustes",
   "books.collected": "cobrado",
-  "books.confirmed_uninvoiced": "confirmado sin facturar",
   "planner.stat_confirmed": "confirmadas",
   "planner.stat_confirmed@music": "confirmados",
   "planner.stat_confirmed@mixed": "fechas confirmadas",
@@ -1086,7 +1085,6 @@
   "books.notes": "Notas",
   "books.fees": "Cachés",
   "books.fees_hidden": "Cachés ocultos o sin poner.",
-  "books.invoiced": "facturado",
   "books.where": "Dónde",
   "books.invoices": "Facturas",
   "books.actions": "Acciones",
@@ -3944,5 +3942,11 @@
   "books.income_note": "Nota",
   "books.income_recorded": "Ingreso apuntado",
   "books.income_not_recorded": "No se ha apuntado el ingreso",
-  "books.err_income": "No se han podido cargar los otros ingresos."
+  "books.err_income": "No se han podido cargar los otros ingresos.",
+  "books.res_by": "Por espectáculo y gira",
+  "books.res_by_note": "temporada {season} · sin impuestos",
+  "books.res_what": "Espectáculo o gira",
+  "books.res_left": "Queda",
+  "books.res_title": "Resultado",
+  "books.res_line_note": "toda la gira, sin impuestos"
 }
