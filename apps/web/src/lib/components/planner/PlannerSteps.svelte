@@ -84,8 +84,9 @@
       text-transform: uppercase;
       color: var(--text-faint);
     }
+    /* S1: overdue is what is missing and in a hurry, amber; red is a clash. */
     .steps__late {
-      color: var(--danger);
+      color: var(--missing-ink);
     }
     .steps__s {
       display: block;

@@ -15,7 +15,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { placeAndList, stagesOf } from '$lib/server/travel-stages';
+import { placeAndList, stagesOf, syncTripSpan } from '$lib/server/travel-stages';
 import { StageInputSchema, stageRpcArgs } from '$lib/travel-stage';
 import { json } from '$lib/server/http';
 
@@ -54,7 +54,7 @@ export const PUT: RequestHandler = async ({ request, params, platform, locals })
       p_stage_id: params.stageId,
       ...stageRpcArgs(parsed.output),
     });
-    const stages = await placeAndList(env, jwt, params.id, params.stageId);
+    const stages = await placeAndList(env, jwt, params.id, params.stageId, mine);
     return json({ stages });
   } catch (err) {
     return pgErrorResponse(
@@ -77,6 +77,7 @@ export const DELETE: RequestHandler = async ({ request, params, platform, locals
     if (!mine.some((s) => s.id === params.stageId)) return json({ error: 'not_found' }, 404);
     await pgPostRpc(env, 'delete_travel_stage', jwt, { p_stage_id: params.stageId });
     const stages = await stagesOf(env, jwt, params.id);
+    await syncTripSpan(env, jwt, params.id, stages, mine);
     return json({ stages });
   } catch (err) {
     return pgErrorResponse(

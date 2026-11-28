@@ -58,15 +58,18 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { mutateJSON } from '$lib/api';
+  import { invalidateDateFeeds } from '$lib/date';
   import { t, type Locale } from '$lib/i18n';
   import { addToast } from '../Toast.svelte';
   import PlaceField from './PlaceField.svelte';
+  import TripLeg from '../TripLeg.svelte';
+  import { viewerTimeZone } from '$lib/datetime';
   import type { PickedPlace } from '$lib/places';
-  import { clockText, dayOf, endFor, instantFor, parseClock } from '$lib/running-order';
+  import { clockText, endFor, instantFor, parseClock } from '$lib/running-order';
   import {
     TRANSPORT_MODES,
     chainedFrom,
-    stageLine,
+    legRoute,
     storedZone,
     zoneNote,
     type StageInput,
@@ -140,6 +143,7 @@
   let canEdit = $derived(!readonly && ($feed.data?.can_edit ?? false));
 
   const modeWord = (m: string) => t(`planner.mode_${m}`, locale);
+  const viewerTz = viewerTimeZone();
 
   // ── Writing: every call answers with the whole list ───────────────────
   type Write =
@@ -166,6 +170,10 @@
       // The pulse's feed embeds the stages (ADR-146): the rail, «Lo
       // siguiente» and Ahora read the new hour.
       void queryClient.invalidateQueries({ queryKey: ['pulse-dates'] });
+      // The trip takes its hours from its legs (P6): the Planner's feeds
+      // and the trip's pase read the new start and end.
+      invalidateDateFeeds(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['date', id] });
     },
     onError: () => {
       addToast({ tone: 'danger', message: t('planner.trip_save_error', locale) });
@@ -189,8 +197,21 @@
 
   let open = $state(true);
 
+  /* A TRIP WITHOUT LEGS SHOWS WHERE TO PUT THEM (Neon M8): the new trip
+     opens itself, and its first leg's row comes into view instead of
+     waiting under the pase's «Falta». Once, on arrival. */
+  let addRow = $state<HTMLElement | null>(null);
+  let broughtUp = false;
+  $effect(() => {
+    if (broughtUp || !addRow || !$feed.isSuccess || stages.length > 0) return;
+    broughtUp = true;
+    addRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
   // ── Adding: an hour, a mode, where it goes. ───────────────────────────
   let aClock = $state('');
+  /** The arrival, in the same row (P6): a train is typed once, whole. */
+  let aArrive = $state('');
   let aMode = $state<TransportMode>('train');
   let aFrom = $state('');
   let aTo = $state('');
@@ -230,7 +251,9 @@
       as none, and the stage goes at the end. */
   let clockHint = $derived.by(() => {
     const last = stages.at(-1);
-    return last?.arrive_at ? clockText(last.arrive_at, arriveZoneOf(last)) : '8h15';
+    if (last?.arrive_at) return clockText(last.arrive_at, arriveZoneOf(last));
+    if (last?.depart_at) return clockText(last.depart_at, departZoneOf(last));
+    return '8h15';
   });
 
   /** Where the new stage leaves from, following the hour being typed. */
@@ -242,28 +265,42 @@
   async function add(e: SubmitEvent) {
     e.preventDefault();
     if (pending) return;
-    const typed = aClock.trim();
+    // AN EMPTY HOUR TAKES THE CHAIN (P6): the stage leaves when the one
+    // before it arrives, the hour the field already proposes.
+    const typed = aClock.trim() || (stages.at(-1)?.arrive_at ? clockHint : '');
     const clock = typed ? parseClock(typed) : null;
-    aBad = typed !== '' && clock === null;
+    const arriveTyped = aArrive.trim();
+    const arriveClock = arriveTyped ? parseClock(arriveTyped) : null;
+    aBad = (typed !== '' && clock === null) || (arriveTyped !== '' && arriveClock === null);
     if (aBad) return;
     const fromTyped = aFrom.trim();
     const { chain, zones, depart_at } = placeNew(clock);
-    if (clock && !depart_at) {
+    const arrive_at = arriveClock
+      ? depart_at
+        ? endFor(depart_at, arriveClock, zones.arrive)
+        : instantFor(dayIso, arriveClock, zones.arrive, departures)
+      : null;
+    if ((clock && !depart_at) || (arriveClock && !arrive_at)) {
       aBad = true;
       return;
     }
+    /* A PLACE, NOT A CITY (P6): what is typed and not picked from the list
+       is a station, a hotel, a door («Sants», «Hotel Sauce»), and is kept
+       as the place; a town picked from the list is the city, with its
+       country and its clock. */
+    const toTyped = aTo.trim();
     const body: StageInput = {
       mode: aMode,
-      from_city: fromTyped || chain.city,
+      from_city: fromTyped ? (aFromPick ? fromTyped : null) : chain.city,
       from_country: fromTyped ? (aFromPick?.country ?? null) : chain.country,
-      from_place: fromTyped ? (aFromPick?.place ?? null) : chain.place,
-      to_city: aTo.trim() || null,
+      from_place: fromTyped ? (aFromPick ? (aFromPick.place ?? null) : fromTyped) : chain.place,
+      to_city: toTyped && aToPick ? toTyped : null,
       to_country: aToPick?.country ?? null,
-      to_place: aToPick?.place ?? null,
+      to_place: toTyped && !aToPick ? toTyped : (aToPick?.place ?? null),
       from_venue_id: fromTyped ? (aFromPick?.venueId ?? null) : chain.venueId,
       to_venue_id: aToPick?.venueId ?? null,
       depart_at,
-      arrive_at: null,
+      arrive_at,
       depart_tz: storedZone(zones.depart, tz),
       arrive_tz: storedZone(zones.arrive, tz),
       reference: null,
@@ -271,6 +308,7 @@
     };
     if (await write({ op: 'create', body })) {
       aClock = '';
+      aArrive = '';
       aFrom = '';
       aTo = '';
       aFromPick = null;
@@ -406,8 +444,19 @@
   function onEditKey(ev: KeyboardEvent) {
     if (ev.key === 'Escape') {
       ev.preventDefault();
+      ev.stopPropagation();
       cancelEdit();
     }
+  }
+
+  /** Esc in a leg being typed empties nothing and closes nothing (Neon B5):
+      the vistazo stays, the leg stays, the focus leaves the field. */
+  function onAddKey(ev: KeyboardEvent) {
+    if (ev.key !== 'Escape') return;
+    if (!(aClock.trim() || aArrive.trim() || aFrom.trim() || aTo.trim())) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    (ev.target as HTMLElement | null)?.blur?.();
   }
 
   /** Focus the first field of a row the moment it becomes a form. */
@@ -415,18 +464,18 @@
     node.querySelector<HTMLInputElement>('input')?.select();
   }
 
-  /** `Barcelona → Madrid`: the cities, or the places when no city was given
-      or both are the same city (`stageLine`). */
+  /** The leg's own words for its edit button: the places (`legRoute`). */
   function route(s: TravelStageRow): string | null {
-    return stageLine(s).route;
+    return legRoute(s);
   }
 
-  /** The faint line: the stations (when the main line did not already say
-      them), the booking reference, the note. Only what somebody wrote. */
+  /** The faint line: the cities when the line said places and they say
+      something more (two cities), the booking reference, the note. Only what
+      somebody wrote. */
   function gloss(s: TravelStageRow): string | null {
     const parts: string[] = [];
-    const places = stageLine(s).places;
-    if (places) parts.push(places);
+    const cities = s.from_city && s.to_city && s.from_city.trim().toLowerCase() !== s.to_city.trim().toLowerCase() && (s.from_place || s.to_place) ? `${s.from_city} → ${s.to_city}` : null;
+    if (cities) parts.push(cities);
     if (s.reference) parts.push(s.reference);
     if (s.notes) parts.push(s.notes);
     return parts.length ? parts.join(' · ') : null;
@@ -452,7 +501,6 @@
   {#if open}
     <ol class="hours__list">
       {#each stages as s (s.id)}
-        {@const late = s.arrive_at ? dayOf(s.arrive_at, arriveZoneOf(s)) !== dayIso : false}
         {@const zn = zoneNote(s, tz)}
         {#if editing === s.id}
           <li class="hours__row hours__row--edit">
@@ -622,18 +670,15 @@
                   }
                 : {}}
             >
+              <!-- The one shape of a leg (S3, `TripLeg`): the hour it leaves
+                   in the column, then mode, «sitio → sitio», «llega». -->
               <span class="hours__at"
-                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if s.arrive_at}<span
-                    class="hours__end">–{clockText(s.arrive_at, arriveZoneOf(s))}</span
-                  >{#if late}<sup class="hours__plus" title={t('planner.ro_next_day', locale)}>+1</sup
-                    >{/if}{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
+                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
                     >{zn}</span
                   >{/if}</span
               >
               <span class="hours__body">
-                <span class="hours__w"
-                  ><i class="hours__k">{modeWord(s.mode)}</i>{#if r}{r}{/if}</span
-                >
+                <span class="hours__w"><TripLeg leg={s} {tz} {viewerTz} {locale} time={false} /></span>
                 {#if g}<span class="hours__n">{g}</span>{/if}
               </span>
             </svelte:element>
@@ -642,7 +687,7 @@
       {/each}
 
       {#if canEdit}
-        <li class="hours__row hours__row--add">
+        <li class="hours__row hours__row--add" bind:this={addRow}>
           <form class="hours__form" onsubmit={add}>
             <span class="hours__at hours__at--edit">
               <input
@@ -653,6 +698,19 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
+                onkeydown={onAddKey}
+                disabled={pending}
+              />
+              <span class="hours__dash" aria-hidden="true">–</span>
+              <input
+                class="hours__in hours__in--clock"
+                aria-label={t('planner.trip_arrive', locale)}
+                aria-invalid={aBad}
+                placeholder={t('planner.trip_arrive_ph', locale)}
+                inputmode="numeric"
+                autocomplete="off"
+                bind:value={aArrive}
+                onkeydown={onAddKey}
                 disabled={pending}
               />
             </span>
@@ -662,6 +720,7 @@
                   class="hours__in ts__mode"
                   aria-label={t('planner.trip_mode', locale)}
                   bind:value={aMode}
+                  onkeydown={onAddKey}
                   disabled={pending}
                 >
                   {#each TRANSPORT_MODES as m (m)}<option value={m}>{modeWord(m)}</option>{/each}
@@ -670,6 +729,7 @@
                 <PlaceField
                   bind:value={aFrom}
                   bind:picked={aFromPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_from', locale)}
                   placeholder={chain.place || chain.city || t('planner.trip_from_ph', locale)}
                   {prefer}
@@ -682,6 +742,7 @@
                 <PlaceField
                   bind:value={aTo}
                   bind:picked={aToPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_to', locale)}
                   placeholder={offer
                     ? t('planner.trip_to_suggest', locale, { venue: offer.name })
@@ -741,6 +802,10 @@
     }
     .ts__mode {
       cursor: pointer;
+    }
+    /* «9h – llega»: the two hours of a leg are two fields, apart (Neon M8). */
+    .ts .hours__at--edit .hours__dash {
+      margin-inline: var(--space-2xs);
     }
     /* The zone, under the hours it qualifies: only when an end is not on the
        space's clock. */

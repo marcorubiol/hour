@@ -36,9 +36,9 @@ describe('the five lines of the brief', () => {
     });
   });
 
-  it('«función 14 nov 20h Girona»: a performance takes no hour, said; Girona is its line', () => {
+  it('«función 14 nov 20h Girona»: a performance keeps its hour (P4); Girona is its line', () => {
     const p = read('función 14 nov 20h Girona', 'rehearsal');
-    expect(p).toMatchObject({ type: 'performance', day: '2026-11-14', start: null, title: 'Girona', unused: ['20h'] });
+    expect(p).toMatchObject({ type: 'performance', day: '2026-11-14', start: '20:00', title: 'Girona', unused: [] });
   });
 
   it('«función 14 nov 20h Girona» with Girona known as a city', () => {
@@ -46,6 +46,7 @@ describe('the five lines of the brief', () => {
     expect(said('función 14 nov 20h Girona', 'rehearsal', { places })).toEqual({
       type: 'performance',
       day: '2026-11-14',
+      start: '20:00',
       city: 'Girona',
       title: '',
     });

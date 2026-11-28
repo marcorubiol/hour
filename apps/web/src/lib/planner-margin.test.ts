@@ -109,7 +109,11 @@ describe('the Planner margin — «Te espera» bounded to the view (ADR-138 § 6
       .map((r) => r.id)
       .sort();
     expect(desk.length).toBeGreaterThan(0);
-    expect(margin(0, 6).rows.map((r) => r.id).sort()).toEqual(desk);
+    // S12: a conversation's step later this week is not «Te espera» yet; the
+    // margin keeps it on its day. Everything else is the same list.
+    const week = margin(0, 6).rows.map((r) => r.id).sort();
+    expect(week.filter((id) => !desk.includes(id))).toEqual(['back-back']);
+    expect(desk.every((id) => week.includes(id))).toBe(true);
   });
 
   it('only the days of the view; what is overdue waits on today, never on its past day', () => {

@@ -115,9 +115,11 @@ export function skeletonFor(type: QuickType): Skeleton {
   });
   switch (type) {
     case 'performance':
+      // P4: an hour typed («función 27 dic 20h») is the show's hour, kept;
+      // the field stays closed until asked for (nothing is invented).
       return {
         title: 'venue',
-        when: date({ hours: false }),
+        when: date(),
         where: 'venue',
         owner: 'project',
         more: more({ attach: false, bolo: true, rank: true }),
@@ -361,7 +363,17 @@ export function fillEmpty<T extends Record<string, string>>(current: T, guess: P
 /** Una fecha y una función nacen como opción (ADR-095 §7); quien marca que no
     puede, lo marca en firme. */
 export function defaultCertainty(type: QuickType): Certainty {
-  return type === 'unavailable' ? 'confirmed' : 'option';
+  return type === 'unavailable' || type === 'day_off' ? 'confirmed' : 'option';
+}
+
+/**
+ * A DAY OFF IS THE COMPANY'S (P8, revisión 28-11): it does not ask for a show
+ * nor «opción o confirmado». It is confirmed, and its row hangs from a
+ * project of the space only because every date does: the one in scope or
+ * last used, else the space's first.
+ */
+export function isCompanyDay(type: QuickType): boolean {
+  return type === 'day_off';
 }
 
 /** El estado de la función: opción (con su rango, si lo hay) o confirmada. */
@@ -461,7 +473,7 @@ export function switchType(d: Draft, next: QuickType): Draft {
     ...d.when,
     // An open «hasta» left empty goes with the type that opened it.
     until_on: sk.when.untilOpen || (d.when.until_on && d.when.until !== ''),
-    timed: sk.when.hours ? d.when.timed || (sk.when.hoursOpen && !was.when.hours) : false,
+    timed: sk.when.hours ? d.when.timed || (sk.when.hoursOpen && !was.when.hoursOpen) : false,
     repeat: sk.when.repeat ? d.when.repeat : false,
   };
   // La línea grande sigue diciendo lo mismo: si pasa de ser la sala a ser el
@@ -502,7 +514,12 @@ export function performanceBody(
     line_id: d.line || null,
     bolo_id: d.bolo || null,
   };
-  return days.length > 1 ? { ...common, performed_at: days } : { ...common, performed_at: days[0] };
+  if (days.length > 1) {
+    const start_at = plan.shape === 'series' && !plan.all_day ? Object.fromEntries(days.map((day, i) => [day, plan.starts[i]])) : null;
+    return { ...common, performed_at: days, ...(start_at ? { start_at } : {}) };
+  }
+  const start_at = plan.shape === 'one' && !plan.all_day ? plan.starts_at : null;
+  return { ...common, performed_at: days[0], ...(start_at ? { start_at } : {}) };
 }
 
 /**
@@ -573,4 +590,42 @@ export function whenLabel(type: QuickType, when: When, tag: string, daysUnit: st
   }
   if (hasUntil && sk.when.repeat && when.repeat) out += ` · ${whenDays(when).length} ${daysUnit}`;
   return out;
+}
+
+/* ── El choque, dicho al crear (P8) ─────────────────────────────────── */
+
+export type ClashBlock = {
+  person_id: string | null;
+  starts_on: string;
+  ends_on: string;
+  certainty: string;
+  person?: { full_name: string } | null;
+  source?: 'manual' | 'calendar';
+};
+
+/**
+ * WHAT THE DAY ALREADY SAYS, BEFORE YOU ADD TO IT (P8, revisión 28-11): the
+ * alta said nothing and the clash turned up later, in red, in the Agenda.
+ * The company closed, and who is out («Júlia quizá no está»). Busy times
+ * from a personal calendar are not said here (they carry no reason).
+ * `hard` when the company is closed or somebody is out for sure.
+ */
+export function clashNote(
+  blocks: readonly ClashBlock[],
+  days: readonly string[],
+  words: { closed: string; out: (names: string) => string; maybe: (names: string) => string },
+): { text: string; hard: boolean } | null {
+  const on = blocks.filter((b) => b.source !== 'calendar' && days.some((d) => d >= b.starts_on && d <= b.ends_on));
+  if (on.length === 0) return null;
+  const first = (b: ClashBlock) => b.person?.full_name.trim().split(/\s+/)[0] ?? null;
+  const closed = on.some((b) => b.person_id === null && b.certainty !== 'tentative');
+  const sure = [...new Set(on.filter((b) => b.person_id && b.certainty !== 'tentative').map(first).filter(Boolean))] as string[];
+  const maybe = [...new Set(on.filter((b) => b.person_id && b.certainty === 'tentative').map(first).filter(Boolean))].filter(
+    (n) => !sure.includes(n as string),
+  ) as string[];
+  const parts = [closed ? words.closed : null, sure.length ? words.out(sure.join(', ')) : null, maybe.length ? words.maybe(maybe.join(', ')) : null].filter(
+    (x): x is string => Boolean(x),
+  );
+  if (parts.length === 0) return null;
+  return { text: parts.join(' · '), hard: closed || sure.length > 0 };
 }

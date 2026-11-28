@@ -28,7 +28,7 @@
   import { t, type Locale } from '$lib/i18n';
   import PersonPicker from '$lib/components/PersonPicker.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
-  import type { Commitment, CommitmentState } from '$lib/people';
+  import { attendance, type Commitment, type CommitmentState } from '$lib/people';
 
   interface Props {
     target: CommitmentTarget;
@@ -173,11 +173,15 @@
 
   // The compact row: «Marco, Pau y Nil · Laia no va».
   let editing = $state(false);
+  /* ONE READING OF WHO GOES (Neon B7, `attendance`): once anybody has
+     answered, who said «voy»; then who will not go and who has not answered,
+     as Hoy says it («Marco sin contestar»). */
   let goingLine = $derived.by(() => {
-    const going = [...rosterIds, ...rows.filter((r) => r.word === 'going').map((r) => r.personId)].map(nameOf);
-    const out = rows.filter((r) => r.word === 'not_going').map((r) => t('commitment.line_not_going', locale, { name: nameOf(r.personId) }));
+    const a = attendance({ roster: rosterIds, commitments: words });
     const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
-    return [going.length > 0 ? list.format(going) : '', ...out].filter(Boolean).join(' · ');
+    const out = [...a.out.keys()].map((id) => t('commitment.line_not_going', locale, { name: nameOf(id) }));
+    const open = a.open.length ? t('planner.cast_open', locale, { names: a.open.map(nameOf).join(', ') }) : '';
+    return [a.going.length > 0 ? list.format(a.going.map(nameOf)) : '', ...out, open].filter(Boolean).join(' · ');
   });
 </script>
 

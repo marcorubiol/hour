@@ -84,6 +84,7 @@
   import { hotelPlace, logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
+  import TripGroup from '$lib/components/TripGroup.svelte';
   import type { RoadsheetTrip } from '$lib/roadsheet';
   import { dayOf } from '$lib/running-order';
   import { hasJsonContent } from '$lib/components/JsonKV.svelte';
@@ -764,7 +765,12 @@
 
   // ── Hechos y «Falta» (ADR-139 p2 A) ────────────────────────────────────
   // La hora de la función, en el reloj de la sala (regla de zona horaria).
-  let startTime = $derived(passFigure(perf?.start_at, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
+  /* THE PASE SAYS THE HOUR THE DAY SAYS (Neon B4): the running order tells
+     its show's hour, a change kept offline included; until it does, the
+     row's. Two hours side by side was the bug. */
+  let orderStart = $state<string | null | undefined>(undefined);
+  let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
+  let startTime = $derived(passFigure(effectiveStart, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
 
   // Los enlaces de la hoja de ruta: la misma lectura (y caché) que su página.
   // Solo los ve quien edita la función; para el resto la respuesta es un
@@ -825,7 +831,7 @@
           hold_notice_days: perf.hold_notice_days,
           roster: performanceRoster(bundle),
           commitments: perf.commitments,
-          start_at: perf.start_at,
+          start_at: effectiveStart,
           hasBolo: boloReadable ? currentBoloId !== null : null,
           // An expired link opens nothing (ADR-163 § 2): it does not count.
           roadsheetLinks: $sharesQuery.isSuccess
@@ -1076,8 +1082,16 @@
     })),
   );
   let perfTrips = $derived<RoadsheetTrip[]>($tripsQuery.data?.items ?? []);
-  let tripExtras = $derived<TripStop[]>(
-    perfTrips.flatMap((d) => tripStops(d.id, d.stages, (iso) => dayOf(iso, dayTz) === dayIso)),
+  /* EACH TRIP OF THE DAY IS A GROUP (P3): «Furgo · Bernat» with its legs,
+     «Tren · Anouk, Pau, Júlia, Laia» with its own, in the order they leave.
+     They were two stops each woven into the running order, with neither the
+     trip nor who goes in it. */
+  let dayTrips = $derived(
+    perfTrips
+      .map((d) => ({ trip: d, stops: tripStops(d.id, d.stages, (iso) => dayOf(iso, dayTz) === dayIso) }))
+      .filter((x) => x.stops.length > 0)
+      .sort((a, b) => Date.parse(a.stops[0].at) - Date.parse(b.stops[0].at))
+      .map((x) => x.trip),
   );
   let asideTrips = $derived.by(() => {
     if (!dayIso) return [];
@@ -1154,7 +1168,6 @@
   /** The hotel's «Mapa», when its line holds an address (ADR-256). */
   let hotelMap = $derived(hotelPlace(hotelLine));
   let dayExtras = $derived<ExtraStop[]>([
-    ...tripExtras,
     // The show without an hour: a stop with a dash (the running order drops
     // it once a row is the show).
     { key: 'show', kind: 'show', at: null },
@@ -1449,6 +1462,22 @@
           {/if}
         </ul>
       {/if}
+      {#if dayTrips.length > 0}
+        <div class="perf__trips" data-testid="perf-trips">
+          {#each dayTrips as tr (tr.id)}
+            <TripGroup
+              title={tr.title}
+              legs={tr.stages.filter((st) => [st.depart_at, st.arrive_at].some((iso) => iso && dayOf(iso, dayTz) === dayIso))}
+              people={tr.going}
+              tz={tr.tz ?? dayTz}
+              {viewerTz}
+              {locale}
+              href={`/h/planner?peek=date/${tr.id}`}
+              route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
+            />
+          {/each}
+        </div>
+      {/if}
       <RunningOrder
         target="performance"
         id={perf.id}
@@ -1457,8 +1486,9 @@
         {viewerTz}
         {locale}
         placing="stops"
-        title={t(perf.start_at ? 'pass.day_title' : 'pass.day_title_open', locale)}
+        title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
+        onstart={(at) => (orderStart = at)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />
@@ -2048,6 +2078,12 @@
       color: var(--text-muted);
     }
 
+    /* P3: the day's trips, one group each, above the running order. */
+    .perf__trips {
+      display: grid;
+      gap: var(--space-s);
+      margin-block-end: var(--space-m);
+    }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {
       display: flex;

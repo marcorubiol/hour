@@ -3,6 +3,8 @@ import {
   attributionFor,
   buildPersonAttribution,
   goesNames,
+  attendance,
+  goingLine,
   noCastKey,
   noCastProjectId,
   peopleOf,
@@ -202,5 +204,38 @@ describe('goesNames (ADR-154: «sin reparto» never contradicts a «voy»)', () 
   it('a «no voy» wins; nobody is guessed', () => {
     expect(goesNames({ roster: [], commitments: [going('joe'), notGoing('joe')] }, names, 'me', you)).toEqual([]);
     expect(goesNames({ roster: [], commitments: [] }, names, 'me', you)).toEqual([]);
+  });
+});
+
+describe('attendance and goingLine (P7, Neon B7)', () => {
+  const names = new Map([
+    ['m', 'Marco Rubiol'],
+    ['j', 'Júlia Mas'],
+    ['p', 'Pau Serra'],
+    ['a', 'Anouk Vidal'],
+  ]);
+  const words = {
+    going: (n: number) => `van ${n}`,
+    missing: (s: string, n: number) => (n === 1 ? `falta ${s}` : `faltan ${s}`),
+    maybe: (s: string) => `quizá falta ${s}`,
+    open: (s: string) => `sin contestar ${s}`,
+  };
+  const going = (id: string) => ({ person_id: id, state: 'going' as const });
+  const no = (id: string) => ({ person_id: id, state: 'not_going' as const });
+  it('once answered, who goes is who said «voy», and who did not answer is said (zaragoza-1)', () => {
+    const a = attendance({ roster: ['m', 'j', 'p', 'a'], commitments: [going('j'), going('p'), going('a')] });
+    expect(goingLine(a, names, words)).toBe('van 3 · sin contestar Marco');
+  });
+  it('a «no voy» and an absence are out; a provisional one is «quizá»', () => {
+    const a = attendance(
+      { roster: ['m', 'j', 'p'], commitments: [going('j'), no('m')] },
+      new Map([['p', { tentative: true }]]),
+    );
+    expect(goingLine(a, names, words)).toBe('van 1 · falta Marco · quizá falta Pau');
+  });
+  it('nobody answered: the roster is the plan, less who is away', () => {
+    const a = attendance({ roster: ['m', 'j', 'j'] }, new Map([['m', { tentative: false }]]));
+    expect(goingLine(a, names, words)).toBe('van 1 · falta Marco');
+    expect(goingLine(attendance({ roster: [] }), names, words)).toBeNull();
   });
 });

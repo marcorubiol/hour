@@ -224,6 +224,8 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
     // Enter saves, Shift+Enter is a newline (`noteKeydown`). There is no
     // submit button: the margin is a hand writing, not a form.
     await input.press('Enter');
+    // The note just kept stays in sight: its day opens, it does not fold
+    // into «1 nota ›» (P2, review 3).
     await expect(dayCell(page).locator('.ag__note-body', { hasText: body })).toBeVisible({
       timeout: 15_000,
     });
@@ -330,6 +332,10 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
     await waitForLoaded(page);
     const cell = dayCell(page);
     await expect(cell).toBeVisible();
+    // The day's notes fold into «N notas ›» (P2): open them first.
+    const fold = cell.getByTestId('agenda-fold');
+    await expect(fold).toBeVisible({ timeout: 15_000 });
+    await fold.click();
 
     // Deleted through the UI, because the × is part of the margin too.
     for (const body of [bodyOne, bodyChosen, bodyFallback]) {

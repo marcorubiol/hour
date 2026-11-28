@@ -167,6 +167,138 @@ export function stageLine(
   };
 }
 
+/**
+ * A LEG AS ONE LINE (S3, `TripLeg`): the places, not the cities. «Poblenou →
+ * Sants» says where to stand; «Barcelona → Barcelona» says nothing. Each end
+ * is its place if somebody named it, else its city. One end alone keeps its
+ * side of the arrow (`→ Sants`). Null when no end is named.
+ */
+export function legRoute(
+  s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,
+): string | null {
+  const a = stagePlace(s.from_city, s.from_place);
+  const b = stagePlace(s.to_city, s.to_place);
+  if (!a && !b) return null;
+  return `${a ?? ''} → ${b ?? ''}`.trim();
+}
+
+/**
+ * THE NAME OF A TRIP AS A GROUP (P3): what it is to the people in it, «Furgo»
+ * or «Tren». Its title when somebody gave one (the company's own word for
+ * the van), else the mode of its first leg, else null (the host says
+ * «viaje»). The route is not the group's name: two trips the same day share
+ * it.
+ */
+export function tripGroupName(
+  trip: { title?: string | null; stages?: ReadonlyArray<Pick<TravelStageRow, 'mode' | 'depart_at'>> | null },
+  modeWord: (m: TransportMode) => string,
+): string | null {
+  const title = trip.title?.trim();
+  // A title that only says the route («Barcelona → Zaragoza») is not a name.
+  if (title && !title.includes('→')) return title;
+  const mode = primaryTripMode(trip.stages ?? []);
+  if (!mode) return null;
+  const w = modeWord(mode);
+  return w ? w.charAt(0).toLocaleUpperCase() + w.slice(1) : null;
+}
+
+/** Long distance first, the last mile last (review B3). */
+const MODE_REACH: Record<TransportMode, number> = {
+  plane: 0,
+  ferry: 1,
+  train: 2,
+  bus: 3,
+  car: 4,
+  other: 5,
+  taxi: 6,
+  metro: 7,
+  walk: 8,
+};
+
+/**
+ * HOW A TRIP GOES, IN ONE WORD (review B3): the mode that carries it, not
+ * the first leg. A train to Zaragoza starts with the metro to Sants and ends
+ * with a taxi, and it is a train: the farthest-reaching mode wins (plane,
+ * ferry, train, bus, car, then the last mile). Legs with or without an hour
+ * count. Null without legs. The one reading for the Agenda, Hoy and the
+ * trip groups.
+ */
+export function primaryTripMode(stages: ReadonlyArray<Pick<TravelStageRow, 'mode'>>): TransportMode | null {
+  let best: TransportMode | null = null;
+  for (const s of stages) if (best === null || MODE_REACH[s.mode] < MODE_REACH[best]) best = s.mode;
+  return best;
+}
+
+/** «Furgo · Bernat», «Tren · Anouk, Pau, Júlia, Laia»: the group's head. First names only. */
+export function tripGroupHead(name: string, people: readonly string[]): string {
+  const firsts = people.map((p) => p.trim().split(/\s+/)[0]).filter(Boolean);
+  return firsts.length > 0 ? `${name} · ${firsts.join(', ')}` : name;
+}
+
+/**
+ * THE TRIP TAKES ITS HOURS FROM ITS LEGS (P6): it starts when the first leg
+ * leaves and ends when the last one arrives (or leaves, when no arrival is
+ * written). Null when no leg has an hour: then the trip keeps what it had.
+ */
+export function tripSpan(
+  stages: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>>,
+): { starts_at: string; ends_at: string | null } | null {
+  const ms = (iso: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? Date.parse(iso) : null);
+  const departs = stages.map((s) => ms(s.depart_at)).filter((x): x is number => x !== null);
+  if (departs.length === 0) return null;
+  const start = Math.min(...departs);
+  const ends = stages.flatMap((s) => [ms(s.arrive_at), ms(s.depart_at)]).filter((x): x is number => x !== null);
+  const end = Math.max(...ends);
+  return { starts_at: new Date(start).toISOString(), ends_at: end > start ? new Date(end).toISOString() : null };
+}
+
+/**
+ * WHAT THE TRIP ROW BECOMES AFTER ITS LEGS CHANGE (P6, review 2 and 9), or
+ * null to leave it:
+ * - a trip over several days (its end on a later day than its start) is
+ *   left alone: a leg is one part of it, not its span;
+ * - a one-day trip takes its hours from its legs and stops being «all day»;
+ * - a one-day trip whose last timed leg just went (`before` had hours, the
+ *   legs now have none) goes back to «all day» on its day.
+ * Days are read in the trip's clock (`tz`); an «all day» row keeps its day.
+ */
+export function tripSpanPatch(
+  cur: { starts_at: string; ends_at: string | null; all_day: boolean },
+  stages: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>>,
+  before: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>> | null,
+  dayOf: (iso: string) => string,
+): { starts_at: string; ends_at: string | null; all_day: boolean } | null {
+  const day = (iso: string) => (cur.all_day ? iso.slice(0, 10) : dayOf(iso));
+  if (cur.ends_at && day(cur.ends_at) > day(cur.starts_at)) return null;
+  const span = tripSpan(stages);
+  if (span) {
+    const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
+    if (!cur.all_day && ms(cur.starts_at) === ms(span.starts_at) && ms(cur.ends_at) === ms(span.ends_at)) return null;
+    return { starts_at: span.starts_at, ends_at: span.ends_at, all_day: false };
+  }
+  if (!cur.all_day && before && tripSpan(before)) {
+    return { starts_at: `${day(cur.starts_at)}T00:00:00.000Z`, ends_at: null, all_day: true };
+  }
+  return null;
+}
+
+/**
+ * HOW MANY DAYS LATER A LEG ARRIVES (review 5): the «+1» of «llega 7h +1»,
+ * each end read in its own clock (its zone, else the trip's). 0 when it
+ * lands the day it leaves, or when an hour is missing.
+ */
+export function arrivesDaysLater(
+  s: Pick<TravelStageRow, 'depart_at' | 'arrive_at'> & { depart_tz?: string | null; arrive_tz?: string | null },
+  tz: string,
+): number {
+  if (!s.depart_at || !s.arrive_at) return 0;
+  const day = (iso: string, zone: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const a = Date.parse(`${day(s.depart_at, s.depart_tz || tz)}T00:00:00Z`);
+  const b = Date.parse(`${day(s.arrive_at, s.arrive_tz || tz)}T00:00:00Z`);
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,

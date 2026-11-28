@@ -158,6 +158,15 @@
         return;
       }
     }
+    // ESC NEVER THROWS AWAY A PLACE BEING WRITTEN (Neon B5): with text in
+    // the field (no list yet, or the debounce still running) it does not
+    // reach the vistazo's dialog, which would close and lose the leg. The
+    // host still hears it (an edit form cancels its own edit).
+    if (e.key === 'Escape' && value.trim()) {
+      e.preventDefault();
+      e.stopPropagation();
+      open = false;
+    }
     onkeydown?.(e);
   }
 

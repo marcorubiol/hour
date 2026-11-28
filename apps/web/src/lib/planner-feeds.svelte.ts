@@ -163,7 +163,7 @@ export async function primeAgendaWindow(
       ),
       pagedFeed<DateEvent>(
         // Same ±1-day pad as the live feed (tz bucketing at the edges).
-        (from) => `/api/dates?spans=1&${feedParams(filterIds, addDaysIso(from, -1), addDaysIso(t, 1))}`,
+        (from) => `/api/dates?spans=1&stages=1&${feedParams(filterIds, addDaysIso(from, -1), addDaysIso(t, 1))}`,
         (r) => r.starts_at.slice(0, 10),
         f,
         signal,
@@ -241,7 +241,7 @@ export function agendaFeedOptions(k: AgendaFeedKey) {
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         pagedFeed<DateEvent>(
           // Same ±1-day pad as the grid dates feed (tz bucketing at edges).
-          (from) => `/api/dates?spans=1&${feedParams(k, addDaysIso(from, -1), addDaysIso(k.to, 1))}`,
+          (from) => `/api/dates?spans=1&stages=1&${feedParams(k, addDaysIso(from, -1), addDaysIso(k.to, 1))}`,
           (d) => d.starts_at.slice(0, 10),
           k.from,
           signal,
@@ -333,7 +333,7 @@ export function gridFeedOptions(k: AgendaFeedKey) {
       queryKey: ['planner-dates', k] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         pagedFeed<DateEvent>(
-          (from) => `/api/dates?spans=1&${feedParams(k, addDaysIso(from, -1), addDaysIso(k.to, 1))}`,
+          (from) => `/api/dates?spans=1&stages=1&${feedParams(k, addDaysIso(from, -1), addDaysIso(k.to, 1))}`,
           (d) => d.starts_at.slice(0, 10),
           k.from,
           signal,

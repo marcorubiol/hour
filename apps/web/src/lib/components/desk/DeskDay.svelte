@@ -41,7 +41,8 @@
   import { holdDeadlineLabel } from '$lib/performance';
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
-  import { stagePlace } from '$lib/travel-stage';
+  import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
+  import TripLeg from '$lib/components/TripLeg.svelte';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
@@ -138,8 +139,8 @@
     const w = p.what;
     const some = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => Boolean(x));
     if (w.of === 'stage') {
-      const route = [stagePlace(w.stage.from_city, w.stage.from_place), stagePlace(w.stage.to_city, w.stage.to_place)].filter(Boolean).join(' → ');
-      return some([route, w.stage.arrive_at ? t('ahora.arrives', locale, { time: hour(w.stage.arrive_at, w.stage.arrive_tz ?? p.tz) }) : null]);
+      // The places, not the cities (S3, `TripLeg`): «Poblenou → Sants».
+      return some([legRoute(w.stage), w.stage.arrive_at ? t('ahora.arrives', locale, { time: hour(w.stage.arrive_at, w.stage.arrive_tz ?? p.tz) }) : null]);
     }
     const sl = pulseSlip(p.ref, agenda?.day ?? today, slipCtx);
     const title = p.ref.of === 'date' ? (p.ref.row as DateEvent).title : null;
@@ -304,8 +305,9 @@
     if (also.length === 0) return '';
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
     const list = also.map((d) => {
-      const leg = timedStages(d)[0];
-      const way = leg ? t(`planner.mode_${leg.mode}`, locale) : kindLabel('travel_day');
+      // The mode that carries it, not the metro to the station (review B3).
+      const mode = primaryTripMode(d.stages ?? []);
+      const way = mode ? t(`planner.mode_${mode}`, locale) : kindLabel('travel_day');
       const going = peopleOf({ commitments: d.commitments }).personIds;
       const who = going.length === 1 ? names.get(going[0])?.split(' ')[0] : going.length > 1 ? String(going.length) : null;
       return who ? `${way} (${who})` : way;
@@ -536,9 +538,12 @@
             >
               <span class="piece__h">{p.at ? hour(p.at, p.tz) : t('planner.all_day', locale)}</span>
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
-                {@render mark(p.ref.row.project)}<span class:guess={p.ref.tentative}
+                <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
+                {@render mark(p.ref.row.project)}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
+                    ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
+                  >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
-                >
+                >{/if}
               </svelte:element>
             </li>
             {/if}
@@ -827,8 +832,12 @@
     border-radius: var(--radius-s);
     transition: background var(--transition);
   }
+  .piece__row {
+    --leg-faint: var(--surface-focus-muted);
+  }
   .piece__row--past {
     color: var(--surface-focus-faint);
+    --leg-faint: var(--surface-focus-faint);
   }
   .piece__before-btn {
     padding: 0;
