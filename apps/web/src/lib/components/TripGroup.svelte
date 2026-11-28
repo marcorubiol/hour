@@ -77,6 +77,9 @@
       margin-inline-start: calc(var(--space-2xs) * -1);
     }
     .tgroup__name {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
       color: inherit;
     }
     .tgroup__legs {

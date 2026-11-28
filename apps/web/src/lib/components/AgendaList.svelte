@@ -384,12 +384,12 @@
   /** The day's steps and notes are one line until it is opened (P2). */
   const stepsOpen = new SvelteSet<string>();
   /** «8 pasos · 2 notas ›». */
-  function marginFoldLabel(steps: number, notes: number): string {
+  function marginFoldLabel(steps: number, notes: number, open = false): string {
     const parts = [
       steps > 0 ? stepsFoldLabel(steps).replace(/\s*›\s*$/, '') : null,
       notes > 0 ? (notes === 1 ? t('planner.notes_one', L) : t('planner.notes_n', L, { n: notes })) : null,
     ].filter(Boolean);
-    return `${parts.join(' · ')} ›`;
+    return `${parts.join(' · ')} ${open ? '▴' : '›'}`;
   }
 
   /* THE POST-IT'S WRITER (ADR-093): a day with one entry pre-fills that
@@ -713,8 +713,21 @@
               onclick={() => stepsOpen.add(day)}
               >{marginFoldLabel(steps.length, notes.length)}</button
             >
-          {:else if steps.length > 0}
-            <PlannerSteps {steps} label={stepsLabel} />
+          {:else}
+            {#if stepsOpen.has(day) && steps.length + notes.length > 0}
+              <!-- And it folds back (Neon M3): opened, it said nothing more. -->
+              <button
+                type="button"
+                class="ag__fold"
+                aria-expanded="true"
+                data-testid="agenda-unfold"
+                onclick={() => stepsOpen.delete(day)}
+                >{marginFoldLabel(steps.length, notes.length, true)}</button
+              >
+            {/if}
+            {#if steps.length > 0}
+              <PlannerSteps {steps} label={stepsLabel} />
+            {/if}
           {/if}
           {#each cards as card (card.key)}
             <div class="ag__card" data-severity={card.severity}>
@@ -1139,6 +1152,8 @@
       border: 0;
     }
     .ag__fold {
+      /* A tap target on a phone (Neon M1): the token is 44px there, 0 here. */
+      min-block-size: var(--touch-target);
       padding: 0;
       border: 0;
       background: none;

@@ -563,6 +563,7 @@
        its caret, the piece's own act fill. */
     .pass__edit--date {
       display: inline-flex;
+      min-block-size: var(--touch-target);
       align-items: center;
       gap: var(--space-2xs);
       padding: var(--space-2xs) var(--space-xs);
