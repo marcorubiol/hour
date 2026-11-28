@@ -49,9 +49,11 @@
     locale: Locale;
     /** After sending: read the sheet again (state, «visto»). */
     onsent: () => void;
+    /** The screen's clock (Hoy's minute tick): the moment ahead is read on it. */
+    now?: Date | null;
   }
 
-  let { token = null, performanceId = null, late, moments, venueTz, locale, onsent }: Props = $props();
+  let { token = null, performanceId = null, late, moments, venueTz, locale, onsent, now = null }: Props = $props();
 
   let app = $derived('production' in late ? late : null);
 
@@ -67,26 +69,27 @@
   let sent = $state<PublicLateNotice | null>(null);
 
   let last = $derived(sent ?? late.last);
-  let milestone = $derived(nextMilestone(moments, new Date()));
+  let milestone = $derived(nextMilestone(moments, now ?? new Date()));
   let eta = $derived(lateEta(milestone?.at, minutes));
 
   function recipientsLine(): string {
     const names = late.recipients;
     const team = app?.production;
     if (names.length === 0) return t(team ? 'late.recipients_team_none' : 'late.recipients_none', locale);
-    const list =
-      names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} ${t('late.and', locale)} ${names[names.length - 1]}`;
+    if (names.length === 1) return t(team ? 'late.recipients_team_one' : 'late.recipients_one', locale, { names: names[0]! });
+    const list = `${names.slice(0, -1).join(', ')} ${t('late.and', locale)} ${names[names.length - 1]}`;
     return t(team ? 'late.recipients_team' : 'late.recipients', locale, { names: list });
   }
 
-  /** What WhatsApp carries: the new hour, not an alarm. */
-  function waText(m: number | null, at: string | null | undefined): string {
-    const e = lateEta(at, m);
-    if (milestone && e) return t('late.wa_eta', locale, { time: clock(e), moment: lateMomentWord(milestone, locale), at: clock(milestone.at) });
-    if (milestone) return t('late.wa_moment', locale, { moment: lateMomentWord(milestone, locale), at: clock(milestone.at) });
+  /** What WhatsApp carries: the new hour of the moment the notice is about (its own, never the next one's), not an alarm. */
+  function waText(m: number | null, ms: LateMilestone | null | undefined): string {
+    const e = lateEta(ms?.at, m);
+    if (ms && e)
+      return t(m === 45 ? 'late.wa_eta_more' : 'late.wa_eta', locale, { time: clock(e), moment: lateMomentWord(ms, locale), at: clock(ms.at) });
+    if (ms) return t('late.wa_moment', locale, { moment: lateMomentWord(ms, locale), at: clock(ms.at) });
     return t('late.wa_plain', locale);
   }
-  let waHref = $derived(app ? whatsappHref(app.call?.phone, waText(last ? last.minutes : minutes, last ? last.milestone?.at : milestone?.at)) : null);
+  const waHref = (m: number | null, ms: LateMilestone | null | undefined) => (app ? whatsappHref(app.call?.phone, waText(m, ms)) : null);
 
   function start() {
     open = true;
@@ -135,10 +138,10 @@
 </script>
 
 <!-- Out of the app (Neon): WhatsApp with the words written, and a call. -->
-{#snippet outs()}
-  {#if app && waHref}
+{#snippet outs(m: number | null, ms: LateMilestone | null | undefined)}
+  {#if app}
     <p class="late__outs">
-      <a class="late__out" href={waHref} target="_blank" rel="noopener" data-testid="late-whatsapp">{t('late.whatsapp', locale)}</a>
+      <a class="late__out" href={waHref(m, ms)} target="_blank" rel="noopener" data-testid="late-whatsapp">{t('late.whatsapp', locale)}</a>
       {#if app.call?.phone}<a class="late__out" href={telHref(app.call.phone)}
           >{app.call.name ? t('ahora.call_aria', locale, { name: app.call.name.split(' ')[0] }) : t('late.call', locale)}</a
         >{/if}
@@ -171,7 +174,7 @@
       {#if milestone}
         <p class="late__eta" data-testid="roadsheet-late-eta">
           {eta
-            ? t('late.eta', locale, { time: clock(eta), moment: lateMomentWord(milestone, locale), at: clock(milestone.at) })
+            ? t(minutes === 45 ? 'late.eta_more' : 'late.eta', locale, { time: clock(eta), moment: lateMomentWord(milestone, locale), at: clock(milestone.at) })
             : t('late.to_moment', locale, { moment: lateMomentWord(milestone, locale), at: clock(milestone.at) })}
         </p>
       {/if}
@@ -188,14 +191,14 @@
         <Button type="submit" loading={sending}>{t(app?.production ? 'late.send_team' : 'late.send', locale)}</Button>
         <Button variant="quiet" onclick={() => (open = false)}>{t('create.cancel', locale)}</Button>
       </div>
-      {@render outs()}
+      {@render outs(minutes, milestone)}
     </form>
   {:else if last}
     <div class="late__state" role="status" data-testid="roadsheet-late-state">
       <p>
         <strong>{t('late.sent', locale, { time: clock(last.created_at) })}</strong>
         {#if lateEta(last.milestone?.at, last.minutes)}
-          {t('late.sent_eta', locale, { time: clock(lateEta(last.milestone?.at, last.minutes)!) })}
+          {t(last.minutes === 45 ? 'late.sent_eta_more' : 'late.sent_eta', locale, { time: clock(lateEta(last.milestone?.at, last.minutes)!) })}
         {/if}
       </p>
       <p class="late__seen">
@@ -208,7 +211,7 @@
       {#if late.open}
         <Button size="xs" variant="secondary" onclick={start}>{t('late.change', locale)}</Button>
       {/if}
-      {@render outs()}
+      {@render outs(last.minutes, last.milestone)}
     </div>
   {:else if late.open}
     <button type="button" class="late__go" onclick={start} data-testid="roadsheet-late-button">
@@ -244,6 +247,13 @@
 
     .late__go:hover {
       border-color: currentColor;
+    }
+
+    /* The minutes at the thumb in the van (44 px on a touch screen). */
+    .late__chips :global(.pill) {
+      min-block-size: var(--touch-target);
+      min-inline-size: var(--touch-target);
+      justify-content: center;
     }
 
     .late__outs {

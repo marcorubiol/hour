@@ -345,10 +345,8 @@ BEGIN
   || CASE WHEN v_share.role IN ('performer', 'tech_manager')
           THEN jsonb_build_object('stays', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
-              'id', st.id, 'workspace_id', st.workspace_id, 'project_id', st.project_id,
-              'date_id', st.date_id, 'performance_id', st.performance_id,
-              'name', st.name, 'address', st.address, 'city', st.city, 'country', st.country,
-              'lat', st.lat, 'lng', st.lng, 'phone', st.phone,
+              -- Solo lo que la hoja dibuja (revisión 28-11): ni ids ni coordenadas.
+              'name', st.name, 'address', st.address, 'city', st.city, 'phone', st.phone,
               'check_in', st.check_in, 'check_out', st.check_out,
               'check_in_time', st.check_in_time, 'check_out_time', st.check_out_time,
               'notes', st.notes) ORDER BY st.check_in)

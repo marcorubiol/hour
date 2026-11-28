@@ -57,7 +57,7 @@ import { localDayISO } from './datetime';
 import { addDaysIso, dayKeyInTz } from './planner';
 import { daysBetween } from './away';
 import type { TravelStageRow } from './travel-stage';
-import type { Stay } from './stay';
+import { roadsheetStay, type RoadsheetStay } from './stay';
 
 export const ROADSHEET_ROLES = ['full', 'venue', 'performer', 'tech_manager'] as const;
 export type RoadsheetRole = (typeof ROADSHEET_ROLES)[number];
@@ -383,7 +383,7 @@ export interface PerformanceBundle {
   /** The trips of the day and its eve (`tripsOfPerformance`); absent = not read. */
   travel?: RoadsheetTrip[];
   /** H2 (ADR-270): the project's hotels that touch the day; absent = not read. */
-  stays?: Stay[];
+  stays?: RoadsheetStay[];
   /** ADR-226: who the venue calls; absent or null = nobody to call. */
   company_contact?: CompanyContact | null;
 }
@@ -412,7 +412,7 @@ export interface Roadsheet {
   travel?: RoadsheetTrip[] | null;
   /** H2 (ADR-270): the hotels of the day, with the trips (the travelling
       party's, never the venue's). */
-  stays?: Stay[] | null;
+  stays?: RoadsheetStay[] | null;
   /** Denormalized fallback when there is no venue row. */
   venue_name: string | null;
   city: string | null;
@@ -544,7 +544,7 @@ export function buildRoadsheet(bundle: PerformanceBundle, role: RoadsheetRole): 
       : null,
     venue: has('venue') ? bundle.venue : null,
     travel: has('travel') ? (bundle.travel ?? []) : null,
-    stays: has('travel') ? (bundle.stays ?? []) : null,
+    stays: has('travel') ? (bundle.stays ?? []).map(roadsheetStay) : null,
     venue_name: has('venue') ? p.venue_name : null,
     city: has('venue') ? p.city : null,
     country: has('venue') ? p.country : null,

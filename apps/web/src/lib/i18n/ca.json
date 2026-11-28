@@ -3977,5 +3977,12 @@
   "desk.close_bolo": "{place} acabat: emetem la factura de {amount} i revisem les {n} despeses?",
   "desk.close_bolo_one": "{place} acabat: emetem la factura de {amount} i revisem la despesa?",
   "desk.close_bolo_none": "{place} acabat: emetem la factura de {amount}?",
-  "desk.close_bolo_act": "Tancar el bolo"
+  "desk.close_bolo_act": "Tancar el bolo",
+  "late.recipients_one": "Ho rep {names}, de producció.",
+  "late.recipients_team_one": "Ho veurà {names}, que hi va.",
+  "late.eta_more": "Arribaries cap a les {time} o més, a {moment} ({at}).",
+  "late.sent_eta_more": "Arribes cap a les {time} o més.",
+  "late.wa_eta_more": "Arribo tard: cap a les {time} o més a {moment} ({at}).",
+  "late.line_app_eta": "{name} arriba cap a les {time}",
+  "late.line_app_eta_more": "{name} arriba cap a les {time} o més"
 }

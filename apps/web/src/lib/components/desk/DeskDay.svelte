@@ -701,6 +701,7 @@
             moments={sheet?.schedule?.moments ?? []}
             venueTz={actionPoint?.tz ?? null}
             {locale}
+            {now}
             onsent={() => void $lateQuery.refetch()}
           />
         </div>

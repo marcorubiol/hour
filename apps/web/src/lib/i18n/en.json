@@ -3977,5 +3977,12 @@
   "desk.close_bolo": "{place} is done: shall we issue the {amount} invoice and check the {n} expenses?",
   "desk.close_bolo_one": "{place} is done: shall we issue the {amount} invoice and check the expense?",
   "desk.close_bolo_none": "{place} is done: shall we issue the {amount} invoice?",
-  "desk.close_bolo_act": "Close the gig"
+  "desk.close_bolo_act": "Close the gig",
+  "late.recipients_one": "{names}, from production, gets it.",
+  "late.recipients_team_one": "{names}, who is going, will see it.",
+  "late.eta_more": "You would get there around {time} or later, for {moment} ({at}).",
+  "late.sent_eta_more": "You get there around {time} or later.",
+  "late.wa_eta_more": "Running late: around {time} or later for {moment} ({at}).",
+  "late.line_app_eta": "{name} gets there around {time}",
+  "late.line_app_eta_more": "{name} gets there around {time} or later"
 }

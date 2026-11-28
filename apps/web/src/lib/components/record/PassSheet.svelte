@@ -334,7 +334,7 @@
   {#if sheet.stays && sheet.stays.length > 0}
     <section class="ps__shared" aria-label={t('ahora.hotel', locale)} data-testid="roadsheet-stays">
       <h2 class="ps__label">{t('ahora.hotel', locale)}</h2>
-      {#each sheet.stays as st (st.id)}
+      {#each sheet.stays as st, i (i)}
         {@const n = stayNights(st)}
         <p class="ps__trip-head">
           <strong>{st.name}</strong>

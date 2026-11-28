@@ -3977,5 +3977,12 @@
   "desk.close_bolo": "{place} terminado: ¿emitimos la factura de {amount} y revisamos los {n} gastos?",
   "desk.close_bolo_one": "{place} terminado: ¿emitimos la factura de {amount} y revisamos el gasto?",
   "desk.close_bolo_none": "{place} terminado: ¿emitimos la factura de {amount}?",
-  "desk.close_bolo_act": "Cerrar el bolo"
+  "desk.close_bolo_act": "Cerrar el bolo",
+  "late.recipients_one": "Lo recibe {names}, de producción.",
+  "late.recipients_team_one": "Lo verá {names}, que va.",
+  "late.eta_more": "Llegarías hacia las {time} o más, a {moment} ({at}).",
+  "late.sent_eta_more": "Llegas hacia las {time} o más.",
+  "late.wa_eta_more": "Llego tarde: hacia las {time} o más a {moment} ({at}).",
+  "late.line_app_eta": "{name} llega hacia las {time}",
+  "late.line_app_eta_more": "{name} llega hacia las {time} o más"
 }

@@ -33,6 +33,13 @@ export interface Stay {
   notes: string | null;
 }
 
+/** What a road sheet carries of a stay (the public one too): what it draws, no ids nor coordinates. */
+export type RoadsheetStay = Pick<Stay, 'name' | 'address' | 'city' | 'phone' | 'check_in' | 'check_out' | 'check_in_time' | 'check_out_time' | 'notes'>;
+export function roadsheetStay(s: RoadsheetStay): RoadsheetStay {
+  const { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes } = s;
+  return { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes };
+}
+
 export const STAY_SELECT =
   'id,workspace_id,project_id,date_id,performance_id,name,address,city,country,lat,lng,phone,check_in,check_out,check_in_time,check_out_time,notes';
 

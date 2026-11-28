@@ -11,14 +11,18 @@
  *   - `late_state` says «open» on the day to who produces, and `report_late`
  *     writes an `app` notice the sender does not see in their own band
  *     (`roadsheet_late_notices`) but does see in `late_state.last`;
- *   - anon cannot call either, and another day is refused (22023).
+ *   - anon cannot call either, and another day is refused (22023);
+ *   - with the limited fixture (reads the performance, does not edit it, is
+ *     not in its team): no stay written nor deleted, `report_late` refused
+ *     (42501), and it may mark «Visto» a notice production sent from the app
+ *     (it is one of its recipients), not one from a sheet link.
  *
  * In `zzz-e2e-collab` (`playwright`): what it creates it deletes; the notices
  * stay on the deleted performance (the RPCs never delete them).
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import { envReady, login, pgGet, pgPost, pgRpc, requireEnv } from './_helpers';
+import { envReady, limitedEnvReady, login, pgGet, pgPost, pgRpc, requireEnv, requireLimitedEnv } from './_helpers';
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const one = <T>(data: T | T[] | null): T | undefined => (Array.isArray(data) ? data[0] : (data ?? undefined));
@@ -158,5 +162,24 @@ describe.skipIf(!envReady())('RLS: stays and «llego tarde» from the app (ADR-2
   test('anon cannot call the app’s «llego tarde»', async () => {
     expect((await pgRpc('late_state', null, { p_performance_id: perfs[0] })).status).toBeGreaterThanOrEqual(400);
     expect((await pgRpc('report_late', null, { p_performance_id: perfs[0], p_minutes: 10 })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test.skipIf(!limitedEnvReady())('limited fixture: reads, does not write stays, cannot warn, can see production’s notice', async () => {
+    const limited = requireLimitedEnv();
+    const lj = await login(limited.email, limited.password);
+    expect((await pgRpc<boolean>('has_permission', lj, { p_project_id: projectId, p_perm: 'edit:performance' })).data).toBe(false);
+    const write = await pgPost('stay', lj, { project_id: projectId, name: 'Zzz', check_in: today, check_out: '2031-01-01' });
+    expect(write.status).toBeGreaterThanOrEqual(400);
+    const mine = await pgPost<{ id: string }>('stay', jwt, { project_id: projectId, name: `Zzz Ajeno ${RUN}`, check_in: today, check_out: '2031-01-01' });
+    expect(mine.status).toBe(201);
+    stays.push(mine.rows[0]!.id);
+    expect((await del('stay', mine.rows[0]!.id, lj)).rows.length).toBe(0);
+    expect((await pgRpc('report_late', lj, { p_performance_id: perfs[0], p_minutes: 10 })).status).toBeGreaterThanOrEqual(400);
+
+    const sent = await pgRpc<{ id: string }>('report_late', jwt, { p_performance_id: perfs[0], p_minutes: 30 });
+    if (sent.status === 429) return; // three in an hour from the earlier tests: the limit is the base's, fine.
+    expect(sent.status, sent.error).toBe(200);
+    const seen = await pgRpc('mark_roadsheet_late_seen', lj, { p_notice_id: one(sent.data)!.id });
+    expect(seen.status, seen.error).toBe(200);
   });
 });
