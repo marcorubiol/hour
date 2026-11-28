@@ -105,7 +105,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       'tax_lines:invoice_tax_line(kind,rate_pct,base_amount,amount)',
       'payments:payment!payment_invoice_id_fkey(amount,received_on,deleted_at)',
     ].join(','),
-    doc_type: 'eq.factura',
+    doc_type: 'in.(factura,rectificativa)',
     status: 'in.(issued,paid,cancelled)',
     deleted_at: 'is.null',
     order: 'issued_on.asc,number.asc',
@@ -178,7 +178,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
           amount: Number(p.amount),
           currency: p.invoice?.currency ?? p.bolo?.fee_currency ?? 'EUR',
           // A proforma's number is not a fiscal one: the gestoría would look for it.
-          invoice_number: p.invoice?.doc_type === 'factura' ? p.invoice.number : null,
+          invoice_number: p.invoice?.doc_type === 'factura' || p.invoice?.doc_type === 'rectificativa' ? p.invoice.number : null,
           client: who.client ?? p.counterparty ?? p.bolo?.venue_name ?? null,
           tax_id: who.tax_id,
         };

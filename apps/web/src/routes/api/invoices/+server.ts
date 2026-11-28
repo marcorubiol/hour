@@ -14,6 +14,7 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import type { MoneyInvoiceItem } from '$lib/money';
+import { foldRectifications } from '$lib/rectify';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
@@ -67,6 +68,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
     [
       'id,number,status,doc_type,issued_on,due_on,subtotal,total,currency',
       'workspace_id,project_id,payer_organization_id,payer_fiscal_identity_id,expected_on,payment_condition,country,notes',
+      'rectifies_invoice_id,rectification_mode',
       'project:project_id(id,slug,name,workspace_id)',
       'payer:workspace_organization!invoice_workspace_payer_organization_fkey(id,slug,name,fiscal_identity_id)',
       'lines:invoice_line(bolo_id)',
@@ -92,10 +94,14 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   try {
     const { data } = await pgGet<InvoiceDbItem>(env, 'invoice', jwt, { search });
-    const items: MoneyInvoiceItem[] = data.map((item) => ({
-      ...item,
-      paid_amount: item.payments.reduce((sum, payment) => sum + Number(payment.amount), 0),
-    }));
+    // ADR-261: each rectificativa inside the invoice it corrects, which carries
+    // what stands after it, so every reader counts the money once.
+    const items: MoneyInvoiceItem[] = foldRectifications(
+      data.map((item) => ({
+        ...item,
+        paid_amount: item.payments.reduce((sum, payment) => sum + Number(payment.amount), 0),
+      })),
+    );
     return json({ items });
   } catch (err) {
     return pgErrorResponse(

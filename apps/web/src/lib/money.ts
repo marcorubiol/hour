@@ -88,7 +88,7 @@ interface TaxLineInput {
 	exempt_reason?: string | null;
 }
 
-interface InvoiceTaxLine extends TaxLineInput {
+export interface InvoiceTaxLine extends TaxLineInput {
 	id: string;
 	base_amount: number;
 	amount: number;
@@ -174,7 +174,7 @@ export interface MoneyInvoiceItem {
 	project_id: string | null;
 	payer_organization_id: string | null;
 	payer_fiscal_identity_id: string | null;
-	doc_type: 'factura' | 'proforma';
+	doc_type: 'factura' | 'proforma' | 'rectificativa';
 	number: string | null;
 	status: string;
 	issued_on: string;
@@ -192,6 +192,17 @@ export interface MoneyInvoiceItem {
 	payer: InvoicePayer | null;
 	lines: { bolo_id: string | null }[];
 	payments: PaymentItem[];
+	/** A rectificativa: the invoice it corrects (ADR-261). */
+	rectifies_invoice_id?: string | null;
+	rectification_mode?: 'difference' | 'substitution' | null;
+	/**
+	 * An invoice with rectificativas (`foldRectifications`): its figures as
+	 * printed, while `subtotal`, `total` and `tax_lines` are what stands after
+	 * the issued corrections; and the corrections themselves, oldest first.
+	 */
+	printed_subtotal?: number;
+	printed_total?: number;
+	rectifications?: MoneyInvoiceItem[];
 }
 
 interface TermsInvoice {

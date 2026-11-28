@@ -25,8 +25,9 @@
   import Dialog from './Dialog.svelte';
   import Field from './Field.svelte';
   import Input from './Input.svelte';
-  import Menu from './Menu.svelte';
   import FiscalIdentity from './FiscalIdentity.svelte';
+  import IssueInvoiceDialog from './IssueInvoiceDialog.svelte';
+  import RectifyInvoiceDialog from './RectifyInvoiceDialog.svelte';
   import Select from './Select.svelte';
   import StateBadge from './StateBadge.svelte';
   import { addToast } from './Toast.svelte';
@@ -47,7 +48,6 @@
 
   const queryClient = useQueryClient();
   const today = new Date();
-  const EDITABLE_STATUSES = ['draft', 'issued', 'cancelled'] as const;
   const locale = appLocale();
 
   let allPayments = $derived(invoices.flatMap((invoice) => invoice.payments));
@@ -115,8 +115,26 @@
     return t('books.aging_of', locale, { days: aging.daysRunning, expected: aging.expectedDays });
   }
 
-  function statusChoices(invoice: MoneyInvoiceItem): readonly string[] {
-    return invoice.status === 'paid' ? ['cancelled'] : EDITABLE_STATUSES;
+  /**
+   * An issued factura or rectificativa: nothing on it changes but the date I
+   * expect the money (K2). A proforma is a quote and stays editable.
+   */
+  function final(invoice: MoneyInvoiceItem): boolean {
+    return invoice.doc_type !== 'proforma' && invoice.status !== 'draft' && invoice.number !== null;
+  }
+
+  // «Emitir» and «Rectificar» (K2, ADR-261): the sheets, one per list.
+  let issueOpen = $state(false);
+  let issueId = $state<string | null>(null);
+  function openIssue(id: string) {
+    issueId = id;
+    issueOpen = true;
+  }
+  let rectifyOpen = $state(false);
+  let rectifyInvoice = $state<MoneyInvoiceItem | null>(null);
+  function openRectify(invoice: MoneyInvoiceItem) {
+    rectifyInvoice = invoice;
+    rectifyOpen = true;
   }
 
   const saved = new SaveFlash();
@@ -348,34 +366,15 @@
             >
               {expandedId === invoice.id ? t('books.close', locale) : t('books.details', locale)}
             </button>
-            <Menu label={t('books.change_status', locale)} triggerClass="btn--secondary btn--xs">
-              {#snippet trigger()}
-                <StateBadge label={invoiceStatusLabel(invoice.status, locale)} tone={invoiceTone(invoice.status)} />
-                <span aria-hidden="true">▾</span>
-              {/snippet}
-              {#snippet children({ close })}
-                {#each statusChoices(invoice) as status (status)}
-                  <li role="none">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      class="menu__item{status === invoice.status ? ' menu__item--active' : ''}"
-                      onclick={() => {
-                        close();
-                        if (status !== invoice.status) {
-                          $invoicePatch.mutate({ id: invoice.id, patch: { status } });
-                        }
-                      }}
-                    >
-                      {invoiceStatusLabel(status, locale)}
-                    </button>
-                  </li>
-                {/each}
-              {/snippet}
-            </Menu>
-            {#if invoice.doc_type === 'proforma'}
-              <!-- ADR-162: the document, to print or save as PDF. Only a proforma. -->
-              <a class="btn--secondary btn--xs" href={`/proforma/${invoice.id}`} target="_blank" rel="noopener">{t('proforma.print', locale)}</a>
+            <StateBadge label={invoiceStatusLabel(invoice.status, locale)} tone={invoiceTone(invoice.status)} />
+            {#if invoice.status === 'draft'}
+              <Button size="xs" onclick={() => openIssue(invoice.id)}>{t('issue.verb', locale)}</Button>
+            {:else}
+              <!-- ADR-162, ADR-261: the document, to print or save as PDF. -->
+              <a class="btn--secondary btn--xs" href={`/invoice/${invoice.id}`} target="_blank" rel="noopener">{t('issue.pdf', locale)}</a>
+            {/if}
+            {#if final(invoice) && invoice.status !== 'cancelled'}
+              <Button size="xs" variant="secondary" onclick={() => openRectify(invoice)}>{t('rectify.verb', locale)}</Button>
             {/if}
             {#if invoice.status === 'draft'}
               <Button
@@ -387,6 +386,29 @@
             {/if}
           </span>
         </div>
+
+        {#if invoice.rectifications?.length}
+          <!-- ADR-261: its corrections, inside it; the total above is what stands after them. -->
+          <ul class="mny-inv__rects" aria-label={t('rectify.list', locale)}>
+            {#if invoice.printed_total !== undefined && invoice.printed_total !== invoice.total}
+              <li class="mny-inv__muted">{t('rectify.printed', locale, { amount: fmtFee(invoice.printed_total, invoice.currency) })}</li>
+            {/if}
+            {#each invoice.rectifications as rect (rect.id)}
+              <li>
+                <span class="mny-inv__number">{rect.number ?? t('books.no_number', locale)}</span>
+                <span class="mny-inv__muted">{t(`invoice_doc.mode_${rect.rectification_mode ?? 'difference'}`, locale)}</span>
+                <span class="mny-inv__total">{fmtFee(rect.total, rect.currency)}</span>
+                <StateBadge label={invoiceStatusLabel(rect.status, locale)} tone={invoiceTone(rect.status)} />
+                {#if rect.status === 'draft'}
+                  <Button size="xs" onclick={() => openIssue(rect.id)}>{t('issue.verb', locale)}</Button>
+                  <Button size="xs" variant="secondary" tone="warn" onclick={() => discardInvoice(rect.id)}>{t('books.discard', locale)}</Button>
+                {:else}
+                  <a class="btn--secondary btn--xs" href={`/invoice/${rect.id}`} target="_blank" rel="noopener">{t('issue.pdf', locale)}</a>
+                {/if}
+              </li>
+            {/each}
+          </ul>
+        {/if}
 
         {#if expandedId === invoice.id}
           <div class="mny-inv__detail">
@@ -465,13 +487,18 @@
                 stack
                 saved={saved.is(`${invoice.id}:payment_condition`)}
               >
-                <textarea
-                  id={`condition-${invoice.id}`}
-                  rows="2"
-                  placeholder={t('books.ph_condition', locale)}
-                  value={invoice.payment_condition ?? ''}
-                  onblur={(event) => updateCondition(invoice, event)}
-                ></textarea>
+                {#if final(invoice)}
+                  <!-- Printed on the issued invoice: it stays as it went out (K2). -->
+                  <span id={`condition-${invoice.id}`}>{invoice.payment_condition ?? t('books.not_set', locale)}</span>
+                {:else}
+                  <textarea
+                    id={`condition-${invoice.id}`}
+                    rows="2"
+                    placeholder={t('books.ph_condition', locale)}
+                    value={invoice.payment_condition ?? ''}
+                    onblur={(event) => updateCondition(invoice, event)}
+                  ></textarea>
+                {/if}
               </Field>
               {#if !settled(invoice)}
                 <Button
@@ -548,6 +575,9 @@
     {/each}
   </ul>
 {/if}
+
+<IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
+<RectifyInvoiceDialog bind:open={rectifyOpen} invoice={rectifyInvoice} oncreated={openIssue} />
 
 <Dialog bind:open={paymentOpen} title={t('books.record_payment', locale)} size="s" onclose={() => (paymentInvoice = null)}>
   {#if paymentInvoice}
@@ -721,6 +751,22 @@
     .mny-inv__payments {
       display: flex;
       flex-direction: column;
+    }
+
+    /* A factura's rectificativas, under its row (ADR-261). */
+    .mny-inv__rects {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      margin-inline-start: var(--space-l);
+      padding-block-end: var(--space-xs);
+      font-size: var(--text-xs);
+    }
+    .mny-inv__rects li {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-s);
     }
     .mny-inv__payments li {
       display: grid;

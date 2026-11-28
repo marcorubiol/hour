@@ -35,6 +35,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import Chip from '$lib/components/Chip.svelte';
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
+  import IssueInvoiceDialog from '$lib/components/IssueInvoiceDialog.svelte';
   import ResultSum from '$lib/components/ResultSum.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
   import LensTitle from '$lib/components/LensTitle.svelte';
@@ -409,11 +410,12 @@
     return t('books.card_inv_soon', locale, { date: dayLabel(row.lastDay) }, voice);
   }
   /**
-   * The verb of a row to invoice. A draft opens in Documentos (K2 will make it
-   * «Emitir» with the invoice as it will go out); without one, «Hacer factura».
+   * The verb of a row to invoice. A draft is «Emitir»: the invoice as it will
+   * go out, with what it lacks (K2, ADR-261); without one, «Hacer factura».
    */
   function invoiceAct(row: ToInvoiceRow): { label: string; run: () => void } {
     const doc = row.money.doc;
+    if (doc?.status === 'draft') return { label: t('issue.verb', locale), run: () => openIssueSheet(doc.id) };
     if (doc) return { label: t('books.card_inv_open_draft', locale), run: () => void showDocument(doc.id) };
     const mode = boloMode(row.bolo);
     return { label: t(mode === 'interno' ? 'books.create_proforma' : 'books.att_act_invoice', locale), run: () => openInvoice(row.bolo) };
@@ -593,6 +595,13 @@
     tab = 'bolos';
     await tick();
     document.getElementById('mny-ledger')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  // «Emitir» (K2): the sheet with the invoice as it will go out.
+  let issueOpen = $state(false);
+  let issueId = $state<string | null>(null);
+  function openIssueSheet(id: string) {
+    issueId = id;
+    issueOpen = true;
   }
   async function showDocument(invoiceId: string) {
     calm.set(false);
@@ -1121,6 +1130,9 @@
       // Only if the bolo still asks for it: an old link or a stale sheet
       // must not make a second live invoice (review 7). Else, the sheet.
       if (!target) return;
+      // A draft to issue: «Emitir», not a second invoice (K2).
+      const draft = moneyOf(target).doc;
+      if (want.kind === 'invoice' && draft?.status === 'draft') return void openIssueSheet(draft.id);
       if (!actFits(want.kind, moneyOf(target))) return void openBolo(target);
       if (want.kind === 'pay') openPay(target);
       else if (want.kind === 'remind') openRemind(target);
@@ -1599,6 +1611,8 @@
     <Button onclick={saveFee} loading={$feeMutation.isPending}>{t('ui.save', locale)}</Button>
   {/snippet}
 </Dialog>
+
+<IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
 
 <Dialog bind:open={payOpen} title={t('books.record_payment', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>
