@@ -61,7 +61,7 @@
   "lens.off_ask_admin": "Para encenderla, pídeselo a quien administra el espacio.",
   "lens.off_turn_on": "Encenderla en Ajustes",
   "books.collected": "cobrado",
-  "books.in_progress": "en curso",
+  "books.confirmed_uninvoiced": "confirmado sin facturar",
   "planner.stat_confirmed": "confirmadas",
   "planner.stat_confirmed@music": "confirmados",
   "planner.stat_confirmed@mixed": "fechas confirmadas",

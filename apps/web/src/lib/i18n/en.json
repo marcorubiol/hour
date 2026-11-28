@@ -61,7 +61,7 @@
   "lens.off_ask_admin": "To turn it on, ask whoever administers the space.",
   "lens.off_turn_on": "Turn it on in Settings",
   "books.collected": "collected",
-  "books.in_progress": "in progress",
+  "books.confirmed_uninvoiced": "confirmed, not invoiced",
   "planner.stat_confirmed": "confirmed",
   "planner.stat_confirmed@music": "confirmed",
   "planner.stat_confirmed@mixed": "confirmed dates",

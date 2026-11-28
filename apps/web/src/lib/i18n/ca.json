@@ -61,7 +61,7 @@
   "lens.off_ask_admin": "Per encendre-la, demana-ho a qui administra l’espai.",
   "lens.off_turn_on": "Encendre-la a Configuració",
   "books.collected": "cobrat",
-  "books.in_progress": "en curs",
+  "books.confirmed_uninvoiced": "confirmat sense facturar",
   "planner.stat_confirmed": "confirmades",
   "planner.stat_confirmed@music": "confirmats",
   "planner.stat_confirmed@mixed": "dates confirmades",

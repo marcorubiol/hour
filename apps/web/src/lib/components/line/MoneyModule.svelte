@@ -217,7 +217,7 @@
       {:else}
         <div class="lmm__totals">
           <span class="lmm__total">
-            <span class="eyebrow eyebrow--sub lmm__total-label">{t('books.in_progress', locale)}</span>
+            <span class="eyebrow eyebrow--sub lmm__total-label">{t('books.confirmed_uninvoiced', locale)}</span>
             {fmtMoney(totals.pipeline)}
           </span>
           <span class="lmm__total">
