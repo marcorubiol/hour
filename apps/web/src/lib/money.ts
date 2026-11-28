@@ -89,7 +89,7 @@ interface TaxLineInput {
 	exempt_reason?: string | null;
 }
 
-interface InvoiceTaxLine extends TaxLineInput {
+export interface InvoiceTaxLine extends TaxLineInput {
 	id: string;
 	base_amount: number;
 	amount: number;
@@ -175,7 +175,7 @@ export interface MoneyInvoiceItem {
 	project_id: string | null;
 	payer_organization_id: string | null;
 	payer_fiscal_identity_id: string | null;
-	doc_type: 'factura' | 'proforma';
+	doc_type: 'factura' | 'proforma' | 'rectificativa';
 	number: string | null;
 	status: string;
 	issued_on: string;
@@ -193,6 +193,17 @@ export interface MoneyInvoiceItem {
 	payer: InvoicePayer | null;
 	lines: { bolo_id: string | null }[];
 	payments: PaymentItem[];
+	/** A rectificativa: the invoice it corrects (ADR-271). */
+	rectifies_invoice_id?: string | null;
+	rectification_mode?: 'difference' | 'substitution' | null;
+	/**
+	 * An invoice with rectificativas (`foldRectifications`): its figures as
+	 * printed, while `subtotal`, `total` and `tax_lines` are what stands after
+	 * the issued corrections; and the corrections themselves, oldest first.
+	 */
+	printed_subtotal?: number;
+	printed_total?: number;
+	rectifications?: MoneyInvoiceItem[];
 }
 
 interface TermsInvoice {
@@ -854,7 +865,15 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
 	const anchored = Math.max(0, collected - onDocs.reduce((sum, d) => sum + d.paid, 0));
 	const rawBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
-	const collectedBase = fee !== null ? Math.min(fee, rawBase) : rawBase;
+	// What was sold, in base: the fee, or, once an invoice wholly of this bolo
+	// has been rectified (ADR-271), what stands of it (`foldRectifications`):
+	// a fee corrected from 4.600 to 4.000 leaves 4.000 to collect, not 4.600.
+	const rectified =
+		doc && doc.printed_subtotal !== undefined && doc.lines.every((l) => !l.bolo_id || l.bolo_id === b.id)
+			? Number(doc.subtotal)
+			: null;
+	const sold = rectified ?? fee;
+	const collectedBase = sold !== null ? Math.min(Math.max(0, sold), rawBase) : rawBase;
 	const target = issued ? Number(issued.total) : fee ?? 0;
 	const collect: CollectState =
 		fee === null && !issued
@@ -882,7 +901,7 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		noFee: contracted && fee === null,
 		collect,
 		collectedBase,
-		pendingBase: contracted && fee !== null ? Math.max(0, cents(fee - collectedBase)) : 0,
+		pendingBase: contracted && sold !== null ? Math.max(0, cents(sold - collectedBase)) : 0,
 	};
 }
 

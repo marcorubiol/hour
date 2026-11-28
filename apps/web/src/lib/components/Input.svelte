@@ -43,6 +43,8 @@
     min?: string | number;
     max?: string | number;
     step?: string | number;
+    /** The keyboard a phone opens (`decimal` for an amount typed as text). */
+    inputmode?: HTMLInputAttributes['inputmode'];
   }
 
   let {
@@ -69,6 +71,7 @@
     min,
     max,
     step,
+    inputmode,
   }: Props = $props();
 
   let fieldId = $derived(
@@ -96,6 +99,7 @@
     {min}
     {max}
     {step}
+    {inputmode}
     aria-invalid={error ? 'true' : undefined}
     aria-describedby={hasMessage ? messageId : undefined}
     {oninput}

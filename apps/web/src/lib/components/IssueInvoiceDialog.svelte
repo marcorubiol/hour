@@ -1,0 +1,257 @@
+<script lang="ts">
+  /**
+   * «Emitir» (K2, ADR-271): the invoice exactly as it will go out, before it
+   * does. Issuing has no way back (a factura is then corrected with a
+   * rectificativa), so the sheet shows the paper, says what is missing, and
+   * offers to fix it in place:
+   *   · the client's fiscal data, in a form right here;
+   *   · the issuer's, in Ajustes › Espacio (a link: it is the space's);
+   *   · an intra-EU client still charged VAT: one tap to the reverse charge.
+   * «Emitir y descargar PDF» issues and opens the printable page, which opens
+   * the print dialog on its own (save as PDF is one of its destinations).
+   *
+   * No «Emitir y mandar» yet: sending from a mailbox carries no attachment and
+   * Hour does not make the PDF on the server (ADR-271 § Pendiente).
+   */
+
+  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { toStore } from 'svelte/store';
+  import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
+  import { appLocale, t } from '$lib/i18n';
+  import {
+    isLegal,
+    issueBlockers,
+    issuerFixHref,
+    needsReverseCharge,
+    REQUIRED_FISCAL,
+    REVERSE_CHARGE_TAX_LINES,
+    substitutionChangesNothing,
+    type ProformaDocument,
+  } from '$lib/proforma';
+  import Button from './Button.svelte';
+  import Dialog from './Dialog.svelte';
+  import FiscalIdentity from './FiscalIdentity.svelte';
+  import InvoiceSheet from './InvoiceSheet.svelte';
+  import { addToast } from './Toast.svelte';
+
+  interface Props {
+    open?: boolean;
+    invoiceId: string | null;
+    onissued?: (invoice: { id: string; number: string | null }) => void;
+  }
+
+  let { open = $bindable(false), invoiceId, onissued }: Props = $props();
+
+  const locale = appLocale();
+  const queryClient = useQueryClient();
+
+  const docQuery = createQuery(
+    toStore(() => {
+      const id = invoiceId ?? '';
+      return {
+        queryKey: ['invoice-doc', id] as const,
+        enabled: open && !!invoiceId,
+        queryFn: ({ signal }: { signal: AbortSignal }) =>
+          fetchJSON<{ document: ProformaDocument }>(`/api/invoices/${encodeURIComponent(id)}/document`, signal),
+      };
+    }),
+  );
+
+  let doc = $derived($docQuery.data?.document ?? null);
+  let blockers = $derived(doc ? issueBlockers(doc) : { issuer: [], payer: [] });
+  let issuerFix = $derived(doc ? issuerFixHref(doc) : null);
+  let blocked = $derived(
+    !!doc && isLegal(doc) && (blockers.issuer.length > 0 || blockers.payer.length > 0 || doc.payer.state === 'none' || doc.issuer.state === 'none'),
+  );
+  let reverse = $derived(doc ? needsReverseCharge(doc) : false);
+  /**
+   * B3: a rectificativa that substitutes is how the client's data gets
+   * corrected, so the client's form is open here; while what it would issue
+   * is what already stands, it is not issued (issue_invoice says `no_change`).
+   */
+  let substitution = $derived(doc?.doc_type === 'rectificativa' && doc.status === 'draft' && doc.rectifies?.mode === 'substitution');
+  let unchanged = $derived(doc ? substitutionChangesNothing(doc) : false);
+
+  function fieldsText(fields: readonly string[]): string {
+    return fields.map((f) => t(`proforma.field_${f}`, locale)).join(', ');
+  }
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ['invoice-doc', invoiceId ?? ''] });
+    void queryClient.invalidateQueries({ queryKey: ['invoices'] });
+  }
+
+  /** Setting the same payer again takes its fiscal data into the draft (update_invoice). */
+  const repickPayer = createMutation({
+    mutationFn: async () =>
+      mutateJSON('PATCH', `/api/invoices/${invoiceId}`, { payer_organization_id: doc?.payer_organization_id ?? null }),
+    onSuccess: refresh,
+  });
+
+  const toReverse = createMutation({
+    mutationFn: async () => mutateJSON('PATCH', `/api/invoices/${invoiceId}`, { tax_lines: REVERSE_CHARGE_TAX_LINES }),
+    onSuccess: refresh,
+    onError: (err) => addToast({ tone: 'danger', title: t('issue.not_updated', locale), message: errorText(err) }),
+  });
+
+  function errorText(err: unknown): string {
+    const code = err instanceof ApiError ? (err.body?.error as string | undefined) : undefined;
+    if (code && ['invoice_final', 'issuer_incomplete', 'payer_incomplete', 'issuer_changed', 'no_change'].includes(code)) {
+      return t(`issue.err_${code}`, locale);
+    }
+    return err instanceof Error ? err.message : t('perf.unexpected', locale);
+  }
+
+  const issue = createMutation({
+    mutationFn: async (_input: { tab: Window | null }) => {
+      const body = await mutateJSON<{ invoice?: { id: string; number: string | null } }>('PATCH', `/api/invoices/${invoiceId}`, {
+        status: 'issued',
+      });
+      if (!body?.invoice) throw new Error(t('books.unexpected_response', locale));
+      return body.invoice;
+    },
+    onSuccess: (invoice, { tab }) => {
+      if (tab) tab.location.href = `/invoice/${encodeURIComponent(invoice.id)}?print=1`;
+      for (const key of ['invoices', 'money-bolos', 'line-money-fees', 'invoice-doc']) {
+        void queryClient.invalidateQueries({ queryKey: [key] });
+      }
+      addToast({ tone: 'success', message: t('issue.issued', locale, { number: invoice.number ?? '' }) });
+      open = false;
+      onissued?.(invoice);
+    },
+    onError: (err, { tab }) => {
+      tab?.close();
+      addToast({ tone: 'danger', title: t('issue.not_issued', locale), message: errorText(err) });
+    },
+  });
+
+  function issueAndPrint() {
+    if ($issue.isPending || blocked || unchanged) return;
+    // Opened inside the click, so no popup blocker stops it; it gets its page
+    // once the invoice is issued, or closes if it is not.
+    const tab = window.open('', '_blank');
+    $issue.mutate({ tab });
+  }
+</script>
+
+<Dialog bind:open title={t(doc?.doc_type === 'rectificativa' ? 'issue.title_rect' : doc?.doc_type === 'proforma' ? 'issue.title_proforma' : 'issue.title', locale)} size="l">
+  {#if !doc}
+    <p class="issue__state">{$docQuery.isError ? t('invoice_doc.load_error', locale) : t('issue.loading', locale)}</p>
+  {:else}
+    <div class="issue">
+      {#if blocked}
+        <section class="issue__todo" aria-live="polite">
+          <h3 class="issue__todo-title">{t('issue.missing_title', locale)}</h3>
+          {#if doc.issuer.state === 'none' || blockers.issuer.length > 0}
+            <p>
+              {t('issue.missing_issuer', locale, { fields: fieldsText(blockers.issuer) })}
+              {#if issuerFix}<a href={issuerFix}>{t('proforma.fix_in_settings', locale)}</a>{/if}
+            </p>
+          {/if}
+          {#if doc.payer.state === 'none' && !doc.payer_organization_id}
+            <p>{t('issue.missing_payer_org', locale)}</p>
+          {:else if doc.payer.state === 'none' || blockers.payer.length > 0}
+            <p>{t('issue.missing_payer', locale, { payer: doc.payer.name ?? '', fields: fieldsText(blockers.payer) })}</p>
+            {#if doc.payer_organization_id && !substitution}
+              <FiscalIdentity
+                endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
+                queryKey={['organization-fiscal', doc.payer_organization_id]}
+                idPrefix="issue-payer"
+                level={3}
+                startEditing
+                required={REQUIRED_FISCAL}
+                embedded
+                onsaved={() => $repickPayer.mutate()}
+              />
+            {/if}
+          {/if}
+        </section>
+      {/if}
+
+      {#if substitution && doc.payer_organization_id}
+        <section class="issue__note" aria-live="polite">
+          <p>{t(unchanged ? 'issue.client_unchanged' : 'issue.client_fix', locale)}</p>
+          <FiscalIdentity
+            endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
+            queryKey={['organization-fiscal', doc.payer_organization_id]}
+            idPrefix="issue-client"
+            level={3}
+            openAlways
+            required={REQUIRED_FISCAL}
+            embedded
+            onsaved={() => $repickPayer.mutate()}
+          />
+        </section>
+      {/if}
+
+      {#if reverse}
+        <section class="issue__note">
+          <p>{t('issue.reverse_charge', locale)}</p>
+          <Button size="xs" variant="secondary" loading={$toReverse.isPending} onclick={() => $toReverse.mutate()}>
+            {t('issue.reverse_charge_apply', locale)}
+          </Button>
+        </section>
+      {/if}
+
+      <div class="issue__paper">
+        <InvoiceSheet {doc} {locale} />
+      </div>
+
+      {#if isLegal(doc)}
+        <p class="issue__final">{t('issue.final_note', locale)}</p>
+      {/if}
+    </div>
+  {/if}
+
+  {#snippet actions()}
+    <Button variant="quiet" onclick={() => (open = false)}>{t('create.cancel', locale)}</Button>
+    <Button disabled={!doc || blocked || unchanged} loading={$issue.isPending} onclick={issueAndPrint}>{t('issue.issue_pdf', locale)}</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  @layer components {
+    .issue {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+    }
+
+    .issue__state {
+      color: var(--text-muted);
+    }
+
+    .issue__todo,
+    .issue__note {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-xs);
+      padding: var(--space-s) var(--space-m);
+      border-radius: var(--radius-m);
+      background: var(--bg-ultra-light);
+      font-size: var(--text-s);
+    }
+
+    .issue__todo {
+      border-inline-start: var(--line-bar) solid var(--warning);
+    }
+
+    .issue__todo-title {
+      font-size: var(--text-s);
+      font-weight: 500;
+    }
+
+    .issue__paper {
+      padding: var(--space-l);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+
+    .issue__final {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+  }
+</style>

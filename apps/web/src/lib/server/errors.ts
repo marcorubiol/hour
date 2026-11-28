@@ -39,6 +39,19 @@ interface PgErrorOptions {
   /** Upstream PostgREST statuses passed through verbatim (default [401] —
    * an expired/invalid JWT must surface as 401 so the client refreshes). */
   passUpstream?: number[];
+  /** Stable HINTs a function raises (`RAISE … USING HINT = 'invoice_final'`)
+   * that become the public `error` of a mapped code. Only these strings,
+   * never anything else from the body. */
+  hints?: readonly string[];
+}
+
+function upstreamHint(body: string): string | null {
+  try {
+    const hint = (JSON.parse(body) as { hint?: unknown }).hint;
+    return typeof hint === 'string' ? hint : null;
+  } catch {
+    return null;
+  }
 }
 
 export function pgErrorResponse(
@@ -61,8 +74,10 @@ export function pgErrorResponse(
     );
     const mapped = code ? opts.codes?.[code] : undefined;
     if (mapped) {
+      const hint = opts.hints ? upstreamHint(err.body) : null;
+      const error = hint && opts.hints?.includes(hint) ? hint : mapped.error;
       return json(
-        { error: mapped.error, ...(mapped.hint ? { hint: mapped.hint } : {}) },
+        { error, ...(mapped.hint ? { hint: mapped.hint } : {}) },
         mapped.status,
       );
     }

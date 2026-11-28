@@ -22,9 +22,11 @@
     changeIn: 'settings' | 'here';
     /** The app saved now, marked; null when asking for the first time. */
     current?: MapsApp | null;
+    /** Another link than a search for `parts`, per app (`MapLink`'s). */
+    build?: (app: MapsApp) => string | null;
   }
 
-  let { open = $bindable(false), parts, changeIn, current = null }: Props = $props();
+  let { open = $bindable(false), parts, changeIn, current = null, build }: Props = $props();
 
   const locale = appLocale();
 
@@ -40,7 +42,7 @@
       <li>
         <a
           class="maps-choose__app"
-          href={mapsHref(parts, app)}
+          href={build ? build(app) : mapsHref(parts, app)}
           target="_blank"
           rel="noopener noreferrer"
           aria-current={current === app ? 'true' : undefined}

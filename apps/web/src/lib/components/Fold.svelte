@@ -36,7 +36,7 @@
 </script>
 
 <section class="fold" {id} data-testid={testid} bind:this={el}>
-  <button type="button" class="lid" aria-expanded={open} aria-controls={bodyId} onclick={() => (open = !open)}>
+  <button type="button" class="lid hit" aria-expanded={open} aria-controls={bodyId} onclick={() => (open = !open)}>
     <span class="lid__w">{word}</span>
     <span class="lid__n">{keeps}<span class="lid__sign" aria-hidden="true">{open ? '▴' : '▾'}</span></span>
   </button>

@@ -1,0 +1,24 @@
+/**
+ * Subir un fichero privado del espacio (ADR-272): la foto del ticket de un
+ * gasto, el billete de un tramo. Una foto se reduce en el navegador (un
+ * Worker no redimensiona, y desde la sala la red es la que es); un PDF va tal
+ * cual. Devuelve la ruta que se guarda en la fila (`expense.receipt_url`).
+ */
+
+import { uploadBlob } from '$lib/api';
+import { shrinkImage } from '$lib/image-shrink';
+
+export type PrivateFileUse = 'receipt' | 'ticket';
+
+/** Lo que el campo de fichero acepta: la cámara o una foto, o un PDF. */
+export const PRIVATE_FILE_ACCEPT = 'image/*,application/pdf';
+
+export async function uploadPrivateFile(workspaceId: string, use: PrivateFileUse, file: File): Promise<string> {
+  const blob =
+    file.type === 'application/pdf'
+      ? file
+      : await shrinkImage(file, { maxWidth: 1600, maxHeight: 1600, type: 'image/jpeg', maxBytes: 900_000 });
+  const r = await uploadBlob<{ url?: string }>(`/api/files/ws/${encodeURIComponent(workspaceId)}/${use}`, blob);
+  if (!r?.url) throw new Error('upload_failed');
+  return r.url;
+}

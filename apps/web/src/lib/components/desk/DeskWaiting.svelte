@@ -48,6 +48,8 @@
     errored: boolean;
     /** «Reintentar»: read again what failed (the one voice of a failure). */
     onretry: () => void;
+    /** False when another amber holds the screen (Hoy's «Sal ya», the late band): «vencido» goes to ink. */
+    amber?: boolean;
     locale: Locale;
     contextPath: (i: DeskItem) => string;
     /** A conversation row opens its conversation, where the call is resolved. */
@@ -106,6 +108,7 @@
     onaside,
     onanswer,
     oncalendarproposal,
+    amber = true,
   }: Props = $props();
 
   /* No fold outside calm (Marco, 20-11, ADR-238): hiding it is calm's job. */
@@ -186,7 +189,7 @@
   );
   /* Only what is drawn claims it: a hidden overdue row cannot hold it. */
   let firstOverId = $derived(filteredRows.find((i) => i.overdue)?.id ?? null);
-  const urgent = urgentClaim(() => (firstOverId ? -1 : null));
+  const urgent = urgentClaim(() => (amber && firstOverId ? -1 : null));
   const pillWord = (kind: WaitingKind, n: number) => t(`desk.pill_${kind}_${n === 1 ? 'one' : 'many'}`, locale);
   const runHref = (run: DeskRun) => run.items[0]?.href ?? LENS_HREF[run.concern];
   const concernLabel = (c: DeskConcern) => t(`desk.concern_${c}`, locale);
@@ -327,7 +330,7 @@
             {/each}
             {#if when}
               {#if ctxParts.length > 0}<span class="row__meta-sep" aria-hidden="true">·</span>{/if}
-              <span class="row__meta-when" class:row__when--over={item.overdue && item.id === firstOverId && urgent.holds}>{when}</span>
+              <span class="row__meta-when" class:row__when--over={item.overdue && amber && item.id === firstOverId && urgent.holds}>{when}</span>
             {/if}
           </div>
         {/if}

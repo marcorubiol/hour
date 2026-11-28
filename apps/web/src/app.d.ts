@@ -60,6 +60,14 @@ declare global {
     GOOGLE_OAUTH_CLIENT_SECRET?: string;
     MAIL_TOKEN_KEY?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
+    /**
+     * Google Maps (G1 «Comer», G3 «Sales a las…», ADR-276/277), secreto de
+     * Wrangler restringido a Routes API y Places API (New). Solo lo lee
+     * $lib/server/google-maps.ts; nunca llega al cliente. Sin él la app
+     * degrada: abre la app de mapas y dice la salida «sin tráfico».
+     * Runbook: build/runbooks/google-maps.md.
+     */
+    GOOGLE_MAPS_SERVER_KEY?: string;
   }
 
   /**

@@ -143,6 +143,11 @@
 
   // Tick on the minute so buckets roll over at midnight (shell-clock idiom).
   let clockNow = $state(new Date());
+  /* ONE AMBER PER SCREEN (review B4): «Sal ya» in the card or the late band
+     takes it; «Lo que viene» and «Te espera» go quiet while it holds. */
+  let hurry = $state(false);
+  let lateBand = $state(false);
+  let amberTaken = $derived(hurry || lateBand);
   $effect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
@@ -1147,7 +1152,7 @@
 
   <!-- 121 B (ADR-183): a late technician comes first, while nobody marked
        «Visto». A notice is never scoped (ADR-202 § 14). -->
-  <LateNoticeBand {locale} />
+  <LateNoticeBand {locale} bind:active={lateBand} />
 
   <StartList workspace={startSpace} bind:phase={startPhase} bind:holding={startHolding} />
   {#if startPhase === 'none' && !startHolding}
@@ -1240,6 +1245,7 @@
           {me}
           also={alsoToday}
           stays={hoyStays}
+          bind:hurry
           {locale}
         />
       </div>
@@ -1274,7 +1280,7 @@
         {slipCtx}
         {me}
         {locale}
-        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz)}
+        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz) && !amberTaken}
         wide={wide.current}
       />
       </div>
@@ -1296,6 +1302,7 @@
           loading={waitingLoading}
           errored={waitingErrored}
           onretry={retryFailed}
+          amber={!amberTaken}
           {locale}
           {contextPath}
           {conversationHref}

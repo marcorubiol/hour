@@ -33,6 +33,7 @@
     "mjml-browser": "5.4.1",
     "partyserver": "^0.5.5",
     "svelte": "^5.56.6",
+    "uqr": "0.1.2",
     "valibot": "^1.4.2",
     "workbox-window": "^7.4.1",
     "y-indexeddb": "^9.0.12",

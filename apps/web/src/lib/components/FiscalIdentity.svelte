@@ -25,6 +25,8 @@
   import Button from './Button.svelte';
   import Input from './Input.svelte';
   import { addToast } from './Toast.svelte';
+  import { countryCode } from '$lib/einvoice/country';
+  import { ApiError } from '$lib/api';
 
   interface Props {
     /** GET reads the block, PUT saves it. */
@@ -40,8 +42,17 @@
     note?: string;
     /** Prefix for the form's ids (two blocks on one page must not collide). */
     idPrefix?: string;
-    /** Open the form straight away when there is nothing yet. */
+    /** Open the form straight away when there is nothing yet, or when one of `required` is missing. */
     startEditing?: boolean;
+    /** Open the form straight away whatever is on file (a rectificativa that corrects the client's data). */
+    openAlways?: boolean;
+    /**
+     * Fields a document needs (the «Emitir» sheet): the form opens while one
+     * is missing and stays open after a save that leaves one empty.
+     */
+    required?: readonly FiscalField[];
+    /** Inside another sheet with its own «Cancelar»: no second one here. */
+    embedded?: boolean;
     onsaved?: () => void;
     /** The head's rank where it sits: a block of the page (2) or inside one (3). */
     level?: 2 | 3;
@@ -62,6 +73,9 @@
     note,
     idPrefix = 'fiscal',
     startEditing = false,
+    openAlways = false,
+    required = [],
+    embedded = false,
     onsaved,
     level = 3,
     headed = false,
@@ -97,13 +111,23 @@
     editing = true;
   }
 
+  /** A required field still empty on file. */
+  let missingRequired = $derived(required.some((k) => !(fiscal?.[k] ?? '').trim()));
+
   // Once: after a cancel the form stays closed.
   let autoOpened = false;
   $effect(() => {
-    if (!autoOpened && startEditing && data?.can_edit && !fiscal) {
+    if (!autoOpened && data?.can_edit && (openAlways || (startEditing && (!fiscal || missingRequired)))) {
       autoOpened = true;
       edit();
     }
+  });
+
+  /** «France», «España» or «FR»: the code, or null when it is not a country we know. */
+  let countryError = $state<string | undefined>();
+  $effect(() => {
+    void draft.country;
+    countryError = undefined;
   });
 
   const save = createMutation({
@@ -113,7 +137,8 @@
         legal_name: draft.legal_name.trim(),
       }),
     onSuccess: () => {
-      editing = false;
+      // Still a required field empty: the form stays where it is (M5).
+      editing = required.some((k) => !(draft[k] ?? '').trim());
       addToast({ tone: 'success', message: t('fiscal.saved', locale) });
       void queryClient.invalidateQueries({ queryKey: [...queryKey] });
       void queryClient.invalidateQueries({ queryKey: ['proforma'] });
@@ -121,12 +146,20 @@
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
       onsaved?.();
     },
-    onError: (err) =>
+    onError: (err) => {
+      // A refused country is said under its field, in words (B8).
+      const issues = err instanceof ApiError ? (err.body?.issues as { path?: string }[] | undefined) : undefined;
+      if (issues?.some((i) => i.path === 'country')) {
+        countryError = t('fiscal.country_invalid', locale);
+        document.getElementById(`${idPrefix}-country`)?.focus();
+        return;
+      }
       addToast({
         tone: 'danger',
         title: t('fiscal.not_saved', locale),
-        message: err instanceof Error ? err.message : String(err),
-      }),
+        message: t('fiscal.not_saved_hint', locale),
+      });
+    },
   });
 
   let legalNameError = $state<string | undefined>();
@@ -142,6 +175,16 @@
       legalNameError = t('fiscal.legal_name_required', locale);
       document.getElementById(`${idPrefix}-legal_name`)?.focus();
       return;
+    }
+    if (fields.includes('country')) {
+      const raw = (draft.country ?? '').trim();
+      const code = raw ? countryCode(raw) : '';
+      if (code === null) {
+        countryError = t('fiscal.country_invalid', locale);
+        document.getElementById(`${idPrefix}-country`)?.focus();
+        return;
+      }
+      draft.country = code;
     }
     if (!$save.isPending) $save.mutate();
   }
@@ -172,13 +215,13 @@
             label={t(`fiscal.${field}`, locale)}
             bind:value={draft[field]}
             required={field === 'legal_name'}
-            error={field === 'legal_name' ? legalNameError : undefined}
-            placeholder={field === 'country' ? 'ES' : undefined}
+            error={field === 'legal_name' ? legalNameError : field === 'country' ? countryError : undefined}
+            placeholder={field === 'country' ? t('fiscal.country_ph', locale) : undefined}
           />
         {/each}
         <p class="org-fiscal__hint">{hint ?? t('fiscal.hint', locale)}</p>
         <div class="org-fiscal__actions">
-          <Button size="xs" variant="quiet" onclick={() => (editing = false)}>{t('create.cancel', locale)}</Button>
+          {#if !embedded}<Button size="xs" variant="quiet" onclick={() => (editing = false)}>{t('create.cancel', locale)}</Button>{/if}
           <Button size="xs" type="submit" loading={$save.isPending}>{t('fiscal.save', locale)}</Button>
         </div>
       </form>

@@ -35,6 +35,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import Chip from '$lib/components/Chip.svelte';
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
+  import IssueInvoiceDialog from '$lib/components/IssueInvoiceDialog.svelte';
   import ResultSum from '$lib/components/ResultSum.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
   import LensTitle from '$lib/components/LensTitle.svelte';
@@ -423,11 +424,12 @@
     return t('books.card_inv_soon', locale, { date: dayLabel(row.lastDay) }, voice);
   }
   /**
-   * The verb of a row to invoice. A draft opens in Documentos (K2 will make it
-   * «Emitir» with the invoice as it will go out); without one, «Hacer factura».
+   * The verb of a row to invoice. A draft is «Emitir»: the invoice as it will
+   * go out, with what it lacks (K2, ADR-271); without one, «Hacer factura».
    */
   function invoiceAct(row: ToInvoiceRow): { label: string; run: () => void } {
     const doc = row.money.doc;
+    if (doc?.status === 'draft') return { label: t('issue.verb', locale), run: () => openIssueSheet(doc.id) };
     if (doc) return { label: t('books.card_inv_open_draft', locale), run: () => void showDocument(doc.id) };
     const mode = boloMode(row.bolo);
     return { label: t(mode === 'interno' ? 'books.create_proforma' : 'books.att_act_invoice', locale), run: () => openInvoice(row.bolo) };
@@ -607,6 +609,13 @@
     tab = 'bolos';
     await tick();
     document.getElementById('mny-ledger')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  // «Emitir» (K2): the sheet with the invoice as it will go out.
+  let issueOpen = $state(false);
+  let issueId = $state<string | null>(null);
+  function openIssueSheet(id: string) {
+    issueId = id;
+    issueOpen = true;
   }
   async function showDocument(invoiceId: string) {
     calm.set(false);
@@ -1059,11 +1068,16 @@
         invoice: t('books.csv_row_invoice', locale),
         payment: t('books.csv_row_payment', locale),
         exempt: t('books.exempt', locale),
+        reverseCharge: t('books.csv_reverse_charge', locale),
+        rectificativa: t('books.csv_row_rectificativa', locale),
+        replaced: t('books.csv_row_replaced', locale),
+        mode: { difference: t('invoice_doc.mode_difference', locale), substitution: t('invoice_doc.mode_substitution', locale) },
         state: {
           paid: t('books.csv_state_paid', locale),
           partial: t('books.csv_state_partial', locale),
           pending: t('books.csv_state_pending', locale),
           cancelled: t('books.csv_state_cancelled', locale),
+          credit: t('books.csv_state_credit', locale),
         },
       });
       const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -1144,6 +1158,9 @@
       // Only if the bolo still asks for it: an old link or a stale sheet
       // must not make a second live invoice (review 7). Else, the sheet.
       if (!target) return;
+      // A draft to issue: «Emitir», not a second invoice (K2).
+      const draft = moneyOf(target).doc;
+      if (want.kind === 'invoice' && draft?.status === 'draft') return void openIssueSheet(draft.id);
       if (!actFits(want.kind, moneyOf(target))) return void openBolo(target);
       if (want.kind === 'pay') openPay(target);
       else if (want.kind === 'remind') openRemind(target);
@@ -1579,13 +1596,15 @@
                       <b>{o.name ?? t('books.owed_someone', locale)}</b>
                       <span class="mny__owed-total">{o.totals.map(([c, n]) => `${fmtMoney(n)} ${c}`).join(' · ')}</span>
                     </p>
-                    <ul class="mny__expenses" role="list">
+                    <ul class="mny__expenses mny__expenses--rm" role="list">
                       {#each o.items as e (e.id)}
                         <li>
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
-                          <span class="mny__expense-description">{e.description}</span>
+                          <!-- B6: the ticket where it is paid back. -->
+                          <span class="mny__expense-description">{e.description}{#if e.receipt_url}<span class="mny__expense-counter">{' · '}<a class="hit" href={e.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
                           <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.debt_pay', locale)}</Button></span>
                           <strong>{fmtFee(e.amount, e.currency)}</strong>
+                          <Button size="xs" variant="quiet" onclick={() => removals.remove(e.id, { message: t('books.expense_removed', locale, { what: e.description }), url: `/api/expenses/${e.id}` })}>{t('books.remove', locale)}</Button>
                         </li>
                       {/each}
                     </ul>
@@ -1597,7 +1616,7 @@
               {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
-                  <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}</span>
+                  <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}{#if expense.receipt_url}<span class="mny__expense-counter">{' · '}<a class="hit" href={expense.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
                   <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
                   <Button size="xs" variant="quiet" onclick={() => removals.remove(expense.id, { message: t('books.expense_removed', locale, { what: expense.description }), url: `/api/expenses/${expense.id}` })}>{t('books.remove', locale)}</Button>
@@ -1626,6 +1645,8 @@
     <Button onclick={saveFee} loading={$feeMutation.isPending}>{t('ui.save', locale)}</Button>
   {/snippet}
 </Dialog>
+
+<IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
 
 <Dialog bind:open={payOpen} title={t('books.paid_it', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>

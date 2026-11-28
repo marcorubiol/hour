@@ -34,7 +34,8 @@
     type LateNotice,
   } from '$lib/roadsheet-late';
 
-  let { locale }: { locale: Locale } = $props();
+  /** `active`: the band is on screen. Hoy then turns off its other ambers (one amber per screen, review B4). */
+  let { locale, active = $bindable(false) }: { locale: Locale; active?: boolean } = $props();
 
   const LATE_NOTICES_KEY = ['late-notices'] as const;
 
@@ -47,6 +48,9 @@
     meta: { persist: false },
   });
   let notices = $derived($query.data?.items ?? []);
+  $effect(() => {
+    active = notices.length > 0;
+  });
 
   const refresh = () => void queryClient.invalidateQueries({ queryKey: LATE_NOTICES_KEY });
 

@@ -9365,6 +9365,139 @@ borrador de Zaragoza estaba listo.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).
 
+## [2026-11-28] ADR-271 · Hour hace la factura: emitir sin vuelta atrás, rectificativas, Facturae y UBL, y Verifactu preparado sin enviar (enmienda ADR-087 y ADR-162)
+
+**Contexto.** K2 del repaso (Marco: opción A, «y debemos ser compatibles con factura electrónica en España y
+Francia»). Emitir era elegir «emitida» en un menú de estado y Hour no daba la factura: solo la proforma se imprimía.
+`update_invoice` dejaba que una factura emitida volviera a borrador o se anulara sin rastro, y las líneas de impuestos
+seguían escribibles por PostgREST (comprobado en la base local). Investigación: `build/coordination/repaso-construccion/
+research-factura-y-mapas.md`, parte 1 (Verifactu obliga desde el 6-10-2028, RDL 43/2026; la e-factura B2B española,
+el mismo día para una compañía pequeña; una compañía española sin establecimiento en Francia no entra en la e-factura
+francesa; FACe con Facturae sigue igual).
+
+**Decisión.**
+1. **«Emitir» enseña la factura tal como saldrá** (`IssueInvoiceDialog`, la misma hoja `InvoiceSheet` que imprime la
+   página `/invoice/:id`, que sustituye a `/proforma/:id` y la redirige). Dice lo que falta y deja arreglarlo allí:
+   los datos fiscales del cliente en un formulario, los del emisor con un enlace a Ajustes. «Emitir y descargar PDF»
+   emite y abre la página, que abre sola el diálogo de imprimir (guardar PDF es uno de sus destinos; sin librería ni
+   R2, como ADR-162). Desaparece el menú de estados de Documentos. «Tengo que facturar» dice «Emitir» cuando hay
+   borrador, y `act=invoice` sobre un bolo con borrador abre esta hoja.
+2. **Datos fiscales obligatorios** (RD 1619/2012, art. 6.1): sin nombre, NIF, dirección, código postal y ciudad de
+   emisor y cliente, `issue_invoice` no emite una factura ni una rectificativa. La proforma, sí. La fecha de expedición
+   es la del día en que se emite (el número y la fecha corren en el mismo orden) y la fecha de la operación, la última
+   función del bolo cuando no es ese día.
+3. **Una factura emitida no se toca** (`guard_final_invoice` y su gemelo en líneas e impuestos, en la base): ni vuelve
+   a borrador, ni se anula, ni cambia nada de lo que imprime, ni se borra; solo su estado de cobro (emitida ↔ pagada,
+   que deriva de los cobros) y la fecha en que espero cobrarla. Solo `service_role` borra la fila entera, para limpiar
+   los tests RLS. `invoice_tax_line` pierde los permisos de escritura que le quedaban.
+4. **Se corrige con una rectificativa** (art. 15), otra factura con su serie correlativa por emisor y año («REC
+   2026-0001»), que dice a cuál rectifica, por qué y cómo. La persona dice qué pasó y `$lib/rectify` lo traduce:
+   «ha cambiado el importe» y «la función no se hizo» son por diferencias (Verifactu R1, Facturae «16 base imponible»);
+   «datos del cliente» y «otro error», por sustitución (R1 «07» y R4 «10»). La rectificativa pasa por la misma hoja de
+   «Emitir». En Cuentas vive dentro de su factura, que lleva lo que queda después (`foldRectifications`): nada se
+   cuenta dos veces, una factura anulada entera y sin cobros se lee anulada y su bolo vuelve a «Tengo que facturar».
+5. **Cliente de otro país de la UE**: la hoja de «Emitir» lo detecta (país del emisor y del cliente, los dos de la UE y
+   distintos) y propone en un toque quitar el IVA y el IRPF y poner la mención «Inversión del sujeto pasivo. Operación
+   no sujeta al IVA español (art. 69.Uno.1 LIVA; art. 196 Directiva 2006/112/CE)» (art. 6.1.m). La factura imprime
+   entonces el NIF-IVA europeo de las dos partes. Hour no adivina un régimen: sin país de alguna parte, no propone
+   nada. Los impuestos de un borrador se cambian con `set_invoice_tax_lines`.
+6. **Factura electrónica**: la factura emitida se descarga en **Facturae 3.2.2** (para FACe y e-FACT; sin firmar: se
+   firma con AutoFirma) y en **UBL 2.1 / EN 16931** (Francia y la B2B española de 2028; una rectificativa que resta es
+   `CreditNote`). Las dos salen del mismo documento (`$lib/einvoice`) y validan contra sus XSD oficiales.
+7. **Verifactu, preparado sin enviar**: cada factura o rectificativa emitida escribe su **registro de alta** en
+   `invoice_record`, en la misma transacción: solo se añade (nadie, ni el propietario de la base por SQL normal,
+   actualiza ni borra), encadenado por **cuenta de Hour y NIF emisor** (`<cuenta>:<NIF>`, nunca por NIF solo: el NIF es
+   texto que escribe cualquiera, y la AEAT pide en un SIF de varios obligados registros separados por obligado) con la
+   huella SHA-256 de la especificación de la AEAT (comprobada con sus dos ejemplos). La fecha de expedición y el año de
+   la serie son los del reloj del espacio (Europe/Madrid), como la hora del registro. La factura emitida lleva arriba
+   el **QR** de 32 mm con la URL de cotejo de la modalidad **«No VERI*FACTU»** y sin la leyenda «VERI*FACTU», que solo
+   puede llevar una factura cuyo registro se ha enviado. Esa modalidad exige además **firmar cada registro (XAdES) y
+   llevar un registro de eventos**, y Hour no hace ninguna de las dos: hasta el 6-10-2028 es periodo de pruebas, y en
+   ningún sitio se dice que Hour «cumple Verifactu».
+
+**El camino de Verifactu.**
+- **Ahora (hecho)**: inalterabilidad, rectificativas, campos obligatorios, registro encadenado y QR. Es lo que hace que
+  una factura de Hour sea sólida hoy, con o sin Verifactu.
+- **Antes de la beta externa**: la declaración responsable del productor en «Ayuda» (art. 13.2 RRSIF; desde que otra
+  compañía factura con Hour, Hour es productor de un SIF), los registros de anulación (hoy no hacen falta: no hay
+  anulación de emitidas), y confirmar con la gestoría los campos del registro (CuotaTotal sin la retención e
+  ImporteTotal = base + IVA, de memoria) y el tratamiento IVA de la venta a un teatro francés (art. 259 B CGI).
+- **Antes de 2028, si se elige la modalidad «No VERI*FACTU»** en vez de enviar: la firma XAdES de cada registro y el
+  registro de eventos. Con el envío (lo recomendado) no hacen falta.
+- **2027, con margen sobre el 6-10-2028**: el envío VERI*FACTU por un proveedor (Invopop, que con el mismo contrato
+  cubre Facturae/FACe y deja Francia a una app; o Verifacti, más simple). Con el envío, el QR pasa a `ValidarQR` y la
+  factura lleva la leyenda. Los registros ya guardados se envían tal cual.
+
+**Pendiente.** «Emitir y mandar» no está: el envío por buzón no lleva adjuntos y Hour no genera el PDF en el servidor
+(haría falta un PDF de servidor o un enlace público a la factura). Los códigos DIR3 del órgano público (FACe los pide)
+no se guardan aún. Las reglas Schematron de EN 16931 no se han pasado sobre el UBL. Las facturas emitidas antes de hoy
+no tienen registro: la cadena de cada NIF empieza en la primera emitida después. Dos identidades fiscales con el mismo
+NIF (la del espacio y la de la cuenta) numeran por separado (preexistente) y caerían en la misma cadena con números
+repetidos: antes de enviar, numerar por NIF.
+
+**Registros de prueba.** `test:rls` corre contra producción y emite facturas con el NIF ficticio `ESB99999999` en el
+espacio `playwright`: sus registros quedan en la cadena `<cuenta del E2E>:B99999999`, separada de cualquier compañía
+real por la cuenta. Son datos de prueba; se limpian solo a mano, como propietario de la base: `ALTER TABLE
+invoice_record DISABLE TRIGGER invoice_record_append_only; DELETE FROM invoice_record WHERE chain_key LIKE
+'%:B99999999'; ALTER TABLE invoice_record ENABLE TRIGGER invoice_record_append_only;`. Nunca otro NIF.
+
+## [2026-11-28] ADR-272 · Un gasto desde el móvil: la foto del ticket, el importe y una categoría grande; los ficheros privados del espacio en R2
+
+**Contexto.** K6 del repaso (Marco: opción A). Apuntar la gasolina en la sala eran nueve campos, sin foto, atado a la
+gira y no al bolo de hoy, sin categoría para la gasolina, y Hoy no tenía «+ Gasto» el día de bolo.
+
+**Decisión.**
+1. **«+ Gasto» de tres campos con la cámara primero** (`ExpenseDialog`): una pieza grande «Foto del ticket» que en el
+   teléfono abre la cámara (también acepta un PDF), el importe, la categoría en botones grandes (Gasolina, Peajes,
+   Comida, Hotel, Viaje, Otra) y «La compañía / Lo pagué yo» (si quien apunta tiene ficha en ese espacio). El resto
+   (qué fue, día, a qué cuelga, moneda, a quién se pagó, notas, otra persona que lo pagó) va plegado en «Más datos».
+   Sin descripción, el gasto se llama como su categoría. Abre en el bolo de hoy (PR #81).
+2. **Categorías nuevas** `fuel` (gasolina), `tolls` (peajes) y `meals` (comida), separadas: el coche y la autopista se
+   miran por separado y Marco las nombró así. `lodging` se dice «Hotel».
+3. **«+ Gasto» en la tarjeta de Hoy** el día de bolo, junto a «Quién va», para quien tiene Cuentas.
+4. **Ficheros privados del espacio** (`$lib/server/files.ts`, la otra mitad de los públicos de ADR-172): en R2 bajo
+   `private/ws/<espacio>/<uso>/<sha>.<ext>`, solo JPEG, PNG y PDF reconocidos por sus bytes, con tope por uso. Se suben
+   con `POST /api/files/ws/<espacio>/<uso>` y se leen con `GET /api/files/ws/…`, los dos solo para un miembro del
+   espacio (lo comprueba la base con su sesión). La foto se reduce en el navegador antes de subir (`$lib/upload.ts`).
+   Usos: `receipt` (el ticket, en `expense.receipt_url`, que un CHECK ata al espacio del gasto) y `ticket` (el billete
+   de un tramo, para el carril que lo use: añade su columna y guarda la ruta). Sube quien edita dinero en el espacio
+   (`can_edit_workspace_money`); un ticket lo lee quien lee el gasto que lo lleva (`read:money`) o quien lo subió; nunca
+   se guarda en caché; al borrar el gasto se borra el objeto de R2 si ningún otro gasto del espacio lleva la misma foto.
+   Una foto subida para un gasto que no llega a guardarse queda huérfana: un barrido de huérfanos, más adelante.
+
+## [2026-11-28] ADR-276 · En gira: «Comer» dentro de Hour y la memoria de sitios de la compañía (G1 opción B, G2 opción A)
+
+**Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/decisiones-marco.md`, G1 y G2). Encontrar dónde comer cerca del hotel o sin salir de la autopista era salir de Hour; lo que la compañía sabe de cada ciudad vivía en la cabeza de alguien. Investigación de APIs: `build/coordination/repaso-construccion/research-factura-y-mapas.md` § 2. La clave de Google aún no existe.
+
+**Decisión.**
+1. **«Comer» es una hoja en Hoy (G1 B).** Un botón «Comer» en la tarjeta del día (también en la pieza vacía si hay hotel) abre «Dónde comer» con «En ruta» (el siguiente tramo en coche o taxi), «Cerca del teatro» (día de bolo) y «Cerca del hotel» (el de esta noche). Hasta cinco sitios: vuestros sitios de allí primero, luego los de Google con minutos a pie o minutos de desvío, «abierto a las 14h», la nota de Google y «vegetariano». «Con opción vegetariana» filtra.
+2. **Google desde el Worker, nunca desde el cliente.** Places API (New) Text Search: en ruta sobre la polilínea del tramo (`searchAlongRouteParameters`, con `routingSummaries` para el desvío); cerca, alrededor del punto de la dirección, con el paseo a pie. El horario se mira a la hora en que llegáis (no `openNow`), el vegetariano y «evitar» se filtran en el servidor. Atribución «Google Maps» al pie y cada sitio enlaza a su ficha.
+3. **Tocar «Apuntar» lo pone en el día.** Con tramo, «Parada: Casa Pepe» se añade a las notas del tramo, una vez y sin reescribir el resto (decisión de Marco, 28-11: es la nota que la persona escribe al elegir; la dirección no se copia); sin tramo, una nota privada del día (ADR-093), en la función si la hay. Todo en una transacción (`pick_company_place`), que exige que el tramo sea del espacio. Un sitio de Google elegido deja una fila `visited` que, una hora después de comer y durante dos días, pregunta en Hoy «¿Os gustó Casa Pepe?»: «Sí, guardar» (favorito), «No, evitar», «Normal» (se olvida).
+4. **La memoria de sitios (G2 A, con el toque de Neon).** `company_place`: favorito, recomendado o evitar, con nota opcional, quién lo dijo (la persona de quien escribe) y atado a una sala, una ciudad o una ruta (sus dos ciudades). Lo lee quien es de la compañía; lo escribe y borra quien edita (no `viewer`). Guardar es un toque: el corazón en un sitio de «Comer» o la respuesta a «¿Os gustó?»; «+ Apuntar un sitio» (nombre, dirección, nota, qué es) queda para lo que no viene de Google. Vuelven solos: en Hoy, «Sitios: La Bodeguilla favorito · …» cuando la sala, la ciudad donde dormís, tocáis o llegáis, o la ruta del día coinciden; en la ficha de la función, «Vuestros sitios en Zaragoza».
+5. **Términos de Google.** De un sitio de Google se guarda solo el `place_id` y vuestra nota; el nombre y la dirección se piden frescos (Place Details, solo de los sitios que se enseñan) y el dispositivo no los guarda (`persist: false`). Ninguna fila guarda coordenadas; la geocodificación se cachea 7 días en el Worker (los términos permiten 30). Cualquier otra respuesta de Places o Routes, como mucho 30 minutos en la caché del Worker.
+6. **Sin clave, degrada bien.** «Comer» sigue mostrando y guardando vuestros sitios y abre la app de mapas elegida en Ajustes (ADR-206) buscando «restaurantes cerca de <dirección>», o la ruta (Google y Apple buscan en ella). Lo mismo si se acaba la cuota o Google falla.
+7. **No gastar.** Cuota por espacio y día en la base (`maps_take`: 200 rutas, 60 búsquedas, 400 detalles; los topes viven en SQL y solo el Worker la pide, con la clave de servicio, para el usuario de la sesión: un miembro no puede gastarla a mano), caché de 30 minutos en el Worker y máscaras de campos mínimas. La clave, su restricción a las dos APIs, la cuota de Google y la alerta de presupuesto: `build/runbooks/google-maps.md`.
+
+**Cambios de datos.** Migración `20261128180000_company_place.sql`: tabla `company_place` (lee `is_workspace_internal_member`, escribe `is_workspace_editor`; `place_id` con formato; único por `place_id` y espacio salvo `visited`; sala, viaje y tramo del mismo espacio), tabla `maps_usage` sin acceso directo, RPC `maps_take` (solo `service_role`) y `pick_company_place`. El Worker necesita `SUPABASE_SERVICE_ROLE_KEY` (ya está, por el correo) para la cuota. API: `/api/company-places` (GET, POST), `/api/company-places/:id` (PATCH, DELETE), `/api/company-places/pick`, `/api/maps/eat`. Secreto `GOOGLE_MAPS_SERVER_KEY` (opcional). Sin cambio de `CACHE_SCHEMA` (nada de esto se guarda en el dispositivo).
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`; la tabla puede quedarse.
+
+## [2026-11-28] ADR-277 · «Sales a las 9h10 para llegar a las 11h40», con tráfico y con aviso (G3 opción A, con la nota de Marco y lo de Neon)
+
+**Contexto.** G3 de la revisión del 28-11: un viaje bien apuntado no decía cuándo salir ni cuánto se tarda con el tráfico de hoy. Marco: «y que tenga en cuenta el tráfico». Neon: una hora calculada días antes no avisa; un aviso activo sí.
+
+**Decisión.**
+1. **La línea en la tarjeta del día.** Para el siguiente tramo en coche o taxi de hoy (un tren o un autobús salen a su hora, haya tráfico o no) con sus dos puntas y hora de llegada: «Sales a las 7h30 para llegar a las 9h30» y, debajo, «con tráfico, 2 h 15 min» o «sin tráfico».
+2. **La llegada manda.** La hora apuntada de llegada (la carga no se mueve) es fija; lo que se calcula es la salida. Google no acepta hora de llegada para coche, así que el Worker pregunta salidas hacia atrás (Routes API `computeRoutes`, `TRAFFIC_AWARE`, `departureTime` del día y hora del tramo): llegada menos la duración apuntada, corrige con la de Google y repite; para con dos respuestas a menos de tres minutos o a la tercera llamada. La salida de Google se dice redondeada a los cinco minutos hacia abajo.
+3. **El tráfico del día, no el de cuando se apuntó.** La caché del Worker guarda la respuesta 30 minutos (15 en las tres horas antes de salir); la tarjeta pregunta cada dos horas mientras el tramo queda lejos y cada cuarto de hora en las tres horas antes, pasando la última duración de Google, así que un refresco que coincide cuesta una llamada. La mañana del viaje sale con el tráfico real.
+4. **El aviso (Neon).** En la media hora antes, «Sal en 20 min»; desde la hora, «Sal ya», en el ámbar de lo que tiene prisa (uno por pantalla). Se van cuando el tramo está en marcha (su salida apuntada, o diez minutos después de la de Google si es más tarde): Hour no sabe si ya habéis salido y no insiste. Dentro de la app; sin notificación del sistema.
+5. **Sin clave, sin cuota o si Google falla:** la salida apuntada, marcada «sin tráfico».
+6. **«Abierto a esa hora»** (G1) se mira en la zona del sitio (la de la sala o la del día), no con el desfase de hoy, para acertar al otro lado de un cambio de hora.
+
+**Cambios de datos.** Sin esquema propio (usa `maps_take` de ADR-276). API: `GET /api/maps/leave?stage=`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`.
+
 ## [2026-11-28] ADR-281 · Qué ves se elige arriba: «cia demo · Todo ▾» (S10; enmienda ADR-202 § 12 y ADR-203 § 6)
 
 **Contexto.** Revisión de usabilidad del 28-11, S10 (opción A). «Ámbito», «acotar», «operador» y «facetas» frenaban;

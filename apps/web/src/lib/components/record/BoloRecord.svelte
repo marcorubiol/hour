@@ -547,7 +547,7 @@
                 >{e.description}<span class="bolo-record__faint">{` · ${categoryLabel(e.category, locale)}`}</span
                 >{#if e.paid_by_person_id}<span class="bolo-record__faint"
                     >{` · ${t('books.paid_by_named', locale, { name: e.paid_by_name ?? t('books.owed_someone', locale) })}`}{#if e.reimbursed}{` · ${t('books.reimbursed', locale)}`}{/if}</span
-                  >{/if}</span
+                  >{/if}{#if e.receipt_url}<span class="bolo-record__faint">{' · '}<a href={e.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span
               >
               <span class="bolo-record__num">{fmt(e.amount, e.currency)}</span>
             </li>

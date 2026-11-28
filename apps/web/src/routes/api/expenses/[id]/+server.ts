@@ -15,7 +15,8 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { ExpensePatchSchema, type ExpenseItem } from '$lib/expense';
-import { pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { deletePrivateFile } from '$lib/server/files';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 
@@ -87,7 +88,20 @@ export const DELETE: RequestHandler = async ({ request, params, platform, locals
   if (!idParsed.success) return json({ error: 'invalid_id' }, 400);
 
   try {
+    // K6 (ADR-272): the ticket goes with its expense. Read before the delete
+    // (after it, RLS no longer shows the row); the object goes only when no
+    // other live expense of the space carries the same photo (a content hash).
+    const { data: rows } = await pgGet<{ receipt_url: string | null; workspace_id: string }>(env, 'expense', jwt, {
+      search: { id: `eq.${idParsed.output}`, select: 'receipt_url,workspace_id' },
+    });
     await pgPostRpc(env, 'delete_expense', jwt, { p_expense_id: idParsed.output });
+    const receipt = rows[0]?.receipt_url;
+    if (receipt?.startsWith('/api/files/')) {
+      const { data: others } = await pgGet<{ id: string }>(env, 'expense', jwt, {
+        search: { receipt_url: `eq.${receipt}`, workspace_id: `eq.${rows[0]!.workspace_id}`, select: 'id', limit: '1' },
+      });
+      if (others.length === 0) await deletePrivateFile(platform.env.MEDIA, receipt);
+    }
     return new Response(null, { status: 204 });
   } catch (err) {
     return pgErrorResponse(
