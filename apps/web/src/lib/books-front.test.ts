@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boloMoney, invoicesByBolo, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
-import { expensesInScope, moneyResult, owedRows, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
+import { actFits, expensesInScope, frontEmpty, moneyResult, owedRows, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
 import type { ExpenseItem } from './expense';
 
 // Saturday 28 November 2026, the day of the first Zaragoza function.
@@ -228,5 +228,36 @@ describe('«Pagado» that half fails (review 3)', () => {
 	it('says which writes went through and never throws', async () => {
 		const run = (id: string) => (id === 'b' ? Promise.reject(new Error('forbidden')) : Promise.resolve(id));
 		await expect(settleAll(['a', 'b', 'c'], run)).resolves.toEqual({ saved: ['a', 'c'], failed: ['b'] });
+	});
+});
+
+describe('a show with no bolos yet (review 4)', () => {
+	it('is not an empty portada when it has expenses or other income', () => {
+		expect(frontEmpty({ bolos: [], expenses: [], incomes: [] })).toBe(true);
+		expect(frontEmpty({ bolos: [], expenses: [expense({ id: 'creacio', line_id: 'creacio' })], incomes: [] })).toBe(false);
+		expect(frontEmpty({ bolos: [], expenses: [], incomes: [{ id: 'icec' }] })).toBe(false);
+	});
+});
+
+describe('a cancelled bolo (review 6)', () => {
+	it('keeps what came in against its expenses, with nothing left to collect', () => {
+		const off = bolo({ id: 'off', status: 'cancelled', fee_amount: 3000, collected: 900 });
+		const r = moneyResult({
+			bolos: [off], moneyOf, expenses: [expense({ id: 'hotel', bolo_id: 'off', amount: 200 })], incomes: [],
+			lines: new Map(), projects: new Map(), season: null, today: TODAY,
+		});
+		expect(r.total[0]).toMatchObject({ collected: 900, pending: 0, spent: 200, left: 700 });
+	});
+});
+
+describe('a verb by the address (review 7)', () => {
+	it('opens «make invoice» only without a document, «remind» only while owed', () => {
+		const zi = moneyOf(zgz);
+		expect(zi.doc).not.toBeNull();
+		expect(actFits('invoice', zi)).toBe(false);
+		expect(actFits('invoice', moneyOf(vlc))).toBe(true);
+		expect(actFits('remind', moneyOf(olot))).toBe(true);
+		expect(actFits('remind', moneyOf(salt))).toBe(false);
+		expect(actFits('pay', moneyOf(salt))).toBe(true);
 	});
 });

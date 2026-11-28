@@ -155,13 +155,17 @@ export function taxNote(
 		.join(' ');
 }
 
-/** One note for many documents: theirs when they all say the same, else null. */
+/**
+ * One note for many documents: theirs when they all say the same, else null.
+ * An empty string is an answer: they agree on carrying no taxes, and nothing
+ * is said (review 5); null is «they differ», «con impuestos».
+ */
 export function sharedTaxNote(
 	docs: readonly { tax_lines: readonly { label: string; kind: string; rate_pct: number | null }[] }[],
 	locale: Locale = appLocale(),
 ): string | null {
 	const notes = new Set(docs.map((d) => taxNote(d.tax_lines, locale)));
-	return notes.size === 1 ? [...notes][0]! || null : null;
+	return notes.size === 1 ? [...notes][0]! : null;
 }
 
 export interface MoneyInvoiceItem {

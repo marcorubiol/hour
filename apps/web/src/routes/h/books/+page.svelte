@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, expensesInScope, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -441,7 +441,9 @@
   // The bank's figures carry their taxes, and say which (K8, ADR-258).
   let owedNote = $derived.by(() => {
     const docs = bolos.map((b) => moneyOf(b)).filter((m) => m.owed > 0 && m.doc).map((m) => m.doc!);
-    return docs.length === 0 ? null : (sharedTaxNote(docs, locale) ?? t('books.with_taxes', locale));
+    if (docs.length === 0) return null;
+    const note = sharedTaxNote(docs, locale);
+    return note === null ? t('books.with_taxes', locale) : note || null;
   });
 
   // The welcome card's extra line is for whoever can turn Books off (ADR-132):
@@ -675,7 +677,7 @@
     ($bolosQuery.data?.items.length ?? 0) >= BOLOS_CAP || ($invoicesQuery.data?.items.length ?? 0) >= INVOICES_CAP,
   );
   let expenseTotals = $derived(totalsByCurrency(expenses, (e) => e.currency, (e) => Number(e.amount)));
-  let seasonEmpty = $derived(!loading && bolos.length === 0);
+  let seasonEmpty = $derived(!loading && !$incomesQuery.isLoading && frontEmpty({ bolos, expenses, incomes }));
 
   const queryClient = useQueryClient();
 
@@ -1116,7 +1118,10 @@
     // dialog, whether or not the bolo is late.
     const target = bolos.find((b) => b.id === want.id);
     if (want.kind === 'pay' || want.kind === 'remind' || want.kind === 'invoice') {
+      // Only if the bolo still asks for it: an old link or a stale sheet
+      // must not make a second live invoice (review 7). Else, the sheet.
       if (!target) return;
+      if (!actFits(want.kind, moneyOf(target))) return void openBolo(target);
       if (want.kind === 'pay') openPay(target);
       else if (want.kind === 'remind') openRemind(target);
       else openInvoice(target);

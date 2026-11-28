@@ -211,6 +211,26 @@ export async function settleAll(
 	return { saved, failed };
 }
 
+/**
+ * Whether the portada has nothing to say (review 4): no bolo, no expense and
+ * no other income. A creation with a grant, expenses and advances and no bolo
+ * yet still has «Debo» and «Ha quedado».
+ */
+export function frontEmpty(input: { bolos: readonly unknown[]; expenses: readonly unknown[]; incomes: readonly unknown[] }): boolean {
+	return input.bolos.length === 0 && input.expenses.length === 0 && input.incomes.length === 0;
+}
+
+/**
+ * Whether a verb that arrives by the address (`act=`, from the bolo's sheet)
+ * still fits the bolo (review 7): an invoice only with no document, a
+ * reminder only while something is owed. A payment can always be recorded.
+ */
+export function actFits(kind: 'pay' | 'remind' | 'invoice' | string, m: Pick<BoloMoney, 'doc' | 'owed'>): boolean {
+	if (kind === 'invoice') return m.doc === null;
+	if (kind === 'remind') return m.owed > 0;
+	return true;
+}
+
 // ── Otros ingresos (K4) ─────────────────────────────────────────────────
 
 /** Las clases de ingreso que no son un bolo (K4, ADR-259). `payment.category`. */
@@ -327,7 +347,9 @@ export function moneyResult(input: ResultInput): MoneyResult {
 
 	const boloById = new Map(input.bolos.map((b) => [b.id, b]));
 	for (const b of input.bolos) {
-		if (b.status === 'cancelled' || !inSeasonBolo(b)) continue;
+		// A cancelled bolo keeps what came in (an advance kept, a compensation)
+		// against the expenses it had; it has nothing left to collect (review 6).
+		if (!inSeasonBolo(b)) continue;
 		const m = input.moneyOf(b);
 		if (m.collectedBase <= 0 && m.pendingBase <= 0) continue;
 		add(b.project_id, b.line_id, m.currency, (f) => {
