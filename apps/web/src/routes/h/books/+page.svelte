@@ -1215,7 +1215,7 @@
                     {@const pill = collectLabel(b, m)}
                     {@const open = expandedId === b.id}
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                    <tr class="book__row" class:is-open={open} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined} onclick={(e) => rowClick(e, b)}>
+                    <tr class="book__row" class:is-open={open} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
                         <button type="button" class="book__toggle" aria-expanded={open} aria-controls={`bolo-sheet-${b.id}`} onclick={() => toggleRow(b)}>
@@ -1626,6 +1626,9 @@
       .book__collect { grid-column: 2; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
       .book__status, .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
+      /* What is still owed (with taxes) stands where the fee was, when there is any (M6). */
+      .book__row.has-owed .book__num:nth-of-type(5) { display: none; }
+      .book__row.has-owed .book__owed { display: block; grid-column: 2; grid-row: 1; }
       .book__group, .book__sheet { display: block; }
       .book__group th, .book__sheet td { display: block; }
       .sheet { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
