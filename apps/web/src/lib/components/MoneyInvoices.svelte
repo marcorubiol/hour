@@ -100,6 +100,8 @@
   }
 
   function agingCopy(invoice: MoneyInvoiceItem): string {
+    // A draft has not been issued: no days run, nothing to measure yet.
+    if (invoice.status === 'draft') return '';
     const aging = agingFor(invoice);
     if (aging.state === 'paid') return t('books.collected', locale);
     if (aging.expectedDays === null) return t('books.aging_no_expect', locale, { days: aging.daysRunning });
@@ -419,9 +421,11 @@
             <!-- The same rows to read and to edit (ADR-139 p4): the two fixed
                  dates read, the expected one is written in its place. -->
             <div class="mny-inv__dates">
-              <Field id={`issued-${invoice.id}`} label={t('books.issued', locale)} group>
-                <span>{dayLabel(invoice.issued_on)}</span>
-              </Field>
+              {#if invoice.status !== 'draft'}
+                <Field id={`issued-${invoice.id}`} label={t('books.issued', locale)} group>
+                  <span>{dayLabel(invoice.issued_on)}</span>
+                </Field>
+              {/if}
               <Field id={`due-${invoice.id}`} label={t('books.contractual_due', locale)} group>
                 <span>{invoice.due_on ? dayLabel(invoice.due_on) : t('books.not_set', locale)}</span>
               </Field>
