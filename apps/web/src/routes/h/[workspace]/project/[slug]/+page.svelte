@@ -227,7 +227,7 @@
 
   {#if salaRows.length > 0}
     <!-- The mirror of the venue's projects: one row per venue, its bolos with their fee. -->
-    <section class="project__block" aria-label={t('conversations.bolos', locale)} data-testid="project-bolos">
+    <section id="bolos" class="project__block" aria-label={t('conversations.bolos', locale)} data-testid="project-bolos">
       <BlockHead title={t('conversations.bolos', locale)} count={salaRows.reduce((n, r) => n + r.bolos.length, 0)} />
       <MirrorRows rows={salaRows} />
     </section>
