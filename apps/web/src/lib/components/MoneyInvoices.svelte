@@ -351,9 +351,9 @@
         <div class="mny-inv__row">
           <span class="mny-inv__number">{invoice.number ?? t('books.no_number', locale)}</span>
           <span class="mny-inv__main">
-            {invoice.payer?.name ?? '—'}
+            {payerName(invoice)}
             {#if invoice.project}<span class="mny-inv__muted">{' · '}{invoice.project.name}</span>{/if}
-            {#if needsPayerFiscal(invoice)}<span class="mny-inv__warn">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
+            {#if needsPayerFiscal(invoice)}<span class="mny-inv__muted">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
           </span>
           <span class="mny-inv__age mny-inv__age--{aging.state}">{agingCopy(invoice)}</span>
           <span class="mny-inv__total">{fmtFee(invoice.total, invoice.currency)}</span>
@@ -401,7 +401,7 @@
                 <StateBadge label={invoiceStatusLabel(rect.status, locale)} tone={invoiceTone(rect.status)} />
                 {#if rect.status === 'draft'}
                   <Button size="xs" onclick={() => openIssue(rect.id)}>{t('issue.verb', locale)}</Button>
-                  <Button size="xs" variant="secondary" tone="warn" onclick={() => discardInvoice(rect.id)}>{t('books.discard', locale)}</Button>
+                  <Button size="xs" variant="quiet" onclick={() => discardInvoice(rect.id)}>{t('books.discard', locale)}</Button>
                 {:else}
                   <a class="btn--secondary btn--xs" href={`/invoice/${rect.id}`} target="_blank" rel="noopener">{t('issue.pdf', locale)}</a>
                 {/if}

@@ -10,6 +10,7 @@
   import { ApiError, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { fmtFee, type MoneyInvoiceItem } from '$lib/money';
+  import { parseAmountInput } from '$lib/expense';
   import { RECTIFY_INTENTS, rectifyBase, type RectifyIntent } from '$lib/rectify';
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
@@ -51,7 +52,7 @@
 
   let plan = $derived(RECTIFY_INTENTS[(intent ?? 'amount') as RectifyIntent]);
   let base = $derived(
-    rectifyBase((intent ?? 'amount') as RectifyIntent, String(amount).trim() === '' ? null : Number(amount)),
+    rectifyBase((intent ?? 'amount') as RectifyIntent, parseAmountInput(amount)),
   );
 
   const create = createMutation({
@@ -79,6 +80,14 @@
     },
   });
 
+  /**
+   * M9: what the rectificativa will carry, said while typing: by difference,
+   * the corrected base less what stands (`invoice.subtotal`, folded).
+   */
+  let difference = $derived(
+    invoice && plan.mode === 'difference' && typeof base === 'number' ? Math.round((base - Number(invoice.subtotal)) * 100) / 100 : null,
+  );
+
   let ready = $derived(!!invoice && base !== 'invalid' && reason.trim().length > 0);
 </script>
 
@@ -94,12 +103,19 @@
       {#if plan.asksAmount}
         <Input
           id="rect-amount"
-          type="number"
-          step="0.01"
+          inputmode="decimal"
+          autocomplete="off"
           label={t('rectify.amount', locale, { currency: invoice.currency })}
           bind:value={amount}
           error={base === 'invalid' ? t('rectify.amount_invalid', locale) : undefined}
         />
+      {/if}
+      {#if difference !== null}
+        <p class="rect__diff" aria-live="polite">
+          {difference === 0
+            ? t('rectify.diff_none', locale)
+            : t('rectify.diff', locale, { amount: fmtFee(difference, invoice.currency), from: fmtFee(Number(invoice.subtotal), invoice.currency) })}
+        </p>
       {/if}
       <Input id="rect-reason" label={t('rectify.reason', locale)} bind:value={reason} oninput={() => (reasonTouched = true)} />
       <p class="rect__note">{t(`rectify.explain_${plan.mode}`, locale)}</p>
@@ -133,6 +149,11 @@
       margin-block-end: var(--space-xs);
       font-size: var(--text-s);
       font-weight: 500;
+    }
+
+    .rect__diff {
+      font-size: var(--text-s);
+      font-variant-numeric: tabular-nums;
     }
 
     .rect__note {

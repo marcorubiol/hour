@@ -111,6 +111,13 @@ export interface ProformaDocument {
   workspace_slug: string | null;
   /** Who pays, to complete its fiscal data from the «Emitir» sheet. */
   payer_organization_id: string | null;
+  /** It has its Verifactu alta: only then does the QR print (an invoice issued before it has none). */
+  has_record?: boolean;
+  /**
+   * A rectificativa's draft: what stands of the invoice it corrects without it.
+   * The «Emitir» sheet says when it would change nothing.
+   */
+  standing?: { subtotal: number; payer: FiscalPrint | null } | null;
   issuer: ProformaParty;
   payer: ProformaParty;
   lines: ProformaLine[];
@@ -261,4 +268,22 @@ export function issueBlockers(doc: Pick<ProformaDocument, 'issuer' | 'payer' | '
     issuer: doc.issuer.state === 'hidden' ? [] : missingFields(doc.issuer),
     payer: doc.payer.state === 'hidden' ? [] : missingFields(doc.payer),
   };
+}
+
+/**
+ * A draft substitution that would change nothing: the same base and the same
+ * payer as what stands (issue_invoice refuses it, `no_change`).
+ */
+export function substitutionChangesNothing(doc: Pick<ProformaDocument, 'doc_type' | 'status' | 'rectifies' | 'standing' | 'subtotal' | 'payer'>): boolean {
+  if (doc.doc_type !== 'rectificativa' || doc.status !== 'draft' || doc.rectifies?.mode !== 'substitution' || !doc.standing) return false;
+  if (Math.round(doc.subtotal * 100) !== Math.round(doc.standing.subtotal * 100)) return false;
+  const a = doc.payer.fiscal;
+  const b = doc.standing.payer;
+  if (!a || !b) return false;
+  return FISCAL_PRINT_FIELDS.every((f) => (a[f] ?? '').trim() === (b[f] ?? '').trim());
+}
+
+/** «ES76 2077 0024 0031 0257 5766»: an IBAN in groups of four, as it is read aloud. */
+export function groupIban(iban: string): string {
+  return iban.replace(/\s+/g, '').toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
 }

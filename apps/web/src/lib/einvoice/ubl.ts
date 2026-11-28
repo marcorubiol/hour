@@ -59,7 +59,8 @@ export function buildUbl(doc: ProformaDocument): UblResult {
     ? `<cac:BillingReference><cac:InvoiceDocumentReference><cbc:ID>${x(doc.rectifies.number)}</cbc:ID><cbc:IssueDate>${doc.rectifies.issued_on}</cbc:IssueDate></cac:InvoiceDocumentReference></cac:BillingReference>`
     : '';
   const iban = doc.issuer.fiscal?.iban?.replace(/\s+/g, '');
-  const payment = iban
+  // A credit note gives back: the issuer's own account is not where it is paid.
+  const payment = iban && !credit
     ? `<cac:PaymentMeans><cbc:PaymentMeansCode>58</cbc:PaymentMeansCode><cac:PayeeFinancialAccount><cbc:ID>${x(iban)}</cbc:ID></cac:PayeeFinancialAccount></cac:PaymentMeans>`
     : '';
   const terms = doc.payment_condition ? `<cac:PaymentTerms><cbc:Note>${x(doc.payment_condition)}</cbc:Note></cac:PaymentTerms>` : '';
@@ -72,14 +73,16 @@ export function buildUbl(doc: ProformaDocument): UblResult {
   // PrepaidAmount (BT-113) and a note says what it is. Only Spanish invoices
   // to Spanish payers carry IRPF, and those have Facturae; the Spanish CIUS of
   // 2028 will say how it goes [pendiente].
-  if (t.withheldTotal) notes.push(`IRPF retenido: ${dec(t.withheldTotal)} ${doc.currency}`);
+  if (t.withheldTotal) notes.push(`IRPF retenido: ${dec(t.withheldTotal * k)} ${doc.currency}`);
 
   const vatLines = t.vat.length > 0 ? t.vat : [{ rate: 0, base: t.base, amount: 0, exemptReason: null }];
   const subtotals = vatLines
     .map((v) => {
       const cat = category(v.rate, v.exemptReason, e);
+      // AE takes its code; an exempt line (E) says its reason in words: the
+      // code VATEX-EU-O belongs to category O, never to E (EN 16931 rules).
       const reason = v.exemptReason
-        ? `<cbc:TaxExemptionReasonCode>${e.intraEu ? 'VATEX-EU-AE' : 'VATEX-EU-O'}</cbc:TaxExemptionReasonCode><cbc:TaxExemptionReason>${x(v.exemptReason)}</cbc:TaxExemptionReason>`
+        ? `${e.intraEu ? '<cbc:TaxExemptionReasonCode>VATEX-EU-AE</cbc:TaxExemptionReasonCode>' : ''}<cbc:TaxExemptionReason>${x(v.exemptReason)}</cbc:TaxExemptionReason>`
         : '';
       return `<cac:TaxSubtotal><cbc:TaxableAmount ${amt(v.base)}</cbc:TaxableAmount><cbc:TaxAmount ${amt(v.amount)}</cbc:TaxAmount><cac:TaxCategory><cbc:ID>${cat}</cbc:ID><cbc:Percent>${dec(v.rate)}</cbc:Percent>${reason}<cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:TaxCategory></cac:TaxSubtotal>`;
     })
@@ -96,7 +99,7 @@ export function buildUbl(doc: ProformaDocument): UblResult {
 
   const typeTag = credit ? 'CreditNoteTypeCode' : 'InvoiceTypeCode';
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<${root} xmlns="${ns}" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:CustomizationID>${CUSTOMIZATION}</cbc:CustomizationID><cbc:ID>${x(e.number)}</cbc:ID><cbc:IssueDate>${doc.issued_on}</cbc:IssueDate>${!credit && doc.due_on ? `<cbc:DueDate>${doc.due_on}</cbc:DueDate>` : ''}<cbc:${typeTag}>${typeCode}</cbc:${typeTag}>${notes.map((n) => `<cbc:Note>${x(n)}</cbc:Note>`).join('')}<cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode>${billingRef}${partyXml('AccountingSupplierParty', e.seller)}${partyXml('AccountingCustomerParty', e.buyer)}${delivery}${payment}${terms}<cac:TaxTotal><cbc:TaxAmount ${amt(t.vatTotal)}</cbc:TaxAmount>${subtotals}</cac:TaxTotal><cac:LegalMonetaryTotal><cbc:LineExtensionAmount ${amt(t.base)}</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount ${amt(t.base)}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount ${amt(t.grossTotal)}</cbc:TaxInclusiveAmount>${t.withheldTotal ? `<cbc:PrepaidAmount ${amt(t.withheldTotal)}</cbc:PrepaidAmount>` : ''}<cbc:PayableAmount ${amt(t.payable)}</cbc:PayableAmount></cac:LegalMonetaryTotal>${lines}</${root}>
+<${root} xmlns="${ns}" xmlns:cac="urn:oasis:names:specification:ubl:schema:xsd:CommonAggregateComponents-2" xmlns:cbc="urn:oasis:names:specification:ubl:schema:xsd:CommonBasicComponents-2"><cbc:CustomizationID>${CUSTOMIZATION}</cbc:CustomizationID><cbc:ID>${x(e.number)}</cbc:ID><cbc:IssueDate>${doc.issued_on}</cbc:IssueDate>${!credit && (doc.due_on || (t.payable > 0 && !doc.payment_condition)) ? `<cbc:DueDate>${doc.due_on ?? doc.issued_on}</cbc:DueDate>` : ''}<cbc:${typeTag}>${typeCode}</cbc:${typeTag}>${notes.map((n) => `<cbc:Note>${x(n)}</cbc:Note>`).join('')}<cbc:DocumentCurrencyCode>${cur}</cbc:DocumentCurrencyCode>${billingRef}${partyXml('AccountingSupplierParty', e.seller)}${partyXml('AccountingCustomerParty', e.buyer)}${delivery}${payment}${terms}<cac:TaxTotal><cbc:TaxAmount ${amt(t.vatTotal)}</cbc:TaxAmount>${subtotals}</cac:TaxTotal><cac:LegalMonetaryTotal><cbc:LineExtensionAmount ${amt(t.base)}</cbc:LineExtensionAmount><cbc:TaxExclusiveAmount ${amt(t.base)}</cbc:TaxExclusiveAmount><cbc:TaxInclusiveAmount ${amt(t.grossTotal)}</cbc:TaxInclusiveAmount>${t.withheldTotal ? `<cbc:PrepaidAmount ${amt(t.withheldTotal)}</cbc:PrepaidAmount>` : ''}<cbc:PayableAmount ${amt(t.payable)}</cbc:PayableAmount></cac:LegalMonetaryTotal>${lines}</${root}>
 `;
   return { ok: true, xml, filename: `${e.number.replace(/[^0-9A-Za-z-]+/g, '_')}-ubl.xml` };
 }

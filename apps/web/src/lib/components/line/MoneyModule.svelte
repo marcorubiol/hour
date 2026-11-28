@@ -102,6 +102,8 @@
     notes: string | null;
     paid_by_person_id: string | null;
     paid_by_name?: string | null;
+    /** K6: the ticket, a private file of the space. */
+    receipt_url?: string | null;
   };
 
   const queryClient = useQueryClient();
@@ -340,7 +342,7 @@
                 <td
                   >{e.description}{#if e.paid_by_person_id}<span class="lmm__cell-muted"
                       >{` · ${t('books.paid_by_named', locale, { name: e.paid_by_name ?? t('books.owed_someone', locale) })}`}{#if e.reimbursed}{` · ${t('books.reimbursed', locale)}`}{/if}</span
-                    >{/if}</td
+                    >{/if}{#if e.receipt_url}<span class="lmm__cell-muted">{' · '}<a class="hit" href={e.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</td
                 >
                 <td class="lmm__cell-amount">{fmtMoney(e.amount)} {e.currency}</td>
                 <td class="lmm__cell-actions">

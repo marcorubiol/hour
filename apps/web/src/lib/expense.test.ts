@@ -138,3 +138,18 @@ describe('lineExpensesQuery (A3: a line spent what its bolos spent too)', () => 
     expect(new URL(q.url, 'https://x').searchParams.has('bolo_ids')).toBe(false);
   });
 });
+
+describe('parseAmountInput (M11)', () => {
+  it('reads an amount as it is typed on a Spanish phone', async () => {
+    const { parseAmountInput } = await import('./expense');
+    expect(parseAmountInput('42,50')).toBe(42.5);
+    expect(parseAmountInput('42.5')).toBe(42.5);
+    expect(parseAmountInput('1.234,56')).toBe(1234.56);
+    expect(parseAmountInput('1,234.56')).toBe(1234.56);
+    expect(parseAmountInput('1.234')).toBe(1234);
+    expect(parseAmountInput('12 €')).toBe(12);
+    expect(parseAmountInput('doce')).toBeNull();
+    expect(parseAmountInput('')).toBeNull();
+    expect(parseAmountInput(7)).toBe(7);
+  });
+});

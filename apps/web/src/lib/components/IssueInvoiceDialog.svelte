@@ -23,7 +23,9 @@
     issueBlockers,
     issuerFixHref,
     needsReverseCharge,
+    REQUIRED_FISCAL,
     REVERSE_CHARGE_TAX_LINES,
+    substitutionChangesNothing,
     type ProformaDocument,
   } from '$lib/proforma';
   import Button from './Button.svelte';
@@ -62,6 +64,13 @@
     !!doc && isLegal(doc) && (blockers.issuer.length > 0 || blockers.payer.length > 0 || doc.payer.state === 'none' || doc.issuer.state === 'none'),
   );
   let reverse = $derived(doc ? needsReverseCharge(doc) : false);
+  /**
+   * B3: a rectificativa that substitutes is how the client's data gets
+   * corrected, so the client's form is open here; while what it would issue
+   * is what already stands, it is not issued (issue_invoice says `no_change`).
+   */
+  let substitution = $derived(doc?.doc_type === 'rectificativa' && doc.status === 'draft' && doc.rectifies?.mode === 'substitution');
+  let unchanged = $derived(doc ? substitutionChangesNothing(doc) : false);
 
   function fieldsText(fields: readonly string[]): string {
     return fields.map((f) => t(`proforma.field_${f}`, locale)).join(', ');
@@ -117,7 +126,7 @@
   });
 
   function issueAndPrint() {
-    if ($issue.isPending || blocked) return;
+    if ($issue.isPending || blocked || unchanged) return;
     // Opened inside the click, so no popup blocker stops it; it gets its page
     // once the invoice is issued, or closes if it is not.
     const tab = window.open('', '_blank');
@@ -143,17 +152,35 @@
             <p>{t('issue.missing_payer_org', locale)}</p>
           {:else if doc.payer.state === 'none' || blockers.payer.length > 0}
             <p>{t('issue.missing_payer', locale, { payer: doc.payer.name ?? '', fields: fieldsText(blockers.payer) })}</p>
-            {#if doc.payer_organization_id}
+            {#if doc.payer_organization_id && !substitution}
               <FiscalIdentity
                 endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
                 queryKey={['organization-fiscal', doc.payer_organization_id]}
                 idPrefix="issue-payer"
                 level={3}
                 startEditing
+                required={REQUIRED_FISCAL}
+                embedded
                 onsaved={() => $repickPayer.mutate()}
               />
             {/if}
           {/if}
+        </section>
+      {/if}
+
+      {#if substitution && doc.payer_organization_id}
+        <section class="issue__note" aria-live="polite">
+          <p>{t(unchanged ? 'issue.client_unchanged' : 'issue.client_fix', locale)}</p>
+          <FiscalIdentity
+            endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
+            queryKey={['organization-fiscal', doc.payer_organization_id]}
+            idPrefix="issue-client"
+            level={3}
+            openAlways
+            required={REQUIRED_FISCAL}
+            embedded
+            onsaved={() => $repickPayer.mutate()}
+          />
         </section>
       {/if}
 
@@ -178,7 +205,7 @@
 
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (open = false)}>{t('create.cancel', locale)}</Button>
-    <Button disabled={!doc || blocked} loading={$issue.isPending} onclick={issueAndPrint}>{t('issue.issue_pdf', locale)}</Button>
+    <Button disabled={!doc || blocked || unchanged} loading={$issue.isPending} onclick={issueAndPrint}>{t('issue.issue_pdf', locale)}</Button>
   {/snippet}
 </Dialog>
 

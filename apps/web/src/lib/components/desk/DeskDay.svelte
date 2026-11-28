@@ -570,8 +570,8 @@
               {#if boardHref}<a href={boardHref} data-testid="desk-next-board"
                   >{boardNew === 1 ? t('desk.next_board_one', locale) : t('desk.next_board', locale, { n: boardNew })} →</a
                 >{/if}
-              {#if whoHref}<a href={whoHref}>{t('commitment.who_goes', locale)} →</a>{/if}
-              {#if expenseOn}<button type="button" data-testid="desk-add-expense" onclick={() => creation.openExpense()}
+              {#if whoHref}<a class="hit" href={whoHref}>{t('commitment.who_goes', locale)} →</a>{/if}
+              {#if expenseOn}<button type="button" class="hit" data-testid="desk-add-expense" onclick={() => creation.openExpense()}
                   >{t('today.add_expense', locale)}</button
                 >{/if}
             </span>

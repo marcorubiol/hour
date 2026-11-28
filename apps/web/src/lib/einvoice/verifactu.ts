@@ -94,9 +94,9 @@ export function qrUrl(f: QrFields): string {
   return `${QR_BASE}${f.sent ? 'ValidarQR' : 'ValidarQRNoVerifactu'}?${query}`;
 }
 
-/** La matriz del QR, fila a fila (true = módulo oscuro), con su margen. */
+/** La matriz del QR, fila a fila (true = módulo oscuro), con su zona muda de 4 módulos (ISO/IEC 18004). */
 export function qrModules(text: string): boolean[][] {
-  return encode(text, { ecc: 'M', border: 2 }).data;
+  return encode(text, { ecc: 'M', border: 4 }).data;
 }
 
 /** Los módulos oscuros como un solo trazado SVG, un cuadrado por módulo. */

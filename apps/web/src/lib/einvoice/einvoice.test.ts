@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildFacturae, personType } from './facturae';
+import { buildFacturae, facturaeTaxId, personType } from './facturae';
 import { buildUbl } from './ubl';
 import { splitNumber } from './common';
 import { countryCode, euVatId } from './country';
@@ -47,7 +47,8 @@ describe('facturae', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.xml).toContain('<SchemaVersion>3.2.2</SchemaVersion>');
-    expect(r.xml).toContain('<TaxIdentificationNumber>ESB12345678</TaxIdentificationNumber>');
+    expect(r.xml).toContain('<ResidenceTypeCode>R</ResidenceTypeCode><TaxIdentificationNumber>B12345678</TaxIdentificationNumber>');
+    expect(r.xml).not.toContain('ESB12345678');
     expect(r.xml).toContain('<InvoiceSeriesCode>FAC 2026</InvoiceSeriesCode>');
     expect(r.xml).toContain('<TaxTypeCode>04</TaxTypeCode><TaxRate>15.00</TaxRate>');
     expect(r.xml).toContain('<InvoiceTotal>2544.00</InvoiceTotal>');
@@ -97,3 +98,28 @@ describe('ubl', () => {
     expect(r.ok && r.xml).toContain('<cbc:PayableAmount currencyID="EUR">2544.00</cbc:PayableAmount>');
   });
 });
+
+describe('review B7 and M7', () => {
+  it('Facturae: a Spanish resident bare, anybody else with the prefix', () => {
+    expect(facturaeTaxId({ taxId: 'ESB12345678', country: 'ES' })).toBe('B12345678');
+    expect(facturaeTaxId({ taxId: 'B12345678', country: 'ES' })).toBe('B12345678');
+    expect(facturaeTaxId({ taxId: '40303265045', country: 'FR' })).toBe('FR40303265045');
+  });
+
+  it('UBL: a domestic exempt line is E with its reason, never VATEX-EU-O', () => {
+    const r = buildUbl(
+      sampleDoc({ total: 2400, tax_lines: [{ id: 't1', label: 'IVA', kind: 'exempt', rate_pct: 0, base_amount: 2400, amount: 0, exempt_reason: 'Exenta art. 20.Uno.14 LIVA', ordinal: 0 }] }),
+    );
+    expect(r.ok && r.xml).toContain('<cbc:ID>E</cbc:ID>');
+    expect(r.ok && r.xml).not.toContain('VATEX-EU-O');
+  });
+
+  it('a credit note pays into nobody: no account, no instalment, and the IRPF note positive', () => {
+    const u = buildUbl(creditDoc());
+    expect(u.ok && u.xml).not.toContain('PayeeFinancialAccount');
+    expect(u.ok && u.xml).toContain('IRPF retenido: 360.00 EUR');
+    const f = buildFacturae(creditDoc());
+    expect(f.ok && f.xml).not.toContain('<PaymentDetails>');
+  });
+});
+

@@ -8,13 +8,14 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
-import { pgGet, type SupabaseEnv } from '$lib/supabase';
+import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 import { countryCode } from '$lib/einvoice/country';
 import {
   FISCAL_PRINT_FIELDS,
   resolveParty,
+  toFiscalPrint,
   type InvoiceDocType,
   type ProformaDocument,
   type ProformaLine,
@@ -51,7 +52,7 @@ type InvoiceRow = {
   rectified: { id: string; number: string | null; issued_on: string } | null;
   project: { name: string } | null;
   payer: { name: string } | null;
-  lines: ProformaLine[];
+  lines: (ProformaLine & { bolo_id: string | null })[];
   tax_lines: ProformaTaxLine[];
 };
 
@@ -69,7 +70,7 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
         'rectified:rectifies_invoice_id(id,number,issued_on)',
         'project:project_id(name)',
         'payer:workspace_organization!invoice_workspace_payer_organization_fkey(name)',
-        'lines:invoice_line(description,quantity,unit_amount,line_total)',
+        'lines:invoice_line(description,quantity,unit_amount,line_total,bolo_id)',
         'tax_lines:invoice_tax_line(id,label,kind,rate_pct,base_amount,amount,exempt_reason,ordinal)',
       ].join(','),
       'lines.order': 'created_at.asc',
@@ -82,10 +83,11 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
     name: string;
     slug: string;
     country: string | null;
+    timezone: string | null;
     fiscal_identity_id: string | null;
     account_id: string;
   }>(env, 'workspace', jwt, {
-    search: { id: `eq.${inv.workspace_id}`, select: 'name,slug,country,fiscal_identity_id,account_id' },
+    search: { id: `eq.${inv.workspace_id}`, select: 'name,slug,country,timezone,fiscal_identity_id,account_id' },
   });
   const ws = workspaces[0] ?? null;
 
@@ -108,13 +110,52 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
     for (const row of data) rows.set(row.id, row);
   }
 
+  // ADR-271: whether it has its Verifactu alta, and for a rectificativa what
+  // stands of the invoice it corrects (`invoice_issue_context`).
+  const { data: ctxRows } = await pgPostRpc<{
+    has_record: boolean;
+    standing_subtotal: number | null;
+    standing_payer: unknown;
+  } | null>(env, 'invoice_issue_context', jwt, { p_invoice_id: inv.id });
+  const ctx = ctxRows[0] ?? null;
+
+  // A draft shows the dates it will carry: issued today on the space's clock,
+  // and the operation on the last function of its bolos when that is another
+  // day (what issue_invoice will write).
+  let issuedOn = inv.issued_on;
+  let operationDate = inv.operation_date;
+  if (inv.status === 'draft') {
+    const tz = ws?.timezone || 'Europe/Madrid';
+    const dayIn = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
+    issuedOn = dayIn(new Date());
+    const bolos = [...new Set(inv.lines.map((l) => l.bolo_id).filter((x): x is string => Boolean(x)))];
+    if (!operationDate && bolos.length > 0) {
+      const { data: perfs } = await pgGet<{ performed_at: string }>(env, 'performance', jwt, {
+        search: {
+          bolo_id: `in.(${bolos.join(',')})`,
+          deleted_at: 'is.null',
+          status: 'neq.cancelled',
+          select: 'performed_at',
+          order: 'performed_at.desc',
+          limit: '1',
+        },
+      });
+      const last = perfs[0] ? dayIn(new Date(perfs[0].performed_at)) : null;
+      operationDate = last && last !== issuedOn ? last : null;
+    }
+  }
+
   return {
     id: inv.id,
     doc_type: inv.doc_type,
     number: inv.number,
     status: inv.status,
-    issued_on: inv.issued_on,
-    operation_date: inv.operation_date,
+    issued_on: issuedOn,
+    operation_date: operationDate,
+    has_record: ctx?.has_record ?? false,
+    standing: ctx && ctx.standing_subtotal !== null && ctx.standing_subtotal !== undefined
+      ? { subtotal: Number(ctx.standing_subtotal), payer: toFiscalPrint(ctx.standing_payer) }
+      : null,
     country: countryCode(inv.country) ?? countryCode(ws?.country),
     rectifies:
       inv.doc_type === 'rectificativa' && inv.rectified && inv.rectification_mode && inv.rectification_code

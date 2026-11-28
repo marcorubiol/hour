@@ -59,11 +59,17 @@ function residence(country: string): 'R' | 'U' | 'E' {
   return ['AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'FI', 'FR', 'GR', 'HR', 'HU', 'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK'].includes(country) ? 'U' : 'E';
 }
 
-/** The tax id with its country prefix, as Facturae writes it («ESB12345678»). */
-function prefixedId(p: EParty): string {
+/**
+ * The tax id as Facturae writes it: a Spanish resident (`R`) bare
+ * («B12345678»: FACe and e-FACT check it against the census without the
+ * prefix); anybody else with their country's («FR40303265045»).
+ */
+export function facturaeTaxId(p: Pick<EParty, 'taxId' | 'country'>): string {
+  if (p.country === 'ES') return p.taxId.replace(/^ES(?=[0-9A-Z]{9}$)/, '');
   const prefix = p.country === 'GR' ? 'EL' : p.country;
   return p.taxId.startsWith(prefix) ? p.taxId : `${prefix}${p.taxId}`;
 }
+const prefixedId = facturaeTaxId;
 
 function address(p: EParty): string {
   const code = iso3(p.country) ?? 'ESP';
@@ -130,7 +136,8 @@ export function buildFacturae(doc: ProformaDocument): FacturaeResult {
     })
     .join('');
   const iban = doc.issuer.fiscal?.iban?.replace(/\s+/g, '');
-  const payment = iban
+  // A credit note gives back: no instalment to pay into the issuer's account.
+  const payment = iban && t.payable > 0
     ? `<PaymentDetails><Installment><InstallmentDueDate>${doc.due_on ?? doc.issued_on}</InstallmentDueDate><InstallmentAmount>${total}</InstallmentAmount><PaymentMeans>04</PaymentMeans><AccountToBeCredited><IBAN>${x(iban)}</IBAN></AccountToBeCredited></Installment></PaymentDetails>`
     : '';
   const literals = t.vat.filter((v) => v.exemptReason).map((v) => `<LegalReference>${x(v.exemptReason!)}</LegalReference>`);

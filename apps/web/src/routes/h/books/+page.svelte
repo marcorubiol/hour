@@ -1596,13 +1596,15 @@
                       <b>{o.name ?? t('books.owed_someone', locale)}</b>
                       <span class="mny__owed-total">{o.totals.map(([c, n]) => `${fmtMoney(n)} ${c}`).join(' · ')}</span>
                     </p>
-                    <ul class="mny__expenses" role="list">
+                    <ul class="mny__expenses mny__expenses--rm" role="list">
                       {#each o.items as e (e.id)}
                         <li>
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
-                          <span class="mny__expense-description">{e.description}</span>
+                          <!-- B6: the ticket where it is paid back. -->
+                          <span class="mny__expense-description">{e.description}{#if e.receipt_url}<span class="mny__expense-counter">{' · '}<a class="hit" href={e.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
                           <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.debt_pay', locale)}</Button></span>
                           <strong>{fmtFee(e.amount, e.currency)}</strong>
+                          <Button size="xs" variant="quiet" onclick={() => removals.remove(e.id, { message: t('books.expense_removed', locale, { what: e.description }), url: `/api/expenses/${e.id}` })}>{t('books.remove', locale)}</Button>
                         </li>
                       {/each}
                     </ul>
@@ -1614,7 +1616,7 @@
               {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
-                  <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}{#if expense.receipt_url}<span class="mny__expense-counter">{' · '}<a href={expense.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
+                  <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}{#if expense.receipt_url}<span class="mny__expense-counter">{' · '}<a class="hit" href={expense.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
                   <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
                   <Button size="xs" variant="quiet" onclick={() => removals.remove(expense.id, { message: t('books.expense_removed', locale, { what: expense.description }), url: `/api/expenses/${expense.id}` })}>{t('books.remove', locale)}</Button>

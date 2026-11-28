@@ -228,3 +228,19 @@ export function expenseAnchors(
     })),
   ];
 }
+
+/**
+ * An amount as a person types it on a Spanish phone (M11): «42,50», «42.5»,
+ * «1.234,56», «1,234.56», «42 €». The last separator followed by one or two
+ * digits is the decimal mark; the others group thousands. Null when it is not
+ * an amount.
+ */
+export function parseAmountInput(raw: string | number | null | undefined): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  const s = (raw ?? '').replace(/[\s€$£]/g, '');
+  if (!/^-?[0-9.,]+$/.test(s)) return null;
+  const m = /^(.*)[.,](\d{1,2})$/.exec(s);
+  const whole = (m ? m[1]! : s).replace(/[.,]/g, '');
+  const n = Number(m ? `${whole}.${m[2]}` : whole);
+  return whole === '' || whole === '-' || !Number.isFinite(n) ? null : n;
+}

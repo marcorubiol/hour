@@ -30,7 +30,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { toastCreated } from '$lib/created';
   import { localDayISO } from '$lib/datetime';
-  import { categoryLabel, EXPENSE_CATEGORIES, QUICK_CATEGORIES, type ExpenseAnchor } from '$lib/expense';
+  import { categoryLabel, EXPENSE_CATEGORIES, parseAmountInput, QUICK_CATEGORIES, type ExpenseAnchor } from '$lib/expense';
   import { FormErrors } from '$lib/form-errors.svelte';
   import { appLocale, t } from '$lib/i18n';
   import { meQueryOptions, teamQueryOptions } from '$lib/nav-queries';
@@ -219,7 +219,7 @@
 
   const createExpense = createMutation({
     mutationFn: async () => {
-      const amount = Number(String(eAmount).trim());
+      const amount = parseAmountInput(eAmount) ?? NaN;
       const [kind, id] = eAnchor.split(':');
       const body = await mutateJSON<{ expense?: { id?: string } }>('POST', '/api/expenses', {
         ...(kind === 'bolo' ? { bolo_id: id } : { line_id: id }),
@@ -266,8 +266,8 @@
   function submit() {
     if ($createExpense.isPending) return;
     formErrors.clear();
-    const amount = Number(String(eAmount).trim());
-    if (!String(eAmount).trim() || !Number.isFinite(amount) || amount <= 0) {
+    const amount = parseAmountInput(eAmount);
+    if (amount === null || amount <= 0) {
       formErrors.set(amountId, t('books.amount_gt_zero', locale));
     }
     if (!/^[A-Z]{3}$/.test(eCurrency.trim().toUpperCase())) formErrors.set(currencyId, t('books.currency_code', locale));
@@ -294,7 +294,8 @@
   >
     <!-- The camera first (K6): one big tile; on a phone it opens the camera. -->
     <label class="expense-photo" class:expense-photo--done={receiptFile}>
-      <input type="file" accept={PRIVATE_FILE_ACCEPT} capture="environment" onchange={pickReceipt} disabled={!workspaceId} />
+      <!-- No `capture`: the phone offers the camera, the library or a file (a PDF ticket) (M6). -->
+      <input type="file" accept={PRIVATE_FILE_ACCEPT} onchange={pickReceipt} disabled={!workspaceId} />
       {#if receiptPreview}
         <img src={receiptPreview} alt={t('expense.photo_alt', locale)} />
       {/if}
@@ -309,8 +310,8 @@
     <Input
       id={amountId}
       label={t('books.amount_cur', locale, { currency: eCurrency || 'EUR' })}
-      type="number"
-      step="0.01"
+      inputmode="decimal"
+      autocomplete="off"
       bind:value={eAmount}
       required
       error={formErrors.of(amountId)}

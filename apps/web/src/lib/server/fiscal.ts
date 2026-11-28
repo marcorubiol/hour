@@ -4,6 +4,7 @@
  * written; a blank one clears it. `legal_name` is required.
  */
 import * as v from 'valibot';
+import { countryCode } from '$lib/einvoice/country';
 
 const text = (max: number) => v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max))), null);
 
@@ -15,7 +16,19 @@ export const ReceiverFiscalSchema = v.object({
   postal_code: text(30),
   city: text(120),
   region: text(120),
-  country: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.regex(/^([A-Za-z]{2})?$/))), null),
+  // «France», «España», «fr»: written as people write it, kept as ISO-2
+  // (Facturae, UBL and the EU VAT rule read the code). Unknown stays refused.
+  country: v.optional(
+    v.nullable(
+      v.pipe(
+        v.string(),
+        v.trim(),
+        v.transform((s) => (s === '' ? '' : (countryCode(s) ?? s))),
+        v.regex(/^([A-Za-z]{2})?$/, 'country'),
+      ),
+    ),
+    null,
+  ),
 });
 
 export const IssuerFiscalSchema = v.object({

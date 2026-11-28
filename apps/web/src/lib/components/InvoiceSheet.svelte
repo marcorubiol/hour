@@ -27,6 +27,7 @@
     partyVatId,
     titleKey,
     type ProformaDocument,
+    groupIban,
     type ProformaParty,
   } from '$lib/proforma';
 
@@ -53,14 +54,27 @@
     });
   }
 
-  /** The Verifactu QR: only on an issued legal invoice, with the issuer's NIF. */
+  /**
+   * The Verifactu QR: only on an issued legal invoice that has its record
+   * (one issued before ADR-271 has none, and a QR would point at nothing).
+   */
   let qr = $derived.by(() => {
-    if (!isLegal(doc) || doc.status === 'draft' || !doc.number || !doc.issuer.fiscal?.tax_id) return null;
+    if (!isLegal(doc) || doc.status === 'draft' || !doc.has_record || !doc.number || !doc.issuer.fiscal?.tax_id) return null;
     const base = doc.subtotal + doc.tax_lines.filter((x) => x.kind === 'add').reduce((s, x) => s + x.amount, 0);
     const url = qrUrl({ nif: doc.issuer.fiscal.tax_id, number: doc.number, issuedOn: doc.issued_on, total: base });
     const modules = qrModules(url);
     return { url, size: modules.length, path: qrPath(modules) };
   });
+
+  /** A credit note gives back: no due date to meet, no account to pay into. */
+  let credit = $derived(isLegal(doc) && doc.total <= 0);
+
+  /** A party's lines; on an intra-EU invoice its NIF line is the full VAT ID, once. */
+  function lines(party: ProformaParty, vat: string | null): string[] {
+    const out = partyLines(party);
+    if (vat && party.fiscal?.tax_id && out[1]) out[1] = `${t('invoice_doc.vat_id', locale)} ${vat}`;
+    return out;
+  }
 </script>
 
 <article class="inv-sheet">
@@ -87,12 +101,14 @@
       {#if doc.operation_date && doc.operation_date !== doc.issued_on}
         <div><dt>{t('invoice_doc.operation_date', locale)}</dt><dd>{dayMonthYear(doc.operation_date, tag)}</dd></div>
       {/if}
-      <div>
-        <dt>{t('proforma.due', locale)}</dt>
-        <dd>
-          {#if doc.due_on}{dayMonthYear(doc.due_on, tag)}{:else}<span class="inv-sheet__gap">{t('books.not_set', locale)}</span>{/if}
-        </dd>
-      </div>
+      {#if !credit}
+        <div>
+          <dt>{t('proforma.due', locale)}</dt>
+          <dd>
+            {#if doc.due_on}{dayMonthYear(doc.due_on, tag)}{:else}<span class="inv-sheet__gap">{t('books.not_set', locale)}</span>{/if}
+          </dd>
+        </div>
+      {/if}
     </dl>
   </header>
 
@@ -111,16 +127,15 @@
 
   <div class="inv-sheet__parties">
     {#each [['issuer', doc.issuer], ['payer', doc.payer]] as const as [role, party] (role)}
-      {@const lines = partyLines(party)}
       {@const hole = gap(party, role)}
       {@const fix = role === 'issuer' ? issuerFixHref(doc) : null}
       {@const vat = partyVatId(doc, role)}
+      {@const printed = lines(party, vat)}
       <div class="inv-sheet__party">
         <h2 class="inv-sheet__label">{t(isLegal(doc) && role === 'payer' ? 'invoice_doc.client' : `proforma.${role}`, locale)}</h2>
-        {#each lines as line, i (i)}
+        {#each printed as line, i (i)}
           <p class:inv-sheet__name={i === 0}>{line}</p>
         {/each}
-        {#if vat}<p>{t('invoice_doc.vat_id', locale)} {vat}</p>{/if}
         {#if hole}
           <p class="inv-sheet__gap">
             {hole}{#if fix}{' '}<a href={fix}>{t('proforma.fix_in_settings', locale)}</a>{/if}
@@ -132,6 +147,8 @@
 
   {#if doc.project}<p class="inv-sheet__faint">{doc.project.name}</p>{/if}
 
+  <!-- On a phone the table stacks (a container query); on paper it is a table. -->
+  <div class="inv-sheet__lines-box">
   <table class="inv-sheet__lines">
     <thead>
       <tr>
@@ -144,17 +161,18 @@
     <tbody>
       {#each doc.lines as line, i (i)}
         <tr>
-          <td>{line.description}</td>
-          <td class="inv-sheet__num">{line.quantity}</td>
-          <td class="inv-sheet__num">{money(line.unit_amount)}</td>
-          <td class="inv-sheet__num">{money(line.line_total)}</td>
+          <td class="inv-sheet__concept">{line.description}</td>
+          <td class="inv-sheet__num" data-label={t('proforma.quantity', locale)}>{line.quantity}</td>
+          <td class="inv-sheet__num" data-label={t('proforma.unit_price', locale)}>{money(line.unit_amount)}</td>
+          <td class="inv-sheet__num" data-label={t('proforma.amount', locale)}>{money(line.line_total)}</td>
         </tr>
       {/each}
     </tbody>
   </table>
+  </div>
 
   <dl class="inv-sheet__totals">
-    <div><dt>{t('books.subtotal', locale)}</dt><dd>{money(doc.subtotal)}</dd></div>
+    <div><dt>{t(isLegal(doc) ? 'invoice_doc.base' : 'books.subtotal', locale)}</dt><dd>{money(doc.subtotal)}</dd></div>
     {#each orderedTaxes(doc.tax_lines) as tax (tax.id)}
       <div>
         <dt>{taxLineLabel(tax)}</dt>
@@ -175,12 +193,12 @@
     <p class="inv-sheet__mention">{tax.exempt_reason}</p>
   {/each}
 
-  {#if doc.payment_condition || doc.issuer.fiscal?.iban}
+  {#if !credit && (doc.payment_condition || doc.issuer.fiscal?.iban)}
     <div class="inv-sheet__foot">
       <h2 class="inv-sheet__label">{t('proforma.payment', locale)}</h2>
       {#if doc.payment_condition}<p>{doc.payment_condition}</p>{/if}
       {#if doc.issuer.fiscal?.iban}
-        <p>IBAN {doc.issuer.fiscal.iban}{#if doc.issuer.fiscal.swift_bic} · BIC {doc.issuer.fiscal.swift_bic}{/if}</p>
+        <p>IBAN {groupIban(doc.issuer.fiscal.iban)}{#if doc.issuer.fiscal.swift_bic}{` · BIC ${doc.issuer.fiscal.swift_bic}`}{/if}</p>
       {/if}
     </div>
   {/if}
@@ -306,6 +324,55 @@
       font-size: var(--text-xs);
       font-style: italic;
       color: var(--text-faint);
+    }
+
+    .inv-sheet__lines-box {
+      container-type: inline-size;
+    }
+
+    .inv-sheet__concept {
+      overflow-wrap: anywhere;
+    }
+
+    /* Narrow (a phone): each line is a small card, the concept on top and
+       quantity, price and amount under it with their own word. */
+    @container (inline-size < 32rem) {
+      .inv-sheet__lines thead {
+        position: absolute;
+        inline-size: 0;
+        block-size: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .inv-sheet__lines tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--space-2xs) var(--space-s);
+        padding-block: var(--space-xs);
+        border-block-end: var(--line-hairline) solid var(--border-color-light);
+      }
+
+      .inv-sheet__lines td {
+        border: 0;
+        padding: 0;
+      }
+
+      .inv-sheet__lines .inv-sheet__concept {
+        grid-column: 1 / -1;
+      }
+
+      .inv-sheet__lines .inv-sheet__num {
+        padding-inline-start: 0;
+        white-space: normal;
+      }
+
+      .inv-sheet__lines .inv-sheet__num::before {
+        content: attr(data-label);
+        display: block;
+        font-size: var(--text-xs);
+        color: var(--text-faint);
+      }
     }
 
     .inv-sheet__lines {
