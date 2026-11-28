@@ -585,6 +585,8 @@
   "planner.cast_going": "van {n}",
   "planner.cast_missing_one": "falta {names}",
   "planner.cast_missing_n": "faltan {names}",
+  "planner.cast_maybe": "quizá falta {names}",
+  "planner.cast_open": "sin contestar {names}",
   "planner.no_cast@music": "sin formación",
   "planner.no_cast@mixed": "sin reparto ni formación",
   "planner.now": "Ir a hoy",

@@ -550,6 +550,8 @@
   "planner.cast_going": "{n} y vont",
   "planner.cast_missing_one": "manque {names}",
   "planner.cast_missing_n": "manquent {names}",
+  "planner.cast_maybe": "{names} peut-être absent·e",
+  "planner.cast_open": "sans réponse : {names}",
   "planner.no_cast@music": "sans musiciens",
   "planner.no_cast@mixed": "sans distribution ni musiciens",
   "planner.now": "Aller à aujourd’hui",

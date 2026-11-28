@@ -585,6 +585,8 @@
   "planner.cast_going": "hi van {n}",
   "planner.cast_missing_one": "falta {names}",
   "planner.cast_missing_n": "falten {names}",
+  "planner.cast_maybe": "potser falta {names}",
+  "planner.cast_open": "sense contestar {names}",
   "planner.no_cast@music": "sense formació",
   "planner.no_cast@mixed": "sense repartiment ni formació",
   "planner.now": "Anar a avui",

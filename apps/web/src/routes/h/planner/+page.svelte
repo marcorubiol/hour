@@ -108,7 +108,7 @@
   import { performanceThread, dateThread, stripWindow, hourOf } from '$lib/day-strip';
   import DayBox from '$lib/components/planner/DayBox.svelte';
   import TripLeg from '$lib/components/TripLeg.svelte';
-  import { goingLine, peopleOf } from '$lib/people';
+  import { attendance, goingLine, peopleOf } from '$lib/people';
   import { timedStages } from '$lib/pulse';
   import { tripGroupHead, tripGroupName } from '$lib/travel-stage';
   import { hasAppEntryBefore } from '$lib/back';
@@ -950,24 +950,23 @@
       one: t('planner.cast_you_one', locale),
       many: t('planner.cast_you', locale),
     });
+  const goingWords = {
+    going: (n: number) => t('planner.cast_going', locale, { n }),
+    missing: (names: string, n: number) => t(n === 1 ? 'planner.cast_missing_one' : 'planner.cast_missing_n', locale, { names }),
+    maybe: (names: string) => t('planner.cast_maybe', locale, { names }),
+    open: (names: string) => t('planner.cast_open', locale, { names }),
+  };
   /** «van 5 · falta Marco» (P7): the cast counted, who of it is out named
       (a «no voy», or an absence of theirs over the day). [] is «sin reparto». */
   function goingOf(p: PerformanceEvent): string[] {
-    const roster = p.person_ids ?? [];
-    const going = roster.length > 0 ? roster : peopleOf({ commitments: p.commitments }).personIds;
     const day = perfDayKey(p);
     const ws = perfWorkspaceId(p);
-    const out = new Map<string, { tentative: boolean }>();
+    const absent = new Map<string, { tentative: boolean }>();
     for (const b of allBlackouts) {
       if (!b.person_id || b.workspace_id !== ws || day < b.starts_on || day > b.ends_on) continue;
-      if (!out.has(b.person_id) || out.get(b.person_id)!.tentative) out.set(b.person_id, { tentative: b.certainty === 'tentative' });
+      if (!absent.has(b.person_id) || absent.get(b.person_id)!.tentative) absent.set(b.person_id, { tentative: b.certainty === 'tentative' });
     }
-    for (const c of p.commitments ?? []) if (c.state === 'not_going') out.set(c.person_id, { tentative: false });
-    const line = goingLine(going, out, personNames, {
-      going: (n) => t('planner.cast_going', locale, { n }),
-      missing: (names, n) => t(n === 1 ? 'planner.cast_missing_one' : 'planner.cast_missing_n', locale, { names }),
-      maybe: (name) => `${name}?`,
-    });
+    const line = goingLine(attendance({ roster: p.person_ids, commitments: p.commitments }, absent), personNames, goingWords);
     return line ? [line] : [];
   }
   let personNames = $derived.by(() => {
@@ -1632,7 +1631,8 @@
         slip: sl,
         // Data or the honest word — the project-team inference is not drawn
         // here (design law: four people affirmed at a radio at 10h).
-        cast: goesOf(p),
+        // One reading of who goes (Neon B7): the line, not every name.
+        cast: goingOf(p),
         clash: cl?.clash ?? null,
         clashPeople: cl?.people ?? false,
       };

@@ -585,6 +585,8 @@
   "planner.cast_going": "{n} going",
   "planner.cast_missing_one": "{names} missing",
   "planner.cast_missing_n": "{names} missing",
+  "planner.cast_maybe": "{names} may be out",
+  "planner.cast_open": "no answer from {names}",
   "planner.no_cast@music": "no band",
   "planner.no_cast@mixed": "no cast or band",
   "planner.now": "Go to today",

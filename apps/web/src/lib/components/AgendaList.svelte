@@ -636,7 +636,7 @@
             {@const sl = row.slip}
             {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
             {@const sub = under(row)}
-            {@const cast = row.kind === 'perf' && !phone.current ? (castOf?.(row.perf) ?? null) : null}
+            {@const cast = row.kind === 'perf' ? (castOf?.(row.perf) ?? null) : null}
             {@const open = row.kind === 'date' && onDateOpen ? () => onDateOpen?.(row.date) : undefined}
             <div
               class="ag__it"
@@ -670,7 +670,7 @@
                   >
                 {/if}
                 <!-- WHO GOES, the third line (Marco, 16-11; `styles/cast.css`),
-                     on a desktop: the phone keeps the row to two lines. -->
+                     on every width since Neon B7: «van 5 · falta Marco» is short. -->
                 {#if cast && row.kind === 'perf'}
                   <span class="ag__cast cast-line" class:cast-line--none={cast.length === 0}
                     >{cast.length > 0 ? cast.join(' · ') : noCastWord(tradeFor(perfWorkspaceId(row.perf)))}</span

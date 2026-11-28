@@ -289,26 +289,70 @@ export function personRowKeys(
 }
 
 /**
- * «VAN 5 · FALTA MARCO» (P7, revisión 28-11): what matters of who goes, in
- * one line, instead of the six names of the cast. `going` is who the row
- * counts (its roster, else whoever said «voy»); `out` is who of them will
- * not be there (a «no voy», or an absence over the day). Null when the row
- * names nobody: the host says its own «sin reparto».
+ * WHO GOES, ONE READING (P7, Neon B7): the same answer in Hoy, the Agenda,
+ * the day and the record.
+ *
+ * - Once anybody has answered the row, `going` is who said «voy»; `out` is
+ *   who said «no voy» or is away that day; `open` is the rest of the roster,
+ *   who has not answered («sin contestar»).
+ * - While nobody has answered, the roster is the plan: `going` is the roster
+ *   less who is away.
+ * An absence that is only provisional is `tentative` («quizá falta»).
+ */
+export interface Attendance {
+  going: string[];
+  out: Map<string, { tentative: boolean }>;
+  open: string[];
+}
+
+export function attendance(
+  row: { roster?: readonly string[] | null; commitments?: readonly Commitment[] | null },
+  absent: ReadonlyMap<string, { tentative: boolean }> = new Map(),
+): Attendance {
+  const roster = dedupe(row.roster ?? []);
+  const said = row.commitments ?? [];
+  const notGoing = new Set(said.filter((c) => c.state === 'not_going').map((c) => c.person_id));
+  const saidGoing = dedupe(said.filter((c) => c.state === 'going' && !notGoing.has(c.person_id)).map((c) => c.person_id));
+  const answered = said.length > 0;
+  const everyone = dedupe([...roster, ...saidGoing, ...notGoing]);
+  const out = new Map<string, { tentative: boolean }>();
+  for (const id of everyone) {
+    if (notGoing.has(id)) out.set(id, { tentative: false });
+    else if (absent.has(id)) out.set(id, absent.get(id)!);
+  }
+  const going = (answered ? saidGoing : roster).filter((id) => !out.has(id));
+  const open = answered ? roster.filter((id) => !out.has(id) && !saidGoing.includes(id)) : [];
+  return { going, out, open };
+}
+
+/**
+ * «VAN 5 · FALTA MARCO» (P7): what matters of who goes, in one line, instead
+ * of every name: how many go, who will not be there, who may not, who has
+ * not answered. Null when the row names nobody: the host says its own «sin
+ * reparto».
  */
 export function goingLine(
-  going: readonly string[],
-  out: ReadonlyMap<string, { tentative: boolean }>,
+  a: Attendance,
   names: ReadonlyMap<string, string>,
-  words: { going: (n: number) => string; missing: (names: string, n: number) => string; maybe: (name: string) => string },
+  words: {
+    going: (n: number) => string;
+    missing: (names: string, n: number) => string;
+    maybe: (names: string) => string;
+    open: (names: string) => string;
+  },
 ): string | null {
-  const ids = dedupe(going);
-  if (ids.length === 0) return null;
+  if (a.going.length === 0 && a.out.size === 0 && a.open.length === 0) return null;
   const first = (id: string) => (names.get(id) ?? '').trim().split(/\s+/)[0] || null;
-  const missing = ids.filter((id) => out.has(id));
-  const said = missing.map((id) => {
-    const n = first(id);
-    return n && out.get(id)?.tentative ? words.maybe(n) : n;
-  }).filter((n): n is string => Boolean(n));
-  const head = words.going(ids.length - missing.length);
-  return said.length > 0 ? `${head} · ${words.missing(said.join(', '), said.length)}` : head;
+  const say = (ids: string[]) => ids.map(first).filter((n): n is string => Boolean(n));
+  const sure = say([...a.out].filter(([, o]) => !o.tentative).map(([id]) => id));
+  const maybe = say([...a.out].filter(([, o]) => o.tentative).map(([id]) => id));
+  const open = say(a.open);
+  return [
+    words.going(a.going.length),
+    sure.length ? words.missing(sure.join(', '), sure.length) : null,
+    maybe.length ? words.maybe(maybe.join(', ')) : null,
+    open.length ? words.open(open.join(', ')) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
