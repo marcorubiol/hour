@@ -462,20 +462,30 @@
   // A trip goes to a performance or comes back from one: the nearest says
   // where to, and which way. Again whenever the day or the project moves.
   let tripGuess = $derived(d.type === 'travel_day' ? deduceTrip(d.when.day, nearPerfs) : null);
+  /** What the last guess wrote into the trip's fields. */
+  let tripFilled = { origin: '', city: '', performance: '' };
   $effect(() => {
     if (!open || d.type !== 'travel_day' || !$nearQuery.isSuccess) return;
     const key = `${d.project}|${d.when.day}`;
     if (seeded.trip === key) return;
     seeded.trip = key;
-    if (!tripGuess) return;
+    // A GUESS IS NOT A CHOICE (Neon M6): what the last guess filled, and
+    // nobody has changed since, gives way to the new day's guess (or goes,
+    // with no guess); only what was typed stays.
+    const keep = (k: 'origin' | 'city' | 'performance') => (d[k] === tripFilled[k] ? '' : d[k]);
     const filled = fillEmpty(
-      { origin: d.origin, city: d.city, performance: d.performance },
-      { origin: tripGuess.origin, city: tripGuess.destination, performance: tripGuess.performance_id },
+      { origin: keep('origin'), city: keep('city'), performance: keep('performance') },
+      tripGuess ? { origin: tripGuess.origin, city: tripGuess.destination, performance: tripGuess.performance_id } : {},
     );
+    tripFilled = {
+      origin: filled.origin !== keep('origin') ? filled.origin : '',
+      city: filled.city !== keep('city') ? filled.city : '',
+      performance: filled.performance !== keep('performance') ? filled.performance : '',
+    };
     d.origin = filled.origin;
     d.city = filled.city;
     d.performance = filled.performance;
-    if (!touched.direction) d.direction = tripGuess.direction;
+    if (tripGuess && !touched.direction) d.direction = tripGuess.direction;
   });
   let tripHint = $derived.by(() => {
     if (!tripGuess || d.performance !== tripGuess.performance_id) return '';
