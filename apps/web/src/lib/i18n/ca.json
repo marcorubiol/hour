@@ -3967,5 +3967,7 @@
   "books.remind_conversation": "Anar a la conversa",
   "books.remind_text": "Text",
   "bolo.remind": "Recordar",
-  "bolo.make_invoice": "Fer factura"
+  "bolo.make_invoice": "Fer factura",
+  "books.debt_paid_partial": "De {name} només s'han marcat {saved} de {n} despeses. Les altres poden ser d'un projecte els diners del qual no edites.",
+  "books.debt_undo_partial": "{n} despeses continuen marcades com a retornades."
 }

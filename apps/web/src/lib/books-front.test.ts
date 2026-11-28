@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boloMoney, invoicesByBolo, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
-import { moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
+import { actFits, expensesInScope, frontEmpty, moneyResult, owedRows, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
 import type { ExpenseItem } from './expense';
 
 // Saturday 28 November 2026, the day of the first Zaragoza function.
@@ -161,5 +161,103 @@ describe('Ha quedado, a tour on its own page', () => {
 			today: TODAY,
 		});
 		expect(r.total[0]).toMatchObject({ collected: 2800, spent: 999, left: 1801 });
+	});
+});
+
+describe('Zaragoza: advance at signing, invoice of the total, the rest paid (review 1)', () => {
+	const pay = (id: string, amount: number) => ({
+		id: `p-${id}`, workspace_id: 'w', invoice_id: 'zi', amount, received_on: '2026-12-20', method: 'transfer' as const,
+		reference: null, notes: null, created_at: '2026-12-20T10:00:00Z',
+	});
+	const base = { id: 'zgz', status: 'done', fee_amount: 5200, first_performed_at: '2026-11-28T19:00:00Z', last_performed_at: '2026-11-29T19:00:00Z' };
+	const doc = invoice({ id: 'zi', bolo: 'zgz', status: 'issued', subtotal: 5200, total: 5512, issued_on: '2026-11-30' });
+	const step = (collected: number, docs: MoneyInvoiceItem[]) => {
+		const b = bolo({ ...base, collected });
+		const c: MoneyContext = { invoicesByBolo: invoicesByBolo(docs), termsByPayer: new Map(), modeOf: () => 'legal', today: new Date('2026-12-21T10:00:00Z') };
+		const m = boloMoney(b, c);
+		const r = moneyResult({ bolos: [b], moneyOf: (x) => boloMoney(x, c), expenses: [], incomes: [], lines: new Map(), projects: new Map(), season: null, today: TODAY });
+		return { m, left: r.total[0]!.left };
+	};
+	it('collected + pending stays the fee from the advance to the last payment', () => {
+		const advance = step(1560, [doc]);
+		expect(advance.m.owed).toBe(3952);
+		expect(advance.m.collectedBase).toBe(1560);
+		expect(advance.m.collectedBase + advance.m.pendingBase).toBe(5200);
+		const paid = step(1560 + 3952, [{ ...doc, status: 'paid', payments: [pay('rest', 3952)] }]);
+		expect(paid.m.owed).toBe(0);
+		expect(paid.m.collectedBase).toBe(5200);
+		expect(paid.m.pendingBase).toBe(0);
+		expect(paid.left).toBe(advance.left);
+	});
+	it('a two-bolo invoice is not counted whole in each bolo (review 8)', () => {
+		const two = invoice({ id: 'two', bolo: 'a', status: 'paid', subtotal: 2000, total: 2120, lines: [{ bolo_id: 'a' }, { bolo_id: 'b' }], payments: [{ ...pay('two', 2120), invoice_id: 'two' }] });
+		const c: MoneyContext = { invoicesByBolo: invoicesByBolo([two]), termsByPayer: new Map(), modeOf: () => 'legal', today: TODAY };
+		const a = boloMoney(bolo({ id: 'a', fee_amount: 1000 }), c);
+		const b2 = boloMoney(bolo({ id: 'b', fee_amount: 1000 }), c);
+		expect(a.collectedBase + b2.collectedBase).toBeLessThanOrEqual(2000);
+	});
+});
+
+describe('a pinned tour (review 2)', () => {
+	const lines = new Map([
+		['gira', { name: "Gira d'hivern", projectId: 'vr' }],
+		['creacio', { name: 'Creació', projectId: 'vr' }],
+	]);
+	const feed = [
+		expense({ id: 'gas', bolo_id: 'zgz', amount: 120 }),
+		expense({ id: 'van', line_id: 'gira', amount: 400 }),
+		expense({ id: 'other', line_id: 'creacio', amount: 250 }),
+		expense({ id: 'elsewhere', bolo_id: 'not-on-screen', amount: 77 }),
+	];
+	const pinnedTour = { isEmpty: false, workspaceIds: [], lineIds: ['gira'], projects: [] };
+	it('sees its own expenses and its bolos\', not the other tours of its show', () => {
+		const seen = expensesInScope(feed, pinnedTour, new Set(['zgz']), lines);
+		expect(seen.map((e) => e.id)).toEqual(['gas', 'van']);
+		const r = moneyResult({ bolos: [zgz], moneyOf, expenses: seen, incomes: [], lines, projects: new Map(), season: 2026, today: TODAY });
+		expect(r.total[0]!.spent).toBe(520);
+		expect(r.lines.map((l) => l.id)).toEqual(['gira']);
+	});
+	it('a pinned show, a pinned space or nothing pinned sees all of it', () => {
+		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], projects: [{ id: 'vr' }] }, new Set(['zgz']), lines).map((e) => e.id)).toEqual(['gas', 'van', 'other']);
+		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], workspaceIds: ['w'] }, new Set(), lines)).toHaveLength(4);
+		expect(expensesInScope(feed, { isEmpty: true, workspaceIds: [], lineIds: [], projects: [] }, new Set(), lines)).toHaveLength(4);
+	});
+});
+
+describe('«Pagado» that half fails (review 3)', () => {
+	it('says which writes went through and never throws', async () => {
+		const run = (id: string) => (id === 'b' ? Promise.reject(new Error('forbidden')) : Promise.resolve(id));
+		await expect(settleAll(['a', 'b', 'c'], run)).resolves.toEqual({ saved: ['a', 'c'], failed: ['b'] });
+	});
+});
+
+describe('a show with no bolos yet (review 4)', () => {
+	it('is not an empty portada when it has expenses or other income', () => {
+		expect(frontEmpty({ bolos: [], expenses: [], incomes: [] })).toBe(true);
+		expect(frontEmpty({ bolos: [], expenses: [expense({ id: 'creacio', line_id: 'creacio' })], incomes: [] })).toBe(false);
+		expect(frontEmpty({ bolos: [], expenses: [], incomes: [{ id: 'icec' }] })).toBe(false);
+	});
+});
+
+describe('a cancelled bolo (review 6)', () => {
+	it('keeps what came in against its expenses, with nothing left to collect', () => {
+		const off = bolo({ id: 'off', status: 'cancelled', fee_amount: 3000, collected: 900 });
+		const r = moneyResult({
+			bolos: [off], moneyOf, expenses: [expense({ id: 'hotel', bolo_id: 'off', amount: 200 })], incomes: [],
+			lines: new Map(), projects: new Map(), season: null, today: TODAY,
+		});
+		expect(r.total[0]).toMatchObject({ collected: 900, pending: 0, spent: 200, left: 700 });
+	});
+});
+
+describe('a verb by the address (review 7)', () => {
+	it('opens «make invoice» only without a document, «remind» only while owed', () => {
+		const zi = moneyOf(zgz);
+		expect(zi.doc).not.toBeNull();
+		expect(actFits('invoice', zi)).toBe(false);
+		expect(actFits('invoice', moneyOf(vlc))).toBe(true);
+		expect(actFits('remind', moneyOf(olot))).toBe(true);
+		expect(actFits('remind', moneyOf(salt))).toBe(false);
+		expect(actFits('pay', moneyOf(salt))).toBe(true);
 	});
 });

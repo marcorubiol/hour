@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -227,7 +227,15 @@
 
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let invoices = $derived($invoicesQuery.data?.items ?? []);
-  let expenses = $derived($expensesQuery.data?.items ?? []);
+  // A pinned tour sees its own expenses, not its show's other tours' (review 2).
+  let expenses = $derived(
+    expensesInScope(
+      $expensesQuery.data?.items ?? [],
+      scope,
+      new Set(bolos.map((b) => b.id)),
+      new Map(lineIndex.map((l) => [l.id, { projectId: l.projectId }])),
+    ),
+  );
   let payers = $derived($payersQuery.data?.items ?? []);
 
   function boloMode(b: MoneyBolo): InvoicingMode {
@@ -433,7 +441,9 @@
   // The bank's figures carry their taxes, and say which (K8, ADR-258).
   let owedNote = $derived.by(() => {
     const docs = bolos.map((b) => moneyOf(b)).filter((m) => m.owed > 0 && m.doc).map((m) => m.doc!);
-    return docs.length === 0 ? null : (sharedTaxNote(docs, locale) ?? t('books.with_taxes', locale));
+    if (docs.length === 0) return null;
+    const note = sharedTaxNote(docs, locale);
+    return note === null ? t('books.with_taxes', locale) : note || null;
   });
 
   // The welcome card's extra line is for whoever can turn Books off (ADR-132):
@@ -667,7 +677,7 @@
     ($bolosQuery.data?.items.length ?? 0) >= BOLOS_CAP || ($invoicesQuery.data?.items.length ?? 0) >= INVOICES_CAP,
   );
   let expenseTotals = $derived(totalsByCurrency(expenses, (e) => e.currency, (e) => Number(e.amount)));
-  let seasonEmpty = $derived(!loading && bolos.length === 0);
+  let seasonEmpty = $derived(!loading && !$incomesQuery.isLoading && frontEmpty({ bolos, expenses, incomes }));
 
   const queryClient = useQueryClient();
 
@@ -951,25 +961,42 @@
   });
 
   // ── «Pagado» (K5): everything owed to one person, given back at once ──
-  // Each advance is marked returned today; «Deshacer» unmarks the same ones.
-  async function markAll(ids: string[], reimbursed: boolean) {
-    await Promise.all(ids.map((id) => mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed })));
-    await queryClient.invalidateQueries({ queryKey: ['expenses'] });
+  // Each advance is marked returned today, one write each: one can fail (no
+  // edit:money in its project) while the others are saved. The card refreshes
+  // either way, and «Deshacer» unmarks only what was marked (review 3).
+  async function markAll(ids: readonly string[], reimbursed: boolean) {
+    try {
+      return await settleAll(ids, (id) => mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed }));
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['expenses'] });
+    }
   }
   let payingPerson = $state<string | null>(null);
+  async function undoPaid(ids: string[]) {
+    const { failed } = await markAll(ids, false);
+    if (failed.length > 0) addToast({ tone: 'danger', title: t('books.reimbursed_not_saved', locale), message: t('books.debt_undo_partial', locale, { n: failed.length }) });
+  }
   async function payPerson(d: TeamDebt) {
     if (payingPerson) return;
     payingPerson = d.personId;
-    const ids = d.advances.map((e) => e.id);
     try {
-      await markAll(ids, true);
-      addToast({
-        tone: 'success',
-        message: t('books.debt_paid', locale, { name: d.name ?? t('books.owed_someone', locale), amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
-        action: { label: t('ui.undo', locale), run: () => void markAll(ids, false) },
-      });
-    } catch (err) {
-      addToast({ tone: 'danger', title: t('books.reimbursed_not_saved', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+      const { saved, failed } = await markAll(d.advances.map((e) => e.id), true);
+      const name = d.name ?? t('books.owed_someone', locale);
+      const undo = saved.length > 0 ? { label: t('ui.undo', locale), run: () => void undoPaid(saved) } : undefined;
+      if (failed.length === 0) {
+        addToast({
+          tone: 'success',
+          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
+          action: undo,
+        });
+      } else {
+        addToast({
+          tone: 'danger',
+          title: t('books.reimbursed_not_saved', locale),
+          message: t('books.debt_paid_partial', locale, { name, saved: saved.length, n: d.advances.length }),
+          action: undo,
+        });
+      }
     } finally {
       payingPerson = null;
     }
@@ -1091,7 +1118,10 @@
     // dialog, whether or not the bolo is late.
     const target = bolos.find((b) => b.id === want.id);
     if (want.kind === 'pay' || want.kind === 'remind' || want.kind === 'invoice') {
+      // Only if the bolo still asks for it: an old link or a stale sheet
+      // must not make a second live invoice (review 7). Else, the sheet.
       if (!target) return;
+      if (!actFits(want.kind, moneyOf(target))) return void openBolo(target);
       if (want.kind === 'pay') openPay(target);
       else if (want.kind === 'remind') openRemind(target);
       else openInvoice(target);

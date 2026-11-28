@@ -663,6 +663,8 @@ describe('K8: the business in base, the bank with its taxes', () => {
 	it('one note for many documents only when they all agree', () => {
 		expect(sharedTaxNote([{ tax_lines: lines }, { tax_lines: lines }], 'es')).toBe('+21 % IVA −15 % IRPF');
 		expect(sharedTaxNote([{ tax_lines: lines }, { tax_lines: [] }], 'es')).toBeNull();
+		// They agree on no taxes: nothing to say, not «con impuestos» (review 5).
+		expect(sharedTaxNote([{ tax_lines: [] }, { tax_lines: [] }], 'es')).toBe('');
 	});
 	it('a payment with taxes is collected in base at its document ratio', () => {
 		const olot = bolo({ id: 'olot', fee_amount: 2400, collected: 2544 });

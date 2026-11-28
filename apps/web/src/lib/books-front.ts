@@ -168,6 +168,69 @@ export function teamDebts(expenses: readonly ExpenseItem[], fees: readonly (Team
 	return out.sort((a, b) => top(b) - top(a) || (a.name ?? '').localeCompare(b.name ?? ''));
 }
 
+// ── El ámbito de los gastos ─────────────────────────────────────────────
+
+/**
+ * The expenses a scope sees. The feed is read by project, so a pinned line
+ * brings every expense of its project, the other tours' included. A line
+ * narrows to its own (as `boloInScope` does for bolos): with nothing pinned,
+ * or a space or a project pinned, all; otherwise only the expenses of a bolo
+ * on screen or of a pinned line.
+ */
+export function expensesInScope<E extends Pick<ExpenseItem, 'workspace_id' | 'bolo_id' | 'line_id'>>(
+	expenses: readonly E[],
+	scope: { isEmpty: boolean; workspaceIds: readonly string[]; lineIds: readonly string[]; projects: readonly { id: string }[] },
+	boloIds: ReadonlySet<string>,
+	lineProject: ReadonlyMap<string, { projectId: string }>,
+): E[] {
+	if (scope.isEmpty) return [...expenses];
+	return expenses.filter((e) => {
+		if (scope.workspaceIds.includes(e.workspace_id)) return true;
+		if (e.bolo_id) return boloIds.has(e.bolo_id);
+		if (!e.line_id) return false;
+		if (scope.lineIds.includes(e.line_id)) return true;
+		const projectId = lineProject.get(e.line_id)?.projectId;
+		return Boolean(projectId && scope.projects.some((p) => p.id === projectId));
+	});
+}
+
+/**
+ * Run one write per id and say which went through (review 3): «Pagado» marks
+ * each advance on its own, and one can fail (no `edit:money` in its project)
+ * while the others are saved. Never throws; the caller refreshes either way
+ * and offers «Deshacer» over `saved` only.
+ */
+export async function settleAll(
+	ids: readonly string[],
+	run: (id: string) => Promise<unknown>,
+): Promise<{ saved: string[]; failed: string[] }> {
+	const results = await Promise.allSettled(ids.map((id) => run(id)));
+	const saved: string[] = [];
+	const failed: string[] = [];
+	results.forEach((r, i) => (r.status === 'fulfilled' ? saved : failed).push(ids[i]!));
+	return { saved, failed };
+}
+
+/**
+ * Whether the portada has nothing to say (review 4): no bolo, no expense and
+ * no other income. A creation with a grant, expenses and advances and no bolo
+ * yet still has «Debo» and «Ha quedado».
+ */
+export function frontEmpty(input: { bolos: readonly unknown[]; expenses: readonly unknown[]; incomes: readonly unknown[] }): boolean {
+	return input.bolos.length === 0 && input.expenses.length === 0 && input.incomes.length === 0;
+}
+
+/**
+ * Whether a verb that arrives by the address (`act=`, from the bolo's sheet)
+ * still fits the bolo (review 7): an invoice only with no document, a
+ * reminder only while something is owed. A payment can always be recorded.
+ */
+export function actFits(kind: 'pay' | 'remind' | 'invoice' | string, m: Pick<BoloMoney, 'doc' | 'owed'>): boolean {
+	if (kind === 'invoice') return m.doc === null;
+	if (kind === 'remind') return m.owed > 0;
+	return true;
+}
+
 // ── Otros ingresos (K4) ─────────────────────────────────────────────────
 
 /** Las clases de ingreso que no son un bolo (K4, ADR-259). `payment.category`. */
@@ -284,7 +347,9 @@ export function moneyResult(input: ResultInput): MoneyResult {
 
 	const boloById = new Map(input.bolos.map((b) => [b.id, b]));
 	for (const b of input.bolos) {
-		if (b.status === 'cancelled' || !inSeasonBolo(b)) continue;
+		// A cancelled bolo keeps what came in (an advance kept, a compensation)
+		// against the expenses it had; it has nothing left to collect (review 6).
+		if (!inSeasonBolo(b)) continue;
 		const m = input.moneyOf(b);
 		if (m.collectedBase <= 0 && m.pendingBase <= 0) continue;
 		add(b.project_id, b.line_id, m.currency, (f) => {

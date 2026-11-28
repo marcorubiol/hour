@@ -3967,5 +3967,7 @@
   "books.remind_conversation": "Go to the conversation",
   "books.remind_text": "Text",
   "bolo.remind": "Remind",
-  "bolo.make_invoice": "Make invoice"
+  "bolo.make_invoice": "Make invoice",
+  "books.debt_paid_partial": "Only {saved} of {name}'s {n} expenses were marked. The others may belong to a project whose money you do not edit.",
+  "books.debt_undo_partial": "{n} expenses are still marked as given back."
 }

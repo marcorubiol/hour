@@ -155,13 +155,17 @@ export function taxNote(
 		.join(' ');
 }
 
-/** One note for many documents: theirs when they all say the same, else null. */
+/**
+ * One note for many documents: theirs when they all say the same, else null.
+ * An empty string is an answer: they agree on carrying no taxes, and nothing
+ * is said (review 5); null is «they differ», «con impuestos».
+ */
 export function sharedTaxNote(
 	docs: readonly { tax_lines: readonly { label: string; kind: string; rate_pct: number | null }[] }[],
 	locale: Locale = appLocale(),
 ): string | null {
 	const notes = new Set(docs.map((d) => taxNote(d.tax_lines, locale)));
-	return notes.size === 1 ? [...notes][0]! || null : null;
+	return notes.size === 1 ? [...notes][0]! : null;
 }
 
 export interface MoneyInvoiceItem {
@@ -788,9 +792,17 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 	// In base (K8): what was paid against a document, at that document's own
 	// ratio; what was paid against the bolo itself (an advance on the fee,
 	// ADR-086 D3), as it is: it was agreed on the fee, without taxes.
-	const onDocs = docs.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
+	// Only the documents wholly of this bolo count, as in `collected` and
+	// `boloCredits`: a two-bolo invoice is not paid twice. And never more than
+	// the fee: an advance (base) and the rest of the invoice (total less the
+	// advance, taxes in) would count the advance's taxes twice; the fee is what
+	// was sold, so once everything is in, collected is the fee (ADR-258 § 3).
+	const onDocs = docs
+		.filter((d) => d.lines.every((l) => !l.bolo_id || l.bolo_id === b.id))
+		.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
 	const anchored = Math.max(0, collected - onDocs.reduce((sum, d) => sum + d.paid, 0));
-	const collectedBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
+	const rawBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
+	const collectedBase = fee !== null ? Math.min(fee, rawBase) : rawBase;
 	const target = issued ? Number(issued.total) : fee ?? 0;
 	const collect: CollectState =
 		fee === null && !issued

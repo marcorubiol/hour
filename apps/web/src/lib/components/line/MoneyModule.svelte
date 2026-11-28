@@ -127,7 +127,7 @@
     queryKey: ['line-money-invoices', line.project_id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: InvoiceItem[] }>(
-        `/api/invoices?project_ids=${line.project_id}&limit=100`,
+        `/api/invoices?project_ids=${line.project_id}&limit=200`,
         signal,
       ),
   }));

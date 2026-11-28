@@ -3967,5 +3967,7 @@
   "books.remind_conversation": "Ir a la conversación",
   "books.remind_text": "Texto",
   "bolo.remind": "Recordar",
-  "bolo.make_invoice": "Hacer factura"
+  "bolo.make_invoice": "Hacer factura",
+  "books.debt_paid_partial": "De {name} solo se han marcado {saved} de {n} gastos. Los otros pueden ser de un proyecto cuyo dinero no editas.",
+  "books.debt_undo_partial": "{n} gastos siguen marcados como devueltos."
 }
