@@ -39,7 +39,7 @@
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
   import { booksHref } from '$lib/bolo-pick';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -99,7 +99,7 @@
   import { blockDrawn } from '$lib/dashboard-blocks';
   import { daysAgoLabel } from '$lib/conversation';
   import { upcoming } from '$lib/pulse';
-  import { splitWaiting } from '$lib/set-aside';
+  import { asideUntil, splitWaiting } from '$lib/set-aside';
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
   import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
@@ -903,7 +903,7 @@
           seasonStarts: seasonStarts(),
         },
         today,
-      )[0] ?? null
+      ).find((x) => !asideUntil(setAside.items, `closebolo-${x.bolo.id}`, today)) ?? null
     );
   });
   const closeExpensesQuery = createQuery(
@@ -1246,7 +1246,12 @@
         <div class="desk__slot" data-slot="day">
         <DeskCloseBolo
           place={closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
-          amount={fmtCurrency(closeBolo.money.fee, closeBolo.money.currency, locale)}
+          amount={fmtCurrency(
+            closeBolo.money.doc?.status === 'draft' ? Number(closeBolo.money.doc.total) : closeBolo.money.fee,
+            closeBolo.money.currency,
+            locale,
+          )}
+          onlater={setAside.ready ? () => void putAside(`closebolo-${closeBolo!.bolo.id}`, plusDays(today, CLOSE_BOLO_DAYS + 1)) : undefined}
           expenses={$closeExpensesQuery.data ? $closeExpensesQuery.data.items.length : null}
           href={booksHref(closeBolo.bolo.project.id, { boloId: closeBolo.bolo.id })}
           {locale}

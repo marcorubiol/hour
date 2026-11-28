@@ -3988,5 +3988,6 @@
   "pass.gig_open_one": "1 chose à boucler",
   "pass.gig_open_n": "{n} choses à boucler",
   "pass.see_sheet": "Voir la feuille",
-  "stay.dest_map": "Plan · destination"
+  "stay.dest_map": "Plan · destination",
+  "desk.close_bolo_later": "Pas maintenant"
 }

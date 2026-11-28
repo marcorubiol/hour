@@ -3988,5 +3988,6 @@
   "pass.gig_open_one": "1 thing still open",
   "pass.gig_open_n": "{n} things still open",
   "pass.see_sheet": "See the sheet",
-  "stay.dest_map": "Map · destination"
+  "stay.dest_map": "Map · destination",
+  "desk.close_bolo_later": "Not now"
 }
