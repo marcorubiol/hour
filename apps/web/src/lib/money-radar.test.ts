@@ -535,7 +535,17 @@ describe('expectedInflow', () => {
 			[bolo({ id: 'b', status: 'confirmed', first_performed_at: '2026-11-20', fee_amount: 1200 })],
 			ctx([invoice({ id: 'd', bolo: 'b', status: 'draft', total: 1272 })]),
 		);
-		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 1200 });
+		// The draft says how much will come in: its total, taxes included.
+		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 1272 });
+	});
+
+	it('a draft comes in at its total less the advance, on its expected day (B1, Zaragoza)', () => {
+		const [eur] = expectedInflow(
+			[bolo({ id: 'z', status: 'confirmed', first_performed_at: '2026-11-20', fee_amount: 5200, collected: 1560 })],
+			ctx([invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512, expected_on: '2026-12-30' })]),
+		);
+		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 0 });
+		expect(eur!.months[2]).toEqual({ month: '2026-12', expected: 0, contracted: 3952 });
 	});
 
 	it('leaves out a currency with nothing coming in, and puts the biggest first', () => {

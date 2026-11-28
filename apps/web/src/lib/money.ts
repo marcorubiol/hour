@@ -1109,11 +1109,16 @@ export function expectedInflow(
 		}
 		// A draft is not an invoice yet: the deal still comes in as «contracted».
 		// It comes in after the last function, when it can be invoiced (ADR-131).
+		// A draft already says how much (with taxes) and, if set, when: what
+		// will come in is its total less the advance, on its expected day.
 		if (m.contracted && (m.doc === null || m.doc.status === 'draft') && m.fee && b.last_performed_at) {
-			const day = b.last_performed_at.slice(0, 10);
+			const draft = m.doc?.status === 'draft' ? m.doc : null;
+			const last = b.last_performed_at.slice(0, 10);
+			const expected = draft?.expected_on?.slice(0, 10);
+			const day = expected && expected > last ? expected : last;
 			if (day < today) continue;
 			const slot = ensure(m.currency).months.find((x) => x.month === monthKey(day));
-			if (slot) slot.contracted += Math.max(0, m.fee - m.collected);
+			if (slot) slot.contracted += Math.max(0, Number(draft?.total ?? m.fee) - m.collected);
 		}
 	}
 	const weight = (f: InflowForecast) => f.months.reduce((sum, m) => sum + m.expected + m.contracted, 0);
