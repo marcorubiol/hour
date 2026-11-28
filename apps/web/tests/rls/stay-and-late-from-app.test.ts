@@ -180,6 +180,6 @@ describe.skipIf(!envReady())('RLS: stays and «llego tarde» from the app (ADR-2
     if (sent.status === 429) return; // three in an hour from the earlier tests: the limit is the base's, fine.
     expect(sent.status, sent.error).toBe(200);
     const seen = await pgRpc('mark_roadsheet_late_seen', lj, { p_notice_id: one(sent.data)!.id });
-    expect(seen.status, seen.error).toBe(200);
+    expect(seen.status, seen.error).toBe(204); // returns void
   });
 });
