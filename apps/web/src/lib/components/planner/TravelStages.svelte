@@ -225,6 +225,14 @@
     return { chain, zones, depart_at };
   }
 
+  /** The hour a new stage suggests: when the last one arrives, else the
+      shape of an hour («8h15»). A suggestion only: an empty hour is stored
+      as none, and the stage goes at the end. */
+  let clockHint = $derived.by(() => {
+    const last = stages.at(-1);
+    return last?.arrive_at ? clockText(last.arrive_at, arriveZoneOf(last)) : '8h15';
+  });
+
   /** Where the new stage leaves from, following the hour being typed. */
   let chain = $derived.by(() => {
     const c = aClock.trim() ? parseClock(aClock) : null;
@@ -641,7 +649,7 @@
                 class="hours__in hours__in--clock"
                 aria-label={t('planner.trip_depart', locale)}
                 aria-invalid={aBad}
-                placeholder="8h15"
+                placeholder={clockHint}
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
@@ -663,7 +671,7 @@
                   bind:value={aFrom}
                   bind:picked={aFromPick}
                   label={t('planner.trip_from', locale)}
-                  placeholder={chain.city || chain.place || t('planner.trip_from_ph', locale)}
+                  placeholder={chain.place || chain.city || t('planner.trip_from_ph', locale)}
                   {prefer}
                   spaceTz={tz}
                   {locale}
