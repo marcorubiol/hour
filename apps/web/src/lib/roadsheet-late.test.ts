@@ -257,7 +257,7 @@ describe('words', () => {
   });
 });
 
-describe('the way out of the app (H3, ADR-267)', () => {
+describe('the way out of the app (H3, ADR-270)', () => {
   test('WhatsApp to the number, digits only, with the words written', async () => {
     const { whatsappHref } = await import('./roadsheet-late');
     expect(whatsappHref('+34 600 11 22 33', 'Llego tarde: hacia las 17:20.')).toBe('https://wa.me/34600112233?text=Llego%20tarde%3A%20hacia%20las%2017%3A20.');
@@ -265,5 +265,35 @@ describe('the way out of the app (H3, ADR-267)', () => {
   test('without a number, the chat the sender picks', async () => {
     const { whatsappHref } = await import('./roadsheet-late');
     expect(whatsappHref(null, 'Llego tarde.')).toBe('https://wa.me/?text=Llego%20tarde.');
+  });
+});
+
+describe('a notice from the app (ADR-270)', async () => {
+  const { lateLineText, canMarkSeen } = await import('./roadsheet-late');
+  const late = {
+    person_name: 'Marco Rubiol',
+    minutes: 20,
+    note: null,
+    milestone_kind: 'doors',
+    milestone_label: null,
+    milestone_at: '2026-11-28T18:30:00Z',
+    moved_from: null,
+    moved_to: null,
+  };
+  test('says the new hour, without «desde su hoja»', () => {
+    const line = lateLineText('late_notice', { ...late, source: 'app' }, '', '', 'es', 'Europe/Madrid');
+    expect(line).toContain('19:50');
+    expect(line).not.toContain('hoja');
+  });
+  test('45 says «o más»', () => {
+    expect(lateLineText('late_notice', { ...late, minutes: 45, source: 'app' }, '', '', 'es', 'Europe/Madrid')).toContain('o más');
+  });
+  test('a sheet link keeps its words', () => {
+    expect(lateLineText('late_notice', late, '', '', 'es', 'Europe/Madrid')).toContain('hoja');
+  });
+  test('«Visto»: production, or a recipient of production’s notice', () => {
+    expect(canMarkSeen({ can_edit: false, can_see: true })).toBe(true);
+    expect(canMarkSeen({ can_edit: false })).toBe(false);
+    expect(canMarkSeen({ can_edit: true })).toBe(true);
   });
 });

@@ -769,7 +769,12 @@
 
   // ── Hechos y «Falta» (ADR-139 p2 A) ────────────────────────────────────
   // La hora de la función, en el reloj de la sala (regla de zona horaria).
-  let startTime = $derived(passFigure(perf?.start_at, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
+  /* THE PASE SAYS THE HOUR THE DAY SAYS (Neon B4): the running order tells
+     its show's hour, a change kept offline included; until it does, the
+     row's. Two hours side by side was the bug. */
+  let orderStart = $state<string | null | undefined>(undefined);
+  let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
+  let startTime = $derived(passFigure(effectiveStart, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
 
   // Los enlaces de la hoja de ruta: la misma lectura (y caché) que su página.
   // Solo los ve quien edita la función; para el resto la respuesta es un
@@ -821,7 +826,18 @@
   });
   const closeHand = (thing: string, estado: ManualEstado | null) => $handMutation.mutate({ thing, estado });
 
-  const today = localDayISO();
+  /* The day follows the clock (review of 28-11): a record left open on the
+     eve turns into the gig mode at midnight without a reload. */
+  let dayTick = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (dayTick = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+  let today = $derived(localDayISO(dayTick));
+  /** A thing of the project's list that is the hotel («Reservar l'hotel»). */
+  function isHotelThing(name: string): boolean {
+    return /hotel|hostal|allotjament|alojamiento|hébergement|accommodation/i.test(name);
+  }
   let missingInput = $derived<PerformanceMissingInput | null>(
     perf && bundle
       ? {
@@ -830,7 +846,7 @@
           hold_notice_days: perf.hold_notice_days,
           roster: performanceRoster(bundle),
           commitments: perf.commitments,
-          start_at: perf.start_at,
+          start_at: effectiveStart,
           hasBolo: boloReadable ? currentBoloId !== null : null,
           // An expired link opens nothing (ADR-163 § 2): it does not count.
           roadsheetLinks: $sharesQuery.isSuccess
@@ -921,14 +937,21 @@
     }));
     if (hand) {
       for (const m of manualReading.open) {
-        boxes.push({ id: m.id, label: m.name, done: false, urgent: isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
+        // The project's «Reservar l'hotel» is done once a stay holds the night (review of 28-11).
+        const byStay = sleepsHere && isHotelThing(m.name);
+        boxes.push({ id: m.id, label: m.name, done: byStay, urgent: !byStay && isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
       }
       for (const m of manualReading.closed) {
         if (m.state.estado === 'hecho') boxes.push({ id: m.id, label: m.name, done: true, rank: thingRank(preparation, m.id) });
       }
     }
-    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: dayStays.length > 0, rank: Number.MAX_SAFE_INTEGER });
-    return boxes.sort((x, y) => x.rank - y.rank).map(({ rank: _rank, ...b }) => b);
+    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: sleepsHere, rank: Number.MAX_SAFE_INTEGER });
+    // ONE AMBER (review of 28-11): only the box of the stub's first line with hurry.
+    const amber = passLines.find((l) => l.urgent);
+    const amberBox = amber ? lineThing(amber.id) : null;
+    return boxes
+      .sort((x, y) => x.rank - y.rank)
+      .map(({ rank: _rank, ...b }) => ({ ...b, urgent: Boolean(b.urgent) && b.id === amberBox }));
   });
 
   /** «La función es en 2 días»: why a thing with hurry has it. */
@@ -960,9 +983,9 @@
     }
   }
   /** The project's own things still open: a box and the text that opens «Hecho» / «Aquí no hace falta». */
-  let handLines = $derived<PassLine[]>(
+  let handLines = $derived.by<PassLine[]>(() =>
     perf && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today
-      ? manualReading.open.map((m) => ({
+      ? manualReading.open.filter((m) => !(sleepsHere && isHotelThing(m.name))).map((m) => ({
           id: m.id,
           text: m.name,
           verbs: [],
@@ -1022,10 +1045,12 @@
           .sort((a, b) => thingRank(preparation, lineThing(a.id)) - thingRank(preparation, lineThing(b.id)))
           .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
           .concat(
-            hotelAsked && !projectHotelThing && dayStays.length === 0
+            hotelAsked && !projectHotelThing && !sleepsHere
               ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
               : [],
           )
+          // ONE AMBER per screen: the first thing with hurry keeps it, the rest are open and neutral.
+          .map((l, i, all) => (l.urgent && all.findIndex((x) => x.urgent) !== i ? { ...l, urgent: false, reason: undefined } : l))
       : [],
   );
 
@@ -1033,7 +1058,7 @@
   let passPlace = $derived(
     [perf?.venue?.name ?? perf?.venue_name, placeLine].filter(Boolean).join(' · '),
   );
-  /* H8 (ADR-267): THE PASS IN TWO MODES. Until the eve, preparing: the stub
+  /* H8 (ADR-270): THE PASS IN TWO MODES. Until the eve, preparing: the stub
      says what is missing. On the day, the gig: what is done folds and the
      acts are the ones you need there, big: the load-in dock, the hotel,
      the venue's call and the team. */
@@ -1082,12 +1107,13 @@
     // links (the endpoint would answer 403), so it shows them only the preview.
     // While «Hoja de ruta sin compartir» offers it right above, once (neon M7).
     if (!missing.some((m) => m.kind === 'roadsheet_unshared')) {
-      out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+      // Whoever cannot edit only previews the sheet (M6): the button says so.
+      out.push({ id: 'sheet', label: t(canEdit ? 'pass.share' : 'pass.see_sheet', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
     }
     return out;
   });
 
-  /* S9 (ADR-267): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
+  /* S9 (ADR-270): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
      cobrado en parte · 5.512 € · con Teatro de las Esquinas ›»: a tap to its
      money (Cuentas), another to the conversation. The money only for whoever
      reads it (`read:money`, the bolo link); the venue for everyone. */
@@ -1215,7 +1241,7 @@
   }
 
   let logistics = $derived(logisticsLines(perf?.logistics));
-  /* THE HOTEL AS DATA (H2, ADR-267): the project's stays that touch the
+  /* THE HOTEL AS DATA (H2, ADR-270): the project's stays that touch the
      day, the same cache as Hoy's piece and the trip. The night is a stop
      when there is one, or when whoever edits can write it there. */
   const staysQuery = createQuery(
@@ -1225,12 +1251,14 @@
   /* THE HOTEL IN «FALTA» (H8): asked of a confirmed performance still ahead
      when a trip of it leaves or comes back on another day (someone sleeps
      away); done once a stay touches the day. */
+  /** A stay holds the night of the performance (not the one left that morning: review of 28-11). */
+  let sleepsHere = $derived(stayOn(dayStays, dayIso).tonight !== null);
   let hotelAsked = $derived(
     Boolean(perf && canEdit && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today && $staysQuery.isSuccess) &&
-      (dayStays.length > 0 || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
+      (sleepsHere || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
   );
   /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
-  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => /hotel|allotjament|alojamiento|hébergement/i.test(m.name)));
+  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => isHotelThing(m.name)));
   function writeHotel() {
     const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
     add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1354,7 +1382,7 @@
       slim
       {crumbs}
       {title}
-      tools={canInvite
+      tools={canInvite && !gigMode
         ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
         : []}
     />
@@ -1429,10 +1457,12 @@
       <p class="perf__bolo-head" data-testid="perf-bolo-head">
         <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
         {#if boloHead}
-          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text}</a>{:else}<span>{boloHead.text}</span>{/if}
+          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
         {/if}
-        {#if withWhom}{boloHead ? ' · ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
-            >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+        {#if withWhom}<span class="perf__bolo-with"
+            >{boloHead ? '· ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
+              >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+            ></span
           >{/if}
       </p>
     {/if}
@@ -1573,8 +1603,9 @@
         {viewerTz}
         {locale}
         placing="stops"
-        title={t(perf.start_at ? 'pass.day_title' : 'pass.day_title_open', locale)}
+        title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
+        onstart={(at) => (orderStart = at)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />
@@ -2030,7 +2061,12 @@
       font-size: var(--text-s);
       color: var(--text-muted);
     }
+    .perf__bolo-with {
+      white-space: nowrap;
+    }
     .perf__bolo-head a {
+      display: inline-block;
+      min-block-size: var(--touch-target);
       padding-block: var(--space-xs);
       color: var(--text-color);
       text-decoration: none;
@@ -2176,6 +2212,7 @@
     .perf__hang-acts :global(.perf__hang-act) {
       display: inline-flex;
       align-items: center;
+      min-block-size: var(--touch-target);
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);

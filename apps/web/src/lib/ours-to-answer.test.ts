@@ -43,4 +43,12 @@ describe('oursToAnswer and answerCount (S12)', () => {
     const rows = Array.from({ length: 12 }, (_, i) => wrote(`r${i}`, `2026-11-${String(10 + i).padStart(2, '0')}T10:00:00Z`));
     expect(answerCount(oursToAnswer(rows as unknown as Row[], now)).replies).toBe(12);
   });
+
+  it('a thank-you after a deal paid is not ours, when the bolos are read (Neon B1)', () => {
+    const thanks = { ...wrote('salt', '2026-11-20T10:00:00Z'), bolos: [{ status: 'paid', first_performed_at: '2026-11-15', last_performed_at: '2026-11-15' }] };
+    expect(answerCount(oursToAnswer([thanks] as unknown as Row[], now)).total).toBe(0);
+    // Without its bolos (the lean list), the same row looked owed: Hoy reads the overview's, that has them.
+    const { bolos: _b, ...lean } = thanks;
+    expect(answerCount(oursToAnswer([lean] as unknown as Row[], now)).total).toBe(1);
+  });
 });

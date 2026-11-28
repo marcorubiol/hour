@@ -1,5 +1,5 @@
 /**
- * THE HOTEL AS DATA (H2, ADR-267): a stay is a row of `stay`, hung from the
+ * THE HOTEL AS DATA (H2, ADR-270): a stay is a row of `stay`, hung from the
  * project and its days (check-in to check-out; the nights are the
  * difference), and from the trip or the performance it was written from.
  * It replaces the free `logistics.hotel` line and its bridge (ADR-256 § 5).
@@ -31,6 +31,13 @@ export interface Stay {
   check_in_time: string | null;
   check_out_time: string | null;
   notes: string | null;
+}
+
+/** What a road sheet carries of a stay (the public one too): what it draws, no ids nor coordinates. */
+export type RoadsheetStay = Pick<Stay, 'name' | 'address' | 'city' | 'phone' | 'check_in' | 'check_out' | 'check_in_time' | 'check_out_time' | 'notes'>;
+export function roadsheetStay(s: RoadsheetStay): RoadsheetStay {
+  const { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes } = s;
+  return { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes };
 }
 
 export const STAY_SELECT =
@@ -134,4 +141,16 @@ export function stayClock(t: string | null | undefined): string | null {
 /** The stays a list of rows holds that touch a window of days (inclusive). */
 export function staysTouching(stays: readonly Stay[], from: string, to: string): Stay[] {
   return stays.filter((s) => s.check_in <= to && s.check_out >= from);
+}
+
+/** The night is not over at midnight: until this hour, the day is still yesterday's (ADR-270). */
+export const NIGHT_ENDS_HOUR = 5;
+
+/**
+ * THE DAY YOU ARE LIVING (ADR-270, review of 28-11): at 00:30 after the
+ * show you sleep the night that began yesterday, so the hotel and «Mañana»
+ * read the day of `now − 5 h` on the viewer's clock, not the calendar's.
+ */
+export function operativeDay(now: Date, tz: string): string {
+  return new Date(now.getTime() - NIGHT_ENDS_HOUR * 3_600_000).toLocaleDateString('en-CA', { timeZone: tz });
 }

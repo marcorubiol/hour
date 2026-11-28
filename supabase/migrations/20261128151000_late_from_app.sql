@@ -1,4 +1,4 @@
--- H3 (repaso 28-11, ADR-267): «Llego tarde» también desde la app.
+-- H3 (repaso 28-11, ADR-270): «Llego tarde» también desde la app.
 --
 -- Hasta hoy (121 B, ADR-183) un aviso solo salía de la hoja pública personal
 -- de un técnico: necesitaba su enlace (`share_id`). Quien usa la app no lo
@@ -29,7 +29,15 @@ STABLE SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $$
   WITH prod AS (
-    SELECT DISTINCT m.user_id, nullif(btrim(up.full_name), '') AS name, nullif(btrim(up.phone), '') AS phone, up.person_id
+    -- El teléfono: el del perfil, si no el de su ficha en el espacio, si no el
+    -- de su persona (como `roadsheet_late_notices`, revisión del 28-11).
+    SELECT DISTINCT m.user_id, nullif(btrim(up.full_name), '') AS name,
+      coalesce(
+        nullif(btrim(up.phone), ''),
+        (SELECT nullif(btrim(wp.phone), '') FROM public.workspace_person wp
+         WHERE wp.workspace_id = p_perf.workspace_id AND wp.person_id = up.person_id AND wp.deleted_at IS NULL LIMIT 1),
+        (SELECT nullif(btrim(pe.phone), '') FROM public.person pe WHERE pe.id = up.person_id)) AS phone,
+      up.person_id
     FROM public.membership m
     JOIN public.user_profile up ON up.user_id = m.user_id
     WHERE m.level = 'workspace' AND m.workspace_id = p_perf.workspace_id AND m.accepted_at IS NOT NULL
@@ -233,7 +241,11 @@ BEGIN
              'id', pf.id, 'slug', pf.slug, 'performed_at', pf.performed_at,
              'venue_name', coalesce(v.name, pf.venue_name), 'city', coalesce(v.city, pf.city),
              'workspace_slug', w.slug),
-           'can_edit', public.has_permission(n.project_id, 'edit:performance'))
+           'can_edit', public.has_permission(n.project_id, 'edit:performance'),
+           -- H3: desde la app o desde la hoja; y «Visto» también para quien
+           -- recibe el aviso que mandó producción desde la app.
+           'source', n.source,
+           'can_see', public.has_permission(n.project_id, 'edit:performance') OR n.source = 'app')
          ORDER BY n.created_at DESC), '[]'::jsonb)
   INTO v_out
   FROM public.roadsheet_late_notice n
@@ -258,5 +270,35 @@ BEGIN
         AND (later.created_at, later.id) > (n.created_at, n.id));
 
   RETURN v_out;
+END;
+$function$;
+
+-- «Visto»: producción, como siempre; y, de un aviso que producción mandó desde
+-- la app, cualquiera de quienes lo reciben (quien lee la función y no lo
+-- mandó). Firma copiada de la base viva.
+CREATE OR REPLACE FUNCTION public.mark_roadsheet_late_seen(p_notice_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_project  uuid;
+  v_source   text;
+  v_reporter uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+  SELECT n.project_id, n.source, n.reporter_id INTO v_project, v_source, v_reporter
+  FROM public.roadsheet_late_notice n WHERE n.id = p_notice_id;
+  IF v_project IS NULL OR NOT (
+       public.has_permission(v_project, 'edit:performance')
+       OR (v_source = 'app' AND v_reporter IS DISTINCT FROM auth.uid() AND public.has_permission(v_project, 'read:performance'))) THEN
+    RAISE EXCEPTION 'not allowed' USING ERRCODE = '42501';
+  END IF;
+  UPDATE public.roadsheet_late_notice
+  SET seen_at = now(), seen_by = auth.uid()
+  WHERE id = p_notice_id AND seen_at IS NULL;
 END;
 $function$;

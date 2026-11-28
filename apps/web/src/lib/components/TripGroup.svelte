@@ -17,6 +17,7 @@
   type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
     depart_tz?: string | null;
     arrive_tz?: string | null;
+    reference?: string | null;
   };
 
   interface Props {
@@ -37,19 +38,25 @@
   let { title = null, legs, people = [], tz, viewerTz, locale, href = null, route = null }: Props = $props();
 
   let name = $derived(tripGroupName({ title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? t('planner.kind_travel_day', locale));
-  let head = $derived(tripGroupHead(name, people));
+  /** The same people in the same order everywhere (Neon M9): by name. */
+  let sorted = $derived([...people].sort((a, b) => a.localeCompare(b, locale)));
+  let head = $derived(tripGroupHead(name, sorted));
 </script>
 
 <div class="tgroup" data-testid="trip-group">
+  <!-- The name first, the faces after it: as the day's box says it (Neon M9). -->
   <p class="tgroup__head">
-    {#if people.length > 0}<span class="tgroup__faces" aria-hidden="true"
-        >{#each people as p (p)}<Avatar size="xs" name={p} />{/each}</span
-      >{/if}
     {#if href}<a class="tgroup__name" {href}>{head}</a>{:else}<span class="tgroup__name">{head}</span>{/if}
+    {#if sorted.length > 0}<span class="tgroup__faces" aria-hidden="true"
+        >{#each sorted as p (p)}<Avatar size="xs" name={p} />{/each}</span
+      >{/if}
   </p>
   {#if legs.length > 0}
     <ol class="tgroup__legs">
-      {#each legs as leg, i (i)}<li><TripLeg {leg} {tz} {viewerTz} {locale} /></li>{/each}
+      <!-- The ticket under its leg (Neon M10): «AVE 03071 · cotxe 6». -->
+      {#each legs as leg, i (i)}<li>
+          <TripLeg {leg} {tz} {viewerTz} {locale} />{#if leg.reference}<span class="tgroup__ref">{leg.reference}</span>{/if}
+        </li>{/each}
     </ol>
   {:else if route}
     <p class="tgroup__route">{route}</p>
@@ -77,6 +84,9 @@
       margin-inline-start: calc(var(--space-2xs) * -1);
     }
     .tgroup__name {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
       color: inherit;
     }
     .tgroup__legs {
@@ -86,6 +96,11 @@
       display: grid;
       gap: var(--space-2xs);
       font-size: var(--text-s);
+    }
+    .tgroup__ref {
+      display: block;
+      font-size: var(--text-xs);
+      color: var(--leg-faint, var(--text-faint));
     }
     .tgroup__route {
       margin: 0;

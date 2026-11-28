@@ -115,6 +115,9 @@
     title?: string | null;
     /** Called once the doc says the rows moved (the page refetches itself). */
     onwritten?: () => void;
+    /** The show's hour as this order has it now, a change kept offline
+        included (Neon B4): the page's pase says the same hour. */
+    onstart?: (at: string | null) => void;
     /** Draw the hours, write none (the Day shows; the pase writes, ADR-233). */
     readonly?: boolean;
   }
@@ -133,6 +136,7 @@
     hangs = {},
     title = null,
     onwritten,
+    onstart,
     readonly = false,
   }: Props = $props();
   let stops = $derived(placing === 'stops');
@@ -231,6 +235,12 @@
   // A queue left on a device that may no longer write is not shown (review 6):
   // it would never be replayed, and the rows are the truth.
   let order = $derived(liveOrder ?? (canEdit ? pending.at(-1)?.next : undefined) ?? inputsOf($feed.data?.slots ?? []));
+  // The show's hour the order says, told to the page (Neon B4).
+  let orderStart = $derived(order.find((m) => m.kind === 'start')?.at ?? null);
+  let orderKnown = $derived(Boolean($feed.data || liveOrder || (canEdit && pending.length)));
+  $effect(() => {
+    if (orderKnown) onstart?.(orderStart);
+  });
   /** Nobody may write here (a reader): drawn, not written. */
   let waiting = $derived(!canEdit);
   /** An editor whose doc has not arrived yet: a change is kept, a move waits. */
@@ -775,7 +785,7 @@
                 <span class="hours__w" class:ro__w--show={s.kind === 'start'}>{slotWord(s, kindWord)}</span>
                 {#if s.notes}<span class="hours__n">{s.notes}</span>{/if}
               </span>
-              {#if canEdit}<span class="ro__grip" aria-hidden="true"></span>{/if}
+              {#if canEdit && !unsynced}<span class="ro__grip" aria-hidden="true"></span>{/if}
             </svelte:element>
             {#if hangRow.get(i)}
               <div class="ro__hang">{#each hangRow.get(i) ?? [] as h, k (k)}{@render h()}{/each}</div>
@@ -1062,9 +1072,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    .ro--stops .ro__extra[data-stop='night'] .hours__body::before {
-      border-color: var(--missing-ink);
-    }
+    /* The night is a stop like the others (ADR-270): amber is the stub's, once, for what is missing. */
 
     /* The card that asks for the show's hour, and «Rellenar el día». */
     .ro__ask {

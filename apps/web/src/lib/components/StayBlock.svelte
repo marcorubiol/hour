@@ -15,7 +15,7 @@
 
 <script lang="ts">
   /**
-   * THE HOTEL OF A DAY (H2, ADR-267): the stays of the project that touch
+   * THE HOTEL OF A DAY (H2, ADR-270): the stays of the project that touch
    * this day, each with its address, its nights and «Mapa · hotel», and,
    * for whoever edits, «Apuntar hotel» in three taps (the button, the name,
    * «Guardar»). Written from a performance, the stay hangs from it; from a
@@ -78,7 +78,11 @@
     editing = s ? s.id : 'new';
   }
 
-  const changed = () => void queryClient.invalidateQueries({ queryKey: ['stays'] });
+  /* The road sheet carries the stays too (`ahora-roadsheet`): it reads again. */
+  const changed = () => {
+    void queryClient.invalidateQueries({ queryKey: ['stays'] });
+    void queryClient.invalidateQueries({ queryKey: ['ahora-roadsheet'] });
+  };
   const fail = (err: unknown) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
 
   const save = createMutation({
@@ -178,18 +182,18 @@
     }}
   >
     <label class="stay__field stay__field--wide"
-      ><span>{t('stay.name', locale)}</span><input bind:value={f.name} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
+      ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
     >
     <label class="stay__field stay__field--wide"
-      ><span>{t('stay.address', locale)}</span><input bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
+      ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
     >
-    <label class="stay__field"><span>{t('create.city', locale)}</span><input bind:value={f.city} maxlength="120" /></label>
-    <label class="stay__field"><span>{t('stay.phone', locale)}</span><input bind:value={f.phone} maxlength="40" inputmode="tel" /></label>
+    <label class="stay__field"><span>{t('create.city', locale)}</span><input type="text" bind:value={f.city} maxlength="120" /></label>
+    <label class="stay__field"><span>{t('stay.phone', locale)}</span><input type="tel" bind:value={f.phone} maxlength="40" /></label>
     <label class="stay__field"><span>{t('stay.check_in', locale)}</span><input type="date" bind:value={f.check_in} required /></label>
     <label class="stay__field"><span>{t('stay.nights', locale)}</span><input type="number" min="1" max="60" step="1" inputmode="numeric" bind:value={f.nights} data-testid="stay-nights" /></label>
     <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
     <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
-    <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input bind:value={f.notes} maxlength="1000" /></label>
+    <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input type="text" bind:value={f.notes} maxlength="1000" /></label>
     <span class="stay__form-acts">
       <Button type="submit" size="xs" disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
       <button type="button" class="stay__act stay__act--quiet" onclick={() => (editing = null)}>{t('create.cancel', locale)}</button>

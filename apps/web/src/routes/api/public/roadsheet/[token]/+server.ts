@@ -34,7 +34,7 @@ import {
   type RoadsheetTrip,
 } from '$lib/roadsheet';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import type { Stay } from '$lib/stay';
+import type { RoadsheetStay } from '$lib/stay';
 import { pgErrorResponse } from '$lib/server/errors';
 import type { Json } from '$lib/db-types';
 import { jsonNoStore } from '$lib/server/http';
@@ -68,7 +68,7 @@ type PublicBundle = {
       rule of `tripsOfPerformance`, only for performer and tech_manager. */
   travel?: RoadsheetTrip[];
   /** H2 (20261128150000): the hotels of the day, with the trips. */
-  stays?: Stay[];
+  stays?: RoadsheetStay[];
   /** 121 B (20261106100000): the times a notice moved, every role. */
   late_moves?: LateMove[];
   /** 121 B: only on a personal link of someone still in the team. */

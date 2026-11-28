@@ -226,7 +226,7 @@ export function suggestBoloForTrip(
 }
 
 /**
- * HOW MUCH OF A BOLO CAME IN (S9, ADR-267), for the «Bolo» line of the
+ * HOW MUCH OF A BOLO CAME IN (S9, ADR-270), for the «Bolo» line of the
  * performance: nothing to say without a fee or before it is contracted;
  * else unpaid, in part, or all of it.
  */

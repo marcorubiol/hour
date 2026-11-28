@@ -41,7 +41,7 @@
   import { holdDeadlineLabel } from '$lib/performance';
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
-  import { legRoute, stagePlace } from '$lib/travel-stage';
+  import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
@@ -59,7 +59,7 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
   import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
-  import { stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
+  import { operativeDay, stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -96,7 +96,7 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
-    /** The hotels in scope that touch today or tomorrow (H2, ADR-267). */
+    /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
     locale: Locale;
   }
@@ -282,13 +282,17 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
-  /* THE HOTEL AS DATA (H2, ADR-267): tonight's, from the days and not from
+  /* THE HOTEL AS DATA (H2, ADR-270): tonight's, from the days and not from
      a performance, so it is there at midnight and on the second of several
      nights; and the one you leave this morning, until you have left it. */
-  let stay = $derived(stayOn(stays, today));
+  /** At 00:30 the night is yesterday's (`operativeDay`): «noche 1 de 2», not 2. */
+  let night = $derived(operativeDay(now, viewerTz));
+  let stay = $derived(stayOn(stays, night));
   let leaving = $derived.by(() => {
     const s = stay.leaving;
     if (!s) return null;
+    // Once a leg of today has left, you have left the hotel too (M4).
+    if (agenda?.points.some((p) => p.what.of === 'stage' && p.at && Date.parse(p.at) <= now.getTime())) return null;
     const by = stayClock(s.check_out_time) ?? '12:00';
     const clock = new Intl.DateTimeFormat('en-GB', { timeZone: viewerTz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
     return clock < by ? s : null;
@@ -313,7 +317,7 @@
   );
   /** «Mapa · hotel»: tonight's, else the one you are leaving. */
   let stayMap = $derived(stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
-  /* «LLEGO TARDE» (H3, ADR-267): on the performance's day, for who goes or
+  /* «LLEGO TARDE» (H3, ADR-270): on the performance's day, for who goes or
      produces; the base says whether (`late_state`). A notice is for now:
      never from a device's old copy. */
   const lateQuery = createQuery(
@@ -335,8 +339,9 @@
     if (also.length === 0) return '';
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
     const list = also.map((d) => {
-      const leg = timedStages(d)[0];
-      const way = leg ? t(`planner.mode_${leg.mode}`, locale) : kindLabel('travel_day');
+      // The mode that carries it, not the metro to the station (review B3).
+      const mode = primaryTripMode(d.stages ?? []);
+      const way = mode ? t(`planner.mode_${mode}`, locale) : kindLabel('travel_day');
       const going = peopleOf({ commitments: d.commitments }).personIds;
       const who = going.length === 1 ? names.get(going[0])?.split(' ')[0] : going.length > 1 ? String(going.length) : null;
       return who ? `${way} (${who})` : way;
@@ -387,7 +392,15 @@
   });
   let map = $derived(mapsHref(mapParts) !== null);
   /** The venue's map says where it goes when the hotel's sits beside it (H2): «Mapa · teatro». */
-  let venueMapWord = $derived(sheet ? t('stay.venue_map', locale, undefined, actionPerf ? tradeFor(perfWorkspaceId(actionPerf)) : undefined) : t('ahora.map', locale));
+  /* It says where it goes from the start, not once the sheet lands (M5):
+     the venue, or the leg's end when the piece is a trip. */
+  let venueMapWord = $derived(
+    !sheet && focus?.what.of === 'stage'
+      ? t('stay.dest_map', locale)
+      : actionPerf
+        ? t('stay.venue_map', locale, undefined, tradeFor(perfWorkspaceId(actionPerf)))
+        : t('ahora.map', locale),
+  );
   /** The headline's door (ADR-223): the pase of the thing that rules the piece, the
       focus when it has one, else the day's main performance. With several shows the
       headline is the day's, not one of them: no door. */
@@ -430,20 +443,22 @@
   );
   let headRest = $derived(yours ? inWords(minutesTo(yours.at, now)) : shows ? showsLeft : left);
 
-  /* «MAÑANA» INSIDE THE PIECE (H5, ADR-267; ADR-234 § 3): once nothing of
+  /* «MAÑANA» INSIDE THE PIECE (H5, ADR-270; ADR-234 § 3): once nothing of
      today is still ahead, what is decided before sleeping, in the day's own
      rows: leaving the hotel, the first hour (yours when the list names you)
      and tomorrow's hotel when it is another. Tomorrow's tile is not drawn
      again (the page asks `tomorrowInPiece` too). */
   type TomorrowRow = { key: string; h: string; what: string; href?: string; map?: string[] | null };
-  let tomorrowIso = $derived(plusDays(today, 1));
+  /* The rows are the next thing's day (not the calendar's tomorrow): at 00:30
+     with nothing on the 29th, the hotel you leave on the 30th is the 30th's,
+     and the eyebrow says «lunes», not «mañana» (review of 28-11). */
   let tomorrowRows = $derived.by((): TomorrowRow[] => {
     if (!next || !tomorrowInPiece(agenda, next, today)) return [];
     const rows: TomorrowRow[] = [];
-    const out = stay.tonight && stay.tonight.check_out === tomorrowIso ? stay.tonight : null;
+    const out = stay.tonight && stay.tonight.check_out === next.day ? stay.tonight : null;
     if (out) rows.push({ key: 'out', h: out.check_out_time ? hourMark(out.check_out_time) : '', what: `${t('stay.leaving', locale)} · ${out.name}` });
     rows.push({ key: 'first', ...firstTomorrow(next), href: nextHref });
-    const sleep = stayOn(stays, tomorrowIso).tonight;
+    const sleep = stayOn(stays, next.day).tonight;
     if (sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
     return rows;
   });
@@ -647,7 +662,7 @@
 {#snippet tomorrow()}
   {#if tomorrowRows.length > 0}
     <div class="piece__tomorrow" data-testid="desk-tomorrow">
-      <span class="piece__tomorrow-eye">{t('desk.next_tomorrow', locale)}</span>
+      <span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>
       <ol class="piece__day piece__day--tomorrow">
         {#each tomorrowRows as r (r.key)}
           <li class="piece__row">
@@ -824,6 +839,7 @@
             moments={sheet?.schedule?.moments ?? []}
             venueTz={actionPoint?.tz ?? null}
             {locale}
+            {now}
             onsent={() => void $lateQuery.refetch()}
           />
         </div>
@@ -844,7 +860,8 @@
             >{:else if next.at}<span class="piece__left">{hour(next.at, next.ref.tz)}</span>{/if}
         </div>
       {/if}
-      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+      <!-- The day is over: the trips of others are not news any more (M5). -->
+
       {#if stayFacts.length > 0}
         <!-- H2: the hotel does not vanish when the day is over. -->
         <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
@@ -852,8 +869,14 @@
         </dl>
         {#if stayMap}
           <nav class="piece__acts" class:piece__acts--single={eatTargets.length === 0} aria-label={t('ahora.actions', locale)}>
-            <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map">{t('stay.map', locale)}</MapLink>
+            <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
+              ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
+              >{t('stay.map', locale)}</MapLink
+            >
             {#if eatTargets.length > 0}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+                ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                  ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                 >{t('eat.act', locale)}</button
               >{/if}
           </nav>
@@ -1056,9 +1079,6 @@
   .piece--hollow .piece__sub {
     color: var(--text-muted);
   }
-  .piece--hollow .piece__fresh {
-    color: var(--text-faint);
-  }
   .piece__left {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -1175,6 +1195,9 @@
   }
   /* The hotel with an address opens the map (ADR-256): a link, so it says so. */
   .piece__facts :global(.piece__factlink) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-target);
     position: relative;
     z-index: 2;
     color: inherit;

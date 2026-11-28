@@ -196,11 +196,37 @@ export function tripGroupName(
   const title = trip.title?.trim();
   // A title that only says the route («Barcelona → Zaragoza») is not a name.
   if (title && !title.includes('→')) return title;
-  const stages = trip.stages ?? [];
-  const first = [...stages].filter((s) => s.depart_at).sort((a, b) => Date.parse(a.depart_at!) - Date.parse(b.depart_at!))[0] ?? stages[0];
-  if (!first) return null;
-  const w = modeWord(first.mode);
+  const mode = primaryTripMode(trip.stages ?? []);
+  if (!mode) return null;
+  const w = modeWord(mode);
   return w ? w.charAt(0).toLocaleUpperCase() + w.slice(1) : null;
+}
+
+/** Long distance first, the last mile last (review B3). */
+const MODE_REACH: Record<TransportMode, number> = {
+  plane: 0,
+  ferry: 1,
+  train: 2,
+  bus: 3,
+  car: 4,
+  other: 5,
+  taxi: 6,
+  metro: 7,
+  walk: 8,
+};
+
+/**
+ * HOW A TRIP GOES, IN ONE WORD (review B3): the mode that carries it, not
+ * the first leg. A train to Zaragoza starts with the metro to Sants and ends
+ * with a taxi, and it is a train: the farthest-reaching mode wins (plane,
+ * ferry, train, bus, car, then the last mile). Legs with or without an hour
+ * count. Null without legs. The one reading for the Agenda, Hoy and the
+ * trip groups.
+ */
+export function primaryTripMode(stages: ReadonlyArray<Pick<TravelStageRow, 'mode'>>): TransportMode | null {
+  let best: TransportMode | null = null;
+  for (const s of stages) if (best === null || MODE_REACH[s.mode] < MODE_REACH[best]) best = s.mode;
+  return best;
 }
 
 /** «Furgo · Bernat», «Tren · Anouk, Pau, Júlia, Laia»: the group's head. First names only. */

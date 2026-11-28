@@ -1,4 +1,4 @@
--- H2 (repaso 28-11, ADR-267): el hotel como dato.
+-- H2 (repaso 28-11, ADR-270): el hotel como dato.
 --
 -- Hasta hoy el hotel era una línea de texto en `performance.logistics.hotel`
 -- (ADR-146 § 4) y el PR #81 tendió un puente sin migración (ADR-256 § 5): la
@@ -105,6 +105,14 @@ GRANT ALL ON public.stay TO service_role;
 -- función y sale tras las noches que diga («3 nits», «tres noches»; una si no
 -- lo dice). Una línea del mismo hotel la noche que sigue a otra («segona nit»)
 -- alarga esa estancia en vez de crear otra. La clave sale de `logistics`.
+--
+-- CONSERVADORA (revisión del 28-11): solo se convierte una línea que nombra
+-- claramente un alojamiento en su primer trozo («Hotel…», «Hostal…»,
+-- «Apartament…», «Airbnb…»), de una función no cancelada, con nombre. Lo
+-- demás («Per confirmar», «No cal, tornem a casa», un texto suelto) se queda
+-- en la logística como estaba y se ve como una línea más. Nada aborta: las
+-- notas se recortan a 1000 y un nombre largo se corta a 200 con el texto
+-- entero en las notas. El texto original queda en `audit_log`.
 DO $$
 DECLARE
   r       record;
@@ -125,6 +133,7 @@ BEGIN
     SELECT p.id, p.project_id, p.performed_at, p.city, p.country, p.logistics
     FROM public.performance p
     WHERE p.deleted_at IS NULL
+      AND p.status <> 'cancelled'
       AND p.project_id IS NOT NULL
       AND jsonb_typeof(p.logistics) = 'object'
       AND EXISTS (
@@ -145,9 +154,17 @@ BEGIN
     END IF;
 
     v_parts := ARRAY(SELECT btrim(x) FROM unnest(string_to_array(v_text, '·')) x WHERE btrim(x) <> '');
-    v_name := left(v_parts[1], 200);
+    v_name := v_parts[1];
+    -- Solo lo que claramente es un alojamiento; lo demás se queda como estaba.
+    IF v_name IS NULL OR btrim(v_name) = ''
+       OR v_name !~* '(hotel|hôtel|hostal|hostel|hostería|albergue|alberg|auberge|aparthotel|apartament|apartamento|apartment|appartement|pensi[oó]n|pensió|parador|motel|airbnb|b&b|bed and breakfast|casa rural|residencia|résidence|gîte|guest ?house|ibis|ilunion)'
+       OR v_name ~* '^\s*((no|sin|sense|sans|per confirmar|por confirmar|pendent|pendiente|tbd|tbc)\y|\?)'
+    THEN
+      CONTINUE;
+    END IF;
     v_addr := NULL;
-    v_notes := '{}';
+    v_notes := CASE WHEN char_length(v_name) > 200 THEN ARRAY[v_name] ELSE '{}' END;
+    v_name := left(v_name, 200);
     v_n := 1;
     v_in := NULL;
     FOR i IN 2 .. coalesce(array_length(v_parts, 1), 1) LOOP
@@ -186,7 +203,7 @@ BEGIN
       UPDATE public.stay s SET
         check_out = greatest(s.check_out, r.performed_at + v_n),
         address = coalesce(s.address, v_addr),
-        notes = nullif(concat_ws(' · ', s.notes, nullif(array_to_string(v_notes, ' · '), '')), '')
+        notes = left(nullif(concat_ws(' · ', s.notes, nullif(array_to_string(v_notes, ' · '), '')), ''), 1000)
       WHERE s.id = v_prev;
     ELSE
       INSERT INTO public.stay (project_id, performance_id, name, address, city, country, check_in, check_out, check_in_time, notes)
@@ -324,14 +341,12 @@ BEGIN
   || CASE WHEN v_share.role IN ('performer', 'tech_manager')
           THEN jsonb_build_object('travel', private.performance_trips_jsonb(p.id, false, false))
           ELSE '{}'::jsonb END
-  -- H2 (ADR-267): los hoteles del día, con los viajes: para quien viaja, nunca venue.
+  -- H2 (ADR-270): los hoteles del día, con los viajes: para quien viaja, nunca venue.
   || CASE WHEN v_share.role IN ('performer', 'tech_manager')
           THEN jsonb_build_object('stays', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(
-              'id', st.id, 'workspace_id', st.workspace_id, 'project_id', st.project_id,
-              'date_id', st.date_id, 'performance_id', st.performance_id,
-              'name', st.name, 'address', st.address, 'city', st.city, 'country', st.country,
-              'lat', st.lat, 'lng', st.lng, 'phone', st.phone,
+              -- Solo lo que la hoja dibuja (revisión 28-11): ni ids ni coordenadas.
+              'name', st.name, 'address', st.address, 'city', st.city, 'phone', st.phone,
               'check_in', st.check_in, 'check_out', st.check_out,
               'check_in_time', st.check_in_time, 'check_out_time', st.check_out_time,
               'notes', st.notes) ORDER BY st.check_in)

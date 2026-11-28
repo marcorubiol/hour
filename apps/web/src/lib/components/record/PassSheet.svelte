@@ -330,11 +330,11 @@
     </section>
   {/if}
 
-  <!-- H2 (ADR-267): where the travelling party sleeps, with its own map. -->
+  <!-- H2 (ADR-270): where the travelling party sleeps, with its own map. -->
   {#if sheet.stays && sheet.stays.length > 0}
     <section class="ps__shared" aria-label={t('ahora.hotel', locale)} data-testid="roadsheet-stays">
       <h2 class="ps__label">{t('ahora.hotel', locale)}</h2>
-      {#each sheet.stays as st (st.id)}
+      {#each sheet.stays as st, i (i)}
         {@const n = stayNights(st)}
         <p class="ps__trip-head">
           <strong>{st.name}</strong>

@@ -61,7 +61,7 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
   test.skip(!SB_URL || !SB_ANON, 'Set PUBLIC_SUPABASE_URL / PUBLIC_SUPABASE_ANON_KEY (the running order is planted by RPC).');
   test.describe.configure({ mode: 'serial' });
 
-  const made: { perf: string | null; date: string | null } = { perf: null, date: null };
+  const made: { perf: string | null; date: string | null; stay: string | null } = { perf: null, date: null, stay: null };
 
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
@@ -103,8 +103,21 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     expect(made.perf).toBeTruthy();
     await api(page, 'PATCH', `/api/performances/${made.perf}`, {
       venue_id: venueId,
-      logistics: { Hotel: 'Hotel Ultònia', 'Acceso de carga': 'c/ Ballesteries' },
+      logistics: { 'Acceso de carga': 'c/ Ballesteries' },
     });
+    // The hotel is data (ADR-270): a stay of the project that holds tonight.
+    const tomorrow = new Date(Date.parse(`${TODAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    const stay = await api(page, 'POST', '/api/stays', {
+      project_id: PROJECT,
+      performance_id: made.perf,
+      name: 'Hotel Ultònia',
+      address: 'Gran Via de Jaume I 22',
+      city: 'Girona',
+      check_in: TODAY,
+      check_out: tomorrow,
+    });
+    made.stay = idOf(stay, 'stay');
+    expect(made.stay).toBeTruthy();
     const jwt = (await page.context().cookies()).find((c) => c.name === 'hour_at')?.value;
     expect(jwt, 'the session cookie').toBeTruthy();
     const slots = [
@@ -156,6 +169,7 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
     await page.goto('/h/today');
+    if (made.stay) await api(page, 'DELETE', `/api/stays/${made.stay}`);
     if (made.perf) await api(page, 'DELETE', `/api/performances/${made.perf}`);
     if (made.date) await api(page, 'DELETE', `/api/dates/${made.date}`);
     await page.close();
@@ -184,14 +198,16 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     await expect(facts).toContainText('Jordi Puig', { timeout: 20_000 });
     await expect(facts).toContainText('c/ Ballesteries');
     await expect(facts).toContainText('Hotel Ultònia');
-    // The thumb's two, in equal parts: a tel: link and a map (Apple until this
-    // device picks an app, ADR-206). The road sheet left Hoy (ADR-225): it is
-    // «Compartir» inside the pase.
+    // The thumb's three: a tel: link, the venue's map and the hotel's (Apple
+    // until this device picks an app, ADR-206; ADR-270 «Mapa · teatro» and
+    // «Mapa · hotel»). The road sheet left Hoy (ADR-225): it is «Compartir»
+    // inside the pase.
     const acts = page.getByTestId('desk-acts');
     await expect(acts.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:612000000');
-    await expect(acts.locator('a[href^="https://maps.apple.com/"]')).toHaveCount(1);
+    await expect(acts.locator('a[href^="https://maps.apple.com/"]')).toHaveCount(2);
+    await expect(page.getByTestId('desk-stay-map')).toHaveAttribute('href', /Hotel%20Ult%C3%B2nia/);
     await expect(acts.locator('a[href*="/roadsheet"]')).toHaveCount(0);
-    await expect(acts.locator('a')).toHaveCount(2);
+    await expect(acts.locator('a')).toHaveCount(3);
     // A gig day, «Te espera» keeps its rows: only calm hides them (ADR-238).
     await expect(page.getByTestId('desk-waits-line')).toHaveCount(0);
   });
@@ -231,9 +247,11 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     await expect(acts).toBeVisible({ timeout: 30_000 });
     const p = await piece.boundingBox();
     const a = await acts.boundingBox();
-    // One row at the foot of the piece, edge to edge of its padding.
+    // At the foot of the piece, edge to edge of its padding; under them only
+    // «Llego tarde» (ADR-270), for who goes, on the day.
     expect(a && p && a.width).toBeGreaterThan((p?.width ?? 0) * 0.8);
-    expect(a && p && a.y + a.height).toBeGreaterThan((p?.y ?? 0) + (p?.height ?? 0) - 60);
+    const late = await page.getByTestId('desk-late').boundingBox();
+    expect(a && p && a.y + a.height).toBeGreaterThan((p?.y ?? 0) + (p?.height ?? 0) - 60 - (late?.height ?? 0));
     // The bar of sections stays: Ahora no longer covers the frame.
     await expect(page.locator('.lensswitch-wrap')).toBeVisible();
     await context.close();

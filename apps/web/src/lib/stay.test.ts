@@ -24,7 +24,7 @@ const stay = (over: Partial<Stay>): Stay => ({
   ...over,
 });
 
-describe('the hotel of a day (H2, ADR-267)', () => {
+describe('the hotel of a day (H2, ADR-270)', () => {
   test('tonight is the stay whose nights hold the day, also the second of several', () => {
     const s = stay({});
     expect(stayOn([s], '2026-11-28')).toMatchObject({ tonight: s, leaving: null, night: { n: 1, of: 2 } });
@@ -84,5 +84,19 @@ describe('what the API accepts', () => {
   test('a patch needs something to change', () => {
     expect(v.safeParse(StayPatchSchema, {}).success).toBe(false);
     expect(v.safeParse(StayPatchSchema, { phone: '+34 600 000 000' }).success).toBe(true);
+  });
+});
+
+describe('the day you are living (ADR-270)', async () => {
+  const { operativeDay } = await import('./stay');
+  test('at 23:55 and at 00:30 it is still the night of the 28th; at 10:00 it is the 29th', () => {
+    expect(operativeDay(new Date('2026-11-28T22:55:00Z'), 'Europe/Madrid')).toBe('2026-11-28');
+    expect(operativeDay(new Date('2026-11-28T23:30:00Z'), 'Europe/Madrid')).toBe('2026-11-28');
+    expect(operativeDay(new Date('2026-11-29T09:00:00Z'), 'Europe/Madrid')).toBe('2026-11-29');
+  });
+  test('at 00:30 a stay 28→30 is the first night, and 28→29 is still tonight, not «leaving»', () => {
+    const day = operativeDay(new Date('2026-11-28T23:30:00Z'), 'Europe/Madrid');
+    expect(stayOn([stay({})], day).night).toEqual({ n: 1, of: 2 });
+    expect(stayOn([stay({ check_out: '2026-11-29' })], day)).toMatchObject({ leaving: null, night: { n: 1, of: 1 } });
   });
 });

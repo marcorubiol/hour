@@ -7740,6 +7740,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      late_state: { Args: { p_performance_id: string }; Returns: Json }
       list_calendar_shares: {
         Args: { p_workspace_id: string }
         Returns: {
@@ -8710,6 +8711,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      report_late: {
+        Args: { p_minutes?: number; p_note?: string; p_performance_id: string }
+        Returns: Json
       }
       report_roadsheet_late: {
         Args: { p_minutes?: number; p_note?: string; p_token: string }

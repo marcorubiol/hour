@@ -1,5 +1,5 @@
 /**
- * «Llego tarde» from the app (H3, ADR-267; the sheet's own is 121 B, ADR-183).
+ * «Llego tarde» from the app (H3, ADR-270; the sheet's own is 121 B, ADR-183).
  *
  * GET  /api/performances/:id/late — `late_state`: whether the caller may warn
  *      today (who goes, or who produces, on the performance's day), who will

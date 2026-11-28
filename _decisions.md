@@ -9123,7 +9123,7 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
 
-## [2026-11-28] ADR-258 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
+## [2026-11-28] ADR-260 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/`, `planificador-viajes.md` y `marco-sistema.md`). Marco puntuó el Planificador con un 5 y eligió la opción A en S3, S12, P2, P3, P4, P6, P7 y P8.
 
@@ -9137,11 +9137,13 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 7. **Crear sin pelearse (P8).** El alta avisa del choque del día («Compañía cerrada · Júlia quizá no está»; en rojo si es seguro). Un día libre es de la compañía: no pide espectáculo ni «opción o confirmado» (siempre confirmado; la fila cuelga de un proyecto del espacio porque toda fecha lo hace). Un viaje nuevo se abre solo para poner sus tramos. La fecha del pase es un botón que lo parece. «Mover el inicio arrastra el final» ya estaba hecho; «No disponible» se ofrece con equipo (comprobado en local; producción, sin comprobar).
 8. **Un solo recuento de lo pendiente (S12).** `$lib/ours-to-answer` es la regla única (`dueReason`): Hoy y el margen del Planificador leen todas las respuestas que nos tocan (`overview.due.ours`, sin el corte de cinco del bloque del panel) y un paso de una conversación cuenta cuando llega su día. Conversaciones debe contar `answerCount(due.ours)` (lo conecta el coordinador con el carril de Conversaciones).
 
+**Tras la revisión de Neon en pantalla.** El medio de un viaje es el que lo lleva (`primaryTripMode`: avión, ferri, tren, bus, coche; el metro y el taxi de enlace no lo nombran). Quién va tiene una sola lectura (`attendance`): cuando alguien ha contestado, van quienes dijeron «voy», faltan los «no voy» y los ausentes, y el resto está «sin contestar»; la Agenda (también en el móvil), el día abierto y la ficha lo dicen así. Hoy en el móvil lee lo pendiente del mismo resumen que el escritorio. Un día libre no lleva monograma de espectáculo. Una ausencia futura dice solo hasta cuándo.
+
 **Cambios de datos.** Sin esquema. API: `POST /api/performances` y `/series` aceptan `start_at`; el resumen de conversaciones añade `due.ours`; las fechas del Planificador traen sus tramos (`stages=1`). `CACHE_SCHEMA` 45.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-planificador`.
 
-## [2026-11-28] ADR-267 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
+## [2026-11-28] ADR-270 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`). Marco eligió la opción A en H2, H3, H5, H8, S9 y G6.
 

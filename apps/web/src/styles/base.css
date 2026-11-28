@@ -2422,7 +2422,7 @@
       display: none;
     }
   }
-  /* S9 (ADR-267): on the pass's page «‹ Volver» is there at any width, with
+  /* S9 (ADR-270): on the pass's page «‹ Volver» is there at any width, with
      its word (the browser's arrow was the only way back on a desktop). */
   @media (min-width: 48rem) {
     .record-head--slim .record-head__back {
@@ -2444,7 +2444,6 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-xs) var(--space-m);
   }
   .record-head--slim .record-head__crumbs {

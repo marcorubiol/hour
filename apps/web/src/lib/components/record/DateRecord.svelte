@@ -128,6 +128,16 @@
 
   let stagesEl: HTMLElement | undefined = $state();
 
+  /* Who may write the trip's hotel (ADR-270, review of 28-11): the same
+     answer the running order reads (`can_edit` of its schedule). */
+  const editQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['schedule', 'date', id] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/date/${id}`, signal),
+    })),
+  );
+  let canEdit = $derived($editQuery.data?.can_edit === true);
+
   // ── Del bolo (ADR-245, fase 3 de «el viaje se ata a su bolo») ─────────
   // Los bolos se leen por la puerta de `read:money`: sin filas no hay nada que
   // ofrecer y la ficha calla (enmascarado y vacío se ven igual, como en el
@@ -422,7 +432,7 @@
           workspaceId={row.project?.workspace_id ?? null}
         />
       </section>
-      <!-- H2 (ADR-267): where the trip sleeps, written from the trip. The
+      <!-- H2 (ADR-270): where the trip sleeps, written from the trip. The
            arrival day's hotels, and the one it leaves that morning. -->
       {#if row.project}
         <section class="date-record__section" aria-label={t('stay.name', locale)} data-testid="trip-stay">
@@ -433,7 +443,7 @@
             dateId={row.id}
             city={row.destination_city ?? row.city ?? null}
             country={row.country ?? null}
-            canEdit
+            {canEdit}
             {locale}
           />
         </section>
@@ -470,9 +480,18 @@
     .date-record__of .eyebrow {
       min-inline-size: var(--record-label-inline);
     }
+    /* «Del bolo» wraps on a phone instead of losing its end (Neon M8). */
+    .date-record__of {
+      flex-wrap: wrap;
+    }
+    .date-record__bolo :global(.fact-act) {
+      white-space: normal;
+      text-align: start;
+    }
     .date-record__bolo {
       display: inline-flex;
       flex-wrap: wrap;
+      min-inline-size: 0;
       align-items: baseline;
       gap: var(--space-s);
     }
