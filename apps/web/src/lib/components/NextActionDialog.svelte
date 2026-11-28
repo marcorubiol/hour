@@ -9,8 +9,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import Field from '$lib/components/Field.svelte';
   import { t, type Locale } from '$lib/i18n';
-  import { localeDayMonth } from '$lib/datetime';
-  import { nextStepShortcuts } from '$lib/next-step';
+  import { nextStepShortcuts, shortcutDay } from '$lib/next-step';
 
   interface Props {
     open: boolean;
@@ -40,7 +39,7 @@
   });
 
   function shortcutLabel(s: (typeof shortcuts)[number]): string {
-    return s.key === 'next_month' ? localeDayMonth(s.day, locale) : t(`conversations.next_${s.key}`, locale);
+    return s.key === 'next_month' ? shortcutDay(s.day, locale) : t(`conversations.next_${s.key}`, locale);
   }
 
   function save() {

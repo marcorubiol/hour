@@ -75,6 +75,7 @@
     mergeFieldsFor,
     recipientLanguage,
     suggestedBasis,
+    unknownFields,
     unsubscribeUrl,
     type ComposeContext,
     type MailBasisKind,
@@ -884,6 +885,11 @@
             {#if preview.missing.length}
               <p class="mo__warn" role="alert">
                 {t('mailout.missing', locale, { fields: preview.missing.map((f) => `{${f}}`).join(', ') })}
+              </p>
+            {/if}
+            {#if unknownFields(subject, body).length}
+              <p class="mo__warn" role="alert" data-testid="mailout-unknown-fields">
+                {t('mailout.unknown_fields', locale, { fields: unknownFields(subject, body).join(', ') })}
               </p>
             {/if}
             <div class="mo__view">

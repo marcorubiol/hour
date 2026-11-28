@@ -97,6 +97,15 @@ describe('conversationView: the turn, with the panel’s rule', () => {
     expect(conversationView(closed, NOW)).toMatchObject({ turn: null, due: null });
   });
 
+  it('a paid bolo closes the thank-you: it does not land in «Nos toca»', () => {
+    const paid = conv('a', {
+      last: inbound('2026-10-19T09:00:00Z'),
+      last_in: { occurred_at: '2026-10-19T09:00:00Z' },
+      bolos: [{ status: 'paid', first_performed_at: '2026-10-10T19:00:00Z', last_performed_at: '2026-10-10T19:00:00Z' }],
+    });
+    expect(conversationView(paid, NOW)).toMatchObject({ turn: null, due: null });
+  });
+
   it('reads exactly what turnOf and dueReason read (ADR-118 § 7: the lens and Desk cannot count apart)', () => {
     const rows = [
       conv('a', { last: inbound('2026-10-19T09:00:00Z'), last_in: { occurred_at: '2026-10-19T09:00:00Z' } }),

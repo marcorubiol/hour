@@ -1026,7 +1026,7 @@
         </Menu>
       {:else if !envios && canEdit && !noAccess}
         {#if listChip !== 'equipo' && shows('conversations', 'list', calm.on)}
-          <span class="conversations__pick-door" class:conversations__pick-door--idle={!picking}>
+          <span class="conversations__pick-door">
             <Button size="s" variant="secondary" onclick={togglePicking}>
               {picking ? t('mailout.pick_done', locale) : t('mailout.pick', locale)}
             </Button>
@@ -1259,6 +1259,7 @@
       <Select label={t('chat.temp', locale)} options={tempOptions} bind:value={() => tempFilter, setTemp} />
       <Input
         label={t('chat.zone', locale)}
+        placeholder={t('chat.zone_ph', locale)}
         maxlength={ZONA_MAX}
         bind:value={zonaDraft}
         onchange={() => setZona(zonaDraft)}
@@ -1431,9 +1432,11 @@
     .conversations__pick-door {
       display: inline-flex;
     }
-    /* On a phone the selection waits for a wider screen: the head keeps the title and «Añadir». */
+    /* On a phone the selection waits for a wider screen: the head keeps the title and «Añadir».
+       Picking there (from «Nuevo envío»), the bar says «Dejar de seleccionar»: the head's
+       long button pushed «+» out of the margin (revisión 28-11). */
     @media (max-width: 47.999rem) {
-      .conversations__pick-door--idle,
+      .conversations__pick-door,
       .conversations__add-long {
         display: none;
       }

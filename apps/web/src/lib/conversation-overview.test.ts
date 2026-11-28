@@ -110,6 +110,23 @@ describe('turnOf', () => {
   it('«no esta vez» caducado devuelve el turno', () => {
     expect(turnOf(row('a', { ...notNow, not_now_until: day(0), ...inbound(1) }), NOW)?.side).toBe('ours');
   });
+  it('un trato hecho no da turno: el «gracias» y la «transferencia hecha» tras la función (H2, 28-11)', () => {
+    const paid = [{ status: 'paid', first_performed_at: ago(15), last_performed_at: ago(14) }];
+    const salt = row('a', { ...inbound(13, 'Transferència feta avui'), bolos: paid });
+    expect(turnOf(salt, NOW)).toBeNull();
+    expect(dueReason(salt, NOW)).toBeNull();
+    // Firme con sus funciones ya pasadas: el «gràcies per les dues funcions».
+    const thanks = [{ status: 'confirmed', first_performed_at: ago(4), last_performed_at: ago(3) }];
+    expect(turnOf(row('b', { ...inbound(2), bolos: thanks }), NOW)).toBeNull();
+  });
+  it('un bolo firme por venir, o uno de otra temporada, no apaga lo que escriben', () => {
+    const ahead = [{ status: 'confirmed', first_performed_at: ago(-5), last_performed_at: ago(-5) }];
+    expect(turnOf(row('a', { ...inbound(1), bolos: ahead }), NOW)?.side).toBe('ours');
+    const old = [{ status: 'paid', first_performed_at: ago(200), last_performed_at: ago(200) }];
+    expect(turnOf(row('b', { ...inbound(1), bolos: old }), NOW)?.side).toBe('ours');
+    const option = [{ status: 'hold', first_performed_at: ago(10), last_performed_at: ago(10) }];
+    expect(turnOf(row('c', { ...inbound(1), bolos: option }), NOW)?.side).toBe('ours');
+  });
 });
 
 describe('dueReason', () => {

@@ -74,7 +74,7 @@
   import { activeProjectsQueryOptions, allLinesQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
-  import { homeWorkspace, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
+  import { homeWorkspace, importSpaces, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
   import type { NetworkPresenceStore, RealtimeHandle } from '$lib/realtime';
   import { fetchJSON } from '$lib/api';
   import { hydrateFromBootstrap } from '$lib/bootstrap-client';
@@ -775,12 +775,8 @@
   // bolo makes no task, project or line in the company's space.
   let canTask = $derived(taskWorkspaces(onScreen).length > 0);
   let canProject = $derived(spaceWriteWorkspaces(wsItems).length > 0);
-  /** Where contacts can be imported (owner, admin, member), the scope's space first (138). */
-  let importWorkspaceIds = $derived.by(() => {
-    const ids = spaceWriteWorkspaces(wsItems).map((w) => w.id);
-    const first = createPresets.workspaceId;
-    return first && ids.includes(first) ? [first, ...ids.filter((id) => id !== first)] : ids;
-  });
+  /** Where contacts can be imported (owner, admin, member), the scope's space first, else a team one (138; H4, 28-11). */
+  let importWorkspaceIds = $derived(importSpaces(spaceWriteWorkspaces(wsItems), createPresets.workspaceId));
   let canLine = $derived(projectIndex.length > 0);
   function onCreate(c: PaletteCreate) {
     if (c.kind === 'task') creation.openTask({ title: c.title });

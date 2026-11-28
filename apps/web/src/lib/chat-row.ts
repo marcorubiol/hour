@@ -3,11 +3,11 @@
  * como en una app de mensajería. Puro: sin red y con `now` inyectable.
  */
 
-import { hourMark, localeDayMonthNear, localeWeekdayShort, timeInTz } from './datetime';
+import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayShort, timeInTz } from './datetime';
 import { LOCALE_TAG, t, type Locale } from './i18n';
 import { eventKindLabel, type ConversationEventKind, type ConversationItem } from './conversation';
-import { relationLabel, type Relation } from './conversation-relation';
-import type { TurnEvent, TurnRow } from './conversation-overview';
+import { daysSince, notNowInForce, relationLabel, type Relation, type RelationInput } from './conversation-relation';
+import type { TurnBolo, TurnEvent, TurnRow } from './conversation-overview';
 import { rowTurn, type RowTurn } from './conversation-row';
 import { zoneDay } from './zone-format';
 
@@ -84,8 +84,24 @@ export function chatLast(c: ChatSource, locale: Locale): { lead: string | null; 
   // Nada dicho aún: sin contactar lo dice; una contactada por sello dice su relación.
   if (!ev) return { lead: null, last: c.relation && c.relation !== 'never' ? relationLabel(c.relation, locale) : t('chat.never', locale) };
   const kind = ev.kind as ConversationEventKind | null | undefined;
-  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: ev.subject ?? null };
-  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: ev.subject ?? null };
+  const said = ev.subject || ev.snippet || null;
+  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: said };
+  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: said };
+}
+
+/**
+ * Un siguiente paso por venir (H6, 28-11): la fila lo dice antes de que venza,
+ * «vuelve mar 1 dic». Vencido lo dice el turno; en «no esta vez», nada.
+ */
+export function chatNextStep(
+  row: Pick<RelationInput, 'not_now_at' | 'not_now_until' | 'last_in'> & { next_action_at: string | null },
+  now: Date,
+  locale: Locale,
+): string | null {
+  const day = row.next_action_at?.slice(0, 10);
+  if (!day || daysSince(day, now) >= 0 || notNowInForce(row, now)) return null;
+  const tag = LOCALE_TAG[locale];
+  return t('chat.next_step', locale, { day: `${localeWeekdayShort(day, tag)} ${localeDayMonthNear(day, localDayISO(now), tag)}` });
 }
 
 /** Una palabra de la línea de contexto; `ink` la pone en tinta (lo que nos toca). */
@@ -126,6 +142,8 @@ export interface ChatItem {
   person?: { full_name: string; city?: string | null } | null;
   /** Con quién, por la regla de la lente (`conversation_feed`). */
   place?: ConversationItem['place'];
+  /** Sus bolos, si la lectura los trae: un trato hecho no da turno. */
+  bolos?: TurnBolo[] | null;
 }
 
 export interface ChatLine extends ChatWho {
@@ -164,6 +182,7 @@ export function chatLine(item: ChatItem, now: Date, locale: Locale): ChatLine {
       contacted_undated: item.contacted_undated ?? false,
       reply_settled_at: item.reply_settled_at ?? null,
       next_action_at: item.next_action_at ?? null,
+      bolos: item.bolos ?? undefined,
     },
     now,
     locale,

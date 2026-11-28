@@ -96,6 +96,8 @@ export interface TurnEvent {
   occurred_at: string;
   kind?: string | null;
   subject?: string | null;
+  /** Sin asunto (lo apuntado a mano), la primera línea de lo dicho; sólo la lista la trae. */
+  snippet?: string | null;
 }
 
 /** Lo que el dashboard lee de cada conversación del alcance. */
@@ -127,8 +129,8 @@ export interface OverviewInput {
   reply_settled_at?: string | null;
   /** Días (YYYY-MM-DD) de sus funciones vivas, directas o por su bolo. */
   performance_days: string[];
-  /** Sus bolos (`conversations_bolos`): estado y primera función viva, sin dinero. */
-  bolos?: { status: string; first_performed_at: string | null }[];
+  /** Sus bolos (`conversations_bolos`): estado y primera y última función viva, sin dinero. */
+  bolos?: TurnBolo[];
   /** Sus etiquetas (ADR-138 § 1); sin ninguna, `sales`. */
   tags?: string[];
 }
@@ -137,8 +139,32 @@ export interface OverviewInput {
 
 type TurnSide = 'ours' | 'theirs';
 
-/** Lo que el turno lee: la relación (por «no esta vez») y lo atendido. */
-export type TurnRow = RelationInput & Pick<OverviewInput, 'reply_settled_at'>;
+/** Lo que el turno lee de un bolo: su estado y sus funciones vivas. */
+export interface TurnBolo {
+  status: string;
+  first_performed_at: string | null;
+  last_performed_at?: string | null;
+}
+
+/** Lo que el turno lee: la relación (por «no esta vez»), lo atendido y, si se saben, los bolos. */
+export type TurnRow = RelationInput & Pick<OverviewInput, 'reply_settled_at' | 'bolos'>;
+
+/** Tras la última función de un trato hecho, estos días de «gracias» o «transferencia hecha» no piden respuesta. */
+export const DEAL_DONE_DAYS = 30;
+
+/**
+ * Lo de fuera llegó con el trato ya hecho (hecho, facturado, cobrado, o firme
+ * con sus funciones pasadas): antes de su última función o hasta
+ * `DEAL_DONE_DAYS` después. Un bolo firme por venir no cierra nada: antes de
+ * la función se pregunta de verdad (el rider, la hora de carga).
+ */
+function closesDeal(at: string, bolos: readonly TurnBolo[] | undefined, now: Date): boolean {
+  return (bolos ?? []).some((b) => {
+    const last = b.last_performed_at ?? b.first_performed_at;
+    const done = ['done', 'invoiced', 'paid'].includes(b.status) || (b.status === 'confirmed' && !!last && daysSince(last, now) > 0);
+    return done && (!last || daysSince(last.slice(0, 10), new Date(at)) <= DEAL_DONE_DAYS);
+  });
+}
 
 export interface Turn {
   side: TurnSide;
@@ -149,11 +175,13 @@ export interface Turn {
 /**
  * De quién es el turno: de quien no escribió el último. Una conversación en
  * «no esta vez» no tiene turno, ni una cuyo último correo de fuera se marcó
- * «no pide respuesta» (el «perfecto, quedamos así», ADR-126 § 1).
+ * «no pide respuesta» (el «perfecto, quedamos así», ADR-126 § 1), ni una cuyo
+ * último correo de fuera llegó con el trato ya hecho (`closesDeal`).
  */
 export function turnOf(row: TurnRow, now: Date): Turn | null {
   if (!row.last || closed(row, now)) return null;
   if (row.last.direction === 'inbound' && isSettled(row.last.occurred_at, row.reply_settled_at)) return null;
+  if (row.last.direction === 'inbound' && closesDeal(row.last.occurred_at, row.bolos, now)) return null;
   return {
     side: row.last.direction === 'inbound' ? 'ours' : 'theirs',
     since: row.last.occurred_at,
