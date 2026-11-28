@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { ExpenseCreateSchema, ExpensePatchSchema, owedToTeam, type ExpenseItem } from './expense';
+import { ExpenseCreateSchema, ExpensePatchSchema, lineExpensesQuery, owedToTeam, type ExpenseItem } from './expense';
 
 describe('ExpenseCreateSchema', () => {
   const base = {
@@ -120,5 +120,21 @@ describe('owedToTeam', () => {
       ['GBP', 30],
       ['EUR', 10],
     ]);
+  });
+});
+
+describe('lineExpensesQuery (A3: a line spent what its bolos spent too)', () => {
+  it('asks for the line and its bolos in one read, bolo ids sorted and once', () => {
+    const q = lineExpensesQuery('L', ['b2', 'b1', 'b2']);
+    expect(q.key).toEqual(['L', 'b1', 'b2']);
+    const params = new URL(q.url, 'https://x').searchParams;
+    expect(params.get('line_ids')).toBe('L');
+    expect(params.get('bolo_ids')).toBe('b1,b2');
+  });
+
+  it('a line without bolos asks only for itself', () => {
+    const q = lineExpensesQuery('L', []);
+    expect(q.key).toEqual(['L']);
+    expect(new URL(q.url, 'https://x').searchParams.has('bolo_ids')).toBe(false);
   });
 });

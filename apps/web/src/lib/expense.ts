@@ -96,6 +96,18 @@ export type ExpenseItem = Pick<
   paid_by_name?: string | null;
 };
 
+/**
+ * What a line spent: the expenses hung on the line AND on its bolos (A3,
+ * 28-11). `GET /api/expenses` unions its id lists, so one read gets both; the
+ * bolo ids are sorted so the query key does not change with the feed's order.
+ */
+export function lineExpensesQuery(lineId: string, boloIds: Iterable<string>): { key: string[]; url: string } {
+  const bolos = [...new Set(boloIds)].sort();
+  const params = new URLSearchParams({ line_ids: lineId, limit: '500' });
+  if (bolos.length > 0) params.set('bolo_ids', bolos.join(','));
+  return { key: [lineId, ...bolos], url: `/api/expenses?${params}` };
+}
+
 /** `POST /api/expenses/:id/reimbursed` body: mark or unmark, with its day. */
 export const ExpenseReimbursedSchema = v.object({
   reimbursed: v.boolean(),

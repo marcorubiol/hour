@@ -32,7 +32,7 @@
     invoiceTone,
     totalsByCurrency,
   } from '$lib/money';
-  import { categoryLabel } from '$lib/expense';
+  import { categoryLabel, lineExpensesQuery } from '$lib/expense';
   import { appLocale, t } from '$lib/i18n';
   import { performanceStatusTone } from '$lib/performance';
 
@@ -143,12 +143,15 @@
     ),
   );
 
-  // ── Expenses ──────────────────────────────────────────────────────────
-  const expensesOptions = toStore(() => ({
-    queryKey: ['line-expenses', line.id] as const,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchJSON<{ items: ExpenseRow[] }>(`/api/expenses?line_ids=${line.id}`, signal),
-  }));
+  // ── Expenses: the line's and its bolos' (A3), once the bolos are known ──
+  const expensesOptions = toStore(() => {
+    const q = lineExpensesQuery(line.id, feeIds);
+    return {
+      queryKey: ['line-expenses', ...q.key] as const,
+      enabled: !$feesQuery.isLoading,
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ items: ExpenseRow[] }>(q.url, signal),
+    };
+  });
   const expensesQuery = createQuery(expensesOptions);
 
   let expenses = $derived($expensesQuery.data?.items ?? []);
