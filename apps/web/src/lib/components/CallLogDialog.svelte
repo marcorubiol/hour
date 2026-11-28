@@ -36,7 +36,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { refreshAfterWrite } from '$lib/query-refresh';
   import { EVENT_BODY_MAX } from '$lib/conversation';
-  import { LOCALE_TAG, t, voiceFor, type Locale } from '$lib/i18n';
+  import { t, voiceFor, type Locale } from '$lib/i18n';
   import { paletteSearchTerm } from '$lib/palette-search';
   import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import {
@@ -45,11 +45,13 @@
     callTargetWho,
     contactEvent,
     freshContactLog,
+    nextStepHref,
     type ContactLog,
     type CallTarget,
     type CallTargetsResponse,
   } from '$lib/call-log';
   import { commitCall, flushCall, holdCall } from '$lib/call-log-pending';
+  import { goto } from '$app/navigation';
 
   interface Props {
     open?: boolean;
@@ -117,11 +119,6 @@
   );
   let future = $derived(callInFuture(log));
   let ready = $derived(Boolean(target) && !busy && !future && (conversations.length > 0 ? Boolean(chosen) : Boolean(projectId)));
-
-  /** Lo que el turno dirá después: la dirección es la palabra (como el cuadro de escribir). */
-  let after = $derived(
-    tr(log.direction === 'outbound' ? 'overview.turn_theirs_cap' : 'overview.turn_ours_cap').toLocaleLowerCase(LOCALE_TAG[locale]),
-  );
 
   let searchEl = $state<HTMLElement>();
 
@@ -201,6 +198,9 @@
         refresh,
       });
       if (created) refresh(id);
+      // Tras una llamada, lo que falta es cuándo volver (H7): su ficha, con el siguiente paso abierto.
+      const next = nextStepHref(hrefOf(t0.workspace_id, id));
+      if (next) void goto(next);
     } catch (err) {
       addToast({
         tone: 'danger',
@@ -300,7 +300,7 @@
 
       <Textarea label={tr('call.note')} placeholder={tr('thread.log_placeholder')} bind:value={note} rows={3} maxlength={EVENT_BODY_MAX} />
       <p class="call__reads">{tr('thread.log_reads')}</p>
-      {#if !log.edited}<p class="call__hint">{tr('call.after', { turn: after })}</p>{/if}
+      <p class="call__hint">{tr('call.after')}</p>
       <button type="submit" hidden aria-hidden="true"></button>
     </form>
   {/if}

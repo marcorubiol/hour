@@ -3347,7 +3347,7 @@
   "call.time": "Heure",
   "call.future": "Cette heure n’est pas encore arrivée.",
   "call.note": "Ce qui s’est dit",
-  "call.after": "Ensuite : {turn}.",
+  "call.after": "Ensuite, sa conversation s'ouvre pour noter quand rappeler.",
   "call.back": "Retour",
   "call.open_and_save": "Ouvrir et noter",
   "call.saved": "Appel avec {name} noté.",

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  nextStepHref,
   byLastTouched,
   callEvent,
   contactEvent,
@@ -178,5 +179,12 @@ describe('contactEvent: one form for the two doors (tarea 134)', () => {
       body: 'x',
       occurred_at: new Date(2026, 10, 3, 9, 0).toISOString(),
     });
+  });
+});
+
+describe('nextStepHref (H7, 28-11)', () => {
+  it('después de apuntar una llamada, su ficha con el siguiente paso abierto', () => {
+    expect(nextStepHref('/h/cia/conversation/c1')).toBe('/h/cia/conversation/c1#next');
+    expect(nextStepHref(null)).toBeNull();
   });
 });

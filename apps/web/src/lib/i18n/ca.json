@@ -3347,7 +3347,7 @@
   "call.time": "Hora",
   "call.future": "Aquesta hora encara no ha arribat.",
   "call.note": "Què es va parlar",
-  "call.after": "Després: {turn}.",
+  "call.after": "Després s'obre la conversa per apuntar quan tornar a trucar.",
   "call.back": "Enrere",
   "call.open_and_save": "Obrir i apuntar",
   "call.saved": "Trucada amb {name} apuntada.",

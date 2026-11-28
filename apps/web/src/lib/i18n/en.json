@@ -3347,7 +3347,7 @@
   "call.time": "Time",
   "call.future": "That time has not come yet.",
   "call.note": "What was said",
-  "call.after": "Then: {turn}.",
+  "call.after": "Then its conversation opens to note when to call back.",
   "call.back": "Back",
   "call.open_and_save": "Open and log",
   "call.saved": "Call with {name} logged.",

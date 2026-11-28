@@ -37,6 +37,8 @@
   import { attachmentKey, type AttachmentType } from '$lib/whatsapp-export';
   import { conversationsListHref } from '$lib/conversations-return.svelte';
   import { docTitle } from '$lib/doc-title';
+  import { page } from '$app/state';
+  import { NEXT_STEP_HASH } from '$lib/call-log';
   import { lensOn } from '$lib/lenses.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
@@ -395,6 +397,13 @@
     },
   });
   let nextOpen = $state(false);
+  /** Desde una llamada apuntada (`nextStepHref`, H7): el siguiente paso, abierto. Una vez por llegada. */
+  let nextAskedFor = '';
+  $effect(() => {
+    if (!conv || inPeek || page.url.hash !== NEXT_STEP_HASH || nextAskedFor === page.url.href) return;
+    nextAskedFor = page.url.href;
+    nextOpen = true;
+  });
   /** El turno de la lista y de Hoy, la misma función (`shownTurn`, tarea 130). */
   let turn = $derived(
     conv
