@@ -12,7 +12,7 @@
    * it opens the href it shows.
    */
   import { onMount, type Component, type Snippet } from 'svelte';
-  import { mapsHref } from '$lib/ahora';
+  import { mapsHref, type MapsApp } from '$lib/ahora';
   import { mapsPref, restoreMapsApp } from '$lib/maps-app.svelte';
 
   interface Props {
@@ -22,16 +22,18 @@
     class?: string;
     testid?: string;
     ariaLabel?: string;
+    /** Another link than a search for `parts` (a route, «restaurantes cerca de…»), per app. */
+    build?: (app: MapsApp) => string | null;
     children: Snippet;
   }
 
-  let { parts, changeIn, class: cls, testid, ariaLabel, children }: Props = $props();
+  let { parts, changeIn, class: cls, testid, ariaLabel, build, children }: Props = $props();
 
   onMount(restoreMapsApp);
 
-  let href = $derived(mapsHref(parts, mapsPref.app ?? 'apple'));
+  let href = $derived(build ? build(mapsPref.app ?? 'apple') : mapsHref(parts, mapsPref.app ?? 'apple'));
 
-  type ChooserProps = { open?: boolean; parts: Props['parts']; changeIn: Props['changeIn']; current?: typeof mapsPref.app };
+  type ChooserProps = { open?: boolean; parts: Props['parts']; changeIn: Props['changeIn']; current?: typeof mapsPref.app; build?: Props['build'] };
   let Chooser = $state<Component<ChooserProps, object, 'open'> | null>(null);
   let chooserOpen = $state(false);
 
@@ -73,5 +75,5 @@
 {/if}
 
 {#if Chooser}
-  <Chooser bind:open={chooserOpen} {parts} {changeIn} current={mapsPref.app} />
+  <Chooser bind:open={chooserOpen} {parts} {changeIn} {build} current={mapsPref.app} />
 {/if}

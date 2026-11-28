@@ -1,0 +1,105 @@
+<script lang="ts">
+  /**
+   * «VUESTROS SITIOS EN ZARAGOZA» (G2, ADR-276): when you return to a venue
+   * or a city, what the company knows of it comes back on its own in the
+   * performance's record: the favourites, the recommended, and what to
+   * avoid, with who said it and the note.
+   *
+   *   VUESTROS SITIOS EN ZARAGOZA
+   *   La Bodeguilla           Favorito · Bernat · «abre hasta la 1»   [Mapa]
+   *   Bar Nogal               Evitar · Laia
+   *
+   * Nothing at all when there is nothing (a guest of a bolo never reads
+   * them: RLS). Saving lives in «Comer» (Hoy): one touch, no form here.
+   */
+  import { createQuery } from '@tanstack/svelte-query';
+  import { toStore } from 'svelte/store';
+  import BlockHead from './BlockHead.svelte';
+  import { t, type Locale } from '$lib/i18n';
+  import { placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
+  import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { mapsPref } from '$lib/maps-app.svelte';
+
+  interface Props {
+    workspaceId: string;
+    venueId?: string | null;
+    city?: string | null;
+    locale: Locale;
+  }
+
+  let { workspaceId, venueId = null, city = null, locale }: Props = $props();
+
+  const query = createQuery(toStore(() => companyPlacesQuery([workspaceId], locale)));
+  let here = $derived(placesFor(($query.data?.items ?? []) as CompanyPlace[], { venueIds: [venueId], cities: [city] }));
+
+  const said = (p: CompanyPlace) => {
+    const kind = t(`places.kind_${p.kind}`, locale);
+    const who = p.said?.full_name?.split(' ')[0];
+    return who ? t('places.said', locale, { kind, name: who }) : kind;
+  };
+</script>
+
+{#if here.length > 0}
+  <section class="perf__section places" data-testid="places-here">
+    <BlockHead title={city ? t('places.ours_in', locale, { city }) : t('places.ours_here', locale)} />
+    <ul class="places__list" role="list">
+      {#each here as p (p.id)}
+        {@const href = placeHref(p, mapsPref.app ?? 'apple')}
+        <li class="places__row">
+          <span class="places__name">{placeName(p) ?? t('places.google_place', locale)}</span>
+          <span class="places__said" data-kind={p.kind}>{said(p)}{#if p.note}{' · '}{p.note}{/if}</span>
+          {#if href}<a class="places__map" {href} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a>{/if}
+        </li>
+      {/each}
+    </ul>
+  </section>
+{/if}
+
+<style>
+  @layer components {
+    .places {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+    }
+    .places__list {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .places__row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: var(--space-2xs) var(--space-s);
+      padding-block: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
+    }
+    .places__row:last-child {
+      border-block-end: 0;
+    }
+    .places__name {
+      font-weight: 500;
+      color: var(--heading-color);
+    }
+    .places__said {
+      grid-column: 1;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+    }
+    .places__said[data-kind='avoid'] {
+      color: var(--danger);
+    }
+    .places__map {
+      grid-column: 2;
+      grid-row: 1 / span 2;
+      align-self: center;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--field-size);
+      padding-inline: var(--space-s);
+      font-size: var(--text-s);
+    }
+  }
+</style>

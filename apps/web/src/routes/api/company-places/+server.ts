@@ -38,6 +38,15 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   try {
     const search = new URLSearchParams({ select: COMPANY_PLACE_SELECT, workspace_id: `in.(${spaces.join(',')})`, order: 'created_at.asc', limit: '1000' });
     const { data } = await pgGet<CompanyPlace>(env, 'company_place', jwt, { search });
+    // Who said it, by the name the space knows them by (`person` itself is not readable).
+    const who = [...new Set(data.map((p) => p.said_by).filter((id): id is string => Boolean(id)))];
+    if (who.length > 0) {
+      const { data: people } = await pgGet<{ person_id: string; workspace_id: string; full_name: string }>(env, 'workspace_person', jwt, {
+        search: new URLSearchParams({ select: 'person_id,workspace_id,full_name', person_id: `in.(${who.join(',')})`, workspace_id: `in.(${spaces.join(',')})` }),
+      });
+      const names = new Map(people.map((p) => [`${p.workspace_id}:${p.person_id}`, p.full_name]));
+      for (const p of data) if (p.said_by) p.said = { full_name: names.get(`${p.workspace_id}:${p.said_by}`) ?? null };
+    }
     const key = mapsKey(platform.env);
     if (key) {
       const google = data.filter((p) => p.google_place_id).slice(0, DETAILS_MAX);

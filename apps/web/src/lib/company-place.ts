@@ -18,6 +18,8 @@
 
 import * as v from 'valibot';
 import { normPlace } from './places';
+import { mapsHref, type MapsApp } from './ahora';
+import { placeMapsUri } from './eat';
 
 export const PLACE_KINDS = ['favorite', 'recommended', 'avoid', 'visited'] as const;
 export type PlaceKind = (typeof PLACE_KINDS)[number];
@@ -41,14 +43,14 @@ export interface CompanyPlace {
   visit_at: string | null;
   created_by: string | null;
   created_at: string;
-  /** Who said it, by name (embedded on read). */
+  /** Who said it, by name: the space's dossier (`workspace_person`), added on read. */
   said?: { full_name: string | null } | null;
   /** Google's fresh name, address and link, when the key is there (never stored). */
   display?: { name: string | null; address: string | null; maps_uri: string | null } | null;
 }
 
 export const COMPANY_PLACE_SELECT =
-  'id,workspace_id,kind,google_place_id,name,address,note,said_by,venue_id,city,country,route_from,route_to,date_id,stage_id,visit_at,created_by,created_at,said:said_by(full_name)';
+  'id,workspace_id,kind,google_place_id,name,address,note,said_by,venue_id,city,country,route_from,route_to,date_id,stage_id,visit_at,created_by,created_at';
 
 const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 const uuid = v.nullable(v.pipe(v.string(), v.uuid()));
@@ -155,4 +157,11 @@ export function withStopLine(notes: string | null | undefined, line: string): st
   const cur = (notes ?? '').trim();
   if (cur.split('\n').some((l) => l.trim() === line)) return cur;
   return cur ? `${cur}\n${line}` : line;
+}
+
+/** Where a kept place opens: Google's link, else Google Maps by its id, else a search for your name and address. */
+export function placeHref(p: Pick<CompanyPlace, 'google_place_id' | 'name' | 'address' | 'city' | 'display'>, app: MapsApp): string | null {
+  if (p.display?.maps_uri) return p.display.maps_uri;
+  if (p.google_place_id) return placeMapsUri(p.google_place_id, placeName(p));
+  return mapsHref([p.name, p.address ?? p.city], app);
 }

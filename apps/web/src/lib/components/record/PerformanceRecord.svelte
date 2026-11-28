@@ -85,6 +85,7 @@
   import { passFigure, passWhenWord } from '$lib/pass-read';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
+  import PlacesHere from '$lib/components/PlacesHere.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
@@ -1457,6 +1458,9 @@
         />
       </section>
     {/if}
+
+    <!-- G2: what the company knows of this venue and city, back on its own. -->
+    <PlacesHere workspaceId={perf.workspace_id} venueId={perf.venue?.id ?? perf.venue_id} city={perf.venue?.city ?? perf.city} {locale} />
 
     <!-- The notes are a live doc only an editor opens (`lib/do/auth.ts`,
          `edit:performance`): whoever cannot write them cannot read them

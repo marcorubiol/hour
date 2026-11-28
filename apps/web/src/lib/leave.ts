@@ -125,12 +125,13 @@ export type LeaveAlert = { kind: 'now' } | { kind: 'soon'; minutes: number } | n
 /**
  * THE ACTIVE NOTICE (Neon on G3): an hour said days before does not warn;
  * on the day the card says «sal en 15 min» in the half hour before, «sal
- * ya» from the hour until it would arrive. Nothing once arrived.
+ * ya» for twenty minutes from the hour (Hour cannot know you left: longer
+ * would nag whoever is already driving). Nothing once arrived.
  */
 export function leaveAlert(leaveMs: number, arriveMs: number, nowMs: number): LeaveAlert {
   if (!Number.isFinite(leaveMs) || !Number.isFinite(arriveMs) || nowMs >= arriveMs) return null;
   const left = Math.ceil((leaveMs - nowMs) / 60_000);
-  if (left <= 0) return { kind: 'now' };
+  if (left <= 0) return left > -20 ? { kind: 'now' } : null;
   if (left <= 30) return { kind: 'soon', minutes: left };
   return null;
 }

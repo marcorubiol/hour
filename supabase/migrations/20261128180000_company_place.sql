@@ -67,7 +67,7 @@ BEGIN
   NEW.route_from := nullif(btrim(coalesce(NEW.route_from, '')), '');
   NEW.route_to := nullif(btrim(coalesce(NEW.route_to, '')), '');
   IF TG_OP = 'INSERT' AND NEW.said_by IS NULL THEN
-    SELECT person_id INTO NEW.said_by FROM public.user_profile WHERE id = auth.uid();
+    SELECT person_id INTO NEW.said_by FROM public.user_profile WHERE user_id = auth.uid();
   END IF;
   IF NEW.venue_id IS NOT NULL AND NOT EXISTS (
     SELECT 1 FROM public.venue WHERE id = NEW.venue_id AND workspace_id = NEW.workspace_id

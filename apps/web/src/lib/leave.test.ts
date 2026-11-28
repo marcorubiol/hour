@@ -46,6 +46,7 @@ describe('leave (G3)', () => {
     expect(leaveAlert(leave, arrive, leave - 45 * 60_000)).toBeNull();
     expect(leaveAlert(leave, arrive, leave - 15 * 60_000)).toEqual({ kind: 'soon', minutes: 15 });
     expect(leaveAlert(leave, arrive, leave + 60_000)).toEqual({ kind: 'now' });
+    expect(leaveAlert(leave, arrive, leave + 25 * 60_000)).toBeNull();
     expect(leaveAlert(leave, arrive, arrive)).toBeNull();
   });
 
