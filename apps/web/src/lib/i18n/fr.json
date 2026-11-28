@@ -3961,7 +3961,6 @@
   "stay.check_out_at": "départ {time}",
   "stay.night_of": "nuit {n} sur {of}",
   "stay.leaving": "Départ de l'hôtel",
-  "stay.leaving_at": "Départ de l'hôtel {time}",
   "stay.venue_map": "Plan · salle",
   "stay.venue_map@music": "Plan · salle",
   "late.recipients_team": "{names}, qui y vont, le verront.",
