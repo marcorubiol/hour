@@ -291,6 +291,12 @@ describe('dateSlip', () => {
       expect(s.subtitle).toBe('Barcelona → Zaragoza');
     });
 
+    test('a title that only repeats the route is not printed under it', () => {
+      const s = dateSlip(trip({ origin_city: 'Zaragoza', destination_city: 'Barcelona', title: 'Zaragoza -> barcelona' }), CTX);
+      expect(s.name).toBe('Zaragoza → Barcelona');
+      expect(s.subtitle).toBeNull();
+    });
+
     test('a written origin wins over the deduced one', () => {
       const ctx = { ...CTX, originOf: () => 'Girona' };
       expect(dateSlip(trip({ origin_city: 'Barcelona', destination_city: 'Sevilla' }), ctx).name).toBe('Barcelona → Sevilla');

@@ -602,6 +602,9 @@ export function travelOriginFinder(
   };
 }
 
+/** A route compared without its arrow, spaces or case: «Bcn → Zgz» = «bcn->zgz». */
+const routeKey = (s: string) => s.toLocaleLowerCase().replace(/[\s\u2192>\-\u2013\u2014]+/g, '');
+
 export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
   const kind = (d.kind as SlipKind) ?? 'other';
   // A TRIP IS NAMED BY ITS ENDS (ADR-257): the written destination (an old
@@ -631,7 +634,9 @@ export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
     : null;
   const cc = d.country ?? null;
   const base = `${ctx.kindLabel(kind)} — ${statusWordOf(d.status, ctx)}`;
-  const subtitle = ends ? (d.title ?? d.venue_name ?? null) : null;
+  // A title that only repeats the route («Barcelona -> Zaragoza») says nothing under it.
+  const sub = ends ? (d.title ?? d.venue_name ?? null) : null;
+  const subtitle = sub && routeKey(sub) !== routeKey(name ?? '') ? sub : null;
   const said = subtitle ? `${name} · ${subtitle}` : name;
   return {
     id: d.id,
