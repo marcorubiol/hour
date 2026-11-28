@@ -1259,6 +1259,7 @@
       <Select label={t('chat.temp', locale)} options={tempOptions} bind:value={() => tempFilter, setTemp} />
       <Input
         label={t('chat.zone', locale)}
+        placeholder={t('chat.zone_ph', locale)}
         maxlength={ZONA_MAX}
         bind:value={zonaDraft}
         onchange={() => setZona(zonaDraft)}

@@ -3292,6 +3292,7 @@
   "chat.done_failed": "Impossible de le marquer",
   "chat.order_city": "Par ville",
   "chat.zone": "Zone",
+  "chat.zone_ph": "une ville : Girona",
   "chat.kind": "Type",
   "chat.kind_ask": "Qu'est-ce que {name} ?",
   "chat.kind_later": "Pas maintenant",

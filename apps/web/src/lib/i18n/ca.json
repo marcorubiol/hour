@@ -3292,6 +3292,7 @@
   "chat.done_failed": "No s’ha pogut marcar",
   "chat.order_city": "Per ciutat",
   "chat.zone": "Zona",
+  "chat.zone_ph": "una ciutat: Girona",
   "chat.kind": "Tipus",
   "chat.kind_ask": "Què és {name}?",
   "chat.kind_later": "Ara no",
