@@ -2500,8 +2500,6 @@
   "conversations.not_now_back": "Quan tornar a escriure",
   "conversations.bolos": "Bolos",
   "conversations.bolo_undated": "sense data",
-  "conversations.open_bolo": "+ Opció amb aquesta sala",
-  "conversations.bolo_opened": "Opció oberta, sense data: és a {project} › Bolos.",
   "conversations.bolo_see": "Veure",
   "conversations.bolo_forbidden": "Obrir un tracte demana poder editar els Comptes de l’espectacle.",
   "conversations.bolo_forbidden@music": "Obrir un tracte demana poder editar els Comptes del projecte.",
@@ -3943,5 +3941,17 @@
   "thread.log_dir_called": "Li vaig trucar",
   "thread.log_dir_they_called": "Em va trucar",
   "thread.log_placeholder_said": "Què li vas dir o què et va dir…",
-  "thread.log_connect": "Connectar una bústia"
+  "thread.log_connect": "Connectar una bústia",
+  "said_yes.open": "Ha dit que sí",
+  "said_yes.another": "+ Un altre bolo amb aquesta sala",
+  "said_yes.title": "Ha dit que sí",
+  "said_yes.status": "Com queda",
+  "said_yes.day": "Data",
+  "said_yes.day_more": "Data {n}",
+  "said_yes.add_day": "+ Una altra data",
+  "said_yes.day_hint": "Sense data queda com a opció als bolos de l'espectacle.",
+  "said_yes.fee": "Caixet (€)",
+  "said_yes.save": "Desar el bolo",
+  "said_yes.saved": "Bolo amb {venue} desat: ja és al Planificador.",
+  "said_yes.saved_undated": "Bolo amb {venue} desat, sense data: és a {project} › Bolos."
 }

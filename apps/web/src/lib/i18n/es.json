@@ -2500,8 +2500,6 @@
   "conversations.not_now_back": "Cuándo volver a escribir",
   "conversations.bolos": "Bolos",
   "conversations.bolo_undated": "sin fecha",
-  "conversations.open_bolo": "+ Opción con esta sala",
-  "conversations.bolo_opened": "Opción abierta, sin fecha: está en {project} › Bolos.",
   "conversations.bolo_see": "Ver",
   "conversations.bolo_forbidden": "Abrir un trato pide poder editar las Cuentas del espectáculo.",
   "conversations.bolo_forbidden@music": "Abrir un trato pide poder editar las Cuentas del proyecto.",
@@ -3943,5 +3941,17 @@
   "thread.log_dir_called": "Le llamé",
   "thread.log_dir_they_called": "Me llamó",
   "thread.log_placeholder_said": "Qué le dijiste o qué te dijo…",
-  "thread.log_connect": "Conectar un buzón"
+  "thread.log_connect": "Conectar un buzón",
+  "said_yes.open": "Dijo que sí",
+  "said_yes.another": "+ Otro bolo con esta sala",
+  "said_yes.title": "Dijo que sí",
+  "said_yes.status": "Cómo queda",
+  "said_yes.day": "Fecha",
+  "said_yes.day_more": "Fecha {n}",
+  "said_yes.add_day": "+ Otra fecha",
+  "said_yes.day_hint": "Sin fecha queda como opción en los bolos del espectáculo.",
+  "said_yes.fee": "Caché (€)",
+  "said_yes.save": "Guardar el bolo",
+  "said_yes.saved": "Bolo con {venue} guardado: ya está en el Planificador.",
+  "said_yes.saved_undated": "Bolo con {venue} guardado, sin fecha: está en {project} › Bolos."
 }

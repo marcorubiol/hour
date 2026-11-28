@@ -40,6 +40,10 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { NEXT_STEP_HASH } from '$lib/call-log';
+  import SaidYesDialog from '$lib/components/record/SaidYesDialog.svelte';
+  import { stageOf } from '$lib/conversation-stage';
+  import { currentSeason, seasonStartFor } from '$lib/season-year';
+  import { seasonStarts } from '$lib/season-start.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
@@ -153,33 +157,14 @@
   let canOpenBolo = $derived(Boolean(conv?.can_edit && conv?.project));
   /** Los bolos de su espectáculo: donde vive uno sin fecha (no en el Planificador). */
   let projectBolosHref = $derived(conv?.project?.slug ? `/h/${workspaceSlug}/project/${conv.project.slug}#bolos` : null);
-  const openBolo = createMutation({
-    mutationFn: () =>
-      mutateJSON<{ bolo?: unknown }>('POST', '/api/money/bolos', {
-        project_id: conv!.project!.id,
-        conversation_id: conv!.id,
-        venue_name: conv!.organization?.name ?? null,
-        city: conv!.organization?.city ?? null,
-        status: 'hold',
-      }),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['conversation-bolos', conv?.id ?? ''] });
-      void queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
-      // Sin fecha no sale en el Planificador (H5): dónde está de verdad, con su enlace.
-      const href = projectBolosHref;
-      addToast({
-        tone: 'success',
-        message: t('conversations.bolo_opened', locale, { project: conv?.project?.name ?? '' }),
-        action: href ? { label: t('conversations.bolo_see', locale), run: () => void goto(href) } : undefined,
-      });
-    },
-    onError: (err) =>
-      addToast({
-        tone: 'danger',
-        title: t('books.deal_not_created', locale),
-        message: err instanceof ApiError && err.status === 403 ? t('conversations.bolo_forbidden', locale) : err instanceof Error ? err.message : t('perf.unexpected', locale),
-      }),
-  });
+  // «Dijo que sí» (C4, ADR-262): el sí se convierte en bolo aquí, con la sala,
+  // el espectáculo y el estado puestos. Antes, «+ Opción con esta sala» creaba
+  // a ciegas una opción sin fecha (H5).
+  let yesOpen = $state(false);
+  /** Sin un bolo vivo, el sí es lo que falta: el botón va en los hechos, a la vista. */
+  /** Its stage (ADR-258): the facts say one word, the list's. */
+  let stage = $derived(conv ? stageOf({ ...relationInputOf(conv), bolos }, new Date(), currentSeason(new Date(), seasonStartFor(seasonStarts(), conv.workspace_id)).start) : null);
+  let liveBolo = $derived(bolos.some((b) => ['hold', 'hold_1', 'hold_2', 'hold_3', 'confirmed', 'done', 'invoiced', 'paid'].includes(b.status)));
 
   // «Ver en el Planner» (ADR-138 § 6): la Agenda en su primer día con el proyecto fijado.
   let plannerHref = $derived.by(() => {
@@ -688,11 +673,12 @@
             relation={conv.relation}
             notNowUntil={conv.not_now_until}
             look="word"
+            word={stage ? t(`stage.${stage}`, locale) : null}
             {locale}
             onnotnow={(not_now) => $patch.mutate({ not_now })}
           />
         {:else}
-          <span class="fact-word">{relationLabel(conv.relation, locale)}</span>
+          <span class="fact-word">{stage ? t(`stage.${stage}`, locale) : relationLabel(conv.relation, locale)}</span>
         {/if}
       </span>
       {#each bolos.slice(0, 2) as b (b.bolo_id)}
@@ -707,6 +693,14 @@
       {#if bolos.length > 2}
         <button type="button" class="fact-act chat__fact" onclick={() => void openDetails()}
           >{t('thread.more_bolos', locale, { n: bolos.length - 2 })}</button
+        >
+      {/if}
+      {#if canOpenBolo && !liveBolo}
+        <!-- El momento más importante de la difusión, a la vista (C4). -->
+        <span class="chat__fact"
+          ><button type="button" class="btn--secondary btn--xs" data-testid="said-yes-open" onclick={() => (yesOpen = true)}
+            >{t('said_yes.open', locale)}</button
+          ></span
         >
       {/if}
       <span class="chat__fact" class:chat__fact--due={stepDue}>
@@ -965,8 +959,8 @@
             </p>
           {/each}
           {#if canOpenBolo}
-            <span><Button variant="quiet" size="xs" loading={$openBolo.isPending} onclick={() => $openBolo.mutate()}
-                >{t('conversations.open_bolo', locale)}</Button
+            <span><Button variant="quiet" size="xs" onclick={() => (yesOpen = true)}
+                >{t(liveBolo ? 'said_yes.another' : 'said_yes.open', locale)}</Button
               ></span>
           {/if}
         </div>
@@ -1060,6 +1054,15 @@
     <Button onclick={confirmMakePrivate}>{t('mail.private_confirm_btn', locale)}</Button>
   {/snippet}
 </Dialog>
+
+{#if conv && conv.can_edit && conv.project}
+  <SaidYesDialog
+    bind:open={yesOpen}
+    conversation={{ id: conv.id, line_id: conv.line_id ?? null, project: conv.project, organization: conv.organization ?? null }}
+    {projectBolosHref}
+    {locale}
+  />
+{/if}
 
 <style>
   @layer components {

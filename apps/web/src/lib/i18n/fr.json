@@ -2500,8 +2500,6 @@
   "conversations.not_now_back": "Quand réécrire",
   "conversations.bolos": "Contrats",
   "conversations.bolo_undated": "sans date",
-  "conversations.open_bolo": "+ Option avec ce lieu",
-  "conversations.bolo_opened": "Option ouverte, sans date : elle est dans {project} › Contrats.",
   "conversations.bolo_see": "Voir",
   "conversations.bolo_forbidden": "Ouvrir un contrat demande de pouvoir modifier les Comptes du spectacle.",
   "conversations.bolo_forbidden@music": "Ouvrir un contrat demande de pouvoir modifier les Comptes du projet.",
@@ -3943,5 +3941,17 @@
   "thread.log_dir_called": "J'ai appelé",
   "thread.log_dir_they_called": "On m'a appelé",
   "thread.log_placeholder_said": "Ce que tu as dit ou ce qu'on t'a dit…",
-  "thread.log_connect": "Connecter une boîte"
+  "thread.log_connect": "Connecter une boîte",
+  "said_yes.open": "Iel a dit oui",
+  "said_yes.another": "+ Une autre date avec cette salle",
+  "said_yes.title": "Iel a dit oui",
+  "said_yes.status": "Où ça en est",
+  "said_yes.day": "Date",
+  "said_yes.day_more": "Date {n}",
+  "said_yes.add_day": "+ Une autre date",
+  "said_yes.day_hint": "Sans date, elle reste une option dans les dates du spectacle.",
+  "said_yes.fee": "Cachet (€)",
+  "said_yes.save": "Enregistrer la date",
+  "said_yes.saved": "Date avec {venue} enregistrée : elle est dans le Planificateur.",
+  "said_yes.saved_undated": "Date avec {venue} enregistrée, sans jour : elle est dans {project} › Dates."
 }

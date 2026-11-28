@@ -9180,3 +9180,17 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C6.
+
+## [2026-11-28] ADR-262 · Un «sí» se convierte en bolo desde la conversación: «Dijo que sí» (enmienda ADR-138 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H5). «+ Opción con esta sala» era un enlace de 11 px escondido en Detalles que creaba a ciegas una opción sin fecha y sin deshacer; el aviso mandaba al Planificador, donde no aparecía. Un sí con fechas eran 9 a 10 clics y 3 pantallas, y el caché iba aparte. Marco eligió la opción A (C4).
+
+**Decisión.**
+1. **«Dijo que sí» es un botón a la vista en los hechos de la ficha** mientras la sala no tiene un bolo vivo (en opción o firme). En Detalles, el mismo diálogo como «+ Otro bolo con esta sala» cuando ya lo tiene.
+2. **Abre un alta en una pantalla** (`SaidYesDialog`, `$lib/said-yes`) con la sala (lugar y ciudad de su organización), el espectáculo y el estado ya puestos (Confirmado; también opción o 1.ª opción), una o varias fechas y el caché. Al guardar, el bolo nace colgado de la conversación (`POST /api/money/bolos`) y cada fecha es una función suya (`POST /api/performances` con `bolo_id`, el mismo estado): sale en el Planificador y la sala pasa a la etapa Bolo (ADR-258). Sin fecha queda como opción, y el aviso enlaza a los bolos del espectáculo, nunca al Planificador.
+3. **La ficha dice la etapa**, no la relación, en su línea de hechos («Bolo ▾», con el mismo menú de «No esta vez»).
+4. Se quita la creación a ciegas («+ Opción con esta sala»).
+
+**Sin cambios de datos.** Usa las altas de siempre (`create_bolo`, `create_performance`, con sus permisos: `edit:money` para el bolo). Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C4.

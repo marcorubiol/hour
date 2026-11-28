@@ -27,16 +27,18 @@
     /** `badge` in a list's row; `word` in a record's facts line, a mono word
         and not a pill (ADR-139 p2): one menu, two placings. */
     look?: 'badge' | 'word';
+    /** The word shown instead of the relation's: a record says its stage (ADR-258). */
+    word?: string | null;
   }
 
-  let { relation, notNowUntil = null, locale, onnotnow, direction = 'down', look = 'badge' }: Props = $props();
+  let { relation, notNowUntil = null, locale, onnotnow, direction = 'down', look = 'badge', word = null }: Props = $props();
 
   let dialogOpen = $state(false);
 
   let label = $derived(
     relation === 'not_now' && notNowUntil
       ? t('conversations.relation_not_now_until', locale, { date: dayMonth(notNowUntil) })
-      : relationLabel(relation, locale),
+      : (word ?? relationLabel(relation, locale)),
   );
 
   function openDialog() {

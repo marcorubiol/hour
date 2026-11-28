@@ -2500,8 +2500,6 @@
   "conversations.not_now_back": "When to write again",
   "conversations.bolos": "Deals",
   "conversations.bolo_undated": "no date",
-  "conversations.open_bolo": "+ Hold with this venue",
-  "conversations.bolo_opened": "Hold opened, no date yet: it is in {project} › Deals.",
   "conversations.bolo_see": "See",
   "conversations.bolo_forbidden": "Opening a deal needs edit access to the show's Books.",
   "conversations.bolo_forbidden@music": "Opening a deal needs edit access to the project's Books.",
@@ -3943,5 +3941,17 @@
   "thread.log_dir_called": "I called",
   "thread.log_dir_they_called": "They called",
   "thread.log_placeholder_said": "What you said or what they said…",
-  "thread.log_connect": "Connect a mailbox"
+  "thread.log_connect": "Connect a mailbox",
+  "said_yes.open": "They said yes",
+  "said_yes.another": "+ Another booking with this venue",
+  "said_yes.title": "They said yes",
+  "said_yes.status": "Where it stands",
+  "said_yes.day": "Date",
+  "said_yes.day_more": "Date {n}",
+  "said_yes.add_day": "+ Another date",
+  "said_yes.day_hint": "Without a date it stays as an option in the show's bookings.",
+  "said_yes.fee": "Fee (€)",
+  "said_yes.save": "Save the booking",
+  "said_yes.saved": "Booking with {venue} saved: it is in the Planner.",
+  "said_yes.saved_undated": "Booking with {venue} saved, without a date: it is in {project} › Bookings."
 }
