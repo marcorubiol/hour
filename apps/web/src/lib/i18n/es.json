@@ -3698,6 +3698,7 @@
   "planner.bar_more_absent": "+{n} más",
   "pass.label": "Pase de la función",
   "pass.no_time": "sin hora",
+  "pass.until": "hasta {time}",
   "pass.ready": "Falta",
   "pass.urgent_today": "La función es hoy",
   "pass.urgent_tomorrow": "La función es mañana",

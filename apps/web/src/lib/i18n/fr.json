@@ -3698,6 +3698,7 @@
   "planner.bar_more_absent": "+{n} de plus",
   "pass.label": "Pass de la représentation",
   "pass.no_time": "sans heure",
+  "pass.until": "jusqu'à {time}",
   "pass.ready": "Reste à faire",
   "pass.urgent_today": "La date est aujourd'hui",
   "pass.urgent_tomorrow": "La date est demain",

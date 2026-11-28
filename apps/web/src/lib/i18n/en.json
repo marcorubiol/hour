@@ -3698,6 +3698,7 @@
   "planner.bar_more_absent": "+{n} more",
   "pass.label": "Performance pass",
   "pass.no_time": "no start time",
+  "pass.until": "until {time}",
   "pass.ready": "Still to do",
   "pass.urgent_today": "The show is today",
   "pass.urgent_tomorrow": "The show is tomorrow",
