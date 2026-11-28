@@ -146,7 +146,6 @@ export function useAhoraPreload(today: () => string) {
     const days = [day, addDaysIso(day, 1)];
     const trips = feeds.dates
       .filter((d) => d.kind === 'travel_day' && d.status !== 'cancelled')
-      
       .map((d) => ({ day: dayKeyInTz(d.starts_at, viewerTimeZone()), goingIds: peopleOf({ commitments: d.commitments }).personIds, stages: d.stages ?? [] }));
     const wants = pocketWants(trips, feeds.personId ?? null, days);
     // A ticket no longer visible (taken off, or hung on the wrong person) leaves the phone (M2).
