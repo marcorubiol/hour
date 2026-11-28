@@ -3965,5 +3965,6 @@
   "books.income_removed": "Recette de {amount} retirée",
   "books.expense_removed": "Dépense retirée : {what}",
   "books.owed_short": "reste",
-  "books.income_total": "Au total, {amount}."
+  "books.income_total": "Au total, {amount}.",
+  "books.all_seasons": "De toutes les saisons."
 }

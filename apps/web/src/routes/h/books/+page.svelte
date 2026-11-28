@@ -1533,7 +1533,7 @@
         {:else if tab === 'income'}
           <!-- Otros ingresos (K4): no bolo's, counted in collected and in what is left. -->
           <div class="mny__section-head">
-            <p class="mny__note">{t('books.income_lede', locale)} {t('books.filter_all_seasons', locale)}.{#if incomes.length > 0}{' '}<span class="mny__income-total">{t('books.income_total', locale, { amount: fmtAmount(incomes.reduce((sum, i) => sum + Number(i.amount), 0), INCOME_CURRENCY) })}</span>{/if}</p>
+            <p class="mny__note">{t('books.income_lede', locale)} {t('books.all_seasons', locale)}{#if incomes.length > 0}{' '}<span class="mny__income-total">{t('books.income_total', locale, { amount: fmtAmount(incomes.reduce((sum, i) => sum + Number(i.amount), 0), INCOME_CURRENCY) })}</span>{/if}</p>
             <Button size="xs" variant="secondary" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add', locale)}</Button>
           </div>
           {#if $incomesQuery.isError}
