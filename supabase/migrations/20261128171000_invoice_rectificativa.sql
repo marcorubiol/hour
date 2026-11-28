@@ -133,6 +133,67 @@ BEGIN
 END;
 $function$;
 
+-- ── 4b · Lo que vale una factura después de sus rectificativas ────────────
+-- The first invoice of a chain of rectificativas.
+CREATE OR REPLACE FUNCTION private.invoice_root(p_id uuid)
+RETURNS uuid
+LANGUAGE sql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+  WITH RECURSIVE up AS (
+    SELECT i.id, i.rectifies_invoice_id, 0 AS depth FROM public.invoice i WHERE i.id = p_id
+    UNION ALL
+    SELECT i.id, i.rectifies_invoice_id, up.depth + 1
+    FROM public.invoice i JOIN up ON i.id = up.rectifies_invoice_id
+    WHERE up.depth < 50
+  )
+  SELECT id FROM up WHERE rectifies_invoice_id IS NULL LIMIT 1;
+$$;
+
+-- What stands of an invoice after its issued rectificativas (the same rule as
+-- `foldRectifications` in the app): a substitution replaces the base and the
+-- payer, a difference adds to the base. `p_except` leaves one out (the one
+-- being issued).
+CREATE OR REPLACE FUNCTION private.invoice_standing(p_root uuid, p_except uuid DEFAULT NULL)
+RETURNS TABLE (subtotal numeric, payer_snapshot jsonb)
+LANGUAGE plpgsql
+STABLE
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_sub  numeric;
+  v_snap jsonb;
+  r      record;
+BEGIN
+  SELECT i.subtotal, i.payer_snapshot INTO v_sub, v_snap FROM public.invoice i WHERE i.id = p_root;
+  FOR r IN
+    WITH RECURSIVE down AS (
+      SELECT i.id, i.status, i.issued_on, i.number, i.rectification_mode, i.subtotal, i.payer_snapshot
+      FROM public.invoice i WHERE i.rectifies_invoice_id = p_root AND i.deleted_at IS NULL
+      UNION ALL
+      SELECT i.id, i.status, i.issued_on, i.number, i.rectification_mode, i.subtotal, i.payer_snapshot
+      FROM public.invoice i JOIN down d ON i.rectifies_invoice_id = d.id
+      WHERE i.deleted_at IS NULL
+    )
+    SELECT * FROM down
+    WHERE down.status IN ('issued', 'paid') AND down.id IS DISTINCT FROM p_except
+    ORDER BY down.issued_on, down.number
+  LOOP
+    IF r.rectification_mode = 'substitution' THEN
+      v_sub := r.subtotal;
+      v_snap := r.payer_snapshot;
+    ELSE
+      v_sub := v_sub + r.subtotal;
+    END IF;
+  END LOOP;
+  RETURN QUERY SELECT round(v_sub, 2), v_snap;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION private.invoice_root(uuid) FROM PUBLIC, anon, service_role;
+REVOKE ALL ON FUNCTION private.invoice_standing(uuid, uuid) FROM PUBLIC, anon, service_role;
+
 -- ── 5 · issue_invoice ─────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.issue_invoice(p_invoice_id uuid)
  RETURNS invoice
@@ -153,6 +214,9 @@ DECLARE
   v_number      text;
   v_missing     text[];
   v_operation   date;
+  v_today       date;
+  v_st_sub      numeric;
+  v_st_snap     jsonb;
 BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
@@ -175,6 +239,9 @@ BEGIN
   END IF;
 
   SELECT * INTO v_ws FROM public.workspace WHERE id = v_inv.workspace_id;
+  -- The day on the space's wall clock, not the server's UTC: at 00:30 in
+  -- Madrid on 1 January the invoice is of the new year and its series.
+  v_today := (now() AT TIME ZONE coalesce(nullif(v_ws.timezone, ''), 'Europe/Madrid'))::date;
 
   -- Issuer: per-workspace override wins, else the account default.
   v_issuer_id := coalesce(
@@ -236,6 +303,16 @@ BEGIN
       RAISE EXCEPTION 'a rectificativa is issued by the same issuer as the invoice it corrects'
         USING ERRCODE = '22023', HINT = 'issuer_changed';
     END IF;
+    -- Nothing to correct is not a rectificativa: by difference, a zero; by
+    -- substitution, the same base and the same payer as what stands now.
+    SELECT s.subtotal, s.payer_snapshot INTO v_st_sub, v_st_snap
+    FROM private.invoice_standing(private.invoice_root(v_inv.id), v_inv.id) s;
+    IF (v_inv.rectification_mode = 'difference' AND v_inv.subtotal = 0)
+       OR (v_inv.rectification_mode = 'substitution'
+           AND v_inv.subtotal = v_st_sub
+           AND (v_payer_snap - 'fiscal_identity_id') IS NOT DISTINCT FROM (v_st_snap - 'fiscal_identity_id')) THEN
+      RAISE EXCEPTION 'this rectificativa changes nothing of what stands' USING ERRCODE = '22023', HINT = 'no_change';
+    END IF;
   END IF;
 
   -- The date of the operation, when it is not today: the last function of
@@ -248,22 +325,22 @@ BEGIN
        JOIN public.performance pf ON pf.bolo_id = il.bolo_id AND pf.deleted_at IS NULL
       WHERE il.invoice_id = v_inv.id)
   );
-  IF v_operation = CURRENT_DATE THEN
+  IF v_operation = v_today THEN
     v_operation := NULL;
   END IF;
 
   -- Number is assigned only after every guard passes — no burnt correlatives.
   -- K2: the invoice is dated the day it is issued (fecha de expedición).
-  v_year := extract(year FROM CURRENT_DATE)::integer;
+  v_year := extract(year FROM v_today)::integer;
   v_number := public.next_invoice_number(v_inv.workspace_id, v_inv.doc_type, v_issuer_id, v_year);
 
   UPDATE public.invoice SET
     status                    = 'issued',
     number                    = v_number,
-    issued_on                 = CURRENT_DATE,
+    issued_on                 = v_today,
     operation_date            = v_operation,
-    due_on                    = CASE WHEN due_on < CURRENT_DATE THEN CURRENT_DATE ELSE due_on END,
-    expected_on               = CASE WHEN expected_on < CURRENT_DATE THEN CURRENT_DATE ELSE expected_on END,
+    due_on                    = CASE WHEN due_on < v_today THEN v_today ELSE due_on END,
+    expected_on               = CASE WHEN expected_on < v_today THEN v_today ELSE expected_on END,
     issuer_fiscal_identity_id = v_issuer_id,
     issuer_snapshot           = v_issuer_snap,
     payer_snapshot            = v_payer_snap,
@@ -277,8 +354,10 @@ $function$;
 
 -- ── 6 · create_rectificativa ──────────────────────────────────────────────
 -- p_subtotal is the base the invoice SHOULD have had (0 to cancel it whole).
--- By difference the rectificativa carries p_subtotal − the original's; by
--- substitution, p_subtotal itself. The taxes are the original's, on the new
+-- By difference the rectificativa carries p_subtotal − what stands now (the
+-- original and the rectificativas already issued, `invoice_standing`); by
+-- substitution, p_subtotal itself, or what stands when it is null (a data
+-- correction that keeps the amount). The taxes are the original's, on the new
 -- base. The payer is the original's organization with its fiscal record as it
 -- is now (a corrected NIF is what a substitution is for).
 CREATE OR REPLACE FUNCTION public.create_rectificativa(
@@ -304,6 +383,8 @@ DECLARE
   v_bolo   uuid;
   v_t      record;
   v_amount numeric;
+  v_root   uuid;
+  v_standing numeric;
 BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
@@ -320,8 +401,8 @@ BEGIN
   IF length(btrim(coalesce(p_reason, ''))) NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'a rectificativa needs a reason' USING ERRCODE = '22023';
   END IF;
-  IF p_subtotal IS NULL OR p_subtotal < 0 THEN
-    RAISE EXCEPTION 'the corrected base cannot be negative' USING ERRCODE = '22023';
+  IF p_subtotal < 0 OR (p_subtotal IS NULL AND p_mode = 'difference') THEN
+    RAISE EXCEPTION 'the corrected base cannot be negative or missing' USING ERRCODE = '22023';
   END IF;
 
   SELECT * INTO v_orig FROM public.invoice
@@ -337,15 +418,19 @@ BEGIN
   IF v_orig.doc_type NOT IN ('factura', 'rectificativa') OR v_orig.status NOT IN ('issued', 'paid') THEN
     RAISE EXCEPTION 'only an issued invoice is rectified' USING ERRCODE = '22023';
   END IF;
-  -- One open correction at a time: a second draft would race for the same base.
+  v_root := private.invoice_root(v_orig.id);
+  -- One open correction per chain: a second draft would race for the same base.
   IF EXISTS (
     SELECT 1 FROM public.invoice r
-    WHERE r.rectifies_invoice_id = v_orig.id AND r.status = 'draft' AND r.deleted_at IS NULL
+    WHERE r.doc_type = 'rectificativa' AND r.status = 'draft' AND r.deleted_at IS NULL
+      AND r.workspace_id = v_orig.workspace_id
+      AND private.invoice_root(r.id) = v_root
   ) THEN
     RAISE EXCEPTION 'this invoice already has a draft rectificativa' USING ERRCODE = '22023', HINT = 'draft_exists';
   END IF;
 
-  v_base := round(CASE WHEN p_mode = 'difference' THEN p_subtotal - v_orig.subtotal ELSE p_subtotal END, 2);
+  SELECT s.subtotal INTO v_standing FROM private.invoice_standing(v_root) s;
+  v_base := round(CASE WHEN p_mode = 'difference' THEN p_subtotal - v_standing ELSE coalesce(p_subtotal, v_standing) END, 2);
   IF p_mode = 'difference' AND v_base = 0 THEN
     RAISE EXCEPTION 'a rectificativa by difference needs a different amount; to correct data, substitute'
       USING ERRCODE = '22023', HINT = 'no_difference';

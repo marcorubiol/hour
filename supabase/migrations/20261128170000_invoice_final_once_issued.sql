@@ -14,7 +14,8 @@
 -- Qué hace:
 --   1. `guard_final_invoice`: en una factura legal (factura o rectificativa)
 --      emitida, pagada, o anulada con número, nada de lo que se imprime
---      cambia, el estado solo va de emitida a pagada y vuelta (lo deriva el
+--      cambia (los punteros internos sí: la organización pagadora, que mueve
+--      la fusión de organizaciones, y el proyecto), el estado solo va de emitida a pagada y vuelta (lo deriva el
 --      cobro), y no se borra ni a medias (`deleted_at`). Vale para cualquier
 --      camino, RPC o no. Solo `service_role` puede borrar la fila entera: la
 --      limpieza de los tests RLS en el espacio de pruebas; la app nunca usa
@@ -73,11 +74,14 @@ BEGIN
       USING ERRCODE = '22023', HINT = 'invoice_final';
   END IF;
 
-  -- Everything but the collection status, the expected date and the internal
-  -- bag stays as it was issued.
-  IF (to_jsonb(NEW) - ARRAY['status', 'expected_on', 'custom_fields', 'updated_at'])
+  -- Everything but the collection status, the expected date, the internal
+  -- bag and the internal links stays as it was issued. The payer
+  -- organization and the project are pointers, not what the invoice prints
+  -- (that is `payer_snapshot`, frozen): merging two organizations (ADR-084)
+  -- and undoing it move them, and a project's ON DELETE SET NULL clears it.
+  IF (to_jsonb(NEW) - ARRAY['status', 'expected_on', 'custom_fields', 'updated_at', 'payer_organization_id', 'project_id'])
      IS DISTINCT FROM
-     (to_jsonb(OLD) - ARRAY['status', 'expected_on', 'custom_fields', 'updated_at']) THEN
+     (to_jsonb(OLD) - ARRAY['status', 'expected_on', 'custom_fields', 'updated_at', 'payer_organization_id', 'project_id']) THEN
     RAISE EXCEPTION 'an issued invoice cannot be edited: correct it with a rectificativa'
       USING ERRCODE = '22023', HINT = 'invoice_final';
   END IF;
@@ -139,6 +143,8 @@ CREATE TRIGGER invoice_tax_line_guard_final
 
 -- ── 3 · Impuestos solo por RPC, como el resto del dinero ──────────────────
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON TABLE public.invoice_tax_line FROM authenticated, anon;
+-- TRUNCATE skips row triggers: nobody but the owner gets it on money tables.
+REVOKE TRUNCATE ON TABLE public.invoice, public.invoice_line, public.payment FROM authenticated, anon;
 
 -- ── 4 · update_invoice ────────────────────────────────────────────────────
 CREATE OR REPLACE FUNCTION public.update_invoice(p_invoice_id uuid, p_patch jsonb)

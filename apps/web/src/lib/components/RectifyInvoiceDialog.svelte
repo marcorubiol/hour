@@ -51,14 +51,14 @@
 
   let plan = $derived(RECTIFY_INTENTS[(intent ?? 'amount') as RectifyIntent]);
   let base = $derived(
-    invoice ? rectifyBase((intent ?? 'amount') as RectifyIntent, { subtotal: Number(invoice.subtotal) }, String(amount).trim() === '' ? null : Number(amount)) : null,
+    rectifyBase((intent ?? 'amount') as RectifyIntent, String(amount).trim() === '' ? null : Number(amount)),
   );
 
   const create = createMutation({
     mutationFn: async () => {
       const body = await mutateJSON<{ invoice?: { id: string } }>('POST', `/api/invoices/${invoice!.id}/rectificativa`, {
         intent,
-        subtotal: plan.asksAmount ? base : null,
+        subtotal: base === 'invalid' ? null : base,
         reason: reason.trim(),
       });
       if (!body?.invoice) throw new Error(t('books.unexpected_response', locale));
@@ -79,7 +79,7 @@
     },
   });
 
-  let ready = $derived(!!invoice && base !== null && reason.trim().length > 0);
+  let ready = $derived(!!invoice && base !== 'invalid' && reason.trim().length > 0);
 </script>
 
 <Dialog bind:open title={t('rectify.title', locale)} size="m" description={invoice ? `${invoice.number ?? ''} · ${fmtFee(invoice.total, invoice.currency)}` : ''}>
@@ -98,7 +98,7 @@
           step="0.01"
           label={t('rectify.amount', locale, { currency: invoice.currency })}
           bind:value={amount}
-          error={base === null ? t('rectify.amount_invalid', locale) : undefined}
+          error={base === 'invalid' ? t('rectify.amount_invalid', locale) : undefined}
         />
       {/if}
       <Input id="rect-reason" label={t('rectify.reason', locale)} bind:value={reason} oninput={() => (reasonTouched = true)} />

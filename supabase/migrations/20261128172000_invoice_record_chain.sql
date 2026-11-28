@@ -17,7 +17,7 @@
 --
 --   1. `invoice_record`: una fila por registro. Solo se añade (un trigger
 --      rechaza UPDATE, DELETE y TRUNCATE para cualquiera); la cadena es por
---      NIF emisor, con su número de orden, y guarda el texto exacto que se
+--      cuenta de Hour y NIF emisor (`<account>:<NIF>`), con su número de orden, y guarda el texto exacto que se
 --      firmó con la huella. `invoice_id` no es FK a propósito: el registro
 --      sobrevive a lo que pase con la fila de la factura.
 --   2. `invoice_record_on_issue`: al pasar una factura o rectificativa de
@@ -130,6 +130,7 @@ AS $$
 DECLARE
   v_nif      text;
   v_tz       text;
+  v_chain    text;
   v_prev     public.invoice_record;
   v_seq      integer;
   v_type     text;
@@ -146,12 +147,17 @@ BEGIN
   IF v_nif = '' THEN
     RAISE EXCEPTION 'an invoice record needs the issuer NIF' USING ERRCODE = '22023', HINT = 'issuer_incomplete';
   END IF;
-  SELECT coalesce(nullif(w.timezone, ''), 'Europe/Madrid') INTO v_tz FROM public.workspace w WHERE w.id = NEW.workspace_id;
+  SELECT coalesce(nullif(w.timezone, ''), 'Europe/Madrid'), w.account_id::text || ':' || v_nif
+  INTO v_tz, v_chain
+  FROM public.workspace w WHERE w.id = NEW.workspace_id;
 
-  -- One chain per issuer NIF, in order: two issues of the same NIF queue here.
-  PERFORM pg_advisory_xact_lock(hashtextextended('invoice_record:' || v_nif, 0));
+  -- One chain per Hour account and issuer NIF, in order: two issues of the
+  -- same chain queue here. Never per NIF alone: a NIF is typed text, and
+  -- another account writing someone's NIF must not land in their chain (a
+  -- multi-client SIF keeps each client's records apart).
+  PERFORM pg_advisory_xact_lock(hashtextextended('invoice_record:' || v_chain, 0));
   SELECT * INTO v_prev FROM public.invoice_record
-  WHERE chain_key = v_nif ORDER BY seq DESC LIMIT 1;
+  WHERE chain_key = v_chain ORDER BY seq DESC LIMIT 1;
   v_seq := coalesce(v_prev.seq, 0) + 1;
 
   v_type := CASE WHEN NEW.doc_type = 'rectificativa' THEN NEW.rectification_code ELSE 'F1' END;
@@ -175,7 +181,7 @@ BEGIN
     issuer_tax_id, invoice_number, invoice_issued_on, invoice_type, rectification_mode,
     total_tax, total, previous_record_id, previous_hash, generated_at, hash_input, hash
   ) VALUES (
-    NEW.workspace_id, NEW.issuer_fiscal_identity_id, v_nif, v_seq, 'alta', NEW.id,
+    NEW.workspace_id, NEW.issuer_fiscal_identity_id, v_chain, v_seq, 'alta', NEW.id,
     v_nif, NEW.number, NEW.issued_on, v_type,
     CASE NEW.rectification_mode WHEN 'substitution' THEN 'S' WHEN 'difference' THEN 'I' END,
     v_tax, v_total, v_prev.id, v_prev.hash, v_at, v_input,

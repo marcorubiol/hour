@@ -36,11 +36,17 @@ export const RECTIFY_INTENTS: Record<RectifyIntent, RectifyPlan> = {
   other: { mode: 'substitution', code: 'R4', subject: '10', asksAmount: true },
 };
 
-/** The base the rectificativa is made from: what the invoice should have said. */
-export function rectifyBase(intent: RectifyIntent, original: { subtotal: number }, typed: number | null): number | null {
+/**
+ * The base sent to `create_rectificativa`: what the invoice should say. The
+ * base computes the difference against what stands (the original and the
+ * rectificativas already issued), so the screen never subtracts. `null` for a
+ * data correction keeps what stands; `'invalid'` when the typed amount is not
+ * one.
+ */
+export function rectifyBase(intent: RectifyIntent, typed: number | null): number | null | 'invalid' {
   if (intent === 'cancel') return 0;
-  if (intent === 'client') return original.subtotal;
-  return typed === null || !Number.isFinite(typed) || typed < 0 ? null : typed;
+  if (intent === 'client') return null;
+  return typed === null || !Number.isFinite(typed) || typed < 0 ? 'invalid' : typed;
 }
 
 const LIVE = new Set(['issued', 'paid']);

@@ -2935,6 +2935,7 @@
   "issue.err_issuer_incomplete": "Falten dades fiscals de la teva companyia (nom, NIF, adreça, codi postal o ciutat).",
   "issue.err_payer_incomplete": "Falten dades fiscals del client (nom, NIF, adreça, codi postal o ciutat).",
   "issue.err_issuer_changed": "La rectificativa l'emet la mateixa companyia que va emetre la factura.",
+  "issue.err_no_change": "Aquesta rectificativa no canvia res del que val la factura: descarta-la o corregeix l'import o les dades del client.",
   "rectify.verb": "Rectificar",
   "rectify.title": "Rectificar la factura",
   "rectify.what": "Què ha passat?",

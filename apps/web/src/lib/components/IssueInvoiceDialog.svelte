@@ -87,7 +87,7 @@
 
   function errorText(err: unknown): string {
     const code = err instanceof ApiError ? (err.body?.error as string | undefined) : undefined;
-    if (code && ['invoice_final', 'issuer_incomplete', 'payer_incomplete', 'issuer_changed'].includes(code)) {
+    if (code && ['invoice_final', 'issuer_incomplete', 'payer_incomplete', 'issuer_changed', 'no_change'].includes(code)) {
       return t(`issue.err_${code}`, locale);
     }
     return err instanceof Error ? err.message : t('perf.unexpected', locale);

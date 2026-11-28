@@ -76,10 +76,18 @@ describe('rectify intents', () => {
     expect(RECTIFY_INTENTS.cancel).toMatchObject({ mode: 'difference', code: 'R1', subject: '16' });
     expect(RECTIFY_INTENTS.client).toMatchObject({ mode: 'substitution', subject: '07' });
   });
-  it('the base to rectify from', () => {
-    expect(rectifyBase('cancel', { subtotal: 1000 }, null)).toBe(0);
-    expect(rectifyBase('client', { subtotal: 1000 }, 5)).toBe(1000);
-    expect(rectifyBase('amount', { subtotal: 1000 }, 800)).toBe(800);
-    expect(rectifyBase('amount', { subtotal: 1000 }, -1)).toBeNull();
+  it('the base sent to the base: what it should say, never a difference', () => {
+    expect(rectifyBase('cancel', null)).toBe(0);
+    expect(rectifyBase('client', 5)).toBeNull();
+    expect(rectifyBase('amount', 800)).toBe(800);
+    expect(rectifyBase('amount', -1)).toBe('invalid');
+    expect(rectifyBase('other', null)).toBe('invalid');
+  });
+
+  it('two rectificativas in a row read what stands, as the base computes it', () => {
+    const d1 = rect({ rectification_mode: 'difference', subtotal: -500, total: -530, tax_lines: [] });
+    const d2 = rect({ id: 'r2', rectification_mode: 'difference', subtotal: -500, total: -530, tax_lines: [], issued_on: '2026-11-11', number: 'REC 2026-0002' });
+    // 1.000 − 500 − 500: the dialog opens on 0, and «era 0» is a cancel, not −1.000.
+    expect(foldRectifications([inv({}), d1, d2])[0]!.subtotal).toBe(0);
   });
 });

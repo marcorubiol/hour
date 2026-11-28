@@ -30,7 +30,7 @@ import { json } from '$lib/server/http';
 const IdSchema = v.pipe(v.string(), v.uuid());
 
 /** What the invoice functions say when they refuse (20261128170000, …171000). */
-const INVOICE_HINTS = ['invoice_final', 'issuer_incomplete', 'payer_incomplete', 'issuer_changed', 'draft_exists', 'no_difference'] as const;
+const INVOICE_HINTS = ['invoice_final', 'issuer_incomplete', 'payer_incomplete', 'issuer_changed', 'draft_exists', 'no_difference', 'no_change'] as const;
 
 const PatchSchema = v.object({
   status: v.optional(v.picklist(['draft', 'issued', 'cancelled'])),

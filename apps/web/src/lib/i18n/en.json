@@ -2935,6 +2935,7 @@
   "issue.err_issuer_incomplete": "Your company's tax details are incomplete.",
   "issue.err_payer_incomplete": "The customer's tax details are incomplete.",
   "issue.err_issuer_changed": "The corrective invoice must come from the same company as the invoice.",
+  "issue.err_no_change": "This corrective invoice changes nothing: discard it or correct the amount or the customer's details.",
   "rectify.verb": "Correct",
   "rectify.title": "Correct the invoice",
   "rectify.what": "What happened?",

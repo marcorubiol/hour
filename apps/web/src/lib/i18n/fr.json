@@ -2935,6 +2935,7 @@
   "issue.err_issuer_incomplete": "Les données fiscales de votre compagnie sont incomplètes.",
   "issue.err_payer_incomplete": "Les données fiscales du client sont incomplètes.",
   "issue.err_issuer_changed": "La rectificative doit venir de la même compagnie que la facture.",
+  "issue.err_no_change": "Cette rectificative ne change rien : supprimez-la ou corrigez le montant ou les données du client.",
   "rectify.verb": "Rectifier",
   "rectify.title": "Rectifier la facture",
   "rectify.what": "Que s'est-il passé ?",

@@ -2935,6 +2935,7 @@
   "issue.err_issuer_incomplete": "Faltan datos fiscales de tu compañía (nombre, NIF, dirección, código postal o ciudad).",
   "issue.err_payer_incomplete": "Faltan datos fiscales del cliente (nombre, NIF, dirección, código postal o ciudad).",
   "issue.err_issuer_changed": "La rectificativa la emite la misma compañía que emitió la factura.",
+  "issue.err_no_change": "Esta rectificativa no cambia nada de lo que vale la factura: descártala o corrige el importe o los datos del cliente.",
   "rectify.verb": "Rectificar",
   "rectify.title": "Rectificar la factura",
   "rectify.what": "¿Qué ha pasado?",

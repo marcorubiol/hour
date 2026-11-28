@@ -10,7 +10,7 @@
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 import { RECTIFY_INTENTS, rectifyBase, type RectifyIntent } from '$lib/rectify';
@@ -41,12 +41,10 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
   const plan = RECTIFY_INTENTS[intent];
 
   try {
-    const { data: rows } = await pgGet<{ subtotal: number }>(env, 'invoice', jwt, {
-      search: { id: `eq.${id.output}`, deleted_at: 'is.null', select: 'subtotal' },
-    });
-    if (!rows[0]) return json({ error: 'not_found' }, 404);
-    const base = rectifyBase(intent, { subtotal: Number(rows[0].subtotal) }, subtotal ?? null);
-    if (base === null) return json({ error: 'invalid_amount' }, 400);
+    // What the invoice should say; the base subtracts what stands (the
+    // original and the rectificativas already issued), never the screen.
+    const base = rectifyBase(intent, subtotal ?? null);
+    if (base === 'invalid') return json({ error: 'invalid_amount' }, 400);
 
     const { data } = await pgPostRpc<Record<string, unknown>>(env, 'create_rectificativa', jwt, {
       p_invoice_id: id.output,
