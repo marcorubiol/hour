@@ -4247,5 +4247,11 @@
   "pocket.saved": "Guardado para sin red",
   "pocket.offline": "Sin red · lo guardado a las {time}",
   "pocket.offline_day": "Sin red · lo guardado el {day} a las {time}",
-  "pocket.not_saved": "Sin red, y esta ficha no estaba guardada en el móvil. Ábrela una vez con red y quedará guardada."
+  "pocket.not_saved": "Sin red, y esta ficha no estaba guardada en el móvil. Ábrela una vez con red y quedará guardada.",
+  "tickets.kind_pdf": "PDF",
+  "tickets.kind_photo": "foto",
+  "tickets.offline_action": "Sin red: podrás adjuntar o quitar billetes cuando vuelva la conexión.",
+  "tickets.removed": "Quitado: {what}",
+  "tickets.undo": "Deshacer",
+  "tickets.remove_failed": "No se ha podido quitar el billete. Prueba otra vez."
 }

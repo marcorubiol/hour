@@ -16,6 +16,7 @@
  * dropping what is old.
  */
 import { useQueryClient } from '@tanstack/svelte-query';
+import { preloadCode } from '$app/navigation';
 import { fetchJSON } from '$lib/api';
 import { addDaysIso, dayKeyInTz } from '$lib/planner';
 import { viewerTimeZone } from '$lib/datetime';
@@ -30,7 +31,6 @@ import { pocketWants, visibleTickets } from '$lib/tickets';
 
 /** The pocket's preload asks a page again only when it is this old (not on every pulse). */
 const POCKET_PRELOAD_STALE_MS = 10 * 60_000;
-import { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
 
 export interface AhoraRoadsheet {
   roadsheet: Roadsheet;
@@ -76,6 +76,17 @@ export function performanceTripsQuery<T>(id: string) {
   };
 }
 
+/** The performance's run of the day (`PerformanceRecord`, `RunningOrder`): its slots and whether you edit it. */
+export function performanceScheduleQuery<T>(id: string) {
+  return {
+    queryKey: ['schedule', 'performance', id] as const,
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<T>(`/api/schedule/performance/${id}`, signal),
+  };
+}
+
+/** Code asked once per tab: the page's and the trip's, for a basement (Neon B3). */
+let codeAsked = false;
+
 /** Call synchronously from the /h frame's init. */
 export function useAhoraPreload(today: () => string) {
   const queryClient = useQueryClient();
@@ -92,9 +103,43 @@ export function useAhoraPreload(today: () => string) {
       // hotel. Asked again only when ten minutes old, not on every pulse (M7).
       const fresh = { staleTime: POCKET_PRELOAD_STALE_MS };
       const ws = feeds.workspaces.find((w) => w.id === perfWorkspaceId(p))?.slug;
-      if (ws && p.slug) void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
+      if (ws && p.slug) {
+        void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
+        // The page's code too: without a network a page whose code never came cannot open (Neon B3).
+        void preloadCode(`/h/${ws}/performance/${p.slug}`).catch(() => {});
+      }
       void queryClient.prefetchQuery({ ...performanceTripsQuery(p.id), ...fresh });
-      if (p.project?.id) void queryClient.prefetchQuery({ ...staysOfDayQuery(p.project.id, p.performed_at.slice(0, 10)), ...fresh });
+      void queryClient.prefetchQuery({ ...performanceScheduleQuery(p.id), ...fresh });
+      // `staysOfDayQuery` of StayBlock (same key and address; not imported: it would bring the component into the frame).
+      const pid = p.project?.id;
+      const pday = p.performed_at.slice(0, 10);
+      if (pid)
+        void queryClient.prefetchQuery({
+          queryKey: ['stays', 'day', pid, pday] as const,
+          ...fresh,
+          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/stays?project_ids=${pid}&from=${pday}&to=${pday}`, signal),
+        });
+    }
+    // Today's and tomorrow's trips open in a peek: their answers, and its code once.
+    if (online)
+      for (const d of feeds.dates) {
+        if (d.kind !== 'travel_day' || !inAhoraWindow(dayKeyInTz(d.starts_at, viewerTimeZone()), day)) continue;
+        void queryClient.prefetchQuery({
+          queryKey: ['planner-dates', 'one', d.id] as const,
+          staleTime: POCKET_PRELOAD_STALE_MS,
+          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${encodeURIComponent(d.id)}`, signal),
+        });
+        // `stagesQuery` of TravelStages (same key and address; not imported: it would bring the component into the frame).
+        void queryClient.prefetchQuery({
+          queryKey: ['travel-stages', d.id] as const,
+          staleTime: POCKET_PRELOAD_STALE_MS,
+          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${d.id}/stages`, signal),
+        });
+      }
+    // The trip's overview opens in a peek: its code, once.
+    if (online && !codeAsked && feeds.dates.some((d) => d.kind === 'travel_day')) {
+      codeAsked = true;
+      void import('$lib/components/record/DateRecord.svelte').catch(() => (codeAsked = false));
     }
     if (!online || !pocketOn()) return;
     // Your tickets of today and tomorrow, in the pocket before the platform.

@@ -85,6 +85,7 @@
                 canAdd={tickets.canAdd && legTakesTicket(leg.mode)}
                 production={tickets.production}
                 going={tickets.going}
+                removable="own"
                 {locale}
               />
             </div>{/if}

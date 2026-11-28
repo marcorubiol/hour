@@ -4247,5 +4247,11 @@
   "pocket.saved": "Saved for offline",
   "pocket.offline": "Offline · what was saved at {time}",
   "pocket.offline_day": "Offline · what was saved {day} at {time}",
-  "pocket.not_saved": "Offline, and this page was not saved on this phone. Open it once with a connection and it will be."
+  "pocket.not_saved": "Offline, and this page was not saved on this phone. Open it once with a connection and it will be.",
+  "tickets.kind_pdf": "PDF",
+  "tickets.kind_photo": "photo",
+  "tickets.offline_action": "Offline: you can attach or remove tickets when the connection is back.",
+  "tickets.removed": "Removed: {what}",
+  "tickets.undo": "Undo",
+  "tickets.remove_failed": "The ticket could not be removed. Try again."
 }

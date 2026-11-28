@@ -38,6 +38,7 @@
   import { appLocale, tHere, setRecordSpace } from '$lib/i18n';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { peopleOf } from '$lib/people';
+  import PocketLine from '$lib/components/PocketLine.svelte';
   import { MISSING_MAX, dateMissing, dateReadiness, type DateMissing, type DateReadinessBox } from '$lib/record-missing';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
   import type { DateEvent } from '$lib/month-events';
@@ -288,6 +289,7 @@
     />
   {:else}
     <RecordHead slim {crumbs} {title} />
+    {#if isTrip}<PocketLine updatedAt={$query.dataUpdatedAt} {locale} testid="trip-pocket" />{/if}
 
     <div class="pass-grid">
       <div class="pass-grid__left">

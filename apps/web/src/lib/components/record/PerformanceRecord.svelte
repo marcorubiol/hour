@@ -31,6 +31,7 @@
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
+  import { backThroughHistory } from '$lib/back';
   import Button from '$lib/components/Button.svelte';
   import Checkbox from '$lib/components/Checkbox.svelte';
   import VenueEditDialog, { type VenueEditable } from '$lib/components/VenueEditDialog.svelte';
@@ -86,7 +87,7 @@
   import { passFigure, passWhenWord } from '$lib/pass-read';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
-  import { performancePageQuery, performanceTripsQuery } from '$lib/ahora-feeds.svelte';
+  import { performancePageQuery, performanceScheduleQuery, performanceTripsQuery } from '$lib/ahora-feeds.svelte';
   import PlacesHere from '$lib/components/PlacesHere.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
@@ -464,13 +465,13 @@
   // road sheet, and is offered no editor that would answer 403.
   const editQuery = createQuery(
     toStore(() => ({
-      queryKey: ['schedule', 'performance', perf?.id ?? ''] as const,
+      ...performanceScheduleQuery<{ slots: unknown[]; can_edit: boolean }>(perf?.id ?? ''),
       enabled: Boolean(perf?.id),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/performance/${perf!.id}`, signal),
     })),
   );
-  let canEdit = $derived($editQuery.data?.can_edit !== false);
+  /* Only a «yes» edits (Neon B3): unknown (loading, no network, never kept)
+     shows no edit, no «Borrar función…». */
+  let canEdit = $derived($editQuery.data?.can_edit === true);
 
   // «Invitar» (ADR-173 § 10, plan del público § 6.1): una invitación en
   // borrador con proyecto y función puestos, sin destinatarios; en su pantalla
@@ -1162,7 +1163,8 @@
       const d = dayKeyInTz(iso, viewerTz);
       return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: localeDayMonth(d, locale), time });
     }
-    return online && deviceCacheActive() && dayIso >= today && dayIso <= addDaysIso(today, 1) ? t('pocket.saved', locale) : '';
+    // Any page opened is kept (Neon M3), not only today's and tomorrow's.
+    return online && deviceCacheActive() ? t('pocket.saved', locale) : '';
   });
 
   // ADR-242 + ADR-243: trips serving this performance (bound to its bolo,
@@ -1381,6 +1383,7 @@
 <article class="record perf" aria-busy={loading}>
   {#if offlineUnsaved}
     <p class="perf__pocket perf__pocket--miss" role="status" data-testid="perf-pocket-miss">{t('pocket.not_saved', locale)}</p>
+    <p class="perf__pocket-back"><a class="link-arrow hit" href="/h/today" onclick={backThroughHistory}>{t('perf.back', locale)}</a></p>
   {:else if loading || ($query.isError && !perf)}
     <RecordState
       {loading}
@@ -2088,6 +2091,11 @@
       margin: 0 0 var(--space-xs);
       font-size: var(--text-xs);
       color: var(--text-faint);
+    }
+    .perf__pocket-back a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
     }
     .perf__pocket--miss {
       margin-block: var(--space-l);

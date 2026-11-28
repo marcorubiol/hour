@@ -67,13 +67,28 @@ async function entries(cache: Cache): Promise<PocketEntry[]> {
   return out;
 }
 
+/** Downloads on their way (one per file) and recent refusals (not asked again for a while, Neon M7). */
+const inflight = new Map<string, Promise<boolean>>();
+const refused = new Map<string, number>();
+const REFUSED_MS = 10 * 60_000;
+
 /**
  * Keep a file in the pocket, for `day` ('' when opened outside a trip).
  * Already there for the same day, nothing is asked. Never throws: a full or
  * private store only means the file needs the network.
  */
-export async function savePocket(url: string, day = ''): Promise<boolean> {
-  if (!pocketOn()) return false;
+export function savePocket(url: string, day = ''): Promise<boolean> {
+  if (!pocketOn()) return Promise.resolve(false);
+  const at = refused.get(url);
+  if (at && Date.now() - at < REFUSED_MS) return Promise.resolve(false);
+  const going = inflight.get(url);
+  if (going) return going;
+  const p = keep(url, day).finally(() => inflight.delete(url));
+  inflight.set(url, p);
+  return p;
+}
+
+async function keep(url: string, day: string): Promise<boolean> {
   // A logout while the file travels must not bring the pocket back (review M1).
   const startedAt = cacheEpoch();
   try {
@@ -84,7 +99,10 @@ export async function savePocket(url: string, day = ''): Promise<boolean> {
       return true;
     }
     const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
-    if (!r.ok) return false;
+    if (!r.ok) {
+      refused.set(url, Date.now());
+      return false;
+    }
     const blob = await r.blob();
     if (cacheEpoch() !== startedAt) return false;
     await cache.put(
@@ -151,6 +169,7 @@ export async function pocketDataUrl(url: string): Promise<string | null> {
 /** Forget every file (logout, another user). */
 export async function clearPocket(): Promise<void> {
   pocketSaved.clear();
+  refused.clear();
   loaded = null;
   if (typeof caches === 'undefined') return;
   try {

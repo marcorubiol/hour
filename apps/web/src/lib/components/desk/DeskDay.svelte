@@ -545,7 +545,9 @@
   });
   /* «Guardado para sin red» (G5): on a day of travel, a gig or a hotel, once
      the day is kept on the device. One quiet word, where the freshness goes. */
-  let pocketed = $derived(online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || agenda?.points.some((p) => p.what.of === 'stage')));
+  let pocketed = $derived(
+    online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
+  );
 
   // ── «Sales a las 9h10 para llegar a las 11h40» (G3, ADR-277) ──────────
   /* Today's legs of your trips, with their clock; the next road leg (a car
@@ -749,6 +751,7 @@
       canAdd={legTakesTicket(p.what.stage.mode) && (Boolean(me && goers.includes(me)) || producesIn(ws))}
       production={producesIn(ws) ? true : null}
       going={goers}
+      removable="own"
       {locale}
     />
   {/if}
@@ -946,6 +949,9 @@
     <div class="piece piece--hollow" data-testid="desk-hollow">
       <span class="piece__eye">{cap(t('desk.next_today', locale))}</span>
       <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
+      <!-- The pocket's word in the hollow piece too (Neon M3): the hotel and tomorrow are kept. -->
+      {#if (stayFacts.length > 0 || tomorrowRows.length > 0) && fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
+        >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
       {#if next && tomorrowRows.length === 0}
         <div class="piece__sub">
           {#if nextHref}<a class="piece__next" href={nextHref}>{t('desk.piece_next', locale, { next: nextWords(next) })}</a
@@ -1048,7 +1054,7 @@
     cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {
-    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
+    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tickets:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
       background: color-mix(in oklch, var(--surface-focus) 92%, var(--surface-focus-ink));
     }
   }
@@ -1203,7 +1209,11 @@
     color: var(--surface-focus-faint);
   }
   /* A leg's tickets (G4), under its line in the day's column, in the piece's ink. */
+  /* Over the piece's door and the row's link (Neon B1): a tap on a ticket
+     opens the ticket, on a desktop too. */
   .piece__tickets {
+    position: relative;
+    z-index: 3;
     grid-column: 2;
     --tk-ink: var(--surface-focus-ink);
     --tk-faint: var(--surface-focus-muted);

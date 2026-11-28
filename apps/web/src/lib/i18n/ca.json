@@ -4247,5 +4247,11 @@
   "pocket.saved": "Desat per a sense xarxa",
   "pocket.offline": "Sense xarxa · el que es va desar a les {time}",
   "pocket.offline_day": "Sense xarxa · el que es va desar el {day} a les {time}",
-  "pocket.not_saved": "Sense xarxa, i aquesta fitxa no estava desada al mòbil. Obre-la un cop amb xarxa i quedarà desada."
+  "pocket.not_saved": "Sense xarxa, i aquesta fitxa no estava desada al mòbil. Obre-la un cop amb xarxa i quedarà desada.",
+  "tickets.kind_pdf": "PDF",
+  "tickets.kind_photo": "foto",
+  "tickets.offline_action": "Sense xarxa: podràs adjuntar o treure bitllets quan torni la connexió.",
+  "tickets.removed": "Tret: {what}",
+  "tickets.undo": "Desfer",
+  "tickets.remove_failed": "No s'ha pogut treure el bitllet. Torna-ho a provar."
 }

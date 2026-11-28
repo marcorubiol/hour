@@ -4247,5 +4247,11 @@
   "pocket.saved": "Gardé hors ligne",
   "pocket.offline": "Hors ligne · ce qui a été gardé à {time}",
   "pocket.offline_day": "Hors ligne · ce qui a été gardé le {day} à {time}",
-  "pocket.not_saved": "Hors ligne, et cette fiche n'était pas gardée sur ce téléphone. Ouvre-la une fois avec du réseau et elle le sera."
+  "pocket.not_saved": "Hors ligne, et cette fiche n'était pas gardée sur ce téléphone. Ouvre-la une fois avec du réseau et elle le sera.",
+  "tickets.kind_pdf": "PDF",
+  "tickets.kind_photo": "photo",
+  "tickets.offline_action": "Hors ligne : tu pourras joindre ou retirer des billets quand le réseau reviendra.",
+  "tickets.removed": "Retiré : {what}",
+  "tickets.undo": "Annuler",
+  "tickets.remove_failed": "Le billet n'a pas pu être retiré. Réessaie."
 }
