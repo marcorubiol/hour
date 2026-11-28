@@ -304,3 +304,31 @@ export function outOfTime(order: ReadonlyArray<Pick<ScheduleSlotInput, 'at'>>, i
   if (i <= 0 || i >= order.length) return false;
   return Date.parse(order[i].at) < Date.parse(order[i - 1].at);
 }
+
+/**
+ * A CHANGE MADE WITHOUT THE LIVE DOC, REPLAYED ON IT (P4, revisión 28-11).
+ *
+ * In a venue without coverage the doc never syncs, and the hour of your own
+ * show could not be put. Now the change is kept as what it did to the order
+ * the screen showed (`base` → `next`) and, when the doc arrives, it is done
+ * again on the doc's order (`current`): what it removed goes, what it added
+ * lands where its hour says (`placeByTime`). Somebody else's moments,
+ * written meanwhile, stay. A pure reorder carries nothing to replay.
+ */
+export function replayOrder(
+  base: readonly ScheduleSlotInput[],
+  next: readonly ScheduleSlotInput[],
+  current: readonly ScheduleSlotInput[],
+): ScheduleSlotInput[] {
+  const key = (s: ScheduleSlotInput) => [s.kind ?? '', s.label ?? '', s.at, s.ends_at ?? '', s.notes ?? ''].join('|');
+  const before = new Set(base.map(key));
+  const after = new Set(next.map(key));
+  const gone = new Set(base.filter((s) => !after.has(key(s))).map(key));
+  let out = current.filter((s) => !gone.has(key(s)));
+  for (const s of next) {
+    if (before.has(key(s)) || out.some((o) => key(o) === key(s))) continue;
+    const { id: _id, ...fresh } = s;
+    out = placeByTime(out, fresh);
+  }
+  return out;
+}

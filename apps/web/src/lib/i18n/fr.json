@@ -3778,6 +3778,7 @@
   "pass.ask_time_body": "Ensuite je te propose montage, balance et démontage ; rien n'est écrit tant que tu n'appuies pas.",
   "pass.show_time": "Heure de la représentation",
   "pass.put_time": "Mettre l'heure",
+  "pass.saved_on_return": "hors connexion : enregistré au retour",
   "pass.fill": "Remplir la journée",
   "pass.fill_body": "Montage 5 h avant, balance 2 h avant et démontage 2 h après. Change les heures avant de remplir.",
   "pass.fill_not_now": "pas maintenant",

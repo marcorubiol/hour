@@ -11,6 +11,7 @@ import {
   namedSlot,
   parseClock,
   placeByTime,
+  replayOrder,
   slotWord,
 } from './running-order';
 import type { ScheduleSlotInput } from './schedule-slot';
@@ -235,5 +236,31 @@ describe('the five words in every language', () => {
 
   test('anything else is a free moment', () => {
     expect(kindForLabel('photo call', known)).toBeNull();
+  });
+});
+
+describe('replayOrder (P4: written without the live doc)', () => {
+  const slot = (kind: string | null, at: string, label: string | null = null): ScheduleSlotInput => ({
+    kind,
+    label,
+    at: `2026-12-27T${at}:00.000Z`,
+    ends_at: null,
+    notes: null,
+  });
+  test('an hour put offline lands on the doc in its place, beside what others wrote', () => {
+    const base = [slot('load_in', '14:00')];
+    const next = [slot('load_in', '14:00'), slot('start', '19:00')];
+    const current = [slot('load_in', '14:00'), slot(null, '17:00', 'prensa')];
+    expect(replayOrder(base, next, current).map((s) => s.kind ?? s.label)).toEqual(['load_in', 'prensa', 'start']);
+  });
+  test('what was removed goes, an edit is a removal and an addition', () => {
+    const base = [slot('start', '19:00'), slot('loadout', '22:00')];
+    const next = [slot('start', '19:30')];
+    const current = [slot('start', '19:00'), slot('loadout', '22:00')];
+    expect(replayOrder(base, next, current)).toEqual([slot('start', '19:30')]);
+  });
+  test('nothing twice: a moment the doc already has is not added again', () => {
+    const next = [slot('start', '19:00')];
+    expect(replayOrder([], next, next)).toEqual(next);
   });
 });

@@ -17,6 +17,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { PerformanceSeriesCreateSchema } from '$lib/performance';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { writeShowStart } from '$lib/server/show-start';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 
@@ -73,6 +74,16 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       },
     );
     if (data.length === 0) return json({ error: 'create_failed' }, 502);
+    // P4: each day keeps the hour typed for it (best effort, as one).
+    const starts = input.start_at;
+    if (starts) {
+      await Promise.all(
+        (data as Array<{ id: string; performed_at: string }>).map((r) => {
+          const at = starts[String(r.performed_at).slice(0, 10)];
+          return at ? writeShowStart(env, jwt, r.id, at) : null;
+        }),
+      );
+    }
     return json({ performances: data }, 201);
   } catch (err) {
     // RAISEs de la RPC: 22023 entrada inválida (pocos/muchos días, día

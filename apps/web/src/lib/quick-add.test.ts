@@ -67,8 +67,9 @@ describe('skeletonFor · Qué · Cuándo · Dónde · Más for every type', () =
     for (const type of DATE_TYPE_KEYS) expect(skeletonFor(type).title).toBe('title');
   });
 
-  it('a performance has no hours at creation (ADR-090 P3), nor a day off, nor an unavailability', () => {
-    expect(skeletonFor('performance').when.hours).toBe(false);
+  it('a performance keeps an hour typed, closed by default (P4); a day off and an unavailability have none', () => {
+    expect(skeletonFor('performance').when.hours).toBe(true);
+    expect(skeletonFor('performance').when.hoursOpen).toBe(false);
     expect(skeletonFor('day_off').when.hours).toBe(false);
     expect(skeletonFor('unavailable').when.hours).toBe(false);
     expect(skeletonFor('rehearsal').when.hoursOpen).toBe(true);
@@ -336,6 +337,21 @@ describe('what is sent', () => {
     expect(performanceStatus('option', '')).toBe('hold');
   });
 
+  it('a performance with an hour sends it as its start (P4), each day its own in a run', () => {
+    const d = freshDraft('2026-12-27');
+    d.project = 'p1';
+    d.when = { ...d.when, timed: true, start: '20:00' };
+    const plan = planWhen('performance', d.when, TZ);
+    if (plan.shape !== 'one') throw new Error(plan.shape);
+    expect(performanceBody(d, plan)).toMatchObject({ performed_at: '2026-12-27', start_at: '2026-12-27T19:00:00.000Z' });
+    d.when = { ...d.when, until_on: true, until: '2026-12-28' };
+    const run = planWhen('performance', d.when, TZ);
+    if (run.shape !== 'series') throw new Error(run.shape);
+    expect(performanceBody(d, run)).toMatchObject({
+      start_at: { '2026-12-27': '2026-12-27T19:00:00.000Z', '2026-12-28': '2026-12-28T19:00:00.000Z' },
+    });
+  });
+
   it('a run sends its days', () => {
     const d = freshDraft('2026-11-14');
     d.project = 'p1';
@@ -421,7 +437,8 @@ describe('whenLabel · what the «Cuándo» chip says', () => {
     ).toBe('14 nov – 20 nov · 3 días');
   });
 
-  it('a performance never shows an hour', () => {
-    expect(whenLabel('performance', when({ timed: true }), 'es-ES', 'días')).toBe('sáb 14 nov');
+  it('a performance shows the hour it was given (P4)', () => {
+    expect(whenLabel('performance', when({ timed: true, start: '20:00' }), 'es-ES', 'días')).toBe('sáb 14 nov · 20h');
+    expect(whenLabel('performance', when({ timed: false }), 'es-ES', 'días')).toBe('sáb 14 nov');
   });
 });

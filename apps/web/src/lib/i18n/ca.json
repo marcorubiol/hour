@@ -3778,6 +3778,7 @@
   "pass.ask_time_body": "Després et proposo muntatge, prova i desmuntatge; no s'escriu res fins que ho premis.",
   "pass.show_time": "Hora de la funció",
   "pass.put_time": "Posar l'hora",
+  "pass.saved_on_return": "sense connexió: es desa en tornar",
   "pass.fill": "Omplir el dia",
   "pass.fill_body": "Muntatge 5 h abans, prova 2 h abans i desmuntatge 2 h després. Canvia les hores abans d'omplir.",
   "pass.fill_not_now": "ara no",

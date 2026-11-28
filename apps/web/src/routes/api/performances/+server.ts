@@ -58,6 +58,7 @@ import {
   type TimeslotField,
 } from '$lib/schedule-slot';
 import { json } from '$lib/server/http';
+import { writeShowStart } from '$lib/server/show-start';
 
 const ALLOWED_STATUSES = [
   'any',
@@ -314,9 +315,14 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       p_bolo_id: input.bolo_id ?? null,
     });
     if (data.length === 0) return json({ error: 'create_failed' }, 502);
+    // P4: the hour typed at creation is the show's moment. Its failure does
+    // not undo the gig: the hour can still be put from the pase.
+    const startAt = input.start_at
+      ? await writeShowStart(env, jwt, (data[0] as { id: string }).id, input.start_at)
+      : null;
     // A new gig has no running order yet (ADR-090): the five fields are null,
     // as the five columns used to be.
-    return json({ performance: { ...data[0], ...EMPTY_TIMESLOTS } }, 201);
+    return json({ performance: { ...data[0], ...EMPTY_TIMESLOTS, start_at: startAt } }, 201);
   } catch (err) {
     // RPC RAISEs: 22023 invalid input → 400, 42501 permission → 403.
     return pgErrorResponse(

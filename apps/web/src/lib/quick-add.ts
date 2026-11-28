@@ -115,9 +115,11 @@ export function skeletonFor(type: QuickType): Skeleton {
   });
   switch (type) {
     case 'performance':
+      // P4: an hour typed («función 27 dic 20h») is the show's hour, kept;
+      // the field stays closed until asked for (nothing is invented).
       return {
         title: 'venue',
-        when: date({ hours: false }),
+        when: date(),
         where: 'venue',
         owner: 'project',
         more: more({ attach: false, bolo: true, rank: true }),
@@ -461,7 +463,7 @@ export function switchType(d: Draft, next: QuickType): Draft {
     ...d.when,
     // An open «hasta» left empty goes with the type that opened it.
     until_on: sk.when.untilOpen || (d.when.until_on && d.when.until !== ''),
-    timed: sk.when.hours ? d.when.timed || (sk.when.hoursOpen && !was.when.hours) : false,
+    timed: sk.when.hours ? d.when.timed || (sk.when.hoursOpen && !was.when.hoursOpen) : false,
     repeat: sk.when.repeat ? d.when.repeat : false,
   };
   // La línea grande sigue diciendo lo mismo: si pasa de ser la sala a ser el
@@ -502,7 +504,12 @@ export function performanceBody(
     line_id: d.line || null,
     bolo_id: d.bolo || null,
   };
-  return days.length > 1 ? { ...common, performed_at: days } : { ...common, performed_at: days[0] };
+  if (days.length > 1) {
+    const start_at = plan.shape === 'series' && !plan.all_day ? Object.fromEntries(days.map((day, i) => [day, plan.starts[i]])) : null;
+    return { ...common, performed_at: days, ...(start_at ? { start_at } : {}) };
+  }
+  const start_at = plan.shape === 'one' && !plan.all_day ? plan.starts_at : null;
+  return { ...common, performed_at: days[0], ...(start_at ? { start_at } : {}) };
 }
 
 /**

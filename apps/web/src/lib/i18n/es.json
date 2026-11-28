@@ -3778,6 +3778,7 @@
   "pass.ask_time_body": "Después te propongo montaje, prueba y desmontaje; no se escribe nada hasta que lo pulses.",
   "pass.show_time": "Hora de la función",
   "pass.put_time": "Poner la hora",
+  "pass.saved_on_return": "sin conexión: se guarda al volver",
   "pass.fill": "Rellenar el día",
   "pass.fill_body": "Montaje 5 h antes, prueba 2 h antes y desmontaje 2 h después. Cambia las horas antes de rellenar.",
   "pass.fill_not_now": "ahora no",

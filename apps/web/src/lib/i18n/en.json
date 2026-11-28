@@ -3778,6 +3778,7 @@
   "pass.ask_time_body": "Then I'll suggest load-in, soundcheck and load-out; nothing is written until you press it.",
   "pass.show_time": "Show time",
   "pass.put_time": "Set the time",
+  "pass.saved_on_return": "offline: saved when you're back",
   "pass.fill": "Fill in the day",
   "pass.fill_body": "Load-in 5 h before, soundcheck 2 h before and load-out 2 h after. Change the times before filling in.",
   "pass.fill_not_now": "not now",

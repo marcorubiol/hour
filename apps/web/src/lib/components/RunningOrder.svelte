@@ -43,7 +43,7 @@
    * gates on the edit permission) and reads the rows from `GET
    * /api/schedule`.
    */
-  import { tick, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { fetchJSON } from '$lib/api';
@@ -72,6 +72,7 @@
     parseClock,
     placeByTime,
     recognisedWords,
+    replayOrder,
     slotWord,
     type RunningOrderTarget,
   } from '$lib/running-order';
@@ -188,9 +189,50 @@
     };
   });
 
-  let order = $derived(liveOrder ?? inputsOf($feed.data?.slots ?? []));
-  /** An editor whose doc has not arrived yet: drawn, not written. */
-  let waiting = $derived(live === null);
+  /* WRITTEN WITHOUT THE DOC, KEPT FOR IT (P4, revisión 28-11): in a venue
+     without coverage the doc never syncs, and the hour of your own show
+     could not be put. A change made before the doc arrives is kept here and
+     on this device (it survives a reload), drawn at once, and replayed on
+     the doc's order when it syncs (`replayOrder`). Only a reorder waits for
+     the doc: it carries nothing to replay. */
+  type Pending = { base: ScheduleSlotInput[]; next: ScheduleSlotInput[] };
+  const pendingKey = $derived(`hour:ro-pending:${target}:${id}`);
+  function readPending(key: string): Pending[] {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? (JSON.parse(raw) as Pending[]) : [];
+    } catch {
+      return [];
+    }
+  }
+  function keepPending(key: string, list: Pending[]) {
+    try {
+      if (list.length) localStorage.setItem(key, JSON.stringify(list));
+      else localStorage.removeItem(key);
+    } catch {
+      // Storage off: kept for this visit only.
+    }
+  }
+  let pending = $state.raw<Pending[]>([]);
+  $effect(() => {
+    pending = readPending(pendingKey);
+  });
+  /** The doc arrived: what was kept is done again on its order, once. */
+  $effect(() => {
+    const doc = live;
+    if (!doc || pending.length === 0) return;
+    let cur: ScheduleSlotInput[] = readSchedule(doc);
+    for (const p of pending) cur = replayOrder(p.base, p.next, cur);
+    writeSchedule(doc, cur);
+    pending = [];
+    keepPending(untrack(() => pendingKey), []);
+  });
+
+  let order = $derived(liveOrder ?? pending.at(-1)?.next ?? inputsOf($feed.data?.slots ?? []));
+  /** Nobody may write here (a reader): drawn, not written. */
+  let waiting = $derived(!canEdit);
+  /** An editor whose doc has not arrived yet: a change is kept, a move waits. */
+  let unsynced = $derived(live === null);
   let isToday = $derived(dayOf(new Date().toISOString(), tz) === dayIso);
 
   /** The word for a kind, in the app's language (the strip's, Desk's). */
@@ -240,10 +282,15 @@
    * places, never an hour, and is not checked (the reorder of P3 was not).
    */
   function write(next: ScheduleSlotInput[], checkOrder = true): boolean {
-    if (!live) return false;
+    if (!canEdit) return false;
     if (checkOrder && !timeslotsOrdered(timeslotsFromSlots(next.map((s, i) => ({ ...s, sort: i + 1 }))))) {
       addToast({ tone: 'danger', message: t('planner.ro_out_of_order', locale) });
       return false;
+    }
+    if (!live) {
+      pending = [...pending, { base: $state.snapshot(order) as ScheduleSlotInput[], next }];
+      keepPending(pendingKey, pending);
+      return true;
     }
     writeSchedule(live, next);
     return true;
@@ -253,7 +300,7 @@
 
   /** Move a moment and keep the keyboard on it. */
   async function move(from: number, to: number, refocus: 'line' | 'edit' = 'line') {
-    if (waiting || to < 0 || to >= order.length || from === to) return;
+    if (unsynced || to < 0 || to >= order.length || from === to) return;
     if (!write(moveSlot(order, from, to), false)) return;
     if (editing === from) editing = to;
     await tick();
@@ -526,7 +573,10 @@
       {#each offered as [k, w] (k)}<option value={w}></option>{/each}
     </datalist>
 
-    {#if live && connection === 'offline'}
+    {#if canEdit && !live && pending.length > 0}
+      <!-- P4: kept on this device, written when the doc arrives. -->
+      <p class="ro__zone" role="status" data-testid="ro-queued">{t('pass.saved_on_return', locale)}</p>
+    {:else if live && connection === 'offline'}
       <!-- Written offline is still written: the doc syncs on reconnect. -->
       <p class="ro__zone" role="status">{t('perf.notes_offline', locale)}</p>
     {/if}
@@ -669,13 +719,13 @@
                   type="button"
                   class="hours__act hours__act--quiet ro__act--move"
                   onclick={() => move(i, i - 1, 'edit')}
-                  disabled={waiting || i === 0}>{t('planner.ro_up', locale)}</button
+                  disabled={unsynced || i === 0}>{t('planner.ro_up', locale)}</button
                 >
                 <button
                   type="button"
                   class="hours__act hours__act--quiet"
                   onclick={() => move(i, i + 1, 'edit')}
-                  disabled={waiting || i === order.length - 1}>{t('planner.ro_down', locale)}</button
+                  disabled={unsynced || i === order.length - 1}>{t('planner.ro_down', locale)}</button
                 >
                 <button type="button" class="hours__act hours__act--quiet" onclick={remove} disabled={waiting}
                   >{t('planner.ro_remove', locale)}</button
@@ -691,7 +741,7 @@
             class:ro__row--dragging={dragFrom === i}
             data-index={i}
             data-kind={s.kind ?? undefined}
-            draggable={canEdit && !waiting}
+            draggable={canEdit && !unsynced}
             ondragstart={(e) => onDragStart(e, i)}
             ondragover={(e) => onDragOver(e, i)}
             ondrop={(e) => onDrop(e, i)}
