@@ -5,7 +5,7 @@
  * touching the component. Grid math stays in $lib/planner.
  */
 import { dayKeyInTz } from '$lib/planner';
-import { hourMark } from '$lib/datetime';
+import { hourMark, formatMonth } from '$lib/datetime';
 import { appLocaleTag, tradeFor, type Voice } from '$lib/i18n';
 import { decideBy, performanceStatusFamily, type StatusFamily } from '$lib/performance';
 import { dateStatusFamily } from '$lib/date';
@@ -336,19 +336,12 @@ export function isMultiDayRun(days: Map<string, Set<string>>, sid: string | null
 
 /** "July 2026" — shared by the page's h1 and the grid's aria-label. */
 export function formatMonthLabel(year: number, month: number, locale: string = appLocaleTag()): string {
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+  return `${formatMonth(`${year}-${String(month).padStart(2, '0')}-01`, locale)} ${year}`;
 }
 
 /** Month name alone ("May", "maig") — the masthead's serif em. */
 export function monthName(year: number, month: number, locale: string = appLocaleTag()): string {
-  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale, {
-    month: 'long',
-    timeZone: 'UTC',
-  });
+  return formatMonth(`${year}-${String(month).padStart(2, '0')}-01`, locale);
 }
 
 /** ADR-078: the working time — load-in when known, else show start. */

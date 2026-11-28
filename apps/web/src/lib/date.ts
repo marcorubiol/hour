@@ -176,8 +176,7 @@ export function dateStatusFamily(status: string): StatusFamily {
 /** A date's status → the one status pill's tone (ADR-130 § 2, tarea 134). */
 export function dateStatusTone(status: string): StatusTone {
   const family = dateStatusFamily(status);
-  if (family === 'confirmed') return 'success';
-  if (family === 'hold') return 'info';
-  if (family === 'released') return 'danger';
+  // A status is a word in ink (S1, ADR-284): what was let go goes faint.
+  if (family === 'released') return 'faint';
   return 'neutral';
 }

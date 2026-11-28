@@ -9498,6 +9498,202 @@ gira y no al bolo de hoy, sin categoría para la gasolina, y Hoy no tenía «+ G
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`.
 
+## [2026-11-28] ADR-281 · Qué ves se elige arriba: «cia demo · Todo ▾» (S10; enmienda ADR-202 § 12 y ADR-203 § 6)
+
+**Contexto.** Revisión de usabilidad del 28-11, S10 (opción A). «Ámbito», «acotar», «operador» y «facetas» frenaban;
+lo acotado era una etiqueta dentro del campo de buscar que solo aparecía si ya habías acotado desde la paleta, y no
+había acceso visible a los espectáculos ni a las giras. Ajustes y «+ Añadir» abrían el espacio personal aunque
+trabajaras en la compañía: la RPC del alta escribe todo espacio como `personal`, así que «compañía» no se podía leer
+del tipo.
+
+**Decisión.**
+1. **Un selector visible arriba** (`ScopePicker`, lógica pura en `$lib/scope-picker` con test), primero en la barra
+   del marco en todas las páginas de `/h`: «cia demo · Todo ▾». Lista Todo, cada espectáculo (con su monograma) y sus
+   giras debajo, y Personal; al pie, «Ver solo…» abre la paleta como filtro para combinar (una persona, dos
+   espectáculos). Una combinación que la lista no tiene se dice en el selector y sale marcada arriba.
+2. **Escribe los mismos pins** que la paleta (ADR-202 § 13): filtra las cuatro lentes, decide dónde se crea y qué
+   espacio abre Ajustes.
+3. **Una compañía es un espacio de equipo o uno con espectáculos** (`companySpaces`). `settingsWorkspace` la acepta;
+   Ajustes sin espacio en la dirección abre la compañía, no el personal vacío.
+4. **El campo solo busca.** Fuera la etiqueta del ámbito dentro del campo (`ScopeTag`) y su diálogo: guardar,
+   renombrar y copiar enlace se van (la dirección ya lleva `?scope=`); los guardados que hubiera siguen en la paleta.
+   En el móvil la barra tiene siempre dos filas: reloj, calma y tú; debajo el selector, la lupa y el «+».
+5. **Fuera la jerga** en los cuatro idiomas: «ámbito» pasa a «lo que ves», «acotar» a «ver solo», «operador» a
+   «cuenta» o «equipo de Hour», «facetas» a «temas» (Ajustes).
+
+**Qué no cambia.** Los pins, `?scope=` y su sintaxis, la paleta y su «ver solo» (antes «acotar»), la línea «N más hoy
+fuera de…» de Hoy.
+
+**Cómo se revierte.** Recuperar `ScopeTag.svelte` y su sitio en `ShellField`, quitar `ScopePicker` de la barra y
+volver las claves de i18n de la historia.
+
+## [2026-11-28] ADR-282 · Añadir desde un solo sitio: el «+» del marco (S5; cierra la fase 2 de la tarea 163; enmienda ADR-178 y ADR-139 p3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S5 (opción A). Había seis puertas para añadir, cada una con su forma
+(«+ FECHA» relleno y en mono, «+ Añadir» relleno con menú, «Nuevo bolo» relleno, «Nuevo envío», «Nueva lista», el
+«Crear» de la paleta), y lo creado desde Hoy caía en el espacio personal vacío, donde el equipo no lo ve.
+
+**Decisión.**
+1. **Un «+» en el marco**, junto al campo (escritorio) y en la segunda fila de la barra (móvil): un círculo relleno de
+   la altura del campo, el único botón relleno de la app fuera de los diálogos. La tecla `n` hace lo mismo en toda la
+   app, nunca escribiendo ni con un diálogo abierto; en el Planificador `n` sigue creando una fecha.
+2. **Abre la paleta en una tercera puerta, «Añadir»** (`mode="add"`): sin escribir, el grupo «Aquí» con lo que crea la
+   pantalla (Hoy: tarea, nota, llamada; Planificador: fecha, función, nota; Conversaciones: conversación, llamada,
+   importar; Cuentas: bolo, gasto; una función: viaje, nota, tarea; una ficha de persona u organización: llamada,
+   conversación, tarea) y debajo «Cualquier cosa» en orden fijo. Las dos, filtradas por permisos (`allowed`).
+   Escribiendo, lo que nombran las palabras (`paletteCreates`). Pura y con test: `hereKinds`, `addMenu`.
+3. **El espacio por defecto es el de la compañía**: lo que elige el selector (ADR-281) y, con «Todo», la compañía
+   (`defaultCreateSpace`), nunca el personal vacío. Vale para la fecha, la tarea, la nota y la llamada.
+4. **Aviso con «Deshacer» y lo creado resaltado** sigue siendo el de cada alta (`toastCreated`, `markFresh`, ADR-139
+   p7). El bolo hecho a mano avisa sin «Deshacer»: no hay todavía cómo borrar un bolo por la API.
+5. **Los botones de cada lente se quedan, sin relleno** («+ fecha» del Planificador, «+ Añadir» de Conversaciones,
+   «+ Nuevo bolo», «Nuevo envío», «+ Nueva lista»): con filete, como secundarios.
+
+**Qué no cambia.** Los diálogos de alta, `paletteCreates` al escribir en la búsqueda, el «+ Añadir» en línea de Hoy.
+La bandeja «Sin colocar» y el apunte con Mayús+Intro siguen en la fase 3 de la 163.
+
+**Cómo se revierte.** Quitar `.shell__add`, el modo `add` de `CommandPalette` y `$lib/palette-mode`, y la `n` del
+layout; devolver `btn--primary` a los botones de lente.
+
+## [2026-11-28] ADR-283 · Calma que calma en todas partes: cada lente, su bloque de ahora, centrado (S8; enmienda ADR-139 § 5 y ADR-203 § 5)
+
+**Contexto.** Revisión de usabilidad del 28-11, S8 (opción A). Calma está pensada para el TDAH, pero fuera de Hoy
+apenas cambiaba: el Planificador seguía con su columna de pasos, y en Hoy de escritorio la pieza se ensanchaba a media
+pantalla y la otra mitad quedaba vacía. Conversaciones y Cuentas ya dejaban solo lo que te toca (C y K del repaso),
+pegado a la izquierda.
+
+**Decisión.** En calma cada lente enseña solo su bloque de ahora, en una columna de `--calm-measure`, centrada:
+1. **Hoy:** la pieza y lo que viene. «Te espera» y lo que ha cambiado salen de calma y se dicen en una línea que la
+   apaga («… esperan fuera de calma · ver todo»).
+2. **Planificador:** la Agenda, sin margen de pasos ni notas (una decisión que tomar se queda). El Mes y el Tablero
+   ceden a la Agenda mientras dura la calma y vuelven al salir; la dirección conserva tu dibujo. Las palabras de los
+   dibujos no se pintan en calma.
+3. **Conversaciones:** solo lo que te toca (ya era así); centrado.
+4. **Cuentas:** solo lo que pide atención (ya era así); centrado.
+La tabla de `$lib/calm` lo dice (`desk.waiting_pills`, `planner.views`, `planner.margin` a `false`) y su test lo fija.
+De paso, en el móvil la línea de estado del Planificador ya no encoge sus partes: la frase de calma se montaba sobre
+«ver todo».
+
+**Qué no cambia.** Calma no apaga nada ni gris: oculta y lo dice. La marca, la tecla `c`, el raíl.
+
+**Cómo se revierte.** Volver a `true` las tres entradas de la tabla, quitar el efecto de vista del Planificador y los
+`margin-inline: auto` de las cuatro lentes.
+
+## [2026-11-28] ADR-284 · Un color, un sentido: la tabla de señales escrita, aplicada y vigilada (S1; enmienda ADR-130 § 2 y ADR-211 § 3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S1 (opción A). El ámbar decía seis cosas (falta, vencido, retraso de
+cobro, «facturado», lo privado del equipo, «Hablando»); la misma factura vencida salía ámbar en Hoy y roja en el
+Planificador y en Cuentas; «8 pasos» iba en rojo sin nada vencido; en Hoy había tres ámbar y un aviso dicho dos veces.
+
+**Decisión.**
+1. **La tabla** (`build/design-system.md` § 20, y en `tokens.css`): tinta lo normal; ámbar falta y tiene prisa,
+   incluido lo vencido, una vez por pantalla; rojo el choque y solo el choque; rojo también el fallo del sistema
+   (un error, borrar), con su propio nombre; azul suave lo que Hour propone; lo del equipo sin color, candado y borde
+   discontinuo; gris lo cerrado.
+2. **Tokens semánticos** `--signal-urgent*`, `--signal-clash*`, `--signal-error*`, `--signal-team-*`,
+   `--signal-done`, `--signal-urgent-on-focus`. `--missing-ink` y `--thread-team-*` leen de ellos. Ningún componente
+   nombra ya la paleta de estado: cada uso se reasignó a lo que significa (unos 60 sitios).
+3. **Una vez por pantalla** (`$lib/signal`, `urgentClaim` y `pickUrgent` con test): los bloques que pintarían ámbar
+   lo reclaman con su urgencia y lo lleva el más urgente. Lo usan la línea de lo que falta de Hoy, «Te espera», el
+   aviso de quien llega tarde, los pasos del margen, lo que falta en la Agenda y «por decidir» del Planificador.
+4. **El estado es una palabra en tinta:** `performanceStatusTone`, `relationTone` y `boloStatusTone` solo dan
+   `neutral` o `faint`. «Hablando» y «No esta vez» dejan su color en la barra de la temporada.
+5. **Una guarda en test** (`styles/signals-guard.test.ts`): la paleta de estado solo en `tokens.css` y `base.css`
+   (y la paleta de diseño de correos, que no es una señal); `--signal-clash` solo en las piezas que dibujan un choque.
+
+**Qué no cambia.** El color de identidad de cada proyecto, el verde de «cobrado» en los tonos de las primitivas, los
+avisos (toasts) de error. Las vistas que ya iban por esta regla (Cuentas, ADR-259; Conversaciones, ADR-264).
+
+**Cómo se revierte.** Revertir el commit: los tokens vuelven a apuntar a la paleta y los componentes la nombran.
+
+## [2026-11-28] ADR-285 · Una voz tipográfica por rango (S6; enmienda ADR-145 § 3 y ADR-139 p4)
+
+**Contexto.** Revisión de usabilidad del 28-11, S6 (opción A). Las cabeceras de bloque estaban a medio migrar entre la
+serif (la voz que Marco dio a los bloques de Hoy el 23-11, `BlockHead display`) y la mono con filete; en Cuentas
+convivían las dos en la misma fila, y la columna de la conversación tenía tres voces juntas. La serif hacía cinco
+papeles y la mono ocho.
+
+**Decisión.** Cuatro rangos, una voz cada uno (`build/design-system.md` § 11):
+1. **Título de pantalla:** serif cursiva. También el de la conversación, que era sans.
+2. **Cabecera de bloque:** serif recta, en su caja, sin filete. `BlockHead` tiene una sola voz (fuera la variante
+   mono y la prop `display`); su cifra va detrás en mono pequeña, y su alerta en el ámbar de S1. Los títulos de bloque
+   escritos a mano (`h2`/`h3` con `eyebrow`) pasan a `.block-title` (y `.block-title--s` dentro de un bloque).
+3. **Etiqueta de un dato:** mono, mayúsculas, tenue (`.eyebrow--sub`): ya no es la voz de una cabecera.
+4. **Contenido:** sans. La etiqueta de un control de formulario (`.field__label`) sigue en sans.
+
+**Qué no cambia.** Los tamaños de la escala, el título del mes del Planificador (es su dibujo), las anclas de módulo
+de la Línea.
+
+**Cómo se revierte.** Recuperar la variante mono de `BlockHead` y su prop `display`, y las clases `eyebrow` de los
+títulos escritos a mano.
+
+## [2026-11-28] ADR-286 · El monograma solo cuando informa; dos formas, no tres (S7; enmienda la regla 7 del sistema, ADR-210 y ADR-177 § 3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S7 (opción A). En la pieza de Hoy «VR» salía en las catorce filas
+aunque el titular ya decía «Vol Ras» y todo era de Vol Ras. Había tres piezas de iniciales (`IdentityMark`,
+`ChatMonogram` cuadrado o redondo, `Avatar`) y dos colores para ti (gris en el raíl, verde grande en Ajustes).
+
+**Decisión.**
+1. **Solo con mezcla** (`marksInform`, con test): las filas llevan el monograma de su proyecto solo si la lista mezcla
+   dos o más; con uno, la cabecera lo dice y las filas no lo repiten. Aplicado a la pieza de Hoy; las listas que
+   mezclan (Lo que viene, la Agenda, Conversaciones) lo conservan.
+2. **Dos formas:** `IdentityMark` para lo tuyo (proyecto, espacio); para la gente y las organizaciones de fuera,
+   iniciales grises en un círculo. `ChatMonogram` deja el cuadrado de la organización; `Avatar` toma la misma regla de
+   iniciales (`$lib/monogram`); tu avatar de Ajustes es el `Avatar` gris, no un círculo del color del espacio.
+
+**Qué no cambia.** La ficha de tres del monograma (ADR-210), los colores de identidad, el monograma de la cabecera.
+
+**Cómo se revierte.** Quitar la condición `rowMarks` de `DeskDay`, devolver el radio de `ChatMonogram` a la
+organización y el círculo de color a Ajustes.
+
+## [2026-11-28] ADR-287 · En el móvil todo se toca: 44 px y la guardia también en fichas y vistazos (S11; amplía ADR-248 § 10)
+
+**Contexto.** Revisión de usabilidad del 28-11, S11 (opción A). Entre 38 y 48 controles por pantalla medían menos de
+44 px (Llamar y Mapa 30, el «+» del Planificador 28); la guardia del móvil solo abría las cuatro lentes.
+
+**Decisión.**
+1. **44 px en todo lo que se toca, con `pointer: coarse`.** El alcance invisible que ya tenían los botones (un
+   `::after` centrado que solo crece donde la caja es menor, `--touch-target`) se extiende en `base.css` a los
+   controles discretos que la guardia midió por debajo: enlaces de ficha y de página, las filas y actos de la Agenda,
+   las migas, los actos de las fichas (editar, borrar, «Hecho»), los filtros, el título del día abierto, el «‹ Volver»
+   del vistazo. Las filas compactas de conversación miden 44 px de alto en pantalla táctil. Un enlace dentro de una
+   frase queda exento, como en WCAG.
+2. **La guardia mide el alcance** (`tests/mobile-guard.spec.ts`): cada botón y enlace de `main`, contando el
+   `::after`/`::before` que dibuja (desde su bloque contenedor), y **abre también las fichas y los vistazos**: una
+   función, una conversación, una organización, un espectáculo, una línea y el vistazo de una fecha, encontrados desde
+   las lentes. `PW_SCOPE` deja correrla contra otro conjunto de datos (en local, Cia Demo).
+
+**Qué no cambia.** La caja dibujada de cada control (Marco, 24-10: nada de losas de 44 px alrededor de palabras de
+11 px); la guardia sigue sin escribir nada.
+
+**Cómo se revierte.** Quitar las clases añadidas a la regla de alcance de `base.css`, el `min-block-size` de `ChatRow`
+y los casos nuevos de la guardia.
+
+## [2026-11-28] ADR-288 · Un formato por fecha, hora y dinero, escrito en un sitio y vigilado (S4)
+
+**Contexto.** Revisión de usabilidad del 28-11, S4 (opción A). Una fecha salía en ocho formatos («29 DOM NOV», «sáb,
+28 nov 2026», «05 dic»…), una hora en cinco («15:14», «20:00», «20h», «07h30», «7h30») y el dinero en cinco («2.544,00»,
+«2.544 EUR»…). Unos 24 ficheros montaban su propio formateador.
+
+**Decisión.**
+1. **Tres formateadores y una regla** (`build/design-system.md` § 22): `formatDay` («sáb 28 nov», el año solo fuera de
+   este año y de los próximos doce meses), `hourMark` («20h», «9h20», sin cero delante) y `formatMoney` («2.544 €», los
+   céntimos solo si los hay). Los ayudantes de siempre (`dayLabel`, `dayMonth`, `dayMonthYear`, `localeDayMonth`,
+   `localeDayMonthNear`, `fmtFee`, `fmtMoney`, `fmtAmount`) conservan su nombre y dicen lo mismo.
+2. **La familia de la fecha** también en `$lib/datetime`: `formatMonth`, `formatDayLong` (el título del día),
+   `formatClock` (el reloj: el único sitio con dos puntos) y `formatMoment`.
+3. **Fuera los formateadores sueltos**: el pase de la función dice «18h», el aviso de llegar tarde «15h20», los
+   mensajes del bolo «9h05», los meses del Planificador, el Mes, la Agenda y Ajustes, el reloj del marco, las fechas de
+   Cuentas, de la función, del directorio, de la invitación y del aviso legal pasan por los ayudantes.
+4. **La guarda** (`lib/formats-guard.test.ts`): ningún fichero fuera de esos dos construye un formateador de fecha,
+   hora o moneda; quedan los cálculos en una configuración de máquina, los números que no son dinero y lo que sale de
+   Hour en la lengua de quien lo recibe (envíos, correo citado) o se lee al escribir una fecha.
+
+**Qué no cambia.** Los documentos de fuera (factura, Facturae, hoja de ruta exportada) y las cifras de cabecera sin
+moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
+
+**Cómo se revierte.** Devolver a `formatDay`, `hourMark` y `formatMoney` las formas de antes y retirar la guarda.
+
 ## [2026-11-28] ADR-291 · El billete colgado del tramo, uno por persona (G4 opción A, con lo de Neon)
 
 **Contexto.** G4 de la revisión del 28-11: «Bitllets a la carpeta compartida» era una nota, no el billete; en el andén había que salir de Hour. Neon: que abra sin cobertura (eso es ADR-292).

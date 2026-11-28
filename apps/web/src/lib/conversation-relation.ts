@@ -121,13 +121,15 @@ export function relationLabel(relation: Relation, locale: Locale = appLocale()):
 }
 
 /** El tono de la pastilla (`StateBadge`); la barra de la temporada lee la misma familia por `[data-relation]`. */
+/* A relation is a word in ink (S1, ADR-284): «Hablando» is not amber and
+   «No esta vez» is not red; asleep and not now go faint. */
 const TONES: Record<Relation, StatusTone> = {
   never: 'neutral',
-  contacted: 'info',
-  talking: 'warning',
-  regular: 'primary',
+  contacted: 'neutral',
+  talking: 'neutral',
+  regular: 'neutral',
   dormant: 'faint',
-  not_now: 'danger',
+  not_now: 'faint',
 };
 
 export function relationTone(relation: Relation): StatusTone {

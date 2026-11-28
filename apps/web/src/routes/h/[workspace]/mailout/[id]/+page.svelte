@@ -806,7 +806,7 @@
             {/if}
             {#if invitation && designContent}
               <div class="mo__design" data-testid="mailout-design">
-                <h3 class="eyebrow eyebrow--sub">{t('mailout.design_title', locale)}</h3>
+                <h3 class="block-title block-title--s">{t('mailout.design_title', locale)}</h3>
                 <p class="mo__hint">{t('mailout.design_summary', locale, { n: designBlocks })}</p>
                 <div class="mo__image-acts">
                   <Button size="s" variant="secondary" onclick={() => (editorOpen = true)}>{t('mailout.design_edit', locale)}</Button>
@@ -836,7 +836,7 @@
             <p class="mo__hint">{t('mailout.footer_hint', locale)}</p>
 
             <div class="mo__image" data-testid="mailout-image">
-              <h3 class="eyebrow eyebrow--sub">{t('mailout.image_title', locale)}</h3>
+              <h3 class="block-title block-title--s">{t('mailout.image_title', locale)}</h3>
               <p class="mo__hint">{t('mailout.image_hint', locale)}</p>
               <input
                 bind:this={imageInput}
@@ -889,7 +889,7 @@
       <!-- Así le llega (ADR-180): beside what is written, fixed while the text scrolls. -->
       <div class="mo__preview" data-part="preview">
         <div class="block-head">
-          <h2 class="eyebrow eyebrow--sub">{t('mailout.preview', locale)}</h2>
+          <h2 class="block-title">{t('mailout.preview', locale)}</h2>
           {#if previewable.length > 1}
             <div class="mo__pager">
               <Button size="xs" variant="secondary" disabled={previewIndex <= 0} onclick={() => (previewIndex = Math.max(0, previewIndex - 1))}>
@@ -1021,7 +1021,7 @@
           <!-- Dos orígenes (ADR-173 § 10): cada uno con su remitente. -->
           <section class="mo__origin" data-testid="invitation-audience" aria-labelledby="inv-aud">
             <div class="block-head">
-              <h2 class="eyebrow eyebrow--sub" id="inv-aud">{t('mailout.invitation_audience', locale)}</h2>
+              <h2 class="block-title" id="inv-aud">{t('mailout.invitation_audience', locale)}</h2>
             </div>
             {#if editable && d.can_edit_audience}
               <Select
@@ -1066,7 +1066,7 @@
 
           <section class="mo__origin" data-testid="invitation-pros" aria-labelledby="inv-pros">
             <div class="block-head">
-              <h2 class="eyebrow eyebrow--sub" id="inv-pros">{t('mailout.invitation_pros', locale)} · {proRows.length}</h2>
+              <h2 class="block-title" id="inv-pros">{t('mailout.invitation_pros', locale)} · {proRows.length}</h2>
               {#if editable}
                 <Button size="xs" variant="secondary" onclick={addPros}>{t('mailout.invitation_add_pros', locale)}</Button>
               {/if}
@@ -1423,7 +1423,7 @@
       color: var(--text-muted);
     }
     .mo__blockers-lead {
-      color: var(--warning-dark);
+      color: var(--signal-urgent-strong);
     }
     .mo__blockers a,
     .mo__blockers button {
@@ -1544,10 +1544,10 @@
       text-align: end;
     }
     .rcp__state[data-tone='ok'] {
-      color: var(--success-dark, var(--text-color));
+      color: var(--signal-done);
     }
     .rcp__state[data-tone='bad'] {
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
     }
     .rcp__state[data-tone='off'] {
       color: var(--text-faint);

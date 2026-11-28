@@ -429,15 +429,17 @@ function numberFormat(locale: Locale, digits: 0 | 2, currency?: string): Intl.Nu
 	return found;
 }
 
-/** "22.900,00" in Spanish, "22,900.00" in English: bare full-form number (caller renders the currency). */
+const hasCents = (amount: number) => !Number.isInteger(Math.round(amount * 100) / 100);
+
+/** "22.900" (and "148,35" with cents) in Spanish: the bare number, the caller renders the currency (S4). */
 export function fmtMoney(amount: number, locale: Locale = appLocale()): string {
-	return numberFormat(locale, 2).format(amount);
+	return numberFormat(locale, hasCents(amount) ? 2 : 0).format(amount);
 }
 
-/** "3.200,00 €" — full form for tables and totals; the same sign as the header stats. */
+/** "3.200 €", "148,35 €" with cents (S4): the one money format; a missing amount is «—». */
 export function fmtFee(amount: number | null, currency: string | null, locale: Locale = appLocale()): string {
 	if (amount === null) return '—';
-	return numberFormat(locale, 2, currency || 'EUR').format(amount);
+	return formatMoney(amount, currency, locale);
 }
 
 /** "22.900" — whole-number form for header stats where decimals are noise. */
@@ -455,7 +457,47 @@ export function fmtCurrency(amount: number, currency: string | null, locale: Loc
  * B7): what is paid to a person, or a sum that must add up, keeps its cents.
  */
 export function fmtAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
-	return Number.isInteger(Math.round(amount * 100) / 100) ? fmtCurrency(amount, currency, locale) : fmtFee(amount, currency, locale);
+	return formatMoney(amount, currency, locale);
+}
+
+/**
+ * A COLUMN OF MONEY (review m4): one precision for the whole column, so the
+ * figures align. With a cent anywhere in it, every figure says two decimals;
+ * without, none. Each figure carries its currency's sign (Neon B6).
+ */
+export function moneyColumn(
+	amounts: readonly (number | null | undefined)[],
+	locale: Locale = appLocale(),
+): (n: number, currency?: string | null) => string {
+	const digits = amounts.some((n) => typeof n === 'number' && hasCents(n)) ? 2 : 0;
+	return (n, currency) => signed(n, (abs) => numberFormat(locale, digits, currency || 'EUR').format(abs));
+}
+
+/** One minus for money (Neon B6): «− 620,50 €», the sign and a space, never «-620,50 €». */
+function signed(n: number, fmt: (abs: number) => string): string {
+	return n < 0 && Math.abs(n) >= 0.005 ? `− ${fmt(Math.abs(n))}` : fmt(Math.abs(n) < 0.005 ? 0 : n);
+}
+
+/**
+ * A DOCUMENT'S AMOUNT (review B2): two decimals always («1.200,00»), the bare
+ * number. An invoice's columns add up and align; the app's «2.544 €» is not
+ * for a legal document.
+ */
+export function fmtDocMoney(amount: number, locale: Locale = appLocale()): string {
+	return numberFormat(locale, 2).format(amount);
+}
+
+/** The same with its currency's sign («1.200,00 €»): an invoice's figures inside the app. */
+export function fmtDocAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return numberFormat(locale, 2, currency || 'EUR').format(amount);
+}
+
+/**
+ * THE ONE MONEY FORMAT (S4, ADR-288): «2.544 €», and the cents only when there
+ * are any («148,35 €»). Grouped always, the currency's sign after.
+ */
+export function formatMoney(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return signed(amount, (abs) => numberFormat(locale, hasCents(abs) ? 2 : 0, currency || 'EUR').format(abs));
 }
 
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */
@@ -508,8 +550,6 @@ export function boloCertainty(status: string): string {
  * «cancelado» faint (S1, review B4). The Planner keeps its own.
  */
 export function boloStatusTone(status: string): StatusTone {
-	if (status === 'invoiced') return 'neutral';
-	if (status === 'cancelled') return 'faint';
 	return performanceStatusTone(status);
 }
 

@@ -251,8 +251,8 @@ describe('holdDeadlineLabel (revisión del Planner, 2026-10-18)', () => {
     expect(holdDeadlineLabel('2026-10-24', today, 'es', 'es-ES')).toBe('vence sáb');
   });
   it('the date from the seventh day on, never a weekday three weeks out', () => {
-    expect(holdDeadlineLabel('2026-11-05', today, 'es', 'es-ES')).toBe('vence 5 nov');
-    expect(holdDeadlineLabel('2026-10-25', today, 'en', 'en-GB')).toBe('expires 25 Oct');
+    expect(holdDeadlineLabel('2026-11-05', today, 'es', 'es-ES')).toBe('vence jue 5 nov');
+    expect(holdDeadlineLabel('2026-10-25', today, 'en', 'en-GB')).toBe('expires Sun 25 Oct');
   });
   it('today; a past deadline says what it asks for, never how long ago', () => {
     expect(holdDeadlineLabel(today, today, 'es', 'es-ES')).toBe('vence hoy');
@@ -261,7 +261,7 @@ describe('holdDeadlineLabel (revisión del Planner, 2026-10-18)', () => {
   });
   it('compact (the slip state line): no verb, a past deadline in two words', () => {
     expect(holdDeadlineLabel('2026-10-21', today, 'es', 'es-ES', true)).toBe('mié');
-    expect(holdDeadlineLabel('2026-11-05', today, 'es', 'es-ES', true)).toBe('5 nov');
+    expect(holdDeadlineLabel('2026-11-05', today, 'es', 'es-ES', true)).toBe('jue 5 nov');
     expect(holdDeadlineLabel(today, today, 'es', 'es-ES', true)).toBe('hoy');
     expect(holdDeadlineLabel('2026-09-30', today, 'es', 'es-ES', true)).toBe('plazo pasado');
   });

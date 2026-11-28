@@ -277,9 +277,41 @@
        than the numbers, and the border between two months an ink stair. */
     --month-name-weight: 500;
     --month-rule: var(--text-color);
+    /* ── SIGNALS: ONE COLOUR, ONE MEANING (S1, ADR-284) ─────────────────
+       The table (build/design-system.md § 20). A component never names the
+       status palette (--danger*, --warning*, their --tone-*): it names what
+       it means, from here. `tokens-guard.test.ts` holds both halves.
+       · normal ...... ink. Confirmed, invoiced, talking: the usual is ink.
+       · urgent ...... amber: missing AND in a hurry, overdue included. Once
+                       per screen (`$lib/signal`): the most urgent keeps it,
+                       the rest say their word in ink.
+       · clash ....... red: two things at once. Only a clash.
+       · error ....... red too, but it is the system's, not the plan's: a
+                       field that will not save, a failed load, a delete.
+       · proposed .... soft blue: what Hour puts in front of you (--suggest-*).
+       · team ........ no colour: a lock and a dashed edge. Private, not urgent. */
+    --signal-urgent: var(--warning);
+    --signal-urgent-strong: var(--warning-dark);
+    --signal-urgent-wash: color-mix(in oklch, var(--warning) 7%, var(--bg));
+    /* An urgent chip that must hold its own on any ground (the piece's «Sal ya»). */
+    --signal-urgent-light: var(--tone-warning-bg);
+    --signal-urgent-ink: var(--tone-warning-fg);
+    --signal-clash: var(--danger);
+    --signal-clash-strong: var(--danger-dark);
+    --signal-clash-wash: color-mix(in oklch, var(--danger) 10%, var(--bg));
+    --signal-error: var(--danger);
+    --signal-error-strong: var(--danger-dark);
+    --signal-error-wash: var(--danger-ultra-light);
+    /* Done, paid, live: said, not celebrated (S1): the quiet ink. */
+    --signal-done: var(--text-muted);
+    /* Amber on the filled piece (dark ground in both modes): its light step. */
+    --signal-urgent-on-focus: var(--warning-light);
+    --signal-team-ink: var(--text-muted);
+    --signal-team-edge: var(--border-color-dark);
+    --signal-team-wash: var(--bg-light);
     /* «FALTA» (ADR-211 § 3): what a performance in the next two weeks still
-       needs: Hoy's dot, the Agenda's word. The status amber, so dark follows. */
-    --missing-ink: var(--warning);
+       needs: Hoy's dot, the Agenda's word. Urgent amber (S1). */
+    --missing-ink: var(--signal-urgent);
     /* THE AGENDA'S MEASURE (ADR-211): the drawing's reading column; the Day
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
@@ -406,9 +438,11 @@
     /* A bubble's corner on its own side, the one that points at who said it. */
     --thread-bubble-radius: calc(var(--radius-l) * 1.4);
     --thread-bubble-tail: var(--radius-s);
-    --thread-team-bg: color-mix(in oklch, var(--tag-amber-bg) 55%, var(--bg));
-    --thread-team-rule: color-mix(in oklch, var(--tag-amber-fg) 35%, transparent);
-    --thread-team-fg: var(--tag-amber-fg);
+    /* The team's note: no colour (S1, ADR-284). Private is not urgent: a
+       lock and a dashed edge say it (MessageItem draws them). */
+    --thread-team-bg: var(--signal-team-wash);
+    --thread-team-rule: var(--signal-team-edge);
+    --thread-team-fg: var(--signal-team-ink);
     --thread-mailout-rule: var(--border-color-dark);
     /* A letter and a bubble never take the whole row: the side they sit on
        is half of what they say. */
@@ -960,17 +994,18 @@
      badge, `StateBadge`, with the tone `relationTone()` gives. */
   [data-relation='never'] { --status: var(--neutral); }
   [data-relation='contacted'] { --status: var(--info); }
-  [data-relation='talking'] { --status: var(--warning); }
+  [data-relation='talking'] { --status: var(--primary); }
   [data-relation='regular'] { --status: var(--primary); }
   /* Asleep: the neutral, faded, as the faint pill fades it. */
   [data-relation='dormant'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
-  [data-relation='not_now'] { --status: var(--danger); }
+  [data-relation='not_now'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
   /* The stages of the season (ADR-261), for the season bar: quiet, one tone
      each; the amber stays for what is late (S1). */
-  [data-stage='to_write'] { --status: var(--neutral); }
-  [data-stage='waiting'] { --status: var(--info); }
-  [data-stage='talking'] { --status: var(--primary); }
-  [data-stage='bolo'] { --status: var(--success); }
+  /* In shades of ink (S1, Neon B5): the bar is a count, not a signal. */
+  [data-stage='to_write'] { --status: var(--neutral-light); }
+  [data-stage='waiting'] { --status: var(--neutral); }
+  [data-stage='talking'] { --status: var(--neutral-semi-dark); }
+  [data-stage='bolo'] { --status: var(--neutral-dark); }
   [data-stage='not_now'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
 
   /* ============================================================ */

@@ -22,18 +22,19 @@ import { waitForLoaded } from './loaded';
 const FIXTURE_SPACE_TOKEN = 's:playwright';
 const FIXTURE_PROJECT_TOKEN = 'p:019f21d2-7482-77e6-9ad9-27d881cff305';
 
-// Search and scope are one field in the frame (ADR-202 § 12). Scoped, what is
-// scoped is a tag inside it, «Scope: <name>», with its ×, and the field says
-// «Search»; unscoped there is no tag and the field says «Search everything».
-// The saved scopes and the recents are the palette's first rows with nothing
-// typed (ADR-203 § 6); «Save» and «Copy link» are acts of the tag's dialog.
-const scopedPill = (page: Page) => page.getByRole('button', { name: /^Scope: / });
-const everythingPill = (page: Page) => page.getByRole('button', { name: 'Search everything', exact: true });
-const tagX = (page: Page) => page.locator('.scopetag').getByRole('button', { name: /^Remove / });
+// What you see is the selector at the top of the frame (S10, ADR-281):
+// «<company> · All ▾», named «What you see: … Change». Scoped, it carries
+// `data-scoped`. The field beside it only searches; the saved scopes and the
+// recents are the palette's first rows with nothing typed (ADR-203 § 6).
+const picker = (page: Page) => page.getByRole('button', { name: /^What you see: / });
+const scopedPill = (page: Page) => page.locator('.pick[data-scoped]');
+const everythingPill = (page: Page) => page.locator('.pick:not([data-scoped])');
+const searchField = (page: Page) => page.locator('.field__open');
 const searchDialog = (page: Page) => page.getByRole('dialog', { name: 'Search', exact: true });
-/** Back to everything: the tag's ×. */
+/** Back to everything: the selector's «All». */
 async function clearScope(page: Page) {
-  await tagX(page).click();
+  await picker(page).click();
+  await page.getByRole('menuitem', { name: /^All/ }).first().click();
 }
 
 test('Everything clears ?scope= from the URL after opening a scoped link', async ({ page }) => {
@@ -51,15 +52,16 @@ test('Everything clears ?scope= from the URL after opening a scoped link', async
   expect(page.url()).not.toContain('scope=');
 });
 
-test('a saved scope applied from the palette, then the tag’s ×, cleans the URL (replaceState staleness)', async ({ page }) => {
-  // Seed a saved multi-token scope owned by the fixture (space + project).
+test('a recent scope applied from the palette, then the selector’s All, cleans the URL (replaceState staleness)', async ({ page }) => {
+  // Seed a recent multi-token scope owned by the fixture (space + project); saved
+  // scopes are no longer listed (review m2).
   await page.addInitScript(
     ([space, project]) => {
       localStorage.setItem(
         'hour_scopes',
         JSON.stringify({
-          saved: [{ name: 'E2E scope', tokens: [space, project] }],
-          recent: [],
+          saved: [],
+          recent: [{ name: 'E2E scope', tokens: [space, project] }],
         }),
       );
       localStorage.removeItem('hour_pins');
@@ -72,18 +74,18 @@ test('a saved scope applied from the palette, then the tag’s ×, cleans the UR
   await page.waitForURL(/\/h\/today/, { timeout: 10000 });
   await waitForLoaded(page);
 
-  // 2. Unscoped, the field opens the palette: its first rows are the saved scopes.
-  await everythingPill(page).click();
+  // 2. The field opens the palette: its first rows are the recent scopes.
+  await expect(everythingPill(page)).toBeVisible();
+  await searchField(page).click();
   const palette = searchDialog(page);
-  await expect(palette.locator('.cmdk__group').first()).toHaveText('Saved');
+  await expect(palette.locator('.cmdk__group').first()).toHaveText('Recent');
   const row = palette.getByRole('option', { name: /E2E scope/ });
   await expect(row).toBeVisible();
 
-  // 3. Apply the saved scope from its row → the tag names it, URL gains ?scope=.
+  // 3. Apply the saved scope from its row → the selector says it, URL gains ?scope=.
   await row.click();
   await expect(palette).toBeHidden();
   await expect(scopedPill(page)).toBeVisible({ timeout: 15000 });
-  await expect(page.locator('.field__label')).toHaveText('Search');
   await expect(page).toHaveURL(/scope=/, { timeout: 5000 });
 
   // 4. Everything again → the URL must clean (the bug left it scoped).
@@ -108,8 +110,7 @@ test('a scoped link to the front door keeps its scope on the Desk, and Everythin
   expect(page.url()).not.toContain('scope=');
 });
 
-test('Conversations is a scoped lens and copies its canonical scoped URL', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('Conversations is a scoped lens and keeps its canonical scoped URL', async ({ page }) => {
   await page.goto(`/h/conversations?scope=${FIXTURE_SPACE_TOKEN}`);
   await waitForLoaded(page);
 
@@ -119,18 +120,6 @@ test('Conversations is a scoped lens and copies its canonical scoped URL', async
     'page',
   );
   await expect(page).toHaveURL(/\/h\/conversations\?scope=s:playwright$/);
-
-  // Copy link lives in what the tag opens: a dialog named «Scope».
-  await scopedPill(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Scope' });
-  await expect(dialog).toBeVisible();
-  await dialog.getByRole('button', { name: 'Copy link' }).click();
-  await expect(dialog).toBeHidden();
-  // No long dashes in the copy (ADR-167 § 9).
-  await expect(page.getByText('Link copied, scope included.')).toBeVisible();
-
-  const copied = await page.evaluate(() => navigator.clipboard.readText());
-  expect(copied).toBe(page.url());
 });
 
 test('a scope change on a person opened from Conversations lands back on Conversations', async ({ page }) => {
@@ -163,7 +152,7 @@ test('a scope change on a person opened from Conversations lands back on Convers
   await waitForLoaded(page);
 
   // Off a lens the field is still there (ADR-202 § 12): the scope changes
-  // from its search, «narrow» on the space's row.
+  // from its search, «show only» on the space's row.
   await page.locator('.field__open').click();
   const search = searchDialog(page);
   await search.getByRole('textbox').fill('playwright');
@@ -210,93 +199,38 @@ for (const [lens, token] of [
   });
 }
 
-// ADR-202 § 12: the scope is a tag in the frame's field at every width; its
-// name opens a dialog (a popover from 48 rem, a sheet below) with the tokens
-// and the acts, Esc closes it and the focus comes back. No pill in the lens's
-// title row.
+// S10 (ADR-281): the selector opens a menu at every width (All, the shows,
+// Personal, «Show only…»); Esc closes it and the focus comes back; All clears
+// the scope and the URL.
 for (const width of [1440, 390] as const) {
-  test(`the scope tag opens its dialog and gives the focus back (${width})`, async ({ page }) => {
+  test(`the selector opens its menu and gives the focus back (${width})`, async ({ page }) => {
     const height = width > 400 ? 900 : 844;
     await page.setViewportSize({ width, height });
     await page.goto(`/h/planner?scope=${FIXTURE_SPACE_TOKEN},${FIXTURE_PROJECT_TOKEN}`);
     await waitForLoaded(page);
 
-    const pill = scopedPill(page);
-    await expect(pill).toHaveAccessibleName(/^Scope: .+ \+1$/);
-    await expect(pill).toHaveAttribute('aria-expanded', 'false');
-    // In the frame's field, never in the lens's title row.
-    await expect(page.locator('.shell__top search').getByRole('button', { name: /^Scope: / })).toHaveCount(1);
-    await expect(page.locator('.lenshead__titlerow').getByRole('button', { name: /^Scope: / })).toHaveCount(0);
-    // Field, tag and label on one line.
-    const field = (await page.locator('.shell__top search').boundingBox())!;
-    expect(field.height).toBeLessThan(60);
+    const pick = picker(page);
+    await expect(scopedPill(page)).toBeVisible();
+    await expect(pick).toHaveAttribute('aria-expanded', 'false');
+    // In the frame's bar, never in the lens's title row.
+    await expect(page.locator('.shell__top .pick')).toHaveCount(1);
+    await expect(page.locator('.lenshead__titlerow .pick')).toHaveCount(0);
+    // A finger's height on a phone.
+    if (width < 400) expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    await pill.click();
-    const dialog = page.getByRole('dialog', { name: 'Scope' });
-    await expect(dialog).toBeVisible();
-    await expect(pill).toHaveAttribute('aria-expanded', 'true');
-    await expect(dialog.getByRole('button', { name: /^Remove / })).toHaveCount(2);
-    for (const act of ['+ add', '☆ Save', 'Copy link', 'Clear']) {
-      await expect(dialog.getByRole('button', { name: act, exact: true })).toBeVisible();
-    }
-
-    const box = (await dialog.locator('.dialog__panel').boundingBox())!;
-    const pillBox = (await pill.boundingBox())!;
-    if (width > 400) {
-      // A popover hanging from the tag, its left edge on the tag's.
-      expect(box.y).toBeGreaterThanOrEqual(pillBox.y + pillBox.height);
-      expect(Math.abs(box.x - pillBox.x)).toBeLessThan(2);
-    } else {
-      // A sheet from below, the whole width.
-      expect(Math.round(box.y + box.height)).toBe(height);
-      expect(Math.round(box.width)).toBe(width);
-    }
-
+    await pick.click();
+    await expect(pick).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByRole('menuitem', { name: /^All/ })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await expect(pill).toBeFocused();
+    await expect(pick).toHaveAttribute('aria-expanded', 'false');
+    await expect(pick).toBeFocused();
 
-    // Removing every token leaves the field unscoped, with the focus on it and the URL clean.
-    await pill.click();
-    await dialog.getByRole('button', { name: /^Remove / }).first().click();
-    await expect(pill).toHaveAccessibleName(/^Scope: [^+]+$/);
-    await dialog.getByRole('button', { name: /^Remove / }).first().click();
-    await expect(dialog).toBeHidden();
-    await expect(everythingPill(page)).toBeFocused();
+    await clearScope(page);
+    await expect(everythingPill(page)).toBeVisible();
     await expect(page).not.toHaveURL(/scope=/);
   });
 }
-
-// ADR-203 § 6: «Save» is an act of the tag; what it saves is the palette's
-// first row with the field empty, marked as the scope on screen.
-test('the tag saves the scope, and the palette lists it first', async ({ page }) => {
-  await page.addInitScript(() => {
-    if (sessionStorage.getItem('e2e-scopes-seeded')) return;
-    localStorage.setItem('hour_scopes', JSON.stringify({ saved: [], recent: [] }));
-    sessionStorage.setItem('e2e-scopes-seeded', '1');
-  });
-  await page.goto(`/h/today?scope=${FIXTURE_SPACE_TOKEN}`);
-  await waitForLoaded(page);
-
-  await scopedPill(page).click();
-  const dialog = page.getByRole('dialog', { name: 'Scope' });
-  await dialog.getByRole('button', { name: '☆ Save', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Rename', exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  await page.locator('.field__open').click();
-  const palette = searchDialog(page);
-  await expect(palette.locator('.cmdk__group').first()).toHaveText('Saved');
-  await expect(palette.getByRole('option').first()).toHaveAttribute('aria-current', 'true');
-  await page.keyboard.press('Escape');
-
-  // Cleared, the field says everything; a saved scope never enters Recent.
-  await clearScope(page);
-  await expect(everythingPill(page)).toBeFocused();
-  await everythingPill(page).click();
-  await expect(palette.locator('.cmdk__group').filter({ hasText: 'Recent' })).toHaveCount(0);
-  await expect(palette.locator('.cmdk__group').first()).toHaveText('Saved');
-});
 
 // ADR-220: the home lives at /h/today; the address it had sends you there, query kept.
 test('/h/desk redirects to /h/today and keeps the scope', async ({ page }) => {

@@ -178,7 +178,7 @@ test.describe('audience invitation (simulated)', () => {
       await mo.getByLabel(/^(Subject|Asunto|Assumpte|Objet)$/).fill('Estreno de MaMeMi');
       await mo.locator('#mailout-body').fill('Hola, {nombre}:\n\nOs invitamos al estreno.');
       const pros = mo.getByTestId('mailout-recipients');
-      await pros.getByRole('button', { name: /Record basis|Apuntar base|Noter la base/ }).click();
+      await pros.getByRole('button', { name: /^(Why you can write to|Por qué puedes escribir a|Per què pots escriure a|Pourquoi tu peux écrire à) / }).click();
       await page.getByRole('dialog').getByRole('button', { name: /^(Save|Guardar|Desar|Enregistrer)$/ }).click();
       await expect(pros.locator('[data-state="ready"]')).toHaveCount(1, { timeout: 15_000 });
       await expect(mo.locator('.mo__saved')).toContainText(/saved|guardado|desat|enregistré/i, { timeout: 15_000 });

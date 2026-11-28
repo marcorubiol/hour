@@ -8,15 +8,15 @@ describe('calm as focus (ADR-139 § 5): what each lens keeps', () => {
         expect(shows(lens, block as never, false), `${lens}.${block}`).toBe(true);
   });
 
-  it('Hoy keeps the day, what comes and the pills; the rows, the season and the changes fold (ADR-203 § 5)', () => {
+  it('Hoy keeps the block of now, the day and what comes; «Te espera», the season and the changes fold (S8)', () => {
     const kept = Object.entries(CALM_FOCUS.desk).filter(([, v]) => v).map(([k]) => k);
-    expect(kept).toEqual(['day', 'coming', 'waiting_pills']);
+    expect(kept).toEqual(['day', 'coming']);
   });
 
   it('the Planner keeps what is confirmed and what you have to decide; options, bands and lists fold', () => {
     expect(shows('planner', 'decide', true)).toBe(true);
     expect(shows('planner', 'confirmed', true)).toBe(true);
-    for (const b of ['options', 'blackouts', 'census'] as const)
+    for (const b of ['options', 'blackouts', 'census', 'views', 'margin'] as const)
       expect(shows('planner', b, true), b).toBe(false);
   });
 

@@ -47,17 +47,20 @@ export const PERFORMANCE_MENU_STATUSES = PERFORMANCE_STATUSES.filter(
 /** The tones of the one status badge (`StateBadge`, base.css `.badge--*`). */
 export type StatusTone = 'neutral' | 'primary' | 'info' | 'success' | 'warning' | 'danger' | 'faint';
 
+/* A status is a word in ink (S1, ADR-284): the usual is not a colour. An
+   option says itself in its word (and the Planner's cursive «?», rule 18),
+   what is over goes faint; nothing here is urgent, nothing is a clash. */
 const TONES: Record<PerformanceStatus, StatusTone> = {
   proposed: 'neutral',
-  hold: 'info',
-  hold_1: 'info',
-  hold_2: 'info',
-  hold_3: 'info',
-  confirmed: 'success',
-  invoiced: 'warning',
+  hold: 'neutral',
+  hold_1: 'neutral',
+  hold_2: 'neutral',
+  hold_3: 'neutral',
+  confirmed: 'neutral',
+  invoiced: 'neutral',
   done: 'faint',
   paid: 'faint',
-  cancelled: 'danger',
+  cancelled: 'faint',
 };
 
 export function performanceStatusTone(status: string): StatusTone {

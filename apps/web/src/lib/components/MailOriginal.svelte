@@ -139,7 +139,7 @@
     font-size: var(--text-xs);
   }
   .original__note--err {
-    color: var(--danger);
+    color: var(--signal-error);
   }
   .original__heads {
     display: grid;

@@ -255,7 +255,7 @@ describe('las piezas', () => {
   it('threadDayLabel: hoy, ayer, y la fecha', () => {
     expect(threadDayLabel('2026-11-02', 'es', '2026-11-02')).toBe('hoy');
     expect(threadDayLabel('2026-11-01', 'es', '2026-11-02')).toBe('ayer');
-    expect(threadDayLabel('2026-10-08', 'es', '2026-11-02')).toBe('8 oct');
-    expect(threadDayLabel('2024-10-08', 'es', '2026-11-02')).toBe('8 oct 2024');
+    expect(threadDayLabel('2026-10-08', 'es', '2026-11-02')).toBe('jue 8 oct');
+    expect(threadDayLabel('2024-10-08', 'es', '2026-11-02')).toBe('mar 8 oct 2024');
   });
 });

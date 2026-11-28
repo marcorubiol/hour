@@ -5,7 +5,7 @@
    * lo guardado a las 8h30» (when the record's answer arrived). Never amber:
    * without a network nothing is wrong, the page is what was kept.
    */
-  import { dualTime, hourMark, localeDayMonth, viewerTimeZone } from '$lib/datetime';
+  import { dualTime, formatDay, hourMark, viewerTimeZone } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
   import { deviceCacheActive } from '$lib/offline/query-cache';
   import { dayKeyInTz } from '$lib/planner';
@@ -36,10 +36,10 @@
     if (!updatedAt) return '';
     if (online) return deviceCacheActive() ? t('pocket.saved', locale) : '';
     const iso = new Date(updatedAt).toISOString();
-    const time = hourMark(dualTime(iso, null, viewerTz).primary).replace(/^0(\d)/, '$1');
+    const time = hourMark(dualTime(iso, null, viewerTz).primary);
     const d = dayKeyInTz(iso, viewerTz);
     const today = dayKeyInTz(new Date().toISOString(), viewerTz);
-    return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: localeDayMonth(d, locale), time });
+    return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: formatDay(d, { locale }), time });
   });
 </script>
 

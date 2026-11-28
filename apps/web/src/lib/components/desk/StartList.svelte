@@ -240,8 +240,8 @@
       border-radius: var(--radius-circle);
     }
     [data-status='done'] .start__mark {
-      border-color: var(--success);
-      background: var(--success);
+      border-color: var(--signal-done);
+      background: var(--signal-done);
     }
     [data-status='done'] .start__mark::after {
       content: '';

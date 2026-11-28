@@ -255,7 +255,7 @@
     }
     .msg__system {
       margin: 0;
-      color: var(--tone-warning-fg);
+      color: var(--text-muted);
       font-size: var(--text-xs);
     }
     .msg__system-note {
@@ -300,7 +300,8 @@
       align-self: stretch;
       padding: var(--space-xs) var(--space-s) var(--space-xs) var(--space-m);
       background: var(--thread-team-bg);
-      border-inline-start: var(--line-thick) solid var(--thread-team-rule);
+      /* The team's: no colour, a dashed edge and the lock (S1, ADR-284). */
+      border: var(--line-hairline) dashed var(--thread-team-rule);
       border-radius: var(--radius-s);
     }
     .msg--note .msg__head time {

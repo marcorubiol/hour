@@ -45,7 +45,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import type { Json } from '$lib/db-types';
   import type { KVObject } from '$lib/kv-lines';
-  import { dayLabel, dayMonth, dayParts, dualTime, hourMark, localDayISO, localeDayMonth, viewerTimeZone } from '$lib/datetime';
+  import { dayLabel, dayMonth, dayParts, dualTime, hourMark, localDayISO, viewerTimeZone, formatDay, dayInTz } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, tHere, setRecordSpace, tradeFor } from '$lib/i18n';
   import {
     HOLD_NOTICE_DEFAULT,
@@ -720,11 +720,7 @@
   }): string {
     if (d.all_day) return dayMonth(d.starts_at);
     const tz = d.venue?.timezone ?? perf?.venue?.timezone ?? workspaceTz ?? viewerTz;
-    return new Date(d.starts_at).toLocaleDateString(LOCALE_TAG[locale], {
-      day: '2-digit',
-      month: 'short',
-      timeZone: tz,
-    });
+    return formatDay(dayInTz(d.starts_at, tz), { locale: LOCALE_TAG[locale] });
   }
 
   /** The word for a DB enum value (date kind, asset direction/kind); the raw
@@ -1159,9 +1155,9 @@
     if (!perf) return '';
     if (!online && $query.dataUpdatedAt) {
       const iso = new Date($query.dataUpdatedAt).toISOString();
-      const time = hourMark(dualTime(iso, null, viewerTz).primary).replace(/^0(\d)/, '$1');
+      const time = hourMark(dualTime(iso, null, viewerTz).primary);
       const d = dayKeyInTz(iso, viewerTz);
-      return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: localeDayMonth(d, locale), time });
+      return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: formatDay(d, { locale }), time });
     }
     // Any page opened is kept (Neon M3), not only today's and tomorrow's.
     return online && deviceCacheActive() ? t('pocket.saved', locale) : '';
@@ -2193,7 +2189,7 @@
       color: var(--text-color);
     }
     .perf__foot-act--warn {
-      color: var(--danger);
+      color: var(--signal-error);
     }
 
     /* The place, changed in place on the piece. */

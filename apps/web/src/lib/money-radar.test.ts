@@ -699,7 +699,7 @@ describe('one amber per money screen, red only for a clash (review B4)', () => {
 		expect(invoiceTone('cancelled')).toBe('faint');
 		expect(boloStatusTone('invoiced')).toBe('neutral');
 		expect(boloStatusTone('cancelled')).toBe('faint');
-		expect(boloStatusTone('confirmed')).toBe('success');
+		expect(boloStatusTone('confirmed')).toBe('neutral');
 		for (const s of ['draft', 'issued', 'paid', 'cancelled']) expect(['warning', 'danger']).not.toContain(invoiceTone(s));
 	});
 });

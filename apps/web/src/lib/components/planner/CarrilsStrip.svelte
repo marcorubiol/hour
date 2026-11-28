@@ -729,6 +729,7 @@
                   <span class="board__slot">
                     <Slip
                       slip={p.event.slip}
+                      mark={axis !== 'scope'}
                       {kindLabel}
                       {stateLabel}
                       stateUrgent={stateUrgent(p.event.slip)}
@@ -929,7 +930,7 @@
       cursor: pointer;
     }
     .board__dmk--people {
-      --dmk-ink: var(--danger);
+      --dmk-ink: var(--signal-clash);
     }
     .board__dmk--dim {
       color: color-mix(in oklch, var(--dmk-ink) 70%, transparent);

@@ -13,7 +13,7 @@
  */
 
 import * as v from 'valibot';
-import { hourMark, localeDayMonth, localeMonthShort, localeWeekdayShort, timeInTz } from './datetime';
+import { formatDay, hourMark, localeDayMonth, localeMonthShort, localeWeekdayShort, timeInTz } from './datetime';
 import { LOCALE_TAG, t, tradeFor, type Locale, type Voice } from './i18n';
 import type { LateLineData } from './roadsheet-late';
 import { zoneDay } from './zone-format';
@@ -213,7 +213,8 @@ export function performanceTag(p: Pick<BoardPerformance, 'performed_at' | 'start
 export function messageWhen(iso: string, locale: Locale, tz: string, now: Date = new Date()): string {
   const day = dayInZone(iso, tz);
   const time = hourMark(timeInTz(iso, tz));
-  return day === dayInZone(now.toISOString(), tz) ? time : `${localeDayMonth(day, LOCALE_TAG[locale])} · ${time}`;
+  const today = dayInZone(now.toISOString(), tz);
+  return day === today ? time : `${formatDay(day, { locale: LOCALE_TAG[locale], today })} · ${time}`;
 }
 
 function dayInZone(iso: string, tz: string): string {

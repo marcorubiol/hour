@@ -103,7 +103,7 @@
 {#if season && season.total > 0}
   <section class="season" aria-labelledby="sb-head" data-testid="block-season" data-help-step="conv-season">
     <div class="season__head">
-      <h2 class="season__title eyebrow" id="sb-head">
+      <h2 class="season__title block-title" id="sb-head">
         {t('conversations.view_sales', locale)} · {t('overview.season_of', locale, { season: season.label })}
       </h2>
       {#if season.lines.length === 0}

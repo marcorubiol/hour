@@ -58,8 +58,8 @@
     inline-size: 0.5rem;
     block-size: 0.5rem;
     border-radius: 50%;
-    background: var(--success);
-    box-shadow: 0 0 0 var(--line-thick) color-mix(in oklch, var(--success) 25%, transparent);
+    background: var(--signal-done);
+    box-shadow: 0 0 0 var(--line-thick) color-mix(in oklch, var(--signal-done) 25%, transparent);
     flex-shrink: 0;
   }
 

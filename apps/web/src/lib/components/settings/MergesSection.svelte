@@ -175,7 +175,7 @@
     <BlockHead title={t('settings.merges_title', locale)} id="set-merges-title" />
 
     {#if unmerged.length > 0}
-      <h3 class="eyebrow eyebrow--sub set-merges__sub">{t('settings.merges_unmerged', locale)}</h3>
+      <h3 class="block-title block-title--s set-merges__sub">{t('settings.merges_unmerged', locale)}</h3>
       <ul class="set-merges__list" role="list">
         {#each unmerged as u (u.invitation_id)}
           <li class="set-merges__row" data-testid="settings-unmerged">
@@ -195,7 +195,7 @@
     {/if}
 
     {#if recent.length > 0}
-      <h3 class="eyebrow eyebrow--sub set-merges__sub">{t('settings.merges_recent', locale)}</h3>
+      <h3 class="block-title block-title--s set-merges__sub">{t('settings.merges_recent', locale)}</h3>
       <ul class="set-merges__list" role="list">
         {#each recent as m (m.id)}
           {@const keep = m.keep_name ?? t('settings.merges_keep_gone', locale)}
@@ -223,7 +223,7 @@
 {#if orgRecent.length > 0}
   <section class="set-group set-merges" aria-labelledby="set-org-merges-title" data-testid="settings-org-merges">
     <BlockHead title={t('settings.merges_org_title', locale)} id="set-org-merges-title" />
-    <h3 class="eyebrow eyebrow--sub set-merges__sub">{t('settings.merges_recent', locale)}</h3>
+    <h3 class="block-title block-title--s set-merges__sub">{t('settings.merges_recent', locale)}</h3>
     <ul class="set-merges__list" role="list">
       {#each orgRecent as m (m.id)}
         {@const keep = m.keep_name ?? t('settings.merges_keep_gone', locale)}

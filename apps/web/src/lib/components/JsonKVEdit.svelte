@@ -251,7 +251,7 @@
       cursor: pointer;
     }
     .kv-edit__remove:hover {
-      color: var(--danger);
+      color: var(--signal-error);
     }
     .kv-edit__remove:focus-visible {
       outline: var(--focus-width) solid var(--focus-color);

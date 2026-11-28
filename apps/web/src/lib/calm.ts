@@ -15,8 +15,9 @@ export type CalmLens = 'desk' | 'planner' | 'conversations' | 'books';
 
 /** Every block a lens draws in its normal mode, and whether calm keeps it. */
 export const CALM_FOCUS = {
-  /* Calm is Hoy's only fold (ADR-203 § 5): it keeps the day, what comes and
-     the pills of «Te espera», without rows. */
+  /* Calm is Hoy's only fold (ADR-203 § 5). Since S8 (ADR-283) it keeps the
+     block of now and nothing else: the day and what comes, centred; «Te
+     espera» waits outside calm, said in one line. */
   desk: {
     /** The day: the filled piece and its agenda. */
     day: true,
@@ -24,8 +25,8 @@ export const CALM_FOCUS = {
     coming: true,
     /** The tile's amber dot, «Falta algo» (ADR-211 § 3, like «Te espera»'s rows). */
     coming_missing: false,
-    /** «Te espera», one pill per kind and its figure. */
-    waiting_pills: true,
+    /** «Te espera», one pill per kind and its figure (S8: outside calm). */
+    waiting_pills: false,
     /** «Te espera», the rows under the pills. */
     waiting_rows: false,
     /** On a desktop: the season's doors and what changed (ADR-202 § 15). */
@@ -43,6 +44,11 @@ export const CALM_FOCUS = {
     blackouts: false,
     /** The census strip: one sentence instead. */
     census: false,
+    /** S8 (ADR-283): calm draws the Agenda alone; the words of the other
+        drawings (Month, Board) wait outside calm. */
+    views: false,
+    /** The Agenda's margin: the steps and my notes (a call to decide stays). */
+    margin: false,
   },
   conversations: {
     /** «Te toca»: the replies and the steps due. */

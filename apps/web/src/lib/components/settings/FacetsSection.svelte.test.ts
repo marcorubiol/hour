@@ -91,7 +91,7 @@ describe('FacetsSection', () => {
 
     const equip = container.querySelector('[data-preset="equip"]')!;
     expect(equip.textContent).toMatch(/Technical sees · Meals sees/);
-    expect(container.querySelector('[data-preset="minim"]')?.textContent).toMatch(/No facet/);
+    expect(container.querySelector('[data-preset="minim"]')?.textContent).toMatch(/No topic/);
     cleanup();
 
     container = render(Harness, { part: 'facet-people' }).container;

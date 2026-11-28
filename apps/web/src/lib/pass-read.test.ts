@@ -16,7 +16,7 @@ describe('passWhenWord / passEyebrow', () => {
 
 describe('passFigure', () => {
   test('the hour on the venue clock', () => {
-    expect(passFigure('2026-11-21T19:30:00Z', 'Europe/Madrid')).toBe('20:30');
+    expect(passFigure('2026-11-21T19:30:00Z', 'Europe/Madrid')).toBe('20h30');
   });
   test('no start, or a broken one, says nothing', () => {
     expect(passFigure(null, 'Europe/Madrid')).toBeNull();

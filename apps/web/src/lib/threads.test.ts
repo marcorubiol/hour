@@ -130,11 +130,11 @@ describe('messageWhen', () => {
     expect(messageWhen('2027-03-13T10:32:00Z', 'es', 'Europe/Madrid', now)).toBe('11h32');
   });
   test('otro día, día y mes delante', () => {
-    expect(messageWhen('2027-03-12T10:00:00Z', 'es', 'Europe/Madrid', now)).toBe('12 mar · 11h');
+    expect(messageWhen('2027-03-12T10:00:00Z', 'es', 'Europe/Madrid', now)).toBe('vie 12 mar · 11h');
   });
   test('el día es el de quien lee, no el de UTC', () => {
     // 23:30Z del 12 son las 00:30 del 13 en Madrid: hoy.
-    expect(messageWhen('2027-03-12T23:30:00Z', 'es', 'Europe/Madrid', now)).toBe('00h30');
+    expect(messageWhen('2027-03-12T23:30:00Z', 'es', 'Europe/Madrid', now)).toBe('0h30');
   });
 });
 
@@ -372,9 +372,9 @@ describe('«de qué se habla» (ADR-116)', () => {
   });
 
   test('los días de un bolo, sin repetir el mes', () => {
-    expect(boloDays('2026-11-14', '2026-11-14', 'es')).toBe('14 nov');
+    expect(boloDays('2026-11-14', '2026-11-14', 'es')).toBe('sáb 14 nov');
     expect(boloDays('2026-11-14', '2026-11-15', 'es')).toBe('14 → 15 nov');
-    expect(boloDays('2026-04-30', '2026-05-02', 'es')).toBe('30 abr → 2 may');
+    expect(boloDays('2026-04-30', '2026-05-02', 'es')).toBe('jue 30 abr → 2 may');
     expect(boloDays(null, null, 'es')).toBe('');
   });
 });

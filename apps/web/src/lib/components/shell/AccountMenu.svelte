@@ -228,8 +228,8 @@
     transition: background var(--transition), color var(--transition);
   }
   :global(.menu-header__logout:hover) {
-    background: var(--danger-ultra-light);
-    color: var(--danger);
+    background: var(--signal-error-wash);
+    color: var(--signal-error);
   }
   :global(.menu-header__logout:focus-visible) {
     outline: var(--focus-width) solid var(--focus-color);

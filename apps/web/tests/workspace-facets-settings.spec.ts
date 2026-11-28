@@ -111,7 +111,7 @@ test.describe('workspace facets in settings', () => {
       // 3. The packages, read only, on their own page.
       await page.goto('/h/playwright/settings?section=facet-packages');
       const presets = page.getByTestId('settings-facets-presets');
-      await expect(presets.locator('[data-preset="minim"]')).toContainText('No facet');
+      await expect(presets.locator('[data-preset="minim"]')).toContainText('No topic');
       await expect(presets.locator('[data-preset="equip"]')).toContainText('Technical sees');
       await expect(presets.locator('input')).toHaveCount(0);
     } finally {

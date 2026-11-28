@@ -772,7 +772,7 @@
     color: var(--text-muted);
   }
   .cal-status--warn {
-    color: var(--warning);
+    color: var(--signal-urgent-strong);
   }
 
   .cal-fold {
@@ -873,6 +873,6 @@
   .cal-modal__error {
     margin: 0;
     font-size: var(--text-xs);
-    color: var(--danger);
+    color: var(--signal-error);
   }
 </style>

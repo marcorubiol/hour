@@ -132,8 +132,11 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
     await expect(theDay.getByTestId('day-open')).toBeVisible();
     await expect(theDay.getByTestId('day-boxes').filter({ hasText: VENUE })).toHaveCount(0);
     // Folded, it is the Agenda's row again: the step in its margin, not in its rows.
+    // The margin itself folds into «N pasos ›» on every width (P2): open it.
     await theDay.locator('.dayopen__date').click();
     await expect(theDay.getByTestId('day-open')).toHaveCount(0);
+    await expect(theDay.locator('.ag__marg').getByTestId('agenda-fold')).toBeVisible();
+    await unfold(page, day);
     await expect(theDay.locator('.ag__marg').getByTestId('planner-steps')).toContainText(VENUE);
     await expect(theDay.locator('.ag__rows')).not.toContainText(VENUE);
   });

@@ -210,16 +210,16 @@ describe('money labels', () => {
 
 describe('money formatting follows the language (one formatter for Cuentas and Desk)', () => {
 	it('groups thousands in Spanish, also four-digit amounts', () => {
-		expect(fmtMoney(1200, 'es')).toBe('1.200,00');
+		expect(fmtMoney(1200, 'es')).toBe('1.200');
 		expect(fmtMoneyCompact(3710, 'es')).toBe('3.710');
 		expect(fmtMoneyCompact(14430, 'ca')).toBe('14.430');
-		expect(fmtMoney(1200, 'en')).toBe('1,200.00');
+		expect(fmtMoney(1200, 'en')).toBe('1,200');
 	});
 
 	it('Desk and Cuentas write the same amount the same way', () => {
 		expect(fmtCurrency(8070, 'EUR', 'es').replace(/\s/g, ' ')).toBe('8.070 €');
-		expect(fmtFee(3500, 'CHF', 'es').replace(/\s/g, ' ')).toBe('3.500,00 CHF');
-		expect(fmtFee(4876, 'EUR', 'es').replace(/\s/g, ' ')).toBe('4.876,00 €');
+		expect(fmtFee(3500, 'CHF', 'es').replace(/\s/g, ' ')).toBe('3.500 CHF');
+		expect(fmtFee(4876, 'EUR', 'es').replace(/\s/g, ' ')).toBe('4.876 €');
 	});
 });
 
@@ -254,4 +254,25 @@ describe('lastBoloFee', () => {
 		expect(lastBoloFee([b('0190-a', 'p1', null)], 'p1')).toBeNull();
 		expect(lastBoloFee([], 'p1')).toBeNull();
 	});
+});
+
+describe('a document keeps its cents (review B2)', () => {
+  it('two decimals always on an invoice', async () => {
+    const { fmtDocMoney, fmtDocAmount } = await import('./money');
+    expect(fmtDocMoney(1200, 'es')).toBe('1.200,00');
+    expect(fmtDocAmount(148.35, 'EUR', 'es')).toMatch(/^148,35\s€$/);
+  });
+});
+
+describe('a column of money aligns (review m4)', () => {
+  it('a cent anywhere gives the whole column two decimals', async () => {
+    const { moneyColumn } = await import('./money');
+    const col = moneyColumn([1200, 148.35], 'es');
+    expect([col(1200), col(148.35)].map((s) => s.replace(/\s/g, ' '))).toEqual(['1.200,00 €', '148,35 €']);
+    expect(moneyColumn([1200, 300], 'es')(1200).replace(/\s/g, ' ')).toBe('1.200 €');
+  });
+  it('one minus for money: the sign and a space (Neon B6)', async () => {
+    const { formatMoney } = await import('./money');
+    expect(formatMoney(-620.5, 'EUR', 'es').replace(/\s/g, ' ')).toBe('− 620,50 €');
+  });
 });

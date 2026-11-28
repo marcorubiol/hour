@@ -35,8 +35,9 @@
   import { toStore } from 'svelte/store';
   import Button from '$lib/components/Button.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
+  import { marksInform } from '$lib/utils/identity';
   import MapLink from '$lib/components/MapLink.svelte';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
   import { LOCALE_TAG, t, tradeFor, type Locale, type Voice } from '$lib/i18n';
   import { holdDeadlineLabel } from '$lib/performance';
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
@@ -537,9 +538,9 @@
   let fresh = $derived.by(() => {
     if (!oldest || !freshnessShown(oldest, now.getTime(), online)) return '';
     const iso = new Date(oldest).toISOString();
-    const time = hourMark(dualTime(iso, null, viewerTz).primary).replace(/^0(\d)/, '$1');
+    const time = hourMark(dualTime(iso, null, viewerTz).primary);
     const d = dayKeyInTz(iso, viewerTz);
-    const day = `${localeWeekdayShort(d, locale)} ${localeDayMonth(d, locale)}`;
+    const day = formatDay(d, { locale });
     if (!online) return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day, time });
     return d === today ? t('ahora.fresh', locale, { time }) : t('ahora.fresh_day', locale, { day, time });
   });
@@ -700,6 +701,9 @@
   /** What comes names you: «estás a las 16h» instead of its own hour (ADR-234). */
   let nextStop = $derived(next && next.ref.of === 'performance' ? yourStop(next.ref.row as PerformanceEvent, me) : null);
 
+  /** S7 (ADR-286): the rows carry their project's mark only when the day mixes
+      projects; one project, and the head already says whose. */
+  let rowMarks = $derived(agenda ? marksInform(agenda.points.map((p) => p.ref.row.project?.id)) : false);
   /** A row's own address: its record, else the day in the Planner. */
   const rowHref = (p: AgendaPoint) => pulseSlip(p.ref, agenda!.day, slipCtx).href ?? undefined;
 </script>
@@ -856,7 +860,7 @@
               <span class="piece__h">{p.at ? hour(p.at, p.tz) : t('planner.all_day', locale)}</span>
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
                 <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
-                {@render mark(p.ref.row.project)}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
+                {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
                     ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} />{#each stopsOf(p.what.stage.notes) as stop (stop)}<span
                         class="piece__stop" data-testid="desk-leg-stop">{t('eat.stop_label', locale)}: {stop}</span
                       >{/each}</span
@@ -1501,8 +1505,8 @@
     align-items: center;
     padding-inline: var(--space-xs);
     border-radius: var(--radius-s);
-    background: var(--tone-warning-bg);
-    color: var(--tone-warning-fg);
+    background: var(--signal-urgent-light);
+    color: var(--signal-urgent-ink);
     font-weight: 600;
   }
   /* «Sitios», one per line, name and kind in one link (review B5). */

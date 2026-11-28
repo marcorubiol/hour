@@ -16,3 +16,10 @@ describe('el monograma de con quién se habla (ADR-176)', () => {
     expect(initials(null)).toBe('');
   });
 });
+
+describe('a note in brackets is not the name (Neon M1)', () => {
+  it('«La Villette (revisión)» is LV', async () => {
+    const { initials } = await import('./monogram');
+    expect(initials('La Villette (revisión)')).toBe('LV');
+  });
+});

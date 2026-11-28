@@ -9,7 +9,7 @@
  * base decides the rest (`report_roadsheet_late`, `get_public_roadsheet`).
  */
 
-import { timeInTz } from './datetime';
+import { hourMark, timeInTz } from './datetime';
 import { t, type Locale } from './i18n';
 import { MOMENT_KEYS, momentWordKey, type MomentKey } from './month-events';
 
@@ -193,7 +193,7 @@ export function lateMinutesWord(minutes: number | null | undefined, locale: Loca
 }
 
 /** A time on the day's clock, «16:20». */
-export const lateClock = (iso: string, tz: string) => timeInTz(iso, tz);
+export const lateClock = (iso: string, tz: string) => hourMark(timeInTz(iso, tz));
 
 /** The notice behind a system line of a bolo group (`message.late_notice_id`). */
 export interface LateLineData {

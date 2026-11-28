@@ -36,7 +36,7 @@
   import { toStore } from 'svelte/store';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import YNotes from '$lib/components/YNotes.svelte';
-  import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
+  import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, t } from '$lib/i18n';
   import { fetchJSON } from '$lib/api';
   import { projectBolosQueryOptions } from '$lib/bolo-queries';
@@ -87,12 +87,8 @@
     ($projectsQuery.isPending || $workspacesQuery.isPending) && !project,
   );
 
-  let statusTone = $derived.by<'success' | 'warning' | 'faint' | 'neutral'>(() => {
-    if (!project) return 'neutral';
-    if (project.status === 'active') return 'success';
-    if (project.status === 'draft') return 'warning';
-    return 'faint';
-  });
+  // In ink, as every status (S1): archived goes faint.
+  let statusTone = $derived.by<'faint' | 'neutral'>(() => (project && project.status === 'archived' ? 'faint' : 'neutral'));
 
   // Filter by resolved project id, not slug — slugs repeat across workspaces.
   let projectLines = $derived(
@@ -178,7 +174,7 @@
     if (f.next) {
       const tag = LOCALE_TAG[locale];
       const day = localDayISO(new Date(f.next.at));
-      const when = [`${localeWeekdayShort(day, tag)} ${localeDayMonth(day, tag)}`, f.next.city].filter(Boolean).join(' · ');
+      const when = [`${formatDay(day, { locale: tag })}`, f.next.city].filter(Boolean).join(' · ');
       out.push(t('project.facts_next', locale, { when }));
     }
     const ours = $oursQuery.data?.total ?? 0;

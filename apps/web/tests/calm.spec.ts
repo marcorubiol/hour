@@ -23,13 +23,13 @@ async function open(page: Page, path: string, calm: boolean) {
 test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
-  test('Today in calm: the day, what comes and the pills, without rows (ADR-203 § 5)', async ({ page }) => {
+  test('Today in calm: the day and what comes, centred; what waits is one line (S8, ADR-283)', async ({ page }) => {
     await open(page, '/h/today', true);
     const main = page.getByRole('main');
     await expect(page.getByTestId('desk-next').or(page.getByTestId('desk-hollow')).first()).toBeVisible();
     await expect(main.getByRole('heading', { name: /^Coming up/ })).toBeVisible();
-    await expect(main.getByRole('heading', { name: /^Waiting for you/ })).toBeVisible();
-    // The rows fold, the pills stay; no «See all» either.
+    await expect(main.getByRole('heading', { name: /^Waiting for you/ })).toHaveCount(0);
+    await expect(main.getByText(/wait outside calm/)).toBeVisible();
     await expect(page.getByTestId('desk-waiting-rows')).toHaveCount(0);
     await expect(main.getByRole('button', { name: /^See all by day/ })).toHaveCount(0);
     // The right column is folded, not greyed: it is not on the page at all.
@@ -74,10 +74,10 @@ test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
         };
       });
     // The month draws after the page settles: wait for the act being measured.
-    await open(page, '/h/planner?view=month', false);
+    await open(page, '/h/planner?view=agenda', false);
     await expect(page.locator('.cal__add')).toBeVisible();
     const off = await look();
-    await open(page, '/h/planner?view=month', true);
+    await open(page, '/h/planner?view=agenda', true);
     await expect(page.locator('.cal__add')).toBeVisible();
     const on = await look();
     expect(on.addBg, '«＋ Date» changed its ground in calm').toBe(off.addBg);
@@ -87,9 +87,11 @@ test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
     expect(on.switchBg, 'on, the circle is filled').not.toBe('rgba(0, 0, 0, 0)');
   });
 
-  test('the Planner says what calm hides in one sentence, with the way back', async ({ page }) => {
+  test('the Planner in calm is the Agenda, and says what calm hides in one sentence, with the way back', async ({ page }) => {
     await open(page, '/h/planner?view=month', true);
-    // The Month says it in its status line (ADR-209).
+    // S8 (ADR-283): the Month gives way to the Agenda; the drawings' words wait outside.
+    await expect(page.locator('.ag')).toBeVisible();
+    await expect(page.getByRole('group', { name: /view/i }).getByRole('button')).toHaveCount(0);
     const meta = page.locator('.cal__meta--window, .pstat__line');
     await expect(meta).not.toContainText('calm · confirmed only');
     await expect(meta).toContainText(/confirmed/);

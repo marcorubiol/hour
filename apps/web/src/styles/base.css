@@ -459,15 +459,34 @@
      it, which reaches past the box only where the box is smaller. Buttons,
      segmented options and a lens's link fragments take it here; any other
      control opts in with `.hit` (a component's own position still wins). */
+  /* S11 (ADR-287): 44 px in everything a finger presses. Beyond buttons, the
+     quiet controls the phone guard measured under it take the same reach:
+     the text links and acts of the records, the Agenda's rows and acts, the
+     crumbs, the plain links of a page. A control that draws its own ::after
+     stays out of this list (it would lose its drawing) and opts in with
+     `.hit` on another element, or is a larger box already: the stretched
+     links of a row (`.chat__title`, `.piece__what`, `.row__title`,
+     `.feed__body > a`) must not become their own containing block. */
   @media (pointer: coarse) {
-    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt) {
+    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt, .touch-reach, main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a),
+        .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite, .cast__phone, .lid, .pill--sm,
+        .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
+        .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
+        .chat__details, .missing__act, .perf__other-trip-link, .taskrow__remove, .piece__rowwhat, .piece__before-btn,
+        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .cal__bar-door, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
       position: relative;
     }
     /* A lens's link fragment draws its target with ::before: its ::after is
        the «·» that closes it in the sub line (ADR-167 § 2), which the target
        used to pull out of the line on a phone. */
-    :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt)::after,
-    :where(.lenshead__frag)::before {
+    :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt, .touch-reach,
+        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite,
+        .cast__phone, .lid, .pill--sm, .block-head__act, .stub__hand-text, .organization__row-name,
+        .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
+        .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,
+        .taskrow__remove, .piece__rowwhat, .piece__before-btn, .shell__now, .perf-rows__link, .menu__item,
+        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .cal__bar-door, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
+    :where(.lenshead__frag, .lenshead__sub > a[href])::before {
       content: "";
       position: absolute;
       inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
@@ -1625,15 +1644,13 @@
     font-size: var(--text-s);
   }
 
-  .toast--info {
-    --toast-bg: var(--tone-info-bg);
-    --toast-color: var(--tone-info-fg);
-    --toast-accent: var(--tone-info-accent);
-  }
+  /* Done and said (S1, Neon M8): a notice that something worked is ink on
+     paper, not green; only a failure (danger) and a hurry (warning) colour. */
+  .toast--info,
   .toast--success {
-    --toast-bg: var(--tone-success-bg);
-    --toast-color: var(--tone-success-fg);
-    --toast-accent: var(--tone-success-accent);
+    --toast-bg: var(--bg-ultra-light);
+    --toast-color: var(--text-color);
+    --toast-accent: var(--border-color-dark);
   }
   .toast--warning {
     --toast-bg: var(--tone-warning-bg);
@@ -2120,14 +2137,16 @@
     line-height: 1.4;
   }
 
+  /* A datum's label (S6, ADR-285): the mono is the voice of a label of a
+     datum («SALA», «ÚLTIMO CONTACTO», a column of the margin), no longer of a
+     block's head, which speaks in the upright serif (`.block-head__title`). */
   .eyebrow--sub {
     --eyebrow-tracking: 0.08em;
   }
 
-  /* The field label (ADR-139 p4): one voice for the label of a datum, in a
-     form and in a file. Mono capitals are for a block's head only (ADR-145
-     § 3), so the label speaks in the body face, in its own case, one step
-     under the value it names. */
+  /* The field label (ADR-139 p4): the label of a form's control, in the body
+     face, in its own case, one step under the value it names. A datum shown
+     in a record takes the mono label (`.eyebrow--sub`, S6). */
   .field__label {
     display: inline-block;
     color: var(--text-muted);
@@ -2182,17 +2201,18 @@
     font-style: normal;
   }
 
-  /* Block head — a sub-eyebrow over a hairline, its figure after the title and
-     its action at the end. The one head of every dashboard block (the
-     `BlockHead` component) and of the file and mailout screens (ADR-130 § 1). */
+  /* Block head (S6, ADR-285): ONE VOICE. The display serif, upright, in its
+     own case, no hairline; the filter words ride on its line and the action
+     keeps the end. The voice Marco gave Hoy's blocks on 23-11, everywhere.
+     The four ranks: screen title serif italic · block head serif upright ·
+     a datum's label mono · content sans (build/design-system.md § 11). */
   .block-head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-s);
-    min-block-size: var(--control-size-s);
-    padding-block-end: var(--space-xs);
-    border-block-end: var(--line-hairline) solid var(--border-color-light);
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    column-gap: var(--space-m);
+    row-gap: var(--space-2xs);
   }
   .block-head :is(h2, h3) {
     margin: 0;
@@ -2204,26 +2224,22 @@
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
-  /* The display head (Hoy, Marco 23-11-2026): the pass's serif in its own
-     case, no hairline and no figure; the filter words ride on its line and the
-     action keeps the end. One voice for Hoy's blocks before the rest. */
-  .block-head--display {
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: flex-start;
-    column-gap: var(--space-m);
-    row-gap: var(--space-2xs);
-    min-block-size: 0;
-    padding-block-end: 0;
-    border-block-end: 0;
-  }
-  .block-head__title {
+  .block-head__title,
+  .block-title {
+    margin: 0;
     font-family: var(--font-display);
     font-size: var(--text-l);
+    font-style: normal;
     font-weight: 400;
     line-height: 1.25;
     letter-spacing: 0;
+    text-transform: none;
     color: var(--heading-color);
+  }
+  /* A block inside a block: one step down, the same voice. */
+  .block-head__title--3,
+  .block-title--s {
+    font-size: var(--text-m);
   }
   .block-head__inline {
     display: inline-flex;
@@ -2231,7 +2247,7 @@
     align-items: baseline;
     min-inline-size: 0;
   }
-  .block-head--display > :last-child:not(:first-child):not(.block-head__inline) {
+  .block-head > :last-child:not(:first-child):not(.block-head__inline) {
     margin-inline-start: auto;
   }
   /* A head with its concept's «i» (ConceptHint): the heading and the «i» stay
@@ -2241,13 +2257,17 @@
     align-items: center;
     min-inline-size: 0;
   }
-  /* The figure keeps its case: «7 de 16», «0 de 0 confirmados · 8 semanas». */
+  /* The figure is a datum: the mono, small, faint, in its own case («7 de
+     16», «0 de 0 confirmados · 8 semanas»). */
   .block-head__n {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
     letter-spacing: var(--mono-letter-spacing);
     text-transform: none;
+    color: var(--text-muted);
   }
   .block-head__n--alert {
-    color: var(--danger);
+    color: var(--signal-urgent-strong);
   }
   /* The block's action: quiet text at the end of the head line (and at the
      end of an empty block's line, EmptyLine). */
@@ -2791,7 +2811,9 @@
   .lenshead__act::before {
     content: '';
     position: absolute;
-    inset: min(0em, calc((1.75em - var(--touch-target)) / 2));
+    /* From the padding box, which a 1 px border would shave (Neon B3). */
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
   }
   /* The title voice: the lens title, and a dialog's title one step down
      (ADR-139 p4) — one rule, so the two never drift. */

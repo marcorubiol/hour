@@ -33,6 +33,9 @@
 
 <style>
   @layer components {
+    /* TWO FORMS, NOT THREE (S7, ADR-286): the project's mark is yours
+       (`IdentityMark`); whoever is outside, a person or an organization, is
+       grey initials in a circle, the same as `Avatar`. */
     .mono {
       display: inline-grid;
       flex-shrink: 0;
@@ -40,7 +43,7 @@
       inline-size: var(--chat-mono);
       block-size: var(--chat-mono);
       border: var(--line-hairline) solid transparent;
-      border-radius: var(--radius-m);
+      border-radius: var(--radius-circle);
       background: var(--bg-light);
       color: var(--text-muted);
       font-size: var(--text-xs);

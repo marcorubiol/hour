@@ -326,7 +326,7 @@
 
     .late__fail {
       font-size: var(--text-xs);
-      color: var(--tone-danger-fg);
+      color: var(--signal-error-strong);
     }
 
     .late__acts {

@@ -84,6 +84,8 @@
 
     .idpop-trigger {
       all: unset;
+      /* After the unset: the finger's reach hangs from it (Neon B3). */
+      position: relative;
       cursor: pointer;
       display: inline-flex;
       border-radius: var(--radius-s);

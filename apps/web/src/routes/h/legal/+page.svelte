@@ -9,6 +9,7 @@
    * (`venue_directory_source`, filled by each import), so the dates are the
    * ones of the data actually loaded.
    */
+  import { formatDay } from '$lib/datetime';
   import { docTitle } from '$lib/doc-title';
   import { createQuery } from '@tanstack/svelte-query';
   import { fetchJSON } from '$lib/api';
@@ -32,8 +33,7 @@
     queryFn: ({ signal }) => fetchJSON<{ items: Source[] }>('/api/venue-directory/sources', signal),
   });
 
-  const dateOf = (iso: string) =>
-    new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const dateOf = (iso: string) => formatDay(iso, { locale });
 </script>
 
 <svelte:head><title>{docTitle(t('legal.title', locale))}</title></svelte:head>

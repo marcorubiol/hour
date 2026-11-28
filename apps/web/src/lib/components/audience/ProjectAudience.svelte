@@ -99,7 +99,7 @@
   <div class="paud" data-testid="project-audience">
     <div class="paud__invites">
       <div class="paud__head">
-        <h3 class="eyebrow eyebrow--sub">{t('envios.type_invitation', locale)}</h3>
+        <h3 class="block-title block-title--s">{t('envios.type_invitation', locale)}</h3>
         {#if canInvite}
           <Button size="s" variant="secondary" loading={$invite.isPending} onclick={() => $invite.mutate()}>{t('audience.invite', locale)}</Button>
         {/if}

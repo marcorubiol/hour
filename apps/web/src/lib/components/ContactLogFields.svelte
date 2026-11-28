@@ -166,7 +166,7 @@
     }
     .logf__error {
       margin: 0;
-      color: var(--danger);
+      color: var(--signal-error);
       font-size: var(--text-s);
     }
   }

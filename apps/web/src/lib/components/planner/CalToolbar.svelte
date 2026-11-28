@@ -16,6 +16,8 @@
 
   interface Props {
     view: PlannerView;
+    /** The drawings' words (Agenda · Month · Board); calm hides them (S8). */
+    views?: boolean;
     laneAxis: LaneAxis;
     /** Blackout entry points hide while availability/team feeds are absent. */
     canBlackout: boolean;
@@ -43,6 +45,7 @@
 
   let {
     view,
+    views = true,
     laneAxis,
     canBlackout,
     locale,
@@ -86,12 +89,13 @@
        where every other row starts. -->
   <div
     class="cal__views"
+    class:cal__views--calm={!views}
     class:cal__views--lens={view === 'day'}
     role="group"
     aria-label={t('planner.view_label', locale)}
     data-help-step="planner-views"
   >
-    {#each VIEW_ORDER as v (v)}
+    {#each views ? VIEW_ORDER : [] as v (v)}
       <button
         type="button"
         class="cal__view hit"
@@ -138,8 +142,8 @@
 
   <div class="cal__spacer"></div>
 
-  <!-- `＋ date` is the one solid thing here: everything else in this row reads,
-       this one writes. It says WHAT it makes — a bare `+` in a planner is the
+  <!-- `＋ date` writes; everything else in this row reads. Outlined since S5
+       (ADR-282): the one filled button is the frame's «+». It says WHAT it makes — a bare `+` in a planner is the
        one glyph that could mean anything the app can create — and it sits at
        the row's own height, because a control that outgrows its band starts
        announcing itself instead of waiting to be used. -->
@@ -379,10 +383,10 @@
       gap: var(--space-xs);
       block-size: var(--control-size-xs);
       padding-inline: var(--space-s);
-      border: var(--line-hairline) solid var(--text-color);
+      border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);
-      background: var(--text-color);
-      color: var(--bg);
+      background: transparent;
+      color: var(--text-color);
       font-size: var(--text-s);
       line-height: 1;
       cursor: pointer;
@@ -394,7 +398,6 @@
       text-transform: uppercase;
     }
     .cal__add:hover {
-      background: var(--text-muted);
       border-color: var(--text-muted);
     }
     /* The kebab lives inside `Menu`, so it is reached through its

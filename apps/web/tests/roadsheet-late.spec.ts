@@ -27,6 +27,8 @@ const RUN = Math.random().toString(16).slice(2, 8);
 const VENUE = `ZZZ E2E Tarde ${RUN}`;
 const PERSON = `Zzz Pau ${RUN}`;
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+/** The app says an hour as «11h20» (S4, ADR-288); the public sheet keeps «11:20». */
+const inApp = (hm: string) => hm.replace(/^0?(\d{1,2}):(\d\d)$/, (_, h: string, m: string) => (m === '00' ? `${Number(h)}h` : `${Number(h)}h${m}`));
 const madrid = (iso: string) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hour12: false }).format(
     new Date(iso),
@@ -197,9 +199,9 @@ test.describe('«llego tarde» from his own road sheet (121 B)', () => {
     await expect(item).toContainText('Tráfico en la Ronda de Dalt');
 
     const to = madrid(new Date(Date.parse(made.loadIn) + 20 * 60_000).toISOString());
-    await item.getByRole('button', { name: new RegExp(`${to}$`) }).click();
+    await item.getByRole('button', { name: new RegExp(`${inApp(to)}$`) }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog).toContainText(to);
+    await expect(dialog).toContainText(inApp(to));
     await dialog.getByRole('button', { name: /^(Mover|Move)$/ }).click();
     // Moving marks it seen: the band lets it go.
     await expect(item).toHaveCount(0, { timeout: 20_000 });

@@ -177,7 +177,7 @@
       align-items: flex-start;
     }
     .aud__error {
-      color: var(--danger);
+      color: var(--signal-error);
       font-size: var(--text-s);
     }
     .aud__trap {

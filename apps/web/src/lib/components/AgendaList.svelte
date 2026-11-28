@@ -45,6 +45,8 @@
    * (steps, calls to make, my notes) is the old diary's, kept: on a phone the
    * day's steps fold into one line that opens.
    */
+  import { marksInform } from '$lib/utils/identity';
+  import { urgentClaim } from '$lib/signal.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
@@ -70,7 +72,7 @@
   import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -312,6 +314,20 @@
     agendaItems({ days, kept, gaps }),
   );
   let keptDays = $derived(items.flatMap((i) => (i.t === 'day' ? [i.day] : [])));
+  /* S7 (ADR-286): the rows say whose only when the window mixes projects. */
+  let agendaMarks = $derived(
+    marksInform(keptDays.flatMap((d) => (byDay.rows.get(d) ?? []).map((r) => r.slip.project?.id))),
+  );
+  /* ONE AMBER PER SCREEN (S1, ADR-284): the Agenda's one urgent word claims
+     it, ranked by its day; if something more urgent holds it, ink. */
+  let urgentDay = $derived(
+    keptDays.find((d) =>
+      (byDay.rows.get(d) ?? []).some((r) => r.kind === 'perf' && missingOf?.(r.perf)?.words.some((w) => w.urgent)),
+    ) ?? null,
+  );
+  const urgent = urgentClaim(() =>
+    urgentDay ? Math.round((Date.parse(`${urgentDay}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000) : null,
+  );
 
   /* THE LIST STOPS GROWING WHERE THE PLAN STOPS: a quiet last month turns
      the sentinel off and the page looks ahead once. */
@@ -360,7 +376,7 @@
     return localeWeekdayShort(iso, locale).toLowerCase();
   }
   function monthName(iso: string): string {
-    const raw = new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { month: 'long', timeZone: 'UTC' });
+    const raw = formatMonth(iso, locale);
     return raw.charAt(0).toUpperCase() + raw.slice(1);
   }
 
@@ -657,7 +673,7 @@
               title={sl.title}
             >
               <span class="ag__mark"
-                >{#if sl.project}<IdentityMark
+                >{#if sl.project && agendaMarks}<IdentityMark
                     mini
                     accent={accentVarFor(sl.project)}
                     name={sl.project.name}
@@ -673,7 +689,7 @@
                 {#if sub || miss?.words.length}
                   <span class="ag__ven"
                     >{sub ?? ''}{#each miss?.words ?? [] as w, wi (w.text)}{#if sub || wi}{' '}{/if}<span class="ag__miss"
-                        >{#if sub || wi}·&nbsp;{/if}<span class="missing-word" class:missing-word--urgent={w.urgent} data-testid="agenda-missing"
+                        >{#if sub || wi}·&nbsp;{/if}<span class="missing-word" class:missing-word--urgent={w.urgent && urgent.holds} data-testid="agenda-missing"
                           >{#if w.dot}<i class="missing-dot missing-dot--s" aria-hidden="true"></i>{/if}{w.text}</span
                         ></span
                       >{/each}</span
@@ -1080,7 +1096,7 @@
        sentence under them. The one clash that takes red (ADR-095). */
     .ag__rows--clash {
       padding-inline-start: var(--space-s);
-      border-inline-start: var(--line-thin) solid var(--danger);
+      border-inline-start: var(--line-thin) solid var(--signal-clash);
     }
     .ag__clash {
       margin: 0;
@@ -1088,7 +1104,7 @@
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-xl);
       text-transform: uppercase;
-      color: var(--danger);
+      color: var(--signal-clash);
     }
     .ag__away {
       padding: 0;
@@ -1182,7 +1198,7 @@
       border-block-start: var(--line-thin) solid var(--info);
     }
     .ag__card[data-severity='people'] {
-      border-block-start-color: var(--danger);
+      border-block-start-color: var(--signal-clash);
     }
     .ag__card + .ag__card,
     .ag__card + .ag__note {
@@ -1197,7 +1213,7 @@
       color: var(--info);
     }
     .ag__card[data-severity='people'] .ag__card-eyebrow {
-      color: var(--danger);
+      color: var(--signal-clash);
     }
     .ag__card-say {
       margin: 0 0 var(--space-xs);

@@ -66,11 +66,11 @@
   export function passToneVar(tone: StatusTone): string {
     switch (tone) {
       case 'success':
-        return 'var(--success)';
+        return 'var(--signal-done)';
       case 'warning':
-        return 'var(--warning)';
+        return 'var(--signal-urgent)';
       case 'danger':
-        return 'var(--danger)';
+        return 'var(--signal-clash)';
       case 'info':
         return 'var(--info)';
       default:
@@ -745,14 +745,14 @@
     }
     .stub__box--urgent .stub__mark {
       border-style: solid;
-      border-color: var(--warning-light);
+      border-color: var(--signal-urgent-on-focus);
     }
     .stub__box--done .stub__mark {
       border-color: var(--surface-focus-ink);
       background: var(--surface-focus-ink);
     }
     .stub__box--urgent {
-      color: var(--warning-light);
+      color: var(--signal-urgent-on-focus);
     }
     .stub__name {
       overflow: hidden;
@@ -787,8 +787,8 @@
       color: var(--surface-focus-ink);
     }
     .stub__line--urgent {
-      background: color-mix(in oklch, var(--warning-light) 16%, transparent);
-      color: var(--warning-light);
+      background: color-mix(in oklch, var(--signal-urgent-on-focus) 16%, transparent);
+      color: var(--signal-urgent-on-focus);
     }
     .stub__line--hand {
       flex-wrap: wrap;
@@ -1049,7 +1049,9 @@
     .stub__check::after {
       content: '';
       position: absolute;
-      inset: min(0rem, calc((1.5rem - var(--touch-target)) / 2));
+      /* From the padding box, which a 1 px border would shave (Neon B3). */
+      inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+      inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
     }
     .stub__verbs :global(.stub__verb),
     .stub__hand-more :global(.stub__verb),

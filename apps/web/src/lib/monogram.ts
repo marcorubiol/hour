@@ -17,6 +17,8 @@ const STOP = new Set([
 
 export function initials(name: string | null | undefined): string {
   const words = (name ?? '')
+    // What is in brackets is a note, not the name («La Villette (revisión)», Neon M1).
+    .replace(/\([^)]*\)/g, ' ')
     .trim()
     .split(/\s+/)
     .map((w) => w.replace(/^[ldLD][’']/u, ''))

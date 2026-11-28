@@ -246,10 +246,10 @@
   }
 
   const BADGE: Record<PlannedContact['status'], { tone: 'success' | 'neutral' | 'warning' | 'danger'; key: string }> = {
-    new: { tone: 'success', key: 'contact_import.st_new' },
+    new: { tone: 'neutral', key: 'contact_import.st_new' },
     fill: { tone: 'neutral', key: 'contact_import.st_fill' },
     same: { tone: 'neutral', key: 'contact_import.st_same' },
-    ask: { tone: 'warning', key: 'contact_import.st_ask' },
+    ask: { tone: 'neutral', key: 'contact_import.st_ask' },
     error: { tone: 'danger', key: 'contact_import.st_error' },
   };
 
@@ -661,7 +661,7 @@
     }
     .cim__error {
       margin: var(--space-xs) 0 0;
-      color: var(--warning-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .cim__cols,
@@ -780,7 +780,7 @@
       border-block-end: var(--line-hairline) solid var(--border-color-light);
     }
     .cim__row--error {
-      background: var(--tone-danger-bg);
+      background: var(--signal-error-wash);
     }
     .cim__line {
       color: var(--text-faint);

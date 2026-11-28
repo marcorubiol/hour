@@ -140,7 +140,7 @@ describe('hourMark — the Planner’s clock', () => {
   it('drops the zeroes on a round hour and rides the unit on the number', () => {
     expect(hourMark('16:00')).toBe('16h');
     expect(hourMark('20:30')).toBe('20h30');
-    expect(hourMark('09:05')).toBe('09h05');
+    expect(hourMark('09:05')).toBe('9h05');
   });
 
   it('touches nothing that is not a clock', () => {
@@ -163,12 +163,12 @@ describe('hourMark — the Planner’s clock', () => {
 describe('localeDayMonthNear', () => {
   const today = '2026-10-18';
   it('no year inside this year or the next twelve months', () => {
-    expect(localeDayMonthNear('2026-12-05', today, 'es-ES')).toBe('5 dic');
-    expect(localeDayMonthNear('2027-10-17', today, 'es-ES')).toBe('17 oct');
+    expect(localeDayMonthNear('2026-12-05', today, 'es-ES')).toBe('sáb 5 dic');
+    expect(localeDayMonthNear('2027-10-17', today, 'es-ES')).toBe('dom 17 oct');
   });
   it('the year once it is further than that', () => {
-    expect(localeDayMonthNear('2027-10-18', today, 'es-ES')).toBe('18 oct 2027');
-    expect(localeDayMonthNear('2031-01-15', today, 'es-ES')).toBe('15 ene 2031');
+    expect(localeDayMonthNear('2027-10-18', today, 'es-ES')).toBe('lun 18 oct 2027');
+    expect(localeDayMonthNear('2031-01-15', today, 'es-ES')).toBe('mié 15 ene 2031');
   });
 });
 
@@ -201,5 +201,12 @@ describe('keepSpan', () => {
   it('leaves an end it cannot read, or one already before the start, alone', () => {
     expect(keepSpan('2026-12-10T10:00', '', '2026-12-10T12:00')).toBe('2026-12-10T12:00');
     expect(keepSpan('2026-12-10T10:00', '2026-12-10T11:00', '2026-12-09T12:00')).toBe('2026-12-09T12:00');
+  });
+});
+
+describe('a document keeps its year and its cents (review B2)', () => {
+  it('the date of an invoice always says the year', async () => {
+    const { formatDocDay } = await import('./datetime');
+    expect(formatDocDay('2026-11-28', 'es-ES')).toBe('28 nov 2026');
   });
 });

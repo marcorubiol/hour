@@ -14,8 +14,8 @@
    * on screen that never prints.
    */
 
-  import { dayMonthYear } from '$lib/datetime';
-  import { fmtMoney, invoiceStatusLabel, taxLineLabel } from '$lib/money';
+  import { formatDocDay } from '$lib/datetime';
+  import { fmtDocMoney, invoiceStatusLabel, taxLineLabel } from '$lib/money';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { qrModules, qrPath, qrUrl } from '$lib/einvoice/verifactu';
   import {
@@ -40,7 +40,7 @@
   const tag = $derived(LOCALE_TAG[locale]);
 
   function money(n: number): string {
-    return `${fmtMoney(n, locale)} ${doc.currency}`.trim();
+    return `${fmtDocMoney(n, locale)} ${doc.currency}`.trim();
   }
 
   /** «Faltan: NIF, dirección», or what stops the party from being read at all. */
@@ -97,15 +97,15 @@
           {#if doc.number}{doc.number}{:else if doc.status === 'draft' && isLegal(doc)}<span class="inv-sheet__soft">{t('invoice_doc.number_on_issue', locale)}</span>{:else}{t('books.no_number', locale)} · {invoiceStatusLabel(doc.status, locale)}{/if}
         </dd>
       </div>
-      <div><dt>{t('proforma.date', locale)}</dt><dd>{dayMonthYear(doc.issued_on, tag)}</dd></div>
+      <div><dt>{t('proforma.date', locale)}</dt><dd>{formatDocDay(doc.issued_on, tag)}</dd></div>
       {#if doc.operation_date && doc.operation_date !== doc.issued_on}
-        <div><dt>{t('invoice_doc.operation_date', locale)}</dt><dd>{dayMonthYear(doc.operation_date, tag)}</dd></div>
+        <div><dt>{t('invoice_doc.operation_date', locale)}</dt><dd>{formatDocDay(doc.operation_date, tag)}</dd></div>
       {/if}
       {#if !credit}
         <div>
           <dt>{t('proforma.due', locale)}</dt>
           <dd>
-            {#if doc.due_on}{dayMonthYear(doc.due_on, tag)}{:else}<span class="inv-sheet__gap">{t('books.not_set', locale)}</span>{/if}
+            {#if doc.due_on}{formatDocDay(doc.due_on, tag)}{:else}<span class="inv-sheet__gap">{t('books.not_set', locale)}</span>{/if}
           </dd>
         </div>
       {/if}
@@ -117,7 +117,7 @@
       <p>
         {t('invoice_doc.rectifies', locale, {
           number: doc.rectifies.number ?? '',
-          date: dayMonthYear(doc.rectifies.issued_on, tag),
+          date: formatDocDay(doc.rectifies.issued_on, tag),
         })}
         · {t(`invoice_doc.mode_${doc.rectifies.mode}`, locale)}
       </p>

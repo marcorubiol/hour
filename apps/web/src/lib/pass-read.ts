@@ -6,7 +6,7 @@
  */
 
 import { daysBetween } from './away';
-import { timeInTz } from './datetime';
+import { hourMark, timeInTz } from './datetime';
 import type { Json } from './db-types';
 import { t, type Locale } from './i18n';
 
@@ -26,7 +26,7 @@ export function passEyebrow(kindLabel: string, today: string, day: string, local
 
 /** The big figure: the show's hour on the venue's clock, or null («sin hora»). */
 export function passFigure(startAt: string | null | undefined, tz: string): string | null {
-  return startAt && Number.isFinite(Date.parse(startAt)) ? timeInTz(startAt, tz) : null;
+  return startAt && Number.isFinite(Date.parse(startAt)) ? hourMark(timeInTz(startAt, tz)) : null;
 }
 
 /** The show's start on a sheet's schedule: its field, else the running order's `start` moment. */

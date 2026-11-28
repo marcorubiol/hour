@@ -427,7 +427,7 @@ describe('whenLabel · what the «Cuándo» chip says', () => {
     expect(whenLabel('rehearsal', when(), 'es-ES', 'días')).toBe('sáb 14 nov');
     expect(whenLabel('rehearsal', when({ timed: true, end: '14:00' }), 'es-ES', 'días')).toBe('sáb 14 nov · 10h–14h');
     expect(whenLabel('residency', when({ until_on: true, until: '2026-11-19' }), 'es-ES', 'días')).toBe(
-      '14 nov – 19 nov',
+      'sáb 14 nov – jue 19 nov',
     );
     expect(
       whenLabel(
@@ -436,7 +436,7 @@ describe('whenLabel · what the «Cuándo» chip says', () => {
         'es-ES',
         'días',
       ),
-    ).toBe('14 nov – 20 nov · 3 días');
+    ).toBe('sáb 14 nov – vie 20 nov · 3 días');
   });
 
   it('a performance shows the hour it was given (P4)', () => {

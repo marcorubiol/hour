@@ -31,16 +31,22 @@ y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las eleccione
 
 - [x] 168 Marco eligió el 28-11: los 51 en A salvo G1 en B (integrado). Notas: G3 «que tenga en cuenta el tráfico»; K2
   «compatibles con factura electrónica en España y Francia». Construir todo, fusionar, desplegar y pasar el E2E.
-- [x] 169 PR #81 fusionado (`03447460`) y desplegado el 28-11. E2E contra producción en marcha.
-- [ ] 170 Construcción del repaso por carriles (el 170 viejo, las migraciones, queda repartido abajo). Revisión doble de cada
-  carril (Neon en pantalla, Claude el código) antes de integrar. Ya hechos en el #81: S2, H1, H4, H6, H7, P1, P5.
-  - [ ] 171 Conversaciones en etapas: C1 a C9 (carril `claude/repaso-conversaciones`).
-  - [ ] 172 Cuentas en cuatro preguntas: K1, K3, K4, K5, K7, K8 (carril `claude/repaso-cuentas`).
-  - [ ] 173 Planificador y viajes: P2, P3, P4, P6, P7, P8, S3 (TripLeg), S12 (carril `claude/repaso-planificador`).
-  - [ ] 174 Hoy y la función: H2 (hotel como dato, migración), H3, H5, H8, S9, G6.
-  - [ ] 175 El marco: S1 (tabla de señales), S5 (un «+»), S6, S7, S8 (calma), S10 (selector de compañía), S11 (44 px y guarda), S4 (formateadores).
-  - [ ] 176 Factura y ficheros: K2 (emitir y PDF; factura electrónica España y Francia), K6 (gasto con foto), G4 (billete en el tramo), G5 (sin conexión).
-  - [ ] 177 En gira: G1 B (comer cerca o en ruta, integrado), G2 (sitios guardados), G3 (cuándo salgo, con tráfico). Pide clave de mapas.
+- [x] 169 PR #81 fusionado (`03447460`) y desplegado el 28-11.
+- [ ] 170 Construcción del repaso por carriles, cada uno revisado por Claude (código) y Neon (pantalla). En producción el 28-11
+  (PR #82 a #88, ver CHANGELOG): 171 Conversaciones, 172 Cuentas, 173 Planificador y viajes, 174 Hoy y la función, 176 Factura
+  y gasto con foto, 177 En gira. Quedan:
+  - [ ] 175 El marco: S1, S4, S5, S6, S7, S8, S10, S11 (carril `claude/repaso-marco`, ADR-281 a 288), arreglando su revisión.
+  - [ ] 178 Billete en el tramo y bolsillo sin conexión: G4, G5 (carril `claude/repaso-bolsillo`, ADR-291 y 292, migración
+    `20261128190000`), arreglando su revisión. Tras el deploy, mirarlo en un móvil real en modo avión (el service worker no se
+    registra en local).
+  - [ ] 179 Clave de Google Maps (Marco): `build/runbooks/google-maps.md`. Sin ella, «Comer» abre la app de mapas y «Sales a las»
+    va sin tráfico.
+  - [ ] 180 Factura electrónica, lo que falta: SIREN y `EndpointID` para Peppol (Francia), códigos DIR3 para FACe, y antes de
+    2028 la firma XAdES y el registro de eventos de Verifactu (ADR-271). Confirmar con la gestoría si el IRPF queda fuera de la
+    cuota en el registro.
+  - [ ] 181 Restos apuntados en los ficheros de carril (fuera de git, `build/coordination/repaso-construccion/`): «Retirar
+    aviso» en «Llego tarde», la semilla y la tarjeta «Pon en marcha» de un miembro, el caché por función de quien fue (K5),
+    abrir una ausencia desde la Agenda, la opción que nace «plazo pasado».
 
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 

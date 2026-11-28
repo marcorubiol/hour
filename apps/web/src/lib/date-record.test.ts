@@ -29,7 +29,7 @@ describe('dateFacts', () => {
 
   it("the venue's zone wins over the space's", () => {
     const f = dateFacts(date({ venue: { timezone: 'Europe/London' } }), TZ);
-    expect(f.start).toBe('09h');
+    expect(f.start).toBe('9h');
   });
 
   it('an all-day date has no hours, and spans the days it covers', () => {
