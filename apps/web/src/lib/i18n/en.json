@@ -2368,7 +2368,7 @@
   "books.fig_inflow_one": "1 payment expected",
   "books.fig_inflow_many": "{n} payments expected",
   "books.fig_season": "Season",
-  "books.fig_collected_of_sold": "collected of {amount} sold",
+  "books.fig_collected_of_sold": "collected of {amount} sold, before taxes",
   "books.fig_bar_aria": "collected {collected}, invoiced not collected {invoiced}, contracted not invoiced {uninvoiced}",
   "books.key_collected": "collected",
   "books.key_invoiced": "invoiced",
@@ -3926,5 +3926,10 @@
   "trip.bolo_unbind": "No deal",
   "trip.add_outbound": "Add outbound",
   "trip.add_return": "Add return",
-  "trip.added": "Trip added"
+  "trip.added": "Trip added",
+  "books.ledger_bases": "Fee before taxes. Collected and owed as in the bank: with their invoice's taxes.",
+  "books.with_taxes": "with taxes",
+  "books.no_taxes": "before taxes",
+  "bolo.fee_base": "fee {amount} before taxes",
+  "bolo.doc_total": "invoice {amount}"
 }

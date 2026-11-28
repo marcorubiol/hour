@@ -2363,7 +2363,7 @@
   "books.fig_inflow_one": "1 encaissement attendu",
   "books.fig_inflow_many": "{n} encaissements attendus",
   "books.fig_season": "Saison",
-  "books.fig_collected_of_sold": "encaissé sur {amount} vendu",
+  "books.fig_collected_of_sold": "encaissé sur {amount} vendu, hors taxes",
   "books.fig_bar_aria": "encaissé {collected}, facturé non encaissé {invoiced}, signé non facturé {uninvoiced}",
   "books.key_collected": "encaissé",
   "books.key_invoiced": "facturé",
@@ -3926,5 +3926,10 @@
   "trip.bolo_unbind": "Sans contrat",
   "trip.add_outbound": "Ajouter l'aller",
   "trip.add_return": "Ajouter le retour",
-  "trip.added": "Trajet ajouté"
+  "trip.added": "Trajet ajouté",
+  "books.ledger_bases": "Prix de cession hors taxes. Encaissé et dû comme à la banque : avec les taxes de leur facture.",
+  "books.with_taxes": "taxes comprises",
+  "books.no_taxes": "hors taxes",
+  "bolo.fee_base": "prix de cession {amount} hors taxes",
+  "bolo.doc_total": "facture {amount}"
 }

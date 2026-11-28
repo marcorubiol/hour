@@ -57,6 +57,7 @@
     invoicesByBolo,
     observedPayerTermsDays,
     paymentMethodLabel,
+    taxNote,
     type AttentionItem,
     type InvoicingMode,
     type MoneyBolo,
@@ -452,7 +453,13 @@
           >
         {/if}
         {#if bolo!.city && bolo!.city !== title}<span>{bolo!.city}</span>{/if}
-        <span class="bolo-record__num">{fmt(money!.fee, money!.currency)}</span>
+        <!-- The business in base, the bank with its taxes (K8, ADR-258). -->
+        {#if money!.fee !== null}<span class="bolo-record__num">{t('bolo.fee_base', locale, { amount: fmt(money!.fee, money!.currency) })}</span>{/if}
+        {#if money!.doc}
+          <span class="bolo-record__num"
+            >{t('bolo.doc_total', locale, { amount: fmt(money!.doc.total, money!.currency) })}{#if taxNote(money!.doc.tax_lines, locale)}<span class="bolo-record__faint">{` · ${taxNote(money!.doc.tax_lines, locale)}`}</span>{/if}</span
+          >
+        {/if}
         {#if money!.fee !== null || money!.collected > 0}
           <span class="bolo-record__num"
             >{t('books.collected_of', locale, { collected: fmt(money!.collected, money!.currency), fee: fmt(collectTarget(money!), money!.currency) })}</span

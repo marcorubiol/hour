@@ -81,6 +81,7 @@
     paymentProposal,
     paymentMethodLabel,
     seasonsOf,
+    sharedTaxNote,
     totalsByCurrency,
     type AttentionItem,
     type BoloMoney,
@@ -263,6 +264,11 @@
   const calm = useCalm();
   let shownPosition = $derived(shows('books', 'other_figures', calm.on) ? position : position.slice(0, 1));
   let attention = $derived(attentionItems(bolos, ctx));
+  // The bank's figures carry their taxes, and say which (K8, ADR-258).
+  let owedNote = $derived.by(() => {
+    const docs = bolos.map((b) => moneyOf(b)).filter((m) => m.owed > 0 && m.doc).map((m) => m.doc!);
+    return docs.length === 0 ? null : (sharedTaxNote(docs, locale) ?? t('books.with_taxes', locale));
+  });
 
   // The welcome card's extra line is for whoever can turn Books off (ADR-132):
   // an admin of one of these spaces. Asked only while the card is up.
@@ -1003,6 +1009,7 @@
               <button type="button" class="fig" data-fig="owed" onclick={() => showLedger('owed')}>
                 <span class="fig__label eyebrow eyebrow--sub">{t('books.fig_owed', locale)}</span>
                 <span class="fig__num stat">{fmtCurrency(pos.owed, pos.currency)}</span>
+                {#if owedNote}<span class="fig__sub">{owedNote}</span>{/if}
                 {#if pos.owedCount > 0}
                 <span class="fig__sub">
                   {#if pos.overdue > 0}
@@ -1190,6 +1197,7 @@
               <EmptyLine text={t(filter === 'all' ? 'books.ledger_empty' : 'books.ledger_empty_filter', locale)} />
             {/if}
           {:else}
+            <p class="mny__note">{t('books.ledger_bases', locale)}</p>
             <table class="book">
               <thead>
                 <tr>

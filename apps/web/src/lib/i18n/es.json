@@ -2368,7 +2368,7 @@
   "books.fig_inflow_one": "1 cobro esperado",
   "books.fig_inflow_many": "{n} cobros esperados",
   "books.fig_season": "Temporada",
-  "books.fig_collected_of_sold": "cobrado de {amount} vendido",
+  "books.fig_collected_of_sold": "cobrado de {amount} vendido, sin impuestos",
   "books.fig_bar_aria": "cobrado {collected}, facturado sin cobrar {invoiced}, contratado sin facturar {uninvoiced}",
   "books.key_collected": "cobrado",
   "books.key_invoiced": "facturado",
@@ -3926,5 +3926,10 @@
   "trip.bolo_unbind": "Sin bolo",
   "trip.add_outbound": "Añadir ida",
   "trip.add_return": "Añadir vuelta",
-  "trip.added": "Viaje añadido"
+  "trip.added": "Viaje añadido",
+  "books.ledger_bases": "Caché sin impuestos. Cobrado y pendiente, como en el banco: con los impuestos de su factura.",
+  "books.with_taxes": "con impuestos",
+  "books.no_taxes": "sin impuestos",
+  "bolo.fee_base": "caché {amount} sin impuestos",
+  "bolo.doc_total": "factura {amount}"
 }

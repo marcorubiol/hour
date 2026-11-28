@@ -2368,7 +2368,7 @@
   "books.fig_inflow_one": "1 cobrament esperat",
   "books.fig_inflow_many": "{n} cobraments esperats",
   "books.fig_season": "Temporada",
-  "books.fig_collected_of_sold": "cobrat de {amount} venut",
+  "books.fig_collected_of_sold": "cobrat de {amount} venut, sense impostos",
   "books.fig_bar_aria": "cobrat {collected}, facturat sense cobrar {invoiced}, contractat sense facturar {uninvoiced}",
   "books.key_collected": "cobrat",
   "books.key_invoiced": "facturat",
@@ -3926,5 +3926,10 @@
   "trip.bolo_unbind": "Sense bolo",
   "trip.add_outbound": "Afegir anada",
   "trip.add_return": "Afegir tornada",
-  "trip.added": "Viatge afegit"
+  "trip.added": "Viatge afegit",
+  "books.ledger_bases": "Caixet sense impostos. Cobrat i pendent, com al banc: amb els impostos de la seva factura.",
+  "books.with_taxes": "amb impostos",
+  "books.no_taxes": "sense impostos",
+  "bolo.fee_base": "caixet {amount} sense impostos",
+  "bolo.doc_total": "factura {amount}"
 }

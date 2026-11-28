@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	baseRatio,
+	sharedTaxNote,
+	taxNote,
 	boloCredits,
 	boloMoney,
 	collectTarget,
@@ -343,9 +346,9 @@ describe('moneyPosition', () => {
 		bolo({ id: 'chf', first_performed_at: '2026-11-01', status: 'confirmed', fee_amount: 900, fee_currency: 'CHF' }),
 	];
 	const invoices = [
-		invoice({ id: 'i-old', bolo: 'old', total: 500, issued_on: '2026-07-15', expected_on: '2026-08-15' }),
-		invoice({ id: 'i-soon', bolo: 'soon', total: 1200, issued_on: '2026-09-26', expected_on: '2026-10-25' }),
-		invoice({ id: 'i-paid', bolo: 'paid', total: 2400, status: 'paid' }),
+		invoice({ id: 'i-old', bolo: 'old', subtotal: 500, total: 500, issued_on: '2026-07-15', expected_on: '2026-08-15' }),
+		invoice({ id: 'i-soon', bolo: 'soon', subtotal: 1200, total: 1200, issued_on: '2026-09-26', expected_on: '2026-10-25' }),
+		invoice({ id: 'i-paid', bolo: 'paid', subtotal: 2400, total: 2400, status: 'paid' }),
 	];
 
 	it('keeps currencies apart, the one that moves most first', () => {
@@ -384,7 +387,7 @@ describe('moneyPosition', () => {
 		}
 	});
 
-	it('measures the season in one base: the invoice total where there is one (ADR-123)', () => {
+	it('measures the season in base: the fee, and what came in without its taxes (K8, ADR-258)', () => {
 		const season = [
 			// Palma: fee 4.000, invoiced 4.840 with IVA, collected in full
 			bolo({ id: 'palma', first_performed_at: '2026-09-12', fee_amount: 4000, collected: 4840 }),
@@ -394,13 +397,26 @@ describe('moneyPosition', () => {
 			bolo({ id: 'beckett', first_performed_at: '2026-10-24', status: 'confirmed', fee_amount: 2000 }),
 		];
 		const docs = [
-			invoice({ id: 'ip', bolo: 'palma', status: 'paid', subtotal: 4000, total: 4840 }),
-			invoice({ id: 'iv', bolo: 'vit', subtotal: 3500, total: 3710 }),
+			invoice({ id: 'ip', bolo: 'palma', status: 'paid', subtotal: 4000, total: 4840, payments: [{ id: 'p-ip', workspace_id: 'w', invoice_id: 'ip', amount: 4840, received_on: '2026-11-15', method: 'transfer', reference: null, notes: null, created_at: '2026-11-15T10:00:00Z' }] }),
+			invoice({ id: 'iv', bolo: 'vit', subtotal: 3500, total: 3710, payments: [{ id: 'p-iv', workspace_id: 'w', invoice_id: 'iv', amount: 2000, received_on: '2026-11-15', method: 'transfer', reference: null, notes: null, created_at: '2026-11-15T10:00:00Z' }] }),
 		];
 		const [eur] = moneyPosition(season, ctx(docs), 2026);
-		expect(eur).toMatchObject({ sold: 4840 + 3710 + 2000, collected: 6840, invoicedOpen: 1710, uninvoiced: 2000 });
-		expect(eur!.collected).toBeLessThanOrEqual(eur!.sold);
+		// Sold is the fees; Palma's 4.840 is 4.000 in base; Vitoria's 2.000 is 1.886,79.
+		expect(eur!.sold).toBe(4000 + 3500 + 2000);
+		expect(eur!.collected).toBeCloseTo(4000 + 1886.79, 2);
+		expect(eur!.uninvoiced).toBeCloseTo(2000, 2);
+		expect(eur!.owed).toBe(1710);
 		expect(eur!.collected + eur!.invoicedOpen + eur!.uninvoiced).toBeCloseTo(eur!.sold);
+	});
+
+	it('issuing an invoice moves no season figure (K8)', () => {
+		const zgz = bolo({ id: 'zgz', first_performed_at: '2026-10-10', fee_amount: 5200, collected: 1560 });
+		const draft = invoice({ id: 'd', bolo: 'zgz', status: 'draft', number: null, subtotal: 5200, total: 5512 });
+		const [before] = moneyPosition([zgz], ctx([draft]), 2026);
+		const [after] = moneyPosition([zgz], ctx([{ ...draft, status: 'issued' }]), 2026);
+		expect(after!.sold).toBe(before!.sold);
+		expect(after!.collected).toBeCloseTo(before!.collected, 2);
+		expect(after!.sold).toBe(5200);
 	});
 
 	it('a past season shows only its own bolos in the season figure', () => {
@@ -630,5 +646,36 @@ describe('paymentProposal (ADR-123)', () => {
 		const after = boloMoney({ ...before, collected: p.amount }, ctx([inv]));
 		expect(after.owed).toBe(0);
 		expect(after.overdue).toBe(false);
+	});
+});
+
+describe('K8: the business in base, the bank with its taxes', () => {
+	const lines = [
+		{ id: 'a', label: 'IVA', kind: 'add' as const, rate_pct: 21, base_amount: 2400, amount: 504, ordinal: 1 },
+		{ id: 'b', label: 'IRPF', kind: 'withhold' as const, rate_pct: 15, base_amount: 2400, amount: -360, ordinal: 2 },
+	];
+	it('says the taxes of a document in one note', () => {
+		expect(taxNote(lines, 'es')).toBe('+21 % IVA −15 % IRPF');
+		expect(taxNote([lines[1]!, lines[0]!], 'es')).toBe('+21 % IVA −15 % IRPF');
+		expect(taxNote([{ label: 'IVA 21%', kind: 'add', rate_pct: 21 }], 'en')).toBe('+21% IVA');
+		expect(taxNote([], 'es')).toBe('');
+	});
+	it('one note for many documents only when they all agree', () => {
+		expect(sharedTaxNote([{ tax_lines: lines }, { tax_lines: lines }], 'es')).toBe('+21 % IVA −15 % IRPF');
+		expect(sharedTaxNote([{ tax_lines: lines }, { tax_lines: [] }], 'es')).toBeNull();
+	});
+	it('a payment with taxes is collected in base at its document ratio', () => {
+		const olot = bolo({ id: 'olot', fee_amount: 2400, collected: 2544 });
+		const doc = invoice({ id: 'o', bolo: 'olot', status: 'paid', subtotal: 2400, total: 2544, payments: [{ id: 'p-o', workspace_id: 'w', invoice_id: 'o', amount: 2544, received_on: '2026-11-15', method: 'transfer', reference: null, notes: null, created_at: '2026-11-15T10:00:00Z' }] });
+		const m = boloMoney(olot, ctx([doc]));
+		expect(m.collectedBase).toBe(2400);
+		expect(m.pendingBase).toBe(0);
+	});
+	it('an advance with no document is base already', () => {
+		const zgz = bolo({ id: 'zgz', status: 'confirmed', fee_amount: 5200, collected: 1560 });
+		const m = boloMoney(zgz, ctx());
+		expect(m.collectedBase).toBe(1560);
+		expect(m.pendingBase).toBe(3640);
+		expect(baseRatio(null)).toBe(1);
 	});
 });

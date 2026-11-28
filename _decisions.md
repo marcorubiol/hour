@@ -4105,6 +4105,9 @@ carril de Desk.
 
 ## [2026-10-18] ADR-125 · Cuentas: a qué se ata un cobro y en qué base cuentan las cifras
 
+> **Superseded by ADR-258 (2026-11-28), solo en § 3.** La temporada mide en base: «vendido» es el caché y lo
+> cobrado se cuenta sin sus impuestos. El resto sigue.
+
 **Contexto.** Revisión de Cuentas del 2026-10-18 (uso, diseño, cifras y permisos; `build/coordination/review-books/`,
 fuera de git): las cifras no cuadraban entre Cuentas, Documentos y Desk. El cobro desde Cuentas iba siempre al bolo y
 nunca a la factura, el diálogo proponía el caché sin impuestos, y la base de «vendido» y «cobrado» no era la misma.
@@ -9122,3 +9125,30 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
+
+## [2026-11-28] ADR-258 · Cuentas: el negocio sin impuestos, el banco con impuestos (enmienda ADR-125 § 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`, M1 y M5; decisión
+K8 de Marco, opción A). Cuentas mezclaba sin decirlo cachés sin impuestos (2.400) y facturas con impuestos (2.544 =
++21 % IVA −15 % IRPF): «vendido» sumaba el total de lo facturado y el caché del resto (ADR-125 § 3), así que al
+emitir la factura de Zaragoza subía 312 € sin vender nada, y la ficha decía «cobrado 0 / 2.400» de una deuda de 2.544.
+
+**Decisión.**
+1. **El negocio, en base.** El caché, lo vendido, lo que falta por facturar y el resultado (ingresos menos gastos) se
+   cuentan siempre sin impuestos. «Vendido» es la suma de cachés contratados.
+2. **El banco, con impuestos y diciéndolo.** Lo que entra o entrará en el banco (lo que me deben de una factura emitida,
+   lo que entra en 30 días, los cobros, el total de una factura) va con su total, y a su lado la nota de sus impuestos,
+   «+21 % IVA −15 % IRPF» (`taxNote` en `$lib/money`; si varias facturas no coinciden, «con impuestos»).
+3. **Lo cobrado, pasado a base por su factura.** Un cobro contra una factura es dinero del banco, con impuestos: para
+   contarlo en el negocio se multiplica por la proporción de esa factura (subtotal / total), y 2.544 € de Olot son
+   2.400 € cobrados. Un cobro contra el bolo (el anticipo a la firma, ADR-086 D3) se pactó sobre el caché: es base
+   tal cual, y el anticipo de Zaragoza, 1.560 €, cuenta 1.560 € (`BoloMoney.collectedBase`, `pendingBase`).
+4. **Ninguna cifra se mueve sola al emitir.** Emitir solo pasa un bolo de «tengo que facturar» (en base) a «me deben»
+   (con impuestos): dos sitios distintos, cada uno con su base escrita.
+5. **Los gastos, como se apuntan.** Hour no sabe el IVA de un ticket: un gasto cuenta por su importe. El resultado
+   queda un poco por debajo del real cuando la compañía se deduce ese IVA; lo afina la gestoría.
+6. **Otros ingresos** (subvención, patrocinio, coproducción, ADR-259) no llevan impuestos en Hour: cuentan por su
+   importe, en euros (el cobro no tiene moneda propia).
+
+**Fuera.** Un cobro contra una factura cancelada sigue contando (ADR-125 § 8), con la proporción de esa factura.
+

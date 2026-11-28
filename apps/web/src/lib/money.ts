@@ -134,6 +134,36 @@ export function taxLineLabel(tax: { label: string; kind: string; rate_pct: numbe
 	return tax.label.replace(/\s+/g, '').endsWith(rate) ? tax.label : `${tax.label} ${rate}`;
 }
 
+/**
+ * The taxes of a document as one short note, «+21 % IVA −15 % IRPF» (K8,
+ * ADR-258): the figures of the bank (invoices, payments) carry their taxes,
+ * and this says which, next to them. An exempt line says its name. Empty when
+ * the document has none.
+ */
+export function taxNote(
+	lines: readonly { label: string; kind: string; rate_pct: number | null }[],
+	locale: Locale = appLocale(),
+): string {
+	const pct = new Intl.NumberFormat(LOCALE_TAG[locale], { style: 'percent', maximumFractionDigits: 2 });
+	return [...lines]
+		.sort((a, b) => (a.kind === 'add' ? 0 : 1) - (b.kind === 'add' ? 0 : 1))
+		.map((l) => {
+			if (l.kind === 'exempt' || l.rate_pct == null) return l.label;
+			const label = l.label.replace(/\s*\d+([.,]\d+)?\s*%\s*$/, '');
+			return `${l.kind === 'withhold' ? '\u2212' : '+'}${pct.format(Number(l.rate_pct) / 100)} ${label}`;
+		})
+		.join(' ');
+}
+
+/** One note for many documents: theirs when they all say the same, else null. */
+export function sharedTaxNote(
+	docs: readonly { tax_lines: readonly { label: string; kind: string; rate_pct: number | null }[] }[],
+	locale: Locale = appLocale(),
+): string | null {
+	const notes = new Set(docs.map((d) => taxNote(d.tax_lines, locale)));
+	return notes.size === 1 ? [...notes][0]! || null : null;
+}
+
 export interface MoneyInvoiceItem {
 	id: string;
 	workspace_id: string;
@@ -692,6 +722,16 @@ export interface BoloMoney {
 	/** Contracted and no fee yet. */
 	noFee: boolean;
 	collect: CollectState;
+	/**
+	 * What came in, in the business's base (K8, ADR-258). A payment against a
+	 * document is cash, taxes in; it is brought to base at that document's own
+	 * ratio (subtotal / total), so a 2.544 € transfer for a 2.400 € fee is
+	 * 2.400 € collected. A payment against the bolo (an advance on the fee) is
+	 * base already.
+	 */
+	collectedBase: number;
+	/** Still to come in, in base: the contracted fee less `collectedBase`, never below 0. */
+	pendingBase: number;
 }
 
 export interface MoneyContext {
@@ -745,6 +785,12 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		(doc === null || doc.status === 'draft');
 	const toInvoice = billable && performed;
 	const toInvoiceLater = billable && !performed;
+	// In base (K8): what was paid against a document, at that document's own
+	// ratio; what was paid against the bolo itself (an advance on the fee,
+	// ADR-086 D3), as it is: it was agreed on the fee, without taxes.
+	const onDocs = docs.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
+	const anchored = Math.max(0, collected - onDocs.reduce((sum, d) => sum + d.paid, 0));
+	const collectedBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
 	const target = issued ? Number(issued.total) : fee ?? 0;
 	const collect: CollectState =
 		fee === null && !issued
@@ -770,7 +816,20 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		toInvoiceLater,
 		noFee: contracted && fee === null,
 		collect,
+		collectedBase,
+		pendingBase: contracted && fee !== null ? Math.max(0, cents(fee - collectedBase)) : 0,
 	};
+}
+
+function cents(n: number): number {
+	return Math.round(n * 100) / 100;
+}
+
+/** subtotal / total of a document: what one euro of it is worth in base. 1 without taxes. */
+export function baseRatio(doc: Pick<MoneyInvoiceItem, 'subtotal' | 'total'> | null): number {
+	const total = Number(doc?.total ?? 0);
+	const subtotal = Number(doc?.subtotal ?? 0);
+	return doc && total > 0 && subtotal > 0 ? subtotal / total : 1;
 }
 
 /**
@@ -838,8 +897,9 @@ interface MoneyPosition {
 	inflow30: number;
 	inflow30Count: number;
 	/**
-	 * Season figures: only bolos of the chosen season. `sold` is the issued or
-	 * paid document's total (taxes in) where there is one, else the fee.
+	 * Season figures: only bolos of the chosen season, all in base (K8,
+	 * ADR-258): `sold` is the contracted fees, `collected` what came in without
+	 * taxes. Issuing an invoice changes none of them.
 	 */
 	sold: number;
 	collected: number;
@@ -924,16 +984,15 @@ export function moneyPosition(
 		pos.seasonCount += 1;
 		if (m.fee === null) continue;
 		if (m.contracted) {
-			// One base for the whole bar (ADR-123): what the invoice says, taxes
-			// included, where there is one; the fee where there is none yet. So
-			// a bolo collected in full is 100 %, never 121 % of its fee.
-			const invoiced = m.doc && m.doc.status !== 'draft' ? Number(m.doc.total) : null;
-			const value = invoiced ?? m.fee;
-			const collected = Math.min(m.collected, value);
-			pos.sold += value;
+			// The business in base (K8, ADR-258; supersedes ADR-125 § 3): sold is
+			// the fee, collected is what came in without its taxes. Issuing an
+			// invoice moves nothing here; a bolo collected in full is 100 %.
+			const collected = Math.min(m.collectedBase, m.fee);
+			const invoicedOpen = Math.min(cents(m.owed * baseRatio(m.doc)), m.fee - collected);
+			pos.sold += m.fee;
 			pos.collected += collected;
-			pos.invoicedOpen += m.owed;
-			pos.uninvoiced += Math.max(0, value - collected - m.owed);
+			pos.invoicedOpen += invoicedOpen;
+			pos.uninvoiced += Math.max(0, m.fee - collected - invoicedOpen);
 		} else if (m.inProgress) {
 			pos.holds += m.fee;
 			pos.holdsCount += 1;
