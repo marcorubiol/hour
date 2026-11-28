@@ -760,6 +760,9 @@
 
   // ── Se debe al equipo (79, ADR-170): advances not yet given back ──────
   let owed = $derived(owedToTeam(expenses));
+  // What «Se debe al equipo» already lists is not listed again below it (A5).
+  let owedIds = $derived(new Set(owed.flatMap((o) => o.items.map((e) => e.id))));
+  let otherExpenses = $derived(expenses.filter((e) => !owedIds.has(e.id)));
   const setReimbursed = createMutation({
     mutationFn: ({ id, reimbursed }: { id: string; reimbursed: boolean }) =>
       mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed }),
@@ -1335,7 +1338,7 @@
               </section>
             {/if}
             <ul class="mny__expenses" role="list">
-              {#each expenses as expense (expense.id)}
+              {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
                   <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}</span>
