@@ -90,9 +90,9 @@ test.describe('smoke', () => {
     // Conversations.
     await page.goto('/h/conversations?etiqueta=sales');
     await waitForLoaded(page);
-    // The count rides in the list's chip since ADR-176 («All · N»), not a status bar.
-    await expect(page.locator('.conversations__chip[data-chip="todo"] .conversations__chip-n')).toHaveText(/^\d+$/);
-    // Todo with only a tag is the common feed (ADR-176).
-    await expect(page.locator('[data-testid="feed-row"]').first()).toBeVisible({ timeout: 30_000 });
+    // The count rides in the stage's tab since ADR-258 («Talking · N»), not a status bar.
+    await expect(page.locator('.conversations__chip[aria-current="page"] .conversations__chip-n')).toHaveText(/^\d+$/);
+    // The stage on screen is the list (ADR-258).
+    await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible({ timeout: 30_000 });
   });
 });

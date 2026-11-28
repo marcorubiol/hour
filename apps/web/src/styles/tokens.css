@@ -839,6 +839,8 @@
        rows and a bolo's indent start on one vertical. */
     --chat-mark: calc(var(--chat-mono) * 5 / 3);
     --chat-badge: 1.25rem;
+    /* El punto de «te toca» delante de lo último dicho (ADR-258). */
+    --chat-dot: 0.5rem;
     --chat-list-inline: 26rem;
     /* A conversation's details (ADR-184): a column beside the thread when the
        pane is wide enough, a panel over it when it is not. */

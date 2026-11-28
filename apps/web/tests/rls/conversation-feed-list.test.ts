@@ -25,6 +25,7 @@
  * Autolimpiante. Va rojo contra un origen sin 20261022200000.
  */
 
+import { STAGES } from '$lib/conversation-stage';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   decodeJwt,
@@ -203,6 +204,8 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cases: { args: Record<string, unknown>; filter: ListFilter; orden?: Orden }[] = [
       ...ORDERS.map((orden) => ({ args: { p_order: orden }, filter: {}, orden })),
       ...RELATIONS.map((relacion) => ({ args: { p_relation: relacion }, filter: { relacion } })),
+      // La etapa (ADR-258): `stageOf` en SQL, la misma regla que el panel.
+      ...STAGES.map((etapa) => ({ args: { p_stage: etapa }, filter: { etapa } })),
       { args: { p_turn: 'nuestro' }, filter: { turno: 'nuestro' } },
       { args: { p_turn: 'suyo' }, filter: { turno: 'suyo' } },
       ...(['caliente', 'fria', 'ronda', 'parada', 'sin-fecha'] as const).map((temp) => ({ args: { p_temp: temp }, filter: { temp } })),

@@ -68,7 +68,7 @@ test.describe('bulk actions on the selection', () => {
   });
 
   // Todo with only a tag is the common feed (ADR-176); «Select» draws the filtered table, whose rows are conversation-row.
-  const feedRows = (page: Page) => page.locator('main [data-testid="feed-row"]', { hasText: NAME });
+  const feedRows = (page: Page) => page.locator('main [data-testid="conversation-row"]', { hasText: NAME });
   const rows = (page: Page) => page.locator('main [data-testid="conversation-row"]', { hasText: NAME });
   // By the row's last line: a chat row (ADR-176) with nothing said yet says its relation there.
   const notNow = (page: Page) => rows(page).filter({ has: page.locator('.chat__last', { hasText: /^Not this time/ }) });

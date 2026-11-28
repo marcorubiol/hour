@@ -66,7 +66,7 @@ test.describe('contact capture', () => {
     // global command bar's aria-label.)
     await page.getByRole('searchbox', { name: 'Search conversations and team…' }).fill('ZZZ E2E Contact');
     // The chat row is titled by the organization, not the person (ADR-102).
-    await expect(page.locator('main [data-testid="feed-row"]', { hasText: 'E2E Teatre' })).toBeVisible({
+    await expect(page.locator('main [data-testid="conversation-row"]', { hasText: 'E2E Teatre' })).toBeVisible({
       timeout: 10_000,
     });
 

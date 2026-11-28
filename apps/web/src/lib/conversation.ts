@@ -15,6 +15,7 @@ import { EVENT_MAIL_SELECT, type EventMailFields } from './mail';
 import { relationOf, type ConversationBolo, type Relation, type RelationInput } from './conversation-relation';
 import type { RowMailout } from './conversation-overview';
 import { TAGGING_EMBED, tagKeysOf, type TaggingEmbed } from './conversation-tags';
+import type { Stage } from './conversation-stage';
 
 /**
  * PATCH /api/conversations/:id body. Whitelist of the fields the difusión
@@ -389,12 +390,17 @@ export interface ConversationItem extends Tables<'conversation'> {
   tags: string[];
   /** New for the caller (`conversation_feed`); absent where the list does not read it. */
   unread_count?: number;
+  /** Of them, the record's and its team thread's (`conversation_feed`): only the team's opens on `#team`. */
+  event_unread?: number;
+  thread_unread?: number;
   /**
    * With whom, as the lens's list says it (ADR-177 § 2 y 3, `conversation_feed`):
    * the organization's kind (never `other`), whether it is one person named
    * like it, and its city (else its contact's). Absent outside the lens.
    */
   place?: { kind: string | null; solo: boolean; city: string | null };
+  /** Its stage of the season (ADR-258), as the lens's list reads it; absent outside the lens. */
+  stage?: Stage | null;
   /** Its bolos without money (ADR-138 § 3); absent without `read:performance` or when unread. */
   bolos?: ConversationBolo[];
   /** The last mailout it received (plan de la lista § 3). */

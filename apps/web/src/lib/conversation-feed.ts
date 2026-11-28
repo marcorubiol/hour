@@ -17,6 +17,7 @@ import { dueReason, turnOf, type TurnBolo, type TurnEvent } from './conversation
 import { comparePide, type OrderKey } from './conversation-order';
 import type { FeedThread } from './threads';
 import type { Relation } from './conversation-relation';
+import type { Stage } from './conversation-stage';
 
 /** Una conversación de la lista: con quién, etiquetas, no leídos y lo que lee el turno. */
 export interface FeedConversation {
@@ -60,6 +61,8 @@ export interface FeedConversation {
   next_action_note: string | null;
   not_now_at: string | null;
   not_now_until: string | null;
+  /** La etapa de la temporada (ADR-258, `stageOf` en SQL); desde 20261128130000. */
+  stage?: Stage;
   /** Sus bolos, sólo si lo último vino de fuera (`loadConversationFeed`): un trato hecho no da turno. */
   bolos?: TurnBolo[];
 }

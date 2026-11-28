@@ -6147,6 +6147,7 @@ export type Database = {
           p_relation?: string
           p_season?: boolean
           p_season_line_ids?: string[]
+          p_stage?: string
           p_tag?: string
           p_temp?: string
           p_turn?: string

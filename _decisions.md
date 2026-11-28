@@ -9122,3 +9122,20 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
+
+## [2026-11-28] ADR-258 · Conversaciones es la temporada en etapas (enmienda ADR-176 § 4 y 5, ADR-177 § 4 y 5)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, `build/coordination/revision-usabilidad-2811/conversaciones.md`, hallazgos H1, H2 y H6). Marco la puntuó con un 3 «porque no acabo de entenderlo». Cada sala llevaba a la vez cinco ejes (turno, relación, temperatura, bolo y siguiente paso) en cinco vocabularios; «Nos toca» contaba tratos cerrados y al entrar abría uno; lo que se persigue esta semana no se veía hasta el día que vencía. Marco piensa en una lista de salas que avanza por etapas: «escribí a 150; estas contestaron; a estas las persigo esta semana; estas ya son bolo». Eligió la opción A (C1).
+
+**Decisión.**
+1. **La lista se ordena en cinco etapas, cada una con su cifra:** Por escribir · Esperando · Hablando · Bolo · No esta vez (`?etapa=por-escribir|esperando|hablando|bolo|no-esta-vez`). Una sala está en una sola. La regla es `stageOf` (`$lib/conversation-stage`), con su espejo en SQL en `conversation_feed` (`stage` en cada fila, `p_stage` para filtrar; migración `20261128130000`): «no esta vez» en vigor > un bolo en opción o firme de esta temporada (su última función desde el inicio de la temporada del espacio, o sin fecha todavía) > han contestado alguna vez > les escribimos > nada. Un bolo propuesto todavía no es Bolo; uno de otra temporada tampoco: a esa sala se le vuelve a escribir. El panel (`/api/conversations/overview`) cuenta cada etapa y cuántas de ella nos tocan (`stages`).
+2. **Sustituye los chips Todo · Sin contactar · Nos toca · Sin noticias.** Relación y temperatura dejan de ser filtros a la vista (salen de «Filtrar»): la etapa las dice. Sus parámetros (`?turno=`, `?temp=`, `?relacion=`) siguen filtrando los enlaces de Hoy, del Desk y de Envíos, y entonces la lista cruza las etapas: ninguna pestaña está puesta y cada fila nombra la suya. La búsqueda también cruza las etapas.
+3. **Lo que te toca sube con un punto** de tinta delante de lo último dicho (una respuesta pendiente o un siguiente paso vencido, la regla de `shownTurn`); un paso vencido dice «Volver a escribir: <su nota>». La pestaña de una etapa con algo que te toca lleva el mismo punto. **El día de volver a escribir va a la derecha**, en el hueco de la hora: «mañana», el día de la semana si es de los seis siguientes («mar»), si no el día y el mes. El siguiente paso se llama siempre «Volver a escribir».
+4. **Se entra en Hablando**, donde están las respuestas; vacía, en la primera etapa con algo. «No esta vez» va plegada (más callada, y sin pestaña si está vacía). El panel de al lado ya no abre ninguna conversación al entrar: dice cuántas te tocan y deja abrir la que más espera.
+5. **Equipo** (los hilos de los bolos) no es una etapa: va aparte, al final de la fila de pestañas, sin color.
+
+**Qué enmienda.** ADR-176 § 4 (los chips) y § 5 (el panel en reposo); ADR-177 § 4 y § 5 en lo que tocan a los chips («Sin contactar» como chip, «Nos toca» y «Sin noticias»). La relación (ADR-138 § 4) y la temperatura (ADR-117 § 5) siguen calculándose para Hoy, el Desk y Envíos.
+
+**Datos.** Sin tablas: una función de lectura (`conversation_feed`, firma de 19 a 20). `CACHE_SCHEMA` sube (el panel trae `stages`; la lista, `stage`).
+
+**Cómo se revierte.** Revertir los commits de C1 en la rama `claude/repaso-conversaciones` y la migración (DROP de la firma de 20 y el bloque de 20261103120000).
