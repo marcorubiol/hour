@@ -167,6 +167,65 @@ export function stageLine(
   };
 }
 
+/**
+ * A LEG AS ONE LINE (S3, `TripLeg`): the places, not the cities. «Poblenou →
+ * Sants» says where to stand; «Barcelona → Barcelona» says nothing. Each end
+ * is its place if somebody named it, else its city. One end alone keeps its
+ * side of the arrow (`→ Sants`). Null when no end is named.
+ */
+export function legRoute(
+  s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,
+): string | null {
+  const a = stagePlace(s.from_city, s.from_place);
+  const b = stagePlace(s.to_city, s.to_place);
+  if (!a && !b) return null;
+  return `${a ?? ''} → ${b ?? ''}`.trim();
+}
+
+/**
+ * THE NAME OF A TRIP AS A GROUP (P3): what it is to the people in it, «Furgo»
+ * or «Tren». Its title when somebody gave one (the company's own word for
+ * the van), else the mode of its first leg, else null (the host says
+ * «viaje»). The route is not the group's name: two trips the same day share
+ * it.
+ */
+export function tripGroupName(
+  trip: { title?: string | null; stages?: ReadonlyArray<Pick<TravelStageRow, 'mode' | 'depart_at'>> | null },
+  modeWord: (m: TransportMode) => string,
+): string | null {
+  const title = trip.title?.trim();
+  // A title that only says the route («Barcelona → Zaragoza») is not a name.
+  if (title && !title.includes('→')) return title;
+  const stages = trip.stages ?? [];
+  const first = [...stages].filter((s) => s.depart_at).sort((a, b) => Date.parse(a.depart_at!) - Date.parse(b.depart_at!))[0] ?? stages[0];
+  if (!first) return null;
+  const w = modeWord(first.mode);
+  return w ? w.charAt(0).toLocaleUpperCase() + w.slice(1) : null;
+}
+
+/** «Furgo · Bernat», «Tren · Anouk, Pau, Júlia, Laia»: the group's head. First names only. */
+export function tripGroupHead(name: string, people: readonly string[]): string {
+  const firsts = people.map((p) => p.trim().split(/\s+/)[0]).filter(Boolean);
+  return firsts.length > 0 ? `${name} · ${firsts.join(', ')}` : name;
+}
+
+/**
+ * THE TRIP TAKES ITS HOURS FROM ITS LEGS (P6): it starts when the first leg
+ * leaves and ends when the last one arrives (or leaves, when no arrival is
+ * written). Null when no leg has an hour: then the trip keeps what it had.
+ */
+export function tripSpan(
+  stages: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>>,
+): { starts_at: string; ends_at: string | null } | null {
+  const ms = (iso: string | null) => (iso && Number.isFinite(Date.parse(iso)) ? Date.parse(iso) : null);
+  const departs = stages.map((s) => ms(s.depart_at)).filter((x): x is number => x !== null);
+  if (departs.length === 0) return null;
+  const start = Math.min(...departs);
+  const ends = stages.flatMap((s) => [ms(s.arrive_at), ms(s.depart_at)]).filter((x): x is number => x !== null);
+  const end = Math.max(...ends);
+  return { starts_at: new Date(start).toISOString(), ends_at: end > start ? new Date(end).toISOString() : null };
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,

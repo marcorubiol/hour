@@ -76,6 +76,7 @@
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import PlannerSteps, { type StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
+  import { timedStages } from '$lib/pulse';
   import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
 
   interface Props {
@@ -161,6 +162,7 @@
   }
 
   const L = appLocale();
+  const modeWord = (m: string) => t(`planner.mode_${m}`, L);
 
   let {
     days,
@@ -259,11 +261,15 @@
     return dualTime(p.start_at, tz, viewerTz).primary;
   }
   function hourOf(row: Row): string | null {
-    if (row.kind === 'date') return row.slip.time?.primary ?? null;
+    if (row.kind === 'date') return row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null);
     return row.sort ? hourMark(row.sort) : null;
   }
+  /* A TRIP LEAVES WHEN ITS FIRST LEG LEAVES (P6): a trip still marked «all
+     day» but with timed legs says that hour, and sorts by it. */
   function dateSort(d: DateEvent): string {
-    return d.all_day ? '' : dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
+    if (!d.all_day) return dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
+    const leg = d.kind === 'travel_day' ? timedStages(d)[0] : undefined;
+    return leg?.depart_at ? dualTime(leg.depart_at, leg.depart_tz ?? d.venue?.timezone, viewerTz).primary : '';
   }
 
   let byDay = $derived.by(() => {
@@ -317,7 +323,10 @@
   function under(row: Row): string | null {
     const sl = row.slip;
     if (row.kind === 'perf') return sl.city ? sl.name : null;
-    const raw = dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
+    // A TRIP SAYS HOW IT GOES (P3, S3): «Coche · Furgoneta amb
+    // l'escenografia», «Tren»: one line per trip, its mode and its title.
+    const leg = row.date.kind === 'travel_day' ? timedStages(row.date)[0] : undefined;
+    const raw = leg ? modeWord(leg.mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
     const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
     const what = sl.subtitle ?? (sl.city ? sl.name : null);
     if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;

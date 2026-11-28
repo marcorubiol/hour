@@ -107,6 +107,10 @@
   import DayFoot, { type DayNextVM } from '$lib/components/planner/DayFoot.svelte';
   import { performanceThread, dateThread, stripWindow, hourOf } from '$lib/day-strip';
   import DayBox from '$lib/components/planner/DayBox.svelte';
+  import TripLeg from '$lib/components/TripLeg.svelte';
+  import { peopleOf } from '$lib/people';
+  import { timedStages } from '$lib/pulse';
+  import { tripGroupHead, tripGroupName } from '$lib/travel-stage';
   import { hasAppEntryBefore } from '$lib/back';
   import { stagesQuery, type StagesFeed } from '$lib/components/planner/TravelStages.svelte';
   import { ORDERED_DATE_KINDS, type RunningOrderTarget } from '$lib/running-order';
@@ -1820,18 +1824,33 @@
       const city = o.target === 'trip' ? null : (sl.city ?? (o.target === 'performance' ? null : o.sub || null));
       const venue = p ? (p.venue?.name ?? p.venue_name ?? null) : null;
       const place = o.target === 'performance' ? venue : o.name !== kindLabel(sl.kind) ? o.name : null;
+      /* A TRIP IS A GROUP WITH A NAME AND FACES (P3): «Furgo · Bernat»,
+         its route under it and its legs, one `TripLeg` each. */
+      const trip =
+        o.target === 'trip'
+          ? (() => {
+              const d = shownDates.find((x) => x.id === o.id);
+              const legs = timedStages({ stages: stagesByTrip.get(o.id) ?? d?.stages ?? [] });
+              const people = peopleOf({ commitments: o.commitments }).personIds.flatMap((id) => personNames.get(id) ?? []);
+              const name = tripGroupName({ title: d?.title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? (kindLabel('travel_day').charAt(0).toLocaleUpperCase() + kindLabel('travel_day').slice(1));
+              return { head: tripGroupHead(name, people), people, legs, route: sl.name };
+            })()
+          : null;
       return {
         o,
+        trip,
         hour: hourOfClock(clock),
         // No hour: a date with none takes the whole day (Marco 25-11: «tenemos
         // que poner all day, si no esa raya queda fatal»); a performance
         // without one still lacks it.
         at: clock ? hourMark(clock) : o.target === 'performance' ? null : t('planner.all_day', locale),
-        what: o.target === 'performance' && city ? `${kind} · ${city}` : kind,
+        what: trip ? `${trip.head}${o.guess ? '?' : ''}` : o.target === 'performance' && city ? `${kind} · ${city}` : kind,
         sub:
           o.target === 'performance'
             ? (dayState(sl) ?? '')
-            : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
+            : trip
+              ? [trip.route, dayState(sl)].filter(Boolean).join(' · ')
+              : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
         // Never an empty dark band (ADR-248): with no venue or city written,
         // the name the slip goes by (the town, as the Agenda says it).
         band: o.target === 'performance' && p ? { place: venue ?? city ?? o.name ?? '', call: dayCall(p, o.tz) } : null,
@@ -3732,7 +3751,9 @@
               band={r.band}
               clashes={r.clashes}
               done={r.done}
-            />
+              faces={r.trip?.people ?? []}
+            >{#if r.trip}{#each r.trip.legs as leg, li (li)}<TripLeg {leg} tz={r.o.tz} {viewerTz} {locale} />{/each}{/if}</DayBox
+            >
           {/each}
         </div>
       {:else}
@@ -3841,7 +3862,9 @@
             band={r.band}
             clashes={r.clashes}
             done={r.done}
-          />
+            faces={r.trip?.people ?? []}
+          >{#if r.trip}{#each r.trip.legs as leg, li (li)}<TripLeg {leg} tz={r.o.tz} {viewerTz} {locale} />{/each}{/if}</DayBox
+          >
         {:else}
           <p class="dayboxes__none">{t('planner.day_filter_none', locale)}</p>
         {/each}

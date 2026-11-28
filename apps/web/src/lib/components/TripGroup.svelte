@@ -1,0 +1,96 @@
+<script lang="ts">
+  /**
+   * A TRIP IS A GROUP WITH A NAME AND FACES (P3, revisión 28-11): «Furgo ·
+   * Bernat», «Tren · Anouk, Pau, Júlia, Laia», and its legs under it, one
+   * `TripLeg` each. Two trips the same day answer «¿a qué hora salgo yo y
+   * desde dónde?» without deducing.
+   *
+   * The name is `tripGroupName` (the title, else the first leg's mode, else
+   * «viaje»); the people are whoever said «voy» (nobody named is a company
+   * trip, and nobody is guessed, ADR-147).
+   */
+  import Avatar from './Avatar.svelte';
+  import TripLeg from './TripLeg.svelte';
+  import { t, type Locale } from '$lib/i18n';
+  import { tripGroupHead, tripGroupName, type TravelStageRow } from '$lib/travel-stage';
+
+  type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
+    depart_tz?: string | null;
+    arrive_tz?: string | null;
+  };
+
+  interface Props {
+    title?: string | null;
+    /** The legs with an hour, in time order. */
+    legs: readonly Leg[];
+    /** Full names of who goes. */
+    people?: readonly string[];
+    tz: string | null;
+    viewerTz: string;
+    locale: Locale;
+    /** The trip's pase. */
+    href?: string | null;
+    /** The route, said when the trip has no legs yet («Barcelona → Zaragoza»). */
+    route?: string | null;
+  }
+
+  let { title = null, legs, people = [], tz, viewerTz, locale, href = null, route = null }: Props = $props();
+
+  let name = $derived(tripGroupName({ title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? t('planner.kind_travel_day', locale));
+  let head = $derived(tripGroupHead(name, people));
+</script>
+
+<div class="tgroup" data-testid="trip-group">
+  <p class="tgroup__head">
+    {#if people.length > 0}<span class="tgroup__faces" aria-hidden="true"
+        >{#each people as p (p)}<Avatar size="xs" name={p} />{/each}</span
+      >{/if}
+    {#if href}<a class="tgroup__name" {href}>{head}</a>{:else}<span class="tgroup__name">{head}</span>{/if}
+  </p>
+  {#if legs.length > 0}
+    <ol class="tgroup__legs">
+      {#each legs as leg, i (i)}<li><TripLeg {leg} {tz} {viewerTz} {locale} /></li>{/each}
+    </ol>
+  {:else if route}
+    <p class="tgroup__route">{route}</p>
+  {/if}
+</div>
+
+<style>
+  @layer components {
+    .tgroup {
+      display: grid;
+      gap: var(--space-2xs);
+    }
+    .tgroup__head {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      margin: 0;
+      font-weight: 500;
+    }
+    .tgroup__faces {
+      display: inline-flex;
+    }
+    /* The faces overlap a little: a group, not a list. */
+    .tgroup__faces > :global(* + *) {
+      margin-inline-start: calc(var(--space-2xs) * -1);
+    }
+    .tgroup__name {
+      color: inherit;
+    }
+    .tgroup__legs {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: var(--space-2xs);
+      font-size: var(--text-s);
+    }
+    .tgroup__route {
+      margin: 0;
+      font-size: var(--text-s);
+      color: var(--leg-faint, var(--text-faint));
+    }
+  }
+</style>

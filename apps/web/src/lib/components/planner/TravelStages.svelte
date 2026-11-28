@@ -61,12 +61,14 @@
   import { t, type Locale } from '$lib/i18n';
   import { addToast } from '../Toast.svelte';
   import PlaceField from './PlaceField.svelte';
+  import TripLeg from '../TripLeg.svelte';
+  import { viewerTimeZone } from '$lib/datetime';
   import type { PickedPlace } from '$lib/places';
   import { clockText, dayOf, endFor, instantFor, parseClock } from '$lib/running-order';
   import {
     TRANSPORT_MODES,
     chainedFrom,
-    stageLine,
+    legRoute,
     storedZone,
     zoneNote,
     type StageInput,
@@ -140,6 +142,7 @@
   let canEdit = $derived(!readonly && ($feed.data?.can_edit ?? false));
 
   const modeWord = (m: string) => t(`planner.mode_${m}`, locale);
+  const viewerTz = viewerTimeZone();
 
   // ── Writing: every call answers with the whole list ───────────────────
   type Write =
@@ -415,18 +418,18 @@
     node.querySelector<HTMLInputElement>('input')?.select();
   }
 
-  /** `Barcelona → Madrid`: the cities, or the places when no city was given
-      or both are the same city (`stageLine`). */
+  /** The leg's own words for its edit button: the places (`legRoute`). */
   function route(s: TravelStageRow): string | null {
-    return stageLine(s).route;
+    return legRoute(s);
   }
 
-  /** The faint line: the stations (when the main line did not already say
-      them), the booking reference, the note. Only what somebody wrote. */
+  /** The faint line: the cities when the line said places and they say
+      something more (two cities), the booking reference, the note. Only what
+      somebody wrote. */
   function gloss(s: TravelStageRow): string | null {
     const parts: string[] = [];
-    const places = stageLine(s).places;
-    if (places) parts.push(places);
+    const cities = s.from_city && s.to_city && s.from_city.trim().toLowerCase() !== s.to_city.trim().toLowerCase() && (s.from_place || s.to_place) ? `${s.from_city} → ${s.to_city}` : null;
+    if (cities) parts.push(cities);
     if (s.reference) parts.push(s.reference);
     if (s.notes) parts.push(s.notes);
     return parts.length ? parts.join(' · ') : null;
@@ -622,18 +625,18 @@
                   }
                 : {}}
             >
+              <!-- The one shape of a leg (S3, `TripLeg`): the hour it leaves
+                   in the column, then mode, «sitio → sitio», «llega». -->
               <span class="hours__at"
-                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if s.arrive_at}<span
-                    class="hours__end">–{clockText(s.arrive_at, arriveZoneOf(s))}</span
-                  >{#if late}<sup class="hours__plus" title={t('planner.ro_next_day', locale)}>+1</sup
-                    >{/if}{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
+                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if late}<sup
+                    class="hours__plus"
+                    title={t('planner.ro_next_day', locale)}>+1</sup
+                  >{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
                     >{zn}</span
                   >{/if}</span
               >
               <span class="hours__body">
-                <span class="hours__w"
-                  ><i class="hours__k">{modeWord(s.mode)}</i>{#if r}{r}{/if}</span
-                >
+                <span class="hours__w"><TripLeg leg={s} {tz} {viewerTz} {locale} time={false} /></span>
                 {#if g}<span class="hours__n">{g}</span>{/if}
               </span>
             </svelte:element>

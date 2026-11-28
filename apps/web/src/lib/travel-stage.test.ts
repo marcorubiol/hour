@@ -4,6 +4,7 @@ import {
   StageInputSchema,
   TRANSPORT_MODES,
   chainedFrom,
+  legRoute,
   placeStage,
   sameOrder,
   stageLine,
@@ -11,6 +12,9 @@ import {
   stageRpcArgs,
   storedZone,
   zoneLabel,
+  tripGroupHead,
+  tripGroupName,
+  tripSpan,
   zoneNote,
 } from './travel-stage';
 
@@ -197,5 +201,78 @@ describe('stageLine', () => {
   it('a place with no city stands in for it; one station alone keeps its side of the arrow', () => {
     expect(stageLine(leg(null, 'Hotel Sauce', 'Toulouse', 'Théâtre')).route).toBe('Hotel Sauce → Toulouse');
     expect(stageLine(leg('Girona', null, 'Salt', 'Teatre')).places).toBe('→ Teatre');
+  });
+});
+
+
+describe('legRoute (S3)', () => {
+  const leg = (from_city: string | null, from_place: string | null, to_city: string | null, to_place: string | null) => ({
+    from_city,
+    from_place,
+    to_city,
+    to_place,
+  });
+  it('says the places, not the cities', () => {
+    expect(legRoute(leg('Barcelona', 'Poblenou', 'Barcelona', 'Sants'))).toBe('Poblenou → Sants');
+  });
+  it('falls back to the city of an end without a place', () => {
+    expect(legRoute(leg('Barcelona', 'Sants', 'Zaragoza', null))).toBe('Sants → Zaragoza');
+  });
+  it('keeps the arrow of a lone end', () => {
+    expect(legRoute(leg(null, null, null, 'Teatre Romà'))).toBe('→ Teatre Romà');
+    expect(legRoute(leg('Vic', null, null, null))).toBe('Vic →');
+  });
+  it('is null with no end', () => {
+    expect(legRoute(leg(null, null, null, null))).toBeNull();
+  });
+});
+
+describe('tripGroupName and tripGroupHead (P3)', () => {
+  const word = (m: string) => ({ train: 'tren', car: 'coche' })[m] ?? m;
+  it('is the title when there is one', () => {
+    expect(tripGroupName({ title: ' Furgo ', stages: [] }, word)).toBe('Furgo');
+  });
+  it('is the first leg mode, capitalised, without a title', () => {
+    const stages = [
+      { mode: 'car' as const, depart_at: '2026-11-28T10:00:00Z' },
+      { mode: 'train' as const, depart_at: '2026-11-28T08:00:00Z' },
+    ];
+    expect(tripGroupName({ title: null, stages }, word)).toBe('Tren');
+  });
+  it('skips a title that only says the route', () => {
+    expect(tripGroupName({ title: 'Barcelona → Zaragoza', stages: [{ mode: 'train', depart_at: null }] }, word)).toBe('Tren');
+  });
+  it('is null with neither', () => {
+    expect(tripGroupName({ title: null, stages: [] }, word)).toBeNull();
+  });
+  it('names the people by their first names', () => {
+    expect(tripGroupHead('Tren', ['Anouk Vidal', 'Pau Serra'])).toBe('Tren · Anouk, Pau');
+    expect(tripGroupHead('Furgo', [])).toBe('Furgo');
+  });
+});
+
+describe('tripSpan (P6)', () => {
+  it('runs from the first departure to the last arrival', () => {
+    expect(
+      tripSpan([
+        { depart_at: '2026-11-28T09:55:00Z', arrive_at: '2026-11-28T11:25:00Z' },
+        { depart_at: '2026-11-28T08:20:00Z', arrive_at: '2026-11-28T08:45:00Z' },
+      ]),
+    ).toEqual({ starts_at: '2026-11-28T08:20:00.000Z', ends_at: '2026-11-28T11:25:00.000Z' });
+  });
+  it('ends at the last departure without arrivals, and has no end with one hour', () => {
+    expect(tripSpan([{ depart_at: '2026-11-28T08:00:00Z', arrive_at: null }])).toEqual({
+      starts_at: '2026-11-28T08:00:00.000Z',
+      ends_at: null,
+    });
+    expect(
+      tripSpan([
+        { depart_at: '2026-11-28T08:00:00Z', arrive_at: null },
+        { depart_at: '2026-11-28T10:00:00Z', arrive_at: null },
+      ])?.ends_at,
+    ).toBe('2026-11-28T10:00:00.000Z');
+  });
+  it('is null without any hour', () => {
+    expect(tripSpan([{ depart_at: null, arrive_at: '2026-11-28T08:00:00Z' }])).toBeNull();
   });
 });
