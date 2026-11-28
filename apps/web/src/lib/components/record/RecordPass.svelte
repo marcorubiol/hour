@@ -167,6 +167,9 @@
     stubTestid?: string;
     /** The «Mapa» link, so the page can open its chooser from «Cambiar». */
     mapLink?: ReturnType<typeof MapLink> | undefined;
+    /** H8 (ADR-270): «prep» until the eve, the stub says what is missing;
+        «gig» on the day, what is done folds and the acts grow for the thumb. */
+    mode?: 'prep' | 'gig';
   }
 
   let {
@@ -198,10 +201,14 @@
     stubLine = null,
     stubTestid,
     mapLink = $bindable(),
+    mode = 'prep',
   }: Props = $props();
 
   /** The hand row whose «Hecho» / «Aquí no hace falta» is open (one at a time). */
   let expanded = $state<string | null>(null);
+  /** On the gig's day what is done folds away (H8): only the open boxes. */
+  let shownBoxes = $derived(mode === 'gig' ? boxes.filter((b) => !b.done) : boxes);
+  let gigOpen = $state(false);
 
   let day = $derived(dayParts(dayIso, locale));
   let dayEnd = $derived(dayIsoEnd && dayIsoEnd !== dayIso ? dayParts(dayIsoEnd, locale) : null);
@@ -210,6 +217,30 @@
   /** The room and the city, one line each. */
   let placeLines = $derived(place.split(' · ').filter(Boolean));
 </script>
+
+{#snippet actsNav()}
+    {#if acts.length > 0}
+  <nav class="pass__acts" class:pass__acts--gig={mode === 'gig'} aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
+    {#each acts as a (a.id)}
+      {#if a.map}
+        <MapLink bind:this={mapLink} class="pass__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink>
+      {:else if a.onclick}
+        <button
+          type="button"
+          class="pass__act"
+          class:pass__act--lead={a.lead}
+          aria-label={a.ariaLabel}
+          data-testid={a.testid}
+          onclick={a.onclick}
+          >{a.label}{#if a.count}<span class="pass__count" data-testid="pass-talk-count">{a.count}</span>{/if}</button
+        >
+      {:else}
+        <a class="pass__act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}>{a.label}</a>
+      {/if}
+    {/each}
+  </nav>
+{/if}
+{/snippet}
 
 <section class="pass" class:pass--read={read} aria-label={label ?? t('pass.label', locale)} data-testid="record-pass">
   <div class="pass__piece">
@@ -282,7 +313,17 @@
       <p class="pass__stubline" data-testid={stubTestid}>{stubLine}</p>
     {/if}
 
-    {#if boxes.length > 0}
+    {#if mode === 'gig'}
+      <!-- THE DAY OF THE GIG (H8, review of 28-11): the four big acts first;
+           what is still open folds into one line under them. -->
+      {@render actsNav()}
+      {#if lines.length > 0}
+        <button type="button" class="pass__gig-open" aria-expanded={gigOpen} onclick={() => (gigOpen = !gigOpen)} data-testid="pass-gig-open"
+          >{t(lines.length === 1 ? 'pass.gig_open_one' : 'pass.gig_open_n', locale, { n: lines.length })} {gigOpen ? '▴' : '▾'}</button
+        >
+      {/if}
+    {/if}
+    {#if mode !== 'gig' ? shownBoxes.length > 0 : gigOpen && lines.length > 0}
       <!-- The stub, cut from the piece: the perforation with its two notches. -->
       <div class="pass__perf" aria-hidden="true"></div>
       <div class="stub" data-testid="pass-stub">
@@ -291,7 +332,7 @@
           <span class="stub__title">{t(boxes.every((b) => b.done) && lines.length === 0 ? 'pass.ready_done' : 'pass.ready', locale)}</span>
         </p>
         <ul class="stub__boxes" role="list">
-          {#each boxes as b (b.id)}
+          {#each shownBoxes as b (b.id)}
             <li class="stub__box" class:stub__box--done={b.done} class:stub__box--urgent={b.urgent} data-box={b.id} data-done={b.done}>
               <span class="stub__mark" aria-hidden="true"></span>
               <span class="stub__name" title={b.label}>{b.label}</span>
@@ -359,7 +400,7 @@
       </div>
     {/if}
 
-    {#if closed.length > 0}
+    {#if closed.length > 0 && mode !== 'gig'}
       <p class="stub__closed pass__closed" data-testid="pass-closed">
         <span class="stub__closed-head">{t('pass.closed', locale)}</span>
         {#each closed as c, i (c.id)}
@@ -375,27 +416,7 @@
       </p>
     {/if}
 
-    {#if acts.length > 0}
-      <nav class="pass__acts" aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
-        {#each acts as a (a.id)}
-          {#if a.map}
-            <MapLink bind:this={mapLink} class="pass__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink>
-          {:else if a.onclick}
-            <button
-              type="button"
-              class="pass__act"
-              class:pass__act--lead={a.lead}
-              aria-label={a.ariaLabel}
-              data-testid={a.testid}
-              onclick={a.onclick}
-              >{a.label}{#if a.count}<span class="pass__count" data-testid="pass-talk-count">{a.count}</span>{/if}</button
-            >
-          {:else}
-            <a class="pass__act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}>{a.label}</a>
-          {/if}
-        {/each}
-      </nav>
-    {/if}
+    {#if mode !== 'gig'}{@render actsNav()}{/if}
   </div>
 </section>
 
@@ -912,6 +933,30 @@
       padding-block-start: var(--space-s);
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
     }
+    .pass__gig-open {
+      justify-self: start;
+      min-block-size: var(--touch-target);
+      padding: var(--space-2xs) 0;
+      border: 0;
+      background: none;
+      color: var(--surface-focus-muted);
+      font: inherit;
+      font-size: var(--text-s);
+      cursor: pointer;
+    }
+    .pass__gig-open:hover {
+      color: var(--surface-focus-ink);
+    }
+    /* THE DAY OF THE GIG (H8): two big acts a row, for the thumb. */
+    .pass__acts--gig {
+      grid-auto-flow: row;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .pass__acts--gig :global(.pass__act) {
+      min-block-size: var(--pass-act-gig);
+      white-space: normal;
+      text-align: center;
+    }
     /* A piece with no stub has no perforation either: the acts need no rule. */
     .pass__lead + .pass__acts,
     .pass__place-edit + .pass__acts {
@@ -993,6 +1038,24 @@
       color: var(--surface-focus-ink);
       font-size: var(--text-xs);
       font-variant-numeric: tabular-nums;
+    }
+
+    /* 44 PX ON A TOUCH SCREEN (review of 28-11): the box, the verbs, the date
+       and the status keep their size and grow their target. `--touch-target`
+       is 0 with a mouse, so nothing changes there. */
+    .stub__check {
+      position: relative;
+    }
+    .stub__check::after {
+      content: '';
+      position: absolute;
+      inset: min(0rem, calc((1.5rem - var(--touch-target)) / 2));
+    }
+    .stub__verbs :global(.stub__verb),
+    .stub__hand-more :global(.stub__verb),
+    .pass__edit--date,
+    .pass__tag-slot :global(.pass__tag) {
+      min-block-size: var(--touch-target);
     }
   }
 </style>

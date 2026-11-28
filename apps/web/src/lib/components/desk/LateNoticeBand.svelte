@@ -21,6 +21,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { telHref } from '$lib/ahora';
   import { RANK_NOW, urgentClaim } from '$lib/signal.svelte';
+  import { crewRoleWord } from '$lib/crew-role';
   import { t, type Locale } from '$lib/i18n';
   import { invalidatePerformanceFeeds } from '$lib/plan-create';
   import {
@@ -79,8 +80,9 @@
 
   function context(n: LateNotice): string {
     return [
-      n.person_role,
-      lateMinutesWord(n.minutes, locale),
+      n.person_role ? crewRoleWord(n.person_role, locale) : null,
+      // From the app the title already says the new hour (ADR-270): no «unos 20 min».
+      n.source === 'app' && target(n) ? null : lateMinutesWord(n.minutes, locale),
       n.milestone ? `${lateMomentWord(n.milestone, locale)} ${lateClock(n.milestone.at, n.timezone)}` : null,
       n.performance.venue_name ?? n.performance.city,
     ]
@@ -98,13 +100,17 @@
 
 {#if notices.length > 0}
   <section class="dband lateband" aria-labelledby="desk-late-h" data-testid="late-band">
-    <BlockHead title={t('late.band_label', locale)} titleId="desk-late-h" count={notices.length} alert />
+    <BlockHead title={t('late.band_label', locale)} titleId="desk-late-h" count={notices.length} />
     <ul class="lateband__list" role="list">
       {#each notices as n (n.id)}
         <li class="lateband__item">
           <Avatar size="s" name={n.person_name} />
           <div class="lateband__main">
-            <p class="lateband__who"><strong>{t('late.band_title', locale, { name: n.person_name })}</strong></p>
+            <p class="lateband__who"><strong
+                >{n.source === 'app' && target(n)
+                  ? t(n.minutes === 45 ? 'late.line_app_eta_more' : 'late.line_app_eta', locale, { name: n.person_name, time: lateClock(target(n)!, n.timezone) })
+                  : t('late.band_title', locale, { name: n.person_name })}</strong
+              ></p>
             <p class="lateband__ctx">{context(n)}</p>
             {#if n.note}<p class="lateband__note">{n.note}</p>{/if}
             <div class="lateband__acts">
