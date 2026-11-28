@@ -1997,6 +1997,7 @@
   /** The absences covering this day, as sentences — same voice as the
       agenda's away lines: who, until when, how much is left. */
   let dayAwayLines = $derived.by(() => {
+    const closedWord = t('planner.bar_closed', locale).replace(/^./, (c) => c.toLocaleUpperCase());
     const words = {
       until: t('planner.away_until', locale),
       back: t('planner.away_back', locale),
@@ -2012,12 +2013,16 @@
         // named and it carries the verb («Mia Serra — away»); reaching past
         // it for the bare subject printed «Mia Serra until 20 Aug», which
         // says nothing about what she is doing.
-        who: it.label,
+        // Its reason too (Neon M4), and a company closure says so.
+        who:
+          'company' in it
+            ? `${it.company ? closedWord : it.label}${it.note?.trim() ? `, ${it.note.trim()}` : ''}`
+            : it.label,
         // A tour says it was deduced, and from which two trips (§ 38), in the
         // same sentence as the rest: the Day is not a band and has no margin
         // voice to put it in.
         rest:
-          awayRest(selectedDay, it.to, words, (iso) => localeDayMonth(iso, localeTag)) +
+          awayRest(selectedDay, it.to, words, (iso) => localeDayMonth(iso, localeTag), todayIso) +
           ('deduced' in it ? ` · ${deducedPhrase(it.deduced)}` : ''),
         // The doubt travels with the sentence. It did not, and the Day was the
         // one view where a tentative absence read exactly like a settled one.
@@ -3802,7 +3807,7 @@
       {/if}
       {#each dayAwayLines as a (a.key)}
         <p class="away-line dayopen__away" class:away-line--tent={a.tentative}>
-          <span class="away-line__who">{a.who}</span>{a.rest}
+          <span class="away-line__who">{a.who}</span>{' '}{a.rest}
         </p>
       {/each}
       </div>
@@ -3922,7 +3927,7 @@
       <div class="cal__dayaway">
         {#each dayAwayLines as a (a.key)}
           <p class="away-line" class:away-line--tent={a.tentative}>
-            <span class="away-line__who">{a.who}</span>{a.rest}
+            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
           </p>
         {/each}
       </div>

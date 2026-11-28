@@ -123,6 +123,8 @@
     pendingId?: string | null;
     confirmLabel?: string;
     awayUntilWord?: string;
+    /** «Compañía cerrada»: a company absence, named as the Month names it. */
+    closedWord?: string;
     awayLeftWord?: string;
     awayLeftOneWord?: string;
     awayBackWord?: string;
@@ -193,6 +195,10 @@
     pendingId = null,
     confirmLabel = t('planner.dec_confirm_short', L),
     awayUntilWord = t('planner.away_until', L),
+    closedWord = (() => {
+      const w = t('planner.bar_closed', L);
+      return w.charAt(0).toLocaleUpperCase() + w.slice(1);
+    })(),
     awayLeftWord = t('planner.away_left', L, { n: '{n}' }),
     awayLeftOneWord = t('planner.away_left_one', L),
     awayBackWord = t('planner.away_back', L),
@@ -447,7 +453,11 @@
   // ── An absence is a sentence at the foot of the first row it covers ──
   let railItems = $derived([
     // Its reason too, when somebody wrote one: «Pau · no disponible, boda».
-    ...blackouts.map((b) => ({ from: b.from, to: b.to, label: b.note?.trim() ? `${b.label}, ${b.note.trim()}` : b.label, tentative: b.tentative, deduced: undefined as string | undefined })),
+    // The company closed says so, as the Month does (Neon M4).
+    ...blackouts.map((b) => {
+      const who = b.company ? closedWord : b.label;
+      return { from: b.from, to: b.to, label: b.note?.trim() ? `${who}, ${b.note.trim()}` : who, tentative: b.tentative, deduced: undefined as string | undefined };
+    }),
     ...aways.map((a) => ({ from: a.from, to: a.to, label: a.label, tentative: false, deduced: deducedPhrase(a.deduced) })),
   ]);
   /* AN ABSENCE IS ALWAYS SAID (P7, revisión 28-11): «Pau fuera, boda» gets
@@ -463,7 +473,7 @@
             {
               key: `${i}:${day}`,
               who: item.label,
-              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale)) + (item.deduced ? ` · ${item.deduced}` : ''),
+              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale), todayIso) + (item.deduced ? ` · ${item.deduced}` : ''),
               tentative: Boolean(item.tentative),
             },
           ]
@@ -695,7 +705,7 @@
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
             <p class="away-line ag__away" class:away-line--tent={a.tentative}>
-              <span class="away-line__who">{a.who}</span>{a.rest}
+              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
             </p>
           {/each}
         </div>
