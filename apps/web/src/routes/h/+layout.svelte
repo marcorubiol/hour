@@ -74,7 +74,7 @@
   import { activeProjectsQueryOptions, allLinesQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
-  import { homeWorkspace, importSpaces, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
+  import { importSpaces, settingsWorkspace, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
   import type { NetworkPresenceStore, RealtimeHandle } from '$lib/realtime';
   import { fetchJSON } from '$lib/api';
   import { hydrateFromBootstrap } from '$lib/bootstrap-client';
@@ -265,11 +265,6 @@
   $effect(() => {
     if (ask === 'create' || ask === 'name') void newSpacePanel.load();
   });
-  // Settings without a space in the URL: the person's own space, never one
-  // they are a guest of (a bolo invitation), where there is nothing of theirs.
-  let menuWorkspaceSlug = $derived(
-    workspaceSlug || homeWorkspace(($workspacesQuery.data?.items ?? []) as NavWorkspace[])?.slug || '',
-  );
 
   // ── Scope model (pins → resolved scope) for the field's tag and the palette ──
   const projectsQuery = createQuery(activeProjectsQueryOptions());
@@ -285,6 +280,20 @@
   // ADR-132: and the lenses they use. Both read the same workspaces.
   // Tarea 78: and the month their season starts (`$lib/season-start.svelte`).
   let onScreen = $derived(workspacesOnScreen(workspaceSlug, pins.pins, wsItems, lineIndex, projectIndex));
+  // Settings without a space in the URL (neon M6): the space in scope, else
+  // the company space last worked in, never one they are a guest of.
+  const LAST_TEAM = 'hour.settings.space';
+  let lastTeamId = $state<string | null>(null);
+  $effect(() => {
+    const one = onScreen.length === 1 && onScreen[0].kind === 'team' ? onScreen[0].id : null;
+    try {
+      if (one) localStorage.setItem(LAST_TEAM, one);
+      lastTeamId = one ?? localStorage.getItem(LAST_TEAM);
+    } catch {
+      lastTeamId = one;
+    }
+  });
+  let menuWorkspaceSlug = $derived(workspaceSlug || settingsWorkspace(wsItems, onScreen, lastTeamId)?.slug || '');
   $effect(() => {
     setTrade(tradeOf(onScreen));
     setWorkspaceTrades(wsItems);

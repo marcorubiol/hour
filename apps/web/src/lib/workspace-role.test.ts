@@ -4,6 +4,7 @@ import {
   importSpaces,
   isGuestIn,
   settingsSectionsFor,
+  settingsWorkspace,
   spaceWriteWorkspaces,
   taskWorkspaces,
   withMyRole,
@@ -56,6 +57,21 @@ describe('a door points at a space that takes it, never at the first one', () =>
     expect(homeWorkspace([COMPANY, OWN])?.id).toBe('mine');
     expect(homeWorkspace([COMPANY])?.id).toBe('muk-cia');
     expect(homeWorkspace([])).toBeUndefined();
+  });
+});
+
+describe('settingsWorkspace: the company, not the personal space', () => {
+  const own = { id: 'own', kind: 'personal' as const, my_role: 'owner' as const };
+  const cia = { id: 'cia', kind: 'team' as const, my_role: 'admin' as const };
+  const band = { id: 'band', kind: 'team' as const, my_role: 'member' as const };
+  const guest = { id: 'guest', kind: 'team' as const, my_role: 'guest' as const };
+  const all = [own, cia, band, guest];
+  test('the one in scope, else the last company, else the first company, else their own', () => {
+    expect(settingsWorkspace(all, [own], 'band')?.id).toBe('own');
+    expect(settingsWorkspace(all, all, 'band')?.id).toBe('band');
+    expect(settingsWorkspace(all, all, null)?.id).toBe('cia');
+    expect(settingsWorkspace(all, [guest], null)?.id).toBe('cia');
+    expect(settingsWorkspace([own, guest], [own, guest], 'guest')?.id).toBe('own');
   });
 });
 
