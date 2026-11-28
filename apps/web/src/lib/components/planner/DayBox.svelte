@@ -115,6 +115,15 @@
     .dbox--done {
       opacity: 0.55;
     }
+    /* On dark paper the dimmed box still reads (Neon M9). */
+    :global(:root[data-theme='dark']) .dbox--done {
+      opacity: 0.75;
+    }
+    @media (prefers-color-scheme: dark) {
+      :global(:root:not([data-theme='light'])) .dbox--done {
+        opacity: 0.75;
+      }
+    }
     .dbox__band {
       display: flex;
       justify-content: space-between;

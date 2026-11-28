@@ -1867,7 +1867,9 @@
           ? (() => {
               const d = shownDates.find((x) => x.id === o.id);
               const legs = timedStages({ stages: stagesByTrip.get(o.id) ?? d?.stages ?? [] });
-              const people = peopleOf({ commitments: o.commitments }).personIds.flatMap((id) => personNames.get(id) ?? []);
+              const people = peopleOf({ commitments: o.commitments })
+                .personIds.flatMap((id) => personNames.get(id) ?? [])
+                .sort((a, b) => a.localeCompare(b, localeTag));
               const name = tripGroupName({ title: d?.title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? (kindLabel('travel_day').charAt(0).toLocaleUpperCase() + kindLabel('travel_day').slice(1));
               return { head: tripGroupHead(name, people), people, legs, route: sl.name };
             })()
@@ -1879,7 +1881,8 @@
         // No hour: a date with none takes the whole day (Marco 25-11: «tenemos
         // que poner all day, si no esa raya queda fatal»); a performance
         // without one still lacks it.
-        at: clock ? hourMark(clock) : o.target === 'performance' ? null : t('planner.all_day', locale),
+        // «7h30», as its legs say it (Neon M9).
+        at: clock ? hourMark(clock).replace(/^0(\d)/, '$1') : o.target === 'performance' ? null : t('planner.all_day', locale),
         what: trip ? `${trip.head}${o.guess ? '?' : ''}` : o.target === 'performance' && city ? `${kind} · ${city}` : kind,
         sub:
           o.target === 'performance'
