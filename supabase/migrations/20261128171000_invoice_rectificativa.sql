@@ -10,10 +10,13 @@
 --   · por sustitución: lleva la factura entera, corregida, y sustituye a la
 --     original (sirve para corregir datos, como el NIF del cliente).
 -- El motivo, con los códigos de Verifactu (R1 a R4; R5 es para simplificadas,
--- que Hour no hace).
+-- que Hour no hace), y qué se corrige con el código de Facturae (01 a 16, 80 a
+-- 85: «16» la base imponible, «07» el NIF del receptor…), que el formato pide
+-- cerrado.
 --
 --   1. Columnas: `rectifies_invoice_id`, `rectification_mode`,
---      `rectification_code`, `rectification_reason`, y `operation_date` (la
+--      `rectification_code`, `rectification_subject`, `rectification_reason`,
+--      y `operation_date` (la
 --      fecha de la operación cuando no es la de expedición, art. 6.1.f).
 --   2. `doc_type` admite 'rectificativa'; la serie admite 'rectificativa',
 --      ligada a la identidad fiscal emisora como la legal.
@@ -39,6 +42,7 @@ ALTER TABLE public.invoice
   ADD COLUMN rectifies_invoice_id uuid REFERENCES public.invoice (id),
   ADD COLUMN rectification_mode text,
   ADD COLUMN rectification_code text,
+  ADD COLUMN rectification_subject text,
   ADD COLUMN rectification_reason text,
   ADD COLUMN operation_date date;
 
@@ -48,6 +52,8 @@ COMMENT ON COLUMN public.invoice.rectification_mode IS
   'difference (lleva solo lo que cambia, Verifactu I) or substitution (sustituye a la original, Verifactu S).';
 COMMENT ON COLUMN public.invoice.rectification_code IS
   'Verifactu TipoFactura of the rectificativa: R1 (art. 80 Uno, Dos y Seis LIVA, o error fundado en derecho), R2 (art. 80.Tres), R3 (art. 80.Cuatro), R4 (resto).';
+COMMENT ON COLUMN public.invoice.rectification_subject IS
+  'What is corrected, as Facturae 3.2.2 ReasonCode: 01-16 (the field: 07 NIF del receptor, 16 base imponible…) or 80-85.';
 COMMENT ON COLUMN public.invoice.operation_date IS
   'Fecha de la operación when it is not the issue date (RD 1619/2012 art. 6.1.f): the last function of the bolo, set by issue_invoice.';
 
@@ -60,12 +66,14 @@ ALTER TABLE public.invoice ADD CONSTRAINT invoice_rectificativa_shape CHECK (
     AND rectifies_invoice_id IS NOT NULL
     AND rectification_mode IN ('difference', 'substitution')
     AND rectification_code IN ('R1', 'R2', 'R3', 'R4')
+    AND rectification_subject ~ '^(0[1-9]|1[0-6]|8[0-5])$'
     AND length(btrim(coalesce(rectification_reason, ''))) BETWEEN 1 AND 500)
   OR
   (doc_type <> 'rectificativa'
     AND rectifies_invoice_id IS NULL
     AND rectification_mode IS NULL
     AND rectification_code IS NULL
+    AND rectification_subject IS NULL
     AND rectification_reason IS NULL)
 );
 
@@ -277,6 +285,7 @@ CREATE OR REPLACE FUNCTION public.create_rectificativa(
   p_invoice_id uuid,
   p_mode text,
   p_code text,
+  p_subject text,
   p_reason text,
   p_subtotal numeric
 )
@@ -304,6 +313,9 @@ BEGIN
   END IF;
   IF p_code NOT IN ('R1', 'R2', 'R3', 'R4') THEN
     RAISE EXCEPTION 'code must be R1, R2, R3 or R4' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(p_subject, '') !~ '^(0[1-9]|1[0-6]|8[0-5])$' THEN
+    RAISE EXCEPTION 'subject must be a Facturae reason code' USING ERRCODE = '22023';
   END IF;
   IF length(btrim(coalesce(p_reason, ''))) NOT BETWEEN 1 AND 500 THEN
     RAISE EXCEPTION 'a rectificativa needs a reason' USING ERRCODE = '22023';
@@ -346,7 +358,7 @@ BEGIN
   INSERT INTO public.invoice (
     workspace_id, project_id, status, doc_type, country, subtotal, total, currency,
     payer_organization_id, payer_fiscal_identity_id, operation_date, created_by,
-    rectifies_invoice_id, rectification_mode, rectification_code, rectification_reason
+    rectifies_invoice_id, rectification_mode, rectification_code, rectification_subject, rectification_reason
   ) VALUES (
     v_orig.workspace_id, v_orig.project_id, 'draft', 'rectificativa', v_orig.country, v_base, v_base,
     v_orig.currency, v_orig.payer_organization_id,
@@ -358,7 +370,7 @@ BEGIN
       v_orig.payer_fiscal_identity_id
     ),
     v_orig.operation_date, v_caller,
-    v_orig.id, p_mode, p_code, btrim(p_reason)
+    v_orig.id, p_mode, p_code, p_subject, btrim(p_reason)
   ) RETURNING * INTO v_inv;
 
   INSERT INTO public.invoice_line (workspace_id, invoice_id, bolo_id, description, quantity, unit_amount)
@@ -387,8 +399,8 @@ BEGIN
 END;
 $function$;
 
-REVOKE ALL ON FUNCTION public.create_rectificativa(uuid, text, text, text, numeric) FROM PUBLIC, anon, service_role;
-GRANT EXECUTE ON FUNCTION public.create_rectificativa(uuid, text, text, text, numeric) TO authenticated;
+REVOKE ALL ON FUNCTION public.create_rectificativa(uuid, text, text, text, text, numeric) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.create_rectificativa(uuid, text, text, text, text, numeric) TO authenticated;
 
 -- ── 7 · set_invoice_tax_lines ─────────────────────────────────────────────
 -- The taxes of a draft, replaced whole and the total recomputed: the same

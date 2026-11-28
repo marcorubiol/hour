@@ -320,7 +320,7 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     // it carries only what changes, with the original's taxes, and takes its
     // own correlative series once issued.
     const rect = await pgRpc<InvoiceRow & { subtotal: number; rectifies_invoice_id: string }>('create_rectificativa', jwt, {
-      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_reason: `RLS ${RUN}`, p_subtotal: 0,
+      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: `RLS ${RUN}`, p_subtotal: 0,
     });
     expect(rect.status, rect.error).toBe(200);
     invoiceIds.unshift(rect.data!.id);
@@ -332,7 +332,7 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     expect(recIssued.data!.number).toMatch(/^REC \d{4}-\d{4}$/);
     // A difference of nothing is not a rectificativa by difference.
     const none = await pgRpc('create_rectificativa', jwt, {
-      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_reason: 'x', p_subtotal: Number((facIssued.data as unknown as { subtotal: number }).subtotal),
+      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: 'x', p_subtotal: Number((facIssued.data as unknown as { subtotal: number }).subtotal),
     });
     expect(none.status).toBeGreaterThanOrEqual(400);
   });

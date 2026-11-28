@@ -46,6 +46,7 @@ type InvoiceRow = {
   rectifies_invoice_id: string | null;
   rectification_mode: RectifiedRef['mode'] | null;
   rectification_code: RectifiedRef['code'] | null;
+  rectification_subject: string | null;
   rectification_reason: string | null;
   rectified: { id: string; number: string | null; issued_on: string } | null;
   project: { name: string } | null;
@@ -64,7 +65,7 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
       select: [
         'id,number,status,doc_type,issued_on,operation_date,due_on,payment_condition,notes,currency,country,subtotal,total',
         'workspace_id,payer_organization_id,payer_fiscal_identity_id,issuer_snapshot,payer_snapshot',
-        'rectifies_invoice_id,rectification_mode,rectification_code,rectification_reason',
+        'rectifies_invoice_id,rectification_mode,rectification_code,rectification_subject,rectification_reason',
         'rectified:rectifies_invoice_id(id,number,issued_on)',
         'project:project_id(name)',
         'payer:workspace_organization!invoice_workspace_payer_organization_fkey(name)',
@@ -123,6 +124,7 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
             issued_on: inv.rectified.issued_on,
             mode: inv.rectification_mode,
             code: inv.rectification_code,
+            subject: inv.rectification_subject ?? '16',
             reason: inv.rectification_reason ?? '',
           }
         : null,

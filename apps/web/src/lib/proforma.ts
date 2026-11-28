@@ -84,6 +84,8 @@ export interface RectifiedRef {
   issued_on: string;
   mode: 'difference' | 'substitution';
   code: 'R1' | 'R2' | 'R3' | 'R4';
+  /** What is corrected, as a Facturae reason code («16» the base, «07» the client's NIF). */
+  subject: string;
   reason: string;
 }
 
