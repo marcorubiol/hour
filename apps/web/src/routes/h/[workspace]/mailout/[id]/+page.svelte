@@ -813,7 +813,7 @@
             <Textarea id="mailout-body" label={t('mail.body', locale)} rows={10} maxlength={20000} bind:value={body} oninput={touch} />
             {#if unknown.length > 0}
               <!-- Marked where it is written (C8): it blocks the send until it is a field or gone. -->
-              <p class="mo__warn" role="alert" data-testid="mailout-unknown-body">
+              <p class="mo__warn" role="alert" data-testid="mailout-unknown-fields">
                 {t('mailout.unknown_fields', locale, { fields: unknown.join(', ') })}
               </p>
             {/if}
@@ -916,11 +916,6 @@
             {#if preview.missing.length}
               <p class="mo__warn" role="alert">
                 {t('mailout.missing', locale, { fields: preview.missing.map((f) => `{${f}}`).join(', ') })}
-              </p>
-            {/if}
-            {#if unknownFields(subject, body).length}
-              <p class="mo__warn" role="alert" data-testid="mailout-unknown-fields">
-                {t('mailout.unknown_fields', locale, { fields: unknownFields(subject, body).join(', ') })}
               </p>
             {/if}
             <div class="mo__view">
@@ -1450,10 +1445,13 @@
       color: var(--text-faint);
       font-size: var(--text-xs);
     }
+    /* What is missing is said in ink, not red (the system's colour rule, S1:
+       red is a clash; the one amber of the screen is «Para enviar falta»). */
     .mo__warn,
     .mo__warn-inline {
-      color: var(--danger-dark);
+      color: var(--text-color);
       font-size: var(--text-s);
+      font-weight: 500;
     }
     .mo__warn {
       margin: 0;
