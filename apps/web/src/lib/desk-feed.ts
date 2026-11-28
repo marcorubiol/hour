@@ -509,8 +509,8 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
         subject: convSubject(e, locale),
         projectName: e.project?.name ?? '—',
         projectId: e.project?.id ?? null,
-        // «Te escribió» only when they did (ADR-256): our message last is «Esperando a…».
-        verbKey: e.relation === 'talking' && e.last_turn?.[0]?.direction === 'outbound' ? 'wait' : conversationVerbKey(e.relation, overdue),
+        // «Te escribió» only when they did (ADR-256): our message last, with the step due, is «X no ha contestado · insistir».
+        verbKey: e.relation === 'talking' && e.last_turn?.[0]?.direction === 'outbound' ? 'chase' : conversationVerbKey(e.relation, overdue),
         overdue,
         conversationId: e.id,
         workspaceId: e.workspace_id ?? null,

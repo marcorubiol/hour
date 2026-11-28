@@ -141,7 +141,7 @@ describe('buildDeskFeed — fixed within-day order', () => {
       'en',
     );
     const items = feed.find((x) => x.sortKey === 3)!.runs[0].items;
-    expect(items.map((i) => i.verbKey)).toEqual(['wait', 'reply']);
+    expect(items.map((i) => i.verbKey)).toEqual(['chase', 'reply']);
     expect(waitingKind(items[0])).toBe('calls');
   });
 
