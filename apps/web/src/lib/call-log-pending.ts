@@ -122,12 +122,13 @@ export function flushCall() {
   try {
     const send = (method: string, url: string, body: unknown) =>
       fetch(url, { method, keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    // Without waiting for the event's instant: the call's own, or now (never ahead: what
-    // comes in after the call must still be ours to answer).
-    const patch = p.after?.(p.event.occurred_at ?? new Date().toISOString());
-    void send('POST', `/api/conversations/${p.conversationId}/events`, p.event)
-      .then(() => (patch ? send('PATCH', `/api/conversations/${p.conversationId}`, patch) : undefined))
-      .catch(() => {});
+    // Both leave now, side by side (Neon B6): a `.then` after an unloading page never runs.
+    // The call carries its own instant (a second ago if it was «now»), and «¿Y ahora?» settles
+    // up to that same instant, whichever lands first: never ahead of the call.
+    const at = p.event.occurred_at ?? new Date(Date.now() - 1000).toISOString();
+    const patch = p.after?.(at);
+    void send('POST', `/api/conversations/${p.conversationId}/events`, { ...p.event, occurred_at: at }).catch(() => {});
+    if (patch) void send('PATCH', `/api/conversations/${p.conversationId}`, patch).catch(() => {});
   } catch {
     /* the page is going: nothing to tell */
   }
