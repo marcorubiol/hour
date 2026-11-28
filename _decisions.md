@@ -9221,3 +9221,16 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin migración. `POST /api/mailout` devuelve además `left_out`; sin `CACHE_SCHEMA` (no se guarda en la caché).
 
 **Cómo se revierte.** Revertir el commit de C8.
+
+## [2026-11-28] ADR-265 · Buscar lo dicho y la ciudad; Zona por provincias y regiones (enmienda ADR-177 § 4)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H9). La lupa de la lista no buscaba en lo dicho («rider», lo que pidió Kursaal ayer: «ninguna coincide») ni en la ciudad («Girona» encontraba el Municipal pero no Temporada Alta, que está en Salt). «Zona» era una ciudad exacta: «salas de Cataluña sin contactar» no se podía. Marco eligió la opción A (C7).
+
+**Decisión.**
+1. **La lupa busca también en lo dicho y en la ciudad**: el cuerpo y el asunto de la historia de cada conversación, el texto de un mensaje de chat importado, y la ciudad de la organización y de su contacto, además de lo de antes (nombre, contacto, correo, espectáculo, línea). Cruza las etapas (ADR-258). Con un índice de trigramas sobre `lower(conversation_event.body)`.
+2. **Zona acepta una ciudad, una provincia o una región** («Cataluña», «Catalunya», «Girona», «Gerona», «Lleida»…; sin mayúsculas ni acentos, `private.zone_key`). Una fila entra si su ciudad es esa o si esa zona la contiene (`private.place_zone`: las capitales de provincia de España, las ciudades y pueblos con sala más comunes de Cataluña, el País Valencià, Euskadi, Navarra y las Illes Balears, y unas de Occitania e Île-de-France, con sus nombres en las lenguas de la gira). El campo lo dice («Ciudad, provincia o región: Cataluña, Girona, Lleida…») y sugiere las regiones y provincias. Con la etapa, «Por escribir» + «Cataluña» son las salas de Cataluña sin contactar.
+3. **Los datos de zona salen de un guion** (`scripts/place-zones.py`) que genera el INSERT y los nombres que sugiere el campo (`$lib/zones.ts`). Una ciudad que no está, sólo se encuentra por su nombre. Lo siguiente, si hace falta: generar la tabla del nomenclátor de GeoNames que ya usa `/api/places` (sus códigos de provincia y comunidad), con cobertura completa.
+
+**Datos.** Migración `20261128130200`: `private.zone_key`, la tabla de referencia `private.place_zone` (sin datos de ningún espacio, fuera de PostgREST), el índice y `conversation_feed` con la misma firma. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C7; volver a correr la función de 20261128130100; `DROP INDEX public.conversation_event_body_trgm_idx; DROP TABLE private.place_zone; DROP FUNCTION private.zone_key(text)`.

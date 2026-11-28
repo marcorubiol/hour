@@ -54,6 +54,7 @@
   import { tick, untrack } from 'svelte';
   import { toStore } from 'svelte/store';
   import { STAGES, STAGE_SLUG, defaultStage, type Stage } from '$lib/conversation-stage';
+  import { ZONE_NAMES } from '$lib/zones';
   import { MAILOUT_PICKS, NO_LINE, ORG_CLASSES, ZONA_MAX, parseListFilter, type MailoutPick, type OverviewResponse } from '$lib/conversation-overview';
   import type { ConversationFeedView, FeedConversationView, FeedThreadRow } from '$lib/conversation-feed';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -1222,13 +1223,18 @@
       {#if scopeLines.length > 0}
         <Select label={t('conversations.line', locale)} options={lineOptions} bind:value={() => lineFilter, setLine} />
       {/if}
+      <!-- A city, or a province or region that holds it (C7, ADR-265). -->
       <Input
         label={t('chat.zone', locale)}
         placeholder={t('chat.zone_ph', locale)}
         maxlength={ZONA_MAX}
+        list="conversations-zones"
         bind:value={zonaDraft}
         onchange={() => setZona(zonaDraft)}
       />
+      <datalist id="conversations-zones">
+        {#each ZONE_NAMES as z (z)}<option value={z}></option>{/each}
+      </datalist>
       <Select label={t('chat.kind', locale)} options={claseOptions} bind:value={() => listFilter.clase ?? 'any', setClase} />
       {#if canBulkSend(chip) && (mailoutOptions.length > 1 || listFilter.envio)}
         <Select label={t('conversations.mailout', locale)} options={mailoutOptions} bind:value={() => mailoutFilter, setMailout} />

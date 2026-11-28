@@ -280,8 +280,20 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cities = new Set(rows.map((r) => r.city?.trim().toLowerCase()).filter((c): c is string => !!c));
     for (const city of cities) {
       const want = rows.filter((r) => r.city?.trim().toLowerCase() === city).map((r) => r.id);
-      expect((await all(admin, { p_city: ` ${city.toUpperCase()} ` })).map((r) => r.id), city).toEqual(want);
+      // A city's name may also be a zone (ADR-265: «Girona» brings Salt too): every row that carries it is there.
+      expect((await all(admin, { p_city: ` ${city.toUpperCase()} ` })).map((r) => r.id), city).toEqual(expect.arrayContaining(want));
     }
+
+    // Zona por regiones (C7, ADR-265): una provincia o una región trae las ciudades que contiene.
+    const fest = orgOf.get(created[1]!)!;
+    const salt = await pgRpc('update_workspace_organization', admin, { p_organization_id: fest.id, p_name: fest.name, p_kind: 'festival', p_city: 'Salt' });
+    expect(salt.status, salt.error).toBe(200);
+    for (const zone of ['Cataluña', 'catalunya', 'Gerona']) {
+      const got = (await all(admin, { p_city: zone })).map((r) => r.id);
+      expect(got, zone).toEqual(expect.arrayContaining([created[0]!, created[1]!]));
+    }
+    const back = await pgRpc('update_workspace_organization', admin, { p_organization_id: fest.id, p_name: fest.name, p_kind: 'festival', p_city: null });
+    expect(back.status, back.error).toBe(200);
 
     // Por ciudad: las mismas filas, las que tienen ciudad antes que las que no.
     const byCity = await all(admin, { p_order: 'ciudad' });

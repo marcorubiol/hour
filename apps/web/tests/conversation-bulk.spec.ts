@@ -76,7 +76,7 @@ test.describe('bulk actions on the selection', () => {
   async function open(page: Page, chip = LENS) {
     await page.goto(chip);
     await waitForLoaded(page);
-    await page.getByRole('searchbox', { name: 'Search conversations and team…' }).fill(NAME);
+    await page.getByRole('searchbox', { name: 'Search what was said, the venue or the city…' }).fill(NAME);
     await expect(feedRows(page)).toHaveCount(3, { timeout: 30_000 });
   }
 
