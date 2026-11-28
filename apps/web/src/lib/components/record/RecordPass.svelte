@@ -742,7 +742,8 @@
        (Neon M7). */
     .stub__boxes:has(> :nth-child(5)) .stub__name {
       white-space: normal;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
+      hyphens: auto;
       line-height: 1.15;
     }
     .stub__lines {
