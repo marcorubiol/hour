@@ -118,3 +118,13 @@ export function withMyRole<T extends { id: string }>(
     };
   });
 }
+
+/**
+ * Los espacios donde importar, el de por defecto primero (H4, 28-11): el del
+ * alcance fijado; sin él, uno de equipo antes que el personal, que suele estar
+ * vacío y cuyos contactos la lente de la compañía no enseña.
+ */
+export function importSpaces(spaces: readonly { id: string; kind: 'personal' | 'team' }[], preferred: string | null): string[] {
+  const ids = [...spaces].sort((a, b) => Number(a.kind === 'personal') - Number(b.kind === 'personal')).map((s) => s.id);
+  return preferred && ids.includes(preferred) ? [preferred, ...ids.filter((id) => id !== preferred)] : ids;
+}

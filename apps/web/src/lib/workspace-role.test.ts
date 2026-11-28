@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   homeWorkspace,
+  importSpaces,
   isGuestIn,
   settingsSectionsFor,
   spaceWriteWorkspaces,
@@ -93,5 +94,21 @@ describe('withMyRole: the caller\'s own membership rows on each workspace', () =
       ['equip', 'all', 'board'],
       [null, null, null],
     ]);
+  });
+});
+
+describe('importSpaces (H4, 28-11)', () => {
+  const spaces = [
+    { id: 'me', kind: 'personal' as const },
+    { id: 'cia', kind: 'team' as const },
+    { id: 'other', kind: 'team' as const },
+  ];
+  test('sin alcance, un espacio de equipo antes que el personal', () => {
+    expect(importSpaces(spaces, null)).toEqual(['cia', 'other', 'me']);
+  });
+  test('el espacio del alcance va primero, también el personal', () => {
+    expect(importSpaces(spaces, 'other')).toEqual(['other', 'cia', 'me']);
+    expect(importSpaces(spaces, 'me')).toEqual(['me', 'cia', 'other']);
+    expect(importSpaces(spaces, 'gone')).toEqual(['cia', 'other', 'me']);
   });
 });
