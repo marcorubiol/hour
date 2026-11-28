@@ -1298,6 +1298,108 @@ export type Database = {
           },
         ]
       }
+      company_place: {
+        Row: {
+          address: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          date_id: string | null
+          google_place_id: string | null
+          id: string
+          kind: string
+          name: string | null
+          note: string | null
+          route_from: string | null
+          route_to: string | null
+          said_by: string | null
+          stage_id: string | null
+          updated_at: string
+          venue_id: string | null
+          visit_at: string | null
+          workspace_id: string
+        }
+        Insert: {
+          address?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          google_place_id?: string | null
+          id?: string
+          kind: string
+          name?: string | null
+          note?: string | null
+          route_from?: string | null
+          route_to?: string | null
+          said_by?: string | null
+          stage_id?: string | null
+          updated_at?: string
+          venue_id?: string | null
+          visit_at?: string | null
+          workspace_id: string
+        }
+        Update: {
+          address?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          google_place_id?: string | null
+          id?: string
+          kind?: string
+          name?: string | null
+          note?: string | null
+          route_from?: string | null
+          route_to?: string | null
+          said_by?: string | null
+          stage_id?: string | null
+          updated_at?: string
+          venue_id?: string | null
+          visit_at?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_place_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_place_said_by_fkey"
+            columns: ["said_by"]
+            isOneToOne: false
+            referencedRelation: "person"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_place_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "travel_stage"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_place_venue_id_fkey"
+            columns: ["venue_id"]
+            isOneToOne: false
+            referencedRelation: "venue"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_place_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversation: {
         Row: {
           contacted_undated: boolean
@@ -8409,6 +8511,10 @@ export type Database = {
           suppressed: boolean
           unsubscribed: boolean
         }[]
+      }
+      maps_take: {
+        Args: { p_kind: string; p_workspace_id: string }
+        Returns: boolean
       }
       mark_conversation_read: {
         Args: { p_conversation_id: string }

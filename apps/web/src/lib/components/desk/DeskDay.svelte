@@ -31,7 +31,7 @@
    * this file words and draws. It follows the scope (§ 13): the page hands it
    * the scoped rows, and the line under it counts what of yours stays out.
    */
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import Button from '$lib/components/Button.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -44,7 +44,14 @@
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
-  import { fetchJSON } from '$lib/api';
+  import { fetchJSON, mutateJSON } from '$lib/api';
+  import { floorFive, leaveAlert, leaveRefresh, leaveWritten, legEnd, nextRoadLeg, type Leave } from '$lib/leave';
+  import { askLiked, placeHref, placeName, placesFor, stopsOf, type CompanyPlace } from '$lib/company-place';
+  import { seenNames } from '$lib/place-names.svelte';
+  import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { mapsPref } from '$lib/maps-app.svelte';
+  import { session } from '$lib/session.svelte';
+  import type { EatTarget } from '$lib/components/EatSheet.svelte';
   import type { AppLate } from '$lib/roadsheet-late';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
@@ -93,6 +100,8 @@
     also?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
+    /** Out: the card holds the screen's one amber («Sal ya», «Sal en 15 min»), so the page quiets the others. */
+    hurry?: boolean;
     locale: Locale;
   }
 
@@ -115,12 +124,14 @@
     me = null,
     also = [],
     stays = [],
+    hurry = $bindable(false),
     locale,
   }: Props = $props();
 
   const kindLabel = (kind: SlipKind, voice?: Voice) => t(`planner.kind_${kind}`, locale, undefined, voice);
   const cap = (s: string) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
-  const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary);
+  /** «7h30», never «07h30»: one register in the whole piece (S4, review M7). */
+  const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
   const nbsp = (s: string) => s.replace(/ /g, ' ');
   /** «1 h 20 min», one figure that never breaks. */
   function duration(minutes: number): string {
@@ -412,8 +423,6 @@
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
-  let acts = $derived(Boolean(call?.phone || map || stayMap));
-  let actsN = $derived([call?.phone, map, stayMap].filter(Boolean).length);
 
   /* «TU HORA» (ADR-234): the list of who goes names you, so the big hour is the
      first stop of the day, «Estás a las», until it comes. Not with several
@@ -517,6 +526,128 @@
       : t('ahora.fresh_day', locale, { day: `${localeWeekdayShort(d, locale)} ${localeDayMonth(d, locale)}`, time });
   });
 
+  // ── «Sales a las 9h10 para llegar a las 11h40» (G3, ADR-277) ──────────
+  /* Today's legs of your trips, with their clock; the next road leg (a car
+     or a taxi) not yet arrived is the one the card answers for. */
+  let dayLegs = $derived(
+    agenda
+      ? agenda.points.flatMap((p) => (p.what.of === 'stage' ? [{ ...p.what.stage, tz: p.tz, workspaceId: (p.ref.row as DateEvent).project?.workspace_id ?? null }] : []))
+      : [],
+  );
+  let road = $derived(nextRoadLeg(dayLegs, now.getTime()));
+  /* With Google's key the Worker answers with traffic for that day and hour,
+     and asks again the same morning (its cache's TTL); without it, the leg as
+     written, «sin tráfico». Never from a device's old copy. */
+  /** Google's last trip time for the leg (not reactive: only the next ask reads it). */
+  let knownLeave: { id: string; seconds: number } | null = null;
+  const leaveQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['maps-leave', road?.id ?? '', road?.depart_at ?? '', road?.arrive_at ?? ''] as const,
+      enabled: Boolean(road?.id) && online,
+      staleTime: 10 * 60_000,
+      // Every two hours while the leg is far, every quarter in the three before (`leaveRefresh`).
+      refetchInterval: () => leaveRefresh(road?.depart_at ? Date.parse(road.depart_at) : Date.now(), Date.now()),
+      retry: false,
+      meta: { persist: false },
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        // Google's last answer: a refresh that agrees with it is one call (review 8).
+        const known = knownLeave && knownLeave.id === road!.id ? `&known=${knownLeave.seconds}` : '';
+        const r = await fetchJSON<{ leave: Leave | null; degraded?: string }>(`/api/maps/leave?stage=${road!.id}${known}`, signal);
+        knownLeave = r.leave?.traffic ? { id: road!.id, seconds: r.leave.seconds } : null;
+        return r;
+      },
+    })),
+  );
+  let leave = $derived(road ? ($leaveQuery.data?.leave ?? leaveWritten(road)) : null);
+  /** Google's time is said to the five minutes down; a written hour as written. */
+  let leaveMs = $derived(leave ? (leave.traffic ? floorFive(Date.parse(leave.leave_at)) : Date.parse(leave.leave_at)) : NaN);
+  /* Once the leg is under way (its written departure, or ten minutes after
+     Google's hour when that is later), the agenda says you are driving: the
+     line and its notice go, so «sal ya» never nags whoever already left. */
+  let leaveUntil = $derived(road?.depart_at ? Math.max(Date.parse(road.depart_at), leaveMs + 10 * 60_000) : leaveMs + 10 * 60_000);
+  let leaveShown = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
+  const shortHour = (iso: string, tz: string | null) => hour(iso, tz).replace(/^0(\d)/, '$1');
+  let leaveLine = $derived(
+    leave && road
+      ? t('leave.line', locale, { leave: shortHour(new Date(leaveMs).toISOString(), road.depart_tz ?? road.tz), arrive: shortHour(leave.arrive_at, road.arrive_tz ?? road.tz) })
+      : '',
+  );
+  let leaveHow = $derived(leave ? (leave.traffic ? t('leave.traffic', locale, { dur: duration(Math.round(leave.seconds / 60)) }) : t('leave.no_traffic', locale)) : '');
+  /* The active notice (Neon on G3): in the half hour before, and «sal ya». */
+  let leaveNow = $derived(leave && leaveShown ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
+  let leaveNotice = $derived(leaveNow ? (leaveNow.kind === 'now' ? t('leave.now', locale) : t('leave.soon', locale, { m: leaveNow.minutes })) : '');
+  $effect(() => {
+    hurry = Boolean(leaveNotice);
+  });
+
+  // ── «Comer» (G1, ADR-276) and the company's places (G2) ────────────────
+  /** Where «Comer» can look: the road ahead, the venue of a gig, tonight's hotel. */
+  let eatTargets = $derived.by((): EatTarget[] => {
+    const out: EatTarget[] = [];
+    if (road)
+      out.push({
+        near: 'route',
+        stage: {
+          id: road.id,
+          from: stagePlace(road.from_city, road.from_place),
+          to: stagePlace(road.to_city, road.to_place),
+          // The ends a map app can find: place, city, country (review M1).
+          from_addr: legEnd(road.from_place, road.from_city, road.from_country),
+          to_addr: legEnd(road.to_place, road.to_city, road.to_country),
+          from_city: road.from_city,
+          to_city: road.to_city,
+          depart_at: road.depart_at,
+        },
+      });
+    if (gig && actionPerf && mapParts.some(Boolean)) {
+      // «Calle Delicias 23, 50017 Zaragoza» already says Zaragoza: not twice (review M1).
+      const [addr, city] = mapParts;
+      const where = addr && city && addr.toLocaleLowerCase().includes(city.toLocaleLowerCase()) ? [addr] : mapParts;
+      out.push({ near: 'venue', where, venueId: actionPerf.venue?.id ?? null, city: sheet?.venue?.city ?? actionPerf.city });
+    }
+    if (stay.tonight) out.push({ near: 'hotel', where: stayMapParts(stay.tonight), city: stay.tonight.city });
+    return out;
+  });
+  let acts = $derived(Boolean(call?.phone || map || stayMap || eatTargets.length > 0));
+  let actsN = $derived([call?.phone, map, stayMap, eatTargets.length > 0].filter(Boolean).length);
+  let eatSpace = $derived((actionPerf ? perfWorkspaceId(actionPerf) : null) ?? stay.tonight?.workspace_id ?? road?.workspaceId ?? workspaces[0]?.id ?? '');
+  let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
+  let eatOpen = $state(false);
+  async function openEat() {
+    if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
+    eatOpen = true;
+  }
+
+  const queryClient = useQueryClient();
+  /* THEY COME BACK ON THEIR OWN (G2): the places of today's venue, of the
+     cities you sleep in, play or arrive at, and of today's roads. The read
+     asks only for these (and my visits to ask about). */
+  let placesCtx = $derived({
+    venueIds: [gig ? actionPerf?.venue?.id : null],
+    cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
+    routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
+  });
+  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
+  let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
+  let placesHere = $derived(placesFor(companyPlaces, placesCtx).slice(0, 4));
+  const placeLabel = (p: CompanyPlace) => placeName(p, seenNames.map) ?? t('places.google_place', locale);
+  /** Several cities today: each place says its own (review M8). */
+  let placesCities = $derived(new Set(placesHere.map((p) => p.city?.trim()).filter(Boolean)).size > 1);
+  /* «¿OS GUSTÓ X?» an hour after the meal (Neon on G2): one touch keeps it. */
+  /* Never «¿Os gustó Sitio de Google Maps?»: without a name, no question (review B3). */
+  let liked = $derived(askLiked(companyPlaces, session.user?.sub ?? null, now.getTime()).find((p) => placeName(p, seenNames.map)) ?? null);
+  let likedBusy = $state(false);
+  async function answerLiked(p: CompanyPlace, verdict: 'favorite' | 'avoid' | 'meh') {
+    likedBusy = true;
+    try {
+      if (verdict === 'meh') await mutateJSON('DELETE', `/api/company-places/${p.id}`);
+      else await mutateJSON('PATCH', `/api/company-places/${p.id}`, { kind: verdict });
+      await queryClient.invalidateQueries({ queryKey: ['company-places'] });
+    } finally {
+      likedBusy = false;
+    }
+  }
+
   // ── The hollow piece: «Hoy, nada en la agenda» and «Lo siguiente: …» (ADR-203 § 2) ──
   /** «mañana, tren a Girona», «martes, función? en Vic», «jue 19 nov, ensayo». */
   function nextWords(n: PulseNext, tomorrow = false): string {
@@ -557,6 +688,28 @@
   {#if project}<span class="piece__mark"
       ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} /></span
     >{/if}
+{/snippet}
+
+<!-- G2: your places of here, back on their own; one per line (review B5).
+     Google's own link for a Google place, the app this device prefers for
+     yours (MapLink), and no map to a place to avoid. -->
+{#snippet placesRows()}
+  {#if placesHere.length > 0}
+    <dt>{t('places.here', locale)}</dt>
+    <dd>
+      <ul class="piece__places" role="list" data-testid="desk-places">
+        {#each placesHere as p (p.id)}
+          {@const label = `${placeLabel(p)}${placesCities && p.city ? ` (${p.city})` : ''}`}
+          <li>
+            {#if p.kind === 'avoid'}<span>{label}</span
+              >{:else if p.google_place_id}<a class="piece__factlink" href={placeHref(p, mapsPref.app ?? 'apple')} target="_blank" rel="noopener noreferrer">{label}</a
+              >{:else}<MapLink class="piece__factlink" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} changeIn="settings">{label}</MapLink>{/if}
+            <span class="piece__placekind" data-kind={p.kind}>{t(`places.kind_${p.kind}`, locale).toLocaleLowerCase()}</span>
+          </li>
+        {/each}
+      </ul>
+    </dd>
+  {/if}
 {/snippet}
 
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
@@ -612,6 +765,15 @@
       {/if}
       {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span>{/if}
 
+      {#if leaveShown}
+        <!-- G3: the morning's question, answered; with its notice on the day. -->
+        <p class="piece__leave" data-testid="desk-leave">
+          {#if leaveNotice}<span class="piece__leave-now" role="status" data-testid="desk-leave-now">{leaveNotice}</span>{/if}
+          <span class="piece__leave-line">{leaveLine}</span>
+          <span class="piece__leave-how" data-traffic={leave?.traffic ? 'yes' : 'no'}>{leaveHow}</span>
+        </p>
+      {/if}
+
       {#if many}
         <!-- More than three (ADR-237): only what is left of today, in lines;
              what is done goes. The whole day is the Day's. -->
@@ -648,7 +810,9 @@
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
                 <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
                 {@render mark(p.ref.row.project)}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
-                    ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
+                    ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} />{#each stopsOf(p.what.stage.notes) as stop (stop)}<span
+                        class="piece__stop" data-testid="desk-leg-stop">{t('eat.stop_label', locale)}: {stop}</span
+                      >{/each}</span
                   >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
                 >{/if}
@@ -661,11 +825,12 @@
 
       {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
 
-      {#if facts.length > 0}
+      {#if facts.length > 0 || placesHere.length > 0}
         <dl class="piece__facts" data-testid="desk-facts">
           {#each facts as f (f.k)}<dt>{f.k}</dt><dd
               >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
             >{/each}
+          {@render placesRows()}
         </dl>
       {/if}
 
@@ -702,6 +867,11 @@
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
                   >{t('stay.map', locale)}</MapLink
+                >{/if}
+              {#if eatTargets.length > 0}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                    ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
+                  >{t('eat.act', locale)}</button
                 >{/if}
             </nav>
           {/if}
@@ -745,19 +915,54 @@
         <!-- H2: the hotel does not vanish when the day is over. -->
         <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
           {#each stayFacts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
+          <!-- At night, where you sleep: «abre hasta la 1» is news now (review M8). -->
+          {@render placesRows()}
         </dl>
         {#if stayMap}
-          <nav class="piece__acts piece__acts--single" aria-label={t('ahora.actions', locale)}>
+          <nav class="piece__acts" class:piece__acts--single={eatTargets.length === 0} aria-label={t('ahora.actions', locale)}>
             <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
               ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                 ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
               >{t('stay.map', locale)}</MapLink
             >
+            {#if eatTargets.length > 0}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+                ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                  ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
+                >{t('eat.act', locale)}</button
+              >{/if}
           </nav>
         {/if}
       {/if}
       {@render tomorrow()}
     </div>
+  {/if}
+
+  {#if liked}
+    <!-- G2, one touch after eating (Neon): «¿Os gustó Casa Pepe?». -->
+    <div class="day__liked" data-testid="desk-liked">
+      <p class="day__liked-q">{t('places.liked_q', locale, { name: placeLabel(liked) })}</p>
+      <div class="day__liked-acts">
+        <button type="button" class="day__liked-btn" disabled={likedBusy} onclick={() => void answerLiked(liked!, 'favorite')}>{t('places.liked_yes', locale)}</button>
+        <button type="button" class="day__liked-btn" disabled={likedBusy} onclick={() => void answerLiked(liked!, 'avoid')}>{t('places.liked_no', locale)}</button>
+        <button type="button" class="day__liked-btn" disabled={likedBusy} onclick={() => void answerLiked(liked!, 'meh')}>{t('places.liked_meh', locale)}</button>
+      </div>
+    </div>
+  {/if}
+
+  {#if Eat && eatTargets.length > 0}
+    <Eat
+      bind:open={eatOpen}
+      targets={eatTargets}
+      workspaceId={eatSpace}
+      workspaceIds={workspaces.map((w) => w.id)}
+      day={today}
+      noteHref={lensOn('planner') ? plannerDayHref('day', today) : null}
+      performanceId={gig ? (actionPerf?.id ?? null) : null}
+      tz={actionPoint?.tz ?? road?.tz ?? viewerTz}
+      {viewerTz}
+      {now}
+      {locale}
+    />
   {/if}
 
   {#if outside && settled && !errored}
@@ -984,6 +1189,7 @@
     --leg-faint: var(--surface-focus-faint);
   }
   .piece__before-btn {
+    min-block-size: var(--touch-target);
     padding: 0;
     border: 0;
     background: none;
@@ -1062,6 +1268,19 @@
     min-inline-size: 0;
     text-decoration: none;
   }
+  /* 44 px to the thumb without spacing the day out (review M8): the row's
+     link reaches up and down to the touch target, invisibly. */
+  a.piece__rowwhat::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: 0;
+  }
+  .piece__stop {
+    display: block;
+    font-size: var(--text-xs);
+    color: var(--leg-faint, var(--surface-focus-muted));
+  }
   a.piece__rowwhat:hover {
     text-decoration: none;
   }
@@ -1115,6 +1334,7 @@
   .piece__links button {
     display: inline-flex;
     align-items: center;
+    min-block-size: var(--touch-target);
     gap: var(--space-2xs);
     padding: var(--space-2xs) var(--space-xs);
     border-radius: var(--radius-m);
@@ -1193,6 +1413,91 @@
     position: relative;
     z-index: 2;
     display: grid;
+  }
+  /* G3: the hour to leave, on its own line; its notice is the one amber of
+     the screen (what is missing and in a hurry). */
+  .piece__leave {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-xs);
+    margin: 0;
+    padding-block-start: var(--space-s);
+    border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+    font-size: var(--text-s);
+  }
+  .piece__leave-line {
+    font-weight: 500;
+  }
+  .piece__leave-how {
+    color: var(--surface-focus-muted);
+  }
+  .piece__leave-now {
+    display: inline-flex;
+    align-items: center;
+    padding-inline: var(--space-xs);
+    border-radius: var(--radius-s);
+    background: var(--tone-warning-bg);
+    color: var(--tone-warning-fg);
+    font-weight: 600;
+  }
+  /* «Sitios», one per line, name and kind in one link (review B5). */
+  .piece__places {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-wrap: anywhere;
+  }
+  .piece__places li {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0 var(--space-xs);
+    min-block-size: var(--touch-target);
+  }
+  .piece__placekind {
+    color: var(--surface-focus-faint);
+  }
+  .piece__placekind[data-kind='avoid'] {
+    color: var(--surface-focus-muted);
+    text-decoration: underline;
+    text-decoration-style: dotted;
+  }
+  .day__liked {
+    display: grid;
+    gap: var(--space-xs);
+    padding: var(--space-s) var(--space-m);
+    border: var(--line-hairline) solid var(--border-color-dark);
+    border-radius: var(--radius);
+  }
+  .day__liked-q {
+    margin: 0;
+    font-weight: 500;
+    color: var(--heading-color);
+  }
+  .day__liked-acts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--piece-act-min)), 1fr));
+    gap: var(--space-xs);
+  }
+  .day__liked-btn {
+    min-block-size: var(--field-size);
+    padding-inline: var(--space-s);
+    border: var(--line-hairline) solid var(--border-color-dark);
+    border-radius: var(--radius-m);
+    background: none;
+    color: var(--heading-color);
+    font: inherit;
+    font-size: var(--text-s);
+    cursor: pointer;
+  }
+  .day__liked-btn:first-child {
+    border-color: var(--heading-color);
+    font-weight: 500;
+  }
+  .day__liked-btn:disabled {
+    opacity: 0.5;
   }
   .day__outside {
     margin: 0;

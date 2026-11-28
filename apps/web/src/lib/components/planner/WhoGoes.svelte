@@ -310,7 +310,7 @@
     }
     .who__change {
       flex: none;
-      min-block-size: 2.25rem;
+      min-block-size: max(2.25rem, var(--touch-target));
       padding: var(--space-2xs) var(--space-m);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);
