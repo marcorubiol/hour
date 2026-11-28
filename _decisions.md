@@ -4105,6 +4105,9 @@ carril de Desk.
 
 ## [2026-10-18] ADR-125 · Cuentas: a qué se ata un cobro y en qué base cuentan las cifras
 
+> **Superseded by ADR-258 (2026-11-28), solo en § 3.** La temporada mide en base: «vendido» es el caché y lo
+> cobrado se cuenta sin sus impuestos. El resto sigue.
+
 **Contexto.** Revisión de Cuentas del 2026-10-18 (uso, diseño, cifras y permisos; `build/coordination/review-books/`,
 fuera de git): las cifras no cuadraban entre Cuentas, Documentos y Desk. El cobro desde Cuentas iba siempre al bolo y
 nunca a la factura, el diálogo proponía el caché sin impuestos, y la base de «vendido» y «cobrado» no era la misma.
@@ -9123,6 +9126,83 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
 
+## [2026-11-28] ADR-258 · Cuentas: el negocio sin impuestos, el banco con impuestos (enmienda ADR-125 § 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`, M1 y M5; decisión
+K8 de Marco, opción A). Cuentas mezclaba sin decirlo cachés sin impuestos (2.400) y facturas con impuestos (2.544 =
++21 % IVA −15 % IRPF): «vendido» sumaba el total de lo facturado y el caché del resto (ADR-125 § 3), así que al
+emitir la factura de Zaragoza subía 312 € sin vender nada, y la ficha decía «cobrado 0 / 2.400» de una deuda de 2.544.
+
+**Decisión.**
+1. **El negocio, en base.** El caché, lo vendido, lo que falta por facturar y el resultado (ingresos menos gastos) se
+   cuentan siempre sin impuestos. «Vendido» es la suma de cachés contratados.
+2. **El banco, con impuestos y diciéndolo.** Lo que entra o entrará en el banco (lo que me deben de una factura emitida,
+   lo que entra en 30 días, los cobros, el total de una factura) va con su total, y a su lado la nota de sus impuestos,
+   «+21 % IVA −15 % IRPF» (`taxNote` en `$lib/money`; si varias facturas no coinciden, «con impuestos»).
+3. **Lo cobrado, pasado a base por su factura.** Un cobro contra una factura es dinero del banco, con impuestos: para
+   contarlo en el negocio se multiplica por la proporción de esa factura (subtotal / total), y 2.544 € de Olot son
+   2.400 € cobrados. Un cobro contra el bolo (el anticipo a la firma, ADR-086 D3) se pactó sobre el caché: es base
+   tal cual, y el anticipo de Zaragoza, 1.560 €, cuenta 1.560 € (`BoloMoney.collectedBase`, `pendingBase`).
+4. **Ninguna cifra se mueve sola al emitir.** Emitir solo pasa un bolo de «tengo que facturar» (en base) a «me deben»
+   (con impuestos): dos sitios distintos, cada uno con su base escrita.
+5. **Los gastos, como se apuntan.** Hour no sabe el IVA de un ticket: un gasto cuenta por su importe. El resultado
+   queda un poco por debajo del real cuando la compañía se deduce ese IVA; lo afina la gestoría.
+6. **Otros ingresos** (subvención, patrocinio, coproducción, ADR-259) no llevan impuestos en Hour: cuentan por su
+   importe, en euros (el cobro no tiene moneda propia).
+
+**Fuera.** Un cobro contra una factura cancelada sigue contando (ADR-125 § 8), con la proporción de esa factura.
+
+## [2026-11-28] ADR-259 · La portada de Cuentas son cuatro preguntas; el libro, debajo (enmienda ADR-117 § 1 a 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`; decisiones K1, K3,
+K4, K5 y K7 de Marco, todas en A). Marco: «no entro porque no entiendo». La portada daba unas veinte cifras de
+contable (vendido, facturado, esperado, contratado) antes del primer bolo, y ninguna contestaba sus cuatro preguntas
+del lunes: quién me debe, qué tengo que facturar, qué debo y cuánto ha quedado. «Por facturar 0 €» el día que el
+borrador de Zaragoza estaba listo.
+
+**Decisión.**
+1. **Cuatro tarjetas** (K1, `$lib/books-front`), cada una la suma de las filas que enseña (tres como mucho, «Ver los N»
+   lleva al libro filtrado):
+   - **Me deben**: lo emitido y sin cobrar, con impuestos y su nota (ADR-258); lo vencido es el único ámbar de la
+     pantalla (S1); «entra en 30 días» en la misma línea. Cada fila, «Ha pagado».
+   - **Tengo que facturar**: un trato confirmado o hecho, con caché y sin factura emitida, cuando ya está hecho, cuando
+     su borrador está listo o cuando su última función cae en los próximos 7 días (`INVOICE_SOON_DAYS`, M4). En base.
+     El verbo es «Hacer factura», o «Ver borrador» si lo hay (K2 lo convertirá en «Emitir»).
+   - **Debo**: por persona, lo que adelantó y nadie le ha devuelto.
+   - **Ha quedado**, de la temporada elegida: cobrado + por cobrar − gastado, en base, con la resta escrita.
+2. **«Pide atención» queda para lo que las tarjetas no dicen**: un contrato sin firmar y un trato sin caché. «Lo que
+   entra» mes a mes y la barra de la temporada salen de la portada.
+3. **El libro de bolos va debajo**, igual que antes, en segundo plano.
+4. **Calma** (S8) deja «Me deben», «Tengo que facturar» y «Pide atención»; «Debo», «Ha quedado» y el libro se pliegan.
+
+5. **Otros ingresos** (K4): subvención, patrocinio, coproducción u otro, colgados de un proyecto o de una línea. Son un
+   `payment` sin bolo ni factura, con `project_id` o `line_id` y `category` (`grant`, `sponsorship`, `coproduction`,
+   `other`): la columna y la RPC `create_payment` ya existían (ADR-086 § 4), así que no hay migración. Se apuntan
+   desde «Ha quedado» («+ ingreso») o la pestaña «Otros ingresos» del libro, con «Deshacer»; `GET /api/payments?other=1`
+   los lee. Cuentan en lo cobrado y en lo que ha quedado, por su fecha de cobro, en euros (ADR-258 § 6).
+6. **Resultado por espectáculo y gira** (K3): en Cuentas, debajo de «Pide atención», una tabla de la temporada con
+   cada proyecto y sus líneas (cobrado, por cobrar, gastado, queda, sin impuestos); en la ficha de la línea, el mismo
+   resultado de toda la gira encima de sus cachés (`ResultSum`). Los gastos de una gira suman los suyos y los de sus
+   bolos (A3); un espectáculo suma sus giras. Sustituye las tres cifras «confirmado sin facturar · facturado · cobrado»
+   del módulo de la línea.
+7. **Debo, por persona** (K5): sus adelantos sin devolver y un «Pagado» que los marca devueltos hoy, todos a la vez, con
+   «Deshacer». El caché por función de quien fue aún no existe en Hour (ni caché por persona y espectáculo ni su
+   cruce con «Quién va»): `TeamDebt.fees` es el sitio, hoy siempre vacío, para que entre sin tocar la tarjeta.
+8. **Una ficha del bolo** (K7): el vistazo del bolo, el mismo desde Cuentas, Hoy, la función y el buscador. En el libro,
+   la fila entera lo abre (la ficha desplegada en la tabla desaparece) y `#bolo-<id>` marca la fila y lo abre. La
+   ficha lleva los verbos de la fila: «Ha pagado», «Recordar» (si se debe) y «Hacer factura» (si no hay documento);
+   van a Cuentas con su diálogo abierto (`act=pay|remind|invoice`), también estando ya en Cuentas. Sobre Cuentas no
+   dice «Abrir en Cuentas».
+9. **«Ha pagado» y «Recordar» en la fila** de lo que se debe, en «Me deben» y en el libro. «Recordar» sustituye a
+   «Reclamar» en Cuentas y en la ficha: propone el texto (factura, importe, función, fecha esperada), que se copia,
+   se abre en el correo o se lleva a la conversación del bolo. En el libro, vencido y por facturar van en tinta: el
+   ámbar de la pantalla es el de «Me deben» (S1).
+10. **Una factura pasa a pagada con su anticipo** (revisión de Neon, B1; migración `20261128140000`): lo pagado de una
+    factura es lo cobrado contra ella más lo cobrado contra su bolo sin factura, si la factura es entera de ese bolo
+    (la regla de `boloCredits`). Lo calcula `invoice_paid_amount`, que leen el disparador que deriva el estado y el
+    guardián que impide ponerlo a mano. Un anticipo que se apunta o se quita después de emitir recalcula las facturas
+    de su bolo. Prueba local: `supabase/tests/invoice_paid_counts_bolo_advance.sql`; RLS: `payment.test.ts`.
+
 ## [2026-11-28] ADR-260 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/`, `planificador-viajes.md` y `marco-sistema.md`). Marco puntuó el Planificador con un 5 y eligió la opción A en S3, S12, P2, P3, P4, P6, P7 y P8.
@@ -9143,6 +9223,132 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-planificador`.
 
+## [2026-11-28] ADR-261 · Conversaciones es la temporada en etapas (enmienda ADR-176 § 4 y 5, ADR-177 § 4 y 5)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, `build/coordination/revision-usabilidad-2811/conversaciones.md`, hallazgos H1, H2 y H6). Marco la puntuó con un 3 «porque no acabo de entenderlo». Cada sala llevaba a la vez cinco ejes (turno, relación, temperatura, bolo y siguiente paso) en cinco vocabularios; «Nos toca» contaba tratos cerrados y al entrar abría uno; lo que se persigue esta semana no se veía hasta el día que vencía. Marco piensa en una lista de salas que avanza por etapas: «escribí a 150; estas contestaron; a estas las persigo esta semana; estas ya son bolo». Eligió la opción A (C1).
+
+**Decisión.**
+1. **La lista se ordena en cinco etapas, cada una con su cifra:** Por escribir · Esperando · Hablando · Bolo · No esta vez (`?etapa=por-escribir|esperando|hablando|bolo|no-esta-vez`). Una sala está en una sola. La regla es `stageOf` (`$lib/conversation-stage`), con su espejo en SQL en `conversation_feed` (`stage` en cada fila, `p_stage` para filtrar; migración `20261128130000`): «no esta vez» en vigor > un bolo en opción o firme de esta temporada (su última función desde el inicio de la temporada del espacio, o sin fecha todavía) > han contestado alguna vez > les escribimos > nada. Un bolo propuesto todavía no es Bolo; uno de otra temporada tampoco: a esa sala se le vuelve a escribir. El panel (`/api/conversations/overview`) cuenta cada etapa y cuántas de ella nos tocan (`stages`).
+2. **Sustituye los chips Todo · Sin contactar · Nos toca · Sin noticias.** Relación y temperatura dejan de ser filtros a la vista (salen de «Filtrar»): la etapa las dice. Sus parámetros (`?turno=`, `?temp=`, `?relacion=`) siguen filtrando los enlaces de Hoy, del Desk y de Envíos, y entonces la lista cruza las etapas: ninguna pestaña está puesta y cada fila nombra la suya. La búsqueda también cruza las etapas.
+3. **Lo que te toca sube con un punto** de tinta delante de lo último dicho (una respuesta pendiente o un siguiente paso vencido, la regla de `shownTurn`); un paso vencido dice «Volver a escribir: <su nota>». La pestaña de una etapa con algo que te toca lleva el mismo punto. **El día de volver a escribir va a la derecha**, en el hueco de la hora, con una flecha: «→ mañana», el día de la semana si es de los seis siguientes («→ mar»), si no el día y el mes. Vencido, su día sin flecha («ayer», «27 nov»), nunca el del último mensaje. El siguiente paso se llama siempre «Volver a escribir».
+4. **Se entra en Hablando**, donde están las respuestas; vacía, en la primera etapa con algo. «No esta vez» va plegada (más callada, y sin pestaña si está vacía). El panel de al lado ya no abre ninguna conversación al entrar: dice cuántas te tocan y deja abrir la que más espera.
+5. **Equipo** (los hilos de los bolos) no es una etapa: va aparte, al final de la fila de pestañas, sin color.
+
+**Qué enmienda.** ADR-176 § 4 (los chips) y § 5 (el panel en reposo); ADR-177 § 4 y § 5 en lo que tocan a los chips («Sin contactar» como chip, «Nos toca» y «Sin noticias»). La relación (ADR-138 § 4) y la temperatura (ADR-117 § 5) siguen calculándose para Hoy, el Desk y Envíos.
+
+**Datos.** Sin tablas: una función de lectura (`conversation_feed`, firma de 19 a 20). `CACHE_SCHEMA` sube (el panel trae `stages`; la lista, `stage`).
+
+**Cómo se revierte.** Revertir los commits de C1 en la rama `claude/repaso-conversaciones` y la migración (DROP de la firma de 20 y el bloque de 20261103120000).
+
+## [2026-11-28] ADR-262 · La fila dice lo que se dijo: el trozo del cuerpo (cierra lo que ADR-176 dejó pendiente)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H3). La segunda línea de la fila leía el asunto del último evento; lo apuntado a mano no tiene asunto, así que sin buzón ninguna fila decía qué contestaron. El PR #81 puso un puente (el Worker leía la primera línea de lo apuntado sin asunto, sólo en la lista común). Marco eligió la opción A (C2): «Xavier: Ens interessa el 12. Ens podeu enviar el rider…».
+
+**Decisión.**
+1. **La fila dice el trozo del cuerpo de lo último dicho**, antes que el asunto: quién («Tú», o su contacto si no se llama como la casa) y lo que dijo. Una llamada o una reunión lo dicen delante («Tú: Llamada · tornar a trucar dimarts»). Sin cuerpo, el asunto; sin nada, la clase. La regla de la fila es `saidLine` (`$lib/conversation-row`), la misma para la lista, Hoy y las fichas.
+2. **El trozo lo calcula la base** (`private.said_snippet`, migración `20261128130100`): el cuerpo hasta la cita del mensaje anterior («>», «On … wrote:», «El … va escriure:», «-----Original Message-----»), sin la primera línea cuando es sólo el saludo («Hola Marco,», acaba en «,», «:» o «!»; «Hola, sí nos interesa el 12» se queda), en una línea y 160 caracteres como mucho. Se calcula sólo para las filas de la página. Llega en `conversation_feed` (`last.snippet`) y, para toda lectura por PostgREST, como campo calculado (`snippet:conversation_event_said` en el embebido `last_turn`). Un mensaje importado de un chat lee el cuerpo de su `channel_message`.
+3. **Lo que te toca lo dice entero**, hasta dos renglones (con el punto de ADR-261).
+4. Se quita el puente del PR #81 (`lastSnippets`).
+
+**Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-261 en esta rama (la fila trae `snippet`).
+
+**Cómo se revierte.** Revertir el commit de C2 y volver a correr la función de 20261128130000; `DROP FUNCTION public.conversation_event_said(public.conversation_event), private.said_snippet(text)`.
+
+## [2026-11-28] ADR-263 · Apuntar una llamada acaba con «¿Y ahora?» (enmienda ADR-182)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H7). Apuntar «llamé y le vuelvo a llamar el martes» eran 9 clics, 2 textos y 2 pantallas: el diálogo no dejaba poner el día y anunciaba «esperando su respuesta» después de llamar tú. El PR #81 lo alivió llevando a la ficha con el siguiente paso abierto. Marco eligió la opción A (C5).
+
+**Decisión.**
+1. **El diálogo de llamada termina con «¿Y ahora?»**: «Espero que me llamen» (por defecto) o «Llamo yo» con atajos de día: mañana y los dos días laborables siguientes («mañana · lun 30 nov · mar 1 dic»), y «Otro día» con su fecha. Todo en la misma pantalla; ya no se salta a la ficha.
+2. **Las dos dan por atendido lo de antes** (habéis hablado): `reply_settled_at` = el instante de la llamada. «Llamo yo» deja además el día como siguiente paso (`next_action_at`, nota «llamar»), que la fila enseña a la derecha («mar», ADR-261).
+3. **Se escribe y se deshace con la llamada**: el cambio viaja en la llamada pendiente (`$lib/call-log-pending`, `after`) y se escribe tras ella con el instante que devuelve; «Deshacer» no escribe ninguno de los dos. Al cerrar la pestaña sale con `keepalive`.
+
+**Sin cambios de datos.** Usa el PATCH de siempre. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C5.
+
+## [2026-11-28] ADR-264 · Sin buzón, el campo de una conversación es «Apuntar»; el equipo, una pestaña aparte sin color (enmienda ADR-184 y ADR-185)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H8). Sin buzón conectado (el caso de hoy), el campo de abajo caía en la nota del equipo, en una caja ámbar grande («David Casas no lo ve», «Guardar para el equipo»), y apuntar lo que dijo la sala era un botón de raya discreto en la esquina. Marco eligió la opción A (C6): lo que haces con una sala es apuntar, no escribir al equipo.
+
+**Decisión.**
+1. **Sin buzón que envíe, o sin el correo del contacto, el campo es «Apuntar»**, la primera pestaña y la elegida: «Qué le dijiste o qué te dijo», con qué fue (correo, mensaje, llamada, reunión, apunte, en ese orden) y quién empezó dicho con el verbo («Le escribí · Me escribió», «Le llamé · Me llamó»). Por defecto, un correo suyo: lo que falta en la fila es lo que contestaron. Una sola frase de ayuda y, al pie, «Conectar un buzón». Con buzón, el orden de ADR-184 no cambia.
+2. **Equipo pasa a una pestaña secundaria**, al final y más pequeña.
+3. **El campo del equipo no lleva ámbar**: borde discontinuo, sin fondo (la regla S1 del repaso: el ámbar es para lo que falta y tiene prisa; lo del equipo va sin color).
+4. «Quién empezó» con el verbo vale también en el diálogo de llamada (ADR-263): «Le llamé · Me llamó».
+
+**Sin cambios de datos.** Sin API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C6.
+
+## [2026-11-28] ADR-265 · Un «sí» se convierte en bolo desde la conversación: «Dijo que sí» (enmienda ADR-138 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H5). «+ Opción con esta sala» era un enlace de 11 px escondido en Detalles que creaba a ciegas una opción sin fecha y sin deshacer; el aviso mandaba al Planificador, donde no aparecía. Un sí con fechas eran 9 a 10 clics y 3 pantallas, y el caché iba aparte. Marco eligió la opción A (C4).
+
+**Decisión.**
+1. **«Dijo que sí» es un botón a la vista en los hechos de la ficha** mientras la sala no está en la etapa Bolo (un bolo de otra temporada no lo esconde). En Detalles, el mismo diálogo como «+ Otro bolo con esta sala» cuando ya lo tiene.
+2. **Abre un alta en una pantalla** (`SaidYesDialog`, `$lib/said-yes`) con la sala (lugar y ciudad de su organización), el espectáculo y el estado ya puestos (Confirmado; también opción o 1.ª opción), una o varias fechas y el caché. Al guardar, el bolo nace colgado de la conversación y cada fecha es una función suya, con el mismo estado, en una sola transacción (`public.said_yes`, migración `20261128130400`, por `POST /api/conversations/:id/said-yes`): o todo o nada, y reintentar tras un fallo no duplica el bolo. Sale en el Planificador y la sala pasa a la etapa Bolo (ADR-261). Sin fecha queda como opción, y el aviso enlaza a los bolos del espectáculo, nunca al Planificador.
+3. **La ficha dice la etapa**, no la relación, en su línea de hechos («Bolo ▾», con el mismo menú de «No esta vez»).
+4. Se quita la creación a ciegas («+ Opción con esta sala»).
+
+**Sin cambios de datos.** Usa las altas de siempre (`create_bolo`, `create_performance`, con sus permisos: `edit:money` para el bolo). Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C4.
+
+## [2026-11-28] ADR-266 · Lo importado llega a la difusión con una pregunta (cierra la tarea 118; enmienda ADR-201 § 1)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H4). Importar una hoja de salas dejaba los contactos en el directorio: la lista de Conversaciones seguía igual y no se les podía escribir en bloque (ADR-201 § 1 lo decidió así para no llenar la lista sin preguntar). El primer gesto de un booker, «pego mi hoja y les escribo», acababa en un callejón. Marco eligió la opción A (C3).
+
+**Decisión.**
+1. **Al acabar de importar, una pregunta**: «¿Las añades a la difusión de <espectáculo>?» (con los espectáculos del espacio para elegir si hay varios), «Sí, añadirlas» y «Ahora no». Sólo si la importación trajo algo y el espacio tiene espectáculos.
+2. **Sí abre una conversación por sala** en ese espectáculo (`POST /api/contact-imports/:id/difusion`, `$lib/contact-import-difusion`): una por organización nacida o completada en la importación, con su primer contacto importado como principal, y una por persona sin casa. Por el alta de siempre (`create_conversation`, con `edit:conversation`). Nacen sin contactar: en «Por escribir» (ADR-261). Las que ya tenían una en ese espectáculo se cuentan («2 ya estaban») y se dejan. Al final, «N conversaciones abiertas en Vol Ras, en «Por escribir». Verlas».
+3. **Deshacer la importación** después de añadirlas deja lo que ya tiene conversación (`undo_contact_import` lo cuenta como tocado); las conversaciones se quedan.
+
+**Sin cambios de datos.** Un endpoint nuevo sobre funciones existentes; sin migración ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C3.
+
+## [2026-11-28] ADR-267 · Un envío que se entiende: una cifra, «por qué puedes escribirle» y nunca a lo cerrado (enmienda ADR-180)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H10). El borrador de un envío hablaba en jerga («Sin base · Apuntar base» dieciséis veces) y contaba cuatro cifras distintas («19 destinatarios», «1 / 17», «la base de 16», «0 listos»). «Hola {{nom}},» salía tal cual sin aviso. El atajo de elegir metía las 19 salas del espectáculo, también las confirmadas y cobradas. Marco eligió la opción A (C8); Neon añadió elegir por etapa y zona excluyendo siempre lo confirmado, cobrado o «no esta vez».
+
+**Decisión.**
+1. **Una cifra arriba: «16 listos de 19»**, encima de la lista y en la barra de enviar. Debajo, plegado, «Por qué no salen 3» con cada motivo y su cuenta.
+2. **«Base» se dice «Por qué puedes escribirle»** (el botón de la fila, el diálogo, el estado «Falta por qué puedes escribirle» y lo que falta para enviar). Una acción en bloque en el desglose: «Es su correo profesional (16)» apunta `sector` a todos los que no lo tienen.
+3. **Un campo que no existe** (`{nom}`, `{{nom}}`) se marca debajo del texto, además de en la vista previa, y **bloquea el envío** («Para enviar falta: un campo que no existe: {{nom}}»).
+4. **Se elige por etapa y zona** en la lista (ADR-261; «Escribir a N» sale ya desde cualquier etapa, no sólo bajo la etiqueta Difusión) y **nunca se escribe a lo cerrado**: `POST /api/mailout` quita las salas con un bolo firme de esta temporada (confirmado, hecho, facturado, cobrado) y las de «no esta vez» (`$lib/mailout-pick`, en lotes de 150), y lo dice («8 se quedan fuera: confirmadas, cobradas o «no esta vez»»). Una opción sí recibe. **La base lo vuelve a mirar al poner en cola** (`queue_mailout`, migración `20261128130300`): una sala que confirmó después de crear el borrador queda fuera con `booked` («Ya es bolo»), como «no esta vez». El servidor también rechaza un campo desconocido al enviar (409 `unknown_fields`).
+
+**Sin cambios de datos.** Sin migración. `POST /api/mailout` devuelve además `left_out`; sin `CACHE_SCHEMA` (no se guarda en la caché).
+
+**Cómo se revierte.** Revertir el commit de C8.
+
+## [2026-11-28] ADR-268 · Buscar lo dicho y la ciudad; Zona por provincias y regiones (enmienda ADR-177 § 4)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H9). La lupa de la lista no buscaba en lo dicho («rider», lo que pidió Kursaal ayer: «ninguna coincide») ni en la ciudad («Girona» encontraba el Municipal pero no Temporada Alta, que está en Salt). «Zona» era una ciudad exacta: «salas de Cataluña sin contactar» no se podía. Marco eligió la opción A (C7).
+
+**Decisión.**
+1. **La lupa busca también en lo dicho y en la ciudad**: el cuerpo y el asunto de la historia de cada conversación, el texto de un mensaje de chat importado, y la ciudad de la organización y de su contacto, además de lo de antes (nombre, contacto, correo, espectáculo, línea). Cruza las etapas (ADR-261). Sin índice nuevo: es un `EXISTS` por candidata por el índice de la conversación; uno de trigramas no se usaría.
+2. **Zona acepta una ciudad, una provincia o una región** («Cataluña», «Catalunya», «Girona», «Gerona», «Lleida»…; sin mayúsculas ni acentos, `private.zone_key`). Una fila entra si su ciudad es esa o si esa zona la contiene (`private.place_zone`: las capitales de provincia de España, las ciudades y pueblos con sala más comunes de Cataluña, el País Valencià, Euskadi, Navarra y las Illes Balears, y unas de Occitania e Île-de-France, con sus nombres en las lenguas de la gira). El campo lo dice («Ciudad, provincia o región: Cataluña, Girona, Lleida…») y sugiere las regiones y provincias. Con la etapa, «Por escribir» + «Cataluña» son las salas de Cataluña sin contactar.
+3. **Los datos de zona salen de un guion** (`scripts/place-zones.py`) que genera el INSERT y los nombres que sugiere el campo (`$lib/zones.ts`). Una ciudad que no está, sólo se encuentra por su nombre. Lo siguiente, si hace falta: generar la tabla del nomenclátor de GeoNames que ya usa `/api/places` (sus códigos de provincia y comunidad), con cobertura completa.
+
+**Datos.** Migración `20261128130200`: `private.zone_key`, la tabla de referencia `private.place_zone` (sin datos de ningún espacio, fuera de PostgREST) y `conversation_feed` con la misma firma. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C7; volver a correr la función de 20261128130100; `DROP TABLE private.place_zone; DROP FUNCTION private.zone_key(text)`.
+
+## [2026-11-28] ADR-269 · El público sale de Conversaciones: vive en su espectáculo, «Público» (enmienda ADR-176 § 2 y § 8, ADR-173 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026; lo vio Neon). «Envíos» mezclaba tres trabajos: escribir a programadores, la temporada y las listas del público con consentimiento (RGPD); «Invitar al público» creaba borradores vacíos sin aviso. Marco eligió la opción A (C9): una lente, un trabajo.
+
+**Decisión.**
+1. **Conversaciones queda para salas y programadores.** Envíos lista sólo la difusión (`tipo=difusion`), sin el filtro Todos · Difusión · Invitaciones ni las listas del público al lado; una línea dice dónde están. «Nuevo envío» abre directamente la selección (por etapa y zona, ADR-267). «Invitar a N» desde la selección sigue: invita a profesionales a una invitación, que vive en su espectáculo.
+2. **El público vive en la ficha del espectáculo, «Público»** (`#publico`, `ProjectAudience`): sus invitaciones (las del espectáculo y las de su espacio sin espectáculo, nacidas antes desde una lista) y las listas del público de su espacio (el mismo panel). «Invitar al público» crea la invitación ya con el espectáculo (`create_invitation` con `p_project_id`).
+3. **Las rutas antiguas redirigen**: `?etiqueta=audience`, `?view=audience` y `?view=envios&tipo=invitaciones` llevan a «Público» del espectáculo del ámbito, o del primero de sus espacios. Un espacio con listas y sin ningún espectáculo las sigue viendo en Envíos.
+4. **La barra de la temporada de Envíos habla en etapas** (ADR-261), no en relaciones: «Gira d'hivern 2026 · 9 Bolo» en vez de «9 Hablando» con ocho confirmados. Un tramo abre esa pestaña con su línea (`?etapa=…&linea=…`).
+
+**Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-261 en esta rama).
+
+**Cómo se revierte.** Revertir el commit de C9.
+
 ## [2026-11-28] ADR-270 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`). Marco eligió la opción A en H2, H3, H5, H8, S9 y G6.
@@ -9155,7 +9361,7 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 5. **El bolo en una línea (S9).** Bajo el pase, «Bolo 2 funciones · cobrado en parte · 5.200 € · con Teatro de las Esquinas ›»: el dinero (solo con `read:money`) abre el bolo en Cuentas y la sala abre la conversación. «Hablar» pasa a «Equipo». «‹ Volver» se ve también en escritorio en la página de la función.
 6. **Cerrar el bolo (G6).** Del día siguiente a la última función y durante tres días, un bolo por facturar pide una vez en Hoy: «Zaragoza terminado: ¿emitimos la factura de 5.200 € y revisamos los 4 gastos?» con «Cerrar el bolo», que abre el bolo en Cuentas. Neutro, no ámbar.
 
-**Cambios de datos.** Migraciones `20261128150000_stay.sql` (tabla `stay`, RLS por `read:performance`/`edit:performance`, textos migrados, `get_public_roadsheet` con `stays`) y `20261128151000_late_from_app.sql` (`roadsheet_late_notice.share_id` opcional y `reporter_id`, `late_state`, `report_late`, `roadsheet_late_notices` sin el aviso propio). API: `/api/stays`, `/api/stays/:id`, `/api/performances/:id/late`; la hoja lleva `stays`. `CACHE_SCHEMA` 46.
+**Cambios de datos.** Migraciones `20261128150000_stay.sql` (tabla `stay`, RLS por `read:performance`/`edit:performance`, textos migrados, `get_public_roadsheet` con `stays`) y `20261128151000_late_from_app.sql` (`roadsheet_late_notice.share_id` opcional y `reporter_id`, `late_state`, `report_late`, `roadsheet_late_notices` sin el aviso propio). API: `/api/stays`, `/api/stays/:id`, `/api/performances/:id/late`; la hoja lleva `stays`. `CACHE_SCHEMA` 47.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).
 

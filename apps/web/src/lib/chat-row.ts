@@ -3,12 +3,12 @@
  * como en una app de mensajería. Puro: sin red y con `now` inyectable.
  */
 
-import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayShort, timeInTz } from './datetime';
+import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, timeInTz } from './datetime';
 import { LOCALE_TAG, t, type Locale } from './i18n';
-import { eventKindLabel, type ConversationEventKind, type ConversationItem } from './conversation';
+import type { ConversationItem } from './conversation';
 import { daysSince, notNowInForce, relationLabel, type Relation, type RelationInput } from './conversation-relation';
 import type { TurnBolo, TurnEvent, TurnRow } from './conversation-overview';
-import { rowTurn, type RowTurn } from './conversation-row';
+import { rowTurn, saidLine, type RowTurn } from './conversation-row';
 import { zoneDay } from './zone-format';
 
 function dayInZone(iso: string, tz: string): string {
@@ -83,10 +83,7 @@ export function chatLast(c: ChatSource, locale: Locale): { lead: string | null; 
   const ev = c.last;
   // Nada dicho aún: sin contactar lo dice; una contactada por sello dice su relación.
   if (!ev) return { lead: null, last: c.relation && c.relation !== 'never' ? relationLabel(c.relation, locale) : t('chat.never', locale) };
-  const kind = ev.kind as ConversationEventKind | null | undefined;
-  const said = ev.subject || ev.snippet || null;
-  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: said };
-  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: said };
+  return saidLine(ev, c.person, locale);
 }
 
 /**
@@ -102,6 +99,33 @@ export function chatNextStep(
   if (!day || daysSince(day, now) >= 0 || notNowInForce(row, now)) return null;
   const tag = LOCALE_TAG[locale];
   return t('chat.next_step', locale, { day: `${localeWeekdayShort(day, tag)} ${localeDayMonthNear(day, localDayISO(now), tag)}` });
+}
+
+/**
+ * El día de volver a escribir, a la derecha de la fila (ADR-261): «mañana»,
+ * el día de la semana si es de los seis siguientes («mar»), si no el día y el
+ * mes («4 dic»). Sólo lo que está por venir: vencido, la fila lleva el punto.
+ * `long` lo dice entero para el lector de pantalla.
+ */
+export function chatNextDay(
+  row: Pick<RelationInput, 'not_now_at' | 'not_now_until' | 'last_in'> & { next_action_at: string | null },
+  now: Date,
+  locale: Locale,
+): { short: string; long: string; late: boolean } | null {
+  const day = row.next_action_at?.slice(0, 10);
+  if (!day || notNowInForce(row, now)) return null;
+  const days = -daysSince(day, now);
+  const tag = LOCALE_TAG[locale];
+  const dm = localeDayMonthNear(day, localDayISO(now), tag);
+  const long = `${localeWeekdayLong(day, tag)} ${dm}`;
+  // Due or late (Neon M1): its own day stays on the right, not the last message's.
+  if (days <= 0) {
+    const when = days === 0 ? t('chat.today', locale) : days === -1 ? t('chat.yesterday', locale) : dm;
+    return { short: when, long: t('chat.next_step_late', locale, { day: long }), late: true };
+  }
+  // Ahead, with an arrow: «→ mar» never reads like the day of a past message.
+  const when = days === 1 ? t('chat.tomorrow', locale) : days < 7 ? localeWeekdayShort(day, tag) : dm;
+  return { short: t('chat.next_short', locale, { day: when }), long: t('chat.next_step_long', locale, { day: long }), late: false };
 }
 
 /** Una palabra de la línea de contexto; `ink` la pone en tinta (lo que nos toca). */

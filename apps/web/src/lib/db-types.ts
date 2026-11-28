@@ -6333,6 +6333,21 @@ export type Database = {
           venue_name: string | null
         }[]
       }
+      said_yes: {
+        Args: {
+          p_city: string
+          p_conversation_id: string
+          p_days?: string[]
+          p_fee_amount?: number
+          p_status: Database["public"]["Enums"]["performance_status"]
+          p_venue_name: string
+        }
+        Returns: Json
+      }
+      conversation_event_said: {
+        Args: { e: Database["public"]["Tables"]["conversation_event"]["Row"] }
+        Returns: string
+      }
       conversation_feed: {
         Args: {
           p_city?: string
@@ -6350,6 +6365,7 @@ export type Database = {
           p_relation?: string
           p_season?: boolean
           p_season_line_ids?: string[]
+          p_stage?: string
           p_tag?: string
           p_temp?: string
           p_turn?: string
@@ -9920,6 +9936,7 @@ export type Database = {
         | "cancelled"
         | "unavailable"
         | "not_now"
+        | "booked"
       mailout_status:
         | "draft"
         | "review"
@@ -10208,6 +10225,7 @@ export const Constants = {
         "cancelled",
         "unavailable",
         "not_now",
+        "booked",
       ],
       mailout_status: [
         "draft",

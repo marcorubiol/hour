@@ -163,7 +163,9 @@ test.describe('planner laws (ADR-095)', () => {
     page,
   }) => {
     // ADR-209 head (16-11): the Agenda and the Month are scrolled, so no
-    // arrows; the Board pans with its dial; the Day keeps them by its title.
+    // arrows; the Board pans with its dial. The Day had them by its title,
+    // and there is no Day screen any more (ADR-251): its address opens a
+    // scrolled drawing with the day open in place, so no arrows there either.
     await planner(page, 'agenda');
     await expect(page.locator('.cal__arw')).toHaveCount(0);
     await expect(page.locator('.lenshead__tools .cal__now:not(.cal__whoout)')).toHaveCount(1);
@@ -171,7 +173,8 @@ test.describe('planner laws (ADR-095)', () => {
     await expect(page.locator('.cal__dial .cal__arw')).toHaveCount(2);
     await expect(page.locator('.lenshead__aside .cal__arw')).toHaveCount(0);
     await planner(page, 'day');
-    await expect(page.locator('.lenshead__aside .cal__arw')).toHaveCount(2);
+    await expect(page.getByTestId('day-open').first()).toBeVisible();
+    await expect(page.locator('.cal__arw')).toHaveCount(0);
     await planner(page, 'month');
     await expect(page.locator('.cal__arw')).toHaveCount(0);
     await expect(page.locator('.lenshead__tools .cal__now:not(.cal__whoout)')).toHaveCount(1);
@@ -308,7 +311,7 @@ test.describe('planner laws (ADR-095)', () => {
      (measured 2026-10-24: 27.5 s for the ten, alone), so the law went red
      whenever the network was a little slower, at whichever load the budget
      ran out on. Each view is its own claim and gets its own budget. */
-  for (const view of ['day', 'month', 'agenda', 'board']) {
+  for (const view of ['month', 'agenda', 'board']) {
     test(`THE VIEWS SURVIVE A RELOAD — the state is in the URL (${view})`, async ({ page }) => {
       await planner(page, view);
       await page.reload();
@@ -318,6 +321,22 @@ test.describe('planner laws (ADR-095)', () => {
       expect(page.url(), `${view} did not survive the reload`).toContain(`view=${view}`);
     });
   }
+
+  // The Day is not a view any more (ADR-251): its address opens a drawing
+  // with the day open, and what survives the reload is that drawing AND the
+  // day. A day that is not today: today is the Month's own first pick and is
+  // not written (syncUrl).
+  test('THE VIEWS SURVIVE A RELOAD — the state is in the URL (a day asked for)', async ({ page }) => {
+    const day = '2031-01-15';
+    await planner(page, 'day', `&d=${day}`);
+    await expect(page).toHaveURL(/view=(agenda|month)/);
+    await expect(page).toHaveURL(new RegExp(`d=${day}`));
+    await page.reload();
+    await waitForLoaded(page);
+    expect(page.url(), 'the drawing did not survive the reload').toMatch(/view=(agenda|month)/);
+    expect(page.url(), 'the open day did not survive the reload').toContain(`d=${day}`);
+    await expect(page.locator(`[data-testid="day-open"][data-day="${day}"]`)).toBeVisible();
+  });
 
   test('A LEGACY LINK STILL OPENS — carrils/espai are translated, once', async ({ page }) => {
     // A link somebody sent last month is not a bug.

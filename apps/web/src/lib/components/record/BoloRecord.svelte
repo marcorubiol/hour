@@ -51,19 +51,21 @@
   import {
     boloMoney,
     boloStatusLabel,
+    boloStatusTone,
     collectTarget,
     contractState,
     fmtFee,
     invoicesByBolo,
     observedPayerTermsDays,
     paymentMethodLabel,
+    taxNote,
     type AttentionItem,
     type InvoicingMode,
     type MoneyBolo,
     type MoneyInvoiceItem,
   } from '$lib/money';
   import { categoryLabel, type ExpenseItem } from '$lib/expense';
-  import { performanceStatusLabel, performanceStatusTone } from '$lib/performance';
+  import { performanceStatusLabel } from '$lib/performance';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { boloMissing } from '$lib/record-missing';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
@@ -284,6 +286,20 @@
   let here = $derived({ pins: pins.pins, workspaceSlug: workspaceSlug || null });
   let rowHref = $derived(booksHref(projectId, { boloId: id }));
   let payHref = $derived(booksHref(projectId, { boloId: id, act: 'pay', here }));
+  // K7: the bolo's one sheet carries the verbs of its row in Cuentas.
+  let remindHref = $derived(booksHref(projectId, { boloId: id, act: 'remind', here }));
+  let invoiceHref = $derived(booksHref(projectId, { boloId: id, act: 'invoice', here }));
+  let canRemind = $derived(lensOn('books') && !!money && money.owed > 0);
+  let canInvoice = $derived(
+    lensOn('books') &&
+      !!bolo &&
+      !!money &&
+      !money.doc &&
+      money.contracted &&
+      money.fee !== null &&
+      money.fee > 0 &&
+      (space?.invoicing_mode ?? 'legal') !== 'off',
+  );
   let conversationHref = $derived(
     bolo?.conversation_id && workspaceSlug ? `/h/${workspaceSlug}/conversation/${bolo.conversation_id}` : null,
   );
@@ -300,7 +316,7 @@
     no_fee: 'record.missing_bolo_no_fee',
   };
   const ATTENTION_VERB: Record<AttentionItem['kind'], string> = {
-    overdue: 'books.att_act_chase',
+    overdue: 'bolo.remind',
     to_invoice: 'books.att_act_invoice',
     draft: 'books.att_act_issue',
     fiscal: 'books.att_act_fiscal',
@@ -316,8 +332,8 @@
         verbs: [{ label: t(contractVerb, locale).toLowerCase(), onclick: contractForward }],
       };
     }
-    // Late money is chased in its conversation; everything else is done in Cuentas.
-    const chase = a.kind === 'overdue' && conversationHref;
+    // Late money is reminded (K7): the proposed text, in Cuentas; everything
+    // else is done in Cuentas too.
     return {
       id: a.kind,
       text: t(ATTENTION_TEXT[a.kind], locale),
@@ -326,10 +342,10 @@
           ? t(a.daysLate === 1 ? 'books.att_late_one' : 'books.att_late_many', locale, { n: a.daysLate })
           : undefined,
       verbs: [
-        chase
-          ? { label: t(ATTENTION_VERB[a.kind], locale).toLowerCase(), href: conversationHref! }
+        a.kind === 'overdue'
+          ? { label: t('bolo.remind', locale).toLowerCase(), href: remindHref }
           : {
-              label: t(a.kind === 'overdue' ? 'books.record_payment' : ATTENTION_VERB[a.kind], locale).toLowerCase(),
+              label: t(ATTENTION_VERB[a.kind], locale).toLowerCase(),
               // The row, with the dialog that settles it already open.
               href: booksHref(projectId, { boloId: id, act: a.kind, here }),
             },
@@ -406,10 +422,10 @@
     {:else if e.kind === 'function'}
       <span
         >{t('bolo.ev_function', locale)}{#if e.place}{' · '}{#if e.slug && workspaceSlug}<a
-              href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
+              class="hit" href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
             >{:else}{e.place}{/if}{/if}</span
       >
-      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={performanceStatusTone(e.status)} />
+      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={boloStatusTone(e.status)} />
     {:else if e.kind === 'invoice'}
       <span
         >{t(e.docType === 'proforma' ? 'bolo.ev_proforma' : 'bolo.ev_invoice', locale)}{#if e.number}<span class="bolo-record__faint"
@@ -444,15 +460,21 @@
   {:else}
     <RecordHead {crumbs} {title}>
       {#snippet facts()}
-        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={performanceStatusTone(bolo!.status)} /></span>
+        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={boloStatusTone(bolo!.status)} /></span>
         {#if payer}
           <span
             >{t('organization.payer', locale)}
-            <a href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a></span
+            <a class="hit" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a></span
           >
         {/if}
         {#if bolo!.city && bolo!.city !== title}<span>{bolo!.city}</span>{/if}
-        <span class="bolo-record__num">{fmt(money!.fee, money!.currency)}</span>
+        <!-- The business in base, the bank with its taxes (K8, ADR-258). -->
+        {#if money!.fee !== null}<span class="bolo-record__num">{t('bolo.fee_base', locale, { amount: fmt(money!.fee, money!.currency) })}</span>{/if}
+        {#if money!.doc}
+          <span class="bolo-record__num"
+            >{t('bolo.doc_total', locale, { amount: fmt(money!.doc.total, money!.currency) })}{#if taxNote(money!.doc.tax_lines, locale)}<span class="bolo-record__faint">{` · ${taxNote(money!.doc.tax_lines, locale)}`}</span>{/if}</span
+          >
+        {/if}
         {#if money!.fee !== null || money!.collected > 0}
           <span class="bolo-record__num"
             >{t('books.collected_of', locale, { collected: fmt(money!.collected, money!.currency), fee: fmt(collectTarget(money!), money!.currency) })}</span
@@ -467,13 +489,13 @@
     <section class="bolo-record__section" aria-label={t('bolo.history', locale)} data-testid="bolo-history">
       <BlockHead title={t('bolo.history', locale)}>
         {#if canAddFunction}
-          <button type="button" class="block-head__act" data-testid="bolo-add-outbound" onclick={() => addTrip('outbound')}
+          <button type="button" class="block-head__act hit" data-testid="bolo-add-outbound" onclick={() => addTrip('outbound')}
             >{t('trip.add_outbound', locale)}</button
           >
-          <button type="button" class="block-head__act" data-testid="bolo-add-return" onclick={() => addTrip('return')}
+          <button type="button" class="block-head__act hit" data-testid="bolo-add-return" onclick={() => addTrip('return')}
             >{t('trip.add_return', locale)}</button
           >
-          <button type="button" class="block-head__act" onclick={addFunction}>{t('books.add_function', locale)}</button>
+          <button type="button" class="block-head__act hit" onclick={addFunction}>{t('books.add_function', locale)}</button>
         {/if}
       </BlockHead>
       {#if historyBusy || !history}
@@ -492,26 +514,29 @@
           {/each}
         </ol>
       {/if}
-      {#if canRecordPayment}
+      {#if canRecordPayment || canInvoice}
         <p class="bolo-history__write" data-testid="bolo-record-payment">
-          <a class="link-arrow" href={payHref}>{t('bolo.record_payment', locale)}</a>
-          <span class="bolo-record__faint">{t('bolo.record_payment_note', locale)}</span>
+          {#if canRecordPayment}<a class="link-arrow hit" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
+          {#if canRemind}<a class="link-arrow hit" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
+          {#if canInvoice}<a class="link-arrow hit" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
         </p>
+        <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
+        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note" data-testid="bolo-record-payment-note">{t('bolo.record_payment_note', locale)}</p>{/if}
       {/if}
       {#if conversationHref}
-        <p class="bolo-record__more"><a class="link-arrow" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
+        <p class="bolo-record__more"><a class="link-arrow hit" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
       {/if}
     </section>
 
     <section class="bolo-record__section" aria-label={t('books.expenses', locale)}>
       {#if expenses.length === 0}
         <EmptyLine label={t('books.expenses', locale)} text={t('peek.bolo_no_expenses', locale)} busy={$expensesQuery.isLoading}>
-          {#if canAddExpense}<button type="button" class="empty-line__act" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>{/if}
+          {#if canAddExpense}<button type="button" class="empty-line__act hit" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>{/if}
         </EmptyLine>
       {:else}
         <BlockHead title={t('books.expenses', locale)} count={expenses.length}>
           {#if canAddExpense}
-            <button type="button" class="block-head__act" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>
+            <button type="button" class="block-head__act hit" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>
           {/if}
         </BlockHead>
         <ul class="bolo-record__rows" role="list">
@@ -559,9 +584,12 @@
     }
     /* The record's row: the mono label column (the day), then what it is,
        its figure at the end. */
+    /* The day, what it is, its figure: three columns, so a long line wraps in
+       its own column and never pushes the day or the amount to another line
+       (review M3). */
     .bolo-record__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
@@ -597,11 +625,15 @@
       list-style: none;
     }
     .bolo-history__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
+    }
+    .bolo-history__note {
+      margin: 0;
+      font-size: var(--text-xs);
     }
     .bolo-history__row.is-ahead {
       color: var(--text-muted);

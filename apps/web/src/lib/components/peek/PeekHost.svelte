@@ -18,6 +18,7 @@
    */
   import { onMount } from 'svelte';
   import { goto } from '$app/navigation';
+  import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -81,6 +82,8 @@
   let label = $derived(target ? t('peek.label', locale, { kind: t(KIND_WORD[target.kind], locale) }) : '');
   let full = $derived.by(() => {
     if (!target) return null;
+    // Over Cuentas a bolo is already at home (K7): no «Abrir en Cuentas».
+    if (target.kind === 'bolo' && page.url.pathname.replace(/\/$/, '') === '/h/books') return null;
     const here = target.kind === 'bolo' ? { pins: pins.pins, workspaceSlug: spaceOfProject(target.projectId) } : undefined;
     const href = fullHref(target, here);
     if (!href) return null;

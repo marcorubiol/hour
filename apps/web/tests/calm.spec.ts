@@ -106,11 +106,12 @@ test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
     await expect(main.getByText(/wait outside calm/)).toBeVisible();
   });
 
-  test('Books in calm: one figure, what needs attention; the book waits outside', async ({ page }) => {
+  test('Books in calm: owed and to invoice, what needs a hand; the rest waits outside', async ({ page }) => {
     await open(page, '/h/books', true);
     if ((await page.getByTestId('money-no-access').count()) > 0) test.skip(true, 'no read:money for the fixture');
     await expect(page.locator('#mny-ledger')).toHaveCount(0);
-    await expect(page.locator('.fig[data-fig="owed"]')).toHaveCount(0);
+    await expect(page.locator('.card[data-card="owed"]')).toBeVisible();
+    await expect(page.locator('.card[data-card="result"]')).toHaveCount(0);
     await expect(page.getByRole('main').getByText(/wait outside calm/)).toBeVisible();
   });
 

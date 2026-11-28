@@ -104,9 +104,9 @@ test.describe('la temporada por línea (ADR-135)', () => {
     await page.goto('/h/conversations?view=envios');
     await expect(season).toBeVisible({ timeout: 30_000 });
     // Sin historial: nunca contactadas (la relación se deriva, ADR-138).
-    const never = season.locator('[data-line="sin"] .season__item', { has: page.locator('[data-relation="never"]') });
+    const never = season.locator('[data-line="sin"] .season__item', { has: page.locator('[data-stage="to_write"]') });
     await never.click();
-    await expect(page).toHaveURL(/relacion=never.*linea=sin|linea=sin.*relacion=never/);
+    await expect(page).toHaveURL(/etapa=por-escribir.*linea=sin|linea=sin.*etapa=por-escribir/);
     await page.getByRole('searchbox').fill('E2E Línea');
     await expect(page.locator('[data-testid="conversation-row"]', { hasText: NO_LINE })).toHaveCount(1, { timeout: 30_000 });
     await expect(page.locator('[data-testid="conversation-row"]', { hasText: IN_LINE })).toHaveCount(0);

@@ -44,6 +44,7 @@
   import { fmtCurrency } from '$lib/money';
   import { boloLine, bolosBySala, projectFacts } from '$lib/sheet-mirror';
   import MirrorRows, { type MirrorRow } from '$lib/components/MirrorRows.svelte';
+  import ProjectAudience from '$lib/components/audience/ProjectAudience.svelte';
 
   const locale = appLocale();
 
@@ -260,6 +261,19 @@
       <EmptyLine label={t('project.lines', locale)} text={t('project.no_lines', locale)} />
     {/if}
   </section>
+
+  {#if project}
+    <!-- Público (C9, ADR-269): its lists and invitations live with the show, not in Conversaciones. -->
+    <section class="project__block" id="publico" aria-label={t('project.audience', locale)}>
+      <BlockHead title={t('project.audience', locale)} />
+      <ProjectAudience
+        project={{ id: project.id, workspace_id: project.workspace_id }}
+        {workspaceSlug}
+        workspaces={$workspacesQuery.data?.items ?? []}
+        {locale}
+      />
+    </section>
+  {/if}
 
   {#if project}
     <section class="project__block" id={TEAM_ANCHOR} bind:this={castEl} aria-label={t('project.cast', locale)}>

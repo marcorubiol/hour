@@ -161,6 +161,8 @@
 
   /** ⌘ en un Mac, Ctrl en el resto: lo que el atajo de enviar dice. */
   const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
+  /** A touch screen has no keyboard shortcut to tell (Neon M3). */
+  const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   /** «Abrir como correo»: de, para, asunto, insertar y firma a la vista. */
   let full = $state(saved?.full ?? false);
 
@@ -172,7 +174,7 @@
   function choose(next: ComposerTarget) {
     chosen = true;
     fellBack = false;
-    if (next === 'log' && target !== 'log') beforeLog = target;
+    if (next === 'log' && target !== 'log' && !logFirst) beforeLog = target;
     target = next;
   }
 
@@ -191,14 +193,24 @@
   let mailBlocked = $derived<'no_mailbox' | 'no_email' | null>(
     !mail ? null : sendable.length === 0 ? 'no_mailbox' : !recipient?.email ? 'no_email' : null,
   );
-  // Sin buzón ni email, el campo cae a la nota; nunca con algo escrito.
+  /**
+   * Sin buzón que envíe (o sin email del contacto), lo que se hace con una
+   * sala es apuntar lo que se dijo por otro sitio (C6, ADR-264): el campo
+   * es «Apuntar», primero, y el equipo una pestaña al final. Nunca con algo
+   * escrito para el correo.
+   */
+  let logFirst = $derived(conv.can_edit && Boolean(mailBlocked));
   let fellBack = $state(false);
   $effect(() => {
     if (mailBlocked && !chosen && target === 'mail' && !drafts.mail.trim()) {
-      target = 'team';
+      log = { ...freshContactLog('email'), direction: 'inbound' };
+      beforeLog = 'log';
+      target = 'log';
       fellBack = true;
     }
   });
+  /** Sin buzón, lo que más se apunta: un correo o un mensaje, antes que una llamada. */
+  const SAID_KINDS = ['email', 'message', 'call', 'meeting', 'note'] as const;
 
   let accountPick = $state('');
   let fromAccount = $derived.by(() => {
@@ -456,7 +468,7 @@
         : t(replyTo ? 'thread.mail_placeholder_reply' : 'thread.mail_placeholder', locale, { name })
       : target === 'team'
         ? t('thread.team_placeholder', locale)
-        : t('thread.log_placeholder', locale),
+        : t('thread.log_placeholder_said', locale),
   );
 </script>
 
@@ -467,12 +479,22 @@
   data-testid="thread-composer"
 >
   <div class="composer__targets" role="group" aria-label={t('thread.target_label', locale)}>
+    {#if logFirst}
+      <!-- Sin buzón, apuntar va primero (C6): es lo que se hace con una sala. -->
+      <button
+        type="button"
+        class="composer__target hit"
+        aria-pressed={target === 'log'}
+        data-testid="composer-to-log"
+        onclick={() => focus('log')}><ThreadIcon name="note" /><span>{t('thread.log_open', locale)}</span></button
+      >
+    {/if}
     {#if conv.can_edit}
       <span class="composer__group">{name ? t('thread.to_who', locale, { name: firstName(name) }) : t('thread.to_them', locale)}</span>
       {#each CHANNELS as ch (ch.id)}
         <button
           type="button"
-          class="composer__target"
+          class="composer__target hit"
           aria-pressed={target === ch.id}
           data-testid="composer-to-{ch.id}"
           onclick={() => focus(ch.id)}
@@ -481,16 +503,17 @@
       {/each}
       <span class="composer__sep" aria-hidden="true"></span>
     {/if}
-    <span class="composer__group">{t('thread.to_us', locale)}</span>
+    {#if !logFirst}<span class="composer__group">{t('thread.to_us', locale)}</span>{/if}
     <button
       type="button"
-      class="composer__target"
+      class="composer__target hit"
+      class:composer__target--apart={logFirst}
       aria-pressed={target === 'team'}
       data-testid="composer-to-team"
       onclick={() => focus('team')}
       ><ThreadIcon name="team" /><span class:visually-hidden--narrow={target !== 'team'}>{t('thread.to_team', locale)}</span></button
     >
-    {#if conv.can_edit}
+    {#if conv.can_edit && !logFirst}
       <!-- Apuntar no es escribir a nadie: deja constancia de algo que ya pasó (ADR-185). -->
       <button
         type="button"
@@ -546,7 +569,7 @@
 
   {#if target === 'log'}
     <div class="composer__log" data-testid="composer-log">
-      <ContactLogFields bind:log them={name ? firstName(name) : null} locale={locale} />
+      <ContactLogFields bind:log kinds={logFirst ? SAID_KINDS : undefined} them={name ? firstName(name) : null} locale={locale} />
     </div>
   {/if}
 
@@ -564,7 +587,7 @@
       onkeydown={onKey}
     ></textarea>
     <span class="composer__btns">
-      {#if target === 'log'}
+      {#if target === 'log' && !logFirst}
         <Button size="s" variant="quiet" onclick={cancelLog}>{t('create.cancel', locale)}</Button>
       {/if}
       {#if target === 'mail' && !mailBlocked}
@@ -609,7 +632,10 @@
         locale,
       )}
     {:else}
-      {futureDay ? t('conversations.not_future', locale) : t('thread.log_hint', locale, { mod })}
+      {futureDay ? t('conversations.not_future', locale) : touch ? t('thread.log_hint_touch', locale) : t('thread.log_hint', locale, { mod })}
+      {#if logFirst && mailBlocked === 'no_mailbox'}{' · '}<a href={`/h/${workspaceSlug}/settings?section=mail`}
+          >{t('thread.log_connect', locale)}</a
+        >{/if}
     {/if}
   </p>
 </form>
@@ -666,10 +692,10 @@
       background: var(--thread-theirs-bg);
       border-color: var(--border-color-dark);
     }
-    .composer--team .composer__target[aria-pressed='true'] {
-      color: var(--thread-team-fg);
-      background: var(--thread-team-bg);
-      border-color: var(--thread-team-rule);
+    /* Equipo, at the end when apuntar goes first (C6): a quieter tab. */
+    .composer__target--apart {
+      margin-inline-start: auto;
+      font-size: var(--text-xs);
     }
     /* «+ Apuntar», apart at the end of the row: not a place to write to,
        a record of something that already happened (ADR-185). */
@@ -692,12 +718,12 @@
       color: var(--heading-color);
       border-style: solid;
     }
-    /* For the team the whole field turns amber, not only its box: what is
-       written here stays home (ADR-185, as a shared inbox's note). */
+    /* For the team the field is drawn apart, without colour (C6, ADR-264;
+       the system's rule S1: what is the team's goes with a dashed edge, the
+       amber is for what is late): what is written here stays home. */
     .composer--team {
       padding: var(--space-s);
-      background: var(--thread-team-bg);
-      border: var(--line-hairline) solid var(--thread-team-rule);
+      border: var(--line-hairline) dashed var(--border-color-dark);
       border-radius: var(--radius-l);
     }
     /* On a phone the row keeps one line: the word only on the chosen one
@@ -719,15 +745,8 @@
     .composer__reads strong {
       font-weight: 500;
     }
-    .composer--team .composer__reads {
-      color: var(--thread-team-fg);
-    }
     .composer__off {
       color: var(--text-muted);
-    }
-    .composer--team .composer__row textarea {
-      background: var(--thread-team-bg);
-      border-color: var(--thread-team-rule);
     }
     .composer__row {
       display: flex;

@@ -14,8 +14,8 @@
  *   hand, the same rule;
  * - the count is `answerCount` of that list.
  *
- * Conversations' «Nos toca» should count `answerCount(overview.due.ours)`
- * (it equals `due.count`): the same figure as Hoy's pills and the margin.
+ * Conversations' «Nos toca» counts `answerCount(overview.due.ours)` (it
+ * equals `due.count`): the same figure as Hoy's pills and the margin.
  */
 import { dueReason, type DueReason, type OverviewInput, type TurnRow } from './conversation-overview';
 

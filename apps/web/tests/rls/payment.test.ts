@@ -219,4 +219,94 @@ describe.skipIf(!envReady())('payment RLS + derived invoice status', () => {
       }
     }
   }, 30_000);
+
+  // Revisión de Cuentas 28-11, B1 (20261128140000): the advance at signing goes
+  // against the bolo; the invoice turns paid when its payments PLUS that
+  // advance cover its total, and back to issued when the advance goes.
+  test('an advance on the bolo counts for its invoice being paid', async () => {
+    const listed = await pgRpc<MoneyBolo[]>('list_money_bolos', jwt, {
+      p_project_ids: null,
+      p_workspace_ids: null,
+      p_line_ids: null,
+      p_from: null,
+      p_to: null,
+      p_limit: 500,
+    });
+    const bolo = listed.data?.find((item) => item.project?.slug === 'zzz-e2e-collab');
+    if (!bolo) throw new Error('Missing ZZZ e2e collab fixture bolo');
+    const originalFee = bolo.fee_amount;
+    let invoice: InvoiceRow | null = null;
+    const paymentIds: string[] = [];
+    const statusOf = async () =>
+      (await pgGet<InvoiceRow>('invoice', jwt, new URLSearchParams({ id: `eq.${invoice!.id}`, select: 'id,status,total' })))
+        .rows[0]?.status;
+    try {
+      if (originalFee === null) {
+        await pgRpc('update_bolo_fee', jwt, { p_bolo_id: bolo.id, p_fee_amount: 100, p_fee_currency: bolo.fee_currency ?? 'EUR' });
+      }
+      const created = await pgRpc<InvoiceRow>('create_invoice_from_bolo', jwt, {
+        p_bolo_id: bolo.id,
+        p_tax_lines: [],
+        p_number: null,
+        p_doc_type: 'proforma',
+        p_due_on: null,
+        p_notes: null,
+        p_expected_on: null,
+        p_payment_condition: null,
+      });
+      expect(created.status).toBe(200);
+      invoice = created.data;
+      if (!invoice) throw new Error('Invoice RPC returned no row');
+      const issued = await pgRpc<InvoiceRow>('issue_invoice', jwt, { p_invoice_id: invoice.id });
+      expect(issued.status).toBe(200);
+
+      // What other runs left anchored to the bolo already counts as its advance.
+      const anchored = await pgGet<{ amount: number }>(
+        'payment',
+        jwt,
+        new URLSearchParams({ bolo_id: `eq.${bolo.id}`, invoice_id: 'is.null', deleted_at: 'is.null', select: 'amount' }),
+      );
+      const before = anchored.rows.reduce((sum, row) => sum + Number(row.amount), 0);
+      const total = Number(invoice.total);
+      const advanceAmount = Math.round((total / 3) * 100) / 100;
+      const rest = Math.round((total - advanceAmount - before) * 100) / 100;
+      if (rest <= 0) return;
+
+      const advance = await pgRpc<PaymentRow>('create_payment', jwt, {
+        p_bolo_id: bolo.id,
+        p_amount: advanceAmount,
+        p_received_on: new Date().toISOString().slice(0, 10),
+        p_method: 'transfer',
+        p_reference: `bolo-advance-${RUN_TAG}`,
+      });
+      expect(advance.status).toBe(200);
+      if (advance.data) paymentIds.push(advance.data.id);
+      expect(await statusOf()).toBe('issued');
+
+      const last = await pgRpc<PaymentRow>('create_payment', jwt, {
+        p_invoice_id: invoice.id,
+        p_amount: rest,
+        p_received_on: new Date().toISOString().slice(0, 10),
+        p_method: 'transfer',
+        p_reference: `bolo-rest-${RUN_TAG}`,
+      });
+      expect(last.status).toBe(200);
+      if (last.data) paymentIds.push(last.data.id);
+      expect(await statusOf()).toBe('paid');
+
+      // The advance goes: the invoice is owed again.
+      const removed = await pgRpc('delete_payment', jwt, { p_payment_id: paymentIds.shift() });
+      expect(removed.status).toBeLessThan(300);
+      expect(await statusOf()).toBe('issued');
+    } finally {
+      for (const paymentId of paymentIds) await pgRpc('delete_payment', jwt, { p_payment_id: paymentId });
+      if (invoice) {
+        await pgRpc('update_invoice', jwt, { p_invoice_id: invoice.id, p_patch: { status: 'draft' } });
+        await pgRpc('delete_invoice', jwt, { p_invoice_id: invoice.id });
+      }
+      if (originalFee === null) {
+        await pgRpc('update_bolo_fee', jwt, { p_bolo_id: bolo.id, p_fee_amount: null, p_fee_currency: bolo.fee_currency ?? 'EUR' });
+      }
+    }
+  }, 30_000);
 });

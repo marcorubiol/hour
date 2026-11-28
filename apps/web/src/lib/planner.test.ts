@@ -19,6 +19,7 @@ import {
   nightsFree,
   boardOffPhone,
   normalizePlannerView,
+  plannerYm,
   performanceRoster,
   plannerDayHref,
   plannerEntryView,
@@ -58,6 +59,15 @@ describe('plannerDayHref', () => {
   it('names the view and the day', () => {
     expect(plannerDayHref('agenda', '2026-10-14')).toBe('/h/planner?view=agenda&d=2026-10-14');
     expect(plannerDayHref('day', '2026-10-14')).toBe('/h/planner?view=day&d=2026-10-14');
+  });
+});
+
+describe('plannerYm', () => {
+  it('a link that names a month opens that month', () => {
+    expect(plannerYm('2031-06')).toEqual({ year: 2031, month: 6 });
+  });
+  it.each([null, undefined, '', '2031-13', '2031-00', '2031-6', 'junio'])('%s names no month', (raw) => {
+    expect(plannerYm(raw)).toBeNull();
   });
 });
 

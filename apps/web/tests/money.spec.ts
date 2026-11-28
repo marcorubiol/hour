@@ -64,6 +64,16 @@ async function ownBolo(page: Page, venue: string, fee: number | null): Promise<{
   );
 }
 
+/** The spec's project id. */
+async function projectIdOf(page: Page): Promise<string> {
+  return page.evaluate(async (slug) => {
+    const projects = (await (await fetch('/api/projects?status=active')).json()) as { items: { id: string; slug: string }[] };
+    const id = projects.items.find((p) => p.slug === slug)?.id;
+    if (!id) throw new Error(`no project ${slug}`);
+    return id;
+  }, PROJECT_SLUG);
+}
+
 test.describe('Cuentas', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
@@ -97,25 +107,26 @@ test.describe('Cuentas', () => {
       await page.reload();
       await waitForLoaded(page);
 
-      // The four figures are there, and «Pide atención» names the deal with
-      // the one action that fits it.
-      await expect(page.locator('.fig[data-fig="owed"]').first()).toBeVisible();
-      await expect(page.locator('.fig[data-fig="season"]').first()).toBeVisible();
-      const row = page.locator('.att__row', { hasText: RADAR });
-      await expect(row).toHaveAttribute('data-kind', 'to_invoice');
-      await expect(row.getByRole('button')).toHaveText('Make invoice');
+      // The four questions are there (K1), and «To invoice» names the deal
+      // with the one action that fits it.
+      await expect(page.locator('.card[data-card="owed"]')).toBeVisible();
+      await expect(page.locator('.card[data-card="result"]')).toBeVisible();
+      const card = page.locator('.card[data-card="to_invoice"]');
+      const row = card.locator('.card__row', { hasText: RADAR });
+      await expect(row).toHaveAttribute('data-why', 'done');
+      await expect(row.getByRole('button', { name: 'Make invoice' })).toBeVisible();
 
-      // The «to invoice» figure filters the ledger to exactly that.
-      await page.locator('.fig[data-fig="to_invoice"]').first().click();
+      // The «to invoice» filter of the book lists exactly that.
+      await page.locator('.ledger__filters button', { hasText: 'To invoice' }).click();
       const chip = page.locator('.ledger__filters button', { hasText: 'To invoice' });
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       const ledgerRow = page.locator(`#bolo-${boloId}`);
       await expect(ledgerRow).toBeVisible();
 
-      // The row unfolds in place into the bolo's sheet, and says so in the URL.
+      // The row opens the bolo's one sheet, its vistazo (K7), and says so in the URL.
       await ledgerRow.getByRole('button', { name: RADAR }).click();
-      await expect(page.locator(`#bolo-sheet-${boloId}`)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`#bolo-${boloId}$`));
+      await expect(page.getByTestId('bolo-record')).toBeVisible({ timeout: 15_000 });
+      await expect(page).toHaveURL(new RegExp(`peek=bolo%2F${projectId}%2F${boloId}`));
     } finally {
       await page.evaluate(async (id) => {
         await fetch(`/api/performances/${id}`, { method: 'DELETE' });
@@ -170,8 +181,8 @@ test.describe('Cuentas', () => {
       // No bubbles, no «send»: recording a payment says it stays in Hour,
       // and goes to Cuentas with its dialog open.
       const write = page.getByTestId('bolo-record-payment');
-      await expect(write).toContainText('nobody is told');
-      await write.getByRole('link', { name: 'Log a payment' }).click();
+      await expect(page.getByTestId('bolo-record-payment-note')).toContainText('nobody is told');
+      await write.getByRole('link', { name: 'Paid' }).click();
       await expect(page).toHaveURL(/\/h\/books/);
       await expect(page.locator('dialog[open]').getByLabel('Amount')).toBeVisible({ timeout: 15_000 });
       await expect(page).not.toHaveURL(/act=/);
@@ -180,6 +191,108 @@ test.describe('Cuentas', () => {
       await page.evaluate(async (ids) => {
         for (const id of ids) await fetch(`/api/performances/${id}`, { method: 'DELETE' });
       }, perfIds);
+    }
+  });
+
+  test('other income (K4): logged against the show, counted in «What is left», undone', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/h/books');
+    await waitForLoaded(page);
+    // Pinned to the spec's project: the dialog hangs the income there by default.
+    await page.goto(`/h/books?scope=p:${await projectIdOf(page)}`);
+    await waitForLoaded(page);
+    const card = page.locator('.card[data-card="result"]');
+    await expect(card).toBeVisible();
+    const before = await card.locator('.card__num').innerText();
+
+    await card.getByRole('button', { name: '+ income' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Amount (EUR)').fill('1234');
+    await dialog.getByLabel('From').fill('ZZZ e2e grant');
+    await dialog.getByRole('button', { name: 'Log' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(card.locator('.card__num')).not.toHaveText(before);
+    await page.locator('[role=tab]', { hasText: 'Other income' }).click();
+    await expect(page.getByTestId('books-income')).toContainText('ZZZ e2e grant');
+
+    // «Undo» deletes it: the figure is back and the row is gone.
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(card.locator('.card__num')).toHaveText(before);
+    await expect(page.getByText('ZZZ e2e grant')).toHaveCount(0);
+  });
+
+  test('«Remove» an other income (review B6): it leaves at once, «Undo» brings it back, and it goes for good', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/h/books');
+    await waitForLoaded(page);
+    await page.goto(`/h/books?scope=p:${await projectIdOf(page)}`);
+    await waitForLoaded(page);
+    const card = page.locator('.card[data-card="result"]');
+    await card.getByRole('button', { name: '+ income' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Amount (EUR)').fill('321');
+    await dialog.getByLabel('From').fill('ZZZ e2e remove');
+    await dialog.getByRole('button', { name: 'Log' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.locator('[role=tab]', { hasText: 'Other income' }).click();
+    const row = page.getByTestId('books-income').locator('li', { hasText: 'ZZZ e2e remove' });
+    await expect(row).toBeVisible();
+
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(row).toBeVisible();
+
+    // Removed and the page left: the DELETE goes (flush on leave), it does not come back.
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await page.reload();
+    await waitForLoaded(page);
+    await page.locator('[role=tab]', { hasText: 'Other income' }).click();
+    await expect(page.getByText('ZZZ e2e remove')).toHaveCount(0);
+  });
+
+  test('«Paid» gives back what one person advanced (K5), and «Undo» owes it again', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto('/h/books');
+    await waitForLoaded(page);
+    const { boloId } = await ownBolo(page, RADAR, 1000);
+    const projectId = await projectIdOf(page);
+    // The spec's own person and advance: a large amount, so it is the card's first row.
+    const expenseId = await page.evaluate(
+      async ({ projectId, boloId }) => {
+        const projects = (await (await fetch('/api/projects?status=active')).json()) as { items: { id: string; workspace_id: string }[] };
+        const workspaceId = projects.items.find((p) => p.id === projectId)!.workspace_id;
+        const pr = await fetch('/api/persons', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ workspace_id: workspaceId, full_name: 'ZZZ e2e advance', email: 'zzz-e2e-advance@hour.test' }),
+        });
+        if (!pr.ok) throw new Error(`create person ${pr.status}`);
+        const personId = ((await pr.json()) as { person: { person_id: string } }).person.person_id;
+        const ex = await fetch('/api/expenses', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ bolo_id: boloId, description: 'ZZZ e2e ticket', amount: 99999, paid_by_person_id: personId }),
+        });
+        if (!ex.ok) throw new Error(`create expense ${ex.status}`);
+        return ((await ex.json()) as { expense: { id: string } }).expense.id;
+      },
+      { projectId, boloId },
+    );
+    try {
+      await page.reload();
+      await waitForLoaded(page);
+      const card = page.locator('.card[data-card="debts"]');
+      const row = card.locator('.card__row', { hasText: 'ZZZ e2e advance' });
+      await expect(row).toBeVisible();
+      await row.getByRole('button', { name: 'Paid' }).click();
+      await expect(row).toHaveCount(0);
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await expect(card.locator('.card__row', { hasText: 'ZZZ e2e advance' })).toBeVisible();
+    } finally {
+      await page.evaluate(async (id) => {
+        await fetch(`/api/expenses/${id}`, { method: 'DELETE' });
+      }, expenseId);
     }
   });
 
@@ -254,7 +367,7 @@ test.describe('Cuentas without read:money', () => {
     // The list's chips (ADR-176): only Team, active; no All, and no «Filter» with nothing to filter.
     const chips = page.locator('.conversations__chips');
     await expect(chips.locator('[data-chip="equipo"]')).toHaveAttribute('aria-current', 'page');
-    await expect(chips.locator('[data-chip="todo"]')).toHaveCount(0);
+    await expect(chips.locator('[data-chip="hablando"]')).toHaveCount(0);
     await expect(page.locator('.conversations__filter-open')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Add:/ })).toHaveCount(0);
 

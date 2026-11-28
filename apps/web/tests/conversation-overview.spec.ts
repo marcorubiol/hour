@@ -90,22 +90,23 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     await forgetConversationsRpc(h, jwt, ids);
   });
 
-  test('te toca: el chip cuenta, filtra la lista y su cifra es la de las filas', async ({ page }) => {
+  test('te toca: Hablando cuenta, lleva el punto, filtra la lista y su cifra es la de las filas', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/h/conversations?etiqueta=sales');
-    // Te toca es un chip de la lista desde ADR-176 (el bloque «Esperan respuesta» del panel se fue con él).
-    const due = page.locator('.conversations__chip[data-chip="tetoca"]');
-    await expect(due.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
-    const n = Number(await due.locator('.conversations__chip-n').textContent());
+    // La temporada en etapas (ADR-261): se entra en Hablando, y la etapa con algo que te toca lleva un punto.
+    const talking = page.locator('.conversations__chip[data-chip="hablando"]');
+    await expect(talking.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
+    await expect(talking).toHaveAttribute('aria-current', 'page');
+    await expect(talking.locator('.conversations__chip-dot')).toBeVisible();
+    const n = Number(await talking.locator('.conversations__chip-n').textContent());
     expect(n).toBeGreaterThan(0);
 
-    await due.click();
-    await expect(page).toHaveURL(/turno=nuestro/);
-    await expect(due).toHaveAttribute('aria-current', 'page');
-    // La etiqueta sigue de filtro: el chip no la quita.
+    await talking.click();
+    await expect(page).toHaveURL(/etapa=hablando/);
+    // La etiqueta sigue de filtro: la pestaña no la quita.
     await expect(page).toHaveURL(/etiqueta=sales/);
     const rows = page.locator('[data-testid="conversation-list"] [data-testid="conversation-row"]');
-    // La cifra es la de la lista filtrada (una página de 50 como mucho).
+    // La cifra es la de la lista de la etapa (una página de 50 como mucho).
     await expect(rows).toHaveCount(Math.min(n, 50), { timeout: 30_000 });
 
     // En reposo el buscador es su lupa (157): se abre al tomar el foco.
@@ -113,20 +114,21 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     await page.locator('.conversations__search').getByRole('searchbox').fill(WARM);
     const row = page.locator('[data-testid="conversation-row"]', { hasText: WARM });
     await expect(row).toHaveCount(1, { timeout: 30_000 });
-    // Bajo el chip «Nos toca» el turno lo dice el chip: la fila no lo repite.
+    // Te toca: el punto, no una palabra en tinta.
+    await expect(row.locator('.chat__dot')).toHaveCount(1);
     await expect(row.locator('.chat__ctx .is-ink')).toHaveCount(0);
     await expect(page.locator('[data-testid="conversation-row"]', { hasText: COLD })).toHaveCount(0);
   });
 
-  test('se enfría: el chip la encuentra; la segunda ronda es un filtro con su chip que se quita', async ({ page }) => {
+  test('esperando: la que no contesta está ahí; la segunda ronda es un enlace que cruza las etapas y se quita', async ({ page }) => {
     test.setTimeout(60_000);
     await page.goto('/h/conversations?etiqueta=sales');
-    // «Escribir a estas» se fue con el panel (ADR-176): Se enfría es un chip, y la selección se abre desde la cabecera.
-    const cold = page.locator('.conversations__chip[data-chip="enfria"]');
-    await expect(cold.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
-    await cold.click();
-    await expect(page).toHaveURL(/temp=fria/);
-    await expect(cold).toHaveAttribute('aria-current', 'page');
+    // Les escribimos y nunca contestaron: Esperando (ADR-261).
+    const waiting = page.locator('.conversations__chip[data-chip="esperando"]');
+    await expect(waiting.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
+    await waiting.click();
+    await expect(page).toHaveURL(/etapa=esperando/);
+    await expect(waiting).toHaveAttribute('aria-current', 'page');
     // En reposo el buscador es su lupa (157): se abre al tomar el foco.
     await page.locator('.conversations__search').click();
     await page.locator('.conversations__search').getByRole('searchbox').fill(COLD);
@@ -136,13 +138,14 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     await expect(row.locator('.chat__ctx')).toContainText('Waiting for their reply');
     await expect(row.locator('.chat__ctx .is-ink')).toHaveCount(0);
 
-    // La segunda ronda (la de antes de «Escribir a estas»), desde «Filtrar ▾».
-    await page.locator('.conversations__filter-open').click();
-    const sheet = page.getByRole('dialog', { name: 'Filter' });
-    await sheet.getByLabel('Temperature').selectOption('ronda');
-    await expect(page).toHaveURL(/temp=ronda/);
-    await sheet.getByRole('button', { name: 'Done' }).click();
+    // La segunda ronda: la temperatura ya no está en «Filtrar» (la dice la etapa), pero su enlace
+    // (el de Hoy) sigue filtrando, cruza las etapas y cada fila nombra la suya.
+    await page.goto('/h/conversations?etiqueta=sales&temp=ronda');
+    await page.locator('.conversations__search').click();
+    await page.locator('.conversations__search').getByRole('searchbox').fill(COLD);
     await expect(row).toHaveCount(1, { timeout: 30_000 });
+    await expect(row.locator('.chat__ctx')).toContainText('Waiting');
+    await expect(page.locator('.conversations__chip[aria-current="page"]')).toHaveCount(0);
 
     // Seleccionar, en la cabecera, deja marcar la fila.
     await page.getByRole('button', { name: /^Select$/ }).click();
@@ -211,7 +214,8 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     const season = page.getByTestId('block-season');
     await expect(season).toBeVisible({ timeout: 30_000 });
     await season.locator('.season__item').first().click();
-    await expect(page).toHaveURL(/temporada=actual.*relacion=|relacion=.*temporada=actual/);
+    // The season bar speaks in stages (ADR-261): a segment opens that tab.
+    await expect(page).toHaveURL(/etapa=/);
     await expect(page).not.toHaveURL(/view=envios/);
     await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible({ timeout: 30_000 });
   });

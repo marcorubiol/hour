@@ -57,14 +57,12 @@ export const CALM_FOCUS = {
     threads: false,
   },
   books: {
-    /** One figure: what comes in over the next thirty days. */
-    inflow_figure: true,
-    /** «Pide atención». */
+    /** «Me deben» and «Tengo que facturar» stay (K1, S8): what asks for a hand. */
     attention: true,
-    /** The other three figures (to collect, to invoice, the season). */
-    other_figures: false,
-    /** «Lo que entra», month by month. */
-    inflow_months: false,
+    /** «Debo», what is owed to the team. */
+    debts: false,
+    /** «Ha quedado» and the result per tour and show. */
+    result: false,
     /** The book itself. */
     ledger: false,
   },
