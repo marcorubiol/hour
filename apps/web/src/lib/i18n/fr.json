@@ -3970,5 +3970,6 @@
   "mailout.r_booked": "Déjà programmée",
   "mailout.err_unknown_fields": "Le texte contient un champ qui n'existe pas : il partirait tel quel. Change-le ou enlève-le.",
   "call.after_not_saved": "Appel noté ; la suite n'a pas été enregistrée",
-  "call.after_not_saved_hint": "Indique l'étape suivante dans sa conversation."
+  "call.after_not_saved_hint": "Indique l'étape suivante dans sa conversation.",
+  "contact_import.difusion_no_shows": "Cet espace n'a pas de spectacle : pour leur écrire, importe-les dans l'espace de la compagnie ou crée un spectacle ici."
 }

@@ -3970,5 +3970,6 @@
   "mailout.r_booked": "Already booked",
   "mailout.err_unknown_fields": "The text has a field that does not exist: it would go out as it is. Change it or remove it.",
   "call.after_not_saved": "Call logged; what comes next was not saved",
-  "call.after_not_saved_hint": "Set the next step in its conversation."
+  "call.after_not_saved_hint": "Set the next step in its conversation.",
+  "contact_import.difusion_no_shows": "This space has no shows: to write to them, import them into the company's space or create a show here."
 }

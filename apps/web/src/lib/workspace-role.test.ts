@@ -122,6 +122,14 @@ describe('importSpaces (H4, 28-11)', () => {
   test('sin alcance, un espacio de equipo antes que el personal', () => {
     expect(importSpaces(spaces, null)).toEqual(['cia', 'other', 'me']);
   });
+  test('sin alcance, el que tiene espectáculos antes que uno vacío, aunque los dos sean personales (Neon B2)', () => {
+    const two = [
+      { id: 'me', kind: 'personal' as const },
+      { id: 'cia', kind: 'personal' as const },
+    ];
+    expect(importSpaces(two, null, new Set(['cia']))).toEqual(['cia', 'me']);
+    expect(importSpaces(spaces, null, new Set(['other']))).toEqual(['other', 'cia', 'me']);
+  });
   test('el espacio del alcance va primero, también el personal', () => {
     expect(importSpaces(spaces, 'other')).toEqual(['other', 'cia', 'me']);
     expect(importSpaces(spaces, 'me')).toEqual(['me', 'cia', 'other']);

@@ -3970,5 +3970,6 @@
   "mailout.r_booked": "Ya es bolo",
   "mailout.err_unknown_fields": "El texto tiene un campo que no existe: saldría tal cual. Cámbialo o quítalo.",
   "call.after_not_saved": "Llamada apuntada; lo de después no se guardó",
-  "call.after_not_saved_hint": "Pon el siguiente paso en su conversación."
+  "call.after_not_saved_hint": "Pon el siguiente paso en su conversación.",
+  "contact_import.difusion_no_shows": "Este espacio no tiene espectáculos: para escribirles, impórtalas en el de la compañía o crea un espectáculo aquí."
 }

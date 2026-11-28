@@ -561,6 +561,9 @@
           <Button variant="quiet" onclick={() => (difusion = 'no')}>{t('contact_import.difusion_no', locale)}</Button>
         </span>
       </div>
+    {:else if difusion === null && result?.import_id && projectOptions.length === 0 && $projectsQuery.isSuccess}
+      <!-- Without shows in this space there is no outreach to add them to: say why the question is not here (Neon B2). -->
+      <p class="cim__hint" data-testid="import-difusion-none">{t('contact_import.difusion_no_shows', locale)}</p>
     {:else if difusion && difusion !== 'no'}
       <p class="cim__ask-done" role="status" data-testid="import-difusion-done">
         {t('contact_import.difusion_done', locale, { n: difusion.opened, project: difusionProjectName })}{#if difusion.existing > 0}{' '}{t(
@@ -709,7 +712,6 @@
       font-size: var(--text-xs);
       letter-spacing: var(--tracking-xs);
     }
-    .cim__tally,
     .cim__ask {
       display: flex;
       flex-direction: column;
@@ -730,6 +732,11 @@
     .cim__ask-done {
       margin-block: var(--space-m) 0;
     }
+    .cim__ask-done a {
+      color: var(--text-color);
+    }
+    /* The figures, review and done, in one compact grid (Neon B2). */
+    .cim__tally,
     .cim__done {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

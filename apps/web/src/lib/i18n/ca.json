@@ -3970,5 +3970,6 @@
   "mailout.r_booked": "Ja és bolo",
   "mailout.err_unknown_fields": "El text té un camp que no existeix: sortiria tal qual. Canvia'l o treu-lo.",
   "call.after_not_saved": "Trucada apuntada; el que ve després no s'ha desat",
-  "call.after_not_saved_hint": "Posa el pas següent a la seva conversa."
+  "call.after_not_saved_hint": "Posa el pas següent a la seva conversa.",
+  "contact_import.difusion_no_shows": "Aquest espai no té espectacles: per escriure'ls, importa-les a l'espai de la companyia o crea-hi un espectacle."
 }
