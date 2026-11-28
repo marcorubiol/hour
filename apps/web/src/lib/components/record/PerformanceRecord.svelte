@@ -883,7 +883,8 @@
           text: t('record.missing_roadsheet', locale),
           verbs: [
             // «Compartir» opens for everyone: the links for an editor, the preview for whoever cannot manage them.
-            { label: t('record.verb_share', locale), onclick: () => (shareOpen = true) },
+            // While this line offers it, the thumb row drops its own «Compartir»: this one carries its test id.
+            { label: t('record.verb_share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' },
           ],
         };
     }

@@ -40,6 +40,7 @@
     href?: string;
     disabled?: boolean;
     ariaLabel?: string;
+    testid?: string;
   }
 
   /** An action at the thumb: a place or a call, only when there is data behind it. */
@@ -343,7 +344,7 @@
                         {#if v.href}
                           <a class="missing__act stub__verb" href={v.href} aria-label={v.ariaLabel}>{v.label}</a>
                         {:else}
-                          <button type="button" class="missing__act stub__verb" disabled={v.disabled} aria-label={v.ariaLabel} onclick={v.onclick}
+                          <button type="button" class="missing__act stub__verb" disabled={v.disabled} aria-label={v.ariaLabel} data-testid={v.testid} onclick={v.onclick}
                             >{v.label}</button
                           >
                         {/if}
