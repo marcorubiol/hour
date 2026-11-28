@@ -197,3 +197,43 @@ REVOKE ALL ON FUNCTION private.invoice_record_on_issue() FROM PUBLIC, anon, auth
 CREATE TRIGGER invoice_record_on_issue
   AFTER UPDATE OF status ON public.invoice
   FOR EACH ROW EXECUTE FUNCTION private.invoice_record_on_issue();
+
+-- ── 3 · Lo que la hoja de una factura necesita saber ──────────────────────
+-- For whoever reads the invoice (the same rule as `invoice_select`):
+--   · `has_record`: whether it has its Verifactu alta (the QR prints only
+--     then: an invoice issued before this migration has none);
+--   · for a rectificativa, what stands of the invoice it corrects without it
+--     (`standing_subtotal`, `standing_payer`): the «Emitir» sheet says when it
+--     would change nothing, before issue_invoice refuses it.
+CREATE OR REPLACE FUNCTION public.invoice_issue_context(p_invoice_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_inv public.invoice;
+  v_sub numeric;
+  v_snap jsonb;
+BEGIN
+  SELECT * INTO v_inv FROM public.invoice WHERE id = p_invoice_id AND deleted_at IS NULL;
+  IF v_inv.id IS NULL OR NOT (
+    (v_inv.project_id IS NOT NULL AND public.has_permission(v_inv.project_id, 'read:money'))
+    OR (v_inv.project_id IS NULL AND public.is_workspace_admin(v_inv.workspace_id))
+  ) THEN
+    RETURN NULL;
+  END IF;
+  IF v_inv.doc_type = 'rectificativa' THEN
+    SELECT s.subtotal, s.payer_snapshot INTO v_sub, v_snap
+    FROM private.invoice_standing(private.invoice_root(v_inv.id), v_inv.id) s;
+  END IF;
+  RETURN jsonb_build_object(
+    'has_record', EXISTS (SELECT 1 FROM public.invoice_record r WHERE r.invoice_id = v_inv.id AND r.kind = 'alta'),
+    'standing_subtotal', v_sub,
+    'standing_payer', v_snap
+  );
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.invoice_issue_context(uuid) FROM PUBLIC, anon, service_role;
+GRANT EXECUTE ON FUNCTION public.invoice_issue_context(uuid) TO authenticated;

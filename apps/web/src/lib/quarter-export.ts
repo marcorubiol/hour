@@ -14,6 +14,15 @@
  * state, then one row per payment received in the quarter (what IVA de caja
  * and the cash view need, including fees collected without a factura).
  * Proformas never go: they are not fiscal documents (ADR-162).
+ *
+ * Rectificativas (ADR-271) go as their own rows, with the signs they carry: a
+ * difference that lowers the base lowers the VAT and the IRPF too (−126 of
+ * VAT, −90 of IRPF), so every column sums to what stands. A substitution
+ * replaces the invoice it corrects: under its row goes a «Sustituida» row
+ * that takes the replaced figures back, so nothing is counted twice. Each
+ * row says its kind, its mode and the invoice it corrects. A reverse-charge
+ * invoice says so, apart from an exempt one (Modelo 349, not 303). A credit
+ * (total ≤ 0) is not «pending».
  */
 
 export interface QuarterTaxLine {
@@ -21,6 +30,15 @@ export interface QuarterTaxLine {
   rate_pct: number;
   base_amount: number;
   amount: number;
+  exempt_reason?: string | null;
+}
+
+/** What a substitution replaces: the invoice it corrects, as it was. */
+export interface QuarterReplaced {
+  number: string | null;
+  subtotal: number;
+  total: number;
+  tax_lines: QuarterTaxLine[];
 }
 
 export interface QuarterInvoice {
@@ -36,6 +54,10 @@ export interface QuarterInvoice {
   tax_lines: QuarterTaxLine[];
   /** Every live payment of the invoice, of any date: its collection state. */
   payments: { amount: number; received_on: string }[];
+  /** ADR-271. Absent on rows from a Worker that predates it: a factura. */
+  doc_type?: 'factura' | 'rectificativa';
+  rectification_mode?: 'difference' | 'substitution' | null;
+  rectifies?: QuarterReplaced | null;
 }
 
 export interface QuarterPayment {
@@ -107,10 +129,12 @@ export function parseQuarterKey(key: string): Quarter | null {
 
 // ── The file ─────────────────────────────────────────────────────────────
 
-export type CollectionState = 'paid' | 'partial' | 'pending' | 'cancelled';
+export type CollectionState = 'paid' | 'partial' | 'pending' | 'cancelled' | 'credit';
 
 export function collectionState(inv: Pick<QuarterInvoice, 'status' | 'total' | 'payments'>): CollectionState {
   if (inv.status === 'cancelled') return 'cancelled';
+  // A credit note owes nothing: it gives back.
+  if (Number(inv.total) <= 0) return 'credit';
   const paid = inv.payments.reduce((sum, p) => sum + Number(p.amount), 0);
   if (inv.status === 'paid' || (paid > 0 && paid + 0.005 >= Number(inv.total))) return 'paid';
   return paid > 0 ? 'partial' : 'pending';
@@ -142,14 +166,25 @@ export interface QuarterCsvLabels {
   invoice: string;
   payment: string;
   exempt: string;
+  /** The reverse charge: not subject in Spain, apart from exempt. */
+  reverseCharge: string;
+  /** A rectificativa's row, and the row that takes back what a substitution replaced. */
+  rectificativa: string;
+  replaced: string;
+  mode: Record<'difference' | 'substitution', string>;
   state: Record<CollectionState, string>;
 }
+
+/** The mark of the reverse charge in an exempt line's reason (`REVERSE_CHARGE_REASON`). */
+const REVERSE_CHARGE = /inversi[oó]n del sujeto pasivo/i;
 
 /** The column order. `headers` in the labels follows it. */
 export const QUARTER_COLUMNS = [
   'type',
   'date',
   'number',
+  'mode',
+  'rectifies',
   'client',
   'tax_id',
   'base',
@@ -168,29 +203,69 @@ function rates(lines: QuarterTaxLine[]): string {
   return [...new Set(lines.map((l) => csvRate(Number(l.rate_pct))))].join('+');
 }
 
-function invoiceRow(inv: QuarterInvoice, labels: QuarterCsvLabels): string[] {
-  const vat = inv.tax_lines.filter((l) => l.kind === 'add');
-  const exempt = inv.tax_lines.some((l) => l.kind === 'exempt');
-  const irpf = inv.tax_lines.filter((l) => l.kind === 'withhold');
+/**
+ * The tax columns of a set of lines, with their sign: VAT as charged (an
+ * abono's is negative), IRPF as withheld (positive on an invoice, negative on
+ * a rectificativa that lowers the base). `sign` −1 takes them back.
+ */
+function taxCells(lines: QuarterTaxLine[], labels: QuarterCsvLabels, sign: 1 | -1): string[] {
+  const vat = lines.filter((l) => l.kind === 'add');
+  const exempt = lines.filter((l) => l.kind === 'exempt');
+  const irpf = lines.filter((l) => l.kind === 'withhold');
+  const exemptWord = exempt.some((l) => REVERSE_CHARGE.test(l.exempt_reason ?? '')) ? labels.reverseCharge : labels.exempt;
+  return [
+    vat.length > 0 ? rates(vat) : exempt.length > 0 ? exemptWord : '',
+    csvAmount(sign * vat.reduce((sum, l) => sum + Number(l.amount), 0)),
+    irpf.length > 0 ? rates(irpf) : '',
+    irpf.length > 0 ? csvAmount(sign * irpf.reduce((sum, l) => sum - Number(l.amount), 0)) : '',
+  ];
+}
+
+function invoiceRows(inv: QuarterInvoice, labels: QuarterCsvLabels): string[][] {
   const collected = inv.payments.reduce((sum, p) => sum + Number(p.amount), 0);
   const last = inv.payments.map((p) => p.received_on).sort().at(-1) ?? null;
-  return [
-    labels.invoice,
-    csvDate(inv.issued_on),
-    inv.number ?? '',
-    inv.client ?? '',
-    inv.tax_id ?? '',
-    csvAmount(Number(inv.subtotal)),
-    vat.length > 0 ? rates(vat) : exempt ? labels.exempt : '',
-    csvAmount(vat.reduce((sum, l) => sum + Math.abs(Number(l.amount)), 0)),
-    irpf.length > 0 ? rates(irpf) : '',
-    irpf.length > 0 ? csvAmount(irpf.reduce((sum, l) => sum + Math.abs(Number(l.amount)), 0)) : '',
-    csvAmount(Number(inv.total)),
-    inv.currency,
-    csvAmount(collected),
-    labels.state[collectionState(inv)],
-    last ? csvDate(last) : '',
+  const rect = inv.doc_type === 'rectificativa';
+  const mode = rect && inv.rectification_mode ? labels.mode[inv.rectification_mode] : '';
+  const rows = [
+    [
+      rect ? labels.rectificativa : labels.invoice,
+      csvDate(inv.issued_on),
+      inv.number ?? '',
+      mode,
+      rect ? (inv.rectifies?.number ?? '') : '',
+      inv.client ?? '',
+      inv.tax_id ?? '',
+      csvAmount(Number(inv.subtotal)),
+      ...taxCells(inv.tax_lines, labels, 1),
+      csvAmount(Number(inv.total)),
+      inv.currency,
+      csvAmount(collected),
+      labels.state[collectionState(inv)],
+      last ? csvDate(last) : '',
+    ],
   ];
+  // A substitution replaces: what it replaced goes back on its own row, the
+  // same day, so the columns sum to what stands.
+  if (rect && inv.rectification_mode === 'substitution' && inv.rectifies) {
+    const r = inv.rectifies;
+    rows.push([
+      labels.replaced,
+      csvDate(inv.issued_on),
+      r.number ?? '',
+      mode,
+      inv.number ?? '',
+      inv.client ?? '',
+      inv.tax_id ?? '',
+      csvAmount(-Number(r.subtotal)),
+      ...taxCells(r.tax_lines, labels, -1),
+      csvAmount(-Number(r.total)),
+      inv.currency,
+      '',
+      '',
+      '',
+    ]);
+  }
+  return rows;
 }
 
 function paymentRow(p: QuarterPayment, labels: QuarterCsvLabels): string[] {
@@ -198,6 +273,8 @@ function paymentRow(p: QuarterPayment, labels: QuarterCsvLabels): string[] {
     labels.payment,
     csvDate(p.received_on),
     p.invoice_number ?? '',
+    '',
+    '',
     p.client ?? '',
     p.tax_id ?? '',
     '',
@@ -223,7 +300,7 @@ export function quarterCsv(data: QuarterData, labels: QuarterCsvLabels): string 
   const payments = [...data.payments].sort((a, b) => a.received_on.localeCompare(b.received_on));
   const rows = [
     [...labels.headers],
-    ...invoices.map((inv) => invoiceRow(inv, labels)),
+    ...invoices.flatMap((inv) => invoiceRows(inv, labels)),
     ...payments.map((p) => paymentRow(p, labels)),
   ];
   return BOM + rows.map((r) => r.map(csvField).join(';')).join('\r\n') + '\r\n';

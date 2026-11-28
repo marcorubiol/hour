@@ -867,7 +867,15 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		.map((d) => ({ paid: livePaid(d), ratio: baseRatio(d) }));
 	const anchored = Math.max(0, collected - onDocs.reduce((sum, d) => sum + d.paid, 0));
 	const rawBase = cents(anchored + onDocs.reduce((sum, d) => sum + d.paid * d.ratio, 0));
-	const collectedBase = fee !== null ? Math.min(fee, rawBase) : rawBase;
+	// What was sold, in base: the fee, or, once an invoice wholly of this bolo
+	// has been rectified (ADR-271), what stands of it (`foldRectifications`):
+	// a fee corrected from 4.600 to 4.000 leaves 4.000 to collect, not 4.600.
+	const rectified =
+		doc && doc.printed_subtotal !== undefined && doc.lines.every((l) => !l.bolo_id || l.bolo_id === b.id)
+			? Number(doc.subtotal)
+			: null;
+	const sold = rectified ?? fee;
+	const collectedBase = sold !== null ? Math.min(Math.max(0, sold), rawBase) : rawBase;
 	const target = issued ? Number(issued.total) : fee ?? 0;
 	const collect: CollectState =
 		fee === null && !issued
@@ -895,7 +903,7 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		noFee: contracted && fee === null,
 		collect,
 		collectedBase,
-		pendingBase: contracted && fee !== null ? Math.max(0, cents(fee - collectedBase)) : 0,
+		pendingBase: contracted && sold !== null ? Math.max(0, cents(sold - collectedBase)) : 0,
 	};
 }
 

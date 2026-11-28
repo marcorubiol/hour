@@ -1068,11 +1068,16 @@
         invoice: t('books.csv_row_invoice', locale),
         payment: t('books.csv_row_payment', locale),
         exempt: t('books.exempt', locale),
+        reverseCharge: t('books.csv_reverse_charge', locale),
+        rectificativa: t('books.csv_row_rectificativa', locale),
+        replaced: t('books.csv_row_replaced', locale),
+        mode: { difference: t('invoice_doc.mode_difference', locale), substitution: t('invoice_doc.mode_substitution', locale) },
         state: {
           paid: t('books.csv_state_paid', locale),
           partial: t('books.csv_state_partial', locale),
           pending: t('books.csv_state_pending', locale),
           cancelled: t('books.csv_state_cancelled', locale),
+          credit: t('books.csv_state_credit', locale),
         },
       });
       const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

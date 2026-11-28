@@ -8,6 +8,7 @@
 --      a rectificativa that changes nothing is not issued.
 --   3. The Verifactu chain key is <account>:<NIF>.
 --   4. The issue date is the space's day (Europe/Madrid), not UTC's.
+--   5. A substitution that keeps the amount copies every line.
 BEGIN;
 SELECT set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
 DO $$
@@ -59,6 +60,19 @@ BEGIN
   END;
   ASSERT v_failed, 'a rectificativa that changes nothing is not issued';
   PERFORM public.delete_invoice(v_r.id);
+  -- M8: a substitution that keeps the amount copies every line (two here).
+  ALTER TABLE public.invoice_line DISABLE TRIGGER invoice_line_guard_final;
+  UPDATE public.invoice_line SET unit_amount = 2500 WHERE invoice_id = v_inv.id;
+  INSERT INTO public.invoice_line (workspace_id, invoice_id, description, quantity, unit_amount)
+  VALUES (v_ws, v_inv.id, 'Dietas', 1, 500);
+  ALTER TABLE public.invoice_line ENABLE TRIGGER invoice_line_guard_final;
+  v_r := public.create_rectificativa(v_inv.id, 'substitution', 'R1', '07', 'datos', 3000);
+  ASSERT (SELECT count(*) FROM public.invoice_line WHERE invoice_id = v_r.id) = 2, 'substitution keeps both lines';
+  PERFORM public.delete_invoice(v_r.id);
+  ALTER TABLE public.invoice_line DISABLE TRIGGER invoice_line_guard_final;
+  DELETE FROM public.invoice_line WHERE invoice_id = v_inv.id AND description = 'Dietas';
+  UPDATE public.invoice_line SET unit_amount = 3000 WHERE invoice_id = v_inv.id;
+  ALTER TABLE public.invoice_line ENABLE TRIGGER invoice_line_guard_final;
   -- «No se hizo»: everything that stands, back.
   v_r := public.create_rectificativa(v_inv.id, 'difference', 'R1', '16', 'anulada', 0);
   ASSERT v_r.subtotal = -2000, 'cancel takes back what stands, got ' || v_r.subtotal;

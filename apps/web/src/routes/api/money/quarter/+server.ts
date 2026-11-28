@@ -54,7 +54,18 @@ type InvoiceRow = {
   payer: PayerEmbed;
   tax_lines: QuarterTaxLine[];
   payments: { amount: number; received_on: string; deleted_at: string | null }[];
+  doc_type: 'factura' | 'rectificativa';
+  rectification_mode: 'difference' | 'substitution' | null;
+  rectified: { number: string | null; subtotal: number; total: number; tax_lines: QuarterTaxLine[] } | null;
 };
+
+const taxLine = (l: QuarterTaxLine): QuarterTaxLine => ({
+  kind: l.kind,
+  rate_pct: Number(l.rate_pct),
+  base_amount: Number(l.base_amount),
+  amount: Number(l.amount),
+  exempt_reason: l.exempt_reason ?? null,
+});
 
 type PaymentRow = {
   id: string;
@@ -100,9 +111,10 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   const invoiceSearch = new URLSearchParams({
     select: [
-      'id,number,status,issued_on,subtotal,total,currency,payer_snapshot',
+      'id,number,status,issued_on,subtotal,total,currency,payer_snapshot,doc_type,rectification_mode',
       PAYER_EMBED,
-      'tax_lines:invoice_tax_line(kind,rate_pct,base_amount,amount)',
+      'tax_lines:invoice_tax_line(kind,rate_pct,base_amount,amount,exempt_reason)',
+      'rectified:rectifies_invoice_id(number,subtotal,total,tax_lines:invoice_tax_line(kind,rate_pct,base_amount,amount,exempt_reason))',
       'payments:payment!payment_invoice_id_fkey(amount,received_on,deleted_at)',
     ].join(','),
     doc_type: 'in.(factura,rectificativa)',
@@ -160,12 +172,17 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
         total: Number(inv.total),
         currency: inv.currency,
         ...party(inv.payer_snapshot, inv.payer),
-        tax_lines: inv.tax_lines.map((l) => ({
-          kind: l.kind,
-          rate_pct: Number(l.rate_pct),
-          base_amount: Number(l.base_amount),
-          amount: Number(l.amount),
-        })),
+        tax_lines: inv.tax_lines.map(taxLine),
+        doc_type: inv.doc_type,
+        rectification_mode: inv.rectification_mode,
+        rectifies: inv.rectified
+          ? {
+              number: inv.rectified.number,
+              subtotal: Number(inv.rectified.subtotal),
+              total: Number(inv.rectified.total),
+              tax_lines: inv.rectified.tax_lines.map(taxLine),
+            }
+          : null,
         payments: inv.payments
           .filter((p) => !p.deleted_at)
           .map((p) => ({ amount: Number(p.amount), received_on: p.received_on })),

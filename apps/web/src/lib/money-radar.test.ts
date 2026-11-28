@@ -677,6 +677,13 @@ describe('K8: the business in base, the bank with its taxes', () => {
 		expect(m.collectedBase).toBe(2400);
 		expect(m.pendingBase).toBe(0);
 	});
+	it('a rectified invoice leaves what stands to collect, not the fee (ADR-271)', () => {
+		const vic = bolo({ id: 'vic', status: 'confirmed', fee_amount: 4600, collected: 0 });
+		const doc = { ...invoice({ id: 'v', bolo: 'vic', subtotal: 4000, total: 4240 }), printed_subtotal: 4600, printed_total: 4876 };
+		const m = boloMoney(vic, ctx([doc]));
+		expect(m.pendingBase).toBe(4000);
+		expect(m.docOpen).toBe(4240);
+	});
 	it('an advance with no document is base already', () => {
 		const zgz = bolo({ id: 'zgz', status: 'confirmed', fee_amount: 5200, collected: 1560 });
 		const m = boloMoney(zgz, ctx());
