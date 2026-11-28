@@ -11,14 +11,28 @@
    */
   import Avatar from './Avatar.svelte';
   import TripLeg from './TripLeg.svelte';
+  import TripTickets from './TripTickets.svelte';
+  import { legTakesTicket } from '$lib/tickets';
   import { t, type Locale } from '$lib/i18n';
-  import { tripGroupHead, tripGroupName, type TravelStageRow } from '$lib/travel-stage';
+  import { tripGroupHead, tripGroupName, type TravelStageRow, type TravelTicket } from '$lib/travel-stage';
 
   type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
     depart_tz?: string | null;
     arrive_tz?: string | null;
     reference?: string | null;
+    id?: string;
+    tickets?: TravelTicket[];
   };
+
+  /** The tickets' context (G4, ADR-291): who looks, and whether they may add. */
+  interface TicketCtx {
+    me: string | null;
+    names: ReadonlyMap<string, string>;
+    workspaceId: string | null;
+    day: string;
+    production: boolean;
+    canAdd: boolean;
+  }
 
   interface Props {
     title?: string | null;
@@ -33,9 +47,11 @@
     href?: string | null;
     /** The route, said when the trip has no legs yet («Barcelona → Zaragoza»). */
     route?: string | null;
+    /** Draw each leg's tickets (internal reads only). */
+    tickets?: TicketCtx | null;
   }
 
-  let { title = null, legs, people = [], tz, viewerTz, locale, href = null, route = null }: Props = $props();
+  let { title = null, legs, people = [], tz, viewerTz, locale, href = null, route = null, tickets = null }: Props = $props();
 
   let name = $derived(tripGroupName({ title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? t('planner.kind_travel_day', locale));
   /** The same people in the same order everywhere (Neon M9): by name. */
@@ -56,6 +72,19 @@
       <!-- The ticket under its leg (Neon M10): «AVE 03071 · cotxe 6». -->
       {#each legs as leg, i (i)}<li>
           <TripLeg {leg} {tz} {viewerTz} {locale} />{#if leg.reference}<span class="tgroup__ref">{leg.reference}</span>{/if}
+          {#if tickets && leg.id && ((leg.tickets?.length ?? 0) > 0 || (tickets.canAdd && legTakesTicket(leg.mode)))}<div class="tgroup__tickets">
+              <TripTickets
+                stageId={leg.id}
+                tickets={leg.tickets}
+                me={tickets.me}
+                names={tickets.names}
+                workspaceId={tickets.workspaceId}
+                day={tickets.day}
+                canAdd={tickets.canAdd && legTakesTicket(leg.mode)}
+                production={tickets.production}
+                {locale}
+              />
+            </div>{/if}
         </li>{/each}
     </ol>
   {:else if route}

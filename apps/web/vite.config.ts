@@ -173,6 +173,27 @@ export default defineConfig(({ mode }) => {
             // this server-rendered app doesn't even precache).
             navigateFallback: null,
             runtimeCaching: [
+              // THE POCKET (G5, ADR-292): a private file (a leg's ticket) is
+              // never cached by the network (`no-store`). The page keeps the
+              // ones it wants for a day without a signal in `hour-pocket`
+              // ($lib/pocket.svelte.ts); without a network, the worker
+              // answers the file's own address from there, so a tap on the
+              // ticket opens it in the basement too. Online, always the server.
+              {
+                urlPattern: ({ url, sameOrigin }: { url: URL; sameOrigin: boolean }) =>
+                  sameOrigin && url.pathname.startsWith('/api/files/ws/'),
+                handler: 'NetworkOnly',
+                options: {
+                  plugins: [
+                    {
+                      handlerDidError: async ({ request }: { request: Request }) => {
+                        const cache = await caches.open('hour-pocket');
+                        return (await cache.match(request.url, { ignoreSearch: true })) ?? Response.error();
+                      },
+                    },
+                  ],
+                },
+              },
               // The app's code and styles: hashed names that never change
               // content, so cache-first, kept a month. A deploy brings new
               // names; the old ones age out.

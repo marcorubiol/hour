@@ -13,12 +13,14 @@ export type PrivateFileUse = 'receipt' | 'ticket';
 /** Lo que el campo de fichero acepta: la cámara o una foto, o un PDF. */
 export const PRIVATE_FILE_ACCEPT = 'image/*,application/pdf';
 
-export async function uploadPrivateFile(workspaceId: string, use: PrivateFileUse, file: File): Promise<string> {
+/** A ticket names its leg (`stage`): the server asks whether you may hang it there (ADR-291). */
+export async function uploadPrivateFile(workspaceId: string, use: PrivateFileUse, file: File, opts: { stage?: string } = {}): Promise<string> {
   const blob =
     file.type === 'application/pdf'
       ? file
       : await shrinkImage(file, { maxWidth: 1600, maxHeight: 1600, type: 'image/jpeg', maxBytes: 900_000 });
-  const r = await uploadBlob<{ url?: string }>(`/api/files/ws/${encodeURIComponent(workspaceId)}/${use}`, blob);
+  const q = opts.stage ? `?stage=${encodeURIComponent(opts.stage)}` : '';
+  const r = await uploadBlob<{ url?: string }>(`/api/files/ws/${encodeURIComponent(workspaceId)}/${use}${q}`, blob);
   if (!r?.url) throw new Error('upload_failed');
   return r.url;
 }

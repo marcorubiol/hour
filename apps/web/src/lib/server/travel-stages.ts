@@ -74,9 +74,10 @@ export async function placeAndList(
   const current = stages.map((s) => s.id);
   const wanted = placeStage(stages, id);
   if (sameOrder(current, wanted)) return stages;
-  const { data } = await pgPostRpc<TravelStageRow>(env, 'reorder_travel_stages', jwt, {
+  await pgPostRpc<TravelStageRow>(env, 'reorder_travel_stages', jwt, {
     p_date_id: dateId,
     p_stage_ids: wanted,
   });
-  return [...data].sort((a, b) => a.position - b.position);
+  // Read again: the RPC answers bare rows, without their tickets (ADR-291).
+  return stagesOf(env, jwt, dateId);
 }

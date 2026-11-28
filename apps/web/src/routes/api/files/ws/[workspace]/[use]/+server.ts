@@ -5,10 +5,12 @@
  * (el billete de un tramo). No lo cuelga de nada: lo hace el alta o la
  * edición de la fila con la `url` devuelta.
  *
- * Solo quien edita dinero en el espacio (owner, admin o `edit:money` en algún
- * proyecto suyo: `can_edit_workspace_money`), comprobado con su sesión antes
- * de escribir en R2: quien apunta gastos es quien sube tickets. El objeto
- * guarda quién lo subió, para que pueda verlo antes de colgarlo de un gasto.
+ * Un ticket de gasto, solo quien edita dinero en el espacio (owner, admin o
+ * `edit:money` en algún proyecto suyo: `can_edit_workspace_money`): quien
+ * apunta gastos es quien sube tickets. Un billete, `?stage=<tramo>` y quien
+ * puede colgarlo de ese tramo (`can_add_travel_ticket`: quien edita el viaje o
+ * va en él, ADR-291). Comprobado con su sesión antes de escribir en R2. El
+ * objeto guarda quién lo subió, para que pueda verlo antes de colgarlo.
  */
 
 import type { RequestHandler } from './$types';
@@ -21,7 +23,7 @@ import { FILE_USES, putPrivateFile, readFileUpload } from '$lib/server/files';
 
 const ParamsSchema = v.object({ workspace: v.pipe(v.string(), v.uuid()), use: v.picklist(FILE_USES) });
 
-export const POST: RequestHandler = async ({ request, params, platform, locals }) => {
+export const POST: RequestHandler = async ({ request, params, url, platform, locals }) => {
   const bucket = platform?.env?.MEDIA;
   if (!platform?.env || !bucket) return jsonNoStore({ error: 'platform_unavailable' }, 500);
   const jwt = extractAccessToken(request);
@@ -30,10 +32,18 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
   const p = v.safeParse(ParamsSchema, params);
   if (!p.success) return jsonNoStore({ error: 'not_found' }, 404);
   try {
-    const { data } = await pgPostRpc<boolean>(platform.env as unknown as SupabaseEnv, 'can_edit_workspace_money', jwt, {
-      p_workspace_id: p.output.workspace,
-    });
-    if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
+    const env = platform.env as unknown as SupabaseEnv;
+    if (p.output.use === 'ticket') {
+      const stage = url.searchParams.get('stage') ?? '';
+      if (!v.is(v.pipe(v.string(), v.uuid()), stage)) return jsonNoStore({ error: 'not_found' }, 404);
+      const { data } = await pgPostRpc<boolean>(env, 'can_add_travel_ticket', jwt, { p_stage_id: stage });
+      if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
+    } else {
+      const { data } = await pgPostRpc<boolean>(env, 'can_edit_workspace_money', jwt, {
+        p_workspace_id: p.output.workspace,
+      });
+      if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
+    }
     const bytes = await readFileUpload(request, p.output.use);
     if (bytes === 'too_large') return jsonNoStore({ error: 'too_large' }, 413);
     if (bytes === 'unsupported') return jsonNoStore({ error: 'unsupported' }, 415);

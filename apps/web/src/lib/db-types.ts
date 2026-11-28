@@ -5116,6 +5116,78 @@ export type Database = {
           },
         ]
       }
+      travel_ticket: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          date_id: string
+          file_url: string
+          id: string
+          person_id: string | null
+          project_id: string
+          stage_id: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          date_id?: string
+          file_url?: string
+          id?: string
+          person_id?: string | null
+          project_id?: string
+          stage_id?: string
+          workspace_id?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          date_id?: string
+          file_url?: string
+          id?: string
+          person_id?: string | null
+          project_id?: string
+          stage_id?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_ticket_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_ticket_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "person"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_ticket_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_ticket_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "travel_stage"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_ticket_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_calendar_feed: {
         Row: {
           alarm_mode: string
@@ -6187,6 +6259,26 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      add_travel_ticket: {
+        Args: { p_file_url: string; p_person_id?: string; p_stage_id: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          date_id: string
+          file_url: string
+          id: string
+          person_id: string | null
+          project_id: string
+          stage_id: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "travel_ticket"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       adopt_directory_venue: {
         Args: { p_directory_id: string; p_workspace_id: string }
         Returns: {
@@ -6353,6 +6445,10 @@ export type Database = {
       }
       can_access_project: { Args: { p_project_id: string }; Returns: boolean }
       can_edit_project: { Args: { p_project_id: string }; Returns: boolean }
+      can_add_travel_ticket: {
+        Args: { p_stage_id: string }
+        Returns: boolean
+      }
       can_edit_workspace_money: {
         Args: { p_workspace_id: string }
         Returns: boolean
@@ -8768,6 +8864,13 @@ export type Database = {
       remove_mail_suppression: {
         Args: { p_address: string; p_workspace_id: string }
         Returns: undefined
+      }
+      remove_travel_ticket: {
+        Args: { p_ticket_id: string }
+        Returns: {
+          file_url: string
+          still_used: boolean
+        }[]
       }
       reorder_schedule_slots: {
         Args: {

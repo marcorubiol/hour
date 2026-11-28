@@ -1,0 +1,105 @@
+-- Local check of 20261128190000_travel_ticket (G4, ADR-291). Run with
+-- env/q.sh -f; it rolls back. Needs the Cia Demo seed and its commitments
+-- (Anouk goes on «Barcelona → Zaragoza», not on the van; Marco owns the space
+-- and does not go). In the seed Anouk is a bare member who reads no project:
+-- the test gives her a read membership of Vol Ras inside the transaction.
+--   1. A traveller adds her own ticket (no person given: hers), not someone else's.
+--   2. Production adds one for Pau and one for the whole group.
+--   3. A traveller sees every ticket of her trip; nobody outside sees them.
+--   4. Not on the van: no upload, no ticket.
+--   5. Removing: hers yes, Pau's no; the file still used or not.
+BEGIN;
+INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at)
+VALUES ('01a2227d-ee64-7d2c-b3b4-720222709430', 'project', 'aa5089af-9905-4e33-883c-a0430a8bf15b',
+        '25757e7d-723e-49df-9994-c4918219547b', 'view', now());
+DO $$
+DECLARE
+  v_ws    uuid := '01a2227d-ee64-7d2c-b3b4-720222709430';
+  v_train uuid := '01a2227d-eed5-761b-ae28-dbb0a2f16113';
+  v_van   uuid := '01a2227d-eed6-7c78-bacc-e3e6a21685e5';
+  v_anouk uuid := 'b44a1538-3810-4d88-91b0-8a4c5ec4fa3e';
+  v_pau   uuid := 'cd07fb43-dc41-4af4-b57a-a346ddcdab3c';
+  v_url_a text := '/api/files/ws/' || v_ws || '/ticket/' || repeat('a', 32) || '.pdf';
+  v_url_p text := '/api/files/ws/' || v_ws || '/ticket/' || repeat('b', 32) || '.jpg';
+  v_url_g text := '/api/files/ws/' || v_ws || '/ticket/' || repeat('c', 32) || '.pdf';
+  v_t public.travel_ticket;
+  v_mine uuid;
+  v_paus uuid;
+  v_n int;
+  v_failed boolean;
+  v_rm record;
+BEGIN
+  -- ── Anouk (performer, goes on the train) ──
+  PERFORM set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+  ASSERT public.can_add_travel_ticket(v_train), 'Anouk can add on her train';
+  ASSERT NOT public.can_add_travel_ticket(v_van), 'Anouk cannot add on the van';
+  v_t := public.add_travel_ticket(v_train, v_url_a);
+  ASSERT v_t.person_id = v_anouk, 'no person given: hers';
+  v_mine := v_t.id;
+  v_failed := false;
+  BEGIN
+    PERFORM public.add_travel_ticket(v_train, v_url_p, v_pau);
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'Anouk cannot add Pau''s';
+  v_failed := false;
+  BEGIN
+    PERFORM public.add_travel_ticket(v_van, v_url_a);
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'Anouk cannot add on the van';
+
+  -- ── Marco (owner, does not go) ──
+  PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+  v_t := public.add_travel_ticket(v_train, v_url_p, v_pau);
+  v_paus := v_t.id;
+  v_t := public.add_travel_ticket(v_train, v_url_g, NULL);
+  ASSERT v_t.person_id IS NULL, 'the group''s';
+  -- Twice the same: one row.
+  PERFORM public.add_travel_ticket(v_train, v_url_g, NULL);
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE stage_id = v_train) = 3, 'three tickets';
+  v_failed := false;
+  BEGIN
+    INSERT INTO public.travel_ticket (workspace_id, project_id, date_id, stage_id, file_url)
+    SELECT workspace_id, project_id, date_id, id, '/api/files/ws/' || gen_random_uuid() || '/ticket/' || repeat('d', 32) || '.pdf'
+    FROM public.travel_stage WHERE id = v_train;
+  EXCEPTION WHEN check_violation THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'a file of another space is refused';
+END $$;
+
+-- 3. What each one reads, under RLS.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.travel_ticket) = 3, 'Anouk reads the three tickets of her trip';
+END $$;
+SELECT set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.travel_ticket) = 3, 'production reads them';
+END $$;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
+DO $$ BEGIN
+  ASSERT (SELECT count(*) FROM public.travel_ticket) = 0, 'a stranger reads nothing';
+END $$;
+RESET ROLE;
+
+-- 5. Removing.
+DO $$
+DECLARE
+  v_failed boolean := false;
+  v_rm record;
+  v_paus uuid := (SELECT id FROM public.travel_ticket WHERE person_id = 'cd07fb43-dc41-4af4-b57a-a346ddcdab3c');
+  v_mine uuid := (SELECT id FROM public.travel_ticket WHERE person_id = 'b44a1538-3810-4d88-91b0-8a4c5ec4fa3e');
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+  BEGIN
+    PERFORM public.remove_travel_ticket(v_paus);
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'Anouk cannot remove Pau''s';
+  SELECT * INTO v_rm FROM public.remove_travel_ticket(v_mine);
+  ASSERT v_rm.file_url LIKE '%aaaa.pdf' AND NOT v_rm.still_used, 'hers removed, file free';
+  RAISE NOTICE 'travel_ticket: all checks passed';
+END $$;
+ROLLBACK;

@@ -56,7 +56,7 @@ import type { MovedMoment } from './roadsheet-late';
 import { localDayISO } from './datetime';
 import { addDaysIso, dayKeyInTz } from './planner';
 import { daysBetween } from './away';
-import type { TravelStageRow } from './travel-stage';
+import type { TravelStageRow, TravelTicket } from './travel-stage';
 import { roadsheetStay, type RoadsheetStay } from './stay';
 
 export const ROADSHEET_ROLES = ['full', 'venue', 'performer', 'tech_manager'] as const;
@@ -185,7 +185,12 @@ export type RoadsheetStage = Pick<
   | 'depart_tz'
   | 'arrive_tz'
   | 'reference'
->;
+> & {
+  /** Internal reads only (the performance's trips, ADR-291): the leg's id and
+      the tickets the viewer may read. A shared sheet never carries them. */
+  id?: string;
+  tickets?: TravelTicket[];
+};
 
 /** How a trip came to belong to a performance (ADR-242). */
 export type TripLinkSource = 'bolo' | 'line' | 'suggested';

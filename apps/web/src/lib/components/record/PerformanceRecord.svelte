@@ -24,7 +24,8 @@
   import { goto } from '$app/navigation';
   import { closePeek, openPeek } from '$lib/peek.svelte';
   import { invalidateDateFeeds } from '$lib/date';
-  import { addDaysIso } from '$lib/planner';
+  import { addDaysIso, dayKeyInTz } from '$lib/planner';
+  import { deviceCacheActive } from '$lib/offline/query-cache';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { fetchJSON, mutateJSON } from '$lib/api';
@@ -43,7 +44,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import type { Json } from '$lib/db-types';
   import type { KVObject } from '$lib/kv-lines';
-  import { dayLabel, dayMonth, dayParts, localDayISO, viewerTimeZone } from '$lib/datetime';
+  import { dayLabel, dayMonth, dayParts, dualTime, hourMark, localDayISO, localeDayMonth, viewerTimeZone } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, tHere, setRecordSpace, tradeFor } from '$lib/i18n';
   import {
     HOLD_NOTICE_DEFAULT,
@@ -72,7 +73,7 @@
   import { usePins } from '$lib/stores/pins.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { performanceBoloQueryOptions, projectBolosQueryOptions } from '$lib/bolo-queries';
-  import { projectPreparationQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
+  import { meQueryOptions, projectPreparationQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { closerFirstName, readManual, readManualStates, readPreparation, thingRank, type ManualEstado, type Preparation } from '$lib/preparation';
   import { goingPersonIds, type GoingPerson } from '$lib/bolo-access';
   import RecordHead from '$lib/components/RecordHead.svelte';
@@ -85,6 +86,7 @@
   import { passFigure, passWhenWord } from '$lib/pass-read';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
+  import { performancePageQuery, performanceTripsQuery } from '$lib/ahora-feeds.svelte';
   import PlacesHere from '$lib/components/PlacesHere.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
@@ -221,18 +223,8 @@
   const pins = usePins();
   let booksHere = $derived({ pins: pins.pins, workspaceSlug });
 
-  const queryOptions = toStore(() => {
-    const k = { ws: workspaceSlug, slug };
-    return {
-      queryKey: ['performance', k] as const,
-      retry: retryLoad,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<Bundle>(
-          `/api/performances/${encodeURIComponent(k.slug)}?ws=${encodeURIComponent(k.ws)}`,
-          signal,
-        ),
-    };
-  });
+  // One key with the pocket's preload of today's and tomorrow's pages (G5, ADR-292).
+  const queryOptions = toStore(() => ({ ...performancePageQuery<Bundle>(workspaceSlug, slug), retry: retryLoad }));
 
   const query = createQuery(queryOptions);
 
@@ -748,6 +740,10 @@
   const goingTeamQuery = createQuery(
     toStore(() => teamQueryOptions(perf?.workspace_id ? [perf.workspace_id] : [])),
   );
+  /* The tickets of the day's legs (G4): whose each is, and who looks. */
+  const meQuery = createQuery(meQueryOptions());
+  let myPerson = $derived($meQuery.data?.person_id ?? null);
+  let teamNames = $derived(new Map(($goingTeamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name] as [string, string])));
   let goingPeople = $derived.by<GoingPerson[]>(() => {
     if (!bundle || !perf) return [];
     const names = new Map<string, string>();
@@ -1142,22 +1138,40 @@
   let dayTz = $derived(perf?.venue?.timezone ?? workspaceTz ?? viewerTz);
   let dayIso = $derived(perf?.performed_at.slice(0, 10) ?? '');
 
+  /* THE POCKET (G5, ADR-292): the day's page opens without a network from
+     what the phone kept, and says so calmly; the pages of today and tomorrow
+     say they are kept («Guardado para sin red»). Never kept and no network:
+     it says that, instead of waiting forever. */
+  let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
+  $effect(() => {
+    const on = () => (online = true);
+    const off = () => (online = false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  });
+  let offlineUnsaved = $derived(!online && !perf && $query.fetchStatus === 'paused');
+  let pocketLine = $derived.by(() => {
+    if (!perf) return '';
+    if (!online && $query.dataUpdatedAt) {
+      const iso = new Date($query.dataUpdatedAt).toISOString();
+      const time = hourMark(dualTime(iso, null, viewerTz).primary).replace(/^0(\d)/, '$1');
+      const d = dayKeyInTz(iso, viewerTz);
+      return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: localeDayMonth(d, locale), time });
+    }
+    return online && deviceCacheActive() && dayIso >= today && dayIso <= addDaysIso(today, 1) ? t('pocket.saved', locale) : '';
+  });
+
   // ADR-242 + ADR-243: trips serving this performance (bound to its bolo,
   // bound to its line without a bolo, or suggested by day + eve when none are
   // bound). Resolved in Postgres so every reader with read:performance sees
   // bound trips without needing read:money. Same-day departures/arrivals feed
   // `pass-stops`; other days render in a short line above the stops.
   const tripsQuery = createQuery(
-    toStore(() => ({
-      queryKey: ['performance-trips', perf?.id ?? ''] as const,
-      enabled: Boolean(perf?.id),
-      retry: false,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ items: RoadsheetTrip[] }>(
-          `/api/performances/${encodeURIComponent(perf!.id)}/trips`,
-          signal,
-        ),
-    })),
+    toStore(() => ({ ...performanceTripsQuery<{ items: RoadsheetTrip[] }>(perf?.id ?? ''), enabled: Boolean(perf?.id) })),
   );
   let perfTrips = $derived<RoadsheetTrip[]>($tripsQuery.data?.items ?? []);
   /* EACH TRIP OF THE DAY IS A GROUP (P3): «Furgo · Bernat» with its legs,
@@ -1365,7 +1379,9 @@
 </svelte:head>
 
 <article class="record perf" aria-busy={loading}>
-  {#if loading || ($query.isError && !perf)}
+  {#if offlineUnsaved}
+    <p class="perf__pocket perf__pocket--miss" role="status" data-testid="perf-pocket-miss">{t('pocket.not_saved', locale)}</p>
+  {:else if loading || ($query.isError && !perf)}
     <RecordState
       {loading}
       error={$query.error}
@@ -1387,6 +1403,7 @@
         ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
         : []}
     />
+    {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
 
     <div class="pass-grid">
       <div class="pass-grid__left">
@@ -1592,6 +1609,14 @@
               {locale}
               href={`/h/planner?peek=date/${tr.id}`}
               route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
+              tickets={{
+                me: myPerson,
+                names: teamNames,
+                workspaceId: perf.workspace_id,
+                day: dayIso,
+                production: canEdit,
+                canAdd: canEdit || Boolean(myPerson && tr.going.includes(teamNames.get(myPerson) ?? '')),
+              }}
             />
           {/each}
         </div>
@@ -2055,6 +2080,18 @@
 
 <style>
   @layer components {
+    /* G5: the pocket's quiet word, under the crumbs. Never amber: without a
+       network nothing is wrong, the page is what was kept. */
+    .perf__pocket {
+      margin: 0 0 var(--space-xs);
+      font-size: var(--text-xs);
+      color: var(--text-faint);
+    }
+    .perf__pocket--miss {
+      margin-block: var(--space-l);
+      font-size: var(--text-m);
+      color: var(--text-muted);
+    }
     /* S9: the bolo under the pass, one line, each part a door. */
     /* Each part its own box, apart by the gap: a wrapped line never starts
        with a loose «·» (review B7). */

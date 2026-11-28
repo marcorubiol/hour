@@ -43,6 +43,9 @@
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
+  import TripTickets from '$lib/components/TripTickets.svelte';
+  import { legTakesTicket } from '$lib/tickets';
+  import { deviceCacheActive } from '$lib/offline/query-cache';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { floorFive, leaveAlert, leaveRefresh, leaveWritten, legEnd, nextRoadLeg, type Leave } from '$lib/leave';
@@ -344,7 +347,18 @@
   let lateShown = $derived(Boolean(late && (late.open || late.last)));
 
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
-  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
+  const teamQuery = createQuery(
+    toStore(() =>
+      teamQueryOptions(
+        workspaces.map((w) => w.id),
+        { enabled: gig || also.length > 0 || Boolean(agenda?.points.some((p) => p.what.of === 'stage')) },
+      ),
+    ),
+  );
+  /** Person id → full name: who a ticket is for (G4). */
+  let teamNames = $derived(new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name] as [string, string])));
+  /** Edits the trip's space: picks whose a ticket is (the server has the last word). */
+  const producesIn = (wsId: string | null | undefined) => ['owner', 'admin'].includes(workspaces.find((w) => w.id === wsId)?.my_role ?? '');
   /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
   let alsoLine = $derived.by(() => {
     if (also.length === 0) return '';
@@ -516,15 +530,20 @@
     const ats = [updatedAt, actionPerf ? $sheetQuery.dataUpdatedAt || null : null].filter((n): n is number => !!n);
     return ats.length ? Math.min(...ats) : null;
   });
+  /* Without a network it says so calmly (G5, ADR-292): «Sin red · lo
+     guardado a las 9h40», never an alarm; the piece is what was kept. */
   let fresh = $derived.by(() => {
     if (!oldest || !freshnessShown(oldest, now.getTime(), online)) return '';
     const iso = new Date(oldest).toISOString();
-    const time = hourMark(dualTime(iso, null, viewerTz).primary);
+    const time = hourMark(dualTime(iso, null, viewerTz).primary).replace(/^0(\d)/, '$1');
     const d = dayKeyInTz(iso, viewerTz);
-    return d === today
-      ? t('ahora.fresh', locale, { time })
-      : t('ahora.fresh_day', locale, { day: `${localeWeekdayShort(d, locale)} ${localeDayMonth(d, locale)}`, time });
+    const day = `${localeWeekdayShort(d, locale)} ${localeDayMonth(d, locale)}`;
+    if (!online) return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day, time });
+    return d === today ? t('ahora.fresh', locale, { time }) : t('ahora.fresh_day', locale, { day, time });
   });
+  /* «Guardado para sin red» (G5): on a day of travel, a gig or a hotel, once
+     the day is kept on the device. One quiet word, where the freshness goes. */
+  let pocketed = $derived(online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || agenda?.points.some((p) => p.what.of === 'stage')));
 
   // ── «Sales a las 9h10 para llegar a las 11h40» (G3, ADR-277) ──────────
   /* Today's legs of your trips, with their clock; the next road leg (a car
@@ -712,6 +731,27 @@
   {/if}
 {/snippet}
 
+<!-- G4: a leg's tickets under its line, at one touch («Tu billete» marked). -->
+{#snippet legTickets(p: AgendaPoint)}
+  {#if p.what.of === 'stage' && p.what.stage.id}
+    {@const d = p.ref.row as DateEvent}
+    {@const goers = peopleOf({ commitments: d.commitments }).personIds}
+    {@const ws = d.project?.workspace_id ?? null}
+    <TripTickets
+      stageId={p.what.stage.id}
+      tickets={p.what.stage.tickets}
+      {me}
+      names={teamNames}
+      workspaceId={ws}
+      day={agenda?.day ?? today}
+      canAdd={legTakesTicket(p.what.stage.mode) && (Boolean(me && goers.includes(me)) || producesIn(ws))}
+      production={producesIn(ws)}
+      going={goers}
+      {locale}
+    />
+  {/if}
+{/snippet}
+
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
 {#snippet tomorrow()}
   {#if tomorrowRows.length > 0}
@@ -763,7 +803,9 @@
           {#if rest}<span class="piece__left">{rest}</span>{/if}
         </div>
       {/if}
-      {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span>{/if}
+      {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
+        >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
+      {#if focus.what.of === 'stage' && agenda.points.length <= 1}<div class="piece__tickets piece__tickets--lead">{@render legTickets(focus)}</div>{/if}
 
       {#if leaveShown}
         <!-- G3: the morning's question, answered; with its notice on the day. -->
@@ -817,6 +859,7 @@
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
                 >{/if}
               </svelte:element>
+              {#if p.what.of === 'stage' && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
             </li>
             {/if}
           {/each}
@@ -1156,6 +1199,15 @@
   .piece__fresh {
     font-size: var(--text-xs);
     color: var(--surface-focus-faint);
+  }
+  /* A leg's tickets (G4), under its line in the day's column, in the piece's ink. */
+  .piece__tickets {
+    grid-column: 2;
+    --tk-ink: var(--surface-focus-ink);
+    --tk-faint: var(--surface-focus-muted);
+  }
+  .piece__tickets--lead {
+    grid-column: auto;
   }
 
   /* THE DAY inside the piece: hour · what, the hours in one column. */

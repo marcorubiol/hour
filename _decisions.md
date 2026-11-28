@@ -9497,3 +9497,32 @@ gira y no al bolo de hoy, sin categoría para la gasolina, y Hoy no tenía «+ G
 **Cambios de datos.** Sin esquema propio (usa `maps_take` de ADR-276). API: `GET /api/maps/leave?stage=`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`.
+
+## [2026-11-28] ADR-291 · El billete colgado del tramo, uno por persona (G4 opción A, con lo de Neon)
+
+**Contexto.** G4 de la revisión del 28-11: «Bitllets a la carpeta compartida» era una nota, no el billete; en el andén había que salir de Hour. Neon: que abra sin cobertura (eso es ADR-292).
+
+**Decisión.**
+1. **El billete es un fichero del tramo.** PDF o foto (JPEG, PNG), subido con la pieza de ficheros privados de ADR-272 (uso `ticket`, R2, ruta `/api/files/ws/<espacio>/ticket/<sha>.<ext>`). Varios por tramo: uno por persona (`person_id`) o uno del grupo entero (sin persona, un PDF con todas las plazas).
+2. **Cada cual ve el suyo destacado.** Bajo la línea del tramo, «Tu billete» primero, con su tinta y su peso (nunca ámbar), «Billete del grupo» después y «Billete · Pau» los demás. A un toque: en Hoy (la fila del tramo en la tarjeta del día), en el vistazo del viaje y en los viajes de la ficha de la función. «+ Billete» solo en los tramos que suelen llevarlo (avión, tren, autobús, barco, otro) en Hoy y en la ficha; en el vistazo del viaje, en todos.
+3. **Permisos.** Lo ve quien lee el viaje y además produce (`edit:performance`), va en ese viaje (dijo «voy»), es su dueño o lo subió. Lo sube quien edita el viaje, para cualquiera de los que van o para el grupo (elige «¿De quién es el billete?» tras escoger el fichero), o quien va, el suyo (sin elegir). Lo quita producción, quien lo subió o su dueño; el objeto de R2 se borra cuando ninguna fila lo usa. La subida a R2 pregunta antes `can_add_travel_ticket(stage)`; el fichero lo sirve el Worker a quien ve una fila que lo lleva (RLS de `travel_ticket`) o a quien lo subió.
+4. **Viaja con el tramo.** `STAGE_SELECT` incrusta los billetes visibles (`tickets:travel_ticket(...)`), así que el pulso, el planificador, el vistazo y el arranque los traen sin otra petición; los viajes de la función (`trips_for_performance`, que no da ids de tramo) los cuelgan en el Worker por modo y horas. `CACHE_SCHEMA` 48 → 49.
+
+**Cambios de datos.** Migración `20261128190000_travel_ticket.sql` (no destructiva): tabla `travel_ticket` (RLS forzada, solo SELECT directo; CHECK de la ruta atada al espacio; única por tramo, persona y fichero), `private.my_person_id()`, `private.goes_on_trip(date)`, RPC `can_add_travel_ticket`, `add_travel_ticket`, `remove_travel_ticket`. Prueba local: `supabase/tests/travel_ticket.sql`. API: `POST /api/travel-stages/:stageId/tickets`, `DELETE /api/travel-tickets/:id`, `POST /api/files/ws/<espacio>/ticket?stage=`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-bolsillo`; la tabla puede quedarse.
+
+## [2026-11-28] ADR-292 · El bolsillo sin conexión: el día, los billetes y el hotel en el móvil (G5 opción A)
+
+**Contexto.** G5 de la revisión del 28-11: en un sótano de teatro o en carretera, sin red, el billete, la hoja y el código del hotel dependían de la conexión. Las respuestas de la app ya viven en el dispositivo (ADR-144, ADR-158) y el marco precarga la hoja de hoy y mañana (ADR-146 § 3); faltaban los ficheros, la ficha del día y decirlo.
+
+**Decisión.**
+1. **Lo que se abre una vez, queda.** Un billete abierto con red se guarda en el bolsillo (Cache Storage `hour-pocket`, bajo su propia dirección, con el día para el que es). La ficha de la función y su hotel quedan con la caché de respuestas de siempre.
+2. **Y se precarga.** Al abrir Hoy con red, el marco pide además la ficha de cada función de hoy y mañana (la función, sus viajes con billetes, sus estancias) y guarda en el bolsillo tus billetes y los del grupo de los viajes de hoy y mañana en los que vas. El billete de otro solo si lo abres (producción ve todos y no necesita el PDF de cada pasajero).
+3. **Sin red abre lo guardado, sin alarma.** Hoy y la ficha dicen «Sin red · lo guardado a las 8h30» donde va la línea de frescura; con red, en un día de viaje, bolo u hotel, una palabra discreta «Guardado para sin red», y cada billete guardado lleva una marca pequeña. Una ficha que nunca se abrió dice «Sin red, y esta ficha no estaba guardada en el móvil…» en vez de esperar. Un billete sin red: con service worker (la app instalada, producción) se abre su misma dirección desde el bolsillo (regla `NetworkOnly` con respaldo en `hour-pocket`); sin worker, la página dibuja la foto o entrega el PDF como descarga; si no estaba guardado, lo dice.
+4. **Tamaño.** Se quita lo de antes de ayer (un viaje de noche vuelve tras medianoche), un fichero abierto fuera de un viaje a los dos días, y, pasados 40 MB, lo más antiguo. Se poda en cada apertura de Hoy con red.
+5. **Privacidad.** El servidor sigue sirviendo los ficheros `private, no-store`: solo la app guarda, a propósito. Cerrar sesión, una sesión rechazada o entrar como otra persona borran el bolsillo con las respuestas (`wipeQueryCache`). Bajo un navegador automatizado, apagado como la caché del dispositivo, salvo que la página lo pida.
+
+**Cambios de datos.** Sin esquema. Cache Storage `hour-pocket` en el dispositivo; `CACHE_SCHEMA` sube en ADR-291.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-bolsillo`; el bolsillo de cada móvil se vacía al cerrar sesión.

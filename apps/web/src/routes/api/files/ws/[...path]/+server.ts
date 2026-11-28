@@ -2,8 +2,11 @@
  * GET /api/files/ws/<espacio>/<uso>/<sha>.<ext> → un fichero privado del
  * espacio (ADR-272). Un ticket de gasto (`receipt`), solo a quien lee el gasto
  * que lo lleva (RLS de `expense`, `read:money`) o a quien lo subió (para verlo
- * antes de guardar el gasto). Un billete (`ticket`), a un miembro del espacio.
- * Nunca en caché: en un dispositivo compartido no queda tras cerrar sesión.
+ * antes de guardar el gasto). Un billete (`ticket`), a quien lee un tramo que
+ * lo lleva (RLS de `travel_ticket`: producción, quien va en el viaje, su dueño,
+ * ADR-291) o a quien lo subió. Nunca en la caché HTTP: lo que el móvil guarda
+ * para sin red (el bolsillo, ADR-292) lo guarda la app a propósito y lo borra
+ * al cerrar sesión.
  */
 
 import type { RequestHandler } from './$types';
@@ -38,10 +41,13 @@ export const GET: RequestHandler = async ({ request, params, platform }) => {
         allowed = Boolean(data[0]);
       }
     } else {
-      const { data } = await pgGet<{ id: string }>(env, 'workspace', jwt, {
-        search: { id: `eq.${file.workspaceId}`, select: 'id' },
-      });
-      allowed = Boolean(data[0]);
+      allowed = object.customMetadata?.uploaded_by === sub;
+      if (!allowed) {
+        const { data } = await pgGet<{ id: string }>(env, 'travel_ticket', jwt, {
+          search: { file_url: `eq./api/files/${path}`, workspace_id: `eq.${file.workspaceId}`, select: 'id', limit: '1' },
+        });
+        allowed = Boolean(data[0]);
+      }
     }
     if (!allowed) {
       await object.body.cancel();
