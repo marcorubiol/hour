@@ -4,7 +4,8 @@
  * stays for anything else. Days are the viewer's calendar days (YYYY-MM-DD),
  * like every date-input seed (`localDayISO`).
  */
-import { localDayISO } from '$lib/datetime';
+import { localDayISO, localeDayMonth, localeWeekdayShort } from '$lib/datetime';
+import { LOCALE_TAG, type Locale } from '$lib/i18n';
 
 export type NextStepShortcut = { key: 'tomorrow' | 'monday' | 'two_weeks' | 'next_month'; day: string };
 
@@ -21,4 +22,9 @@ export function nextStepShortcuts(now: Date = new Date()): NextStepShortcut[] {
     { key: 'two_weeks', day: localDayISO(plusDays(now, 14)) },
     { key: 'next_month', day: localDayISO(new Date(now.getFullYear(), now.getMonth() + 1, 1)) },
   ];
+}
+
+/** Un día de atajo con su día de la semana, «mar 1 dic»: sin él, «1 dic» no dice qué día cae (revisión 28-11). */
+export function shortcutDay(day: string, locale: Locale): string {
+  return `${localeWeekdayShort(day, LOCALE_TAG[locale])} ${localeDayMonth(day, LOCALE_TAG[locale])}`;
 }
