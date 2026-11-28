@@ -40,7 +40,7 @@
 </script>
 
 {#if here.length > 0}
-  <section class="perf__section places" data-testid="places-here">
+  <section class="perf__section places" data-slot="notes" data-testid="places-here">
     <BlockHead title={city ? t('places.ours_in', locale, { city }) : t('places.ours_here', locale)} />
     <ul class="places__list" role="list">
       {#each here as p (p.id)}
