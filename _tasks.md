@@ -23,6 +23,21 @@ no pide migración primero; las migraciones juntas por el gate de § 34.
 - [x] 125 buscar frente a acotar (Marco, 2026-11-05; enmienda ADR-152; hecho en ADR-178, sin E2E): hoy la barra «Buscar o saltar a un proyecto o línea…» y la píldora «Todo» abren la misma paleta vacía y las dos acotan el ámbito; ninguna salta. Como el estándar (Linear, GitHub, Notion): la barra busca de verdad y elegir un proyecto o una línea abre su ficha, con «acotar» como acción secundaria dentro de la paleta; la píldora abre la paleta como filtro, con cabecera «Ver solo…», y se dibuja como control, no como etiqueta suelta (hoy el trazo discontinuo y la cursiva la hacen parecer un estado).
 - Aparcado: 86 (responsable de tarea) hasta que entre Anouk.
 
+## Revisión de usabilidad del 2026-11-28 (Marco de gira: Hoy 7, Planificador 5, Conversaciones 3, Cuentas «no entro»)
+
+Seis revisores (cinco Claude por sección y Neon) en un entorno local con una gira inventada; informes y capturas en
+`build/coordination/revision-usabilidad-2811/` (fuera de git). Propuestas para elegir, 51 puntos con A (recomendada), B
+y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las elecciones de Marco quedan en su base `choices`).
+
+- [ ] 168 Marco: elegir en el artefacto. Después, cada punto elegido entra aquí con su número.
+- [ ] 169 PR #81 (`claude/repaso-integracion`, +1952 −617, ADR-254, 256 y 257): arreglos de Hoy, viajes, Conversaciones y
+  Cuentas. Espera el OK de Marco para fusionar y desplegar; tras el deploy, E2E contra producción (ojo a `ahora.spec` y
+  `roadsheet-share.spec`). Dos commits pasan de 100 líneas (`78f456be` y los dos primeros del carril de viajes) y el día
+  de la función ya no pregunta «¿Vas?» (enmienda ADR-234): los dos, a su validación.
+- [ ] 170 Piden migración (gate § 34), sin hacer: el hotel como dato (H2 A); la categoría de gasto «Gasolina y peajes»;
+  `sync_invoice_payment_status` que cuente el anticipo del bolo (una factura pagada con anticipo más resto se queda
+  «emitida»); el turno de «Nos toca» y el trozo de texto de la fila dentro de `conversation_feed`.
+
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 
 Análisis de producto y 40 propuestas, validadas enteras. Orden: tanda 1 (130 a 132, en producción desde `7c100d13`, ver CHANGELOG), tanda 2 (133 a 136, en producción desde `ebf4feda`, ver CHANGELOG), tanda 3 (137 a 139,
