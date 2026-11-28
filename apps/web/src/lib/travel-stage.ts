@@ -226,6 +226,36 @@ export function tripSpan(
   return { starts_at: new Date(start).toISOString(), ends_at: end > start ? new Date(end).toISOString() : null };
 }
 
+/**
+ * WHAT THE TRIP ROW BECOMES AFTER ITS LEGS CHANGE (P6, review 2 and 9), or
+ * null to leave it:
+ * - a trip over several days (its end on a later day than its start) is
+ *   left alone: a leg is one part of it, not its span;
+ * - a one-day trip takes its hours from its legs and stops being «all day»;
+ * - a one-day trip whose last timed leg just went (`before` had hours, the
+ *   legs now have none) goes back to «all day» on its day.
+ * Days are read in the trip's clock (`tz`); an «all day» row keeps its day.
+ */
+export function tripSpanPatch(
+  cur: { starts_at: string; ends_at: string | null; all_day: boolean },
+  stages: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>>,
+  before: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>> | null,
+  dayOf: (iso: string) => string,
+): { starts_at: string; ends_at: string | null; all_day: boolean } | null {
+  const day = (iso: string) => (cur.all_day ? iso.slice(0, 10) : dayOf(iso));
+  if (cur.ends_at && day(cur.ends_at) > day(cur.starts_at)) return null;
+  const span = tripSpan(stages);
+  if (span) {
+    const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
+    if (!cur.all_day && ms(cur.starts_at) === ms(span.starts_at) && ms(cur.ends_at) === ms(span.ends_at)) return null;
+    return { starts_at: span.starts_at, ends_at: span.ends_at, all_day: false };
+  }
+  if (!cur.all_day && before && tripSpan(before)) {
+    return { starts_at: `${day(cur.starts_at)}T00:00:00.000Z`, ends_at: null, all_day: true };
+  }
+  return null;
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,
