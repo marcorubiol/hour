@@ -9472,3 +9472,24 @@ Planificador y en Cuentas; «8 pasos» iba en rojo sin nada vencido; en Hoy hab�
 avisos (toasts) de error. Las vistas que ya iban por esta regla (Cuentas, ADR-259; Conversaciones, ADR-264).
 
 **Cómo se revierte.** Revertir el commit: los tokens vuelven a apuntar a la paleta y los componentes la nombran.
+
+## [2026-11-28] ADR-285 · Una voz tipográfica por rango (S6; enmienda ADR-145 § 3 y ADR-139 p4)
+
+**Contexto.** Revisión de usabilidad del 28-11, S6 (opción A). Las cabeceras de bloque estaban a medio migrar entre la
+serif (la voz que Marco dio a los bloques de Hoy el 23-11, `BlockHead display`) y la mono con filete; en Cuentas
+convivían las dos en la misma fila, y la columna de la conversación tenía tres voces juntas. La serif hacía cinco
+papeles y la mono ocho.
+
+**Decisión.** Cuatro rangos, una voz cada uno (`build/design-system.md` § 11):
+1. **Título de pantalla:** serif cursiva. También el de la conversación, que era sans.
+2. **Cabecera de bloque:** serif recta, en su caja, sin filete. `BlockHead` tiene una sola voz (fuera la variante
+   mono y la prop `display`); su cifra va detrás en mono pequeña, y su alerta en el ámbar de S1. Los títulos de bloque
+   escritos a mano (`h2`/`h3` con `eyebrow`) pasan a `.block-title` (y `.block-title--s` dentro de un bloque).
+3. **Etiqueta de un dato:** mono, mayúsculas, tenue (`.eyebrow--sub`): ya no es la voz de una cabecera.
+4. **Contenido:** sans. La etiqueta de un control de formulario (`.field__label`) sigue en sans.
+
+**Qué no cambia.** Los tamaños de la escala, el título del mes del Planificador (es su dibujo), las anclas de módulo
+de la Línea.
+
+**Cómo se revierte.** Recuperar la variante mono de `BlockHead` y su prop `display`, y las clases `eyebrow` de los
+títulos escritos a mano.

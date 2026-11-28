@@ -1261,7 +1261,7 @@
       {:else}
       <div class="cards" class:cards--calm={calm.on} aria-busy={loading} data-help-step="books-figs">
         <section class="card" data-card="owed" aria-label={t('books.card_owed', locale)}>
-          <BlockHead title={t('books.card_owed', locale)} display />
+          <BlockHead title={t('books.card_owed', locale)}  />
           {@render cardFigure(owedSums, owedSums.length > 0 ? owedNote : null)}
           {#if !loading}
             <p class="card__sub">
@@ -1298,7 +1298,7 @@
         </section>
 
         <section class="card" data-card="to_invoice" aria-label={t('books.card_to_invoice', locale)}>
-          <BlockHead title={t('books.card_to_invoice', locale)} display />
+          <BlockHead title={t('books.card_to_invoice', locale)}  />
           {@render cardFigure(invoiceSums, invoiceList.length > 0 ? t('books.card_to_invoice_note', locale) : null)}
           {#if loading}
             {@render ghost(2)}
@@ -1326,7 +1326,7 @@
 
         {#if shows('books', 'debts', calm.on)}
         <section class="card" data-card="debts" aria-label={t('books.card_debts', locale)} data-testid="books-owed">
-          <BlockHead title={t('books.card_debts', locale)} display />
+          <BlockHead title={t('books.card_debts', locale)}  />
           {@render cardFigure(debtSums, null)}
           {#if expensesError}
             {@render failed('books.err_expenses', () => $expensesQuery.refetch())}
@@ -1357,7 +1357,7 @@
         {#if shows('books', 'result', calm.on)}
         {@const r = result.total[0] ?? { currency: currencies[0] ?? 'EUR', collected: 0, other: 0, pending: 0, spent: 0, left: 0 }}
         <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
-          <BlockHead title={t('books.card_result', locale)} display>
+          <BlockHead title={t('books.card_result', locale)} >
             {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
             <button type="button" class="block-head__act hit" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
           </BlockHead>

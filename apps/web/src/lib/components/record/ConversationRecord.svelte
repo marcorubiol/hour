@@ -972,12 +972,12 @@
 
       <dl class="details__facts">
         <div>
-          <dt class="field__label">{t('mail.last_contact', locale)}</dt>
+          <dt class="eyebrow eyebrow--sub">{t('mail.last_contact', locale)}</dt>
           <dd>{relativeContactDate(conv.last_contacted_at, locale)}</dd>
         </div>
         {#if plannerHref}
           <div>
-            <dt class="field__label">{t('lens.planner', locale)}</dt>
+            <dt class="eyebrow eyebrow--sub">{t('lens.planner', locale)}</dt>
             <dd><a href={plannerHref} data-testid="conversation-planner">{t('conversations.see_in_planner', locale)}</a></dd>
           </div>
         {/if}
@@ -1107,13 +1107,15 @@
       gap: var(--space-2xs);
       min-inline-size: 0;
     }
+    /* The screen's title (S6, ADR-285): the serif italic, as every record. */
     .chat__title {
       margin: 0;
       overflow: hidden;
       color: var(--heading-color);
-      font-family: var(--font-sans);
-      font-size: var(--text-l);
-      font-weight: 500;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      font-style: italic;
+      font-weight: 400;
       letter-spacing: normal;
       text-overflow: ellipsis;
       white-space: nowrap;

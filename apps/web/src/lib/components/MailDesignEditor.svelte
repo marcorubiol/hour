@@ -185,7 +185,7 @@
   }}
 >
   <header class="mde__bar">
-    <h2 class="eyebrow">{t('mailout.design_title', locale)}</h2>
+    <h2 class="block-title">{t('mailout.design_title', locale)}</h2>
     <p class="mde__hint">{t('mailout.design_hint', locale)}</p>
     <div class="mde__acts">
       <Button size="s" variant="quiet" onclick={oncancel}>{t('mailout.design_cancel', locale)}</Button>

@@ -108,11 +108,18 @@ en una ficha final «Planner →».
 - **Por qué:** en el móvil las secciones ya están fijas abajo; una puerta escrita repite la barra.
 - **Decisión:** 146 (1), y 13-11 noche (b) para la ficha final.
 
-### 11. La cabecera de bloque es la voz del margen. DECIDIDO (ya vigente)
+### 11. Una voz tipográfica por rango. DECIDIDO (S6, ADR-285; sustituye a «la cabecera de bloque es la voz del margen»)
 
-Mono, mayúsculas, tinta suave, sin raya debajo. Es lo único en mayúsculas mono de un bloque.
-- **Por qué:** nombra sin competir con lo que nombra.
-- **Decisión:** ADR-145 § 3; el boceto la mantiene.
+| Rango | Voz | Pieza |
+|---|---|---|
+| Título de pantalla | serif cursiva | `LensTitle`, `RecordHead`, el título de la conversación |
+| Cabecera de bloque | serif recta, en su caja, sin filete; su cifra en mono pequeña | `BlockHead` (una sola variante), `.block-title` |
+| Etiqueta de un dato | mono, mayúsculas, tenue | `.eyebrow--sub` («SALA», «ÚLTIMO CONTACTO») |
+| Contenido | sans | todo lo demás; la etiqueta de un control de formulario, `.field__label` |
+
+- **Por qué:** cuatro rangos, una voz cada uno; la mono deja de ser cabecera y una pantalla no mezcla dos voces para
+  bloques hermanos.
+- **Decisión:** Marco, 23-11 (Hoy) y 28-11 (S6, opción A): terminar la migración en toda la app.
 
 ### 12. El retraso se dice en color solo en el metadato. DECIDIDO (por el boceto)
 

@@ -487,7 +487,7 @@
   <!-- The pass's voice (Marco, 23-11-2026): the title alone, no figure and no
        red note (each row says its own «due» in amber); the filter is words on
        the title's line, and an empty block says so there, once. -->
-  <BlockHead title={t('desk.band_waiting', locale)} titleId="desk-waits-h" focusable display bind:el={headEl} inline={headWords}>
+  <BlockHead title={t('desk.band_waiting', locale)} titleId="desk-waits-h" focusable  bind:el={headEl} inline={headWords}>
     {#if add}{@render add()}{/if}
   </BlockHead>
   {#if composer}{@render composer()}{/if}

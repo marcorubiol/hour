@@ -132,7 +132,7 @@
       {@render doorsBody()}
     </Fold>
   {:else}
-  <BlockHead id="desk-season-h" title={t('desk.band_season', locale)} display={horizontal} />
+  <BlockHead id="desk-season-h" title={t('desk.band_season', locale)}  />
   {@render doorsBody()}
   {/if}
 </section>

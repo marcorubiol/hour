@@ -236,7 +236,7 @@
       {:else}
         {#each PURPOSES as purpose (purpose)}
           <div class="md-purpose" data-purpose={purpose} data-testid={`mailout-domain-${purpose}`}>
-            <h3 class="eyebrow eyebrow--sub">{t(`mail.domain_purpose_${purpose}`, locale)}</h3>
+            <h3 class="block-title block-title--s">{t(`mail.domain_purpose_${purpose}`, locale)}</h3>
             {#if purpose === 'audience'}<p class="set-row__hint">{t('mail.domain_purpose_audience_hint', locale)}</p>{/if}
             {#each byPurpose[purpose] as d (d.id)}
               {@render domainBlock(d)}

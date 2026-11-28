@@ -436,7 +436,7 @@
            arrival day's hotels, and the one it leaves that morning. -->
       {#if row.project}
         <section class="date-record__section" aria-label={t('stay.name', locale)} data-testid="trip-stay">
-          <h3 class="eyebrow">{t('stay.name', locale)}</h3>
+          <h3 class="block-title block-title--s">{t('stay.name', locale)}</h3>
           <StayBlock
             projectId={row.project.id}
             dayIso={info?.last ?? row.starts_at.slice(0, 10)}

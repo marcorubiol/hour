@@ -2120,14 +2120,16 @@
     line-height: 1.4;
   }
 
+  /* A datum's label (S6, ADR-285): the mono is the voice of a label of a
+     datum («SALA», «ÚLTIMO CONTACTO», a column of the margin), no longer of a
+     block's head, which speaks in the upright serif (`.block-head__title`). */
   .eyebrow--sub {
     --eyebrow-tracking: 0.08em;
   }
 
-  /* The field label (ADR-139 p4): one voice for the label of a datum, in a
-     form and in a file. Mono capitals are for a block's head only (ADR-145
-     § 3), so the label speaks in the body face, in its own case, one step
-     under the value it names. */
+  /* The field label (ADR-139 p4): the label of a form's control, in the body
+     face, in its own case, one step under the value it names. A datum shown
+     in a record takes the mono label (`.eyebrow--sub`, S6). */
   .field__label {
     display: inline-block;
     color: var(--text-muted);
@@ -2182,17 +2184,18 @@
     font-style: normal;
   }
 
-  /* Block head — a sub-eyebrow over a hairline, its figure after the title and
-     its action at the end. The one head of every dashboard block (the
-     `BlockHead` component) and of the file and mailout screens (ADR-130 § 1). */
+  /* Block head (S6, ADR-285): ONE VOICE. The display serif, upright, in its
+     own case, no hairline; the filter words ride on its line and the action
+     keeps the end. The voice Marco gave Hoy's blocks on 23-11, everywhere.
+     The four ranks: screen title serif italic · block head serif upright ·
+     a datum's label mono · content sans (build/design-system.md § 11). */
   .block-head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-s);
-    min-block-size: var(--control-size-s);
-    padding-block-end: var(--space-xs);
-    border-block-end: var(--line-hairline) solid var(--border-color-light);
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    column-gap: var(--space-m);
+    row-gap: var(--space-2xs);
   }
   .block-head :is(h2, h3) {
     margin: 0;
@@ -2204,26 +2207,22 @@
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
-  /* The display head (Hoy, Marco 23-11-2026): the pass's serif in its own
-     case, no hairline and no figure; the filter words ride on its line and the
-     action keeps the end. One voice for Hoy's blocks before the rest. */
-  .block-head--display {
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: flex-start;
-    column-gap: var(--space-m);
-    row-gap: var(--space-2xs);
-    min-block-size: 0;
-    padding-block-end: 0;
-    border-block-end: 0;
-  }
-  .block-head__title {
+  .block-head__title,
+  .block-title {
+    margin: 0;
     font-family: var(--font-display);
     font-size: var(--text-l);
+    font-style: normal;
     font-weight: 400;
     line-height: 1.25;
     letter-spacing: 0;
+    text-transform: none;
     color: var(--heading-color);
+  }
+  /* A block inside a block: one step down, the same voice. */
+  .block-head__title--3,
+  .block-title--s {
+    font-size: var(--text-m);
   }
   .block-head__inline {
     display: inline-flex;
@@ -2231,7 +2230,7 @@
     align-items: baseline;
     min-inline-size: 0;
   }
-  .block-head--display > :last-child:not(:first-child):not(.block-head__inline) {
+  .block-head > :last-child:not(:first-child):not(.block-head__inline) {
     margin-inline-start: auto;
   }
   /* A head with its concept's «i» (ConceptHint): the heading and the «i» stay
@@ -2241,13 +2240,17 @@
     align-items: center;
     min-inline-size: 0;
   }
-  /* The figure keeps its case: «7 de 16», «0 de 0 confirmados · 8 semanas». */
+  /* The figure is a datum: the mono, small, faint, in its own case («7 de
+     16», «0 de 0 confirmados · 8 semanas»). */
   .block-head__n {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
     letter-spacing: var(--mono-letter-spacing);
     text-transform: none;
+    color: var(--text-muted);
   }
   .block-head__n--alert {
-    color: var(--danger);
+    color: var(--signal-urgent-strong);
   }
   /* The block's action: quiet text at the end of the head line (and at the
      end of an empty block's line, EmptyLine). */

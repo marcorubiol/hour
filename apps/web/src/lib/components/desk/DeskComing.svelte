@@ -199,7 +199,7 @@
 {#if !errored}
   <section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
     <div class="coming__head">
-      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h" display />
+      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h"  />
     </div>
     {#if !settled}
       <ol class="coming__strip" class:coming__strip--grid={wide} aria-hidden="true">
