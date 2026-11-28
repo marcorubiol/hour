@@ -3963,5 +3963,12 @@
   "stay.leaving": "Salida del hotel",
   "stay.leaving_at": "Salida del hotel {time}",
   "stay.venue_map": "Mapa · teatro",
-  "stay.venue_map@music": "Mapa · sala"
+  "stay.venue_map@music": "Mapa · sala",
+  "late.recipients_team": "Lo verán {names}, que van.",
+  "late.recipients_team_none": "Lo verá el equipo.",
+  "late.send_team": "Avisar al equipo",
+  "late.whatsapp": "WhatsApp",
+  "late.wa_eta": "Llego tarde: hacia las {time} a {moment} ({at}).",
+  "late.wa_moment": "Llego tarde a {moment} ({at}).",
+  "late.wa_plain": "Llego tarde."
 }

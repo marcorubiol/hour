@@ -3963,5 +3963,12 @@
   "stay.leaving": "Départ de l'hôtel",
   "stay.leaving_at": "Départ de l'hôtel {time}",
   "stay.venue_map": "Plan · salle",
-  "stay.venue_map@music": "Plan · salle"
+  "stay.venue_map@music": "Plan · salle",
+  "late.recipients_team": "{names}, qui y vont, le verront.",
+  "late.recipients_team_none": "L'équipe le verra.",
+  "late.send_team": "Prévenir l'équipe",
+  "late.whatsapp": "WhatsApp",
+  "late.wa_eta": "J'arrive en retard : vers {time} pour {moment} ({at}).",
+  "late.wa_moment": "J'arrive en retard pour {moment} ({at}).",
+  "late.wa_plain": "J'arrive en retard."
 }

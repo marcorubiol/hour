@@ -43,6 +43,9 @@
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { legRoute, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
+  import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
+  import { fetchJSON } from '$lib/api';
+  import type { AppLate } from '$lib/roadsheet-late';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
@@ -304,6 +307,21 @@
   );
   /** «Mapa · hotel»: tonight's, else the one you are leaving. */
   let stayMap = $derived(stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
+  /* «LLEGO TARDE» (H3, ADR-259): on the performance's day, for who goes or
+     produces; the base says whether (`late_state`). A notice is for now:
+     never from a device's old copy. */
+  const lateQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['late-state', actionPerf?.id ?? ''] as const,
+      enabled: Boolean(gig && actionPerf),
+      staleTime: 30_000,
+      meta: { persist: false },
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ late: AppLate }>(`/api/performances/${actionPerf!.id}/late`, signal),
+    })),
+  );
+  let late = $derived(gig && actionPerf ? ($lateQuery.data?.late ?? null) : null);
+  let lateShown = $derived(Boolean(late && (late.open || late.last)));
+
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
   const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
   /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
@@ -610,6 +628,21 @@
                 >{/if}
             </nav>
           {/if}
+        </div>
+      {/if}
+
+      {#if lateShown && late && actionPerf}
+        <!-- H3: «Llego tarde», the sheet's own piece, for who goes. A «+ Gasto»
+             of the day (another lane) sits in the actions row above. -->
+        <div class="piece__late" data-testid="desk-late">
+          <RoadsheetLate
+            performanceId={actionPerf.id}
+            {late}
+            moments={sheet?.schedule?.moments ?? []}
+            venueTz={actionPoint?.tz ?? null}
+            {locale}
+            onsent={() => void $lateQuery.refetch()}
+          />
         </div>
       {/if}
 
@@ -1065,6 +1098,11 @@
     }
   }
 
+  .piece__late {
+    position: relative;
+    z-index: 2;
+    display: grid;
+  }
   .day__outside {
     margin: 0;
     padding-inline: var(--space-xs);

@@ -3963,5 +3963,12 @@
   "stay.leaving": "Hotel check-out",
   "stay.leaving_at": "Hotel check-out {time}",
   "stay.venue_map": "Map · venue",
-  "stay.venue_map@music": "Map · venue"
+  "stay.venue_map@music": "Map · venue",
+  "late.recipients_team": "{names}, who are going, will see it.",
+  "late.recipients_team_none": "The team will see it.",
+  "late.send_team": "Tell the team",
+  "late.whatsapp": "WhatsApp",
+  "late.wa_eta": "Running late: around {time} for {moment} ({at}).",
+  "late.wa_moment": "Running late for {moment} ({at}).",
+  "late.wa_plain": "Running late."
 }

@@ -53,6 +53,29 @@ export interface PublicLate {
   last: PublicLateNotice | null;
 }
 
+/**
+ * «Llego tarde» from the app (H3, ADR-259, `late_state`): the public one's
+ * shape plus who produces and whom to call or write. `production`: the
+ * caller edits the performance, so the notice goes to the rest of who goes.
+ */
+export interface AppLate extends PublicLate {
+  production: boolean;
+  /** The first of production with a phone, when someone else warns. */
+  call: { name: string | null; phone: string } | null;
+}
+
+/**
+ * THE WAY OUT OF THE APP (Neon: nobody reads mail in the van): a WhatsApp
+ * link with the words already written, to the person's number when there is
+ * one (digits only, the country code kept), else to the chat the sender
+ * picks. A link, never a send.
+ */
+export function whatsappHref(phone: string | null | undefined, text: string): string {
+  const digits = (phone ?? '').replace(/[^\d]/g, '');
+  const q = `text=${encodeURIComponent(text)}`;
+  return digits ? `https://wa.me/${digits}?${q}` : `https://wa.me/?${q}`;
+}
+
 /** Whose sheet it is (`get_public_roadsheet` · `holder`). */
 export interface RoadsheetHolder {
   name: string | null;

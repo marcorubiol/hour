@@ -9,6 +9,12 @@
    * llegar», a thumb's width); the form (minutes, «No sé» valid, an optional
    * line, who receives it by name, ADR-177 § 6); after, the notice stays on
    * top with its state («Núria lo ha visto») and «Cambiar», which sends again.
+   *
+   * IN THE APP TOO (H3, ADR-259): Hoy's piece mounts the same piece with the
+   * performance instead of a token (`AppLate`). When production warns, it
+   * goes to the rest of who goes. Neon: the new hour, no alarm («Llegas
+   * hacia las 17:20»), and a way out besides the app, WhatsApp with the
+   * words written and «Llamar», because nobody reads mail in the van.
    */
 
   import Button from '$lib/components/Button.svelte';
@@ -16,20 +22,27 @@
   import Textarea from '$lib/components/Textarea.svelte';
   import { dualTime, viewerTimeZone } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
+  import { mutateJSON } from '$lib/api';
+  import { telHref } from '$lib/ahora';
   import {
     LATE_MINUTES,
     LATE_NOTE_MAX,
     lateEta,
     lateMomentWord,
     nextMilestone,
+    whatsappHref,
+    type AppLate,
     type LateMilestone,
     type PublicLate,
     type PublicLateNotice,
   } from '$lib/roadsheet-late';
 
   interface Props {
-    token: string;
-    late: PublicLate;
+    /** The public sheet's personal link… */
+    token?: string | null;
+    /** …or, in the app, the performance (the session is the capability). */
+    performanceId?: string | null;
+    late: PublicLate | AppLate;
     /** The sheet's running order: the moment the notice is about is the next one. */
     moments: readonly LateMilestone[];
     venueTz: string | null;
@@ -38,7 +51,9 @@
     onsent: () => void;
   }
 
-  let { token, late, moments, venueTz, locale, onsent }: Props = $props();
+  let { token = null, performanceId = null, late, moments, venueTz, locale, onsent }: Props = $props();
+
+  let app = $derived('production' in late ? late : null);
 
   const viewerTz = viewerTimeZone();
   const clock = (iso: string) => dualTime(iso, venueTz, viewerTz).primary;
@@ -57,11 +72,21 @@
 
   function recipientsLine(): string {
     const names = late.recipients;
-    if (names.length === 0) return t('late.recipients_none', locale);
+    const team = app?.production;
+    if (names.length === 0) return t(team ? 'late.recipients_team_none' : 'late.recipients_none', locale);
     const list =
       names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} ${t('late.and', locale)} ${names[names.length - 1]}`;
-    return t('late.recipients', locale, { names: list });
+    return t(team ? 'late.recipients_team' : 'late.recipients', locale, { names: list });
   }
+
+  /** What WhatsApp carries: the new hour, not an alarm. */
+  function waText(m: number | null, at: string | null | undefined): string {
+    const e = lateEta(at, m);
+    if (milestone && e) return t('late.wa_eta', locale, { time: clock(e), moment: lateMomentWord(milestone, locale), at: clock(milestone.at) });
+    if (milestone) return t('late.wa_moment', locale, { moment: lateMomentWord(milestone, locale), at: clock(milestone.at) });
+    return t('late.wa_plain', locale);
+  }
+  let waHref = $derived(app ? whatsappHref(app.call?.phone, waText(last ? last.minutes : minutes, last ? last.milestone?.at : milestone?.at)) : null);
 
   function start() {
     open = true;
@@ -75,18 +100,30 @@
     sending = true;
     failed = null;
     try {
-      const res = await fetch(`/api/public/roadsheet/${encodeURIComponent(token)}/late`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ minutes, note: note.trim() || null }),
-      });
-      if (!res.ok) {
-        failed =
-          res.status === 429 ? 'late.error_limit' : res.status === 400 ? 'late.error_day' : 'late.error';
-        return;
+      const payload = { minutes, note: note.trim() || null };
+      if (performanceId) {
+        const body = await mutateJSON<{ notice: PublicLateNotice }>('POST', `/api/performances/${performanceId}/late`, payload).catch(
+          (err: unknown) => {
+            const status = (err as { status?: number })?.status;
+            failed = status === 429 ? 'late.error_limit' : status === 400 ? 'late.error_day' : 'late.error';
+            return null;
+          },
+        );
+        if (!body) return;
+        sent = body.notice;
+      } else {
+        const res = await fetch(`/api/public/roadsheet/${encodeURIComponent(token ?? '')}/late`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          failed = res.status === 429 ? 'late.error_limit' : res.status === 400 ? 'late.error_day' : 'late.error';
+          return;
+        }
+        const body = (await res.json()) as { notice: PublicLateNotice };
+        sent = body.notice;
       }
-      const body = (await res.json()) as { notice: PublicLateNotice };
-      sent = body.notice;
       open = false;
       onsent();
     } catch {
@@ -96,6 +133,18 @@
     }
   }
 </script>
+
+<!-- Out of the app (Neon): WhatsApp with the words written, and a call. -->
+{#snippet outs()}
+  {#if app && waHref}
+    <p class="late__outs">
+      <a class="late__out" href={waHref} target="_blank" rel="noopener" data-testid="late-whatsapp">{t('late.whatsapp', locale)}</a>
+      {#if app.call?.phone}<a class="late__out" href={telHref(app.call.phone)}
+          >{app.call.name ? t('ahora.call_aria', locale, { name: app.call.name.split(' ')[0] }) : t('late.call', locale)}</a
+        >{/if}
+    </p>
+  {/if}
+{/snippet}
 
 <section class="late" aria-label={t('late.button', locale)} data-testid="roadsheet-late">
   {#if open}
@@ -136,9 +185,10 @@
       <p class="late__who">{recipientsLine()} {t('late.no_time_change', locale)}</p>
       {#if failed}<p class="late__fail" role="alert">{t(failed, locale)}</p>{/if}
       <div class="late__acts">
-        <Button type="submit" loading={sending}>{t('late.send', locale)}</Button>
+        <Button type="submit" loading={sending}>{t(app?.production ? 'late.send_team' : 'late.send', locale)}</Button>
         <Button variant="quiet" onclick={() => (open = false)}>{t('create.cancel', locale)}</Button>
       </div>
+      {@render outs()}
     </form>
   {:else if last}
     <div class="late__state" role="status" data-testid="roadsheet-late-state">
@@ -158,6 +208,7 @@
       {#if late.open}
         <Button size="xs" variant="secondary" onclick={start}>{t('late.change', locale)}</Button>
       {/if}
+      {@render outs()}
     </div>
   {:else if late.open}
     <button type="button" class="late__go" onclick={start} data-testid="roadsheet-late-button">
@@ -183,14 +234,37 @@
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);
       background: none;
-      color: var(--heading-color);
+      /* The ink it sits on: the sheet's, or Hoy's filled piece (H3). */
+      color: inherit;
+      border-color: color-mix(in oklch, currentColor 40%, transparent);
       font-size: var(--text-m);
       font-weight: 500;
       cursor: pointer;
     }
 
     .late__go:hover {
-      border-color: var(--heading-color);
+      border-color: currentColor;
+    }
+
+    .late__outs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-s);
+      margin: 0;
+    }
+    .late__out {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
+      padding: var(--space-2xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius);
+      color: var(--text-color);
+      text-decoration: none;
+    }
+    .late__out:hover {
+      background: var(--bg-hover);
+      text-decoration: none;
     }
 
     .late__form,

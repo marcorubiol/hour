@@ -3963,5 +3963,12 @@
   "stay.leaving": "Sortida de l'hotel",
   "stay.leaving_at": "Sortida de l'hotel {time}",
   "stay.venue_map": "Mapa · teatre",
-  "stay.venue_map@music": "Mapa · sala"
+  "stay.venue_map@music": "Mapa · sala",
+  "late.recipients_team": "Ho veuran {names}, que hi van.",
+  "late.recipients_team_none": "Ho veurà l'equip.",
+  "late.send_team": "Avisar l'equip",
+  "late.whatsapp": "WhatsApp",
+  "late.wa_eta": "Arribo tard: cap a les {time} a {moment} ({at}).",
+  "late.wa_moment": "Arribo tard a {moment} ({at}).",
+  "late.wa_plain": "Arribo tard."
 }

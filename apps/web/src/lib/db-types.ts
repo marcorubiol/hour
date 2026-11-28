@@ -4242,7 +4242,8 @@ export type Database = {
           project_id: string
           seen_at: string | null
           seen_by: string | null
-          share_id: string
+          reporter_id: string | null
+          share_id: string | null
           source: string
           workspace_id: string
         }
@@ -4266,7 +4267,8 @@ export type Database = {
           project_id: string
           seen_at?: string | null
           seen_by?: string | null
-          share_id: string
+          reporter_id?: string | null
+          share_id?: string | null
           source?: string
           workspace_id: string
         }
@@ -4290,7 +4292,8 @@ export type Database = {
           project_id?: string
           seen_at?: string | null
           seen_by?: string | null
-          share_id?: string
+          reporter_id?: string | null
+          share_id?: string | null
           source?: string
           workspace_id?: string
         }
