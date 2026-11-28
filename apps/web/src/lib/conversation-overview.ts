@@ -199,7 +199,7 @@ export function followUpDue(row: RelationInput & Pick<OverviewInput, 'next_actio
   return Boolean(row.next_action_at) && !closed(row, now) && daysSince(row.next_action_at!.slice(0, 10), now) >= 0;
 }
 
-type DueReason = 'reply' | 'follow_up';
+export type DueReason = 'reply' | 'follow_up';
 
 /**
  * El turno que se enseña, la única fuente (tarea 130): la sección «Nos toca» de
@@ -635,7 +635,12 @@ export interface ConversationOverview {
     lines: SeasonLine[];
   };
   /** `longest`: la que más espera (`longestDue`), la que abre el panel en reposo. */
-  due: Block<DueRow> & { longest: DueRow | null };
+  /**
+   * `ours`: every row that is ours to answer, uncut (S12, `$lib/ours-to-answer`):
+   * Hoy's «Te espera» and the Planner's margin read these, so their figures
+   * are the list's. `rows` stays the panel's block, cut for drawing.
+   */
+  due: Block<DueRow> & { longest: DueRow | null; ours: DueRow[] };
   /**
    * Las calientes. El panel ya no las pinta (§ 69, fuera «Se mueve»); las lee
    * Hoy, que saca de aquí las respuestas nuevas de «Ha cambiado»
@@ -735,6 +740,7 @@ export function buildOverview(
       count: due.length,
       rows: dueBlockRows(due, now).map((r) => dueRowOf(r, now)),
       longest: longestDue(due, now),
+      ours: due.map((r) => dueRowOf(r, now)),
     },
     hot: {
       count: hot.length,

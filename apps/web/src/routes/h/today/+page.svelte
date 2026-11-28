@@ -418,12 +418,14 @@
         )
       : [],
   );
+  // ONE COUNT (S12, `$lib/ours-to-answer`): every reply we owe, uncut, as
+  // Conversations counts it; the panel's block of five was the third figure.
   let dueRowsForReplies = $derived(
     phone.current
       ? readConversations
-        ? mobileReplyRows(scopedConversations as unknown as ConversationItem[], clockNow)
+        ? mobileReplyRows(scopedConversations as unknown as ConversationItem[], clockNow, Infinity)
         : []
-      : (overview?.due.rows ?? []),
+      : (overview?.due.ours ?? overview?.due.rows ?? []),
   );
   let replies = $derived(
     overviewReplies(dueRowsForReplies, workspaceSlugById, projectNameById, (keys) => otherTagsName(keys, tagNames, locale)),

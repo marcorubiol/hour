@@ -2106,7 +2106,8 @@
           : [],
         tasks: stepTasks,
         replies: readConversations
-          ? overviewReplies($stepOverviewQuery.data?.due.rows ?? [], workspaceSlugById, projectNameById)
+          ? // ONE COUNT (S12): every reply we owe, uncut, as Hoy and Conversations count it.
+            overviewReplies($stepOverviewQuery.data?.due.ours ?? $stepOverviewQuery.data?.due.rows ?? [], workspaceSlugById, projectNameById)
           : [],
       },
       now,
