@@ -52,7 +52,7 @@ type InvoiceRow = {
   rectified: { id: string; number: string | null; issued_on: string } | null;
   project: { name: string } | null;
   payer: { name: string } | null;
-  lines: (ProformaLine & { bolo_id: string | null })[];
+  lines: ProformaLine[];
   tax_lines: ProformaTaxLine[];
 };
 
@@ -70,7 +70,7 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
         'rectified:rectifies_invoice_id(id,number,issued_on)',
         'project:project_id(name)',
         'payer:workspace_organization!invoice_workspace_payer_organization_fkey(name)',
-        'lines:invoice_line(description,quantity,unit_amount,line_total,bolo_id)',
+        'lines:invoice_line(description,quantity,unit_amount,line_total)',
         'tax_lines:invoice_tax_line(id,label,kind,rate_pct,base_amount,amount,exempt_reason,ordinal)',
       ].join(','),
       'lines.order': 'created_at.asc',
@@ -114,6 +114,8 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
   // stands of the invoice it corrects (`invoice_issue_context`).
   const { data: ctxRows } = await pgPostRpc<{
     has_record: boolean;
+    today: string | null;
+    operation_date: string | null;
     standing_subtotal: number | null;
     standing_payer: unknown;
   } | null>(env, 'invoice_issue_context', jwt, { p_invoice_id: inv.id });
@@ -121,29 +123,10 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
 
   // A draft shows the dates it will carry: issued today on the space's clock,
   // and the operation on the last function of its bolos when that is another
-  // day (what issue_invoice will write).
-  let issuedOn = inv.issued_on;
-  let operationDate = inv.operation_date;
-  if (inv.status === 'draft') {
-    const tz = ws?.timezone || 'Europe/Madrid';
-    const dayIn = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(d);
-    issuedOn = dayIn(new Date());
-    const bolos = [...new Set(inv.lines.map((l) => l.bolo_id).filter((x): x is string => Boolean(x)))];
-    if (!operationDate && bolos.length > 0) {
-      const { data: perfs } = await pgGet<{ performed_at: string }>(env, 'performance', jwt, {
-        search: {
-          bolo_id: `in.(${bolos.join(',')})`,
-          deleted_at: 'is.null',
-          status: 'neq.cancelled',
-          select: 'performed_at',
-          order: 'performed_at.desc',
-          limit: '1',
-        },
-      });
-      const last = perfs[0] ? dayIn(new Date(perfs[0].performed_at)) : null;
-      operationDate = last && last !== issuedOn ? last : null;
-    }
-  }
+  // day (what issue_invoice will write; computed in the base, which reads the
+  // performance's bolo behind read:money).
+  const issuedOn = inv.status === 'draft' && ctx?.today ? ctx.today : inv.issued_on;
+  const operationDate = inv.status === 'draft' ? (ctx?.operation_date ?? null) : inv.operation_date;
 
   return {
     id: inv.id,

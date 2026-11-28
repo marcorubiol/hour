@@ -345,6 +345,11 @@
         clip-path: inset(50%);
       }
 
+      .inv-sheet__lines,
+      .inv-sheet__lines tbody {
+        display: block;
+      }
+
       .inv-sheet__lines tr {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));

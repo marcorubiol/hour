@@ -204,7 +204,10 @@ CREATE TRIGGER invoice_record_on_issue
 --     then: an invoice issued before this migration has none);
 --   · for a rectificativa, what stands of the invoice it corrects without it
 --     (`standing_subtotal`, `standing_payer`): the «Emitir» sheet says when it
---     would change nothing, before issue_invoice refuses it.
+--     would change nothing, before issue_invoice refuses it;
+--   · for a draft, the dates issue_invoice will write (`today` on the space's
+--     clock, `operation_date` from the last live function of its bolos), so
+--     the sheet shows them: the performance's bolo is behind read:money.
 CREATE OR REPLACE FUNCTION public.invoice_issue_context(p_invoice_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -215,6 +218,9 @@ DECLARE
   v_inv public.invoice;
   v_sub numeric;
   v_snap jsonb;
+  v_tz text;
+  v_today date;
+  v_operation date;
 BEGIN
   SELECT * INTO v_inv FROM public.invoice WHERE id = p_invoice_id AND deleted_at IS NULL;
   IF v_inv.id IS NULL OR NOT (
@@ -227,7 +233,21 @@ BEGIN
     SELECT s.subtotal, s.payer_snapshot INTO v_sub, v_snap
     FROM private.invoice_standing(private.invoice_root(v_inv.id), v_inv.id) s;
   END IF;
+  IF v_inv.status = 'draft' THEN
+    SELECT coalesce(nullif(w.timezone, ''), 'Europe/Madrid') INTO v_tz FROM public.workspace w WHERE w.id = v_inv.workspace_id;
+    v_today := (now() AT TIME ZONE v_tz)::date;
+    v_operation := coalesce(
+      v_inv.operation_date,
+      (SELECT max((pf.performed_at AT TIME ZONE v_tz)::date)
+         FROM public.invoice_line il
+         JOIN public.performance pf ON pf.bolo_id = il.bolo_id AND pf.deleted_at IS NULL AND pf.status <> 'cancelled'
+        WHERE il.invoice_id = v_inv.id)
+    );
+    IF v_operation = v_today THEN v_operation := NULL; END IF;
+  END IF;
   RETURN jsonb_build_object(
+    'today', v_today,
+    'operation_date', v_operation,
     'has_record', EXISTS (SELECT 1 FROM public.invoice_record r WHERE r.invoice_id = v_inv.id AND r.kind = 'alta'),
     'standing_subtotal', v_sub,
     'standing_payer', v_snap
