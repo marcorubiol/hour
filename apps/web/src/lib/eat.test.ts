@@ -41,9 +41,12 @@ describe('eat (G1)', () => {
     expect(new Date(morning.atMs).toISOString()).toBe('2026-11-28T13:00:00.000Z'); // 14h
     const evening = mealTarget(Date.parse('2026-11-28T17:00:00Z'), tz); // 18h
     expect(new Date(evening.atMs).toISOString()).toBe('2026-11-28T20:30:00.000Z'); // 21h30
-    const late = mealTarget(Date.parse('2026-11-28T23:30:00Z'), tz); // 00h30
-    expect(late.meal).toBe('lunch');
-    expect(new Date(late.atMs).toISOString()).toBe('2026-11-29T13:00:00.000Z');
+    // After the show: 23h55 and 00h30 are still dinner, now (review B6).
+    expect(mealTarget(Date.parse('2026-11-28T22:55:00Z'), tz)).toMatchObject({ meal: 'dinner', now: true });
+    expect(mealTarget(Date.parse('2026-11-28T23:30:00Z'), tz)).toMatchObject({ meal: 'dinner', now: true });
+    const night = mealTarget(Date.parse('2026-11-29T01:30:00Z'), tz); // 02h30
+    expect(night).toMatchObject({ meal: 'lunch', now: false });
+    expect(new Date(night.atMs).toISOString()).toBe('2026-11-29T13:00:00.000Z');
   });
 
   it('without the key: the map app searching restaurants there', () => {

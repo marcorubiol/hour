@@ -19,6 +19,8 @@
   import { placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { mapsPref } from '$lib/maps-app.svelte';
+  import { seenNames } from '$lib/place-names.svelte';
+  import MapLink from './MapLink.svelte';
 
   interface Props {
     workspaceId: string;
@@ -45,11 +47,14 @@
     <BlockHead title={city ? t('places.ours_in', locale, { city }) : t('places.ours_here', locale)} />
     <ul class="places__list" role="list">
       {#each here as p (p.id)}
-        {@const href = placeHref(p, mapsPref.app ?? 'apple')}
         <li class="places__row">
-          <span class="places__name">{placeName(p) ?? t('places.google_place', locale)}</span>
+          <span class="places__name">{placeName(p, seenNames.map) ?? t('places.google_place', locale)}</span>
           <span class="places__said" data-kind={p.kind}>{said(p)}{#if p.note}{' · '}{p.note}{/if}</span>
-          {#if href}<a class="places__map" {href} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a>{/if}
+          <!-- No map to a place to avoid (review M3); yours open in the app this device prefers (M2). -->
+          {#if p.kind !== 'avoid'}
+            {#if p.google_place_id}<a class="places__map" href={placeHref(p, mapsPref.app ?? 'apple')} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
+              >{:else}<MapLink class="places__map" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
+          {/if}
         </li>
       {/each}
     </ul>
@@ -89,10 +94,11 @@
       font-size: var(--text-s);
       color: var(--text-muted);
     }
+    /* Said, not alarmed: no red outside a clash (review B4). */
     .places__said[data-kind='avoid'] {
-      color: var(--danger);
+      text-decoration: underline dotted;
     }
-    .places__map {
+    .places :global(.places__map) {
       grid-column: 2;
       grid-row: 1 / span 2;
       align-self: center;

@@ -224,7 +224,7 @@
                   ? t('threads.unread_one', locale)
                   : t('threads.unread', locale, { n: th.unread_count })
                 : th.message_count > 0
-                  ? t('threads.count', locale, { n: th.message_count })
+                  ? t(th.message_count === 1 ? 'threads.count_one' : 'threads.count', locale, { n: th.message_count })
                   : t('threads.empty_short', locale)}</span
             >
           </button>

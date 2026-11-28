@@ -132,8 +132,22 @@ export function placesFor<P extends CompanyPlace>(all: readonly P[], ctx: PlaceC
 }
 
 /** A place's name to show: Google's fresh one, else yours. */
-export function placeName(p: Pick<CompanyPlace, 'name' | 'display'>): string | null {
-  return p.display?.name || p.name || null;
+export function placeName(p: Pick<CompanyPlace, 'name' | 'display'> & { google_place_id?: string | null }, seen?: ReadonlyMap<string, string>): string | null {
+  return p.display?.name || p.name || (p.google_place_id ? (seen?.get(p.google_place_id) ?? null) : null);
+}
+
+/** The words a stop is written with, in the four languages (`eat.stop_label`). */
+const STOP_WORDS = ['Parada', 'Stop', 'Arrêt'];
+
+/** The stops written on a leg's notes («Parada: Casa Pepe»), for its line in Hoy. */
+export function stopsOf(notes: string | null | undefined): string[] {
+  return (notes ?? '')
+    .split('\n')
+    .map((l) => l.trim())
+    .flatMap((l) => {
+      const m = /^([^:]+):\s*(.+)$/.exec(l);
+      return m && STOP_WORDS.includes(m[1].trim()) ? [m[2].trim()] : [];
+    });
 }
 
 /**

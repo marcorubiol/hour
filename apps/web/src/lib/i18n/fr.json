@@ -4135,5 +4135,13 @@
   "places.liked_yes": "Oui, garder",
   "places.liked_no": "Non, à éviter",
   "places.liked_meh": "Bof",
-  "places.google_place": "Lieu Google Maps"
+  "places.google_place": "Lieu Google Maps",
+  "eat.for_tomorrow": "Pour manger demain à {time}",
+  "eat.error": "Impossible d'enregistrer. Réessaie.",
+  "eat.removed": "{name} ne fait plus partie de vos adresses",
+  "eat.undo": "Annuler",
+  "eat.edit": "Modifier",
+  "eat.remove": "Retirer",
+  "eat.cancel": "Annuler",
+  "threads.count_one": "1 message"
 }

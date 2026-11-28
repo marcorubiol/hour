@@ -4135,5 +4135,13 @@
   "places.liked_yes": "Sí, guardar",
   "places.liked_no": "No, evitar",
   "places.liked_meh": "Normal",
-  "places.google_place": "Sitio de Google Maps"
+  "places.google_place": "Sitio de Google Maps",
+  "eat.for_tomorrow": "Para comer mañana a las {time}",
+  "eat.error": "No se ha podido guardar. Vuelve a probar.",
+  "eat.removed": "{name} ya no está en vuestros sitios",
+  "eat.undo": "Deshacer",
+  "eat.edit": "Editar",
+  "eat.remove": "Quitar",
+  "eat.cancel": "Cancelar",
+  "threads.count_one": "1 mensaje"
 }

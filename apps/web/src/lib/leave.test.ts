@@ -73,6 +73,10 @@ describe('leave (G3)', () => {
     expect(nextRoadLeg(legs, Date.parse('2026-11-28T05:00:00Z'))?.to_city).toBe('Fraga');
     expect(nextRoadLeg(legs, Date.parse('2026-11-28T09:00:00Z'))?.to_city).toBe('Zaragoza');
     expect(nextRoadLeg(legs, Date.parse('2026-11-28T11:00:00Z'))).toBeNull();
+    // A taxi from the station to the venue, in one city, is not a road leg to time.
+    const taxi = { mode: 'taxi' as const, from_city: 'Zaragoza', from_place: 'Delicias', to_city: 'Zaragoza', to_place: 'Teatro', depart_at: '2026-11-28T10:25:00Z', arrive_at: '2026-11-28T10:40:00Z' };
+    expect(nextRoadLeg([taxi], Date.parse('2026-11-28T10:00:00Z'))).toBeNull();
+    expect(nextRoadLeg([{ ...taxi, to_city: 'Huesca' }], Date.parse('2026-11-28T10:00:00Z'))?.to_city).toBe('Huesca');
   });
 
   it('a leg end as an address: the venue first, the city once', () => {

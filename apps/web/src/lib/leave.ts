@@ -148,6 +148,16 @@ export function leaveAlert(leaveMs: number, arriveMs: number, nowMs: number): Le
 }
 
 /**
+ * A taxi inside one city (the station to the venue) is taken when the train
+ * arrives: neither «sal ya» nor «comer en ruta» say anything of it (review M7).
+ */
+export function urbanTaxi(l: { mode: string; from_city: string | null; to_city: string | null }): boolean {
+  const a = l.from_city?.trim().toLocaleLowerCase();
+  const b = l.to_city?.trim().toLocaleLowerCase();
+  return l.mode === 'taxi' && (!a || !b || a === b);
+}
+
+/**
  * The leg the card answers for: the next road leg of the day with both
  * ends and an arrival hour, not yet arrived.
  */
@@ -157,7 +167,7 @@ export function nextRoadLeg<L extends Leg & { from_city: string | null; from_pla
 ): L | null {
   return (
     legs
-      .filter((l) => isRoad(l.mode) && l.arrive_at && ms(l.arrive_at) > nowMs && (l.from_place || l.from_city) && (l.to_place || l.to_city))
+      .filter((l) => isRoad(l.mode) && !urbanTaxi(l) && l.arrive_at && ms(l.arrive_at) > nowMs && (l.from_place || l.from_city) && (l.to_place || l.to_city))
       .sort((a, b) => ms(a.arrive_at) - ms(b.arrive_at))[0] ?? null
   );
 }

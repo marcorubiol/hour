@@ -290,6 +290,14 @@
       font-size: var(--text-s);
     }
 
+    /* The note is a box you can see on the white form (review M8). */
+    .late__form :global(.field__control) {
+      padding-inline: var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+
     .late__minutes {
       display: flex;
       flex-direction: column;

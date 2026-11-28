@@ -167,10 +167,13 @@ BEGIN
     JOIN public.date d ON d.id = s.date_id AND d.deleted_at IS NULL
     WHERE s.id = p_stage_id
     FOR UPDATE OF s;
-    IF v_stage.id IS NULL OR v_stage.workspace_id <> p_workspace_id
-       OR NOT public.has_permission(v_stage.project_id, 'edit:performance') THEN
+    IF v_stage.id IS NULL OR v_stage.workspace_id <> p_workspace_id THEN
       RAISE EXCEPTION 'stage % not found', p_stage_id USING ERRCODE = '42501';
     END IF;
+  END IF;
+
+  -- Quien no edita el viaje (el equipo lo lee) apunta en su nota del día.
+  IF v_stage.id IS NOT NULL AND public.has_permission(v_stage.project_id, 'edit:performance') THEN
     -- Solo se añade la línea, una vez: lo que otro escribió a la vez se queda.
     UPDATE public.travel_stage
     SET notes = CASE

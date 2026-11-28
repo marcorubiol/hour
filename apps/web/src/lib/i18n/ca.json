@@ -4135,5 +4135,13 @@
   "places.liked_yes": "Sí, desar",
   "places.liked_no": "No, evitar",
   "places.liked_meh": "Normal",
-  "places.google_place": "Lloc de Google Maps"
+  "places.google_place": "Lloc de Google Maps",
+  "eat.for_tomorrow": "Per menjar demà a les {time}",
+  "eat.error": "No s'ha pogut desar. Torna-ho a provar.",
+  "eat.removed": "{name} ja no és als vostres llocs",
+  "eat.undo": "Desfer",
+  "eat.edit": "Editar",
+  "eat.remove": "Treure",
+  "eat.cancel": "Cancel·lar",
+  "threads.count_one": "1 missatge"
 }

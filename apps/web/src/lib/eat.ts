@@ -186,20 +186,22 @@ export function pickEat(places: readonly GooglePlace[], summaries: readonly Rout
 
 /**
  * WHEN YOU EAT, near the hotel or the venue: now inside a meal's window
- * (13h–16h, 20h–23h30), else the next meal (14h, 21h30), in the place's
- * clock (`tz`). Returns the instant and which meal it is.
+ * (13h–16h, 20h–01h: after the show), else the next meal (14h, 21h30), in
+ * the place's clock (`tz`). Returns the instant and which meal it is;
+ * `tomorrow` is kept for the words («mañana a las 14h») should a window
+ * ever end before the next meal of the same day.
  */
-export function mealTarget(nowMs: number, tz: string): { meal: 'lunch' | 'dinner'; atMs: number; now: boolean } {
+export function mealTarget(nowMs: number, tz: string): { meal: 'lunch' | 'dinner'; atMs: number; now: boolean; tomorrow: boolean } {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(nowMs));
   const h = Number(parts.find((p) => p.type === 'hour')?.value ?? 0);
   const m = Number(parts.find((p) => p.type === 'minute')?.value ?? 0);
   const t = h * 60 + m;
   const at = (hh: number, mm: number, dayPlus = 0) => nowMs + ((hh * 60 + mm - t) * 60 + dayPlus * 86_400) * 1000;
-  if (t >= 13 * 60 && t < 16 * 60) return { meal: 'lunch', atMs: nowMs, now: true };
-  if (t >= 20 * 60 && t < 23 * 60 + 30) return { meal: 'dinner', atMs: nowMs, now: true };
-  if (t < 13 * 60) return { meal: 'lunch', atMs: at(14, 0), now: false };
-  if (t < 20 * 60) return { meal: 'dinner', atMs: at(21, 30), now: false };
-  return { meal: 'lunch', atMs: at(14, 0, 1), now: false };
+  // After the show you eat late: dinner runs to 01h (review B6).
+  if (t >= 13 * 60 && t < 16 * 60) return { meal: 'lunch', atMs: nowMs, now: true, tomorrow: false };
+  if (t >= 20 * 60 || t < 60) return { meal: 'dinner', atMs: nowMs, now: true, tomorrow: false };
+  if (t < 13 * 60) return { meal: 'lunch', atMs: at(14, 0), now: false, tomorrow: false };
+  return { meal: 'dinner', atMs: at(21, 30), now: false, tomorrow: false };
 }
 
 /** Without the key: the map app searching «restaurantes» near the address. */
