@@ -117,10 +117,10 @@ test.describe('mailout (simulated)', () => {
       await screen.getByLabel(/^(Subject|Asunto|Assumpte|Objet)$/).fill('Propuesta para {sala}');
       await screen.locator('#mailout-body').fill('Hola, {nombre}.\n\n¿Os encaja hablar de fechas?');
 
-      // ── La base: sin ella no sale ──
+      // ── «Por qué puedes escribirle» (ADR-267 § 2): sin ella no sale ──
       const recipients = screen.getByTestId('mailout-recipients');
       await expect(recipients.locator('[data-state="no_basis"]')).toHaveCount(1);
-      await recipients.getByRole('button', { name: /Record basis|Apuntar base|Noter la base/ }).click();
+      await recipients.getByRole('button', { name: /^(Why you can write to|Por qué puedes escribir a|Per què pots escriure a|Pourquoi tu peux écrire à) / }).click();
       await page.getByRole('dialog').getByRole('button', { name: /^(Save|Guardar|Desar|Enregistrer)$/ }).click();
       await expect(recipients.locator('[data-state="ready"]')).toHaveCount(1, { timeout: 15_000 });
 
