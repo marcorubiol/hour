@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	boloCertainty,
+	boloStatusTone,
+	fmtAmount,
+	invoiceTone,
 	baseRatio,
 	sharedTaxNote,
 	taxNote,
@@ -679,5 +683,34 @@ describe('K8: the business in base, the bank with its taxes', () => {
 		expect(m.collectedBase).toBe(1560);
 		expect(m.pendingBase).toBe(3640);
 		expect(baseRatio(null)).toBe(1);
+	});
+});
+
+describe('one amber per money screen, red only for a clash (review B4)', () => {
+	it('an issued invoice and an invoiced bolo read in ink; cancelled is faint, never red', () => {
+		expect(invoiceTone('issued')).toBe('neutral');
+		expect(invoiceTone('cancelled')).toBe('faint');
+		expect(boloStatusTone('invoiced')).toBe('neutral');
+		expect(boloStatusTone('cancelled')).toBe('faint');
+		expect(boloStatusTone('confirmed')).toBe('success');
+		for (const s of ['draft', 'issued', 'paid', 'cancelled']) expect(['warning', 'danger']).not.toContain(invoiceTone(s));
+	});
+});
+
+describe('cents when there are any (review B7, M1)', () => {
+	it('«148,35 €» to give back, «300 €» when whole', () => {
+		expect(fmtAmount(148.35, 'EUR', 'es')).toBe('148,35 €');
+		expect(fmtAmount(300, 'EUR', 'es')).toBe('300 €');
+		expect(fmtAmount(4532.05, 'EUR', 'es')).toBe('4.532,05 €');
+		expect(fmtAmount(5379.999999, 'EUR', 'es')).toBe('5.380 €');
+	});
+});
+
+describe('the book\'s status is the deal\'s certainty (review M2)', () => {
+	it('«facturado» and «cobrado» read as done; the rest as they are', () => {
+		expect(boloCertainty('invoiced')).toBe('done');
+		expect(boloCertainty('paid')).toBe('done');
+		expect(boloCertainty('confirmed')).toBe('confirmed');
+		expect(boloCertainty('hold_1')).toBe('hold_1');
 	});
 });

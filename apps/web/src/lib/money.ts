@@ -12,6 +12,7 @@ import { localDayISO } from './datetime';
 import { DEFAULT_SEASON_START_MONTH, seasonStartFor, seasonYearOf, type SeasonStarts } from './season-year';
 import { appLocale, LOCALE_TAG, t, type Locale } from './i18n';
 import type { ResolvedScope } from './nav';
+import { performanceStatusTone, type StatusTone } from './performance';
 
 export type PaymentMethod = Enums<'payment_method'>;
 export const PAYMENT_METHODS = Constants.public.Enums.payment_method;
@@ -449,6 +450,14 @@ export function fmtCurrency(amount: number, currency: string | null, locale: Loc
 	return numberFormat(locale, 0, currency || 'EUR').format(amount);
 }
 
+/**
+ * «148,35 €» when there are cents, «300 €» when there are none (S4, review
+ * B7): what is paid to a person, or a sum that must add up, keeps its cents.
+ */
+export function fmtAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return Number.isInteger(Math.round(amount * 100) / 100) ? fmtCurrency(amount, currency, locale) : fmtFee(amount, currency, locale);
+}
+
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */
 function wordOr(key: string, locale: Locale, fallback: string): string {
 	const out = t(key, locale);
@@ -473,12 +482,35 @@ export function paymentMethodLabel(method: string, locale: Locale): string {
 	return wordOr(`books.method_${method}`, locale, method);
 }
 
-/** Invoice lifecycle → StateBadge tone. */
-export function invoiceTone(status: string): 'neutral' | 'warning' | 'faint' | 'danger' {
-	if (status === 'issued') return 'warning';
-	if (status === 'paid') return 'faint';
-	if (status === 'cancelled') return 'danger';
+/**
+ * Invoice lifecycle → StateBadge tone. In ink (S1, review B4): the amber of
+ * a money screen is what is late, said once, and red is a clash, never a
+ * document. Issued is the normal state of an invoice.
+ */
+export function invoiceTone(status: string): 'neutral' | 'faint' {
+	if (status === 'paid' || status === 'cancelled') return 'faint';
 	return 'neutral';
+}
+
+/**
+ * What a bolo's status says in the book (review M2): only how certain the deal
+ * is. «facturado» and «cobrado» are old words of the same column; billing and
+ * collecting live in their own columns (document, collect), so here they read
+ * «hecho».
+ */
+export function boloCertainty(status: string): string {
+	return status === 'invoiced' || status === 'paid' ? 'done' : status;
+}
+
+/**
+ * A bolo's status → StateBadge tone on the money screens (Cuentas, a tour's
+ * money, the bolo's sheet): the function's tones, but «facturado» in ink and
+ * «cancelado» faint (S1, review B4). The Planner keeps its own.
+ */
+export function boloStatusTone(status: string): StatusTone {
+	if (status === 'invoiced') return 'neutral';
+	if (status === 'cancelled') return 'faint';
+	return performanceStatusTone(status);
 }
 
 /**
@@ -734,6 +766,13 @@ export interface BoloMoney {
 	 * so the figure can say why it reads 0 with confirmed fees on screen.
 	 */
 	toInvoiceLater: boolean;
+	/**
+	 * Why the bolo is in «Tengo que facturar» (K1, review B2), the ONE rule the
+	 * card and the book's «Por facturar» filter read: `done` (last function
+	 * past, nothing issued), `draft` (a draft is ready), `soon` (its last
+	 * function within `INVOICE_SOON_DAYS`). Null: it does not ask yet.
+	 */
+	invoiceWhy: InvoiceWhy | null;
 	/** Contracted and no fee yet. */
 	noFee: boolean;
 	collect: CollectState;
@@ -748,6 +787,11 @@ export interface BoloMoney {
 	/** Still to come in, in base: the contracted fee less `collectedBase`, never below 0. */
 	pendingBase: number;
 }
+
+/** Days before the last function when a bolo already asks for its invoice (M4: «esta semana se factura»). */
+export const INVOICE_SOON_DAYS = 7;
+
+export type InvoiceWhy = 'draft' | 'done' | 'soon';
 
 export interface MoneyContext {
 	invoicesByBolo: ReadonlyMap<string, readonly MoneyInvoiceItem[]>;
@@ -800,6 +844,16 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		(doc === null || doc.status === 'draft');
 	const toInvoice = billable && performed;
 	const toInvoiceLater = billable && !performed;
+	const lastDay = b.last_performed_at?.slice(0, 10) ?? null;
+	const invoiceWhy: InvoiceWhy | null = !billable
+		? null
+		: doc?.status === 'draft'
+			? 'draft'
+			: performed
+				? 'done'
+				: lastDay && lastDay <= addDays(todayDay(ctx.today), INVOICE_SOON_DAYS)
+					? 'soon'
+					: null;
 	// In base (K8): what was paid against a document, at that document's own
 	// ratio; what was paid against the bolo itself (an advance on the fee,
 	// ADR-086 D3), as it is: it was agreed on the fee, without taxes.
@@ -837,6 +891,7 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 		daysLate,
 		toInvoice,
 		toInvoiceLater,
+		invoiceWhy,
 		noFee: contracted && fee === null,
 		collect,
 		collectedBase,
@@ -1238,7 +1293,8 @@ export function matchesLedgerFilter(m: BoloMoney, filter: LedgerFilter): boolean
 		case 'overdue':
 			return m.overdue;
 		case 'to_invoice':
-			return m.toInvoice;
+			// The same bolos as «Tengo que facturar» (review B2).
+			return m.invoiceWhy !== null;
 		case 'in_progress':
 			return m.inProgress;
 		default:

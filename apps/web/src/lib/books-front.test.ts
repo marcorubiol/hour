@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { boloMoney, invoicesByBolo, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
-import { actFits, expensesInScope, frontEmpty, moneyResult, owedRows, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
+import { boloMoney, invoicesByBolo, matchesLedgerFilter, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
+import { actFits, expensesInScope, frontEmpty, moneyResult, owedRows, remindKey, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
 import type { ExpenseItem } from './expense';
 
 // Saturday 28 November 2026, the day of the first Zaragoza function.
@@ -76,18 +76,19 @@ describe('Me deben', () => {
 
 describe('Tengo que facturar', () => {
 	it('counts the ready draft of Zaragoza on the day of its function, in base', () => {
-		const rows = toInvoiceRows(all, moneyOf, TODAY);
+		const rows = toInvoiceRows(all, moneyOf);
 		expect(rows.map((r) => [r.bolo.id, r.why, r.amount])).toEqual([['zgz', 'draft', 5200]]);
 	});
 	it('a function done with nothing comes first; one this week is «soon»; a later one waits', () => {
 		const done = bolo({ id: 'done', status: 'done', fee_amount: 900, first_performed_at: '2026-11-10T19:00:00Z' });
-		const rows = toInvoiceRows([...all, done], moneyOf, new Date('2026-11-30T10:00:00Z'));
+		const c30: MoneyContext = { ...ctx, today: new Date('2026-11-30T10:00:00Z') };
+		const rows = toInvoiceRows([...all, done], (b) => boloMoney(b, c30));
 		expect(rows.map((r) => [r.bolo.id, r.why])).toEqual([['done', 'done'], ['zgz', 'draft'], ['vlc', 'soon']]);
 	});
 	it('an issued invoice leaves it', () => {
 		const issued = invoices.map((i) => (i.id === 'z' ? { ...i, status: 'issued' } : i));
 		const c2 = { ...ctx, invoicesByBolo: invoicesByBolo(issued) };
-		expect(toInvoiceRows(all, (b) => boloMoney(b, c2), TODAY)).toEqual([]);
+		expect(toInvoiceRows(all, (b) => boloMoney(b, c2))).toEqual([]);
 	});
 });
 
@@ -259,5 +260,36 @@ describe('a verb by the address (review 7)', () => {
 		expect(actFits('remind', moneyOf(olot))).toBe(true);
 		expect(actFits('remind', moneyOf(salt))).toBe(false);
 		expect(actFits('pay', moneyOf(salt))).toBe(true);
+	});
+});
+
+describe('one rule for «Tengo que facturar» and the book\'s filter (review B2)', () => {
+	it('the card and the «to invoice» filter count the same bolos', () => {
+		for (const day of ['2026-11-28T10:00:00Z', '2026-11-30T10:00:00Z', '2026-12-08T10:00:00Z']) {
+			const c: MoneyContext = { ...ctx, today: new Date(day) };
+			const of = (b: MoneyBolo) => boloMoney(b, c);
+			const card = toInvoiceRows(all, of).map((r) => r.bolo.id).sort();
+			const filter = all.filter((b) => matchesLedgerFilter(of(b), 'to_invoice')).map((b) => b.id).sort();
+			expect(filter).toEqual(card);
+		}
+		// Zaragoza's ready draft is in both on the day of its function.
+		expect(all.filter((b) => matchesLedgerFilter(moneyOf(b), 'to_invoice')).map((b) => b.id)).toEqual(['zgz']);
+	});
+});
+
+describe('«Recordar» says it right (review B3)', () => {
+	it('late or in time, whole invoice or its rest after an advance', () => {
+		// Vic: issued, expected 23 dic, not late on 28 nov: «vence», not «la esperábamos».
+		expect(remindKey(moneyOf(vic))).toBe('books.remind_due');
+		// Olot: late (expected 24 nov).
+		expect(remindKey(moneyOf(olot))).toBe('books.remind_late');
+		// Zaragoza issued with its 1.560 advance: the rest, not the rest as the invoice.
+		const issued = invoices.map((i) => (i.id === 'z' ? { ...i, status: 'issued', number: 'FAC-Z', expected_on: '2026-12-30' } : i));
+		const c2: MoneyContext = { ...ctx, invoicesByBolo: invoicesByBolo(issued) };
+		const z = boloMoney(zgz, c2);
+		expect(z.owed).toBe(3952);
+		expect(remindKey(z)).toBe('books.remind_due_rest');
+		expect(remindKey({ ...z, overdue: true })).toBe('books.remind_late_rest');
+		expect(remindKey({ ...z, aging: null })).toBe('books.remind_due_rest_nodate');
 	});
 });

@@ -51,6 +51,7 @@
   import {
     boloMoney,
     boloStatusLabel,
+    boloStatusTone,
     collectTarget,
     contractState,
     fmtFee,
@@ -64,7 +65,7 @@
     type MoneyInvoiceItem,
   } from '$lib/money';
   import { categoryLabel, type ExpenseItem } from '$lib/expense';
-  import { performanceStatusLabel, performanceStatusTone } from '$lib/performance';
+  import { performanceStatusLabel } from '$lib/performance';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { boloMissing } from '$lib/record-missing';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
@@ -421,10 +422,10 @@
     {:else if e.kind === 'function'}
       <span
         >{t('bolo.ev_function', locale)}{#if e.place}{' · '}{#if e.slug && workspaceSlug}<a
-              href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
+              class="hit" href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
             >{:else}{e.place}{/if}{/if}</span
       >
-      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={performanceStatusTone(e.status)} />
+      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={boloStatusTone(e.status)} />
     {:else if e.kind === 'invoice'}
       <span
         >{t(e.docType === 'proforma' ? 'bolo.ev_proforma' : 'bolo.ev_invoice', locale)}{#if e.number}<span class="bolo-record__faint"
@@ -459,11 +460,11 @@
   {:else}
     <RecordHead {crumbs} {title}>
       {#snippet facts()}
-        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={performanceStatusTone(bolo!.status)} /></span>
+        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={boloStatusTone(bolo!.status)} /></span>
         {#if payer}
           <span
             >{t('organization.payer', locale)}
-            <a href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a></span
+            <a class="hit" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a></span
           >
         {/if}
         {#if bolo!.city && bolo!.city !== title}<span>{bolo!.city}</span>{/if}
@@ -488,13 +489,13 @@
     <section class="bolo-record__section" aria-label={t('bolo.history', locale)} data-testid="bolo-history">
       <BlockHead title={t('bolo.history', locale)}>
         {#if canAddFunction}
-          <button type="button" class="block-head__act" data-testid="bolo-add-outbound" onclick={() => addTrip('outbound')}
+          <button type="button" class="block-head__act hit" data-testid="bolo-add-outbound" onclick={() => addTrip('outbound')}
             >{t('trip.add_outbound', locale)}</button
           >
-          <button type="button" class="block-head__act" data-testid="bolo-add-return" onclick={() => addTrip('return')}
+          <button type="button" class="block-head__act hit" data-testid="bolo-add-return" onclick={() => addTrip('return')}
             >{t('trip.add_return', locale)}</button
           >
-          <button type="button" class="block-head__act" onclick={addFunction}>{t('books.add_function', locale)}</button>
+          <button type="button" class="block-head__act hit" onclick={addFunction}>{t('books.add_function', locale)}</button>
         {/if}
       </BlockHead>
       {#if historyBusy || !history}
@@ -515,26 +516,27 @@
       {/if}
       {#if canRecordPayment || canInvoice}
         <p class="bolo-history__write" data-testid="bolo-record-payment">
-          {#if canRecordPayment}<a class="link-arrow" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
-          {#if canRemind}<a class="link-arrow" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
-          {#if canInvoice}<a class="link-arrow" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
-          {#if canRecordPayment}<span class="bolo-record__faint">{t('bolo.record_payment_note', locale)}</span>{/if}
+          {#if canRecordPayment}<a class="link-arrow hit" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
+          {#if canRemind}<a class="link-arrow hit" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
+          {#if canInvoice}<a class="link-arrow hit" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
         </p>
+        <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
+        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note">{t('bolo.record_payment_note', locale)}</p>{/if}
       {/if}
       {#if conversationHref}
-        <p class="bolo-record__more"><a class="link-arrow" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
+        <p class="bolo-record__more"><a class="link-arrow hit" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
       {/if}
     </section>
 
     <section class="bolo-record__section" aria-label={t('books.expenses', locale)}>
       {#if expenses.length === 0}
         <EmptyLine label={t('books.expenses', locale)} text={t('peek.bolo_no_expenses', locale)} busy={$expensesQuery.isLoading}>
-          {#if canAddExpense}<button type="button" class="empty-line__act" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>{/if}
+          {#if canAddExpense}<button type="button" class="empty-line__act hit" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>{/if}
         </EmptyLine>
       {:else}
         <BlockHead title={t('books.expenses', locale)} count={expenses.length}>
           {#if canAddExpense}
-            <button type="button" class="block-head__act" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>
+            <button type="button" class="block-head__act hit" onclick={() => (expenseOpen = true)}>{t('books.add_expense_short', locale)}</button>
           {/if}
         </BlockHead>
         <ul class="bolo-record__rows" role="list">
@@ -582,9 +584,12 @@
     }
     /* The record's row: the mono label column (the day), then what it is,
        its figure at the end. */
+    /* The day, what it is, its figure: three columns, so a long line wraps in
+       its own column and never pushes the day or the amount to another line
+       (review M3). */
     .bolo-record__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
@@ -620,11 +625,15 @@
       list-style: none;
     }
     .bolo-history__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
+    }
+    .bolo-history__note {
+      margin: 0;
+      font-size: var(--text-xs);
     }
     .bolo-history__row.is-ahead {
       color: var(--text-muted);

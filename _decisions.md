@@ -9197,6 +9197,11 @@ borrador de Zaragoza estaba listo.
    «Reclamar» en Cuentas y en la ficha: propone el texto (factura, importe, función, fecha esperada), que se copia,
    se abre en el correo o se lleva a la conversación del bolo. En el libro, vencido y por facturar van en tinta: el
    ámbar de la pantalla es el de «Me deben» (S1).
+10. **Una factura pasa a pagada con su anticipo** (revisión de Neon, B1; migración `20261128140000`): lo pagado de una
+    factura es lo cobrado contra ella más lo cobrado contra su bolo sin factura, si la factura es entera de ese bolo
+    (la regla de `boloCredits`). Lo calcula `invoice_paid_amount`, que leen el disparador que deriva el estado y el
+    guardián que impide ponerlo a mano. Un anticipo que se apunta o se quita después de emitir recalcula las facturas
+    de su bolo. Prueba local: `supabase/tests/invoice_paid_counts_bolo_advance.sql`; RLS: `payment.test.ts`.
 
 ## [2026-11-28] ADR-271 · Hour hace la factura: emitir sin vuelta atrás, rectificativas, Facturae y UBL, y Verifactu preparado sin enviar (enmienda ADR-087 y ADR-162)
 

@@ -221,6 +221,36 @@ test.describe('Cuentas', () => {
     await expect(page.getByText('ZZZ e2e grant')).toHaveCount(0);
   });
 
+  test('«Remove» an other income (review B6): it leaves at once, «Undo» brings it back, and it goes for good', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/h/books');
+    await waitForLoaded(page);
+    await page.goto(`/h/books?scope=p:${await projectIdOf(page)}`);
+    await waitForLoaded(page);
+    const card = page.locator('.card[data-card="result"]');
+    await card.getByRole('button', { name: '+ income' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Amount (EUR)').fill('321');
+    await dialog.getByLabel('From').fill('ZZZ e2e remove');
+    await dialog.getByRole('button', { name: 'Log' }).click();
+    await expect(dialog).toHaveCount(0);
+    await page.locator('[role=tab]', { hasText: 'Other income' }).click();
+    const row = page.getByTestId('books-income').locator('li', { hasText: 'ZZZ e2e remove' });
+    await expect(row).toBeVisible();
+
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await expect(row).toHaveCount(0);
+    await page.getByRole('button', { name: 'Undo' }).last().click();
+    await expect(row).toBeVisible();
+
+    // Removed and the page left: the DELETE goes (flush on leave), it does not come back.
+    await row.getByRole('button', { name: 'Remove' }).click();
+    await page.reload();
+    await waitForLoaded(page);
+    await page.locator('[role=tab]', { hasText: 'Other income' }).click();
+    await expect(page.getByText('ZZZ e2e remove')).toHaveCount(0);
+  });
+
   test('«Paid» gives back what one person advanced (K5), and «Undo» owes it again', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto('/h/books');

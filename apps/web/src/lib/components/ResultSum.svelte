@@ -5,7 +5,7 @@
    * base, without taxes (ADR-258). Cuentas' card and a tour's page draw it.
    */
   import type { ResultFigures } from '$lib/books-front';
-  import { fmtCurrency } from '$lib/money';
+  import { fmtAmount } from '$lib/money';
   import { appLocale, t } from '$lib/i18n';
 
   interface Props {
@@ -19,11 +19,11 @@
 </script>
 
 <dl class="rsum" data-testid="result-sum">
-  <div><dt>{t('books.res_collected', locale)}</dt><dd>{fmtCurrency(f.collected, f.currency)}</dd></div>
-  {#if f.other > 0}<div class="rsum__sub"><dt>{t('books.res_other', locale)}</dt><dd>{fmtCurrency(f.other, f.currency)}</dd></div>{/if}
-  <div><dt>{t('books.res_pending', locale)}</dt><dd>+ {fmtCurrency(f.pending, f.currency)}</dd></div>
-  <div><dt>{t('books.res_spent', locale)}</dt><dd>− {fmtCurrency(f.spent, f.currency)}</dd></div>
-  {#if withLeft}<div class="rsum__left"><dt>{t('books.res_left', locale)}</dt><dd>{fmtCurrency(f.left, f.currency)}</dd></div>{/if}
+  <div><dt>{t('books.res_collected', locale)}</dt><dd>{fmtAmount(f.collected, f.currency)}</dd></div>
+  {#if f.other > 0}<div class="rsum__sub"><dt>{t('books.res_other', locale)}</dt><dd>{fmtAmount(f.other, f.currency)}</dd></div>{/if}
+  <div><dt>{t('books.res_pending', locale)}</dt><dd>+ {fmtAmount(f.pending, f.currency)}</dd></div>
+  <div><dt>{t('books.res_spent', locale)}</dt><dd>− {fmtAmount(f.spent, f.currency)}</dd></div>
+  {#if withLeft}<div class="rsum__left"><dt>{t('books.res_left', locale)}</dt><dd>{fmtAmount(f.left, f.currency)}</dd></div>{/if}
 </dl>
 
 <style>

@@ -377,10 +377,10 @@
               <Button size="xs" variant="secondary" onclick={() => openRectify(invoice)}>{t('rectify.verb', locale)}</Button>
             {/if}
             {#if invoice.status === 'draft'}
+              <!-- In ink: a draft discarded comes back with «Deshacer» (S1, review B4). -->
               <Button
                 size="xs"
-                variant="secondary"
-                tone="warn"
+                variant="quiet"
                 onclick={() => discardInvoice(invoice.id)}
               >{t('books.discard', locale)}</Button>
             {/if}
@@ -666,8 +666,9 @@
       white-space: nowrap;
     }
     .mny-inv__age { color: var(--text-muted); }
-    .mny-inv__age--approaching { color: var(--warning); }
-    .mny-inv__age--past-expected { color: var(--danger); }
+    /* The age in ink (S1, review B4): the screen's one amber is «Me deben». */
+    .mny-inv__age--approaching { color: var(--text-muted); }
+    .mny-inv__age--past-expected { color: var(--text-color); font-weight: 500; }
     .mny-inv__age--paid { color: var(--success); }
     .mny-inv__warn {
       color: var(--warning);

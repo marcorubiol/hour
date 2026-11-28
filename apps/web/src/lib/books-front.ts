@@ -11,8 +11,7 @@
  * Las bases son las de ADR-258: el negocio sin impuestos, el banco con ellos.
  */
 
-import { localDayISO } from './datetime';
-import { boloSeason, type BoloMoney, type MoneyBolo } from './money';
+import { boloSeason, type BoloMoney, type InvoiceWhy, type MoneyBolo } from './money';
 import { seasonStartFor, seasonYearOf, type SeasonStarts } from './season-year';
 import type { ExpenseItem } from './expense';
 
@@ -41,18 +40,7 @@ export function owedRows(bolos: readonly MoneyBolo[], moneyOf: (b: MoneyBolo) =>
 
 // ── Tengo que facturar ──────────────────────────────────────────────────
 
-/** Días antes de la última función en que un bolo ya pide su factura (M4: «esta semana se factura»). */
-export const INVOICE_SOON_DAYS = 7;
-
-/**
- * Por qué un bolo está en «Tengo que facturar»:
- *  - `draft`: tiene un borrador listo, se emite cuando toque;
- *  - `done`: su última función ya pasó y no hay nada;
- *  - `soon`: su última función cae en los próximos `INVOICE_SOON_DAYS` días.
- * Un borrador sin los datos fiscales del pagador también es `draft`: la fila
- * lo dice, y el verbo lleva a completarlos.
- */
-export type InvoiceWhy = 'draft' | 'done' | 'soon';
+export { INVOICE_SOON_DAYS, type InvoiceWhy } from './money';
 
 export interface ToInvoiceRow {
 	bolo: MoneyBolo;
@@ -62,12 +50,6 @@ export interface ToInvoiceRow {
 	amount: number;
 	/** El día de su última función, si tiene. */
 	lastDay: string | null;
-}
-
-function addDays(day: string, n: number): string {
-	const d = new Date(`${day}T00:00:00Z`);
-	d.setUTCDate(d.getUTCDate() + n);
-	return d.toISOString().slice(0, 10);
 }
 
 /**
@@ -81,26 +63,13 @@ function addDays(day: string, n: number): string {
 export function toInvoiceRows(
 	bolos: readonly MoneyBolo[],
 	moneyOf: (b: MoneyBolo) => BoloMoney,
-	today: Date,
 ): ToInvoiceRow[] {
-	const day = localDayISO(today);
-	const horizon = addDays(day, INVOICE_SOON_DAYS);
 	const out: ToInvoiceRow[] = [];
 	for (const bolo of bolos) {
 		const money = moneyOf(bolo);
-		if (!money.toInvoice && !money.toInvoiceLater) continue;
+		if (!money.invoiceWhy) continue;
 		const lastDay = bolo.last_performed_at?.slice(0, 10) ?? null;
-		const why: InvoiceWhy | null = money.toInvoice
-			? money.doc
-				? 'draft'
-				: 'done'
-			: money.doc?.status === 'draft'
-				? 'draft'
-				: lastDay && lastDay <= horizon
-					? 'soon'
-					: null;
-		if (!why) continue;
-		out.push({ bolo, money, why, amount: money.fee ?? 0, lastDay });
+		out.push({ bolo, money, why: money.invoiceWhy, amount: money.fee ?? 0, lastDay });
 	}
 	const rank: Record<InvoiceWhy, number> = { done: 0, draft: 1, soon: 2 };
 	return out.sort(
@@ -404,3 +373,30 @@ export function moneyResult(input: ResultInput): MoneyResult {
 		lines: lines.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name)),
 	};
 }
+
+// ── Recordar (K7, review B3) ────────────────────────────────────────────
+
+/** The text a reminder says, by where the debt stands. Literal keys: the dictionaries' guard reads them. */
+const REMIND_KEYS = {
+	late: 'books.remind_late',
+	late_rest: 'books.remind_late_rest',
+	due: 'books.remind_due',
+	due_rest: 'books.remind_due_rest',
+	due_nodate: 'books.remind_due_nodate',
+	due_rest_nodate: 'books.remind_due_rest_nodate',
+} as const;
+
+/**
+ * Which reminder fits: late («la esperábamos el…») or still in time («vence
+ * el…», never a past tense for a date to come), and the whole invoice or its
+ * rest after an advance («queda pendiente…», never the rest as if it were the
+ * invoice).
+ */
+export function remindKey(m: Pick<BoloMoney, 'overdue' | 'owed' | 'doc' | 'aging'>): (typeof REMIND_KEYS)[keyof typeof REMIND_KEYS] {
+	const rest = m.doc !== null && m.owed < Number(m.doc.total) - 0.005;
+	if (m.overdue) return rest ? REMIND_KEYS.late_rest : REMIND_KEYS.late;
+	const dated = Boolean(m.aging?.expectedOn);
+	if (rest) return dated ? REMIND_KEYS.due_rest : REMIND_KEYS.due_rest_nodate;
+	return dated ? REMIND_KEYS.due : REMIND_KEYS.due_nodate;
+}
+

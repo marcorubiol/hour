@@ -27,12 +27,14 @@
   import {
     boloMoney,
     boloStatusLabel,
-    fmtCurrency,
+    boloStatusTone,
+    fmtAmount,
     fmtFee,
     fmtMoney,
     invoicesByBolo,
     invoiceStatusLabel,
     invoiceTone,
+    taxNote,
     totalsByCurrency,
     type MoneyBolo,
     type MoneyInvoiceItem,
@@ -40,9 +42,9 @@
   import { moneyResult, type OtherIncome } from '$lib/books-front';
   import type { ExpenseItem } from '$lib/expense';
   import ResultSum from '$lib/components/ResultSum.svelte';
+  import { booksHref } from '$lib/bolo-pick';
   import { categoryLabel, lineExpensesQuery } from '$lib/expense';
   import { appLocale, t } from '$lib/i18n';
-  import { performanceStatusTone } from '$lib/performance';
 
   interface Props {
     line: {
@@ -77,6 +79,7 @@
 
   type InvoiceItem = {
     id: string;
+    tax_lines?: { label: string; kind: string; rate_pct: number | null }[];
     number: string | null;
     status: string;
     issued_on: string;
@@ -205,6 +208,7 @@
       !invoicesError &&
       !expensesError &&
       fees.length === 0 &&
+      result.length === 0 &&
       lineInvoices.length === 0 &&
       expenses.length === 0,
   );
@@ -231,6 +235,18 @@
   <EmptyLine text={t('desk.loading', locale)} busy />
 {:else}
 <div class="lmm">
+  <!-- Resultado (K3): a subtraction anyone can check. Above the fees, and
+       also for a tour with no fee yet (a creation with its grant and its
+       expenses, review B8): what is masked never reaches it, its feeds are
+       money-gated. -->
+  {#if result.length > 0}
+    <div class="lmm__result" data-testid="line-result">
+      {#each result as f (f.currency)}
+        <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtAmount(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
+        <ResultSum figures={f} />
+      {/each}
+    </div>
+  {/if}
   {#if feesError || fees.length > 0}
   <section class="lmm__section" aria-label={t('books.fees', locale)}>
     <p class="eyebrow eyebrow--sub lmm__sub">{t('books.fees', locale)}</p>
@@ -239,14 +255,6 @@
     {:else}
       {#if allFeesNull}
         <EmptyLine text={t('books.fees_hidden', locale)} />
-      {:else if result.length > 0}
-        <!-- Resultado (K3): a subtraction anyone can check. -->
-        <div class="lmm__result" data-testid="line-result">
-          {#each result as f (f.currency)}
-            <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtCurrency(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
-            <ResultSum figures={f} />
-          {/each}
-        </div>
       {/if}
       <div class="table-wrap">
         <table>
@@ -268,11 +276,12 @@
                 <td>
                   <StateBadge
                     label={boloStatusLabel(f.status, locale)}
-                    tone={performanceStatusTone(f.status)}
+                    tone={boloStatusTone(f.status)}
                   />
                 </td>
+                <!-- The bolo's one sheet (K7, review M5): its vistazo opens over the tour. -->
                 <td class="lmm__cell-muted">
-                  {[f.venue_name, f.city].filter(Boolean).join(' · ') || '—'}
+                  <a class="lmm__bolo hit" href={booksHref(line.project_id, { boloId: f.id })}>{[f.venue_name, f.city].filter(Boolean).join(' · ') || '—'}</a>
                 </td>
                 <td class="lmm__cell-amount">{fmtFee(f.fee_amount, f.fee_currency)}</td>
               </tr>
@@ -296,7 +305,7 @@
           <li>
             <span class="lmm__inv-number">{inv.number ?? t('books.no_number', locale)}</span>
             <StateBadge label={invoiceStatusLabel(inv.status, locale)} tone={invoiceTone(inv.status)} />
-            <span class="lmm__inv-total">{fmtMoney(inv.total)} {inv.currency}</span>
+            <span class="lmm__inv-total">{fmtFee(Number(inv.total), inv.currency)}{#if taxNote(inv.tax_lines ?? [], locale)}<span class="lmm__cell-muted">{` · ${taxNote(inv.tax_lines ?? [], locale)}`}</span>{/if}</span>
             <span class="lmm__cell-date">{dayLabel(inv.issued_on)}</span>
           </li>
         {/each}
@@ -391,6 +400,15 @@
       flex-direction: column;
       gap: var(--space-xs);
       max-inline-size: var(--calm-measure);
+    }
+
+    .lmm__bolo {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .lmm__bolo:hover {
+      text-decoration: underline;
     }
 
     .lmm__left {

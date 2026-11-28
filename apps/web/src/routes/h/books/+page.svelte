@@ -46,6 +46,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import Input from '$lib/components/Input.svelte';
   import Textarea from '$lib/components/Textarea.svelte';
+  import { undoableRemovals } from '$lib/undo-remove.svelte';
   import Select from '$lib/components/Select.svelte';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -54,7 +55,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, remindKey, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -63,11 +64,13 @@
     boloInScope,
     boloMoney,
     boloSeason,
+    boloCertainty,
     boloStatusLabel,
+    boloStatusTone,
     collectTarget,
     esTaxLines,
     fmtFee,
-    fmtCurrency,
+    fmtAmount,
     fmtMoney,
     invoicesByBolo as groupInvoicesByBolo,
     boloCredits,
@@ -95,7 +98,6 @@
   import { moneyAccessAnyQueryOptions, SCOPE_BOLOS_CAP as BOLOS_CAP, scopeBolosQueryOptions, scopeExpensesQueryOptions } from '$lib/bolo-queries';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { appLocale, LOCALE_TAG, t, tradeFor } from '$lib/i18n';
-  import { performanceStatusTone } from '$lib/performance';
   import { plannerDayHref } from '$lib/planner';
   import { lensOn } from '$lib/lenses.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -226,12 +228,23 @@
   const expensesQuery = createQuery(expensesOptions);
   const payersQuery = createQuery(payersOptions);
 
+  // «Quitar» an other income or an expense (review B6): it leaves at once, the
+  // notice says so with «Deshacer», and the DELETE goes when the notice ends
+  // (`undoableRemovals`, tarea 134): a typo of 60.000 is not stuck for ever.
+  const removals = undoableRemovals({
+    locale,
+    onsettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] });
+    },
+  });
+
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let invoices = $derived($invoicesQuery.data?.items ?? []);
   // A pinned tour sees its own expenses, not its show's other tours' (review 2).
   let expenses = $derived(
     expensesInScope(
-      $expensesQuery.data?.items ?? [],
+      ($expensesQuery.data?.items ?? []).filter((e) => !removals.hidden.has(e.id)),
       scope,
       new Set(bolos.map((b) => b.id)),
       new Map(lineIndex.map((l) => [l.id, { projectId: l.projectId }])),
@@ -292,13 +305,14 @@
   let attentionRest = $derived(attention.filter((a) => a.kind === 'contract' || a.kind === 'no_fee'));
   const CARD_ROWS = 3;
   let owedList = $derived(owedRows(bolos, moneyOf));
-  let invoiceList = $derived(toInvoiceRows(bolos, moneyOf, today));
+  let invoiceList = $derived(toInvoiceRows(bolos, moneyOf));
   let debts = $derived(teamDebts(expenses));
   let lineNames = $derived(new Map(lineIndex.map((l) => [l.id, { name: l.name, projectId: l.projectId }])));
   let projectNames = $derived(new Map(projectIndex.map((p) => [p.id, { name: p.name }])));
   /** Other income (K4): grants, sponsors, co-productions, hung from a project or a line. */
   let incomes = $derived(
     ($incomesQuery.data?.items ?? []).filter((i) => {
+      if (removals.hidden.has(i.id)) return false;
       if (scope.isEmpty || scope.workspaceIds.includes(i.workspace_id)) return true;
       const projectId = i.project_id ?? lineNames.get(i.line_id ?? '')?.projectId ?? null;
       if (projectId && scope.projects.some((p) => p.id === projectId)) return true;
@@ -397,7 +411,7 @@
   /** «2.544 €», and the other currencies after it in small. */
   function figure(rows: [string, number][]): { main: string; rest: string } {
     const [first, ...rest] = rows.length > 0 ? rows : [[currencies[0] ?? 'EUR', 0] as [string, number]];
-    return { main: fmtCurrency(first![1], first![0]), rest: rest.map(([c, n]) => fmtCurrency(n, c)).join(' · ') };
+    return { main: fmtAmount(first![1], first![0]), rest: rest.map(([c, n]) => fmtAmount(n, c)).join(' · ') };
   }
   function lastDayWords(row: ToInvoiceRow): string {
     const voice = tradeFor(row.bolo.project?.workspace_id);
@@ -654,7 +668,7 @@
   // to invoice in words, in ink.
   function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'neutral' | 'faint'; label: string } | null {
     if (m.overdue) return { tone: 'neutral', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
-    if (m.toInvoice) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
+    if (m.invoiceWhy) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
     // A deal whose status already says «paid» needs no second «collected».
     if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'success', label: t('books.collected', locale) };
     // Owed and not late yet: when it is expected says more than «unpaid».
@@ -689,6 +703,7 @@
   let seasonEmpty = $derived(!loading && !$incomesQuery.isLoading && frontEmpty({ bolos, expenses, incomes }));
 
   const queryClient = useQueryClient();
+
 
   // ── Fee editor (ADR-043) — writes the bolo fee ────────────────────────
   let feeOpen = $state(false);
@@ -823,12 +838,20 @@
     const m = moneyOf(b);
     const doc = m.doc;
     remindBolo = b;
+    const voice = tradeFor(b.project?.workspace_id);
+    const venue = b.venue_name ?? b.city ?? '';
     const what = b.first_performed_at
-      ? t('books.remind_what', locale, { date: dayLabel(b.first_performed_at), venue: b.venue_name ?? b.city ?? '' }, tradeFor(b.project?.workspace_id))
-      : (b.venue_name ?? '');
-    const vars = { number: doc?.number ?? '', amount: Number.isInteger(m.owed) ? fmtCurrency(m.owed, m.currency) : fmtFee(m.owed, m.currency), what, date: m.aging?.expectedOn ? dayLabel(m.aging.expectedOn) : '' };
+      ? t(b.function_count > 1 ? 'books.remind_what_many' : 'books.remind_what', locale, { date: dayLabel(b.first_performed_at), venue }, voice)
+      : venue;
+    const vars = {
+      number: doc?.number ?? '',
+      total: fmtAmount(Number(doc?.total ?? m.owed), m.currency),
+      owed: fmtAmount(m.owed, m.currency),
+      what,
+      date: m.aging?.expectedOn ? dayLabel(m.aging.expectedOn) : '',
+    };
     remindSubject = t('books.remind_subject', locale, { number: doc?.number ?? '' });
-    remindText = t(m.aging?.expectedOn ? 'books.remind_body' : 'books.remind_body_nodate', locale, vars);
+    remindText = t(remindKey(m), locale, vars);
     remindOpen = true;
   }
   let remindMailto = $derived(
@@ -995,7 +1018,7 @@
       if (failed.length === 0) {
         addToast({
           tone: 'success',
-          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
+          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ') }),
           action: undo,
         });
       } else {
@@ -1230,11 +1253,11 @@
       {#snippet resultRow(scope: ResultScope, nested: boolean)}
         {#each scope.figures as f, i (f.currency)}
           <tr class="res__row" class:res__row--line={nested} data-scope={scope.kind}>
-            <th scope="row">{#if i === 0}{#if nested}<a class="res__link" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
-            <td class="res__num">{fmtCurrency(f.collected, f.currency)}</td>
-            <td class="res__num">{fmtCurrency(f.pending, f.currency)}</td>
-            <td class="res__num">{fmtCurrency(f.spent, f.currency)}</td>
-            <td class="res__num res__left">{fmtCurrency(f.left, f.currency)}</td>
+            <th scope="row">{#if i === 0}{#if nested}<a class="res__link hit" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
+            <td class="res__num" data-label={t('books.res_collected', locale)}>{fmtAmount(f.collected, f.currency)}</td>
+            <td class="res__num" data-label={t('books.res_pending', locale)}>{fmtAmount(f.pending, f.currency)}</td>
+            <td class="res__num" data-label={t('books.res_spent', locale)}>{fmtAmount(f.spent, f.currency)}</td>
+            <td class="res__num res__left" data-label={t('books.res_left', locale)}>{fmtAmount(f.left, f.currency)}</td>
           </tr>
         {/each}
       {/snippet}
@@ -1255,7 +1278,7 @@
           {#if !loading}
             <p class="card__sub">
               <!-- The one amber of the screen (S1): what is late. -->
-              {#if owedLate.length > 0}<span class="card__urgent">{t('books.card_owed_late', locale, { amount: owedLate.map(([c, n]) => fmtCurrency(n, c)).join(' · ') })}</span>{:else if owedList.length > 0}{t('books.fig_nothing_late', locale)}{/if}{#if position[0] && position[0].inflow30 > 0}{owedList.length > 0 ? ' · ' : ''}{t('books.card_inflow30', locale, { amount: fmtCurrency(position[0].inflow30, position[0].currency) })}{/if}
+              {#if owedLate.length > 0}<span class="card__urgent">{t('books.card_owed_late', locale, { amount: owedLate.map(([c, n]) => fmtAmount(n, c)).join(' · ') })}</span>{:else if owedList.length > 0}{t('books.fig_nothing_late', locale)}{/if}{#if position[0] && position[0].inflow30 > 0}{owedList.length > 0 ? ' · ' : ''}{t('books.card_inflow30', locale, { amount: fmtAmount(position[0].inflow30, position[0].currency) })}{/if}
             </p>
           {/if}
           {#if invoicesError}
@@ -1268,11 +1291,11 @@
             <ul class="card__rows" role="list">
               {#each owedList.slice(0, CARD_ROWS) as r (r.bolo.id)}
                 <li class="card__row">
-                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                  <button type="button" class="card__what hit" onclick={() => openBolo(r.bolo)}>
                     <span class="card__who">{r.money.doc?.payer?.name ?? r.bolo.venue_name ?? r.bolo.project?.name ?? DASH}</span>
                     <span class="card__why">{[r.money.doc?.number, owedWhy(r.money)].filter(Boolean).join(' · ')}</span>
                   </button>
-                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__amt">{fmtAmount(r.amount, r.money.currency)}</span>
                   <span class="card__acts">
                     <Button size="xs" variant="secondary" onclick={() => openPay(r.bolo)}>{t('books.paid_it', locale)}</Button>
                     <Button size="xs" variant="quiet" onclick={() => openRemind(r.bolo)}>{t('books.remind', locale)}</Button>
@@ -1281,7 +1304,7 @@
               {/each}
             </ul>
             {#if owedList.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={() => showLedger('owed')}>{t('books.card_see_all', locale, { n: owedList.length })}</button>
+              <button type="button" class="card__more hit" onclick={() => showLedger('owed')}>{t('books.card_see_all', locale, { n: owedList.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1298,17 +1321,17 @@
               {#each invoiceList.slice(0, CARD_ROWS) as r (r.bolo.id)}
                 {@const verb = invoiceAct(r)}
                 <li class="card__row" data-why={r.why}>
-                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                  <button type="button" class="card__what hit" onclick={() => openBolo(r.bolo)}>
                     <span class="card__who">{r.bolo.venue_name ?? r.bolo.city ?? r.bolo.project?.name ?? DASH}{#if r.bolo.city && r.bolo.venue_name}<span class="card__city">{` · ${r.bolo.city}`}</span>{/if}</span>
                     <span class="card__why">{lastDayWords(r)}</span>
                   </button>
-                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__amt">{fmtAmount(r.amount, r.money.currency)}</span>
                   <span class="card__acts"><Button size="xs" variant="secondary" onclick={verb.run}>{verb.label}</Button></span>
                 </li>
               {/each}
             </ul>
             {#if invoiceList.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={() => showLedger('to_invoice')}>{t('books.card_see_all', locale, { n: invoiceList.length })}</button>
+              <button type="button" class="card__more hit" onclick={() => showLedger('to_invoice')}>{t('books.card_see_all', locale, { n: invoiceList.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1327,17 +1350,17 @@
             <ul class="card__rows" role="list">
               {#each debts.slice(0, CARD_ROWS) as d (d.personId)}
                 <li class="card__row">
-                  <button type="button" class="card__what" onclick={showExpenses}>
+                  <button type="button" class="card__what hit" onclick={showExpenses}>
                     <span class="card__who">{d.name ?? t('books.owed_someone', locale)}</span>
                     <span class="card__why">{t(d.advances.length === 1 ? 'books.card_debts_advances_one' : 'books.card_debts_advances_many', locale, { n: d.advances.length })}</span>
                   </button>
-                  <span class="card__amt">{d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ')}</span>
+                  <span class="card__amt">{d.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ')}</span>
                   <span class="card__acts"><Button size="xs" variant="secondary" loading={payingPerson === d.personId} disabled={payingPerson !== null} onclick={() => void payPerson(d)}>{t('books.debt_pay', locale)}</Button></span>
                 </li>
               {/each}
             </ul>
             {#if debts.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={showExpenses}>{t('books.card_see_all', locale, { n: debts.length })}</button>
+              <button type="button" class="card__more hit" onclick={showExpenses}>{t('books.card_see_all', locale, { n: debts.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1348,7 +1371,7 @@
         <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
           <BlockHead title={t('books.card_result', locale)} display>
             {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
-            <button type="button" class="block-head__act" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
+            <button type="button" class="block-head__act hit" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
           </BlockHead>
           {@render cardFigure([[r.currency, r.left], ...result.total.slice(1).map((x): [string, number] => [x.currency, x.left])], t('books.no_taxes', locale))}
           {#if loading}
@@ -1371,13 +1394,13 @@
             {#each attentionRest as item (item.kind + item.bolo.id)}
               <li class="att__row" data-kind={item.kind}>
                 <span class="att__what">
-                  <button type="button" class="att__who" onclick={() => openBolo(item.bolo)}>
+                  <button type="button" class="att__who hit" onclick={() => openBolo(item.bolo)}>
                     {item.bolo.venue_name ?? item.bolo.project?.name ?? DASH}
                   </button>
                   {#if item.bolo.city}<span class="att__ctx">{` · ${item.bolo.city}`}</span>{/if}
                   <span class="att__why">{attentionWhy(item)}</span>
                 </span>
-                <span class="att__amt">{#if item.amount !== null}{fmtCurrency(item.amount, item.currency)}{/if}</span>
+                <span class="att__amt">{#if item.amount !== null}{fmtAmount(item.amount, item.currency)}{/if}</span>
                 <Button size="xs" variant="secondary" onclick={() => act(item)}>{t(actionKey(item), locale)}</Button>
               </li>
             {/each}
@@ -1426,12 +1449,12 @@
       <section class="ledger" id="mny-ledger" aria-label={t('books.ledger', locale)} data-help-step="books-ledger">
         <div class="ledger__tabrow">
         <div class="ledger__tabs" role="tablist" aria-label={t('books.ledger', locale)}>
-          <button type="button" role="tab" aria-selected={tab === 'bolos'} onclick={() => (tab = 'bolos')}>{t('books.tab_bolos', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'bolos'} onclick={() => (tab = 'bolos')}>{t('books.tab_bolos', locale)}</button>
           {#if anyDocMode}
-            <button type="button" role="tab" aria-selected={tab === 'documents'} onclick={() => (tab = 'documents')}>{t('books.documents', locale)}</button>
+            <button type="button" class="hit" role="tab" aria-selected={tab === 'documents'} onclick={() => (tab = 'documents')}>{t('books.documents', locale)}</button>
           {/if}
-          <button type="button" role="tab" aria-selected={tab === 'expenses'} onclick={() => (tab = 'expenses')}>{t('books.expenses', locale)}</button>
-          <button type="button" role="tab" aria-selected={tab === 'income'} onclick={() => (tab = 'income')}>{t('books.income_tab', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'expenses'} onclick={() => (tab = 'expenses')}>{t('books.expenses', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'income'} onclick={() => (tab = 'income')}>{t('books.income_tab', locale)}</button>
         </div>
         </div>
 
@@ -1475,7 +1498,7 @@
                   {#if grouped}
                     <tr class="book__group">
                       <th colspan="8" scope="rowgroup">
-                        <button type="button" class="book__obra" onclick={() => group.slug && openProject(group.slug, group.workspaceId)} disabled={!group.slug}>
+                        <button type="button" class="book__obra hit" onclick={() => group.slug && openProject(group.slug, group.workspaceId)} disabled={!group.slug}>
                           <span class="book__dot"></span>{group.name}
                         </button>
                       </th>
@@ -1488,15 +1511,15 @@
                     <tr class="book__row" class:is-open={markedId === b.id} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
-                        <button type="button" class="book__toggle" aria-haspopup="dialog" onclick={() => openBolo(b)}>
+                        <button type="button" class="book__toggle hit" aria-haspopup="dialog" onclick={() => openBolo(b)}>
                           {#if b.venue_name}{b.venue_name}{#if b.city}<span class="book__city">{` · ${b.city}`}</span>{/if}{:else}{b.city || b.project?.name || DASH}{/if}
                         </button>
                       </td>
-                      <td class="book__status"><StateBadge label={boloStatusLabel(b.status, locale)} tone={performanceStatusTone(b.status)} /></td>
+                      <td class="book__status"><StateBadge label={boloStatusLabel(boloCertainty(b.status), locale)} tone={boloStatusTone(boloCertainty(b.status))} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num"><button type="button" class="book__fee" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
+                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
                       <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__num book__owed">{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__collect">
                         {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
                         <!-- K7: what is owed is settled from the row, in two words. -->
@@ -1522,7 +1545,7 @@
         {:else if tab === 'income'}
           <!-- Otros ingresos (K4): no bolo's, counted in collected and in what is left. -->
           <div class="mny__section-head">
-            <p class="mny__note">{t('books.income_lede', locale)}</p>
+            <p class="mny__note">{t('books.income_lede', locale)} {t('books.all_seasons', locale)}{#if incomes.length > 0}{' '}<span class="mny__income-total">{t('books.income_total', locale, { amount: fmtAmount(incomes.reduce((sum, i) => sum + Number(i.amount), 0), INCOME_CURRENCY) })}</span>{/if}</p>
             <Button size="xs" variant="secondary" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add', locale)}</Button>
           </div>
           {#if $incomesQuery.isError}
@@ -1530,13 +1553,14 @@
           {:else if incomes.length === 0}
             <EmptyLine text={t('books.income_none', locale)} busy={$incomesQuery.isLoading} />
           {:else}
-            <ul class="mny__expenses" role="list" data-testid="books-income">
+            <ul class="mny__expenses mny__expenses--rm" role="list" data-testid="books-income">
               {#each [...incomes].sort((a, b) => b.received_on.localeCompare(a.received_on)) as i (i.id)}
                 <li>
                   <span class="mny__cell-date">{dayLabel(i.received_on)}</span>
                   <span class="mny__expense-description"><b>{i.counterparty ?? incomeKindLabel(i.category)}</b><span class="mny__expense-counter">{` · ${incomeHome(i)}`}</span>{#if i.notes}<span class="mny__expense-counter">{` · ${i.notes}`}</span>{/if}</span>
                   <span class="mny__expense-category">{incomeKindLabel(i.category)}</span>
                   <strong class="mny__income-amt">{fmtFee(Number(i.amount), INCOME_CURRENCY)}</strong>
+                  <Button size="xs" variant="quiet" onclick={() => removals.remove(i.id, { message: t('books.income_removed', locale, { amount: fmtAmount(Number(i.amount), INCOME_CURRENCY) }), url: `/api/payments/${i.id}` })}>{t('books.remove', locale)}</Button>
                 </li>
               {/each}
             </ul>
@@ -1544,7 +1568,9 @@
         {:else}
           <div class="mny__section-head">
             {#if expenseTotals.length > 0}
-              <p class="mny__expense-totals">
+              <!-- Every season, unlike «Ha quedado» (review M6): it says so. -->
+              <p class="mny__expense-totals" title={t('books.filter_all_seasons', locale)}>
+                <span class="mny__expense-scope">{t('books.filter_all_seasons', locale)}</span>
                 {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtMoney(amount)} {currency}</span>{/each}
               </p>
             {/if}
@@ -1570,7 +1596,7 @@
                         <li>
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
                           <span class="mny__expense-description">{e.description}</span>
-                          <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.reimbursed_mark', locale)}</Button></span>
+                          <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.debt_pay', locale)}</Button></span>
                           <strong>{fmtFee(e.amount, e.currency)}</strong>
                         </li>
                       {/each}
@@ -1579,13 +1605,14 @@
                 {/each}
               </section>
             {/if}
-            <ul class="mny__expenses" role="list">
+            <ul class="mny__expenses mny__expenses--rm" role="list">
               {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
                   <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}{#if expense.receipt_url}<span class="mny__expense-counter">{' · '}<a href={expense.receipt_url} target="_blank" rel="noopener">{t('expense.ticket', locale)}</a></span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
                   <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
+                  <Button size="xs" variant="quiet" onclick={() => removals.remove(expense.id, { message: t('books.expense_removed', locale, { what: expense.description }), url: `/api/expenses/${expense.id}` })}>{t('books.remove', locale)}</Button>
                 </li>
               {/each}
             </ul>
@@ -1614,7 +1641,7 @@
 
 <IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
 
-<Dialog bind:open={payOpen} title={t('books.record_payment', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
+<Dialog bind:open={payOpen} title={t('books.paid_it', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>
     <div class="mny__row2">
       <Input id="pay-amount" label={t('books.amount_cur', locale, { currency: payBolo?.fee_currency ?? 'EUR' })} type="number" step="0.01" bind:value={payAmount} required error={formErrors.of('pay-amount')} />
@@ -1676,6 +1703,7 @@
     {#if remindBolo && conversationHref(remindBolo)}
       <Button variant="quiet" onclick={() => { const href = conversationHref(remindBolo!); remindOpen = false; if (href) chaseIn(href); }}>{t('books.remind_conversation', locale)}</Button>
     {/if}
+    <Button variant="quiet" onclick={() => (remindOpen = false)}>{t('books.close', locale)}</Button>
     <Button variant="secondary" onclick={() => void copyRemind()}>{t('books.remind_copy', locale)}</Button>
     <a class="btn--primary btn--s" href={remindMailto} onclick={() => (remindOpen = false)}>{t('books.remind_mail', locale)}</a>
   {/snippet}
@@ -1728,6 +1756,10 @@
     .mny__note { font-size: var(--text-xs); color: var(--text-faint); }
     .mny__empty { display: flex; flex-direction: column; gap: var(--space-s); align-items: flex-start; }
     .mny__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-m); }
+    /* The tab's verb keeps its one line beside a lede that wraps (review M6). */
+    .mny__section-head > :global([class*="btn--"]) { flex: none; white-space: nowrap; }
+    .mny__expense-scope { font-family: var(--font-sans); }
+    .mny__income-total { color: var(--text-color); font-variant-numeric: tabular-nums; }
 
     /* ── 1 · the four questions (K1, ADR-259) ── */
     /* Four soft boxes, two by two on a desk, one under the other in a hand:
@@ -1826,6 +1858,7 @@
     .mny__expenses { display: flex; flex-direction: column; }
     .mny__expenses li { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto; gap: var(--space-m); align-items: baseline; padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); font-size: var(--text-s); }
     /* An expense is money out in ink, not in red (S1: red is a clash). */
+    .mny__expenses--rm li { grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto auto; }
     .mny__expenses strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-color); }
     .mny__income-amt::before { content: "+ "; }
     .mny__expense-category { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); text-transform: lowercase; }
@@ -1846,12 +1879,18 @@
     .mny__inv-total-preview { font-size: var(--text-s); margin-block-start: var(--space-s); }
     @media (max-width: 47.999rem) {
       .cards { grid-template-columns: minmax(0, 1fr); }
-      /* Four amounts in a hand: smaller, closer, never past the edge (S11). */
-      .res__table { font-size: var(--text-xs); }
-      .res__table th, .res__table td { padding-inline: var(--space-2xs); }
+      /* In a hand each show or tour is a block (review M4): its name and what
+         is left on top, the three amounts it comes from under it, each with
+         its word. */
+      .res__table, .res__table tbody { display: block; }
+      .res__table thead { display: none; }
+      .res__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs) var(--space-s); padding-block: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); }
+      .res__table .res__row th, .res__table .res__row td { padding: 0; border: 0; }
+      .res__row th { grid-column: 1 / 3; grid-row: 1; overflow-wrap: anywhere; }
+      .res__table .res__row .res__left { grid-column: 3; grid-row: 1; }
+      .res__table .res__row td:not(.res__left) { grid-row: 2; text-align: start; font-size: var(--text-xs); color: var(--text-muted); }
+      .res__table .res__row td:not(.res__left)::before { content: attr(data-label); display: block; color: var(--text-faint); }
       .res__row--line th { padding-inline-start: var(--space-s); }
-      .res__row th { overflow-wrap: anywhere; hyphens: auto; }
-      .res__table thead th, .res__table thead .res__num { letter-spacing: 0; white-space: normal; }
       .card { padding: var(--space-s); }
       /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
       .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1861,26 +1900,29 @@
       .book thead { display: none; }
       .book, .book tbody { display: block; }
       .book__row {
-        display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-s);
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-s);
         /* A row of two lines in a hand needs the air a table row gets from
            its cells on a desk (Marco, 24-10: «todo apretado»). */
         padding-block: var(--space-s); border-block-end: var(--line-hairline) solid var(--border-color-light);
       }
       .book__row td { padding: 0; border: 0; }
-      .book__venue { grid-column: 1; grid-row: 1; min-inline-size: 0; }
-      .book__row .book__num:nth-of-type(5) { grid-column: 2; grid-row: 1; }
+      .book__venue { grid-column: 1 / 3; grid-row: 1; min-inline-size: 0; }
+      .book__row .book__num:nth-of-type(5) { grid-column: 3; grid-row: 1; }
       .book__date { grid-column: 1; grid-row: 2; }
+      /* In a hand the deal's certainty stays (review M2), and the amount says what it is. */
+      .book__row .book__status { display: block; grid-column: 2; grid-row: 2; justify-self: start; }
+      .book__row .book__num[data-label]::before { content: attr(data-label) "\00a0"; font-size: var(--text-xs); color: var(--text-muted); }
       /* With the phone scale (ADR-145 § 4) a row's amount went mono at 14 and
          outweighed the venue beside it. It reads in the body face, in
          tabular figures, at the row's size; the date stays mono at the label
          step (fase 2). */
       .book .book__num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-      .book__collect { grid-column: 2; grid-row: 2; justify-self: end; }
+      .book__collect { grid-column: 3; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
-      .book__status, .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
+      .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
       /* What is still owed (with taxes) stands where the fee was, when there is any (M6). */
       .book__row.has-owed .book__num:nth-of-type(5) { display: none; }
-      .book__row.has-owed .book__owed { display: block; grid-column: 2; grid-row: 1; }
+      .book__row.has-owed .book__owed { display: block; grid-column: 3; grid-row: 1; }
       .book__group { display: block; }
       .book__group th { display: block; }
       /* What is owed takes its own line, its two verbs at the end (K7). */
@@ -1888,6 +1930,8 @@
       .mny__expenses li { grid-template-columns: 1fr auto; gap: var(--space-2xs) var(--space-s); }
       .mny__expense-description { grid-column: 1 / -1; }
       .mny__expenses strong { grid-column: 2; grid-row: 1; }
+      .mny__expenses--rm li { grid-template-columns: 1fr auto; }
+      .mny__expenses--rm li > :global(.btn--quiet) { grid-column: 2; justify-self: end; }
     }
   }
 </style>
