@@ -5,12 +5,14 @@
   import {
     PAYMENT_METHODS,
     agingState,
+    fmtFee,
     fmtMoney,
     invoiceStatusLabel,
     invoiceTone,
     observedPayerTermsDays,
     payerFiscalState,
     paymentMethodLabel,
+    taxLineLabel,
     type MoneyInvoiceItem,
     type PaymentItem,
     type MoneyPayer,
@@ -331,7 +333,7 @@
             {#if needsPayerFiscal(invoice)}<span class="mny-inv__warn">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
           </span>
           <span class="mny-inv__age mny-inv__age--{aging.state}">{agingCopy(invoice)}</span>
-          <span class="mny-inv__total">{fmtMoney(invoice.total)} {invoice.currency}</span>
+          <span class="mny-inv__total">{fmtFee(invoice.total, invoice.currency)}</span>
           <span class="mny-inv__actions">
             <button
               type="button"
@@ -478,7 +480,7 @@
             <div class="mny-inv__progress-head">
               <span>
                 <span class="mny-inv__label">{t('books.collected_cap', locale)}</span>
-                {fmtMoney(collectedOf(invoice))} / {fmtMoney(invoice.total)} {invoice.currency}
+                {fmtMoney(collectedOf(invoice))} / {fmtFee(invoice.total, invoice.currency)}
               </span>
               {#if invoice.status === 'issued' || invoice.status === 'paid'}
                 <Button size="xs" variant="secondary" onclick={() => openPayment(invoice)}>
@@ -492,7 +494,7 @@
 
             {#if creditOf(invoice) > 0}
               <p class="mny-inv__provenance">
-                {t('books.advance_on_bolo', locale, { amount: `${fmtMoney(creditOf(invoice))} ${invoice.currency}` })}
+                {t('books.advance_on_bolo', locale, { amount: fmtFee(creditOf(invoice), invoice.currency) })}
               </p>
             {/if}
             {#if invoice.payments.length > 0}
@@ -502,7 +504,7 @@
                     <span>{dayLabel(payment.received_on)}</span>
                     <span>{paymentMethodLabel(payment.method, locale)}</span>
                     <span>{payment.reference ?? '—'}</span>
-                    <strong>{fmtMoney(payment.amount)} {invoice.currency}</strong>
+                    <strong>{fmtFee(payment.amount, invoice.currency)}</strong>
                     <Button
                       size="xs"
                       variant="secondary"
@@ -518,10 +520,10 @@
             {/if}
 
             <dl class="mny-inv__tax">
-              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtMoney(invoice.subtotal)} {invoice.currency}</dd></div>
+              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtFee(invoice.subtotal, invoice.currency)}</dd></div>
               {#each invoice.tax_lines as tax (tax.id)}
                 <div>
-                  <dt>{tax.label}{#if tax.kind !== 'exempt'} {tax.rate_pct}%{/if}</dt>
+                  <dt>{taxLineLabel(tax)}</dt>
                   <dd>
                     {#if tax.kind === 'exempt'}
                       {t('books.exempt', locale)}{#if tax.exempt_reason} · {tax.exempt_reason}{/if}
@@ -531,7 +533,7 @@
                   </dd>
                 </div>
               {/each}
-              <div><dt>{t('books.total', locale)}</dt><dd>{fmtMoney(invoice.total)} {invoice.currency}</dd></div>
+              <div><dt>{t('books.total', locale)}</dt><dd>{fmtFee(invoice.total, invoice.currency)}</dd></div>
             </dl>
           </div>
         {/if}
@@ -544,7 +546,7 @@
   {#if paymentInvoice}
     <p class="mny-inv__dialog-who">
       {paymentInvoice.number ?? t('books.invoice', locale)} · {payerName(paymentInvoice)} ·
-      {fmtMoney(paymentInvoice.total)} {paymentInvoice.currency}
+      {fmtFee(paymentInvoice.total, paymentInvoice.currency)}
     </p>
     <form
       class="mny-inv__payment-form"
