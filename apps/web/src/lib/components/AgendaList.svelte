@@ -77,6 +77,7 @@
   import PlannerSteps, { type StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
   import { timedStages } from '$lib/pulse';
+  import { primaryTripMode } from '$lib/travel-stage';
   import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
 
   interface Props {
@@ -326,8 +327,8 @@
     if (row.kind === 'perf') return sl.city ? sl.name : null;
     // A TRIP SAYS HOW IT GOES (P3, S3): «Coche · Furgoneta amb
     // l'escenografia», «Tren»: one line per trip, its mode and its title.
-    const leg = row.date.kind === 'travel_day' ? timedStages(row.date)[0] : undefined;
-    const raw = leg ? modeWord(leg.mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
+    const mode = row.date.kind === 'travel_day' ? primaryTripMode(row.date.stages ?? []) : null;
+    const raw = mode ? modeWord(mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
     const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
     const what = sl.subtitle ?? (sl.city ? sl.name : null);
     if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;

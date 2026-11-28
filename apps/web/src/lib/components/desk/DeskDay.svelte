@@ -41,7 +41,7 @@
   import { holdDeadlineLabel } from '$lib/performance';
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
-  import { legRoute, stagePlace } from '$lib/travel-stage';
+  import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
@@ -305,8 +305,9 @@
     if (also.length === 0) return '';
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
     const list = also.map((d) => {
-      const leg = timedStages(d)[0];
-      const way = leg ? t(`planner.mode_${leg.mode}`, locale) : kindLabel('travel_day');
+      // The mode that carries it, not the metro to the station (review B3).
+      const mode = primaryTripMode(d.stages ?? []);
+      const way = mode ? t(`planner.mode_${mode}`, locale) : kindLabel('travel_day');
       const going = peopleOf({ commitments: d.commitments }).personIds;
       const who = going.length === 1 ? names.get(going[0])?.split(' ')[0] : going.length > 1 ? String(going.length) : null;
       return who ? `${way} (${who})` : way;
