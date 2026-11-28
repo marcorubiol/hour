@@ -3937,5 +3937,11 @@
   "call.after_days": "Quin dia truques",
   "call.after_other": "Un altre dia",
   "call.after_day": "Dia",
-  "call.back_note": "trucar"
+  "call.back_note": "trucar",
+  "thread.log_dir_wrote": "Li vaig escriure",
+  "thread.log_dir_they_wrote": "Em va escriure",
+  "thread.log_dir_called": "Li vaig trucar",
+  "thread.log_dir_they_called": "Em va trucar",
+  "thread.log_placeholder_said": "Què li vas dir o què et va dir…",
+  "thread.log_connect": "Connectar una bústia"
 }

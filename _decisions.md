@@ -9166,3 +9166,17 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Usa el PATCH de siempre. Sin `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C5.
+
+## [2026-11-28] ADR-261 · Sin buzón, el campo de una conversación es «Apuntar»; el equipo, una pestaña aparte sin color (enmienda ADR-184 y ADR-185)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H8). Sin buzón conectado (el caso de hoy), el campo de abajo caía en la nota del equipo, en una caja ámbar grande («David Casas no lo ve», «Guardar para el equipo»), y apuntar lo que dijo la sala era un botón de raya discreto en la esquina. Marco eligió la opción A (C6): lo que haces con una sala es apuntar, no escribir al equipo.
+
+**Decisión.**
+1. **Sin buzón que envíe, o sin el correo del contacto, el campo es «Apuntar»**, la primera pestaña y la elegida: «Qué le dijiste o qué te dijo», con qué fue (correo, mensaje, llamada, reunión, apunte, en ese orden) y quién empezó dicho con el verbo («Le escribí · Me escribió», «Le llamé · Me llamó»). Por defecto, un correo suyo: lo que falta en la fila es lo que contestaron. Una sola frase de ayuda y, al pie, «Conectar un buzón». Con buzón, el orden de ADR-184 no cambia.
+2. **Equipo pasa a una pestaña secundaria**, al final y más pequeña.
+3. **El campo del equipo no lleva ámbar**: borde discontinuo, sin fondo (la regla S1 del repaso: el ámbar es para lo que falta y tiene prisa; lo del equipo va sin color).
+4. «Quién empezó» con el verbo vale también en el diálogo de llamada (ADR-260): «Le llamé · Me llamó».
+
+**Sin cambios de datos.** Sin API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C6.

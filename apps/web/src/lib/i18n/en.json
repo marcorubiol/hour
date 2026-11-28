@@ -3937,5 +3937,11 @@
   "call.after_days": "Which day you call",
   "call.after_other": "Another day",
   "call.after_day": "Day",
-  "call.back_note": "call"
+  "call.back_note": "call",
+  "thread.log_dir_wrote": "I wrote",
+  "thread.log_dir_they_wrote": "They wrote",
+  "thread.log_dir_called": "I called",
+  "thread.log_dir_they_called": "They called",
+  "thread.log_placeholder_said": "What you said or what they said…",
+  "thread.log_connect": "Connect a mailbox"
 }

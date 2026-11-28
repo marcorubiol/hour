@@ -133,10 +133,11 @@ describe('ConversationComposer', () => {
     expect(field.getAttribute('aria-describedby')).toContain(screen.getByTestId('composer-reads').id);
   });
 
-  it('sin buzón lo dice y cae a la nota', async () => {
+  it('sin buzón el campo es «Apuntar» lo que se dijo, y el equipo va aparte (C6, ADR-261)', async () => {
     render(Harness, { convId: 'c-nomail', mail: NO_MAIL });
     await settle();
-    expect(pressed('composer-to-team')).toBe('true');
-    expect(reads()).toBe('Sin correo: conecta un buzón para escribir. Laia Puig no lo ve. Se queda en hour, para el equipo.');
+    expect(pressed('composer-to-log')).toBe('true');
+    expect(pressed('composer-to-team')).toBe('false');
+    expect(reads()).toBe('No sale de hour: queda apuntado en la conversación, para quien la ve.');
   });
 });

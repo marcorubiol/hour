@@ -3937,5 +3937,11 @@
   "call.after_days": "Quel jour tu rappelles",
   "call.after_other": "Un autre jour",
   "call.after_day": "Jour",
-  "call.back_note": "appeler"
+  "call.back_note": "appeler",
+  "thread.log_dir_wrote": "Je lui ai écrit",
+  "thread.log_dir_they_wrote": "On m'a écrit",
+  "thread.log_dir_called": "J'ai appelé",
+  "thread.log_dir_they_called": "On m'a appelé",
+  "thread.log_placeholder_said": "Ce que tu as dit ou ce qu'on t'a dit…",
+  "thread.log_connect": "Connecter une boîte"
 }

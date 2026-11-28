@@ -3937,5 +3937,11 @@
   "call.after_days": "Qué día llamas",
   "call.after_other": "Otro día",
   "call.after_day": "Día",
-  "call.back_note": "llamar"
+  "call.back_note": "llamar",
+  "thread.log_dir_wrote": "Le escribí",
+  "thread.log_dir_they_wrote": "Me escribió",
+  "thread.log_dir_called": "Le llamé",
+  "thread.log_dir_they_called": "Me llamó",
+  "thread.log_placeholder_said": "Qué le dijiste o qué te dijo…",
+  "thread.log_connect": "Conectar un buzón"
 }

@@ -41,6 +41,17 @@
     note: 'note',
   };
 
+  /**
+   * Quién empezó, dicho con el verbo (C6, ADR-261): «Le escribí · Me
+   * escribió», «Le llamé · Me llamó». Los demás, «Yo · Elena».
+   */
+  const VERBS: Partial<Record<ConversationEventKind, [string, string]>> = {
+    email: ['thread.log_dir_wrote', 'thread.log_dir_they_wrote'],
+    message: ['thread.log_dir_wrote', 'thread.log_dir_they_wrote'],
+    call: ['thread.log_dir_called', 'thread.log_dir_they_called'],
+  };
+  let verbs = $derived(VERBS[log.kind] ?? null);
+
   function otherDay() {
     if (!log.edited) log = { ...log, edited: true, day: localDayISO(), time: localTime(new Date()) };
   }
@@ -74,13 +85,13 @@
         type="button"
         class="logf__opt"
         aria-pressed={log.direction === 'outbound'}
-        onclick={() => (log = { ...log, direction: 'outbound' })}>{t('thread.log_me', locale)}</button
+        onclick={() => (log = { ...log, direction: 'outbound' })}>{verbs ? t(verbs[0], locale) : t('thread.log_me', locale)}</button
       >
       <button
         type="button"
         class="logf__opt"
         aria-pressed={log.direction === 'inbound'}
-        onclick={() => (log = { ...log, direction: 'inbound' })}>{them || t('thread.log_them', locale)}</button
+        onclick={() => (log = { ...log, direction: 'inbound' })}>{verbs ? t(verbs[1], locale) : them || t('thread.log_them', locale)}</button
       >
     </div>
   {/if}
