@@ -2495,7 +2495,7 @@
   "planner.calm_uncounted": "Seulement le confirmé ; les options attendent hors du calme",
   "planner.calm_none_confirmed": "Rien de confirmé.",
   "conversations.calm_rest": "La liste, la saison et les fils de l’équipe attendent hors du calme",
-  "books.calm_rest": "Les autres chiffres, les rentrées mois par mois et le livre attendent hors du calme",
+  "books.calm_rest": "Je dois, ce qui reste et le livre attendent hors du calme",
   "calm.see_all": "tout voir",
   "calm.announce_on": "Calme activé : chaque section ne montre que le jour et ce qui vous attend",
   "calm.announce_off": "Calme désactivé : tout est visible",

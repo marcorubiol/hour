@@ -1726,6 +1726,8 @@
     .res__left { font-weight: 500; }
     .res__link { color: inherit; text-decoration: none; }
     .res__link:hover { text-decoration: underline; }
+    /* Calm: one column at the reading measure, from the same left edge. */
+    .mny--calm > :global(:not(.lenshead)) { max-inline-size: var(--calm-measure); }
     .mny--calm .cards { grid-template-columns: minmax(0, 1fr); }
 
     /* ── 2 · what the cards do not say ── */

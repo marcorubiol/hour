@@ -2495,7 +2495,7 @@
   "planner.calm_uncounted": "Només el que està confirmat; les opcions esperen fora de calma",
   "planner.calm_none_confirmed": "Res confirmat.",
   "conversations.calm_rest": "La llista, la temporada i els fils de l’equip esperen fora de calma",
-  "books.calm_rest": "Les altres xifres, el que entra mes a mes i el llibre esperen fora de calma",
+  "books.calm_rest": "Dec, el que ha quedat i el llibre esperen fora de calma",
   "calm.see_all": "veure-ho tot",
   "calm.announce_on": "Calma activada: cada secció mostra només el d’avui i el que t’espera",
   "calm.announce_off": "Calma desactivada: tot a la vista",

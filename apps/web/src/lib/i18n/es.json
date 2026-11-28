@@ -2495,7 +2495,7 @@
   "planner.calm_uncounted": "Solo lo confirmado; las opciones esperan fuera de calma",
   "planner.calm_none_confirmed": "Nada confirmado.",
   "conversations.calm_rest": "La lista, la temporada y los hilos del equipo esperan fuera de calma",
-  "books.calm_rest": "Las otras cifras, lo que entra mes a mes y el libro esperan fuera de calma",
+  "books.calm_rest": "Debo, lo que ha quedado y el libro esperan fuera de calma",
   "calm.see_all": "ver todo",
   "calm.announce_on": "Calma activada: cada sección enseña solo lo de hoy y lo que te espera",
   "calm.announce_off": "Calma desactivada: todo a la vista",
