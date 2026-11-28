@@ -117,6 +117,7 @@
   import { bootDone } from '$lib/boot';
   import { markHoyContent } from '$lib/vitals';
   import {
+    boloCredits,
     invoicesByBolo,
     fmtCurrency,
     isContracted,
@@ -517,6 +518,7 @@
         conversations: (readConversations ? scopedConversations : []) as DeskConvInput[],
         tasks: scopedTasks,
         invoices: readMoney && $invoicesQuery.isSuccess && $bolosQuery.isSuccess ? debtInvoices : undefined,
+        invoiceCredits: boloCredits($bolosQuery.data?.items ?? [], invoicesByBolo(invoices)),
         showToday: scopedPerfs.some((p) => p.status !== 'cancelled' && perfDayKey(p) === today),
         replies,
         decisions: lensOn('planner') ? deskDecisions() : [],

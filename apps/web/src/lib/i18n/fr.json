@@ -1039,6 +1039,7 @@
   "books.payments": "Encaissements",
   "books.remove": "Retirer",
   "books.no_payments": "Aucun encaissement noté.",
+  "books.advance_on_bolo": "Inclut {amount} encaissés en acompte sur le contrat avant cette facture.",
   "books.subtotal": "Sous-total",
   "books.exempt": "exonéré",
   "books.total": "Total",

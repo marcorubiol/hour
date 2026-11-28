@@ -1074,6 +1074,7 @@
   "books.payments": "Cobraments",
   "books.remove": "Treu",
   "books.no_payments": "No hi ha cobraments apuntats.",
+  "books.advance_on_bolo": "Inclou {amount} cobrats a compte del bolo abans d'aquesta factura.",
   "books.subtotal": "Subtotal",
   "books.exempt": "exempt",
   "books.total": "Total",

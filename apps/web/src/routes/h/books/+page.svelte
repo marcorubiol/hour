@@ -69,6 +69,7 @@
     fmtMoney,
     fmtMoneyCompact,
     invoicesByBolo as groupInvoicesByBolo,
+    boloCredits,
     invoiceStatusLabel,
     isQuietPosition,
     LEDGER_FILTERS,
@@ -229,6 +230,7 @@
   let today = $derived(new Date(nowMs));
 
   let docsByBolo = $derived(groupInvoicesByBolo(invoices));
+  let credits = $derived(boloCredits(bolos, docsByBolo));
   let termsByPayer = $derived(observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)));
   let ctx = $derived<MoneyContext>({ invoicesByBolo: docsByBolo, termsByPayer, modeOf: boloMode, today, seasonStarts: seasonStarts() });
   let moneyById = $derived(new Map(bolos.map((b) => [b.id, boloMoney(b, ctx)])));
@@ -1285,7 +1287,7 @@
           {#if invoicesError}
             {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
           {:else}
-            <MoneyInvoices {invoices} {payers} focusId={focusInvoiceId} />
+            <MoneyInvoices {invoices} {payers} {credits} focusId={focusInvoiceId} />
           {/if}
         {:else}
           <div class="mny__section-head">

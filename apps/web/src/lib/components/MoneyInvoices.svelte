@@ -37,9 +37,11 @@
     payers?: MoneyPayer[];
     /** A document to open and bring into view (Cuentas: «complete fiscal data»). */
     focusId?: string | null;
+    /** What each document carries from its bolo's advance (`boloCredits`, A2). */
+    credits?: ReadonlyMap<string, number>;
   }
 
-  let { invoices, payers = [], focusId = null }: Props = $props();
+  let { invoices, payers = [], focusId = null, credits = new Map() }: Props = $props();
 
   const queryClient = useQueryClient();
   const today = new Date();
@@ -66,7 +68,17 @@
       },
       invoice.payments,
       today,
+      creditOf(invoice),
     );
+  }
+
+  function creditOf(invoice: MoneyInvoiceItem): number {
+    return credits.get(invoice.id) ?? 0;
+  }
+
+  /** Its own payments plus the bolo's advance: what the ledger reads. */
+  function collectedOf(invoice: MoneyInvoiceItem): number {
+    return Number(invoice.paid_amount) + creditOf(invoice);
   }
 
   function payerName(invoice: MoneyInvoiceItem): string {
@@ -148,7 +160,7 @@
 
   function openPayment(invoice: MoneyInvoiceItem) {
     paymentInvoice = invoice;
-    pAmount = String(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount)).toFixed(2));
+    pAmount = String(Math.max(0, Number(invoice.total) - collectedOf(invoice)).toFixed(2));
     pReceivedOn = today.toISOString().slice(0, 10);
     pMethod = 'transfer';
     pReference = '';
@@ -462,7 +474,7 @@
             <div class="mny-inv__progress-head">
               <span>
                 <span class="mny-inv__label">{t('books.collected_cap', locale)}</span>
-                {fmtMoney(invoice.paid_amount)} / {fmtMoney(invoice.total)} {invoice.currency}
+                {fmtMoney(collectedOf(invoice))} / {fmtMoney(invoice.total)} {invoice.currency}
               </span>
               {#if invoice.status === 'issued' || invoice.status === 'paid'}
                 <Button size="xs" variant="secondary" onclick={() => openPayment(invoice)}>
@@ -471,9 +483,14 @@
               {/if}
             </div>
             <span class="mny-inv__progress" aria-hidden="true">
-              <span style={`inline-size: ${Math.min(100, invoice.total > 0 ? (invoice.paid_amount / invoice.total) * 100 : 0)}%`}></span>
+              <span style={`inline-size: ${Math.min(100, invoice.total > 0 ? (collectedOf(invoice) / invoice.total) * 100 : 0)}%`}></span>
             </span>
 
+            {#if creditOf(invoice) > 0}
+              <p class="mny-inv__provenance">
+                {t('books.advance_on_bolo', locale, { amount: `${fmtMoney(creditOf(invoice))} ${invoice.currency}` })}
+              </p>
+            {/if}
             {#if invoice.payments.length > 0}
               <ul class="mny-inv__payments" aria-label={t('books.payments', locale)}>
                 {#each invoice.payments as payment (payment.id)}
@@ -492,7 +509,7 @@
                   </li>
                 {/each}
               </ul>
-            {:else}
+            {:else if creditOf(invoice) === 0}
               <EmptyLine text={t('books.no_payments', locale)} />
             {/if}
 

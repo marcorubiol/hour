@@ -126,6 +126,8 @@ interface DeskFeedInput {
   tasks: TaskItem[];
   /** Only pass when the viewer can see fees; omit/empty to suppress money. */
   invoices?: DeskInvoiceInput[];
+  /** What each invoice carries from its bolo's advance (`boloCredits`, A2). */
+  invoiceCredits?: ReadonlyMap<string, number>;
   /** A gig today keeps the quiet-day revive away (ADR-073). */
   showToday?: boolean;
   /**
@@ -344,12 +346,13 @@ function blankItem(over: Partial<DeskItem> & Pick<DeskItem, 'id' | 'concern' | '
 export function overdueInvoices(
   invoices: readonly DeskInvoiceInput[],
   now: Date,
+  credits: ReadonlyMap<string, number> = new Map(),
 ): { invoice: DeskInvoiceInput; owed: number; expectedOn: string }[] {
   const terms = observedPayerTermsDays([...invoices], invoices.flatMap((i) => i.payments ?? []));
   const out: { invoice: DeskInvoiceInput; owed: number; expectedOn: string }[] = [];
   for (const inv of invoices) {
     if (inv.status !== 'issued') continue;
-    const aging = invoiceAging({ ...inv, payments: inv.payments ?? [] }, terms, now);
+    const aging = invoiceAging({ ...inv, payments: inv.payments ?? [] }, terms, now, credits.get(inv.id) ?? 0);
     const owed = Number(inv.total) - aging.paidAmount;
     if (aging.state !== 'past-expected' || owed <= 0 || !aging.expectedOn) continue;
     out.push({ invoice: inv, owed, expectedOn: aging.expectedOn });
@@ -515,7 +518,7 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
 
   // ── Money (derived, only when fees are visible): issued invoices past
   //    the date Cuentas expects them → "remind" calls, OVERDUE, owed shown.
-  for (const { invoice: inv, owed, expectedOn } of overdueInvoices(input.invoices ?? [], now)) {
+  for (const { invoice: inv, owed, expectedOn } of overdueInvoices(input.invoices ?? [], now, input.invoiceCredits)) {
     push(
       expectedOn,
       'money',

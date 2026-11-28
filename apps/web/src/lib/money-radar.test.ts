@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	boloCredits,
 	boloMoney,
 	contractDue,
 	contractState,
@@ -112,6 +113,44 @@ describe('invoicesByBolo', () => {
 			invoice({ id: 'i', bolo: 'b', status: 'issued', issued_on: '2026-09-01' }),
 		]);
 		expect(map.get('b')!.map((i) => i.id)).toEqual(['i', 'd', 'c']);
+	});
+});
+
+describe('boloCredits (A2: the advance at signing belongs to the invoice)', () => {
+	const pay = (invoice_id: string, amount: number) => ({
+		id: `p-${invoice_id}`,
+		workspace_id: 'w',
+		invoice_id,
+		amount,
+		received_on: '2026-09-10',
+		method: 'transfer' as const,
+		reference: null,
+		notes: null,
+		created_at: '2026-09-10T10:00:00Z',
+	});
+
+	it('credits what the bolo collected outside its documents to its live one, draft or issued', () => {
+		const draft = invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512 });
+		expect(boloCredits([bolo({ id: 'z', collected: 1560 })], invoicesByBolo([draft])).get('d')).toBe(1560);
+		const issued = invoice({ id: 'i', bolo: 'z', total: 5512, payments: [pay('i', 1000)] });
+		expect(boloCredits([bolo({ id: 'z', collected: 2560 })], invoicesByBolo([issued])).get('i')).toBe(1560);
+	});
+
+	it('credits nothing when every payment went to a document, or there is no live one', () => {
+		const paid = invoice({ id: 'i', bolo: 'z', total: 1000, payments: [pay('i', 1000)] });
+		expect(boloCredits([bolo({ id: 'z', collected: 1000 })], invoicesByBolo([paid])).size).toBe(0);
+		const cancelled = invoice({ id: 'c', bolo: 'z', status: 'cancelled' });
+		expect(boloCredits([bolo({ id: 'z', collected: 500 })], invoicesByBolo([cancelled])).size).toBe(0);
+	});
+
+	it('the ledger and the invoice agree: the issued Zaragoza with its advance is not overdue for the full total', () => {
+		const inv = invoice({ id: 'i', bolo: 'z', total: 5512, expected_on: '2026-10-01' });
+		const m = boloMoney(bolo({ id: 'z', collected: 1560, fee_amount: 5200 }), ctx([inv]));
+		expect(m.owed).toBe(3952);
+		expect(m.aging?.paidAmount).toBe(1560);
+		const covered = boloMoney(bolo({ id: 'z', collected: 5512, fee_amount: 5200 }), ctx([inv]));
+		expect(covered.aging?.state).toBe('paid');
+		expect(covered.overdue).toBe(false);
 	});
 });
 

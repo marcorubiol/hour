@@ -1074,6 +1074,7 @@
   "books.payments": "Payments",
   "books.remove": "Remove",
   "books.no_payments": "No payments logged.",
+  "books.advance_on_bolo": "Includes {amount} collected on account against the deal before this invoice.",
   "books.subtotal": "Subtotal",
   "books.exempt": "exempt",
   "books.total": "Total",

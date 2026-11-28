@@ -285,14 +285,14 @@ export function agingState(
 	invoice: AgingInvoice,
 	payments: TermsPayment[],
 	today: Date,
+	/** Collected against the invoice's bolo before it existed (`boloCredits`). */
+	credit = 0,
 ): InvoiceAgingState {
 	const activePayments = payments.filter(
 		(payment) => payment.invoice_id === invoice.id && !payment.deleted_at,
 	);
-	const paidAmount = activePayments.reduce(
-		(sum, payment) => sum + Number(payment.amount),
-		0,
-	);
+	const paidAmount =
+		activePayments.reduce((sum, payment) => sum + Number(payment.amount), 0) + credit;
 	const observedDays = invoice.observed_terms_days;
 	const expectedOn = invoice.expected_on
 		? invoice.expected_on.slice(0, 10)
@@ -600,6 +600,7 @@ export function invoiceAging(
 	invoice: MoneyInvoiceItem,
 	termsByPayer: ReadonlyMap<string, ObservedPayerTerms>,
 	today: Date,
+	credit = 0,
 ): InvoiceAgingState {
 	return agingState(
 		{
@@ -610,7 +611,38 @@ export function invoiceAging(
 		},
 		invoice.payments,
 		today,
+		credit,
 	);
+}
+
+function livePaid(doc: MoneyInvoiceItem): number {
+	return doc.payments.filter((p) => !p.deleted_at).reduce((sum, p) => sum + Number(p.amount), 0);
+}
+
+/**
+ * What each live document carries from before it existed: an advance at
+ * signing goes against the bolo (there was no invoice yet), and it is the
+ * bolo's live document that it pays. Per invoice id, the bolo's `collected`
+ * less what went to its documents (only the ones wholly of that bolo count in
+ * `collected`, as in `list_money_bolos`). Documentos and Hoy add it to the
+ * invoice's own payments, so they read what the ledger reads (`boloMoney`).
+ */
+export function boloCredits(
+	bolos: readonly Pick<MoneyBolo, 'id' | 'collected'>[],
+	byBolo: ReadonlyMap<string, readonly MoneyInvoiceItem[]>,
+): Map<string, number> {
+	const credits = new Map<string, number>();
+	for (const b of bolos) {
+		const docs = byBolo.get(b.id) ?? [];
+		const doc = docs.find((d) => d.status !== 'cancelled');
+		if (!doc) continue;
+		const onDocs = docs
+			.filter((d) => d.lines.every((l) => !l.bolo_id || l.bolo_id === b.id))
+			.reduce((sum, d) => sum + livePaid(d), 0);
+		const anchored = Number(b.collected ?? 0) - onDocs;
+		if (anchored > 0) credits.set(doc.id, (credits.get(doc.id) ?? 0) + anchored);
+	}
+	return credits;
 }
 
 // ── Un bolo, mirado una vez ──
@@ -689,7 +721,9 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 	const docOpen = issued ? Math.max(0, Number(issued.total) - (collected - elsewhere)) : 0;
 	// A document of a deal not yet confirmed is a quote, not a debt (ADR-123).
 	const owed = contracted ? docOpen : 0;
-	const aging = issued ? invoiceAging(issued, ctx.termsByPayer, ctx.today) : null;
+	// An advance against the bolo pays the issued document too (A2, 28-11).
+	const credit = issued ? Math.max(0, collected - elsewhere - livePaid(issued)) : 0;
+	const aging = issued ? invoiceAging(issued, ctx.termsByPayer, ctx.today, credit) : null;
 	const overdue = owed > 0 && aging?.state === 'past-expected';
 	const daysLate =
 		overdue && aging?.expectedOn ? Math.max(0, daysBetween(aging.expectedOn, todayDay(ctx.today))) : 0;

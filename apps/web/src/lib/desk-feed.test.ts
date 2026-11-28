@@ -189,6 +189,12 @@ describe('buildDeskFeed — tasks, AI, money', () => {
     expect(rows.find((r) => r.invoice.id === 'c')!.owed).toBe(600);
   });
 
+  it('A2: an advance against the bolo pays the invoice in Hoy too, as in the ledger', () => {
+    const inv = invoice('z', { total: 5512, expected_on: isoDay(-3) });
+    expect(overdueInvoices([inv], NOW, new Map([['z', 1560]]))[0]!.owed).toBe(3952);
+    expect(overdueInvoices([inv], NOW, new Map([['z', 5512]]))).toEqual([]);
+  });
+
   it('an invoice with no bolo opens the lens', () => {
     expect(invoiceHref({ lines: [{ bolo_id: null }] })).toBe('/h/books');
   });
