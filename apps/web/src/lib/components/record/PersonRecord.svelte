@@ -954,7 +954,7 @@
       text-underline-offset: 0.2em;
     }
     .person__note-delete:hover {
-      color: var(--danger);
+      color: var(--signal-error);
     }
 
     .person__note-body {

@@ -577,7 +577,7 @@
     }
     .wai__error {
       margin: var(--space-xs) 0 0;
-      color: var(--warning-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .wai__sum {
@@ -629,7 +629,7 @@
     }
     /* Una suposición: entra, y «Por colocar» lo preguntará (ADR-188 § 5). */
     .wai__site--guess {
-      background: var(--warning-ultra-light);
+      background: var(--suggest-wash);
       border-color: transparent;
     }
     .wai__site--none {

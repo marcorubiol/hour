@@ -28,6 +28,7 @@
   import { waitingDrawsPills, waitingKind, waitingPills, type WaitingKind } from '$lib/hoy';
   import Menu from '$lib/components/Menu.svelte';
   import { SET_ASIDE_SPANS, plusDays } from '$lib/set-aside';
+  import { urgentClaim } from '$lib/signal.svelte';
   import type { ChatContext, ChatLine } from '$lib/chat-row';
 
   interface Props {
@@ -178,9 +179,14 @@
   let effectiveKind = $derived<WaitingKind | null>(
     activeKind && pills.some((p) => p.kind === activeKind) ? activeKind : null,
   );
+  /* ONE AMBER PER SCREEN (S1, ADR-284): an overdue thing claims it; if it
+     keeps it, only the first overdue word is amber, the rest say it in ink. */
   let filteredRows = $derived(
     effectiveKind ? waiting.rows.filter((i) => waitingKind(i) === effectiveKind) : shown,
   );
+  /* Only what is drawn claims it: a hidden overdue row cannot hold it. */
+  let firstOverId = $derived(filteredRows.find((i) => i.overdue)?.id ?? null);
+  const urgent = urgentClaim(() => (firstOverId ? -1 : null));
   const pillWord = (kind: WaitingKind, n: number) => t(`desk.pill_${kind}_${n === 1 ? 'one' : 'many'}`, locale);
   const runHref = (run: DeskRun) => run.items[0]?.href ?? LENS_HREF[run.concern];
   const concernLabel = (c: DeskConcern) => t(`desk.concern_${c}`, locale);
@@ -321,7 +327,7 @@
             {/each}
             {#if when}
               {#if ctxParts.length > 0}<span class="row__meta-sep" aria-hidden="true">·</span>{/if}
-              <span class="row__meta-when" class:row__when--over={item.overdue}>{when}</span>
+              <span class="row__meta-when" class:row__when--over={item.overdue && item.id === firstOverId && urgent.holds}>{when}</span>
             {/if}
           </div>
         {/if}
@@ -513,7 +519,7 @@
           {/if}
         {:else}
           <section class="bucket" class:bucket--today={bucket.sortKey === 0}>
-            <header class="bucket__head" class:bucket__head--overdue={bucket.overdue}>
+            <header class="bucket__head" class:bucket__head--overdue={bucket.overdue && urgent.holds}>
               <span class="bucket__label eyebrow eyebrow--sub"
                 >{bucket.labelKey === 'weekday' ? bucket.weekday : t(`desk.bucket_${bucket.labelKey}`, locale)}</span
               >
@@ -756,7 +762,7 @@
   /* The head no longer says «3 vencidas» (Marco, 23-11-2026): each row says
      its own, and only the word that is due goes orange, never the row. */
   .row__when--over {
-    color: var(--warning);
+    color: var(--signal-urgent-strong);
     font-weight: 500;
   }
   .row__say {
@@ -844,7 +850,7 @@
     }
   }
   .row__remove:hover {
-    color: var(--danger);
+    color: var(--signal-error);
   }
   /* «Ahora no» (ADR-232): a word in the verb's mono, faint; on a mouse it
      shows with the row, like the ×. Its button is the Menu's. */
@@ -1020,7 +1026,7 @@
     font-weight: var(--today-weight);
   }
   .bucket__head--overdue .bucket__label {
-    --eyebrow-color: var(--danger);
+    --eyebrow-color: var(--signal-urgent-strong);
   }
   .bucket__date {
     font-family: var(--font-display);

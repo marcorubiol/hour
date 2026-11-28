@@ -661,7 +661,7 @@
     }
     .cim__error {
       margin: var(--space-xs) 0 0;
-      color: var(--warning-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .cim__cols,
@@ -780,7 +780,7 @@
       border-block-end: var(--line-hairline) solid var(--border-color-light);
     }
     .cim__row--error {
-      background: var(--tone-danger-bg);
+      background: var(--signal-error-wash);
     }
     .cim__line {
       color: var(--text-faint);

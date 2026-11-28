@@ -298,7 +298,7 @@
       color: var(--text-color);
     }
     .mrow__warn {
-      color: var(--warning-dark);
+      color: var(--signal-urgent-strong);
     }
     .envios__aside {
       min-inline-size: 0;

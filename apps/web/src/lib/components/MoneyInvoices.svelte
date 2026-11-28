@@ -641,7 +641,7 @@
     .mny-inv__age--past-expected { color: var(--text-color); font-weight: 500; }
     .mny-inv__age--paid { color: var(--success); }
     .mny-inv__warn {
-      color: var(--warning);
+      color: var(--signal-urgent-strong);
       font-size: var(--text-xs);
     }
     p.mny-inv__warn {

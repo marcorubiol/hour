@@ -4383,17 +4383,17 @@
       font-size: var(--text-xs);
       letter-spacing: var(--mono-letter-spacing-loose);
       text-transform: uppercase;
-      color: var(--danger);
+      color: var(--signal-urgent-strong);
       background: none;
       border: none;
       padding: 0;
       cursor: pointer;
-      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--danger) 40%, transparent);
+      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--signal-urgent) 40%, transparent);
       transition: color var(--transition), border-color var(--transition);
     }
     .cal__stat--decide:hover {
-      color: var(--danger-dark);
-      border-color: var(--danger);
+      color: var(--signal-urgent-strong);
+      border-color: var(--signal-urgent);
     }
 
     /* The absence's line is `.away-line` (styles/absence.css) and its
@@ -4505,7 +4505,7 @@
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-m);
-      color: var(--danger);
+      color: var(--signal-clash);
     }
 
     .cal__clashfix {

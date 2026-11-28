@@ -497,8 +497,6 @@ export function boloCertainty(status: string): string {
  * «cancelado» faint (S1, review B4). The Planner keeps its own.
  */
 export function boloStatusTone(status: string): StatusTone {
-	if (status === 'invoiced') return 'neutral';
-	if (status === 'cancelled') return 'faint';
 	return performanceStatusTone(status);
 }
 

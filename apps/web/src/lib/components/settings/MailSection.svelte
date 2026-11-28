@@ -257,7 +257,7 @@
       font-size: var(--text-xs);
     }
     .conn__meta--warn {
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
     }
     .conn__actions {
       display: inline-flex;

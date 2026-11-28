@@ -116,7 +116,8 @@ Mono, mayúsculas, tinta suave, sin raya debajo. Es lo único en mayúsculas mon
 
 ### 12. El retraso se dice en color solo en el metadato. DECIDIDO (por el boceto)
 
-«2 días tarde», «vence hoy» van en el tono de aviso, en la línea pequeña. Nunca el título, nunca un relleno.
+«2 días tarde», «vence hoy» van en el tono de aviso, en la línea pequeña. Nunca el título, nunca un relleno. Desde
+S1 el tono es `--signal-urgent` y vale una vez por pantalla (regla 20).
 - **Por qué:** una sola cosa llama (regla 1); el aviso tiñe una palabra, no una pieza.
 - **Decisión:** boceto final, cerrado por Marco. Tokens: la familia de estado que ya existe (`--warning`,
   `--tone-warning-fg`).
@@ -196,6 +197,29 @@ su carga ni su prueba.
 - **Por qué:** con varias compañías, de quién es se lee antes que qué es (regla 7); y con dos funciones, dar más peso
   a una miente sobre el día.
 - **Decisión:** Marco, 14-11: «la A pero si hay más de un show no podemos darle más peso a uno que a otro» (ADR-207).
+
+### 20. Un color, un sentido: la tabla de señales. DECIDIDO (S1, ADR-284)
+
+| Señal | Color | Qué dice | Token |
+|---|---|---|---|
+| Normal | tinta | lo de siempre: confirmado, facturado, hablando, una opción | `--text-color`, tono `neutral` |
+| Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
+| Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
+| Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
+| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo | `--suggest-*` |
+| Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
+| Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
+
+- **Una vez por pantalla** (`$lib/signal`): cada bloque que pintaría ámbar lo reclama con su urgencia (días hasta que
+  vence; lo vencido, antes; un aviso que pasa ahora, antes que todo). Lo lleva el más urgente; los demás dicen su
+  palabra en tinta. Un aviso no se dice dos veces: en Hoy, la línea «Mañana, Zaragoza: compartir la hoja» lleva el
+  ámbar y la ficha del 29 dice «Hoja sin enviar» en tinta.
+- **El estado es una palabra en tinta**: `StateBadge` y sus tonos (`performanceStatusTone`, `relationTone`,
+  `boloStatusTone`) ya no dan verde, ámbar, azul ni rojo; solo tinta o gris.
+- **La guarda** (`styles/signals-guard.test.ts`): ningún componente nombra la paleta de estado (`--danger*`,
+  `--warning*`, `--tone-danger*`, `--tone-warning*`), solo `base.css` (las primitivas) y `tokens.css`; y
+  `--signal-clash` solo lo leen las piezas que dibujan un choque.
+- **Por qué:** con TDAH, si el color no significa siempre lo mismo deja de servir para saltar a lo urgente.
 
 ## Contra los cinco principios (`03_AGENCY/_area-methød/code/philosophy.md`)
 

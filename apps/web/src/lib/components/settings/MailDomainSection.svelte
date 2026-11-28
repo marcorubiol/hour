@@ -453,7 +453,7 @@
     }
     .md-off {
       margin: 0 0 var(--space-m);
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .md-domain {

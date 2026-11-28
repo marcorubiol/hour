@@ -260,8 +260,8 @@
       cursor: pointer;
     }
     .venue-edit__contact-remove:hover {
-      color: var(--danger);
-      border-color: var(--danger);
+      color: var(--signal-error);
+      border-color: var(--signal-error);
     }
 
     .venue-edit__notes {

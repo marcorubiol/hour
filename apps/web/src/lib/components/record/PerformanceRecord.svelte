@@ -1987,7 +1987,7 @@
       color: var(--text-color);
     }
     .perf__foot-act--warn {
-      color: var(--danger);
+      color: var(--signal-error);
     }
 
     /* The place, changed in place on the piece. */

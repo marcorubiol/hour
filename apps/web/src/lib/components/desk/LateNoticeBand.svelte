@@ -20,6 +20,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { telHref } from '$lib/ahora';
+  import { RANK_NOW, urgentClaim } from '$lib/signal.svelte';
   import { t, type Locale } from '$lib/i18n';
   import { invalidatePerformanceFeeds } from '$lib/plan-create';
   import {
@@ -91,6 +92,8 @@
     moment: n.milestone ? lateMomentWord(n.milestone, locale) : '',
     time: lateClock(target(n)!, n.timezone),
   });
+  // A late arrival is happening now: it keeps the screen's one amber (S1).
+  urgentClaim(() => (notices.length > 0 ? RANK_NOW : null));
 </script>
 
 {#if notices.length > 0}
@@ -154,10 +157,10 @@
       gap: var(--space-s);
       align-items: start;
       padding: var(--space-s) var(--space-m);
-      border-inline-start: var(--line-thick) solid var(--tone-warning-accent);
+      border-inline-start: var(--line-thick) solid var(--signal-urgent);
       border-radius: var(--radius-m);
-      background: var(--tone-warning-bg);
-      color: var(--tone-warning-fg);
+      background: var(--signal-urgent-wash);
+      color: var(--signal-urgent-strong);
     }
 
     .lateband__main {

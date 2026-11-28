@@ -1423,7 +1423,7 @@
       color: var(--text-muted);
     }
     .mo__blockers-lead {
-      color: var(--warning-dark);
+      color: var(--signal-urgent-strong);
     }
     .mo__blockers a,
     .mo__blockers button {
@@ -1547,7 +1547,7 @@
       color: var(--success-dark, var(--text-color));
     }
     .rcp__state[data-tone='bad'] {
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
     }
     .rcp__state[data-tone='off'] {
       color: var(--text-faint);

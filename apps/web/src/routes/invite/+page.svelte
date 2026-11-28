@@ -310,7 +310,7 @@
     }
     .invitation-card__terms dd { margin: var(--space-xs) 0 0; }
     .invitation-card__accept { --btn-width: 100%; }
-    .invitation-card__error { color: var(--danger); font-size: var(--text-s); }
+    .invitation-card__error { color: var(--signal-error); font-size: var(--text-s); }
     .invitation-card__fineprint {
       margin: var(--space-m) 0 0;
       color: var(--text-faint);

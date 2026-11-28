@@ -836,11 +836,11 @@
         color-mix(in oklch, var(--clash-ink) 62%, var(--border-color-light));
     }
     .slip[data-clash-people] {
-      --clash-ink: var(--danger);
+      --clash-ink: var(--signal-clash);
     }
     /* Somebody on it is out: the monogram's edge in the alarm red. */
     .slip[data-absent] :global(.mark__chip) {
-      box-shadow: 0 0 0 var(--line-thin) var(--danger);
+      box-shadow: 0 0 0 var(--line-thin) var(--signal-clash);
     }
     .slip[data-clash='hard'] {
       border-inline-start-style: solid;

@@ -648,7 +648,7 @@
     .ps__moved {
       display: block;
       font-size: var(--text-s);
-      color: var(--tone-warning-fg);
+      color: var(--signal-urgent-strong);
     }
 
     /* The «now» line: a rule across the day with a filled dot on the line, and

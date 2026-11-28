@@ -783,7 +783,7 @@
     }
     .al__warn {
       margin: 0;
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .al__line,

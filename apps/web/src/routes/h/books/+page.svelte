@@ -1758,7 +1758,7 @@
     .card__rest { font-size: var(--text-s); color: var(--text-muted); }
     .card__note, .card__sub { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
     /* The one amber of the screen (S1): what is late and asks for a hand. */
-    .card__urgent { color: var(--warning); }
+    .card__urgent { color: var(--signal-urgent-strong); }
     .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
     .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
     /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */

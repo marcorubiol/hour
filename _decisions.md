@@ -9429,3 +9429,30 @@ De paso, en el móvil la línea de estado del Planificador ya no encoge sus part
 
 **Cómo se revierte.** Volver a `true` las tres entradas de la tabla, quitar el efecto de vista del Planificador y los
 `margin-inline: auto` de las cuatro lentes.
+
+## [2026-11-28] ADR-284 · Un color, un sentido: la tabla de señales escrita, aplicada y vigilada (S1; enmienda ADR-130 § 2 y ADR-211 § 3)
+
+**Contexto.** Revisión de usabilidad del 28-11, S1 (opción A). El ámbar decía seis cosas (falta, vencido, retraso de
+cobro, «facturado», lo privado del equipo, «Hablando»); la misma factura vencida salía ámbar en Hoy y roja en el
+Planificador y en Cuentas; «8 pasos» iba en rojo sin nada vencido; en Hoy había tres ámbar y un aviso dicho dos veces.
+
+**Decisión.**
+1. **La tabla** (`build/design-system.md` § 20, y en `tokens.css`): tinta lo normal; ámbar falta y tiene prisa,
+   incluido lo vencido, una vez por pantalla; rojo el choque y solo el choque; rojo también el fallo del sistema
+   (un error, borrar), con su propio nombre; azul suave lo que Hour propone; lo del equipo sin color, candado y borde
+   discontinuo; gris lo cerrado.
+2. **Tokens semánticos** `--signal-urgent*`, `--signal-clash*`, `--signal-error*`, `--signal-team-*`,
+   `--signal-done`, `--signal-urgent-on-focus`. `--missing-ink` y `--thread-team-*` leen de ellos. Ningún componente
+   nombra ya la paleta de estado: cada uso se reasignó a lo que significa (unos 60 sitios).
+3. **Una vez por pantalla** (`$lib/signal`, `urgentClaim` y `pickUrgent` con test): los bloques que pintarían ámbar
+   lo reclaman con su urgencia y lo lleva el más urgente. Lo usan la línea de lo que falta de Hoy, «Te espera», el
+   aviso de quien llega tarde, los pasos del margen, lo que falta en la Agenda y «por decidir» del Planificador.
+4. **El estado es una palabra en tinta:** `performanceStatusTone`, `relationTone` y `boloStatusTone` solo dan
+   `neutral` o `faint`. «Hablando» y «No esta vez» dejan su color en la barra de la temporada.
+5. **Una guarda en test** (`styles/signals-guard.test.ts`): la paleta de estado solo en `tokens.css` y `base.css`
+   (y la paleta de diseño de correos, que no es una señal); `--signal-clash` solo en las piezas que dibujan un choque.
+
+**Qué no cambia.** El color de identidad de cada proyecto, el verde de «cobrado» en los tonos de las primitivas, los
+avisos (toasts) de error. Las vistas que ya iban por esta regla (Cuentas, ADR-259; Conversaciones, ADR-264).
+
+**Cómo se revierte.** Revertir el commit: los tokens vuelven a apuntar a la paleta y los componentes la nombran.

@@ -27,6 +27,7 @@
    * decide keeps its tile with its «?» even when «Te espera» asks it too
    * (ADR-203 § 10). With nothing in two weeks, the sentence of always.
    */
+  import { urgentClaim } from '$lib/signal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -154,8 +155,13 @@
       .filter(Boolean)
       .join(' · ');
   }
-  /** Does this tile carry the screen's one amber? */
+  /** Does this tile say what is missing? */
   const amberOn = (tile: ComingTile) => dots && open.urgentDay === tile.day && tile.urgent !== null;
+  /* ONE AMBER PER SCREEN (S1, ADR-284), AND SAID ONCE: the line under the
+     tiles («Mañana, Zaragoza: compartir la hoja · Compartir») carries it, if
+     nothing more urgent on screen does; the tile says its word in ink. */
+  const urgent = urgentClaim(() => (dots && open.urgent ? dayDiff(open.urgent.day) : null));
+  const tileAmber = (tile: ComingTile) => amberOn(tile) && !showOpen && urgent.holds;
   let farHref = $derived.by(() => {
     if (!far) return undefined;
     return pulseSlip(far.ref, far.day, slipCtx).href ?? (planner ? plannerDayHref('day', far.day) : undefined);
@@ -186,7 +192,7 @@
 
 {#snippet amber(tile: ComingTile)}
   {#if amberOn(tile) && tile.urgent}<p class="tile__falta" data-testid="desk-tile-missing">
-      <span class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></span>{urgentShort(tile.urgent)}
+      <span class="missing-dot missing-dot--s" class:missing-dot--urgent={tileAmber(tile)} aria-hidden="true"></span>{urgentShort(tile.urgent)}
     </p>{/if}
 {/snippet}
 
@@ -210,7 +216,7 @@
             <div
               class="tile tile--card"
               class:tile--single={single || Boolean(manyText)}
-              class:tile--urgent={amberOn(tile)}
+              class:tile--urgent={tileAmber(tile)}
               data-testid="desk-tile"
               data-day={tile.day}
             >
@@ -252,7 +258,7 @@
               this={href ? 'a' : 'div'}
               {href}
               class="tile"
-              class:tile--urgent={amberOn(tile)}
+              class:tile--urgent={tileAmber(tile)}
               data-testid="desk-tile"
               data-day={tile.day}
             >
@@ -287,8 +293,8 @@
       {#if showOpen}
         <div class="coming__open">
           {#if open.urgent}
-            <p class="coming__line coming__line--urgent" data-testid="desk-coming-urgent">
-              <span class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></span><span
+            <p class="coming__line" class:coming__line--urgent={urgent.holds} data-testid="desk-coming-urgent">
+              <span class="missing-dot missing-dot--s" class:missing-dot--urgent={urgent.holds} aria-hidden="true"></span><span
                 >{urgentLine(open.urgent)}{#if urgentHref}{' · '}<a href={urgentHref}>{urgentVerb(open.urgent)}</a>{/if}</span
               >
             </p>
@@ -556,6 +562,9 @@
     align-items: center;
     margin: 0;
     font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .tile--urgent .tile__falta {
     color: var(--missing-ink);
   }
   /* Under the strip: the one amber line with its verb, and the grey figure

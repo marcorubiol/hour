@@ -443,7 +443,7 @@
     }
     .line-detail__stat--danger,
     .line-detail__stat--danger b {
-      color: var(--danger);
+      color: var(--signal-urgent-strong);
     }
 
     /* Sibling lines — where this line sits among its peers. Current is

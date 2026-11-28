@@ -43,11 +43,11 @@
   }
 
   .merge__warn {
-    color: var(--warning-dark);
+    color: var(--text-color);
   }
 
   .merge__fail {
-    color: var(--danger);
+    color: var(--signal-error);
   }
 
   /* The conversations that stop a merge: one row per project. */

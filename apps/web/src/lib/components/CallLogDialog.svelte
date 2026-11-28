@@ -433,8 +433,8 @@
     .call__new {
       padding: var(--space-xs) var(--space-s);
       border-radius: var(--radius-m);
-      background: var(--tone-warning-bg);
-      color: var(--tone-warning-fg);
+      background: var(--suggest-wash);
+      color: var(--suggest-ink);
       font-size: var(--text-s);
     }
     .call__reads {

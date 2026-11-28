@@ -929,7 +929,7 @@
       cursor: pointer;
     }
     .board__dmk--people {
-      --dmk-ink: var(--danger);
+      --dmk-ink: var(--signal-clash);
     }
     .board__dmk--dim {
       color: color-mix(in oklch, var(--dmk-ink) 70%, transparent);

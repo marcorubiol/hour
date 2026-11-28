@@ -51,7 +51,7 @@
       line-height: 1.4;
     }
     .confirm__error {
-      color: var(--danger);
+      color: var(--signal-error);
       font-size: var(--text-s);
     }
   }

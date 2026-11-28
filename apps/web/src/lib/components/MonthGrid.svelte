@@ -1791,9 +1791,9 @@
       font-style: italic;
     }
     .cal__bar--absence.cal__bar--hit {
-      border-color: var(--danger);
-      color: var(--danger);
-      background: color-mix(in oklch, var(--danger) 10%, var(--bg));
+      border-color: var(--signal-clash);
+      color: var(--signal-clash);
+      background: var(--signal-clash-wash);
     }
     .cal__bar--more {
       font-family: var(--font-mono);
@@ -2213,7 +2213,7 @@
     /* Red is a REAL clash of people, and nothing else earns it. */
     .cal__grid :global(.cal__mark[data-severity='people']),
     .cal__grid :global(.cal__mark[data-severity='blackout']) {
-      --mark-fg: var(--danger);
+      --mark-fg: var(--signal-clash);
     }
     .cal__grid :global(.cal__mark--static) {
       cursor: default;

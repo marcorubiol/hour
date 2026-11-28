@@ -1206,7 +1206,7 @@
       font-weight: 400;
     }
     .chat__fact--due .fact-act {
-      color: var(--warning);
+      color: var(--signal-urgent-strong);
     }
     .chat__private {
       color: var(--text-faint);
