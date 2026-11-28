@@ -117,7 +117,7 @@ export function mapsHref(parts: readonly (string | null | undefined)[], app: Map
  * present. Canonical: `parking`, `load_access`. Recognised without case or
  * accents, with the words people already type in the four languages
  * («Aparcamiento: ...»). The hotel was one until it became data (`stay`,
- * H2, ADR-267): a «hotel» line left in logistics is just a line.
+ * H2, ADR-270): a «hotel» line left in logistics is just a line.
  */
 export const LOGISTICS_KEYS = {
   parking: ['parking', 'aparcamiento', 'aparcament', 'estacionamiento', 'stationnement'],

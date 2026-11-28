@@ -1,5 +1,5 @@
 /**
- * THE HOTEL AS DATA (H2, ADR-267): a stay is a row of `stay`, hung from the
+ * THE HOTEL AS DATA (H2, ADR-270): a stay is a row of `stay`, hung from the
  * project and its days (check-in to check-out; the nights are the
  * difference), and from the trip or the performance it was written from.
  * It replaces the free `logistics.hotel` line and its bridge (ADR-256 § 5).

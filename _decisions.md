@@ -9143,7 +9143,7 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-planificador`.
 
-## [2026-11-28] ADR-267 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
+## [2026-11-28] ADR-270 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`). Marco eligió la opción A en H2, H3, H5, H8, S9 y G6.
 

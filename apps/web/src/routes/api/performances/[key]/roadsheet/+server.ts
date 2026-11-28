@@ -185,7 +185,7 @@ async function readTrips(
   return Array.isArray(raw) ? (raw as RoadsheetTrip[]) : [];
 }
 
-/** H2 (ADR-267): the project's hotels that touch the performance's day. */
+/** H2 (ADR-270): the project's hotels that touch the performance's day. */
 async function readStays(env: SupabaseEnv, jwt: string, performance: PerformanceBundleResult['performance']): Promise<Stay[]> {
   if (!performance.project_id) return [];
   const day = performance.performed_at.slice(0, 10);

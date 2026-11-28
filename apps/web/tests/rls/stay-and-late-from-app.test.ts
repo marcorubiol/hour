@@ -1,5 +1,5 @@
 /**
- * RLS (repaso 28-11, ADR-267): the hotel as data (`stay`, H2,
+ * RLS (repaso 28-11, ADR-270): the hotel as data (`stay`, H2,
  * `20261128150000_stay`) and «Llego tarde» from the app (H3,
  * `20261128151000_late_from_app`).
  *
@@ -27,7 +27,7 @@ function dayIn(tz: string, offsetDays = 0): string {
   return new Date(Date.now() + offsetDays * 86_400_000).toLocaleDateString('en-CA', { timeZone: tz });
 }
 
-describe.skipIf(!envReady())('RLS: stays and «llego tarde» from the app (ADR-267)', () => {
+describe.skipIf(!envReady())('RLS: stays and «llego tarde» from the app (ADR-270)', () => {
   let jwt: string;
   let workspaceId: string;
   let projectId: string;
