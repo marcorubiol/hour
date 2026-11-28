@@ -233,7 +233,7 @@
           {#if time && timeEnd}<span class="pass__until" data-testid="pass-time-end">{timeEnd}</span>{/if}
         {:else if time}
           <span class="pass__date">
-            {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{dateLine}</button
+            {#if onEditDate}<button type="button" class="pass__edit pass__edit--date" aria-label={editDateLabel} onclick={onEditDate}>{dateLine}<span class="pass__edit-caret" aria-hidden="true">▾</span></button
               >{:else}{dateLine}{/if}
           </span>
           <span class="pass__time" data-testid="pass-time">{time}</span>
@@ -557,6 +557,27 @@
       .pass__edit:hover {
         text-decoration: underline;
       }
+    }
+    /* THE DATE IS A BUTTON AND LOOKS LIKE ONE (P8, revisión 28-11): it was
+       the small text «jue, 10 dic», found by accident. A filled chip with
+       its caret, the piece's own act fill. */
+    .pass__edit--date {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      padding: var(--space-2xs) var(--space-xs);
+      border-radius: var(--radius-s);
+      background: var(--surface-focus-act);
+      color: var(--surface-focus-ink);
+    }
+    @media (hover: hover) {
+      .pass__edit--date:hover {
+        text-decoration: none;
+        background: var(--surface-focus-act-hover);
+      }
+    }
+    .pass__edit-caret {
+      font-size: var(--text-2xs);
     }
     /* «Poner lugar»: a place still to write reads as one, underlined, in the
        piece's ink. */

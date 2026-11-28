@@ -83,6 +83,9 @@
     dateBody,
     deducePerson,
     deduceProject,
+    isCompanyDay,
+    clashNote,
+    type ClashBlock,
     deduceTrip,
     deduceWorkspace,
     draftWritten,
@@ -377,11 +380,8 @@
   $effect(() => {
     if (!open || d.project || projects.length === 0) return;
     const here = projects.filter((p) => p.workspace_id === presetWorkspaceId);
-    d.project = deduceProject({
-      preset: presetProjectId,
-      projectIds: (here.length > 0 ? here : projects).map((p) => p.id),
-      last: lastProject(),
-    });
+    const ids = (here.length > 0 ? here : projects).map((p) => p.id);
+    d.project = deduceProject({ preset: presetProjectId, projectIds: ids, last: lastProject() }) || (isCompanyDay(d.type) ? ids[0] : '');
   });
 
   // An unavailability: its space (the project's, the scope's, the only one)
@@ -562,6 +562,11 @@
       const ws = workspaces.length > 1 ? workspaces.find((w) => w.id === d.workspace) : null;
       return ws ? `${name} · ${spaceName(ws.name)}` : name;
     }
+    // A day off is the company's (P8): the chip names the space, not a show.
+    if (isCompanyDay(d.type) && project) {
+      const ws = workspaces.find((w) => w.id === project.workspace_id);
+      return ws ? spaceName(ws.name) : project.name;
+    }
     return project?.name ?? '';
   });
   let whenText = $derived(whenLabel(d.type, d.when, tag, tr('block.days_unit')));
@@ -629,6 +634,42 @@
     ]);
     return what ? tr('qa.understood', { what }) : '';
   });
+  /* THE CLASH, SAID AT CREATION (P8, revisión 28-11): the day's absences in
+     the chosen show's space, before adding to it. Not for an unavailability
+     (it IS one). */
+  let clashSpace = $derived.by(() => {
+    if (d.type === 'unavailable') return '';
+    if (project) return project.workspace_id;
+    if (presetWorkspaceId) return presetWorkspaceId;
+    // No show chosen yet: the space every show is in, when there is one.
+    const spaces = [...new Set(projects.map((p) => p.workspace_id))];
+    return spaces.length === 1 ? spaces[0] : '';
+  });
+  let clashDays = $derived.by(() => {
+    const plan = planWhen(d.type, d.when, entryTz);
+    return plan.shape === 'error' || plan.shape === 'range' ? [] : plan.days;
+  });
+  const clashQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['create-clash', clashSpace, clashDays[0] ?? '', clashDays.at(-1) ?? ''] as const,
+      enabled: open && Boolean(clashSpace) && clashDays.length > 0,
+      staleTime: 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: ClashBlock[] }>(
+          `/api/availability?workspace_ids=${clashSpace}&from=${clashDays[0]}&to=${clashDays.at(-1)}`,
+          signal,
+        ),
+    })),
+  );
+  let clash = $derived(
+    clashSpace && clashDays.length > 0
+      ? clashNote($clashQuery.data?.items ?? [], clashDays, {
+          closed: tr('qa.clash_closed'),
+          out: (names) => tr('qa.clash_out', { names }),
+          maybe: (names) => tr('qa.clash_maybe', { names }),
+        })
+      : null,
+  );
   let unusedNote = $derived(
     reading && reading.text === d.said && reading.p.unused.length
       ? tr('qa.unused_hours', { hours: reading.p.unused.join(', ') })
@@ -695,14 +736,11 @@
         locale,
         message: tr('create.added', { what: done.what, day: done.day }),
         undo: done.undo,
-        // A trip opens its vistazo too, to put its legs (finding 11).
-        open:
-          done.perf && onOpenPerformance
-            ? () => onOpenPerformance(done.perf!)
-            : draft.type === 'travel_day' && done.made.length === 1
-              ? () => openPeek({ kind: 'date', id: done.made[0] })
-              : undefined,
+        open: done.perf && onOpenPerformance ? () => onOpenPerformance(done.perf!) : undefined,
       });
+      // A NEW TRIP OPENS ITSELF, to put its legs (P8, revisión 28-11): a
+      // trip without legs has no hour, and «Abrir» in a toast was missed.
+      if (draft.type === 'travel_day' && done.made.length === 1) openPeek({ kind: 'date', id: done.made[0] });
       d = afterCreate(d);
       typed = false;
       touched = { ...handFresh(), day: true, person: touched.person };
@@ -739,7 +777,9 @@
         errors[plan.error.field] = tr(plan.error.key, { max: String(BLOCK_MAX_DAYS) });
         panel = 'when';
       } else {
-        $save.mutate($state.snapshot(d) as Draft);
+        const draft = $state.snapshot(d) as Draft;
+        if (isCompanyDay(draft.type)) draft.certainty = 'confirmed';
+        $save.mutate(draft);
         return;
       }
     }
@@ -881,7 +921,9 @@
         </button>
       {/if}
 
-      <Segmented ariaLabel={tr('qa.certainty')} options={certaintyOptions} bind:value={d.certainty} />
+      {#if !isCompanyDay(d.type)}
+        <Segmented ariaLabel={tr('qa.certainty')} options={certaintyOptions} bind:value={d.certainty} />
+      {/if}
 
       {#if hasMore}
         <button
@@ -898,6 +940,9 @@
       {/if}
     </div>
 
+    {#if clash}
+      <p class="qa__note qa__clash" class:qa__clash--hard={clash.hard} role="status" data-testid="qa-clash">{clash.text}</p>
+    {/if}
     {#if unusedNote}
       <p class="qa__note">{unusedNote}</p>
     {/if}
@@ -1224,6 +1269,13 @@
       margin: 0;
       font-size: var(--text-xs);
       color: var(--text-faint);
+    }
+    /* A clash is red, the one thing red says (S1); a «quizá» is ink. */
+    .qa__clash {
+      color: var(--text-color);
+    }
+    .qa__clash--hard {
+      color: var(--danger);
     }
     .qa__title::placeholder {
       color: var(--text-faint);

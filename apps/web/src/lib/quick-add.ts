@@ -363,7 +363,17 @@ export function fillEmpty<T extends Record<string, string>>(current: T, guess: P
 /** Una fecha y una función nacen como opción (ADR-095 §7); quien marca que no
     puede, lo marca en firme. */
 export function defaultCertainty(type: QuickType): Certainty {
-  return type === 'unavailable' ? 'confirmed' : 'option';
+  return type === 'unavailable' || type === 'day_off' ? 'confirmed' : 'option';
+}
+
+/**
+ * A DAY OFF IS THE COMPANY'S (P8, revisión 28-11): it does not ask for a show
+ * nor «opción o confirmado». It is confirmed, and its row hangs from a
+ * project of the space only because every date does: the one in scope or
+ * last used, else the space's first.
+ */
+export function isCompanyDay(type: QuickType): boolean {
+  return type === 'day_off';
 }
 
 /** El estado de la función: opción (con su rango, si lo hay) o confirmada. */
@@ -580,4 +590,42 @@ export function whenLabel(type: QuickType, when: When, tag: string, daysUnit: st
   }
   if (hasUntil && sk.when.repeat && when.repeat) out += ` · ${whenDays(when).length} ${daysUnit}`;
   return out;
+}
+
+/* ── El choque, dicho al crear (P8) ─────────────────────────────────── */
+
+export type ClashBlock = {
+  person_id: string | null;
+  starts_on: string;
+  ends_on: string;
+  certainty: string;
+  person?: { full_name: string } | null;
+  source?: 'manual' | 'calendar';
+};
+
+/**
+ * WHAT THE DAY ALREADY SAYS, BEFORE YOU ADD TO IT (P8, revisión 28-11): the
+ * alta said nothing and the clash turned up later, in red, in the Agenda.
+ * The company closed, and who is out («Júlia quizá no está»). Busy times
+ * from a personal calendar are not said here (they carry no reason).
+ * `hard` when the company is closed or somebody is out for sure.
+ */
+export function clashNote(
+  blocks: readonly ClashBlock[],
+  days: readonly string[],
+  words: { closed: string; out: (names: string) => string; maybe: (names: string) => string },
+): { text: string; hard: boolean } | null {
+  const on = blocks.filter((b) => b.source !== 'calendar' && days.some((d) => d >= b.starts_on && d <= b.ends_on));
+  if (on.length === 0) return null;
+  const first = (b: ClashBlock) => b.person?.full_name.trim().split(/\s+/)[0] ?? null;
+  const closed = on.some((b) => b.person_id === null && b.certainty !== 'tentative');
+  const sure = [...new Set(on.filter((b) => b.person_id && b.certainty !== 'tentative').map(first).filter(Boolean))] as string[];
+  const maybe = [...new Set(on.filter((b) => b.person_id && b.certainty === 'tentative').map(first).filter(Boolean))].filter(
+    (n) => !sure.includes(n as string),
+  ) as string[];
+  const parts = [closed ? words.closed : null, sure.length ? words.out(sure.join(', ')) : null, maybe.length ? words.maybe(maybe.join(', ')) : null].filter(
+    (x): x is string => Boolean(x),
+  );
+  if (parts.length === 0) return null;
+  return { text: parts.join(' · '), hard: closed || sure.length > 0 };
 }

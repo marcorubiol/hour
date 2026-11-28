@@ -20,6 +20,8 @@ import {
   fillEmpty,
   freshDraft,
   performanceBody,
+  clashNote,
+  isCompanyDay,
   performanceStatus,
   planWhen,
   skeletonFor,
@@ -440,5 +442,36 @@ describe('whenLabel · what the «Cuándo» chip says', () => {
   it('a performance shows the hour it was given (P4)', () => {
     expect(whenLabel('performance', when({ timed: true, start: '20:00' }), 'es-ES', 'días')).toBe('sáb 14 nov · 20h');
     expect(whenLabel('performance', when({ timed: false }), 'es-ES', 'días')).toBe('sáb 14 nov');
+  });
+});
+
+describe('the alta says the clash (P8)', () => {
+  const words = { closed: 'Compañía cerrada', out: (n: string) => `${n} no está`, maybe: (n: string) => `${n} quizá no está` };
+  const b = (person: string | null, from: string, to: string, certainty = 'confirmed', source?: 'calendar') => ({
+    person_id: person ? person.toLowerCase() : null,
+    starts_on: from,
+    ends_on: to,
+    certainty,
+    person: person ? { full_name: `${person} Mas` } : null,
+    ...(source ? { source } : {}),
+  });
+  it('the company closed and who is out, on the day', () => {
+    expect(clashNote([b(null, '2026-12-24', '2026-12-31'), b('Júlia', '2026-12-27', '2026-12-27', 'tentative')], ['2026-12-27'], words)).toEqual({
+      text: 'Compañía cerrada · Júlia quizá no está',
+      hard: true,
+    });
+  });
+  it('a provisional absence alone is soft; another day is nothing; a calendar busy says nothing', () => {
+    expect(clashNote([b('Pau', '2026-12-15', '2026-12-16', 'tentative')], ['2026-12-16'], words)).toEqual({ text: 'Pau quizá no está', hard: false });
+    expect(clashNote([b('Pau', '2026-12-15', '2026-12-16')], ['2026-12-17'], words)).toBeNull();
+    expect(clashNote([b('Pau', '2026-12-15', '2026-12-16', 'confirmed', 'calendar')], ['2026-12-15'], words)).toBeNull();
+  });
+});
+
+describe('a day off is the company\'s (P8)', () => {
+  it('is confirmed by default and asks no show', () => {
+    expect(isCompanyDay('day_off')).toBe(true);
+    expect(isCompanyDay('rehearsal')).toBe(false);
+    expect(freshDraft('2026-12-14', 'day_off').certainty).toBe('confirmed');
   });
 });
