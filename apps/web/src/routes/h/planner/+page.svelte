@@ -1242,6 +1242,7 @@
         // back to the slip's name — the engine's own documented fallback.
         venue_id: null,
         guest: boardGuestOf(p),
+        at: p.start_at ?? null,
         slip: performanceSlip(p, slipCtxPage),
       });
     }
@@ -1257,6 +1258,7 @@
         roster: null,
         commitments: d.commitments ?? null,
         venue_id: null,
+        at: d.all_day ? null : d.starts_at,
         slip: dateSlip(d, slipCtxPage),
       });
     }
@@ -1458,9 +1460,12 @@
   /** The three silences are three different facts (law 9), worded here. */
   function boardLaneTallyText(ta: LaneTally): string {
     if (ta.silence === 'dash') return '—';
-    if (ta.silence === 'no_dates') return t('planner.board_no_dates', locale);
     if (ta.silence === 'no_data_yet') return t('planner.board_no_data', locale);
-    return boardTallyCounts(ta.confirmed, ta.options, ta.notCast);
+    // It counts what it draws: two rehearsals are «2 fechas», never «sin fechas».
+    const others =
+      ta.others > 0 ? `${ta.others}\u00a0${t(ta.others === 1 ? 'planner.board_date_one' : 'planner.board_dates', locale)}` : '';
+    if (ta.silence === 'no_dates') return others || t('planner.board_no_dates', locale);
+    return [boardTallyCounts(ta.confirmed, ta.options, ta.notCast), others].filter(Boolean).join(' · ');
   }
   function boardGroupTallyText(g: {
     units: number;

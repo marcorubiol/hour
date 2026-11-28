@@ -202,6 +202,19 @@ describe('laneEvents on the scope axis', () => {
     expect(cells.get('project:aur')?.get('2026-07-19')?.[0].link).toBe('explicit');
   });
 
+  it('inside a day, by the clock: the 7h30 trip above the 20h show, the un-timed last (finding 14)', () => {
+    const { cells } = laneEvents({
+      axis: 'scope',
+      groups,
+      events: [
+        { ...mkEvent({ id: 'show', day: '2026-07-18' }), at: '2026-07-18T18:00:00Z' },
+        { ...mkEvent({ id: 'allday', day: '2026-07-18', kind: 'date' }), at: null },
+        { ...mkEvent({ id: 'van', day: '2026-07-18', kind: 'travel' }), at: '2026-07-18T05:30:00Z' },
+      ],
+    });
+    expect(cells.get('project:tres')?.get('2026-07-18')?.map((p) => p.event.id)).toEqual(['van', 'show', 'allday']);
+  });
+
   it('an event outside the sheet does not invent a lane — scope already decided', () => {
     const out = laneEvents({
       axis: 'scope',
@@ -412,6 +425,19 @@ describe('laneTally (law 9)', () => {
     expect(laneTally({ placed: [], ghost: false, touched: true }).silence).toBe('no_dates');
     // Cast knowingly unknown.
     expect(laneTally({ placed: [], ghost: true, touched: false }).silence).toBe('no_data_yet');
+  });
+
+  it('it counts what it draws: two rehearsals are two, not «no dates» (finding 14)', () => {
+    const t = laneTally({
+      placed: [
+        placed(mkEvent({ id: 'r1', day: '2026-07-18', kind: 'date' })),
+        placed(mkEvent({ id: 'r2', day: '2026-07-19', kind: 'date' })),
+        placed(mkEvent({ id: 'r3', day: '2026-07-20', kind: 'date', cert: 'released' })),
+      ],
+      ghost: false,
+      touched: false,
+    });
+    expect(t).toMatchObject({ others: 2, silence: 'no_dates' });
   });
 
   it('a released night leaves the count — given back is not an option', () => {

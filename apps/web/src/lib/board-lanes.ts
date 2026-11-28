@@ -253,6 +253,8 @@ export interface BoardEventIn {
       ADR-100 § 1): the space it lives in and the venue that names its lane.
       Null or absent for every row whose project is read. */
   guest?: { workspace_id: string; venue_key: string; venue_name: string | null } | null;
+  /** When it starts (ISO), null with no hour: the order inside a day's cell. */
+  at?: string | null;
   slip: Slip;
 }
 
@@ -380,7 +382,7 @@ export function laneEvents(input: {
       const key = projectLaneKey(e.project_id);
       if (laneKeys.has(key)) place(key, e.day, e, 'explicit');
     }
-    return { groups, cells };
+    return { groups, cells: byHour(cells) };
   }
 
   const groupByProject = new Map<string, (typeof groups)[number]>();
@@ -426,7 +428,15 @@ export function laneEvents(input: {
       place(laneKey, e.day, e, link);
     }
   }
-  return { groups, cells };
+  return { groups, cells: byHour(cells) };
+}
+
+/** Inside a day, by the clock (finding 14): the 7h30 trip above the 20h
+    show, whatever order the feeds came in; the un-timed after, as they came. */
+function byHour<T extends Map<string, Map<string, PlacedEvent[]>>>(cells: T): T {
+  const ms = (p: PlacedEvent) => (p.event.at ? Date.parse(p.event.at) : Number.POSITIVE_INFINITY);
+  for (const days of cells.values()) for (const list of days.values()) list.sort((a, b) => ms(a) - ms(b));
+  return cells;
 }
 
 /* ══ TALLIES & THE THREE SILENCES ════════════════════════════════════════
@@ -442,6 +452,9 @@ export interface LaneTally {
   confirmed: number;
   options: number;
   notCast: number;
+  /** The other things it draws (a rehearsal, a trip), not released: a lane
+      with two rehearsals does not say «no dates» beside them (finding 14). */
+  others: number;
   /** Three different facts, never one shrug: 'dash' = nothing scoped at
       all ('—'); 'no_dates' = the lane worked (prep, travel, an absence, a
       date touched it) but played nowhere; 'no_data_yet' = a ghost lane —
@@ -454,7 +467,10 @@ export function laneTally(input: {
   ghost: boolean;
   touched: boolean;
 }): LaneTally {
-  if (input.ghost) return { confirmed: 0, options: 0, notCast: 0, silence: 'no_data_yet' };
+  if (input.ghost) return { confirmed: 0, options: 0, notCast: 0, others: 0, silence: 'no_data_yet' };
+  const others = new Set(
+    input.placed.filter((p) => p.event.kind !== 'perf' && p.event.cert !== 'released').map((p) => p.event.id),
+  ).size;
 
   // A released night is given back — struck through on the sheet, absent
   // from the count: it is not inventory and it is not an option.
@@ -481,10 +497,10 @@ export function laneTally(input: {
   }
 
   if (confirmed + options + notCast > 0) {
-    return { confirmed, options, notCast, silence: 'counts' };
+    return { confirmed, options, notCast, others, silence: 'counts' };
   }
   const touched = input.touched || input.placed.length > 0;
-  return { confirmed, options, notCast, silence: touched ? 'no_dates' : 'dash' };
+  return { confirmed, options, notCast, others, silence: touched ? 'no_dates' : 'dash' };
 }
 
 /**

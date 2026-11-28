@@ -344,6 +344,8 @@
   "planner.lanes_person": "Personne",
   "planner.conn_jump": "Conflit le {day} : ouvrir la décision",
   "planner.board_no_dates": "aucune date",
+  "planner.board_date_one": "date",
+  "planner.board_dates": "dates",
   "planner.board_no_data": "aucune donnée",
   "planner.board_shared": "partagée",
   "planner.board_team": "équipe",
