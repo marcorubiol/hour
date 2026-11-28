@@ -5,7 +5,8 @@
  * Body: `{ workspace_id, near: 'hotel'|'venue'|'route', where?, stage_id?,
  * at?, veg?, lang? }`. `where` is the hotel's or venue's address; `stage_id`
  * the leg (read through RLS); `at` when you eat (near; the route uses the
- * leg's departure).
+ * leg's departure); `tz` the places' zone, for «abierto a esa hora» across a
+ * change of time.
  *
  * → `{ configured: false }` without `GOOGLE_MAPS_SERVER_KEY` (the sheet
  * opens the map app instead), or `{ configured: true, places, degraded? }`.
@@ -19,7 +20,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { json, jsonNoStore } from '$lib/server/http';
+import { json, jsonNoStore, jwtSubject } from '$lib/server/http';
 import { mapsKey, quotaTaker, workerCache } from '$lib/server/google-maps';
 import { eatFor } from '$lib/server/maps-flows';
 import { readStage } from '$lib/server/maps-stage';
@@ -33,6 +34,7 @@ const BodySchema = v.object({
   at: v.optional(v.nullable(v.pipe(v.string(), v.isoTimestamp()))),
   veg: v.optional(v.boolean(), false),
   lang: v.optional(v.picklist(['es', 'ca', 'en', 'fr']), 'es'),
+  tz: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(64), v.regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/)))),
 });
 
 /** The word Places searches, in the person's language. */
@@ -64,7 +66,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     const { data: kept } = await pgGet<Pick<CompanyPlace, 'kind' | 'google_place_id'>>(env, 'company_place', jwt, {
       search: new URLSearchParams({ select: 'kind,google_place_id', workspace_id: `eq.${q.workspace_id}`, google_place_id: 'not.is.null', limit: '1000' }),
     });
-    const deps = { key, fetch, cache: workerCache(platform), take: quotaTaker(env, jwt, q.workspace_id) };
+    const deps = { key, fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), q.workspace_id) };
     const now = Date.now();
     const out = await eatFor(
       deps,
@@ -73,6 +75,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
         where: q.where,
         stage,
         atMs: q.at ? Date.parse(q.at) : now,
+        tz: q.tz ?? null,
         veg: q.veg,
         lang: q.lang,
         word: WORD[q.lang],

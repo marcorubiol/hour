@@ -25,8 +25,9 @@ los sitios se guardan por nombre y la hora de salida se dice «sin tráfico». P
   al 50 %, 90 % y 100 % al correo de Marco.
 
 Hour lleva además su propia cuota por espacio y día (`maps_take`, migración `20261128180000_company_place.sql`):
-150 rutas, 60 búsquedas y 200 detalles. Si se acaba, la pantalla degrada como sin clave. La de Google es la red de
-debajo, por si alguien llama con la clave fuera de Hour.
+200 rutas, 60 búsquedas y 400 detalles. La pide solo el Worker con `SUPABASE_SERVICE_ROLE_KEY` (ya puesta por el
+correo): sin ese secreto no hay fichas y todo degrada como sin clave, igual que cuando se acaba la cuota. La de
+Google es la red de debajo, por si alguien llama con la clave fuera de Hour.
 
 Coste esperado en Phase 0 (investigación del 28-11, `research-factura-y-mapas.md` § 2.4): 0 USD/mes. El primer
 tope que se rompería es Text Search Enterprise + Atmosphere (1.000 gratis al mes; luego 40 USD por 1.000).
@@ -60,6 +61,8 @@ Para probar en local con la clave: `apps/web/.dev.vars` (ignorado) con `GOOGLE_M
 - De un sitio solo se guarda el `place_id` (sin límite) y vuestra nota; nombre y dirección se piden frescos.
 - No se guardan coordenadas en la base. La geocodificación de una dirección se cachea en el Worker 7 días (los
   términos permiten 30).
-- Las respuestas se cachean poco y solo en la caché del Worker (por centro de datos): una ruta según lo cerca que
-  esté la salida (15 min a 12 h), una búsqueda 3 horas por sitio y franja. El dispositivo no las guarda.
+- Las respuestas se cachean poco y solo en la caché del Worker (por centro de datos): como mucho 30 minutos (una
+  ruta, 15 en las tres horas antes de salir). El dispositivo no las guarda.
+- Excepción decidida por Marco (28-11): «Apuntar» escribe «Parada: <nombre>» en la nota del tramo; es la nota que la
+  persona escribe al elegir. La dirección no se copia.
 - La atribución «Google Maps» sale bajo los resultados, y cada sitio enlaza a su ficha de Google Maps.

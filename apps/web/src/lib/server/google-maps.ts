@@ -9,16 +9,17 @@
  * - QUOTA: before each paid call, a ticket from `maps_take` (per space and
  *   day, the limits live in SQL). No ticket, no call: the screen degrades as
  *   without the key.
- * - CACHE: the Workers Cache API, per data centre, short-lived (a leg's
- *   time by how near it leaves, a search by its slot). Temporary caching for
- *   cost, never a store: nothing of Google's is written to the database.
+ * - CACHE: the Workers Cache API, per data centre, at most 30 minutes for
+ *   anything of Places or Routes (`MAPS_TTL`; coordinates, which the terms
+ *   allow for 30 days, a week). Temporary caching for cost, never a store:
+ *   nothing of Google's is written to the database.
  * - FIELD MASKS: only the fields drawn (Google bills the dearest field).
  *
  * Every call takes its `fetch`, so the tests answer with the documented
  * shapes (`google-maps.test.ts`) and no network.
  */
 
-import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import type { SupabaseEnv } from '$lib/supabase';
 import { parseDuration } from '$lib/leave';
 import type { GooglePlace, RoutingSummary } from '$lib/eat';
 
@@ -42,6 +43,11 @@ export const EAT_FIELDS = [
 
 export type MapsKind = 'route' | 'places' | 'details';
 
+/** The longest any answer of Places or Routes is kept (seconds). */
+export const MAPS_TTL = 30 * 60;
+/** Coordinates: Google's terms allow 30 days; a week is plenty. */
+export const GEO_TTL = 7 * 86_400;
+
 export interface MapsDeps {
   key: string;
   fetch: typeof fetch;
@@ -63,12 +69,28 @@ export function workerCache(platform: unknown): Cache | null {
   return c ?? null;
 }
 
-/** A quota ticket for a space, through the caller's JWT (`maps_take` checks membership). */
-export function quotaTaker(env: SupabaseEnv, jwt: string, workspaceId: string) {
+/**
+ * A quota ticket for a space. `maps_take` is the service role's only (a
+ * member cannot spend the company's quota through PostgREST): the Worker
+ * asks it with `SUPABASE_SERVICE_ROLE_KEY` for the user whose JWT already
+ * read the leg or the places, and the RPC checks that user's membership.
+ * Without the service key, no ticket: the screen degrades as without Google.
+ */
+export function quotaTaker(env: SupabaseEnv & { SUPABASE_SERVICE_ROLE_KEY?: string }, userId: string | null, workspaceId: string, fetchFn: typeof fetch = fetch) {
   return async (kind: MapsKind): Promise<boolean> => {
+    const key = env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!key || !userId) return false;
     try {
-      const { data } = await pgPostRpc<boolean>(env, 'maps_take', jwt, { p_workspace_id: workspaceId, p_kind: kind });
-      return data[0] === true;
+      const res = await fetchFn(new URL('/rest/v1/rpc/maps_take', env.PUBLIC_SUPABASE_URL).toString(), {
+        method: 'POST',
+        headers: { apikey: key, 'content-type': 'application/json', ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}) },
+        body: JSON.stringify({ p_workspace_id: workspaceId, p_kind: kind, p_user_id: userId }),
+      });
+      if (!res.ok) {
+        console.warn('[google-maps] quota refused:', res.status);
+        return false;
+      }
+      return (await res.json()) === true;
     } catch (err) {
       console.warn('[google-maps] quota refused:', err);
       return false;

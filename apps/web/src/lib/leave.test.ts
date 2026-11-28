@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { floorFive, iterateDeparture, leaveAlert, leaveTtl, leaveWritten, legEnd, nextRoadLeg, parseDuration } from './leave';
+import { floorFive, iterateDeparture, leaveAlert, leaveRefresh, leaveTtl, leaveWritten, legEnd, nextRoadLeg, parseDuration } from './leave';
 
 const H = 3_600_000;
 
@@ -35,9 +35,19 @@ describe('leave (G3)', () => {
   });
 
   it('asks again sooner as the departure nears', () => {
-    expect(leaveTtl(3 * 24 * H, 0)).toBe(12 * 3600);
-    expect(leaveTtl(10 * H, 0)).toBe(3600);
+    expect(leaveTtl(3 * 24 * H, 0)).toBe(1800);
+    expect(leaveTtl(10 * H, 0)).toBe(1800);
     expect(leaveTtl(2 * H, 0)).toBe(900);
+    expect(leaveRefresh(10 * H, 0)).toBe(2 * H);
+    expect(leaveRefresh(2 * H, 0)).toBe(15 * 60_000);
+  });
+
+  it('a refresh with Google\'s last answer costs one call when it agrees', async () => {
+    const one = [4100];
+    expect(await iterateDeparture(10 * H, 0, 4000, async () => one.shift() ?? null, 3, true)).toEqual({ departMs: 10 * H - 4100_000, seconds: 4100, calls: 1 });
+    const moved = [5000, 5050];
+    expect((await iterateDeparture(10 * H, 0, 4000, async () => moved.shift() ?? null, 3, true))?.calls).toBe(2);
+    expect(await iterateDeparture(10 * H, 0, 4000, async () => null, 3, true)).toBeNull();
   });
 
   it('«sal en 15 min», «sal ya», nothing before or after', () => {

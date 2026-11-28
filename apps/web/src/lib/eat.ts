@@ -68,6 +68,24 @@ export interface EatPlace {
 
 const WEEK = 7 * 24 * 60;
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The minute of the week (from Sunday 00:00) of an instant in a zone. */
+function weekMinuteIn(atMs: number, tz: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(atMs));
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+    return DAYS.indexOf(get('weekday')) * 24 * 60 + Number(get('hour')) * 60 + Number(get('minute'));
+  } catch {
+    return weekMinuteOffset(atMs, 0);
+  }
+}
+
+function weekMinuteOffset(atMs: number, offsetMinutes: number): number {
+  const local = new Date(atMs + offsetMinutes * 60_000);
+  return local.getUTCDay() * 24 * 60 + local.getUTCHours() * 60 + local.getUTCMinutes();
+}
+
 /** A point of the week, in minutes from Sunday 00:00. */
 const weekMin = (p: OpeningPoint) => p.day * 24 * 60 + p.hour * 60 + p.minute;
 
@@ -77,10 +95,16 @@ const weekMin = (p: OpeningPoint) => p.day * 24 * 60 + p.hour * 60 + p.minute;
  * may cross midnight or the week's end (Saturday night into Sunday). Null
  * when Google has no hours.
  */
-export function openAt(periods: readonly OpeningPeriod[] | null | undefined, utcOffsetMinutes: number | null | undefined, atMs: number): boolean | null {
+export function openAt(
+  periods: readonly OpeningPeriod[] | null | undefined,
+  utcOffsetMinutes: number | null | undefined,
+  atMs: number,
+  /** The place's zone, when known: right across a change of time, which
+      today's `utcOffsetMinutes` is not (a lunch after the last Sunday of March). */
+  tz?: string | null,
+): boolean | null {
   if (!periods || periods.length === 0) return null;
-  const local = new Date(atMs + (utcOffsetMinutes ?? 0) * 60_000);
-  const t = local.getUTCDay() * 24 * 60 + local.getUTCHours() * 60 + local.getUTCMinutes();
+  const t = tz ? weekMinuteIn(atMs, tz) : weekMinuteOffset(atMs, utcOffsetMinutes ?? 0);
   for (const p of periods) {
     if (!p.close) return true;
     const a = weekMin(p.open);
@@ -108,6 +132,8 @@ export interface PickOptions {
   /** `place_id`s you already keep: they go first. */
   favorite?: ReadonlySet<string>;
   limit?: number;
+  /** The places' zone (the venue's, the hotel's city): `openAt` across a change of time. */
+  tz?: string | null;
 }
 
 /**
@@ -130,7 +156,7 @@ export function pickEat(places: readonly GooglePlace[], summaries: readonly Rout
       if (toIt !== null) at = o.atMs + toIt * 1000;
       if (toIt !== null && fromIt !== null && o.routeSec) minutes = Math.max(0, Math.round((toIt + fromIt - o.routeSec) / 60));
     } else if (toIt !== null) minutes = Math.max(1, Math.round(toIt / 60));
-    const open = openAt(p.regularOpeningHours?.periods, p.utcOffsetMinutes, at);
+    const open = openAt(p.regularOpeningHours?.periods, p.utcOffsetMinutes, at, o.tz);
     if (open === false) return;
     out.push({
       google_place_id: p.id,

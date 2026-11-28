@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { askLiked, CompanyPlaceCreateSchema, googleIds, placeMatches, placeName, placesFor, withStopLine, type CompanyPlace } from './company-place';
+import { askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, googleIds, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
 
 const WS = '00000000-0000-4000-8000-000000000001';
 const VENUE = '00000000-0000-4000-8000-0000000000aa';
@@ -74,9 +74,30 @@ describe('company places (G2)', () => {
     expect(v.is(CompanyPlaceCreateSchema, { workspace_id: WS, kind: 'favorite', name: 'Bar', route_from: 'A' })).toBe(false);
   });
 
-  it('a stop line is appended once', () => {
-    expect(withStopLine(null, 'Parada: Casa Pepe')).toBe('Parada: Casa Pepe');
-    expect(withStopLine('Bitllets a la carpeta', 'Parada: Casa Pepe')).toBe('Bitllets a la carpeta\nParada: Casa Pepe');
-    expect(withStopLine('Parada: Casa Pepe', 'Parada: Casa Pepe')).toBe('Parada: Casa Pepe');
+  it('a Google id is letters, digits, _ and -: never a path', () => {
+    expect(v.is(CompanyPlaceCreateSchema, { workspace_id: WS, kind: 'favorite', google_place_id: 'ChIJN1t_tDeuEmsRUsoyG83frY4' })).toBe(true);
+    expect(v.is(CompanyPlaceCreateSchema, { workspace_id: WS, kind: 'favorite', google_place_id: '..' })).toBe(false);
+    expect(v.is(CompanyPlaceCreateSchema, { workspace_id: WS, kind: 'favorite', google_place_id: 'a/b' })).toBe(false);
   });
+
+  it('where you are goes in the URL and comes back the same', () => {
+    const ctx = { venueIds: [VENUE, null], cities: ['Zaragoza', 'Zaragoza', ' Fraga '], routes: [{ from: 'Barcelona', to: 'Fraga' }, { from: 'A', to: null }] };
+    const p = contextParams(ctx);
+    expect(p).toEqual({ venues: VENUE, cities: 'Fraga|Zaragoza', routes: 'Barcelona>Fraga' });
+    const back = contextFrom((k) => p[k] ?? null);
+    expect(back).toEqual({ venueIds: [VENUE], cities: ['Fraga', 'Zaragoza'], routes: [{ from: 'Barcelona', to: 'Fraga' }] });
+  });
+
+  it('a read sends the places of here and my recent visits only', () => {
+    const now = Date.parse('2026-11-28T14:00:00Z');
+    const all = [
+      place({ id: 'z', city: 'Zaragoza' }),
+      place({ id: 'g', city: 'Girona' }),
+      place({ id: 'v', kind: 'visited', visit_at: '2026-11-28T13:00:00Z' }),
+      place({ id: 'o', kind: 'visited', visit_at: '2026-11-28T13:00:00Z', created_by: 'other' }),
+      place({ id: 'old', kind: 'visited', visit_at: '2026-11-01T13:00:00Z' }),
+    ];
+    expect(placesToSend(all, { cities: ['Zaragoza'] }, 'me', now).map((p) => p.id)).toEqual(['z', 'v']);
+  });
+
 });

@@ -94,14 +94,19 @@
   });
 
   // ── The company's places (G2): one cache with Hoy ──────────────────────
-  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaceIds, locale, open)));
-  let all = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   const ctxOf = (x: EatTarget | undefined): PlaceContext =>
     !x
       ? {}
       : x.near === 'route'
         ? { routes: x.stage ? [{ from: x.stage.from_city, to: x.stage.to_city }] : [] }
         : { venueIds: x.venueId ? [x.venueId] : [], cities: x.city ? [x.city] : [] };
+  /** One read for every tab: the places of all of today's targets. */
+  let allCtx = $derived.by((): PlaceContext => {
+    const parts = targets.map(ctxOf);
+    return { venueIds: parts.flatMap((c) => c.venueIds ?? []), cities: parts.flatMap((c) => c.cities ?? []), routes: parts.flatMap((c) => c.routes ?? []) };
+  });
+  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaceIds, locale, allCtx, open)));
+  let all = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   let here = $derived(placesFor(all, ctxOf(target)));
   let ours = $derived(here.filter((p) => p.kind !== 'avoid'));
   let avoid = $derived(here.filter((p) => p.kind === 'avoid'));
@@ -124,6 +129,7 @@
           at: target!.near === 'route' ? null : atIso,
           veg,
           lang: locale,
+          tz,
         })) ?? { configured: false },
     })),
   );

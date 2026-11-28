@@ -3,40 +3,37 @@
  * it becomes a stop of the trip, or a note of the day without one, and a
  * `visited` row that asks «¿Os gustó?» after the meal (G2).
  *
- * Body: `{ workspace_id, name, google_place_id?, stage_id?, day,
+ * Body: `{ workspace_id, name, label, google_place_id?, stage_id?, day,
  * performance_id?, visit_at, city?, venue_id?, route_from?, route_to? }`.
  *
- * - With a leg: «Parada: Casa Pepe» appended to the leg's notes
- *   (`update_travel_stage` replaces the leg whole, so the rest is sent as
- *   read). The name is the person's choice written into their plan; the
- *   address is not copied (the link opens it).
- * - Without: a private note of the day (ADR-093), on the performance when
- *   there is one: «Comer: Casa Pepe».
- * - A Google place picked that is not yet the company's: a `visited` row
- *   with only its `place_id` (Google's terms) and when you eat.
+ * One transaction (`pick_company_place`): with a leg of THIS space, the
+ * line «Parada: Casa Pepe» is appended to its notes once (never a rewrite of
+ * the leg, so a concurrent edit is kept); without, a private note of the
+ * day (ADR-093), on the performance when there is one. A Google place not
+ * yet the company's leaves a `visited` row with only its `place_id`.
+ * Writing the name in the leg's note is Marco's call (28-11): it is the note
+ * the person writes by choosing; the address is not copied.
  *
- * → `{ stop: 'leg' | 'note', place? }`.
+ * → `{ stop: 'leg' | 'note' }`.
  */
 
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
-import { pgGet, pgInsert, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
-import { readStage } from '$lib/server/maps-stage';
-import { COMPANY_PLACE_SELECT, withStopLine, type CompanyPlace } from '$lib/company-place';
-import { stageRpcArgs, type StageInput } from '$lib/travel-stage';
+import { GOOGLE_ID } from '$lib/company-place';
 
 const uuid = v.pipe(v.string(), v.uuid());
 const opt = (max: number) => v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max))));
 
 const BodySchema = v.object({
   workspace_id: uuid,
-  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200)),
+  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200), v.regex(/^[^\n]*$/)),
   /** «Parada» / «Comer», in the person's language. */
   label: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
-  google_place_id: opt(300),
+  google_place_id: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(300), v.regex(GOOGLE_ID)))),
   stage_id: v.optional(v.nullable(uuid)),
   performance_id: v.optional(v.nullable(uuid)),
   day: v.pipe(v.string(), v.isoDate()),
@@ -62,79 +59,27 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const parsed = v.safeParse(BodySchema, raw);
   if (!parsed.success) return json({ error: 'invalid_body', hint: parsed.issues[0]?.message }, 400);
   const b = parsed.output;
-  const line = `${b.label}: ${b.name}`;
 
   try {
-    let stop: 'leg' | 'note';
-    const leg = b.stage_id ? await readStage(env, jwt, b.stage_id) : null;
-    if (b.stage_id && !leg) return json({ error: 'not_found' }, 404);
-    if (leg) {
-      const input: StageInput = {
-        mode: leg.mode,
-        from_city: leg.from_city,
-        from_country: leg.from_country,
-        from_place: leg.from_place,
-        to_city: leg.to_city,
-        to_country: leg.to_country,
-        to_place: leg.to_place,
-        depart_at: leg.depart_at,
-        arrive_at: leg.arrive_at,
-        depart_tz: leg.depart_tz,
-        arrive_tz: leg.arrive_tz,
-        from_venue_id: leg.from_venue_id,
-        to_venue_id: leg.to_venue_id,
-        reference: leg.reference,
-        notes: withStopLine(leg.notes, line),
-      };
-      await pgPostRpc(env, 'update_travel_stage', jwt, { p_stage_id: leg.id, ...stageRpcArgs(input) });
-      stop = 'leg';
-    } else {
-      await pgPostRpc(env, 'create_note', jwt, {
-        p_body: line,
-        p_on_day: b.day,
-        p_workspace_id: b.performance_id ? null : b.workspace_id,
-        p_project_id: null,
-        p_line_id: null,
-        p_performance_id: b.performance_id ?? null,
-        p_date_id: null,
-        p_person_id: null,
-      });
-      stop = 'note';
-    }
-
-    let place: CompanyPlace | undefined;
-    if (b.google_place_id) {
-      const { data: had } = await pgGet<{ id: string }>(env, 'company_place', jwt, {
-        search: new URLSearchParams({ select: 'id', workspace_id: `eq.${b.workspace_id}`, google_place_id: `eq.${b.google_place_id}`, limit: '1' }),
-      });
-      if (!had[0]) {
-        const { data } = await pgInsert<CompanyPlace>(
-          env,
-          'company_place',
-          jwt,
-          {
-            workspace_id: b.workspace_id,
-            kind: 'visited',
-            google_place_id: b.google_place_id,
-            city: b.city ?? null,
-            venue_id: b.venue_id ?? null,
-            route_from: b.route_from ?? null,
-            route_to: b.route_to ?? null,
-            date_id: leg?.date_id ?? null,
-            stage_id: leg?.id ?? null,
-            visit_at: b.visit_at,
-          },
-          { search: new URLSearchParams({ select: COMPANY_PLACE_SELECT }) },
-        );
-        place = data[0];
-      }
-    }
-    return json({ stop, place }, 201);
+    const { data } = await pgPostRpc<{ stop: 'leg' | 'note' }>(env, 'pick_company_place', jwt, {
+      p_workspace_id: b.workspace_id,
+      p_line: `${b.label}: ${b.name}`,
+      p_day: b.day,
+      p_visit_at: b.visit_at,
+      p_google_place_id: b.google_place_id ?? null,
+      p_stage_id: b.stage_id ?? null,
+      p_performance_id: b.performance_id ?? null,
+      p_city: b.city ?? null,
+      p_venue_id: b.venue_id ?? null,
+      p_route_from: b.route_from ?? null,
+      p_route_to: b.route_to ?? null,
+    });
+    return json({ stop: data[0]?.stop ?? null }, 201);
   } catch (err) {
     return pgErrorResponse(
       err,
       { route: 'POST /api/company-places/pick', requestId: locals.requestId },
-      { passUpstream: [401, 403], codes: { '42501': { status: 403, error: 'forbidden' }, '22023': { status: 400, error: 'invalid_body' } } },
+      { passUpstream: [401, 403], codes: { '42501': { status: 404, error: 'not_found' }, '22023': { status: 400, error: 'invalid_body' }, '23514': { status: 400, error: 'invalid_body' } } },
     );
   }
 };

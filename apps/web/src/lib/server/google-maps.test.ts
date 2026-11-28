@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { leaveFor, eatFor, type StageForMaps } from './maps-flows';
-import { placeDetails, PLACES_SEARCH_URL, ROUTES_URL, type MapsDeps, type MapsKind } from './google-maps';
+import { placeDetails, PLACES_SEARCH_URL, quotaTaker, ROUTES_URL, type MapsDeps, type MapsKind } from './google-maps';
 import { alongRouteAnswer, detailsAnswer, geocodeAnswer, nearAnswer, routeAnswer } from '$lib/fixtures/google-maps';
 
 /** A leg as the base has it: Poblenou 7h30 → Fraga 9h30 (Madrid), a car. */
@@ -85,6 +85,13 @@ describe('leaveFor (G3, with traffic)', () => {
     const out = await leaveFor(again.d, leg, NOW + 60_000);
     expect(again.calls).toHaveLength(0);
     expect(out.leave).toMatchObject({ seconds: 7500, traffic: true });
+  });
+
+  it('a refresh with Google\'s last answer is one call when it agrees', async () => {
+    const { d, calls } = deps([routeAnswer(8300, 7200, false)]);
+    const out = await leaveFor(d, leg, NOW, 8400);
+    expect(calls).toHaveLength(1);
+    expect(out.leave).toMatchObject({ seconds: 8300, traffic: true });
   });
 
   it('a spent quota degrades to the written leg, without calling Google', async () => {
@@ -173,6 +180,31 @@ describe('eatFor (G1)', () => {
   it('a spent quota says so', async () => {
     const { d } = deps([geocodeAnswer], { quota: 0 });
     expect((await eatFor(d, { ...base, near: 'hotel', where: 'X', atMs: NOW }, NOW)).degraded).toBe('quota');
+  });
+});
+
+describe('quotaTaker (review 6: the service role, never the member)', () => {
+  const env = { PUBLIC_SUPABASE_URL: 'https://x.supabase.co', PUBLIC_SUPABASE_ANON_KEY: 'anon' };
+
+  it('asks maps_take with the service key, for the session\'s user', async () => {
+    const seen: Array<{ url: string; init?: RequestInit }> = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      seen.push({ url, init });
+      return new Response('true');
+    }) as typeof fetch;
+    const take = quotaTaker({ ...env, SUPABASE_SERVICE_ROLE_KEY: 'sb_secret_x' }, 'user-1', 'ws-1', f);
+    expect(await take('route')).toBe(true);
+    expect(seen[0].url).toBe('https://x.supabase.co/rest/v1/rpc/maps_take');
+    expect((seen[0].init?.headers as Record<string, string>).apikey).toBe('sb_secret_x');
+    expect(JSON.parse(String(seen[0].init?.body))).toEqual({ p_workspace_id: 'ws-1', p_kind: 'route', p_user_id: 'user-1' });
+  });
+
+  it('no ticket without the service key, the user, or on a refusal', async () => {
+    const ok = (async () => new Response('true')) as typeof fetch;
+    expect(await quotaTaker(env, 'u', 'w', ok)('route')).toBe(false);
+    expect(await quotaTaker({ ...env, SUPABASE_SERVICE_ROLE_KEY: 'k' }, null, 'w', ok)('route')).toBe(false);
+    const no = (async () => new Response('{}', { status: 403 })) as typeof fetch;
+    expect(await quotaTaker({ ...env, SUPABASE_SERVICE_ROLE_KEY: 'k' }, 'u', 'w', no)('route')).toBe(false);
   });
 });
 

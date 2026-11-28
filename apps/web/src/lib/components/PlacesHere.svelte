@@ -29,8 +29,9 @@
 
   let { workspaceId, venueId = null, city = null, locale }: Props = $props();
 
-  const query = createQuery(toStore(() => companyPlacesQuery([workspaceId], locale)));
-  let here = $derived(placesFor(($query.data?.items ?? []) as CompanyPlace[], { venueIds: [venueId], cities: [city] }));
+  let ctx = $derived({ venueIds: [venueId], cities: [city] });
+  const query = createQuery(toStore(() => companyPlacesQuery([workspaceId], locale, ctx)));
+  let here = $derived(placesFor(($query.data?.items ?? []) as CompanyPlace[], ctx));
 
   const said = (p: CompanyPlace) => {
     const kind = t(`places.kind_${p.kind}`, locale);

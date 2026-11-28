@@ -75,6 +75,8 @@ export function leaveWritten(leg: Leg): Leave | null {
  * seconds with traffic leaving then. Google refuses a departure in the past
  * for traffic, so a guess before `now` is asked at `now` (a minute ahead).
  * Stops when two answers agree within three minutes, or after `max` calls.
+ * A `trusted` guess is Google's own earlier answer: when the first call
+ * agrees with it, that call is enough (a refresh costs one call).
  */
 export async function iterateDeparture(
   arriveMs: number,
@@ -82,37 +84,46 @@ export async function iterateDeparture(
   guessSec: number,
   ask: (departMs: number) => Promise<number | null>,
   max = 3,
+  trusted = false,
 ): Promise<{ departMs: number; seconds: number; calls: number } | null> {
   const soonest = nowMs + 60_000;
   let seconds = guessSec;
-  let last: number | null = null;
+  let last: number | null = trusted ? guessSec : null;
+  let asked = false;
   let calls = 0;
   while (calls < max) {
     const depart = Math.max(arriveMs - seconds * 1000, soonest);
     const got = await ask(depart);
     calls += 1;
     if (got === null) break;
+    asked = true;
     const settled = last !== null && Math.abs(got - last) <= 180;
     last = got;
     seconds = got;
     // Already leaving now: a later guess cannot be asked, this is the answer.
     if (settled || depart === soonest) break;
   }
-  if (last === null) return null;
+  if (!asked || last === null) return null;
   return { departMs: arriveMs - last * 1000, seconds: last, calls };
 }
 
 /**
- * How long a computed time may be kept (seconds). The traffic of a leg days
- * away is a typical day's: half a day. The same day it is real traffic, so
- * it is asked again in the morning; within three hours of leaving, every
- * quarter of an hour, which is what «sal en 15 min» needs.
+ * How long the Worker keeps a computed time (seconds): never more than the
+ * 30 minutes allowed for anything of Google's; within three hours of
+ * leaving, a quarter of an hour, which is what «sal en 15 min» needs.
  */
 export function leaveTtl(departMs: number, nowMs: number): number {
-  const ahead = departMs - nowMs;
-  if (ahead > 24 * 3_600_000) return 12 * 3600;
-  if (ahead > 3 * 3_600_000) return 3600;
-  return 15 * 60;
+  return departMs - nowMs > 3 * 3_600_000 ? 30 * 60 : 15 * 60;
+}
+
+/**
+ * How often the screen asks again (ms): every two hours while the leg is
+ * far, every quarter of an hour in the three hours before. With Google's
+ * last answer as the guess, each refresh is one call: a day with two road
+ * legs stays well inside the space's 200 routes.
+ */
+export function leaveRefresh(departMs: number, nowMs: number): number {
+  return departMs - nowMs > 3 * 3_600_000 ? 2 * 3_600_000 : 15 * 60_000;
 }
 
 /** A cache bucket for the leg: the same leg asked in the same window shares one answer. */

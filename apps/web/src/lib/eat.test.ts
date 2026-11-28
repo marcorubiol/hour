@@ -19,6 +19,14 @@ describe('eat (G1)', () => {
     expect(openAt(night, 60, Date.parse('2026-11-29T02:00:00Z'))).toBe(false); // Sun 03:00
   });
 
+  it('across a change of time, the zone wins over today\'s offset', () => {
+    // Sunday 29-3-2026, Madrid already on summer time (UTC+2); asked in
+    // winter, Google's offset is +60. 11:30Z is 13:30 there (open), not 12:30.
+    const lunch = [{ open: point(0, 13), close: point(0, 16) }];
+    expect(openAt(lunch, 60, Date.parse('2026-03-29T11:30:00Z'))).toBe(false);
+    expect(openAt(lunch, 60, Date.parse('2026-03-29T11:30:00Z'), 'Europe/Madrid')).toBe(true);
+  });
+
   it('always open, and no hours known', () => {
     expect(openAt([{ open: point(0, 0) }], 60, Date.now())).toBe(true);
     expect(openAt(null, 60, Date.now())).toBeNull();

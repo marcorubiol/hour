@@ -6,7 +6,7 @@
  */
 
 import { fetchJSON } from './api';
-import type { CompanyPlace } from './company-place';
+import { contextParams, type CompanyPlace, type PlaceContext } from './company-place';
 
 export interface CompanyPlacesAnswer {
   items: CompanyPlace[];
@@ -14,14 +14,16 @@ export interface CompanyPlacesAnswer {
   maps: boolean;
 }
 
-export function companyPlacesQuery(workspaceIds: readonly string[], lang: string, enabled = true) {
+/** The places of here (`ctx`) of those spaces, and my pending visits: the
+    Worker asks Google only for the names of these few. */
+export function companyPlacesQuery(workspaceIds: readonly string[], lang: string, ctx: PlaceContext, enabled = true) {
   const ids = [...new Set(workspaceIds)].sort();
+  const where = new URLSearchParams({ workspace_ids: ids.join(','), lang, ...contextParams(ctx) });
   return {
-    queryKey: ['company-places', ids.join(','), lang] as const,
+    queryKey: ['company-places', where.toString()] as const,
     enabled: enabled && ids.length > 0,
     staleTime: 30 * 60_000,
     meta: { persist: false },
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchJSON<CompanyPlacesAnswer>(`/api/company-places?workspace_ids=${ids.join(',')}&lang=${lang}`, signal),
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<CompanyPlacesAnswer>(`/api/company-places?${where}`, signal),
   };
 }

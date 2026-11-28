@@ -1,14 +1,17 @@
 /**
  * /api/company-places — the company's places (G2, ADR-276).
  *
- * GET ?workspace_ids=uuid,…&lang=es → `{ items, maps }`: every place of
- * those spaces the reader is a member of (RLS). A Google place carries its
- * fresh name, address and link in `display` when the key is there (Place
- * Details, never stored; the client keeps it for the session only). `maps`
- * says whether Google is configured, so «Comer» knows what to offer.
+ * GET ?workspace_ids=uuid,…&lang=es&venues=…&cities=…&routes=… → `{ items,
+ * maps }`: the places of HERE (`contextFrom`: a venue, a city, a route) of
+ * the spaces the reader is a member of (RLS), and the reader's own visits
+ * still to be asked about. A Google place carries its fresh name, address
+ * and link in `display` when the key is there (Place Details, cached 30 min
+ * in the Worker, never stored; the client keeps it for the session only), so
+ * a read costs Google only the few places it shows. `maps` says whether
+ * Google is configured, so «Comer» knows what to offer.
  *
  * POST `CompanyPlaceCreateSchema` → `{ place }`. A direct RLS insert
- * (`is_workspace_internal_member`); who said it defaults to the writer's
+ * (`is_workspace_editor`: not a viewer); who said it defaults to the writer's
  * person (trigger). Saving the same Google place twice keeps one row
  * (`company_place_google_once`): the kind and note are updated instead.
  */
@@ -18,13 +21,13 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgInsert, pgPatch, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { json, jsonNoStore, UUID_RE } from '$lib/server/http';
-import { mapsKey, placeDetails, quotaTaker, QuotaSpent } from '$lib/server/google-maps';
-import { COMPANY_PLACE_SELECT, CompanyPlaceCreateSchema, type CompanyPlace } from '$lib/company-place';
+import { json, jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
+import { cached, MAPS_TTL, mapsKey, placeDetails, quotaTaker, QuotaSpent, workerCache } from '$lib/server/google-maps';
+import { COMPANY_PLACE_SELECT, CompanyPlaceCreateSchema, contextFrom, placesToSend, type CompanyPlace } from '$lib/company-place';
 
 const LANGS = new Set(['es', 'ca', 'en', 'fr']);
 /** Fresh names for at most this many Google places per read. */
-const DETAILS_MAX = 30;
+const DETAILS_MAX = 12;
 
 export const GET: RequestHandler = async ({ request, url, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
@@ -37,7 +40,9 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   try {
     const search = new URLSearchParams({ select: COMPANY_PLACE_SELECT, workspace_id: `in.(${spaces.join(',')})`, order: 'created_at.asc', limit: '1000' });
-    const { data } = await pgGet<CompanyPlace>(env, 'company_place', jwt, { search });
+    const me = jwtSubject(jwt);
+    const { data: everything } = await pgGet<CompanyPlace>(env, 'company_place', jwt, { search });
+    const data = placesToSend(everything, contextFrom((k) => url.searchParams.get(k)), me, Date.now());
     // Who said it, by the name the space knows them by (`person` itself is not readable).
     const who = [...new Set(data.map((p) => p.said_by).filter((id): id is string => Boolean(id)))];
     if (who.length > 0) {
@@ -50,11 +55,13 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
     const key = mapsKey(platform.env);
     if (key) {
       const google = data.filter((p) => p.google_place_id).slice(0, DETAILS_MAX);
+      const cache = workerCache(platform);
       await Promise.all(
         google.map(async (p) => {
           try {
-            const deps = { key, fetch, take: quotaTaker(env, jwt, p.workspace_id) };
-            p.display = await placeDetails(deps, p.google_place_id!, lang);
+            const deps = { key, fetch, cache, take: quotaTaker(platform.env, me, p.workspace_id) };
+            // A ticket only on a miss: the same place read again within 30 min costs nothing.
+            p.display = await cached(cache, ['details', p.google_place_id, lang], MAPS_TTL, () => placeDetails(deps, p.google_place_id!, lang));
           } catch (err) {
             if (!(err instanceof QuotaSpent)) console.warn('[company-places] details:', err);
           }

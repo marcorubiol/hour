@@ -49,6 +49,9 @@ export interface CompanyPlace {
   display?: { name: string | null; address: string | null; maps_uri: string | null } | null;
 }
 
+/** A Google place id: letters, digits, `_` and `-` (never a path: `..` is refused). */
+export const GOOGLE_ID = /^[A-Za-z0-9_-]+$/;
+
 export const COMPANY_PLACE_SELECT =
   'id,workspace_id,kind,google_place_id,name,address,note,said_by,venue_id,city,country,route_from,route_to,date_id,stage_id,visit_at,created_by,created_at';
 
@@ -57,7 +60,7 @@ const uuid = v.nullable(v.pipe(v.string(), v.uuid()));
 
 const fields = {
   kind: v.picklist(PLACE_KINDS),
-  google_place_id: v.nullable(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300))),
+  google_place_id: v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(300), v.regex(GOOGLE_ID, 'a Google place id'))),
   name: text(200),
   address: text(300),
   note: text(1000),
@@ -152,16 +155,43 @@ export function googleIds(all: readonly Pick<CompanyPlace, 'kind' | 'google_plac
   return new Set(all.filter((p) => p.google_place_id && kinds.includes(p.kind)).map((p) => p.google_place_id!));
 }
 
-/** A stop written on a leg's notes: «Parada: Casa Pepe», one line, appended once. */
-export function withStopLine(notes: string | null | undefined, line: string): string {
-  const cur = (notes ?? '').trim();
-  if (cur.split('\n').some((l) => l.trim() === line)) return cur;
-  return cur ? `${cur}\n${line}` : line;
-}
 
 /** Where a kept place opens: Google's link, else Google Maps by its id, else a search for your name and address. */
 export function placeHref(p: Pick<CompanyPlace, 'google_place_id' | 'name' | 'address' | 'city' | 'display'>, app: MapsApp): string | null {
   if (p.display?.maps_uri) return p.display.maps_uri;
   if (p.google_place_id) return placeMapsUri(p.google_place_id, placeName(p));
   return mapsHref([p.name, p.address ?? p.city], app);
+}
+
+/**
+ * WHERE YOU ARE, IN A URL: the read asks only for the places of here (and
+ * your pending «¿Os gustó?»), so the Worker asks Google the fresh names of
+ * those few, not of every place the company keeps. `|` separates values (a
+ * city may carry a comma); `>` the ends of a route.
+ */
+export function contextParams(ctx: PlaceContext): Record<string, string> {
+  const clean = (xs: readonly (string | null | undefined)[] | undefined) => [...new Set((xs ?? []).map((x) => x?.trim()).filter((x): x is string => Boolean(x) && !/[|>]/.test(x!)))].sort();
+  const routes = [...new Set((ctx.routes ?? []).filter((r) => r.from && r.to && !/[|>]/.test(`${r.from}${r.to}`)).map((r) => `${r.from!.trim()}>${r.to!.trim()}`))].sort();
+  return { venues: clean(ctx.venueIds).join('|'), cities: clean(ctx.cities).join('|'), routes: routes.join('|') };
+}
+
+export function contextFrom(get: (key: string) => string | null): PlaceContext {
+  const list = (k: string) => (get(k) ?? '').split('|').map((s) => s.trim()).filter(Boolean).slice(0, 20);
+  return {
+    venueIds: list('venues'),
+    cities: list('cities'),
+    routes: list('routes').flatMap((r) => {
+      const [from, to] = r.split('>');
+      return from && to ? [{ from, to }] : [];
+    }),
+  };
+}
+
+/** The rows a read answers: the places of here, and my visits still to be asked about. */
+export function placesToSend<P extends CompanyPlace>(all: readonly P[], ctx: PlaceContext, me: string | null, nowMs: number): P[] {
+  return all.filter((p) =>
+    p.kind === 'visited'
+      ? Boolean(me && p.created_by === me && p.visit_at && nowMs - Date.parse(p.visit_at) < 3 * 86_400_000)
+      : placeMatches(p, ctx),
+  );
 }

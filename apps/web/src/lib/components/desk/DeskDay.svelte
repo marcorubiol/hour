@@ -45,7 +45,7 @@
   import TripLeg from '$lib/components/TripLeg.svelte';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
-  import { floorFive, leaveAlert, leaveWritten, nextRoadLeg, type Leave } from '$lib/leave';
+  import { floorFive, leaveAlert, leaveRefresh, leaveWritten, nextRoadLeg, type Leave } from '$lib/leave';
   import { askLiked, placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { mapsPref } from '$lib/maps-app.svelte';
@@ -512,15 +512,24 @@
   /* With Google's key the Worker answers with traffic for that day and hour,
      and asks again the same morning (its cache's TTL); without it, the leg as
      written, «sin tráfico». Never from a device's old copy. */
+  /** Google's last trip time for the leg (not reactive: only the next ask reads it). */
+  let knownLeave: { id: string; seconds: number } | null = null;
   const leaveQuery = createQuery(
     toStore(() => ({
       queryKey: ['maps-leave', road?.id ?? '', road?.depart_at ?? '', road?.arrive_at ?? ''] as const,
       enabled: Boolean(road?.id) && online,
       staleTime: 10 * 60_000,
-      refetchInterval: 15 * 60_000,
+      // Every two hours while the leg is far, every quarter in the three before (`leaveRefresh`).
+      refetchInterval: () => leaveRefresh(road?.depart_at ? Date.parse(road.depart_at) : Date.now(), Date.now()),
       retry: false,
       meta: { persist: false },
-      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ leave: Leave | null; degraded?: string }>(`/api/maps/leave?stage=${road!.id}`, signal),
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        // Google's last answer: a refresh that agrees with it is one call (review 8).
+        const known = knownLeave && knownLeave.id === road!.id ? `&known=${knownLeave.seconds}` : '';
+        const r = await fetchJSON<{ leave: Leave | null; degraded?: string }>(`/api/maps/leave?stage=${road!.id}${known}`, signal);
+        knownLeave = r.leave?.traffic ? { id: road!.id, seconds: r.leave.seconds } : null;
+        return r;
+      },
     })),
   );
   let leave = $derived(road ? ($leaveQuery.data?.leave ?? leaveWritten(road)) : null);
@@ -566,17 +575,17 @@
   }
 
   const queryClient = useQueryClient();
-  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, settled)));
-  let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   /* THEY COME BACK ON THEIR OWN (G2): the places of today's venue, of the
-     cities you sleep in, play or arrive at, and of today's roads. */
-  let placesHere = $derived(
-    placesFor(companyPlaces, {
-      venueIds: [gig ? actionPerf?.venue?.id : null],
-      cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
-      routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
-    }).slice(0, 4),
-  );
+     cities you sleep in, play or arrive at, and of today's roads. The read
+     asks only for these (and my visits to ask about). */
+  let placesCtx = $derived({
+    venueIds: [gig ? actionPerf?.venue?.id : null],
+    cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
+    routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
+  });
+  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
+  let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
+  let placesHere = $derived(placesFor(companyPlaces, placesCtx).slice(0, 4));
   const placeLabel = (p: CompanyPlace) => placeName(p) ?? t('places.google_place', locale);
   /* «¿OS GUSTÓ X?» an hour after the meal (Neon on G2): one touch keeps it. */
   let liked = $derived(askLiked(companyPlaces, session.user?.sub ?? null, now.getTime())[0] ?? null);

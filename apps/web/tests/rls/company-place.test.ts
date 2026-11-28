@@ -9,8 +9,12 @@
  *   - one row per Google place and space (unique, 23505), a `visited` aside;
  *   - anon reads nothing and writes nothing; a login of another space (the
  *     external fixture) reads none of ours and cannot write into the space;
- *   - `maps_usage` is not readable; `maps_take` answers true to a member,
- *     refuses anon and a stranger (42501), and an unknown kind (22023).
+ *   - `maps_usage` is not readable; `maps_take` is the service role's only:
+ *     neither anon nor a member can call it (they would spend the quota);
+ *   - `pick_company_place` refuses a leg that is not there (42501) and a
+ *     line with a line break (22023).
+ *   - a place cannot hang from a leg of another space (trigger, 23514): the
+ *     leg id below is random, so it is «not of this space» as well.
  *
  * In `playwright`: what it creates it deletes. Each `maps_take` spends one
  * ticket of today's quota of the space (150/60/200): harmless.
@@ -91,14 +95,27 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
     expect((await pgGet('company_place', null, new URLSearchParams({ select: 'id', limit: '1' }))).rows.length).toBe(0);
     expect((await pgPost('company_place', null, { workspace_id: workspaceId, kind: 'favorite', name: 'Zzz' })).status).toBeGreaterThanOrEqual(400);
     expect((await pgGet('maps_usage', jwt, new URLSearchParams({ select: 'n', limit: '1' }))).rows.length).toBe(0);
-    expect((await pgRpc('maps_take', null, { p_workspace_id: workspaceId, p_kind: 'route' })).status).toBeGreaterThanOrEqual(400);
+    expect((await pgRpc('maps_take', null, { p_workspace_id: workspaceId, p_kind: 'route', p_user_id: crypto.randomUUID() })).status).toBeGreaterThanOrEqual(400);
   });
 
-  test('a member takes a quota ticket; an unknown kind is refused', async () => {
-    const r = await pgRpc<boolean>('maps_take', jwt, { p_workspace_id: workspaceId, p_kind: 'details' });
-    expect(r.status, r.error).toBe(200);
-    expect(r.data).toBe(true);
-    expect((await pgRpc('maps_take', jwt, { p_workspace_id: workspaceId, p_kind: 'geocode' })).status).toBe(400);
+  test('a member cannot take quota tickets by hand', async () => {
+    const me = JSON.parse(Buffer.from(jwt.split('.')[1]!, 'base64url').toString()).sub as string;
+    const r = await pgRpc('maps_take', jwt, { p_workspace_id: workspaceId, p_kind: 'details', p_user_id: me });
+    expect(r.status).toBeGreaterThanOrEqual(400);
+  });
+
+  test('pick refuses a leg that is not there and a line with a break', async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    const at = new Date().toISOString();
+    const leg = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz', p_day: day, p_visit_at: at, p_stage_id: crypto.randomUUID() });
+    expect(leg.status).toBe(403);
+    const line = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz\nOtra', p_day: day, p_visit_at: at });
+    expect(line.status).toBe(400);
+  });
+
+  test('a place cannot hang from a leg of another space', async () => {
+    const r = await pgPost('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', name: 'Zzz', stage_id: crypto.randomUUID() });
+    expect(r.status).toBeGreaterThanOrEqual(400);
   });
 
   describe.skipIf(!externalEnvReady())('a login of another space', () => {
@@ -112,7 +129,7 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
       const read = await pgGet('company_place', ext, new URLSearchParams({ select: 'id', workspace_id: `eq.${workspaceId}`, limit: '1' }));
       expect(read.rows.length).toBe(0);
       expect((await pgPost('company_place', ext, { workspace_id: workspaceId, kind: 'favorite', name: 'Zzz' })).status).toBeGreaterThanOrEqual(400);
-      expect((await pgRpc('maps_take', ext, { p_workspace_id: workspaceId, p_kind: 'route' })).status).toBe(403);
+      expect((await pgRpc('maps_take', ext, { p_workspace_id: workspaceId, p_kind: 'route', p_user_id: crypto.randomUUID() })).status).toBeGreaterThanOrEqual(400);
     });
   });
 });
