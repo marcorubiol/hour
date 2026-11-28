@@ -181,7 +181,7 @@ test.describe('Cuentas', () => {
       // No bubbles, no «send»: recording a payment says it stays in Hour,
       // and goes to Cuentas with its dialog open.
       const write = page.getByTestId('bolo-record-payment');
-      await expect(write).toContainText('nobody is told');
+      await expect(page.getByTestId('bolo-record-payment-note')).toContainText('nobody is told');
       await write.getByRole('link', { name: 'Paid' }).click();
       await expect(page).toHaveURL(/\/h\/books/);
       await expect(page.locator('dialog[open]').getByLabel('Amount')).toBeVisible({ timeout: 15_000 });

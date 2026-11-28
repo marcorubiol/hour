@@ -521,7 +521,7 @@
           {#if canInvoice}<a class="link-arrow hit" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
         </p>
         <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
-        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note">{t('bolo.record_payment_note', locale)}</p>{/if}
+        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note" data-testid="bolo-record-payment-note">{t('bolo.record_payment_note', locale)}</p>{/if}
       {/if}
       {#if conversationHref}
         <p class="bolo-record__more"><a class="link-arrow hit" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
