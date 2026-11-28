@@ -6,6 +6,12 @@
  * test looked at a phone. This one does, at 390 px with a touch screen, and
  * only reads: it writes nothing.
  *
+ * Since S11 (ADR-287) it also looks at the records and the vistazos (a
+ * performance, a conversation, an organization, a person, a show, a line, a
+ * trip's vistazo), and at every control a finger presses: 44 px or more,
+ * counting the invisible reach a control draws around itself (`::after`,
+ * base.css). A link inside a sentence is exempt, as WCAG exempts it.
+ *
  * Runs against a deployed origin, like the rest of the suite.
  */
 import { devices, expect, test, type Page } from '@playwright/test';
@@ -13,7 +19,8 @@ import { waitForLoaded } from './loaded';
 
 const EMAIL = process.env.PW_TEST_EMAIL ?? '';
 const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
-const SCOPE = 'scope=s:playwright';
+// The fixture's space; a local run against another dataset names its own (PW_SCOPE).
+const SCOPE = `scope=${process.env.PW_SCOPE ?? 's:playwright'}`;
 const LENSES = ['/h/today', '/h/planner', '/h/conversations', '/h/books'];
 
 /** What is wrong with the page on a phone, in words (empty = nothing). */
@@ -44,6 +51,42 @@ async function phoneFaults(page: Page): Promise<string[]> {
       const text = (el.textContent ?? '').trim();
       if (/^(Close|Cerrar|Tanca|Fermer)$/.test(text)) out.push(`a «${text}» on the page`);
     }
+    // A finger's reach (S11): the box, or the reach its ::after/::before draws.
+    const reach = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      let w = r.width;
+      let h = r.height;
+      // A pseudo's insets are from its containing block: the element when it
+      // is positioned, else its nearest positioned ancestor (a stretched link).
+      let cb: Element | null = el;
+      while (cb && cb !== document.body && getComputedStyle(cb).position === 'static') cb = cb.parentElement;
+      const box = (cb ?? el).getBoundingClientRect();
+      for (const pseudo of ['::after', '::before']) {
+        const s = getComputedStyle(el, pseudo);
+        if (s.content === 'none' || s.content === 'normal' || s.position !== 'absolute') continue;
+        const [t, b, l, rr] = [s.top, s.bottom, s.left, s.right].map(parseFloat);
+        if (![t, b, l, rr].every(Number.isFinite)) continue;
+        w = Math.max(w, box.width - l - rr);
+        h = Math.max(h, box.height - t - b);
+      }
+      return { w, h };
+    };
+    for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary')) {
+      if (!visible(el)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 2 || r.height <= 2) continue;
+      const parent = el.parentElement;
+      const inSentence =
+        getComputedStyle(el).display === 'inline' &&
+        parent !== null &&
+        /^(P|LI|DD|TD|SPAN)$/.test(parent.tagName) &&
+        (parent.textContent ?? '').trim().length > (el.textContent ?? '').trim().length + 3;
+      if (inSentence) continue;
+      const { w, h } = reach(el);
+      if (w < 43.5 || h < 43.5) {
+        out.push(`a control ${Math.round(w)}×${Math.round(h)} px: ${(el.textContent || el.getAttribute('aria-label') || el.className).toString().trim().slice(0, 40)}`);
+      }
+    }
     return out;
   });
 }
@@ -55,6 +98,29 @@ test.describe('The phone (ADR-248)', () => {
   for (const lens of LENSES) {
     test(`${lens} fits a phone: no field under 16 px, no pill, no «Close», nothing past the edge`, async ({ page }) => {
       await page.goto(`${lens}?${SCOPE}`);
+      await waitForLoaded(page);
+      expect(await phoneFaults(page)).toEqual([]);
+    });
+  }
+
+  // S11 (ADR-287): the records and the vistazos, found from the lenses so the
+  // fixture's own rows are the ones measured.
+  const RECORDS: { name: string; from: string; link: RegExp }[] = [
+    { name: 'a performance', from: '/h/planner?view=agenda', link: /\/performance\// },
+    { name: 'a conversation', from: '/h/conversations', link: /\/conversation\// },
+    { name: 'an organization', from: '/h/conversations', link: /\/organization\// },
+    { name: 'a show', from: '/h/books', link: /\/project\/[^/?]+$/ },
+    { name: 'a line', from: '/h/books', link: /\/line\// },
+    { name: 'a vistazo', from: '/h/planner?view=agenda', link: /[?&]peek=/ },
+  ];
+  for (const r of RECORDS) {
+    test(`${r.name} fits a phone and every control takes a finger`, async ({ page }) => {
+      await page.goto(`${r.from}${r.from.includes('?') ? '&' : '?'}${SCOPE}`);
+      await waitForLoaded(page);
+      const hrefs = await page.locator('main a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
+      const href = hrefs.find((h) => r.link.test(h));
+      test.skip(!href, `no ${r.name} in the fixture's lens`);
+      await page.goto(href!.includes('scope=') ? href! : `${href}${href!.includes('?') ? '&' : '?'}${SCOPE}`);
       await waitForLoaded(page);
       expect(await phoneFaults(page)).toEqual([]);
     });

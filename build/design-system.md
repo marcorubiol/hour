@@ -234,6 +234,12 @@ su carga ni su prueba.
   `--signal-clash` solo lo leen las piezas que dibujan un choque.
 - **Por qué:** con TDAH, si el color no significa siempre lo mismo deja de servir para saltar a lo urgente.
 
+### 21. En el móvil todo se toca: 44 px. DECIDIDO (S11, ADR-287)
+
+Con `pointer: coarse` cada control alcanza 44 × 44 px; la caja dibujada no crece, crece un alcance invisible
+(`::after`, `--touch-target`). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
+grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lentes, las fichas y los vistazos a 390 px.
+
 ## Contra los cinco principios (`03_AGENCY/_area-methød/code/philosophy.md`)
 
 - **Medio nativo:** la tira de lo que viene es `overflow-x` con `scroll-snap`; la marca de calma, un `<svg>` con

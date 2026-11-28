@@ -9512,3 +9512,26 @@ aunque el titular ya decía «Vol Ras» y todo era de Vol Ras. Había tres pieza
 
 **Cómo se revierte.** Quitar la condición `rowMarks` de `DeskDay`, devolver el radio de `ChatMonogram` a la
 organización y el círculo de color a Ajustes.
+
+## [2026-11-28] ADR-287 · En el móvil todo se toca: 44 px y la guardia también en fichas y vistazos (S11; amplía ADR-248 § 10)
+
+**Contexto.** Revisión de usabilidad del 28-11, S11 (opción A). Entre 38 y 48 controles por pantalla medían menos de
+44 px (Llamar y Mapa 30, el «+» del Planificador 28); la guardia del móvil solo abría las cuatro lentes.
+
+**Decisión.**
+1. **44 px en todo lo que se toca, con `pointer: coarse`.** El alcance invisible que ya tenían los botones (un
+   `::after` centrado que solo crece donde la caja es menor, `--touch-target`) se extiende en `base.css` a los
+   controles discretos que la guardia midió por debajo: enlaces de ficha y de página, las filas y actos de la Agenda,
+   las migas, los actos de las fichas (editar, borrar, «Hecho»), los filtros, el título del día abierto, el «‹ Volver»
+   del vistazo. Las filas compactas de conversación miden 44 px de alto en pantalla táctil. Un enlace dentro de una
+   frase queda exento, como en WCAG.
+2. **La guardia mide el alcance** (`tests/mobile-guard.spec.ts`): cada botón y enlace de `main`, contando el
+   `::after`/`::before` que dibuja (desde su bloque contenedor), y **abre también las fichas y los vistazos**: una
+   función, una conversación, una organización, un espectáculo, una línea y el vistazo de una fecha, encontrados desde
+   las lentes. `PW_SCOPE` deja correrla contra otro conjunto de datos (en local, Cia Demo).
+
+**Qué no cambia.** La caja dibujada de cada control (Marco, 24-10: nada de losas de 44 px alrededor de palabras de
+11 px); la guardia sigue sin escribir nada.
+
+**Cómo se revierte.** Quitar las clases añadidas a la regla de alcance de `base.css`, el `min-block-size` de `ChatRow`
+y los casos nuevos de la guardia.

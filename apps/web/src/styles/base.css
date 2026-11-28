@@ -459,15 +459,32 @@
      it, which reaches past the box only where the box is smaller. Buttons,
      segmented options and a lens's link fragments take it here; any other
      control opts in with `.hit` (a component's own position still wins). */
+  /* S11 (ADR-287): 44 px in everything a finger presses. Beyond buttons, the
+     quiet controls the phone guard measured under it take the same reach:
+     the text links and acts of the records, the Agenda's rows and acts, the
+     crumbs, the plain links of a page. A control that draws its own ::after
+     stays out of this list (it would lose its drawing) and opts in with
+     `.hit` on another element, or is a larger box already. */
   @media (pointer: coarse) {
-    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt) {
+    :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt, .touch-reach, main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what),
+        .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite, .cast__phone, .lid, .pill--sm,
+        .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
+        .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
+        .chat__details, .missing__act, .perf__other-trip-link, .taskrow__remove, .piece__rowwhat, .piece__before-btn,
+        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back) {
       position: relative;
     }
     /* A lens's link fragment draws its target with ::before: its ::after is
        the «·» that closes it in the sub line (ADR-167 § 2), which the target
        used to pull out of the line on a phone. */
-    :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt)::after,
-    :where(.lenshead__frag)::before {
+    :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt, .touch-reach,
+        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite,
+        .cast__phone, .lid, .pill--sm, .block-head__act, .stub__hand-text, .organization__row-name,
+        .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
+        .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,
+        .taskrow__remove, .piece__rowwhat, .piece__before-btn, .shell__now, .perf-rows__link, .menu__item,
+        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back)::after,
+    :where(.lenshead__frag, .lenshead__sub > a[href])::before {
       content: "";
       position: absolute;
       inset-block: min(0px, calc((100% - var(--touch-target)) / 2));

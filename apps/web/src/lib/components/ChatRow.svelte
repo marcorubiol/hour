@@ -239,6 +239,12 @@
     .is-new .chat__title {
       font-weight: 500;
     }
+    /* A finger's row (S11, ADR-287): even the compact list is 44 px tall. */
+    @media (pointer: coarse) {
+      .chat {
+        min-block-size: var(--touch-target);
+      }
+    }
     /* The title is the row's link: its area is the whole row. */
     a.chat__title::after {
       content: '';
