@@ -586,6 +586,7 @@
     background: color-mix(in oklch, var(--bg), var(--missing-ink) 7%);
   }
   .coming__line a {
+    position: relative;
     color: inherit;
     font-weight: 500;
     padding: var(--space-2xs) var(--space-xs);
@@ -596,6 +597,13 @@
     transition:
       background var(--transition),
       color var(--transition);
+  }
+  /* 44 px to the thumb, the line's height unchanged (review M8). */
+  .coming__line a::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: 0;
   }
   .coming__line a:hover {
     background: color-mix(in oklch, currentColor 10%, transparent);

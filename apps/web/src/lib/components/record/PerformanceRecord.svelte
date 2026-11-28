@@ -85,6 +85,7 @@
   import { passFigure, passWhenWord } from '$lib/pass-read';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
+  import PlacesHere from '$lib/components/PlacesHere.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
@@ -783,7 +784,8 @@
       const k = { ws: workspaceSlug, slug };
       return {
         queryKey: ['roadsheet-shares', k] as const,
-        enabled: perf?.status === 'confirmed',
+        // Only an editor reads the links (the endpoint answers 403 to the team, review B7).
+        enabled: canEdit && $editQuery.isSuccess && perf?.status === 'confirmed',
         retry: false,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           fetchJSON<{ items: RoadsheetShare[]; team?: TeamMember[] }>(
@@ -1459,7 +1461,7 @@
           {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
         {/if}
         {#if withWhom}<span class="perf__bolo-with"
-            >{boloHead ? '· ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
+            ><a href={withWhom.href} data-testid="perf-bolo-with"
               >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
             ></span
           >{/if}
@@ -1487,6 +1489,9 @@
         />
       </section>
     {/if}
+
+    <!-- G2: what the company knows of this venue and city, back on its own. -->
+    <PlacesHere workspaceId={perf.workspace_id} venueId={perf.venue?.id ?? perf.venue_id} city={perf.venue?.city ?? perf.city} {locale} />
 
     <!-- The notes are a live doc only an editor opens (`lib/do/auth.ts`,
          `edit:performance`): whoever cannot write them cannot read them
@@ -2051,7 +2056,13 @@
 <style>
   @layer components {
     /* S9: the bolo under the pass, one line, each part a door. */
+    /* Each part its own box, apart by the gap: a wrapped line never starts
+       with a loose «·» (review B7). */
     .perf__bolo-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--space-m);
       margin: 0;
       line-height: 1.6;
       font-size: var(--text-s);

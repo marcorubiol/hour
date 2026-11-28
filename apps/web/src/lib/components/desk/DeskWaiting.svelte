@@ -47,6 +47,8 @@
     errored: boolean;
     /** «Reintentar»: read again what failed (the one voice of a failure). */
     onretry: () => void;
+    /** False when another amber holds the screen (Hoy's «Sal ya», the late band): «vencido» goes to ink. */
+    amber?: boolean;
     locale: Locale;
     contextPath: (i: DeskItem) => string;
     /** A conversation row opens its conversation, where the call is resolved. */
@@ -105,6 +107,7 @@
     onaside,
     onanswer,
     oncalendarproposal,
+    amber = true,
   }: Props = $props();
 
   /* No fold outside calm (Marco, 20-11, ADR-238): hiding it is calm's job. */
@@ -321,7 +324,7 @@
             {/each}
             {#if when}
               {#if ctxParts.length > 0}<span class="row__meta-sep" aria-hidden="true">·</span>{/if}
-              <span class="row__meta-when" class:row__when--over={item.overdue}>{when}</span>
+              <span class="row__meta-when" class:row__when--over={item.overdue && amber}>{when}</span>
             {/if}
           </div>
         {/if}
