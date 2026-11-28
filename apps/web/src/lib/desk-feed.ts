@@ -128,6 +128,8 @@ interface DeskFeedInput {
   invoices?: DeskInvoiceInput[];
   /** What each invoice carries from its bolo's advance (`boloCredits`, A2). */
   invoiceCredits?: ReadonlyMap<string, number>;
+  /** Where each late invoice is chased (`chaseHrefs`); absent, its bolo in Cuentas. */
+  chaseHrefs?: ReadonlyMap<string, string>;
   /** A gig today keeps the quiet-day revive away (ADR-073). */
   showToday?: boolean;
   /**
@@ -366,6 +368,27 @@ export function invoiceHref(inv: Pick<DeskInvoiceInput, 'lines'>): string {
   return bolo ? `/h/books#bolo-${bolo}` : '/h/books';
 }
 
+/**
+ * Where a late invoice is chased, the same as Cuentas' «Reclamar» (ADR-125
+ * § 9): its bolo's conversation, when the bolo has one. Per invoice id; an
+ * invoice left out opens its bolo in Cuentas (`invoiceHref`).
+ */
+export function chaseHrefs(
+  invoices: readonly Pick<DeskInvoiceInput, 'id' | 'lines'>[],
+  bolos: readonly { id: string; conversation_id: string | null; project: { workspace_id: string } | null }[],
+  slugById: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const boloById = new Map(bolos.map((b) => [b.id, b]));
+  const out = new Map<string, string>();
+  for (const inv of invoices) {
+    const id = inv.lines?.find((l) => l.bolo_id)?.bolo_id;
+    const b = id ? boloById.get(id) : undefined;
+    const slug = b?.project ? slugById.get(b.project.workspace_id) : undefined;
+    if (b?.conversation_id && slug) out.set(inv.id, `/h/${slug}/conversation/${b.conversation_id}`);
+  }
+  return out;
+}
+
 /** Build the full day-bucketed, fixed-order, concern-grouped Desk feed. */
 export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 'en'): DeskBucket[] {
   const todayISO = localDayISO(now);
@@ -531,7 +554,7 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
         projectId: inv.project?.id ?? null,
         verbKey: 'remind',
         overdue: true,
-        href: invoiceHref(inv),
+        href: input.chaseHrefs?.get(inv.id) ?? invoiceHref(inv),
         amount: owed,
         currency: inv.currency,
       }),
