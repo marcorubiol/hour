@@ -34,6 +34,7 @@ import {
   type RoadsheetTrip,
 } from '$lib/roadsheet';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import type { Stay } from '$lib/stay';
 import { pgErrorResponse } from '$lib/server/errors';
 import type { Json } from '$lib/db-types';
 import { jsonNoStore } from '$lib/server/http';
@@ -66,6 +67,8 @@ type PublicBundle = {
   /** 80b (20261102150000): the day's and the eve's trips, already cut by the
       rule of `tripsOfPerformance`, only for performer and tech_manager. */
   travel?: RoadsheetTrip[];
+  /** H2 (20261128150000): the hotels of the day, with the trips. */
+  stays?: Stay[];
   /** 121 B (20261106100000): the times a notice moved, every role. */
   late_moves?: LateMove[];
   /** 121 B: only on a personal link of someone still in the team. */
@@ -117,6 +120,7 @@ export const GET: RequestHandler = async ({ params, platform, locals }) => {
       assets: b.assets,
       materials: (b.materials ?? []).map(({ kind, url, uploaded_at, scope }) => ({ kind, url, uploaded_at, scope })),
       ...(b.travel ? { travel: b.travel } : {}),
+      ...(b.stays ? { stays: b.stays } : {}),
       company_contact: b.company_contact ?? null,
     };
 

@@ -81,7 +81,8 @@
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
   import { daysBetween } from '$lib/away';
   import { passFigure, passWhenWord } from '$lib/pass-read';
-  import { hotelPlace, logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
@@ -1159,14 +1160,18 @@
   }
 
   let logistics = $derived(logisticsLines(perf?.logistics));
-  let hotelLine = $derived(logistics.hotel ?? null);
-  /** The hotel's «Mapa», when its line holds an address (ADR-256). */
-  let hotelMap = $derived(hotelPlace(hotelLine));
+  /* THE HOTEL AS DATA (H2, ADR-259): the project's stays that touch the
+     day, the same cache as Hoy's piece and the trip. The night is a stop
+     when there is one, or when whoever edits can write it there. */
+  const staysQuery = createQuery(
+    toStore(() => ({ ...staysOfDayQuery(perf?.project?.id ?? '', dayIso), enabled: Boolean(perf?.project?.id && dayIso) })),
+  );
+  let dayStays = $derived($staysQuery.data?.items ?? []);
   let dayExtras = $derived<ExtraStop[]>([
     // The show without an hour: a stop with a dash (the running order drops
     // it once a row is the show).
     { key: 'show', kind: 'show', at: null },
-    ...(hotelLine ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
+    ...((dayStays.length > 0 || canEdit) && perf?.project ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
   ]);
 
   // What hangs on the stops: the address and the load access on the arrival,
@@ -1680,9 +1685,17 @@
         <span class="hours__w perf__stop-show">{t('desk.anchor_show', locale)}</span>
       {:else if stop.kind === 'night'}
         <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
-        {#if hotelLine}<span class="hours__n">{hotelLine}</span>{/if}
-        {#if hotelMap}
-          <span class="perf__hang-acts"><MapLink class="perf__hang-act" parts={hotelMap} changeIn="settings">{t('ahora.map', locale)}</MapLink></span>
+        {#if perf!.project}
+          <StayBlock
+            compact
+            projectId={perf!.project.id}
+            dayIso={perf!.performed_at.slice(0, 10)}
+            performanceId={perf!.id}
+            city={perf!.venue?.city ?? perf!.city}
+            country={perf!.venue?.country ?? perf!.country}
+            {canEdit}
+            {locale}
+          />
         {/if}
       {:else}
         {@const trip = stop as TripStop}

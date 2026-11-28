@@ -499,6 +499,8 @@
        38 · 34 · 30 px at 390. */
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
     --display-piece: clamp(2.125rem, 2rem + 0.5vw, 2.5rem);
+    /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
+    --piece-act-min: 8.5rem;
     --display-tile: clamp(1.875rem, 1.75rem + 0.5vw, 2.125rem);
     /* The pass (brief ficha-pase): a ticket of a phone's width that never
        stretches, its hour at 68 px, its day (no hour) at 56, its show at 30. */

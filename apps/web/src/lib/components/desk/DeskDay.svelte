@@ -49,8 +49,8 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
-  import { fetchJSON } from '$lib/api';
-  import { countdownParts, freshnessShown, hotelNights, hotelPlace, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
+  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
+  import { stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -87,6 +87,8 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
+    /** The hotels in scope that touch today or tomorrow (H2, ADR-259). */
+    stays?: readonly Stay[];
     locale: Locale;
   }
 
@@ -108,6 +110,7 @@
     workspaces,
     me = null,
     also = [],
+    stays = [],
     locale,
   }: Props = $props();
 
@@ -270,34 +273,37 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
-  /* A HOTEL OF SEVERAL NIGHTS STAYS (ADR-256, a bridge until the hotel is
-     data): with none on today's sheet, the project's last performance of the
-     week before lends its hotel while the nights it books last. */
-  const beforeQuery = createQuery(
-    toStore(() => ({
-      queryKey: ['hotel-before', actionPerf?.project?.id ?? '', today] as const,
-      staleTime: 30 * 60_000,
-      enabled: Boolean(sheet && !lines.hotel && actionPerf?.project?.id),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ items: PerformanceEvent[] }>(
-          `/api/performances?status=any&from=${plusDays(today, -6)}&to=${plusDays(today, -1)}&project_ids=${actionPerf?.project?.id}&limit=20`,
-          signal,
-        ),
-    })),
-  );
-  let before = $derived(
-    ($beforeQuery.data?.items ?? []).filter((p) => p.status !== 'cancelled').sort((a, b) => b.performed_at.localeCompare(a.performed_at))[0] ?? null,
-  );
-  const beforeSheetQuery = createQuery(
-    toStore(() => ({ ...ahoraRoadsheetQuery(before?.id ?? '', before ? roleFor(before, workspaces) : 'full'), enabled: Boolean(before) })),
-  );
-  let hotel = $derived.by(() => {
-    if (lines.hotel || !before) return lines.hotel ?? null;
-    const lent = logisticsLines(($beforeSheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet?.logistics).hotel;
-    const nights = hotelNights(lent);
-    const gone = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${before.performed_at.slice(0, 10)}T00:00:00Z`)) / 86_400_000;
-    return lent && nights && gone < nights ? lent : null;
+  /* THE HOTEL AS DATA (H2, ADR-259): tonight's, from the days and not from
+     a performance, so it is there at midnight and on the second of several
+     nights; and the one you leave this morning, until you have left it. */
+  let stay = $derived(stayOn(stays, today));
+  let leaving = $derived.by(() => {
+    const s = stay.leaving;
+    if (!s) return null;
+    const by = stayClock(s.check_out_time) ?? '12:00';
+    const clock = new Intl.DateTimeFormat('en-GB', { timeZone: viewerTz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+    return clock < by ? s : null;
   });
+  let stayFacts = $derived(
+    [
+      stay.tonight
+        ? {
+            k: t('ahora.hotel', locale),
+            v: [stay.tonight.name, stay.night && stay.night.of > 1 ? t('stay.night_of', locale, stay.night) : null].filter(Boolean).join(' · '),
+            map: stayMapParts(stay.tonight),
+          }
+        : null,
+      leaving
+        ? {
+            k: t('stay.leaving', locale),
+            v: [leaving.name, leaving.check_out_time ? hourMark(leaving.check_out_time) : null].filter(Boolean).join(' · '),
+            map: null,
+          }
+        : null,
+    ].filter((f): f is { k: string; v: string; map: string[] | null } => f !== null),
+  );
+  /** «Mapa · hotel»: tonight's, else the one you are leaving. */
+  let stayMap = $derived(stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
   const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
   /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
@@ -325,18 +331,26 @@
     const listed = new Set([...(sheet?.crew ?? []), ...(sheet?.cast ?? [])].map((c) => c.person?.full_name).filter(Boolean));
     return { ...none, listed: [...listed].join(' · ') };
   });
-  let facts = $derived(
-    gig
-      ? [
+  type Fact = { k: string; v: string; map?: string[] | null };
+  const some = (xs: (Fact | null)[]) => xs.filter((f): f is Fact => f !== null);
+  /* The venue, then where you sleep, then who goes (H2: the hotel is a fact
+     of any day, not only a gig's). */
+  let facts = $derived([
+    ...(gig
+      ? some([
           call ? { k: t('ahora.venue', locale), v: [call.name, t(`ahora.contact_${call.by}`, locale)].filter(Boolean).join(', ') } : null,
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
-          hotel ? { k: t('ahora.hotel', locale), v: hotel, map: hotelPlace(hotel) } : null,
+        ])
+      : []),
+    ...stayFacts,
+    ...(gig
+      ? some([
           going.said ? { k: t('ahora.going', locale), v: going.said } : null,
           going.open ? { k: t('ahora.unanswered', locale), v: going.open } : null,
           going.listed ? { k: t('ahora.on_list', locale), v: going.listed } : null,
-        ].filter((f): f is { k: string; v: string; map?: string[] | null } => f !== null)
-      : [],
-  );
+        ])
+      : []),
+  ]);
   /** Where «Mapa» goes; the link picks the app (ADR-206). */
   let mapParts = $derived.by(() => {
     if (sheet) {
@@ -348,6 +362,8 @@
     return [];
   });
   let map = $derived(mapsHref(mapParts) !== null);
+  /** The venue's map says where it goes when the hotel's sits beside it (H2): «Mapa · teatro». */
+  let venueMapWord = $derived(sheet ? t('stay.venue_map', locale, undefined, actionPerf ? tradeFor(perfWorkspaceId(actionPerf)) : undefined) : t('ahora.map', locale));
   /** The headline's door (ADR-223): the pase of the thing that rules the piece, the
       focus when it has one, else the day's main performance. With several shows the
       headline is the day's, not one of them: no door. */
@@ -359,7 +375,8 @@
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
-  let acts = $derived(Boolean(call?.phone || map));
+  let acts = $derived(Boolean(call?.phone || map || stayMap));
+  let actsN = $derived([call?.phone, map, stayMap].filter(Boolean).length);
 
   /* «TU HORA» (ADR-234): the list of who goes names you, so the big hour is the
      first stop of the day, «Estás a las», until it comes. Not with several
@@ -562,7 +579,7 @@
 
 
       {#if boardHref || whoHref || acts}
-        <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref) && acts && !(call?.phone && map))}>
+        <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref) && actsN === 1)}>
           {#if boardHref || whoHref}
             <span class="piece__links">
               {#if boardHref}<a href={boardHref} data-testid="desk-next-board"
@@ -575,7 +592,7 @@
           {#if acts}
             <!-- At the thumb on a phone (design-system rule 13): equal parts across the width.
                  On a desktop, a single action hugs its label instead of stretching 350px wide. -->
-            <nav class="piece__acts" class:piece__acts--single={Boolean(call?.phone) !== Boolean(map)} aria-label={t('ahora.actions', locale)} data-testid="desk-acts">
+            <nav class="piece__acts" class:piece__acts--single={actsN === 1} aria-label={t('ahora.actions', locale)} data-testid="desk-acts">
               {#if call?.phone}<a class="piece__act" href={telHref(call.phone)} aria-label={t('ahora.call_aria', locale, { name: call.name })}
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
@@ -584,7 +601,12 @@
               {#if map}<MapLink class="piece__act" parts={mapParts} changeIn="settings"
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M8 14s4.5-4.2 4.5-7.8a4.5 4.5 0 1 0-9 0C3.5 9.8 8 14 8 14Z" /><circle cx="8" cy="6.2" r="1.4" /></svg
-                  >{t('ahora.map', locale)}</MapLink
+                  >{venueMapWord}</MapLink
+                >{/if}
+              {#if stayMap}<MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
+                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+                    ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
+                  >{t('stay.map', locale)}</MapLink
                 >{/if}
             </nav>
           {/if}
@@ -611,6 +633,17 @@
         </div>
       {/if}
       {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+      {#if stayFacts.length > 0}
+        <!-- H2: the hotel does not vanish when the day is over. -->
+        <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
+          {#each stayFacts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
+        </dl>
+        {#if stayMap}
+          <nav class="piece__acts piece__acts--single" aria-label={t('ahora.actions', locale)}>
+            <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map">{t('stay.map', locale)}</MapLink>
+          </nav>
+        {/if}
+      {/if}
     </div>
   {/if}
 
@@ -882,6 +915,15 @@
   .piece__facts dt {
     text-transform: uppercase;
   }
+  .piece--hollow .piece__facts {
+    border-block-start-color: var(--surface-hollow-edge);
+  }
+  .piece--hollow .piece__facts dt {
+    color: var(--text-faint);
+  }
+  .piece--hollow .piece__acts :global(.piece__act) {
+    background: var(--bg-hover);
+  }
   .piece__facts dd {
     margin: 0;
     min-inline-size: 0;
@@ -980,8 +1022,7 @@
     position: relative;
     z-index: 2;
     display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--piece-act-min)), 1fr));
     gap: var(--space-s);
   }
   /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */

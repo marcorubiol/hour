@@ -28,7 +28,7 @@
   import Fold from '$lib/components/Fold.svelte';
   import JsonKV, { hasJsonContent } from '$lib/components/JsonKV.svelte';
   import RecordPass, { passToneVar, type PassAct } from './RecordPass.svelte';
-  import { dayLabel, dualTime, hourMark, viewerTimeZone } from '$lib/datetime';
+  import { dayLabel, dualTime, hourMark, localeDayMonth, viewerTimeZone } from '$lib/datetime';
   import { dayKeyInTz } from '$lib/planner';
   import { stageRoute } from '$lib/travel-stage';
   import { LOCALE_TAG, appLocale, t, type Locale } from '$lib/i18n';
@@ -43,6 +43,7 @@
   import { foldKeeps, jsonSummary, passEyebrow, passFigure, peopleSummary, showStartAt } from '$lib/pass-read';
   import type { VenueContact } from '$lib/venue';
   import { safeHref } from '$lib/utils/safe-url';
+  import { stayMapParts, stayNights } from '$lib/stay';
 
   let {
     sheet,
@@ -329,6 +330,27 @@
     </section>
   {/if}
 
+  <!-- H2 (ADR-259): where the travelling party sleeps, with its own map. -->
+  {#if sheet.stays && sheet.stays.length > 0}
+    <section class="ps__shared" aria-label={t('ahora.hotel', locale)} data-testid="roadsheet-stays">
+      <h2 class="ps__label">{t('ahora.hotel', locale)}</h2>
+      {#each sheet.stays as st (st.id)}
+        {@const n = stayNights(st)}
+        <p class="ps__trip-head">
+          <strong>{st.name}</strong>
+          {#if st.address || st.city}<span>{[st.address, st.address?.includes(st.city ?? '') ? null : st.city].filter(Boolean).join(', ')}</span>{/if}
+          <span class="ps__muted"
+            >{localeDayMonth(st.check_in, LOCALE_TAG[locale])} → {localeDayMonth(st.check_out, LOCALE_TAG[locale])} · {t(n === 1 ? 'stay.nights_one' : 'stay.nights_n', locale, { n })}{#if st.check_in_time}{' · '}{t('stay.check_in_at', locale, { time: hourMark(st.check_in_time) })}{/if}</span
+          >
+          <span class="ps__stay-acts">
+            <MapLink class="ps__stay-act" parts={stayMapParts(st)} changeIn="here">{t('stay.map', locale)}</MapLink>
+            {#if st.phone}<a class="ps__stay-act" href={telHref(st.phone)}>{t('stay.call', locale)}</a>{/if}
+          </span>
+        </p>
+      {/each}
+    </section>
+  {/if}
+
   <div class="ps__folds">
     {#if venueContacts.length > 0}
       <Fold word={t('venue.contacts', locale)} keeps={contactsKeeps} id="ps-contacts" testid="roadsheet-contacts" bind:open={() => isOpen('contacts'), (v) => setOpen('contacts', v)}>
@@ -530,6 +552,21 @@
       overflow-wrap: anywhere;
     }
 
+    .ps__stay-acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-s);
+    }
+    .ps__stay-acts :global(.ps__stay-act) {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
+      padding: var(--space-2xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius);
+      color: var(--text-color);
+      text-decoration: none;
+    }
     .ps__trip-head {
       display: grid;
       gap: var(--space-2xs);

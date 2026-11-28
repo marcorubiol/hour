@@ -48,6 +48,7 @@
   import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
   import { setCommitment } from '$lib/commitments';
   import { plusDays } from '$lib/set-aside';
+  import type { Stay } from '$lib/stay';
   import { dayKeyInTz, plannerDayHref } from '$lib/planner';
   import { page } from '$app/state';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -286,6 +287,24 @@
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
+  /* THE HOTEL AS DATA (H2, ADR-259): the stays that touch today or tomorrow
+     in the spaces read, narrowed by the scope; a stay written from a trip
+     that is not yours stays out with the trip. */
+  const staysQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['stays', 'hoy', today, workspaces.map((w) => w.id).join(',')] as const,
+      enabled: workspaces.length > 0,
+      staleTime: 5 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: Stay[] }>(`/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${today}&to=${plusDays(today, 1)}`, signal),
+    })),
+  );
+  let hoyStays = $derived.by(() => {
+    const notMine = new Set(alsoToday.map((d) => d.id));
+    return ($staysQuery.data?.items ?? []).filter(
+      (s) => (!s.date_id || !notMine.has(s.date_id)) && (scope.isEmpty || scopedProjectIds.has(s.project_id) || scope.workspaceIds.includes(s.workspace_id)),
+    );
+  });
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -1187,6 +1206,7 @@
           {slipCtx}
           {me}
           also={alsoToday}
+          stays={hoyStays}
           {locale}
         />
       </div>

@@ -4480,6 +4480,104 @@ export type Database = {
           },
         ]
       }
+      stay: {
+        Row: {
+          address: string | null
+          check_in: string
+          check_in_time: string | null
+          check_out: string
+          check_out_time: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          date_id: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+          performance_id: string | null
+          phone: string | null
+          project_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          address?: string | null
+          check_in: string
+          check_in_time?: string | null
+          check_out: string
+          check_out_time?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+          performance_id?: string | null
+          phone?: string | null
+          project_id: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          address?: string | null
+          check_in?: string
+          check_in_time?: string | null
+          check_out?: string
+          check_out_time?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+          performance_id?: string | null
+          phone?: string | null
+          project_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       task: {
         Row: {
           conversation_id: string | null

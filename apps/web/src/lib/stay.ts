@@ -1,0 +1,137 @@
+/**
+ * THE HOTEL AS DATA (H2, ADR-259): a stay is a row of `stay`, hung from the
+ * project and its days (check-in to check-out; the nights are the
+ * difference), and from the trip or the performance it was written from.
+ * It replaces the free `logistics.hotel` line and its bridge (ADR-256 § 5).
+ *
+ * Pure: the rules Hoy, the performance's record and the trip read. Clock
+ * free (`day` is a parameter), no words.
+ */
+
+import * as v from 'valibot';
+
+export interface Stay {
+  id: string;
+  workspace_id: string;
+  project_id: string;
+  date_id: string | null;
+  performance_id: string | null;
+  name: string;
+  address: string | null;
+  city: string | null;
+  country: string | null;
+  lat: number | null;
+  lng: number | null;
+  phone: string | null;
+  /** YYYY-MM-DD, the night you sleep there first. */
+  check_in: string;
+  /** YYYY-MM-DD, the morning you leave. Always after `check_in`. */
+  check_out: string;
+  /** HH:MM:SS or null. */
+  check_in_time: string | null;
+  check_out_time: string | null;
+  notes: string | null;
+}
+
+export const STAY_SELECT =
+  'id,workspace_id,project_id,date_id,performance_id,name,address,city,country,lat,lng,phone,check_in,check_out,check_in_time,check_out_time,notes';
+
+const day = v.pipe(v.string(), v.isoDate());
+const clock = v.nullable(v.pipe(v.string(), v.regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/)));
+const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
+
+const fields = {
+  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200)),
+  address: text(300),
+  city: text(120),
+  country: v.nullable(v.pipe(v.string(), v.regex(/^[A-Za-z]{2}$/), v.toUpperCase())),
+  phone: text(40),
+  notes: text(1000),
+  check_in: day,
+  check_out: day,
+  check_in_time: clock,
+  check_out_time: clock,
+  lat: v.nullable(v.pipe(v.number(), v.minValue(-90), v.maxValue(90))),
+  lng: v.nullable(v.pipe(v.number(), v.minValue(-180), v.maxValue(180))),
+};
+
+const nightsAfter = (s: { check_in?: string; check_out?: string }) => !s.check_in || !s.check_out || s.check_out > s.check_in;
+
+export const StayCreateSchema = v.pipe(
+  v.object({
+    project_id: v.pipe(v.string(), v.uuid()),
+    date_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+    performance_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+    name: fields.name,
+    address: v.optional(fields.address),
+    city: v.optional(fields.city),
+    country: v.optional(fields.country),
+    phone: v.optional(fields.phone),
+    notes: v.optional(fields.notes),
+    check_in: fields.check_in,
+    check_out: fields.check_out,
+    check_in_time: v.optional(fields.check_in_time),
+    check_out_time: v.optional(fields.check_out_time),
+    lat: v.optional(fields.lat),
+    lng: v.optional(fields.lng),
+  }),
+  v.check((s) => nightsAfter(s), 'check_out must be after check_in'),
+);
+
+export const StayPatchSchema = v.pipe(
+  v.partial(v.object(fields)),
+  v.check((s) => Object.keys(s).length > 0, 'nothing to change'),
+);
+
+/** How many nights a stay books. */
+export function stayNights(s: Pick<Stay, 'check_in' | 'check_out'>): number {
+  return Math.round((Date.parse(`${s.check_out}T00:00:00Z`) - Date.parse(`${s.check_in}T00:00:00Z`)) / 86_400_000);
+}
+
+/** YYYY-MM-DD plus n days. */
+export function stayDayPlus(iso: string, n: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+export interface StayToday {
+  /** Where you sleep tonight (check-in ≤ day < check-out). */
+  tonight: Stay | null;
+  /** A stay you leave today, when it is not tonight's: «Salida del hotel 11h». */
+  leaving: Stay | null;
+  /** Tonight's night of the stay, 1-based, and how many it books. */
+  night: { n: number; of: number } | null;
+}
+
+/**
+ * THE HOTEL OF A DAY (H2): tonight's, and the one you leave in the morning
+ * when it is another. It does not vanish at midnight nor on the second day
+ * of several nights: it hangs from the days, not from a performance. With
+ * two stays tonight (a mistake, or two groups), the one that began latest.
+ */
+export function stayOn(stays: readonly Stay[], dayIso: string): StayToday {
+  const tonight =
+    stays
+      .filter((s) => s.check_in <= dayIso && dayIso < s.check_out)
+      .sort((a, b) => b.check_in.localeCompare(a.check_in))[0] ?? null;
+  const leaving = stays.find((s) => s.check_out === dayIso && s.id !== tonight?.id && (!tonight || s.name !== tonight.name)) ?? null;
+  return {
+    tonight,
+    leaving,
+    night: tonight ? { n: stayNights({ check_in: tonight.check_in, check_out: dayIso }) + 1, of: stayNights(tonight) } : null,
+  };
+}
+
+/** What «Mapa · hotel» searches: its name and where it is. */
+export function stayMapParts(s: Pick<Stay, 'name' | 'address' | 'city'>): string[] {
+  return [s.name, s.address, s.address && s.city && s.address.includes(s.city) ? null : s.city].filter((x): x is string => Boolean(x));
+}
+
+/** «11:00:00» → «11:00»; null stays null. */
+export function stayClock(t: string | null | undefined): string | null {
+  return t ? t.slice(0, 5) : null;
+}
+
+/** The stays a list of rows holds that touch a window of days (inclusive). */
+export function staysTouching(stays: readonly Stay[], from: string, to: string): Stay[] {
+  return stays.filter((s) => s.check_in <= to && s.check_out >= from);
+}

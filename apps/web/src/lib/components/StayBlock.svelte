@@ -1,0 +1,319 @@
+<script lang="ts" module>
+  import type { Stay } from '$lib/stay';
+  import { fetchJSON } from '$lib/api';
+
+  /** The project's hotels that touch a day: one key for the record, the trip and Hoy's piece. */
+  export function staysOfDayQuery(projectId: string, dayIso: string) {
+    return {
+      queryKey: ['stays', 'day', projectId, dayIso] as const,
+      staleTime: 5 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: Stay[] }>(`/api/stays?project_ids=${projectId}&from=${dayIso}&to=${dayIso}`, signal),
+    };
+  }
+</script>
+
+<script lang="ts">
+  /**
+   * THE HOTEL OF A DAY (H2, ADR-259): the stays of the project that touch
+   * this day, each with its address, its nights and «Mapa · hotel», and,
+   * for whoever edits, «Apuntar hotel» in three taps (the button, the name,
+   * «Guardar»). Written from a performance, the stay hangs from it; from a
+   * trip, from the trip. Check-in is the day, one night unless said.
+   *
+   *   Hotel Sauce                      [Mapa · hotel] [Llamar]
+   *   Calle Espoz y Mina 33, Zaragoza
+   *   28 nov → 30 nov · 2 noches · entrada 14h
+   */
+  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { toStore } from 'svelte/store';
+  import Button from '$lib/components/Button.svelte';
+  import MapLink from '$lib/components/MapLink.svelte';
+  import { addToast } from '$lib/components/Toast.svelte';
+  import { mutateJSON } from '$lib/api';
+  import { hourMark, localeDayMonth } from '$lib/datetime';
+  import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
+  import { telHref } from '$lib/ahora';
+  import { stayClock, stayDayPlus, stayMapParts, stayNights } from '$lib/stay';
+
+  interface Props {
+    projectId: string;
+    dayIso: string;
+    /** Where a new stay hangs. */
+    performanceId?: string | null;
+    dateId?: string | null;
+    /** The town a new stay starts in (the venue's, the trip's end). */
+    city?: string | null;
+    country?: string | null;
+    canEdit?: boolean;
+    /** Smaller, for a stop of the running order. */
+    compact?: boolean;
+    locale: Locale;
+  }
+
+  let { projectId, dayIso, performanceId = null, dateId = null, city = null, country = null, canEdit = false, compact = false, locale }: Props = $props();
+
+  const queryClient = useQueryClient();
+  const query = createQuery(toStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
+  let stays = $derived($query.data?.items ?? []);
+
+  /** null closed, 'new' the add form, else the stay being edited. */
+  let editing = $state<'new' | string | null>(null);
+  let f = $state({ name: '', address: '', city: '', phone: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
+
+  function open(s: Stay | null) {
+    f = s
+      ? {
+          name: s.name,
+          address: s.address ?? '',
+          city: s.city ?? '',
+          phone: s.phone ?? '',
+          notes: s.notes ?? '',
+          check_in: s.check_in,
+          nights: stayNights(s),
+          in_time: stayClock(s.check_in_time) ?? '',
+          out_time: stayClock(s.check_out_time) ?? '',
+        }
+      : { name: '', address: '', city: city ?? '', phone: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
+    editing = s ? s.id : 'new';
+  }
+
+  const changed = () => void queryClient.invalidateQueries({ queryKey: ['stays'] });
+  const fail = (err: unknown) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+
+  const save = createMutation({
+    mutationFn: () => {
+      const nights = Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1)));
+      const body = {
+        name: f.name.trim(),
+        address: f.address.trim() || null,
+        city: f.city.trim() || null,
+        phone: f.phone.trim() || null,
+        notes: f.notes.trim() || null,
+        check_in: f.check_in || dayIso,
+        check_out: stayDayPlus(f.check_in || dayIso, nights),
+        check_in_time: f.in_time || null,
+        check_out_time: f.out_time || null,
+      };
+      if (editing === 'new') {
+        return mutateJSON('POST', '/api/stays', {
+          ...body,
+          project_id: projectId,
+          performance_id: performanceId,
+          date_id: dateId,
+          ...(country && /^[A-Za-z]{2}$/.test(country) ? { country } : {}),
+        });
+      }
+      return mutateJSON('PATCH', `/api/stays/${editing}`, body);
+    },
+    onSuccess: () => {
+      changed();
+      editing = null;
+      addToast({ tone: 'success', message: t('edit.saved', locale) });
+    },
+    onError: fail,
+  });
+
+  const remove = createMutation({
+    mutationFn: (id: string) => mutateJSON('DELETE', `/api/stays/${id}`),
+    onSuccess: () => {
+      changed();
+      editing = null;
+    },
+    onError: fail,
+  });
+
+  const day = (iso: string) => localeDayMonth(iso, LOCALE_TAG[locale]);
+  /** «28 nov → 30 nov · 2 noches · entrada 14h · salida 11h». */
+  function when(s: Stay): string {
+    const n = stayNights(s);
+    return [
+      `${day(s.check_in)} → ${day(s.check_out)}`,
+      t(n === 1 ? 'stay.nights_one' : 'stay.nights_n', locale, { n }),
+      s.check_in_time ? t('stay.check_in_at', locale, { time: hourMark(s.check_in_time) }) : null,
+      s.check_out_time ? t('stay.check_out_at', locale, { time: hourMark(s.check_out_time) }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  }
+</script>
+
+<div class="stay" class:stay--compact={compact} data-testid="stay-block">
+  {#each stays as s (s.id)}
+    {#if editing === s.id}
+      {@render form()}
+    {:else}
+      <div class="stay__one" data-testid="stay-row">
+        <div class="stay__text">
+          <span class="stay__name">{s.name}</span>
+          {#if s.address || s.city}<span class="stay__line">{[s.address, s.address?.includes(s.city ?? '') ? null : s.city].filter(Boolean).join(', ')}</span>{/if}
+          <span class="stay__line stay__line--muted">{when(s)}</span>
+          {#if s.notes}<span class="stay__line stay__line--muted">{s.notes}</span>{/if}
+        </div>
+        <span class="stay__acts">
+          <MapLink class="stay__act" parts={stayMapParts(s)} changeIn="settings" testid="stay-map">{t('stay.map', locale)}</MapLink>
+          {#if s.phone}<a class="stay__act" href={telHref(s.phone)}>{t('stay.call', locale)}</a>{/if}
+          {#if canEdit}<button type="button" class="stay__act stay__act--quiet" onclick={() => open(s)}>{t('stay.edit', locale)}</button>{/if}
+        </span>
+      </div>
+    {/if}
+  {/each}
+
+  {#if editing === 'new'}
+    {@render form()}
+  {:else if canEdit && editing === null}
+    <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t(stays.length ? 'stay.add_another' : 'stay.add', locale)}</button>
+  {:else if stays.length === 0 && !canEdit && $query.isSuccess}
+    <span class="stay__line stay__line--muted">{t('stay.none', locale)}</span>
+  {/if}
+</div>
+
+{#snippet form()}
+  <form
+    class="stay__form"
+    data-testid="stay-form"
+    onsubmit={(e) => {
+      e.preventDefault();
+      if (f.name.trim()) $save.mutate();
+    }}
+  >
+    <label class="stay__field stay__field--wide"
+      ><span>{t('stay.name', locale)}</span><input bind:value={f.name} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
+    >
+    <label class="stay__field stay__field--wide"
+      ><span>{t('stay.address', locale)}</span><input bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
+    >
+    <label class="stay__field"><span>{t('create.city', locale)}</span><input bind:value={f.city} maxlength="120" /></label>
+    <label class="stay__field"><span>{t('stay.phone', locale)}</span><input bind:value={f.phone} maxlength="40" inputmode="tel" /></label>
+    <label class="stay__field"><span>{t('stay.check_in', locale)}</span><input type="date" bind:value={f.check_in} required /></label>
+    <label class="stay__field"><span>{t('stay.nights', locale)}</span><input type="number" min="1" max="60" step="1" inputmode="numeric" bind:value={f.nights} data-testid="stay-nights" /></label>
+    <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
+    <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
+    <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input bind:value={f.notes} maxlength="1000" /></label>
+    <span class="stay__form-acts">
+      <Button type="submit" size="xs" disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
+      <button type="button" class="stay__act stay__act--quiet" onclick={() => (editing = null)}>{t('create.cancel', locale)}</button>
+      {#if editing && editing !== 'new'}
+        {@const id = editing}
+        <button type="button" class="stay__act stay__act--quiet stay__act--end" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
+          >{t('stay.remove', locale)}</button
+        >
+      {/if}
+    </span>
+  </form>
+{/snippet}
+
+<style>
+  .stay {
+    display: grid;
+    gap: var(--space-s);
+    min-inline-size: 0;
+  }
+  .stay__one {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-m);
+  }
+  .stay__text {
+    display: grid;
+    gap: var(--space-2xs);
+    min-inline-size: 0;
+  }
+  .stay__name {
+    font-weight: 600;
+    color: var(--heading-color);
+  }
+  .stay__line {
+    font-size: var(--text-s);
+    color: var(--text-color);
+  }
+  .stay__line--muted {
+    color: var(--text-muted);
+  }
+  .stay--compact .stay__name {
+    font-weight: 500;
+  }
+  .stay__acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs);
+  }
+  .stay__acts :global(.stay__act),
+  .stay__act {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-target);
+    padding-inline: var(--space-s);
+    border: var(--line-hairline) solid var(--border-color-dark);
+    border-radius: var(--radius);
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    font-size: var(--text-s);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background var(--transition);
+  }
+  .stay__acts :global(.stay__act:hover),
+  .stay__act:hover {
+    background: var(--bg-hover);
+    text-decoration: none;
+  }
+  .stay__act--quiet {
+    border-color: transparent;
+    color: var(--text-muted);
+  }
+  .stay__act--end {
+    margin-inline-start: auto;
+  }
+  .stay__add {
+    justify-self: start;
+    min-block-size: var(--touch-target);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font: inherit;
+    font-size: var(--text-s);
+    cursor: pointer;
+  }
+  .stay__add:hover {
+    color: var(--text-color);
+  }
+  .stay__form {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
+    gap: var(--space-s);
+    padding: var(--space-s);
+    border: var(--line-hairline) solid var(--border-color-dark);
+    border-radius: var(--radius-m);
+  }
+  .stay__field {
+    display: grid;
+    gap: var(--space-2xs);
+    min-inline-size: 0;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .stay__field--wide {
+    grid-column: 1 / -1;
+  }
+  .stay__field input {
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-inline-size: 0;
+    min-block-size: var(--touch-target);
+    font-size: var(--text-s);
+  }
+  .stay__form-acts {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-s);
+  }
+</style>
