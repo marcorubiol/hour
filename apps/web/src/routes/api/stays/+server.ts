@@ -1,5 +1,5 @@
 /**
- * GET /api/stays — the hotels (`stay`, H2 / ADR-259) a reader can see.
+ * GET /api/stays — the hotels (`stay`, H2 / ADR-267) a reader can see.
  * Filters (union of the scope ones, like /api/dates):
  *   - ?project_ids=uuid,…  ?workspace_ids=uuid,…
  *   - ?date_id=uuid        the stays written from a trip

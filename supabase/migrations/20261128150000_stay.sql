@@ -1,4 +1,4 @@
--- H2 (repaso 28-11, ADR-259): el hotel como dato.
+-- H2 (repaso 28-11, ADR-267): el hotel como dato.
 --
 -- Hasta hoy el hotel era una línea de texto en `performance.logistics.hotel`
 -- (ADR-146 § 4) y el PR #81 tendió un puente sin migración (ADR-256 § 5): la
@@ -324,7 +324,7 @@ BEGIN
   || CASE WHEN v_share.role IN ('performer', 'tech_manager')
           THEN jsonb_build_object('travel', private.performance_trips_jsonb(p.id, false, false))
           ELSE '{}'::jsonb END
-  -- H2 (ADR-259): los hoteles del día, con los viajes: para quien viaja, nunca venue.
+  -- H2 (ADR-267): los hoteles del día, con los viajes: para quien viaja, nunca venue.
   || CASE WHEN v_share.role IN ('performer', 'tech_manager')
           THEN jsonb_build_object('stays', COALESCE((
             SELECT jsonb_agg(jsonb_build_object(

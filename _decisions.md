@@ -9140,3 +9140,19 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Cambios de datos.** Sin esquema. API: `POST /api/performances` y `/series` aceptan `start_at`; el resumen de conversaciones añade `due.ours`; las fechas del Planificador traen sus tramos (`stages=1`). `CACHE_SCHEMA` 45.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-planificador`.
+
+## [2026-11-28] ADR-267 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
+
+**Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`). Marco eligió la opción A en H2, H3, H5, H8, S9 y G6.
+
+**Decisión.**
+1. **El hotel como dato (H2).** Una estancia (`stay`) tiene nombre, dirección, ciudad, teléfono, entrada y salida (las noches son la resta), horas y notas; cuelga del proyecto y de sus días, y del viaje o la función desde donde se apuntó. Sustituye a la línea `logistics.hotel` y a su puente (ADR-256 § 5): la migración convierte los textos (nombre, dirección, «3 nits», «check-in 14h»; «segona nit» del mismo hotel alarga la estancia) y quita la clave. Hoy enseña el hotel de esta noche («noche 2 de 2») y el que dejas esta mañana, también a medianoche y el segundo día; la tarjeta tiene «Mapa · teatro» y «Mapa · hotel». Se apunta en tres toques desde la parada «Noche» de la ficha y desde el viaje. La hoja de ruta lo lleva con los viajes (quien viaja, nunca la sala). `lat`/`lng` quedan vacías para «comer cerca del hotel».
+2. **«Llego tarde» desde la app (H3).** La tarjeta del día de la función lleva la pieza de la hoja pública para quien está en la lista, dijo «voy» o produce. Avisa a producción; si avisa producción, al resto de quien va (la banda la ven quienes leen la función, menos quien envía). Dice la nueva hora, sin alarma, y ofrece WhatsApp con el texto escrito y «Llamar a …». Un aviso puede salir de la sesión (`source = 'app'`, `reporter_id`) además del enlace personal.
+3. **«Mañana» dentro de la pieza (H5).** Cuando nada de hoy queda por delante, la pieza enseña la salida del hotel, tu primera hora de mañana y el hotel de mañana si cambia; la casilla de mañana no se repite en «Lo que viene». Los avisos de trabajo de «Lo que viene» (el ámbar y los pendientes) callan de 22h a 8h.
+4. **La ficha en dos modos (H8).** Hasta la víspera, el talón pide también el hotel cuando un viaje de la función sale o vuelve otro día (si la lista del proyecto no lo pide ya). El día de la función, lo hecho se pliega y las acciones son cuatro, grandes: Muelle de carga, Mapa · hotel, Llamar a …, Equipo.
+5. **El bolo en una línea (S9).** Bajo el pase, «Bolo 2 funciones · cobrado en parte · 5.200 € · con Teatro de las Esquinas ›»: el dinero (solo con `read:money`) abre el bolo en Cuentas y la sala abre la conversación. «Hablar» pasa a «Equipo». «‹ Volver» se ve también en escritorio en la página de la función.
+6. **Cerrar el bolo (G6).** Del día siguiente a la última función y durante tres días, un bolo por facturar pide una vez en Hoy: «Zaragoza terminado: ¿emitimos la factura de 5.200 € y revisamos los 4 gastos?» con «Cerrar el bolo», que abre el bolo en Cuentas. Neutro, no ámbar.
+
+**Cambios de datos.** Migraciones `20261128150000_stay.sql` (tabla `stay`, RLS por `read:performance`/`edit:performance`, textos migrados, `get_public_roadsheet` con `stays`) y `20261128151000_late_from_app.sql` (`roadsheet_late_notice.share_id` opcional y `reporter_id`, `late_state`, `report_late`, `roadsheet_late_notices` sin el aviso propio). API: `/api/stays`, `/api/stays/:id`, `/api/performances/:id/late`; la hoja lleva `stays`. `CACHE_SCHEMA` 46.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).

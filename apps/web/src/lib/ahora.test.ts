@@ -97,7 +97,7 @@ describe('parking and load access: fixed keys in logistics', () => {
       load_access: 'c/ Ballesteries',
     });
   });
-  test('the hotel is data now (ADR-259): a «hotel» line is just a line', () => {
+  test('the hotel is data now (ADR-267): a «hotel» line is just a line', () => {
     expect(logisticsLines({ Hotel: 'Ultònia · check-in 14h' })).toEqual({});
   });
   test('other lines stay in the details', () => {

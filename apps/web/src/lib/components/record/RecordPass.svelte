@@ -167,7 +167,7 @@
     stubTestid?: string;
     /** The «Mapa» link, so the page can open its chooser from «Cambiar». */
     mapLink?: ReturnType<typeof MapLink> | undefined;
-    /** H8 (ADR-259): «prep» until the eve, the stub says what is missing;
+    /** H8 (ADR-267): «prep» until the eve, the stub says what is missing;
         «gig» on the day, what is done folds and the acts grow for the thumb. */
     mode?: 'prep' | 'gig';
   }

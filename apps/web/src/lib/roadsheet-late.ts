@@ -54,7 +54,7 @@ export interface PublicLate {
 }
 
 /**
- * «Llego tarde» from the app (H3, ADR-259, `late_state`): the public one's
+ * «Llego tarde» from the app (H3, ADR-267, `late_state`): the public one's
  * shape plus who produces and whom to call or write. `production`: the
  * caller edits the performance, so the notice goes to the rest of who goes.
  */

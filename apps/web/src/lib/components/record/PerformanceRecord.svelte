@@ -1032,7 +1032,7 @@
   let passPlace = $derived(
     [perf?.venue?.name ?? perf?.venue_name, placeLine].filter(Boolean).join(' · '),
   );
-  /* H8 (ADR-259): THE PASS IN TWO MODES. Until the eve, preparing: the stub
+  /* H8 (ADR-267): THE PASS IN TWO MODES. Until the eve, preparing: the stub
      says what is missing. On the day, the gig: what is done folds and the
      acts are the ones you need there, big: the load-in dock, the hotel,
      the venue's call and the team. */
@@ -1086,7 +1086,7 @@
     return out;
   });
 
-  /* S9 (ADR-259): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
+  /* S9 (ADR-267): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
      cobrado en parte · 5.512 € · con Teatro de las Esquinas ›»: a tap to its
      money (Cuentas), another to the conversation. The money only for whoever
      reads it (`read:money`, the bolo link); the venue for everyone. */
@@ -1214,7 +1214,7 @@
   }
 
   let logistics = $derived(logisticsLines(perf?.logistics));
-  /* THE HOTEL AS DATA (H2, ADR-259): the project's stays that touch the
+  /* THE HOTEL AS DATA (H2, ADR-267): the project's stays that touch the
      day, the same cache as Hoy's piece and the trip. The night is a stop
      when there is one, or when whoever edits can write it there. */
   const staysQuery = createQuery(

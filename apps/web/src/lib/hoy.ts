@@ -422,7 +422,7 @@ export function composerSpace(spaces: readonly { id: string }[], picks: readonly
 }
 
 /**
- * «MAÑANA» INSIDE THE PIECE (H5, ADR-259; ADR-234 § 3): what comes is
+ * «MAÑANA» INSIDE THE PIECE (H5, ADR-267; ADR-234 § 3): what comes is
  * tomorrow and nothing of today is still ahead (or today has no hours), so
  * the piece prepares tomorrow (leaving the hotel, the first hour, tomorrow's
  * hotel) and tomorrow's tile of «Lo que viene» is not drawn a second time.
@@ -443,7 +443,7 @@ export function workQuiet(now: Date, tz: string): boolean {
 }
 
 /**
- * «CERRAR EL BOLO» (G6, ADR-259): the day after its last performance, and
+ * «CERRAR EL BOLO» (G6, ADR-267): the day after its last performance, and
  * for three days, a bolo still to invoice asks once in Hoy («Zaragoza
  * terminado: ¿emitimos la factura…?»). What forgetting costs most is money.
  * The latest one first; Hoy draws one.

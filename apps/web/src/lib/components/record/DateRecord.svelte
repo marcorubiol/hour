@@ -422,7 +422,7 @@
           workspaceId={row.project?.workspace_id ?? null}
         />
       </section>
-      <!-- H2 (ADR-259): where the trip sleeps, written from the trip. The
+      <!-- H2 (ADR-267): where the trip sleeps, written from the trip. The
            arrival day's hotels, and the one it leaves that morning. -->
       {#if row.project}
         <section class="date-record__section" aria-label={t('stay.name', locale)} data-testid="trip-stay">

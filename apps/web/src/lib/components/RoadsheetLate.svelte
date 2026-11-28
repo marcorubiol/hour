@@ -10,7 +10,7 @@
    * line, who receives it by name, ADR-177 § 6); after, the notice stays on
    * top with its state («Núria lo ha visto») and «Cambiar», which sends again.
    *
-   * IN THE APP TOO (H3, ADR-259): Hoy's piece mounts the same piece with the
+   * IN THE APP TOO (H3, ADR-267): Hoy's piece mounts the same piece with the
    * performance instead of a token (`AppLate`). When production warns, it
    * goes to the rest of who goes. Neon: the new hour, no alarm («Llegas
    * hacia las 17:20»), and a way out besides the app, WhatsApp with the

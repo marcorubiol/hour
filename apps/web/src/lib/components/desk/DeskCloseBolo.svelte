@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «CERRAR EL BOLO» (G6, ADR-259): the day after a bolo's last performance,
+   * «CERRAR EL BOLO» (G6, ADR-267): the day after a bolo's last performance,
    * one card under the day: «Zaragoza terminado: ¿emitimos la factura de
    * 5.512 € y revisamos los 4 gastos?» and its button, to the bolo in
    * Cuentas (where the invoice is issued and the expenses reviewed). Neutral,

@@ -1,5 +1,5 @@
 /**
- * PATCH /api/stays/:id — change a hotel (H2, ADR-259): its name, address,
+ * PATCH /api/stays/:id — change a hotel (H2, ADR-267): its name, address,
  * days, hours, phone, notes. DELETE removes it (a stay is not history: no
  * soft delete). Both RLS-gated on `edit:performance` of its project.
  *

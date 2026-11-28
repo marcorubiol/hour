@@ -1,4 +1,4 @@
--- H3 (repaso 28-11, ADR-259): «Llego tarde» también desde la app.
+-- H3 (repaso 28-11, ADR-267): «Llego tarde» también desde la app.
 --
 -- Hasta hoy (121 B, ADR-183) un aviso solo salía de la hoja pública personal
 -- de un técnico: necesitaba su enlace (`share_id`). Quien usa la app no lo

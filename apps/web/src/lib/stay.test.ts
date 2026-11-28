@@ -24,7 +24,7 @@ const stay = (over: Partial<Stay>): Stay => ({
   ...over,
 });
 
-describe('the hotel of a day (H2, ADR-259)', () => {
+describe('the hotel of a day (H2, ADR-267)', () => {
   test('tonight is the stay whose nights hold the day, also the second of several', () => {
     const s = stay({});
     expect(stayOn([s], '2026-11-28')).toMatchObject({ tonight: s, leaving: null, night: { n: 1, of: 2 } });

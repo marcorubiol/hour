@@ -271,7 +271,7 @@
       wide desktop, with the Planner lens on. `phone`/`wide` are declared
       further down: read them inside the closure. */
   const plannerCard = () => lensOn('planner') && (phone.current || wide.current);
-  /* H5 (ADR-259): when the piece already says «Mañana», tomorrow's tile is
+  /* H5 (ADR-267): when the piece already says «Mañana», tomorrow's tile is
      not drawn a second time. */
   let tiles = $derived.by(() => {
     const inPiece = tomorrowInPiece(agenda, nextThing, today);
@@ -293,7 +293,7 @@
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
-  /* THE HOTEL AS DATA (H2, ADR-259): the stays that touch today or tomorrow
+  /* THE HOTEL AS DATA (H2, ADR-267): the stays that touch today or tomorrow
      in the spaces read, narrowed by the scope; a stay written from a trip
      that is not yours stays out with the trip. */
   const staysQuery = createQuery(
@@ -889,7 +889,7 @@
       nothingOwed: positions.every((p) => p.owed === 0),
     };
   });
-  /* «CERRAR EL BOLO» (G6, ADR-259): the day after, the latest bolo still to
+  /* «CERRAR EL BOLO» (G6, ADR-267): the day after, the latest bolo still to
      invoice, with its expenses counted (one more read, only then). */
   let closeBolo = $derived.by(() => {
     if (!$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;

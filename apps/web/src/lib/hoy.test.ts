@@ -463,7 +463,7 @@ describe('composerSpace: «+» writes where today is (ADR-256)', () => {
   });
 });
 
-describe('«Mañana» inside the piece and the quiet night (H5, ADR-259)', async () => {
+describe('«Mañana» inside the piece and the quiet night (H5, ADR-267)', async () => {
   const { tomorrowInPiece, workQuiet } = await import('./hoy');
   const at = (x: string | null) => ({ at: x });
   it('nothing of today left: tomorrow goes in the piece', () => {
@@ -486,7 +486,7 @@ describe('«Mañana» inside the piece and the quiet night (H5, ADR-259)', async
   });
 });
 
-describe('«Cerrar el bolo» the day after (G6, ADR-259)', async () => {
+describe('«Cerrar el bolo» the day after (G6, ADR-267)', async () => {
   const { bolosToClose } = await import('./hoy');
   const bolo = (over: Record<string, unknown>) =>
     ({

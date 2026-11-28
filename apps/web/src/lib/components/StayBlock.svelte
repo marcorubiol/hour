@@ -15,7 +15,7 @@
 
 <script lang="ts">
   /**
-   * THE HOTEL OF A DAY (H2, ADR-259): the stays of the project that touch
+   * THE HOTEL OF A DAY (H2, ADR-267): the stays of the project that touch
    * this day, each with its address, its nights and «Mapa · hotel», and,
    * for whoever edits, «Apuntar hotel» in three taps (the button, the name,
    * «Guardar»). Written from a performance, the stay hangs from it; from a

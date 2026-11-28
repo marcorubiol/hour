@@ -90,7 +90,7 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
-    /** The hotels in scope that touch today or tomorrow (H2, ADR-259). */
+    /** The hotels in scope that touch today or tomorrow (H2, ADR-267). */
     stays?: readonly Stay[];
     locale: Locale;
   }
@@ -276,7 +276,7 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
-  /* THE HOTEL AS DATA (H2, ADR-259): tonight's, from the days and not from
+  /* THE HOTEL AS DATA (H2, ADR-267): tonight's, from the days and not from
      a performance, so it is there at midnight and on the second of several
      nights; and the one you leave this morning, until you have left it. */
   let stay = $derived(stayOn(stays, today));
@@ -307,7 +307,7 @@
   );
   /** «Mapa · hotel»: tonight's, else the one you are leaving. */
   let stayMap = $derived(stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
-  /* «LLEGO TARDE» (H3, ADR-259): on the performance's day, for who goes or
+  /* «LLEGO TARDE» (H3, ADR-267): on the performance's day, for who goes or
      produces; the base says whether (`late_state`). A notice is for now:
      never from a device's old copy. */
   const lateQuery = createQuery(
@@ -426,7 +426,7 @@
   );
   let headRest = $derived(yours ? inWords(minutesTo(yours.at, now)) : shows ? showsLeft : left);
 
-  /* «MAÑANA» INSIDE THE PIECE (H5, ADR-259; ADR-234 § 3): once nothing of
+  /* «MAÑANA» INSIDE THE PIECE (H5, ADR-267; ADR-234 § 3): once nothing of
      today is still ahead, what is decided before sleeping, in the day's own
      rows: leaving the hotel, the first hour (yours when the list names you)
      and tomorrow's hotel when it is another. Tomorrow's tile is not drawn

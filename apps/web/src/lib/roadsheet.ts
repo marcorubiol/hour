@@ -42,7 +42,7 @@
  *     tech_manager, never the venue. The trips of the performance's day and
  *     its eve, of the same project (`tripsOfPerformance`), with their timed
  *     stages; who goes is only who said «voy» (ADR-147), never the cast.
- *   - `stays` (H2, ADR-259), the hotels of the day, ride with `travel`: the
+ *   - `stays` (H2, ADR-267), the hotels of the day, ride with `travel`: the
  *     travelling party's, never the venue's (the old `logistics.hotel` line
  *     never reached the venue either).
  *
@@ -382,7 +382,7 @@ export interface PerformanceBundle {
   materials?: RoadsheetMaterial[];
   /** The trips of the day and its eve (`tripsOfPerformance`); absent = not read. */
   travel?: RoadsheetTrip[];
-  /** H2 (ADR-259): the project's hotels that touch the day; absent = not read. */
+  /** H2 (ADR-267): the project's hotels that touch the day; absent = not read. */
   stays?: Stay[];
   /** ADR-226: who the venue calls; absent or null = nobody to call. */
   company_contact?: CompanyContact | null;
@@ -410,7 +410,7 @@ export interface Roadsheet {
   /** ADR-166. On the public sheet since 20261102150000: `get_public_roadsheet`
       sends the trips already cut, for performer and tech_manager only. */
   travel?: RoadsheetTrip[] | null;
-  /** H2 (ADR-259): the hotels of the day, with the trips (the travelling
+  /** H2 (ADR-267): the hotels of the day, with the trips (the travelling
       party's, never the venue's). */
   stays?: Stay[] | null;
   /** Denormalized fallback when there is no venue row. */

@@ -257,7 +257,7 @@ describe('words', () => {
   });
 });
 
-describe('the way out of the app (H3, ADR-259)', () => {
+describe('the way out of the app (H3, ADR-267)', () => {
   test('WhatsApp to the number, digits only, with the words written', async () => {
     const { whatsappHref } = await import('./roadsheet-late');
     expect(whatsappHref('+34 600 11 22 33', 'Llego tarde: hacia las 17:20.')).toBe('https://wa.me/34600112233?text=Llego%20tarde%3A%20hacia%20las%2017%3A20.');
