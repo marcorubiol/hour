@@ -107,6 +107,7 @@
   class:chat--picking={picking && !!pick}
   class:chat--flush={flush}
   class:chat--act={!!act}
+  class:chat--due={due}
   data-group={group || undefined}
 >
   {#if picking && pick}<span class="chat__pick">{@render pick()}</span>{/if}
@@ -339,6 +340,15 @@
     }
     .chat__lead {
       color: var(--text-color);
+    }
+    /* What is ours to answer says it whole, up to two lines (ADR-259): its
+       words are what decides whether to open it. */
+    .chat--due .chat__last {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
     }
     /* Sin leer: una cifra en un círculo, el único color de la fila. */
     .chat__unread {

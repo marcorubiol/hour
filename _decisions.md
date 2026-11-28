@@ -9139,3 +9139,17 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Datos.** Sin tablas: una función de lectura (`conversation_feed`, firma de 19 a 20). `CACHE_SCHEMA` sube (el panel trae `stages`; la lista, `stage`).
 
 **Cómo se revierte.** Revertir los commits de C1 en la rama `claude/repaso-conversaciones` y la migración (DROP de la firma de 20 y el bloque de 20261103120000).
+
+## [2026-11-28] ADR-259 · La fila dice lo que se dijo: el trozo del cuerpo (cierra lo que ADR-176 dejó pendiente)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H3). La segunda línea de la fila leía el asunto del último evento; lo apuntado a mano no tiene asunto, así que sin buzón ninguna fila decía qué contestaron. El PR #81 puso un puente (el Worker leía la primera línea de lo apuntado sin asunto, sólo en la lista común). Marco eligió la opción A (C2): «Xavier: Ens interessa el 12. Ens podeu enviar el rider…».
+
+**Decisión.**
+1. **La fila dice el trozo del cuerpo de lo último dicho**, antes que el asunto: quién («Tú», o su contacto si no se llama como la casa) y lo que dijo. Una llamada o una reunión lo dicen delante («Tú: Llamada · tornar a trucar dimarts»). Sin cuerpo, el asunto; sin nada, la clase. La regla de la fila es `saidLine` (`$lib/conversation-row`), la misma para la lista, Hoy y las fichas.
+2. **El trozo lo calcula la base** (`private.said_snippet`, migración `20261128130100`): el cuerpo hasta la cita del mensaje anterior («>», «On … wrote:», «El … va escriure:», «-----Original Message-----»), sin el saludo de la primera línea («Hola Marco,»), en una línea y 160 caracteres como mucho. Llega en `conversation_feed` (`last.snippet`) y, para toda lectura por PostgREST, como campo calculado (`snippet:conversation_event_said` en el embebido `last_turn`). Un mensaje importado de un chat lee el cuerpo de su `channel_message`.
+3. **Lo que te toca lo dice entero**, hasta dos renglones (con el punto de ADR-258).
+4. Se quita el puente del PR #81 (`lastSnippets`).
+
+**Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-258 en esta rama (la fila trae `snippet`).
+
+**Cómo se revierte.** Revertir el commit de C2 y volver a correr la función de 20261128130000; `DROP FUNCTION public.conversation_event_said(public.conversation_event), private.said_snippet(text)`.

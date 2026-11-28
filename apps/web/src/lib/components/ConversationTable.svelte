@@ -278,7 +278,12 @@
     const title = (byProject ? item.project!.name : organizationOf(item)) ?? item.person?.full_name ?? '—';
     const turn = rowTurn({ ...relation, reply_settled_at: item.reply_settled_at, next_action_at: item.next_action_at, bolos: item.bolos ?? undefined }, now, locale);
     const due = stages && (turn?.reason === 'reply' || turn?.reason === 'follow_up');
-    const said = rowLast({ last: relation.last ? (item.last_turn?.[0] ?? null) : null, last_in: relation.last_in, last_mailout: item.last_mailout }, locale);
+    const contact = item.person?.full_name ?? null;
+    const said = rowLast(
+      { last: relation.last ? (item.last_turn?.[0] ?? null) : null, last_in: relation.last_in, last_mailout: item.last_mailout },
+      locale,
+      contact && contact.trim().toLowerCase() !== (organizationOf(item) ?? '').trim().toLowerCase() ? contact : null,
+    );
     return {
       item,
       title,

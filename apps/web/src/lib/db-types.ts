@@ -6130,6 +6130,10 @@ export type Database = {
           venue_name: string | null
         }[]
       }
+      conversation_event_said: {
+        Args: { e: Database["public"]["Tables"]["conversation_event"]["Row"] }
+        Returns: string
+      }
       conversation_feed: {
         Args: {
           p_city?: string

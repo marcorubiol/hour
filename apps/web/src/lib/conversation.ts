@@ -379,7 +379,7 @@ export interface ConversationItem extends Tables<'conversation'> {
   /** Primary first, then current, then closed; empty if none is readable. */
   contacts: ConversationContact[];
   /** Its last directional email, message or call (GET /api/conversations, ADR-117): whose turn it is. */
-  last_turn?: { direction: 'inbound' | 'outbound'; occurred_at: string; kind?: string | null; subject?: string | null }[] | null;
+  last_turn?: { direction: 'inbound' | 'outbound'; occurred_at: string; kind?: string | null; subject?: string | null; snippet?: string | null }[] | null;
   /** Its last inbound one: whether they ever answered (ADR-138). */
   last_in?: { occurred_at: string }[] | null;
   /** Its organization has a done bolo in an earlier season (`conversation_regular`). */

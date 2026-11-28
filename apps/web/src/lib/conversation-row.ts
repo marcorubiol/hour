@@ -8,7 +8,7 @@
  */
 
 import { mailoutOutcome, shownTurn, type RowMailout, type TurnRow } from './conversation-overview';
-import { relativeContactDate } from './conversation';
+import { eventKindLabel, relativeContactDate, type ConversationEventKind } from './conversation';
 import type { ConversationBolo } from './conversation-relation';
 import { dayMonth, localDayISO } from './datetime';
 import { t, type Locale } from './i18n';
@@ -81,22 +81,43 @@ export function mailoutLabel(m: RowMailout, lastIn: string | null, locale: Local
   return t(`conversations.row_mailout_${outcome}`, locale, { when }).trim();
 }
 
+/** Lo último dicho, como lo lee la fila: quién, cómo y el trozo de lo que dijo. */
+export interface SaidEvent {
+  direction: 'inbound' | 'outbound';
+  kind?: string | null;
+  subject?: string | null;
+  /** El trozo del cuerpo (`private.said_snippet`, ADR-259). */
+  snippet?: string | null;
+}
+
 /**
- * La última línea: quién («Tú» si fuimos nosotros, nada si fueron ellos) y el
- * asunto o la clase de evento; sin historial, el último envío que recibió.
+ * Lo que se dijo (ADR-259, C2): quién («Tú», o su contacto) y el trozo del
+ * cuerpo; sin cuerpo, el asunto. Una llamada o una reunión lo dicen delante
+ * («Llamada · tornar a trucar dimarts»). Sin nadie a quien nombrar (de fuera,
+ * sin contacto distinto de la casa), la clase va delante.
+ */
+export function saidLine(ev: SaidEvent, person: string | null, locale: Locale): { lead: string | null; last: string | null } {
+  const said = ev.snippet || ev.subject || null;
+  const how = ev.kind && ev.kind !== 'email' && ev.kind !== 'message' ? eventKindLabel(ev.kind as ConversationEventKind, locale) : null;
+  const who = ev.direction === 'outbound' ? t('threads.you', locale) : person;
+  if (!who) return { lead: how, last: said };
+  return { lead: who, last: how ? (said ? `${how} · ${said}` : how) : said };
+}
+
+/**
+ * La última línea: lo último dicho (`saidLine`); sin historial, el último
+ * envío que recibió.
  */
 export function rowLast(
   row: {
-    last: { direction: 'inbound' | 'outbound'; kind?: string | null; subject?: string | null } | null;
+    last: SaidEvent | null;
     last_in: { occurred_at: string } | null;
     last_mailout?: RowMailout | null;
   },
   locale: Locale,
+  person: string | null = null,
 ): { lead: string | null; last: string | null } {
-  if (row.last) {
-    const what = row.last.subject || (row.last.kind ? t(`conversations.kind_${row.last.kind}`, locale) : null);
-    return { lead: row.last.direction === 'outbound' ? t('threads.you', locale) : null, last: what };
-  }
+  if (row.last) return saidLine(row.last, person, locale);
   if (row.last_mailout) return { lead: null, last: mailoutLabel(row.last_mailout, row.last_in?.occurred_at ?? null, locale) };
   return { lead: null, last: null };
 }

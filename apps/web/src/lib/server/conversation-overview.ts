@@ -53,8 +53,9 @@ export function setScope(search: URLSearchParams, projectIds: string[], workspac
   }
 }
 
-/** El último correo, mensaje o llamada con dirección: el que decide el turno. */
-const LAST_TURN_EMBED = 'last_turn:conversation_event(direction,occurred_at,kind,subject:metadata->>subject)';
+/** El último correo, mensaje o llamada con dirección: el que decide el turno, con el trozo de lo dicho (ADR-259). */
+const LAST_TURN_EMBED =
+  'last_turn:conversation_event(direction,occurred_at,kind,subject:metadata->>subject,snippet:conversation_event_said)';
 
 /** El último que vino de fuera: si han contestado alguna vez (la relación, ADR-138). */
 const LAST_IN_EMBED = 'last_in:conversation_event(occurred_at)';

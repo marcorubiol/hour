@@ -5,10 +5,10 @@
 
 import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, timeInTz } from './datetime';
 import { LOCALE_TAG, t, type Locale } from './i18n';
-import { eventKindLabel, type ConversationEventKind, type ConversationItem } from './conversation';
+import type { ConversationItem } from './conversation';
 import { daysSince, notNowInForce, relationLabel, type Relation, type RelationInput } from './conversation-relation';
 import type { TurnBolo, TurnEvent, TurnRow } from './conversation-overview';
-import { rowTurn, type RowTurn } from './conversation-row';
+import { rowTurn, saidLine, type RowTurn } from './conversation-row';
 import { zoneDay } from './zone-format';
 
 function dayInZone(iso: string, tz: string): string {
@@ -83,10 +83,7 @@ export function chatLast(c: ChatSource, locale: Locale): { lead: string | null; 
   const ev = c.last;
   // Nada dicho aún: sin contactar lo dice; una contactada por sello dice su relación.
   if (!ev) return { lead: null, last: c.relation && c.relation !== 'never' ? relationLabel(c.relation, locale) : t('chat.never', locale) };
-  const kind = ev.kind as ConversationEventKind | null | undefined;
-  const said = ev.subject || ev.snippet || null;
-  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: said };
-  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: said };
+  return saidLine(ev, c.person, locale);
 }
 
 /**
