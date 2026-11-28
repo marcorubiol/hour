@@ -399,6 +399,7 @@
   "perf.hold_notice_suffix": "dies abans",
   "perf.hold_notice_none": "sense termini: aquesta opció mai es torna urgent",
   "perf.hold_notice_not_saved": "Creada, però el termini no s’ha desat. Ajusta’l des de la fitxa de la funció.",
+  "perf.start_not_saved": "Afegida, però sense l'hora: posa-la a la fitxa.",
   "perf.hold_notice_not_saved@music": "Creat, però el termini no s’ha desat. Ajusta’l des de la fitxa del concert.",
   "perf.hold_notice_invalid": "El termini ha de ser un nombre enter de dies entre 0 i 365: no s’ha desat res.",
   "perf.bolo": "Bolo",

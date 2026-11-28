@@ -364,6 +364,7 @@
   "perf.hold_notice_suffix": "jours avant",
   "perf.hold_notice_none": "pas d’échéance : cette option ne devient jamais urgente",
   "perf.hold_notice_not_saved": "Créée, mais l’échéance n’a pas été enregistrée. Réglez-la depuis la fiche de la représentation.",
+  "perf.start_not_saved": "Ajoutée, mais sans l’heure : mets-la sur la fiche.",
   "perf.hold_notice_not_saved@music": "Créé, mais l’échéance n’a pas été enregistrée. Réglez-la depuis la fiche du concert.",
   "perf.hold_notice_invalid": "L’échéance doit être un nombre entier de jours entre 0 et 365. Rien n’a été enregistré.",
   "perf.bolo": "Contrat",

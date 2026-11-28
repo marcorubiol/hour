@@ -4,6 +4,7 @@ import {
   StageInputSchema,
   TRANSPORT_MODES,
   chainedFrom,
+  arrivesDaysLater,
   legRoute,
   placeStage,
   sameOrder,
@@ -15,6 +16,7 @@ import {
   tripGroupHead,
   tripGroupName,
   tripSpan,
+  tripSpanPatch,
   zoneNote,
 } from './travel-stage';
 
@@ -274,5 +276,45 @@ describe('tripSpan (P6)', () => {
   });
   it('is null without any hour', () => {
     expect(tripSpan([{ depart_at: null, arrive_at: '2026-11-28T08:00:00Z' }])).toBeNull();
+  });
+});
+
+describe('tripSpanPatch (review 2 and 9)', () => {
+  const madrid = (iso: string) => new Date(Date.parse(iso) + 3_600_000).toISOString().slice(0, 10);
+  const leg = { depart_at: '2026-12-26T08:00:00Z', arrive_at: '2026-12-26T12:00:00Z' };
+  it('leaves a trip over several days alone, all day or not', () => {
+    expect(tripSpanPatch({ starts_at: '2026-12-26T00:00:00.000Z', ends_at: '2026-12-28T00:00:00.000Z', all_day: true }, [leg], null, madrid)).toBeNull();
+    expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: '2026-12-28T18:00:00Z', all_day: false }, [leg], null, madrid)).toBeNull();
+  });
+  it('a one-day trip takes its legs hours', () => {
+    expect(tripSpanPatch({ starts_at: '2026-12-26T00:00:00.000Z', ends_at: null, all_day: true }, [leg], null, madrid)).toEqual({
+      starts_at: '2026-12-26T08:00:00.000Z',
+      ends_at: '2026-12-26T12:00:00.000Z',
+      all_day: false,
+    });
+  });
+  it('nothing to do when it already says so', () => {
+    expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: '2026-12-26T12:00:00Z', all_day: false }, [leg], null, madrid)).toBeNull();
+  });
+  it('losing its last timed leg makes it all day again, on its day', () => {
+    expect(
+      tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: '2026-12-26T12:00:00Z', all_day: false }, [], [leg], madrid),
+    ).toEqual({ starts_at: '2026-12-26T00:00:00.000Z', ends_at: null, all_day: true });
+    // A trip timed by hand, whose legs never had hours, keeps its hours.
+    expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: null, all_day: false }, [], [], madrid)).toBeNull();
+  });
+});
+
+describe('arrivesDaysLater (review 5)', () => {
+  it('a night train arrives a day later; a morning one the same day', () => {
+    expect(arrivesDaysLater({ depart_at: '2026-12-26T22:00:00Z', arrive_at: '2026-12-27T06:00:00Z' }, 'Europe/Madrid')).toBe(1);
+    expect(arrivesDaysLater({ depart_at: '2026-12-26T08:00:00Z', arrive_at: '2026-12-26T12:00:00Z' }, 'Europe/Madrid')).toBe(0);
+  });
+  it('reads each end in its own clock, and is 0 without both hours', () => {
+    // Leaves 23h30 Madrid, lands 23h50 London the same day.
+    expect(
+      arrivesDaysLater({ depart_at: '2026-12-26T22:30:00Z', arrive_at: '2026-12-26T23:50:00Z', arrive_tz: 'Europe/London' }, 'Europe/Madrid'),
+    ).toBe(0);
+    expect(arrivesDaysLater({ depart_at: null, arrive_at: '2026-12-27T06:00:00Z' }, 'Europe/Madrid')).toBe(0);
   });
 });

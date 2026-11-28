@@ -253,14 +253,45 @@ describe('replayOrder (P4: written without the live doc)', () => {
     const current = [slot('load_in', '14:00'), slot(null, '17:00', 'prensa')];
     expect(replayOrder(base, next, current).map((s) => s.kind ?? s.label)).toEqual(['load_in', 'prensa', 'start']);
   });
-  test('what was removed goes, an edit is a removal and an addition', () => {
-    const base = [slot('start', '19:00'), slot('loadout', '22:00')];
-    const next = [slot('start', '19:30')];
-    const current = [slot('start', '19:00'), slot('loadout', '22:00')];
-    expect(replayOrder(base, next, current)).toEqual([slot('start', '19:30')]);
+  test('what was removed goes, an edit takes its new hour', () => {
+    const base = [{ ...slot('start', '19:00'), id: 's' }, { ...slot('loadout', '22:00'), id: 'l' }];
+    const next = [{ ...slot('start', '19:30'), id: 's' }];
+    expect(replayOrder(base, next, base)).toEqual([{ ...slot('start', '19:30'), id: 's' }]);
   });
   test('nothing twice: a moment the doc already has is not added again', () => {
     const next = [slot('start', '19:00')];
     expect(replayOrder([], next, next)).toEqual(next);
+  });
+});
+
+describe('replayOrder matches moments by id (review 1)', () => {
+  const feed = (id: string, kind: string, hh: string): ScheduleSlotInput => ({
+    id,
+    kind,
+    label: null,
+    at: `2026-12-27T${hh}:00:00+00:00`,
+    ends_at: null,
+    notes: null,
+  });
+  const doc = (id: string, kind: string, hh: string): ScheduleSlotInput => ({
+    id,
+    kind,
+    label: null,
+    at: `2026-12-27T${hh}:00:00.000Z`,
+    ends_at: null,
+    notes: null,
+  });
+  test('an hour edited offline replaces the doc moment, written another way', () => {
+    const base = [feed('a', 'start', '19')];
+    const next = [{ ...base[0], at: '2026-12-27T20:00:00.000Z' }];
+    expect(replayOrder(base, next, [doc('a', 'start', '19')])).toEqual([{ ...doc('a', 'start', '19'), at: '2026-12-27T20:00:00.000Z' }]);
+  });
+  test('a moment removed offline goes from the doc', () => {
+    const base = [feed('a', 'start', '19'), feed('b', 'loadout', '22')];
+    expect(replayOrder(base, [base[0]], [doc('a', 'start', '19'), doc('b', 'loadout', '22')])).toEqual([doc('a', 'start', '19')]);
+  });
+  test('an untouched moment is not added again', () => {
+    const base = [feed('a', 'start', '19')];
+    expect(replayOrder(base, base, [doc('a', 'start', '19')])).toEqual([doc('a', 'start', '19')]);
   });
 });

@@ -9,7 +9,8 @@
  */
 
 import { pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import { STAGE_SELECT, placeStage, sameOrder, tripSpan, type TravelStageRow } from '$lib/travel-stage';
+import { STAGE_SELECT, placeStage, sameOrder, tripSpanPatch, type TravelStageRow } from '$lib/travel-stage';
+import { dayKeyInTz } from '$lib/planner';
 import { json } from '$lib/server/http';
 
 export async function stagesOf(env: SupabaseEnv, jwt: string, dateId: string): Promise<TravelStageRow[]> {
@@ -23,35 +24,36 @@ export async function stagesOf(env: SupabaseEnv, jwt: string, dateId: string): P
 
 /**
  * THE TRIP TAKES ITS HOURS FROM ITS LEGS (P6, revisión 28-11): after any
- * write, the trip starts when its first leg leaves and ends when its last
- * one arrives, and stops being «all day». A trip that runs over several
- * days (its end written on a later day) keeps that end. A leg without an
- * hour changes nothing. Best effort: the stage is already written, and a
- * failure here leaves the trip as it was.
+ * write, `tripSpanPatch` decides (a one-day trip runs from its first leg to
+ * its last; one over several days is left alone; losing its last timed leg
+ * makes it «all day» again). `before`: the legs before this write. Best
+ * effort: the stage is already written, and a failure leaves the trip as it
+ * was.
  */
 export async function syncTripSpan(
   env: SupabaseEnv,
   jwt: string,
   dateId: string,
   stages: readonly TravelStageRow[],
+  before: readonly TravelStageRow[] | null = null,
 ): Promise<void> {
-  const span = tripSpan(stages);
-  if (!span) return;
   try {
     const search = new URLSearchParams({ id: `eq.${dateId}`, deleted_at: 'is.null' });
     const read = new URLSearchParams(search);
-    read.set('select', 'starts_at,ends_at,all_day');
+    read.set('select', 'starts_at,ends_at,all_day,venue:venue_id(timezone),workspace:workspace_id(timezone)');
     read.set('limit', '1');
-    const { data } = await pgGet<{ starts_at: string; ends_at: string | null; all_day: boolean }>(env, 'date', jwt, {
-      search: read,
-    });
+    const { data } = await pgGet<{
+      starts_at: string;
+      ends_at: string | null;
+      all_day: boolean;
+      venue: { timezone: string | null } | null;
+      workspace: { timezone: string | null } | null;
+    }>(env, 'date', jwt, { search: read });
     const cur = data[0];
     if (!cur) return;
-    const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
-    const multiDay = !cur.all_day && cur.ends_at !== null && ms(cur.ends_at)! - Date.parse(span.ends_at ?? span.starts_at) > 20 * 3_600_000;
-    const ends_at = multiDay ? cur.ends_at : span.ends_at;
-    if (!cur.all_day && ms(cur.starts_at) === ms(span.starts_at) && ms(cur.ends_at) === ms(ends_at)) return;
-    await pgPatch(env, 'date', jwt, { starts_at: span.starts_at, ends_at, all_day: false }, { search });
+    const tz = cur.venue?.timezone || cur.workspace?.timezone || 'Europe/Madrid';
+    const patch = tripSpanPatch(cur, stages, before, (iso) => dayKeyInTz(iso, tz));
+    if (patch) await pgPatch(env, 'date', jwt, patch, { search });
   } catch (err) {
     console.warn('[travel-stages] trip span not synced:', err);
   }
@@ -63,9 +65,11 @@ export async function placeAndList(
   jwt: string,
   dateId: string,
   id: string | null,
+  /** The legs before the write, when the caller read them. */
+  before: readonly TravelStageRow[] | null = null,
 ): Promise<TravelStageRow[]> {
   const stages = await stagesOf(env, jwt, dateId);
-  await syncTripSpan(env, jwt, dateId, stages);
+  await syncTripSpan(env, jwt, dateId, stages, before);
   if (!id) return stages;
   const current = stages.map((s) => s.id);
   const wanted = placeStage(stages, id);

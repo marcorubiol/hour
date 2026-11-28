@@ -1467,7 +1467,7 @@
           {#each dayTrips as tr (tr.id)}
             <TripGroup
               title={tr.title}
-              legs={tr.stages}
+              legs={tr.stages.filter((st) => [st.depart_at, st.arrive_at].some((iso) => iso && dayOf(iso, dayTz) === dayIso))}
               people={tr.going}
               tz={tr.tz ?? dayTz}
               {viewerTz}

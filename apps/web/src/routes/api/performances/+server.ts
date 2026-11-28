@@ -58,7 +58,7 @@ import {
   type TimeslotField,
 } from '$lib/schedule-slot';
 import { json } from '$lib/server/http';
-import { writeShowStart } from '$lib/server/show-start';
+import { projectTimezone, startOffDays, writeShowStart } from '$lib/server/show-start';
 
 const ALLOWED_STATUSES = [
   'any',
@@ -303,6 +303,13 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const input = parsed.output;
 
   try {
+    // Review 4: the hour must fall on the gig's day, in its space's clock.
+    if (input.start_at) {
+      const tz = await projectTimezone(env, jwt, input.project_id);
+      if (tz && startOffDays({ [input.performed_at]: input.start_at }, [input.performed_at], tz).length > 0) {
+        return json({ error: 'invalid_body', hint: 'start_at must fall on performed_at, in the space clock.' }, 400);
+      }
+    }
     const { data } = await pgPostRpc<PerformanceItem>(env, 'create_performance', jwt, {
       p_project_id: input.project_id,
       p_performed_at: input.performed_at,

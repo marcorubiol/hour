@@ -226,6 +226,53 @@ export function tripSpan(
   return { starts_at: new Date(start).toISOString(), ends_at: end > start ? new Date(end).toISOString() : null };
 }
 
+/**
+ * WHAT THE TRIP ROW BECOMES AFTER ITS LEGS CHANGE (P6, review 2 and 9), or
+ * null to leave it:
+ * - a trip over several days (its end on a later day than its start) is
+ *   left alone: a leg is one part of it, not its span;
+ * - a one-day trip takes its hours from its legs and stops being «all day»;
+ * - a one-day trip whose last timed leg just went (`before` had hours, the
+ *   legs now have none) goes back to «all day» on its day.
+ * Days are read in the trip's clock (`tz`); an «all day» row keeps its day.
+ */
+export function tripSpanPatch(
+  cur: { starts_at: string; ends_at: string | null; all_day: boolean },
+  stages: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>>,
+  before: ReadonlyArray<Pick<TravelStageRow, 'depart_at' | 'arrive_at'>> | null,
+  dayOf: (iso: string) => string,
+): { starts_at: string; ends_at: string | null; all_day: boolean } | null {
+  const day = (iso: string) => (cur.all_day ? iso.slice(0, 10) : dayOf(iso));
+  if (cur.ends_at && day(cur.ends_at) > day(cur.starts_at)) return null;
+  const span = tripSpan(stages);
+  if (span) {
+    const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
+    if (!cur.all_day && ms(cur.starts_at) === ms(span.starts_at) && ms(cur.ends_at) === ms(span.ends_at)) return null;
+    return { starts_at: span.starts_at, ends_at: span.ends_at, all_day: false };
+  }
+  if (!cur.all_day && before && tripSpan(before)) {
+    return { starts_at: `${day(cur.starts_at)}T00:00:00.000Z`, ends_at: null, all_day: true };
+  }
+  return null;
+}
+
+/**
+ * HOW MANY DAYS LATER A LEG ARRIVES (review 5): the «+1» of «llega 7h +1»,
+ * each end read in its own clock (its zone, else the trip's). 0 when it
+ * lands the day it leaves, or when an hour is missing.
+ */
+export function arrivesDaysLater(
+  s: Pick<TravelStageRow, 'depart_at' | 'arrive_at'> & { depart_tz?: string | null; arrive_tz?: string | null },
+  tz: string,
+): number {
+  if (!s.depart_at || !s.arrive_at) return 0;
+  const day = (iso: string, zone: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const a = Date.parse(`${day(s.depart_at, s.depart_tz || tz)}T00:00:00Z`);
+  const b = Date.parse(`${day(s.arrive_at, s.arrive_tz || tz)}T00:00:00Z`);
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,

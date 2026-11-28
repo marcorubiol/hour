@@ -228,7 +228,9 @@
     keepPending(untrack(() => pendingKey), []);
   });
 
-  let order = $derived(liveOrder ?? pending.at(-1)?.next ?? inputsOf($feed.data?.slots ?? []));
+  // A queue left on a device that may no longer write is not shown (review 6):
+  // it would never be replayed, and the rows are the truth.
+  let order = $derived(liveOrder ?? (canEdit ? pending.at(-1)?.next : undefined) ?? inputsOf($feed.data?.slots ?? []));
   /** Nobody may write here (a reader): drawn, not written. */
   let waiting = $derived(!canEdit);
   /** An editor whose doc has not arrived yet: a change is kept, a move waits. */

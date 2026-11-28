@@ -17,7 +17,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { PerformanceSeriesCreateSchema } from '$lib/performance';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import { writeShowStart } from '$lib/server/show-start';
+import { projectTimezone, startOffDays, writeShowStart } from '$lib/server/show-start';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 
@@ -57,6 +57,13 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   }
 
   try {
+    // Review 4: each day's hour must fall on that day, in the space's clock.
+    if (input.start_at) {
+      const tz = await projectTimezone(env, jwt, input.project_id);
+      if (tz && startOffDays(input.start_at, input.performed_at, tz).length > 0) {
+        return json({ error: 'invalid_body', hint: 'each start_at must fall on its day, in the space clock.' }, 400);
+      }
+    }
     const { data } = await pgPostRpc<Record<string, unknown>>(
       env,
       'create_performance_series',
@@ -76,15 +83,18 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     if (data.length === 0) return json({ error: 'create_failed' }, 502);
     // P4: each day keeps the hour typed for it (best effort, as one).
     const starts = input.start_at;
+    const startMissing: string[] = [];
     if (starts) {
       await Promise.all(
-        (data as Array<{ id: string; performed_at: string }>).map((r) => {
-          const at = starts[String(r.performed_at).slice(0, 10)];
-          return at ? writeShowStart(env, jwt, r.id, at) : null;
+        (data as Array<{ id: string; performed_at: string }>).map(async (r) => {
+          const day = String(r.performed_at).slice(0, 10);
+          const at = starts[day];
+          if (at && !(await writeShowStart(env, jwt, r.id, at))) startMissing.push(day);
         }),
       );
     }
-    return json({ performances: data }, 201);
+    // The days whose hour could not be kept: the screen says so (review 4).
+    return json({ performances: data, start_missing: startMissing.sort() }, 201);
   } catch (err) {
     // RAISEs de la RPC: 22023 entrada inválida (pocos/muchos días, día
     // repetido, línea ∉ proyecto) → 400; 42501 junta «proyecto desconocido» y
