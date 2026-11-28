@@ -103,6 +103,8 @@
   "planner.steps": "étapes",
   "planner.steps_one": "1 étape",
   "planner.steps_n": "{n} étapes",
+  "planner.notes_one": "1 note",
+  "planner.notes_n": "{n} notes",
   "conversations.see_in_planner": "Voir dans le Planning",
   "planner.no_more_plan": "plus rien de ce côté",
   "planner.load_error": "Le calendrier n’a pas pu être chargé.",

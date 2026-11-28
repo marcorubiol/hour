@@ -138,6 +138,8 @@
   "planner.steps": "pasos",
   "planner.steps_one": "1 paso",
   "planner.steps_n": "{n} pasos",
+  "planner.notes_one": "1 nota",
+  "planner.notes_n": "{n} notas",
   "conversations.see_in_planner": "Ver en el Planificador",
   "planner.no_more_plan": "no hay más plan por ahí",
   "planner.load_error": "No se pudo cargar el calendario.",

@@ -261,7 +261,23 @@
     mesFrom = m;
     mesTo = addMonths(m.year, m.month, MONTH_SPAN - 1);
   }
-  let gridWeeks = $derived(monthSpanWeeks(mesFrom, mesTo));
+  /* THE MONTH STARTS AT THIS WEEK (P2, revisión 28-11): the paper used to
+     start at the month's first week, four weeks gone on the 28th, and no
+     day ahead fitted the fold. While the paper starts at this month, the
+     weeks before this one stay behind «meses anteriores» (which prepends a
+     month and so shows them). A day asked for in them keeps its week. */
+  const weekCutFrom = (() => {
+    const from = dayIso && dayIso < todayIso && dayIso.slice(0, 7) === todayIso.slice(0, 7) ? dayIso : todayIso;
+    const d = new Date(`${from}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  })();
+  let gridWeeks = $derived.by(() => {
+    const weeks = monthSpanWeeks(mesFrom, mesTo);
+    if (ymKey(mesFrom) !== ymKey({ year: now.getFullYear(), month: now.getMonth() + 1 })) return weeks;
+    const kept = weeks.filter((w) => w[6] >= weekCutFrom);
+    return kept.length > 0 ? kept : weeks;
+  });
   let gridFrom = $derived(gridWeeks[0][0]);
   let gridTo = $derived(gridWeeks[gridWeeks.length - 1][6]);
 

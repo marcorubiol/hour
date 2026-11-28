@@ -379,8 +379,16 @@
         (d) => (stepsByDay?.get(d)?.length ?? 0) > 0 || (decisionsByDay?.get(d)?.length ?? 0) > 0 || (notesByDay?.get(d)?.length ?? 0) > 0,
       ),
   );
-  /** On a phone the day's steps are one line until it is opened. */
+  /** The day's steps and notes are one line until it is opened (P2). */
   const stepsOpen = new SvelteSet<string>();
+  /** «8 pasos · 2 notas ›». */
+  function marginFoldLabel(steps: number, notes: number): string {
+    const parts = [
+      steps > 0 ? stepsFoldLabel(steps).replace(/\s*›\s*$/, '') : null,
+      notes > 0 ? (notes === 1 ? t('planner.notes_one', L) : t('planner.notes_n', L, { n: notes })) : null,
+    ].filter(Boolean);
+    return `${parts.join(' · ')} ›`;
+  }
 
   /* THE POST-IT'S WRITER (ADR-093): a day with one entry pre-fills that
      anchor, a day with several asks which, an empty day says where it falls. */
@@ -593,6 +601,8 @@
       {@const cards = marginCards(day)}
       {@const lone =
         steps.length === 0 && cards.length === 0 && !notesByDay?.get(day)?.length && writingDay !== day}
+      {@const notes = notesByDay?.get(day) ?? []}
+      {@const folded = !stepsOpen.has(day) && steps.length + notes.length > 0 && writingDay !== day}
       <section
         class="ag__day"
         class:ag__day--lone={lone}
@@ -679,19 +689,20 @@
         </div>
         <!-- A div, not an <aside>: a landmark inside <main> nobody reaches (axe). -->
         <div class="ag__marg">
-          {#if steps.length > 0}
-            {#if phone.current && !stepsOpen.has(day)}
-              <button
-                type="button"
-                class="ag__fold"
-                class:ag__fold--late={steps.some((s) => s.late)}
-                aria-expanded="false"
-                onclick={() => stepsOpen.add(day)}
-                >{stepsFoldLabel(steps.length)}</button
-              >
-            {:else}
-              <PlannerSteps {steps} label={stepsLabel} />
-            {/if}
+          {#if folded}
+            <!-- THE DAY'S STEPS AND NOTES FOLD TO ONE LINE (P2, revisión
+                 28-11), on every width: a day with eight steps no longer
+                 stretches to half a screen and hides the next one. -->
+            <button
+              type="button"
+              class="ag__fold"
+              aria-expanded="false"
+              data-testid="agenda-fold"
+              onclick={() => stepsOpen.add(day)}
+              >{marginFoldLabel(steps.length, notes.length)}</button
+            >
+          {:else if steps.length > 0}
+            <PlannerSteps {steps} label={stepsLabel} />
           {/if}
           {#each cards as card (card.key)}
             <div class="ag__card" data-severity={card.severity}>
@@ -711,7 +722,7 @@
               {/each}
             </div>
           {/each}
-          {#each notesByDay?.get(day) ?? [] as n (n.id)}
+          {#each folded ? [] : notes as n (n.id)}
             <div class="ag__note">
               <p class="ag__note-body">{n.body}</p>
               {#if onNoteDelete}
@@ -1126,10 +1137,9 @@
       color: var(--text-color);
       cursor: pointer;
     }
-    /* Red only when a step is overdue: red is kept for what is late. */
-    .ag__fold--late {
-      color: var(--danger);
-    }
+    /* The folded line stays in ink even with a step overdue (S1: one amber
+       per screen, and the row's own «falta» has it); opened, the overdue
+       step says it in amber. */
     .ag__card {
       padding-block-start: var(--space-2xs);
       border-block-start: var(--line-thin) solid var(--info);
