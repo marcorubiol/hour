@@ -375,13 +375,30 @@
     wasOpen = open;
   });
 
+  /** The project a day off took by itself, not chosen by anybody (review 7). */
+  let companyProject = $state('');
   // The project, once the list is there: deduce, never overwrite. A space in
   // scope with one active project is that one (neon A8).
   $effect(() => {
     if (!open || d.project || projects.length === 0) return;
     const here = projects.filter((p) => p.workspace_id === presetWorkspaceId);
     const ids = (here.length > 0 ? here : projects).map((p) => p.id);
-    d.project = deduceProject({ preset: presetProjectId, projectIds: ids, last: lastProject() }) || (isCompanyDay(d.type) ? ids[0] : '');
+    const deduced = deduceProject({ preset: presetProjectId, projectIds: ids, last: lastProject() });
+    if (deduced) d.project = deduced;
+    else if (isCompanyDay(d.type) && ids[0]) {
+      d.project = ids[0];
+      companyProject = ids[0];
+    }
+  });
+  /* The project a day off took by itself is the day off's (review 7):
+     leaving that type gives it back, so a function still asks for its show. */
+  $effect(() => {
+    if (!companyProject) return;
+    if (d.project !== companyProject) companyProject = '';
+    else if (!isCompanyDay(d.type)) {
+      d.project = '';
+      companyProject = '';
+    }
   });
 
   // An unavailability: its space (the project's, the scope's, the only one)
@@ -728,7 +745,11 @@
       return { what, day, undo: () => undoDates(ids, queryClient), made: ids };
     },
     onSuccess: (done, draft) => {
-      if (draft.type === 'unavailable') void queryClient.invalidateQueries({ queryKey: ['planner-availability'] });
+      if (draft.type === 'unavailable') {
+        void queryClient.invalidateQueries({ queryKey: ['planner-availability'] });
+        // The alta's clash line reads absences too (review 9).
+        void queryClient.invalidateQueries({ queryKey: ['create-clash'] });
+      }
       else if (draft.type === 'performance') void invalidatePerformanceFeeds(queryClient);
       else invalidateDateFeeds(queryClient);
       if (draft.project) rememberProject(draft.project);
