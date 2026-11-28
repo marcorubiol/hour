@@ -34,6 +34,7 @@
     invoicesByBolo,
     invoiceStatusLabel,
     invoiceTone,
+    taxNote,
     totalsByCurrency,
     type MoneyBolo,
     type MoneyInvoiceItem,
@@ -41,6 +42,7 @@
   import { moneyResult, type OtherIncome } from '$lib/books-front';
   import type { ExpenseItem } from '$lib/expense';
   import ResultSum from '$lib/components/ResultSum.svelte';
+  import { booksHref } from '$lib/bolo-pick';
   import { categoryLabel, lineExpensesQuery } from '$lib/expense';
   import { appLocale, t } from '$lib/i18n';
 
@@ -77,6 +79,7 @@
 
   type InvoiceItem = {
     id: string;
+    tax_lines?: { label: string; kind: string; rate_pct: number | null }[];
     number: string | null;
     status: string;
     issued_on: string;
@@ -276,8 +279,9 @@
                     tone={boloStatusTone(f.status)}
                   />
                 </td>
+                <!-- The bolo's one sheet (K7, review M5): its vistazo opens over the tour. -->
                 <td class="lmm__cell-muted">
-                  {[f.venue_name, f.city].filter(Boolean).join(' · ') || '—'}
+                  <a class="lmm__bolo hit" href={booksHref(line.project_id, { boloId: f.id })}>{[f.venue_name, f.city].filter(Boolean).join(' · ') || '—'}</a>
                 </td>
                 <td class="lmm__cell-amount">{fmtFee(f.fee_amount, f.fee_currency)}</td>
               </tr>
@@ -301,7 +305,7 @@
           <li>
             <span class="lmm__inv-number">{inv.number ?? t('books.no_number', locale)}</span>
             <StateBadge label={invoiceStatusLabel(inv.status, locale)} tone={invoiceTone(inv.status)} />
-            <span class="lmm__inv-total">{fmtMoney(inv.total)} {inv.currency}</span>
+            <span class="lmm__inv-total">{fmtFee(Number(inv.total), inv.currency)}{#if taxNote(inv.tax_lines ?? [], locale)}<span class="lmm__cell-muted">{` · ${taxNote(inv.tax_lines ?? [], locale)}`}</span>{/if}</span>
             <span class="lmm__cell-date">{dayLabel(inv.issued_on)}</span>
           </li>
         {/each}
@@ -396,6 +400,15 @@
       flex-direction: column;
       gap: var(--space-xs);
       max-inline-size: var(--calm-measure);
+    }
+
+    .lmm__bolo {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .lmm__bolo:hover {
+      text-decoration: underline;
     }
 
     .lmm__left {
