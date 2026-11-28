@@ -197,6 +197,17 @@
 
   let open = $state(true);
 
+  /* A TRIP WITHOUT LEGS SHOWS WHERE TO PUT THEM (Neon M8): the new trip
+     opens itself, and its first leg's row comes into view instead of
+     waiting under the pase's «Falta». Once, on arrival. */
+  let addRow = $state<HTMLElement | null>(null);
+  let broughtUp = false;
+  $effect(() => {
+    if (broughtUp || !addRow || !$feed.isSuccess || stages.length > 0) return;
+    broughtUp = true;
+    addRow.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  });
+
   // ── Adding: an hour, a mode, where it goes. ───────────────────────────
   let aClock = $state('');
   /** The arrival, in the same row (P6): a train is typed once, whole. */
@@ -676,7 +687,7 @@
       {/each}
 
       {#if canEdit}
-        <li class="hours__row hours__row--add">
+        <li class="hours__row hours__row--add" bind:this={addRow}>
           <form class="hours__form" onsubmit={add}>
             <span class="hours__at hours__at--edit">
               <input
@@ -791,6 +802,10 @@
     }
     .ts__mode {
       cursor: pointer;
+    }
+    /* «9h – llega»: the two hours of a leg are two fields, apart (Neon M8). */
+    .ts .hours__at--edit .hours__dash {
+      margin-inline: var(--space-2xs);
     }
     /* The zone, under the hours it qualifies: only when an end is not on the
        space's clock. */

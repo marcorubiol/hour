@@ -243,7 +243,7 @@
             >{day.month}{#if dayEnd} – {dayEnd.short}{/if}{#if !timeOptional} · {t('pass.no_time', locale)}{/if}</span
           >
           <span class="pass__time pass__time--date">
-            {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{day.big}</button
+            {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{day.big}<span class="pass__edit-caret pass__edit-caret--big" aria-hidden="true">▾</span></button
               >{:else}{day.big}{/if}
           </span>
         {/if}
@@ -579,6 +579,12 @@
     }
     .pass__edit-caret {
       font-size: var(--text-2xs);
+    }
+    /* The date without an hour is a button too, and says so (Neon M8). */
+    .pass__edit-caret--big {
+      margin-inline-start: var(--space-xs);
+      vertical-align: middle;
+      color: var(--surface-focus-muted);
     }
     /* «Poner lugar»: a place still to write reads as one, underlined, in the
        piece's ink. */
