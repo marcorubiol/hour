@@ -13,7 +13,7 @@
   import { expenseAnchors } from '$lib/expense';
   import { appLocale } from '$lib/i18n';
   import { boloInScope } from '$lib/money';
-  import type { NavLine, ResolvedScope } from '$lib/nav';
+  import { inScope, type NavLine, type ResolvedScope } from '$lib/nav';
 
   interface Props {
     open?: boolean;
@@ -31,7 +31,9 @@
   );
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let lineById = $derived(new Map(lines.map((l) => [l.id, l])));
-  let anchors = $derived(expenseAnchors(bolos, lineById, locale));
+  // The scope's lines too: one with no bolo yet (a creation) can carry an expense.
+  let scopeLines = $derived(lines.filter((l) => inScope(scope, { workspaceId: l.workspaceId, lineId: l.id, projectId: l.projectId })));
+  let anchors = $derived(expenseAnchors(bolos, lineById, locale, { lines: scopeLines }));
   // Cuentas' rule: the first currency of the bolos on screen, unless the door says.
   let fallbackCurrency = $derived([...new Set(bolos.map((b) => b.fee_currency ?? 'EUR'))].sort()[0] ?? 'EUR');
 </script>
