@@ -9365,6 +9365,106 @@ borrador de Zaragoza estaba listo.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).
 
+## [2026-11-28] ADR-271 · Hour hace la factura: emitir sin vuelta atrás, rectificativas, Facturae y UBL, y Verifactu preparado sin enviar (enmienda ADR-087 y ADR-162)
+
+**Contexto.** K2 del repaso (Marco: opción A, «y debemos ser compatibles con factura electrónica en España y
+Francia»). Emitir era elegir «emitida» en un menú de estado y Hour no daba la factura: solo la proforma se imprimía.
+`update_invoice` dejaba que una factura emitida volviera a borrador o se anulara sin rastro, y las líneas de impuestos
+seguían escribibles por PostgREST (comprobado en la base local). Investigación: `build/coordination/repaso-construccion/
+research-factura-y-mapas.md`, parte 1 (Verifactu obliga desde el 6-10-2028, RDL 43/2026; la e-factura B2B española,
+el mismo día para una compañía pequeña; una compañía española sin establecimiento en Francia no entra en la e-factura
+francesa; FACe con Facturae sigue igual).
+
+**Decisión.**
+1. **«Emitir» enseña la factura tal como saldrá** (`IssueInvoiceDialog`, la misma hoja `InvoiceSheet` que imprime la
+   página `/invoice/:id`, que sustituye a `/proforma/:id` y la redirige). Dice lo que falta y deja arreglarlo allí:
+   los datos fiscales del cliente en un formulario, los del emisor con un enlace a Ajustes. «Emitir y descargar PDF»
+   emite y abre la página, que abre sola el diálogo de imprimir (guardar PDF es uno de sus destinos; sin librería ni
+   R2, como ADR-162). Desaparece el menú de estados de Documentos. «Tengo que facturar» dice «Emitir» cuando hay
+   borrador, y `act=invoice` sobre un bolo con borrador abre esta hoja.
+2. **Datos fiscales obligatorios** (RD 1619/2012, art. 6.1): sin nombre, NIF, dirección, código postal y ciudad de
+   emisor y cliente, `issue_invoice` no emite una factura ni una rectificativa. La proforma, sí. La fecha de expedición
+   es la del día en que se emite (el número y la fecha corren en el mismo orden) y la fecha de la operación, la última
+   función del bolo cuando no es ese día.
+3. **Una factura emitida no se toca** (`guard_final_invoice` y su gemelo en líneas e impuestos, en la base): ni vuelve
+   a borrador, ni se anula, ni cambia nada de lo que imprime, ni se borra; solo su estado de cobro (emitida ↔ pagada,
+   que deriva de los cobros) y la fecha en que espero cobrarla. Solo `service_role` borra la fila entera, para limpiar
+   los tests RLS. `invoice_tax_line` pierde los permisos de escritura que le quedaban.
+4. **Se corrige con una rectificativa** (art. 15), otra factura con su serie correlativa por emisor y año («REC
+   2026-0001»), que dice a cuál rectifica, por qué y cómo. La persona dice qué pasó y `$lib/rectify` lo traduce:
+   «ha cambiado el importe» y «la función no se hizo» son por diferencias (Verifactu R1, Facturae «16 base imponible»);
+   «datos del cliente» y «otro error», por sustitución (R1 «07» y R4 «10»). La rectificativa pasa por la misma hoja de
+   «Emitir». En Cuentas vive dentro de su factura, que lleva lo que queda después (`foldRectifications`): nada se
+   cuenta dos veces, una factura anulada entera y sin cobros se lee anulada y su bolo vuelve a «Tengo que facturar».
+5. **Cliente de otro país de la UE**: la hoja de «Emitir» lo detecta (país del emisor y del cliente, los dos de la UE y
+   distintos) y propone en un toque quitar el IVA y el IRPF y poner la mención «Inversión del sujeto pasivo. Operación
+   no sujeta al IVA español (art. 69.Uno.1 LIVA; art. 196 Directiva 2006/112/CE)» (art. 6.1.m). La factura imprime
+   entonces el NIF-IVA europeo de las dos partes. Hour no adivina un régimen: sin país de alguna parte, no propone
+   nada. Los impuestos de un borrador se cambian con `set_invoice_tax_lines`.
+6. **Factura electrónica**: la factura emitida se descarga en **Facturae 3.2.2** (para FACe y e-FACT; sin firmar: se
+   firma con AutoFirma) y en **UBL 2.1 / EN 16931** (Francia y la B2B española de 2028; una rectificativa que resta es
+   `CreditNote`). Las dos salen del mismo documento (`$lib/einvoice`) y validan contra sus XSD oficiales.
+7. **Verifactu, preparado sin enviar**: cada factura o rectificativa emitida escribe su **registro de alta** en
+   `invoice_record`, en la misma transacción: solo se añade (nadie, ni el propietario de la base por SQL normal,
+   actualiza ni borra), encadenado por **cuenta de Hour y NIF emisor** (`<cuenta>:<NIF>`, nunca por NIF solo: el NIF es
+   texto que escribe cualquiera, y la AEAT pide en un SIF de varios obligados registros separados por obligado) con la
+   huella SHA-256 de la especificación de la AEAT (comprobada con sus dos ejemplos). La fecha de expedición y el año de
+   la serie son los del reloj del espacio (Europe/Madrid), como la hora del registro. La factura emitida lleva arriba
+   el **QR** de 32 mm con la URL de cotejo de la modalidad **«No VERI*FACTU»** y sin la leyenda «VERI*FACTU», que solo
+   puede llevar una factura cuyo registro se ha enviado. Esa modalidad exige además **firmar cada registro (XAdES) y
+   llevar un registro de eventos**, y Hour no hace ninguna de las dos: hasta el 6-10-2028 es periodo de pruebas, y en
+   ningún sitio se dice que Hour «cumple Verifactu».
+
+**El camino de Verifactu.**
+- **Ahora (hecho)**: inalterabilidad, rectificativas, campos obligatorios, registro encadenado y QR. Es lo que hace que
+  una factura de Hour sea sólida hoy, con o sin Verifactu.
+- **Antes de la beta externa**: la declaración responsable del productor en «Ayuda» (art. 13.2 RRSIF; desde que otra
+  compañía factura con Hour, Hour es productor de un SIF), los registros de anulación (hoy no hacen falta: no hay
+  anulación de emitidas), y confirmar con la gestoría los campos del registro (CuotaTotal sin la retención e
+  ImporteTotal = base + IVA, de memoria) y el tratamiento IVA de la venta a un teatro francés (art. 259 B CGI).
+- **Antes de 2028, si se elige la modalidad «No VERI*FACTU»** en vez de enviar: la firma XAdES de cada registro y el
+  registro de eventos. Con el envío (lo recomendado) no hacen falta.
+- **2027, con margen sobre el 6-10-2028**: el envío VERI*FACTU por un proveedor (Invopop, que con el mismo contrato
+  cubre Facturae/FACe y deja Francia a una app; o Verifacti, más simple). Con el envío, el QR pasa a `ValidarQR` y la
+  factura lleva la leyenda. Los registros ya guardados se envían tal cual.
+
+**Pendiente.** «Emitir y mandar» no está: el envío por buzón no lleva adjuntos y Hour no genera el PDF en el servidor
+(haría falta un PDF de servidor o un enlace público a la factura). Los códigos DIR3 del órgano público (FACe los pide)
+no se guardan aún. Las reglas Schematron de EN 16931 no se han pasado sobre el UBL. Las facturas emitidas antes de hoy
+no tienen registro: la cadena de cada NIF empieza en la primera emitida después. Dos identidades fiscales con el mismo
+NIF (la del espacio y la de la cuenta) numeran por separado (preexistente) y caerían en la misma cadena con números
+repetidos: antes de enviar, numerar por NIF.
+
+**Registros de prueba.** `test:rls` corre contra producción y emite facturas con el NIF ficticio `ESB99999999` en el
+espacio `playwright`: sus registros quedan en la cadena `<cuenta del E2E>:B99999999`, separada de cualquier compañía
+real por la cuenta. Son datos de prueba; se limpian solo a mano, como propietario de la base: `ALTER TABLE
+invoice_record DISABLE TRIGGER invoice_record_append_only; DELETE FROM invoice_record WHERE chain_key LIKE
+'%:B99999999'; ALTER TABLE invoice_record ENABLE TRIGGER invoice_record_append_only;`. Nunca otro NIF.
+
+## [2026-11-28] ADR-272 · Un gasto desde el móvil: la foto del ticket, el importe y una categoría grande; los ficheros privados del espacio en R2
+
+**Contexto.** K6 del repaso (Marco: opción A). Apuntar la gasolina en la sala eran nueve campos, sin foto, atado a la
+gira y no al bolo de hoy, sin categoría para la gasolina, y Hoy no tenía «+ Gasto» el día de bolo.
+
+**Decisión.**
+1. **«+ Gasto» de tres campos con la cámara primero** (`ExpenseDialog`): una pieza grande «Foto del ticket» que en el
+   teléfono abre la cámara (también acepta un PDF), el importe, la categoría en botones grandes (Gasolina, Peajes,
+   Comida, Hotel, Viaje, Otra) y «La compañía / Lo pagué yo» (si quien apunta tiene ficha en ese espacio). El resto
+   (qué fue, día, a qué cuelga, moneda, a quién se pagó, notas, otra persona que lo pagó) va plegado en «Más datos».
+   Sin descripción, el gasto se llama como su categoría. Abre en el bolo de hoy (PR #81).
+2. **Categorías nuevas** `fuel` (gasolina), `tolls` (peajes) y `meals` (comida), separadas: el coche y la autopista se
+   miran por separado y Marco las nombró así. `lodging` se dice «Hotel».
+3. **«+ Gasto» en la tarjeta de Hoy** el día de bolo, junto a «Quién va», para quien tiene Cuentas.
+4. **Ficheros privados del espacio** (`$lib/server/files.ts`, la otra mitad de los públicos de ADR-172): en R2 bajo
+   `private/ws/<espacio>/<uso>/<sha>.<ext>`, solo JPEG, PNG y PDF reconocidos por sus bytes, con tope por uso. Se suben
+   con `POST /api/files/ws/<espacio>/<uso>` y se leen con `GET /api/files/ws/…`, los dos solo para un miembro del
+   espacio (lo comprueba la base con su sesión). La foto se reduce en el navegador antes de subir (`$lib/upload.ts`).
+   Usos: `receipt` (el ticket, en `expense.receipt_url`, que un CHECK ata al espacio del gasto) y `ticket` (el billete
+   de un tramo, para el carril que lo use: añade su columna y guarda la ruta). Sube quien edita dinero en el espacio
+   (`can_edit_workspace_money`); un ticket lo lee quien lee el gasto que lo lleva (`read:money`) o quien lo subió; nunca
+   se guarda en caché; al borrar el gasto se borra el objeto de R2 si ningún otro gasto del espacio lleva la misma foto.
+   Una foto subida para un gasto que no llega a guardarse queda huérfana: un barrido de huérfanos, más adelante.
+
 ## [2026-11-28] ADR-276 · En gira: «Comer» dentro de Hour y la memoria de sitios de la compañía (G1 opción B, G2 opción A)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/decisiones-marco.md`, G1 y G2). Encontrar dónde comer cerca del hotel o sin salir de la autopista era salir de Hour; lo que la compañía sabe de cada ciudad vivía en la cabeza de alguien. Investigación de APIs: `build/coordination/repaso-construccion/research-factura-y-mapas.md` § 2. La clave de Google aún no existe.

@@ -15,7 +15,9 @@ import {
   pgRpc,
   requireEnv,
   requireLimitedEnv,
+  serviceDelete,
 } from './_helpers';
+import { recordHash } from '../../src/lib/einvoice/verifactu';
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -97,6 +99,11 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
       // leave issued invoices that delete_invoice (drafts only) can never remove.
       await pgRpc('update_invoice', jwt, { p_invoice_id: id, p_patch: { status: 'draft' } });
       await pgRpc('delete_invoice', jwt, { p_invoice_id: id });
+    }
+    // An issued factura is final (K2, 20261128170000): neither draft nor
+    // delete_invoice takes it back. Only the service role removes the test row.
+    if (invoiceIds.length > 0) {
+      await serviceDelete('invoice', new URLSearchParams({ id: `in.(${invoiceIds.join(',')})` }));
     }
     // Detach the workspace override before deleting the identity it points at.
     await pgRpc('update_workspace', jwt, { p_workspace_id: wsId, p_patch: { fiscal_identity_id: '', invoicing_mode: '' } });
@@ -278,6 +285,59 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     expect(facIssued.data!.number).toMatch(/^FAC \d{4}-\d{4}$/);
     expect(facIssued.data!.issuer_snapshot).toBeTruthy();
     expect(facIssued.data!.payer_snapshot).toBeTruthy();
+
+    // K2: an issued factura is final. It neither goes back to draft nor is
+    // cancelled, its printed fields do not change, and its taxes cannot be
+    // written straight through PostgREST. Only the expected date moves.
+    const facId = fac.data!.id;
+    for (const patch of [{ status: 'draft' }, { status: 'cancelled' }, { notes: 'x' }, { payment_condition: 'x' }]) {
+      const res = await pgRpc('update_invoice', jwt, { p_invoice_id: facId, p_patch: patch });
+      expect(res.status, JSON.stringify(patch)).toBeGreaterThanOrEqual(400);
+    }
+    const expected = await pgRpc<InvoiceRow & { expected_on: string }>('update_invoice', jwt, {
+      p_invoice_id: facId, p_patch: { expected_on: '2099-01-15' },
+    });
+    expect(expected.status).toBe(200);
+    expect(expected.data!.status).toBe('issued');
+    const taxWrite = await pgPatch('invoice_tax_line', jwt, { amount: 0 }, new URLSearchParams({ invoice_id: `eq.${facId}` }));
+    expect([401, 403]).toContain(taxWrite.status);
+    const gone = await pgRpc('delete_invoice', jwt, { p_invoice_id: facId });
+    expect(gone.status).toBeGreaterThanOrEqual(400);
+
+    // Issuing wrote its Verifactu record (20261128172000), whose hash is the
+    // SHA-256 of the text it keeps, as `$lib/einvoice/verifactu` computes it.
+    // Test data: the fictitious NIF ESB99999999 in the E2E account's own chain;
+    // append-only, so it stays (to clean it by hand: ADR-271, «Registros de prueba»).
+    const records = await pgGet<{ hash_input: string; hash: string; invoice_type: string; invoice_number: string }>(
+      `invoice_record?invoice_id=eq.${facId}&select=hash_input,hash,invoice_type,invoice_number`,
+      jwt,
+    );
+    expect(records.status).toBe(200);
+    expect(records.rows).toHaveLength(1);
+    expect(records.rows[0]!.invoice_type).toBe('F1');
+    expect(records.rows[0]!.invoice_number).toBe(facIssued.data!.number);
+    expect(await recordHash(records.rows[0]!.hash_input)).toBe(records.rows[0]!.hash);
+
+    // …and is corrected with a rectificativa (20261128171000): by difference
+    // it carries only what changes, with the original's taxes, and takes its
+    // own correlative series once issued.
+    const rect = await pgRpc<InvoiceRow & { subtotal: number; rectifies_invoice_id: string }>('create_rectificativa', jwt, {
+      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: `RLS ${RUN}`, p_subtotal: 0,
+    });
+    expect(rect.status, rect.error).toBe(200);
+    invoiceIds.unshift(rect.data!.id);
+    expect(rect.data!.doc_type).toBe('rectificativa');
+    expect(rect.data!.rectifies_invoice_id).toBe(facId);
+    expect(Number(rect.data!.subtotal)).toBeLessThan(0);
+    const recIssued = await pgRpc<InvoiceRow>('issue_invoice', jwt, { p_invoice_id: rect.data!.id });
+    expect(recIssued.status, recIssued.error).toBe(200);
+    expect(recIssued.data!.number).toMatch(/^REC \d{4}-\d{4}$/);
+    // What stands is now 0 (the base subtracts the issued ones): «era 0» again
+    // is a difference of nothing, refused.
+    const none = await pgRpc('create_rectificativa', jwt, {
+      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: 'x', p_subtotal: 0,
+    });
+    expect(none.status).toBeGreaterThanOrEqual(400);
   });
 
   it('create_payment rejects an invoice + a scope anchor together (no anchor smuggling)', async () => {

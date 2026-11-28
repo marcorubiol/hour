@@ -31,7 +31,7 @@ export type BoloEvent =
       kind: 'invoice';
       day: string;
       id: string;
-      docType: 'factura' | 'proforma';
+      docType: 'factura' | 'proforma' | 'rectificativa';
       number: string | null;
       total: number;
       currency: string;
