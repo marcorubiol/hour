@@ -36,6 +36,7 @@
 
   import { TWO_PANES_QUERY } from '$lib/breakpoints';
   import { docTitle } from '$lib/doc-title';
+  import { answerCount } from '$lib/ours-to-answer';
   import { createMutation, createQuery } from '@tanstack/svelte-query';
   import { afterNavigate, goto } from '$app/navigation';
   import { page } from '$app/state';
@@ -559,7 +560,15 @@
   // The pane at rest (diseño 2026-11-05): how many wait on us and the one that
   // waits longest (`longestDue`). Nothing opens by itself (ADR-261): entering
   // opened a closed deal before, and what is first is the list.
-  let dueCount = $derived(placed ? null : ($countsQuery.data?.due.count ?? null));
+  // The figure is the one Hoy and the Planner's margin say (S12): `answerCount`
+  // of every row that is ours, uncut; `due.count` for a cache from before `ours`.
+  let dueCount = $derived(
+    placed || !$countsQuery.data
+      ? null
+      : $countsQuery.data.due.ours
+        ? answerCount($countsQuery.data.due.ours).total
+        : $countsQuery.data.due.count,
+  );
   let oldestDue = $derived($countsQuery.data ? ($countsQuery.data.due.longest ?? $countsQuery.data.due.rows[0] ?? null) : null);
   /** What the pane shows: the one opened by hand. */
   let shown = $derived(opened);
