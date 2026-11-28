@@ -7,7 +7,7 @@ import { hourMark, localeDayMonthNear, localeWeekdayShort, timeInTz } from './da
 import { LOCALE_TAG, t, type Locale } from './i18n';
 import { eventKindLabel, type ConversationEventKind, type ConversationItem } from './conversation';
 import { relationLabel, type Relation } from './conversation-relation';
-import type { TurnEvent, TurnRow } from './conversation-overview';
+import type { TurnBolo, TurnEvent, TurnRow } from './conversation-overview';
 import { rowTurn, type RowTurn } from './conversation-row';
 import { zoneDay } from './zone-format';
 
@@ -126,6 +126,8 @@ export interface ChatItem {
   person?: { full_name: string; city?: string | null } | null;
   /** Con quién, por la regla de la lente (`conversation_feed`). */
   place?: ConversationItem['place'];
+  /** Sus bolos, si la lectura los trae: un trato hecho no da turno. */
+  bolos?: TurnBolo[] | null;
 }
 
 export interface ChatLine extends ChatWho {
@@ -164,6 +166,7 @@ export function chatLine(item: ChatItem, now: Date, locale: Locale): ChatLine {
       contacted_undated: item.contacted_undated ?? false,
       reply_settled_at: item.reply_settled_at ?? null,
       next_action_at: item.next_action_at ?? null,
+      bolos: item.bolos ?? undefined,
     },
     now,
     locale,

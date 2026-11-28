@@ -398,7 +398,7 @@
   /** El turno de la lista y de Hoy, la misma función (`shownTurn`, tarea 130). */
   let turn = $derived(
     conv
-      ? shownTurn({ ...relationInputOf(conv), reply_settled_at: conv.reply_settled_at, next_action_at: conv.next_action_at }, new Date())
+      ? shownTurn({ ...relationInputOf(conv), reply_settled_at: conv.reply_settled_at, next_action_at: conv.next_action_at, bolos }, new Date())
       : null,
   );
   /** Un siguiente paso vencido se dice en la línea de hechos, sin franja aparte. */

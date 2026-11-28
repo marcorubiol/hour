@@ -8,6 +8,8 @@
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { feedView, type ConversationFeedResponse, type ConversationFeedView } from '$lib/conversation-feed';
 import { authorNames } from '$lib/server/threads';
+import { loadConversationBolos } from '$lib/server/conversation-overview';
+import type { ConversationBolo } from '$lib/conversation-relation';
 
 export interface ConversationFeedQuery {
   projectIds: string[];
@@ -33,6 +35,13 @@ export async function loadConversationFeed(
     p_limit: query.limit,
   });
   const res = data[0] ?? { items: [], more: false };
+  // Un trato hecho no da turno (`turnOf`): los bolos, sólo de las que nos escribieron lo último.
+  const inbound = res.items.flatMap((r) => (r.kind === 'conversation' && r.last?.direction === 'inbound' ? [r.id] : []));
+  const bolos = inbound.length > 0 ? await loadConversationBolos(env, jwt, inbound) : new Map<string, ConversationBolo[]>();
+  const items = res.items.map((r) => {
+    const own = r.kind === 'conversation' ? bolos.get(r.id) : undefined;
+    return own ? { ...r, bolos: own.map(({ status, first_performed_at, last_performed_at }) => ({ status, first_performed_at, last_performed_at })) } : r;
+  });
   const authorIds = res.items.flatMap((r) => (r.kind === 'thread' ? [r.last_message.author_id] : []));
-  return { me, items: feedView(res.items, now), more: res.more, authors: await authorNames(env, jwt, authorIds) };
+  return { me, items: feedView(items, now), more: res.more, authors: await authorNames(env, jwt, authorIds) };
 }

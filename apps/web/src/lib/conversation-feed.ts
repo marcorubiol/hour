@@ -13,7 +13,7 @@
  * Sin red, sin reloj y sin textos: `now` se inyecta.
  */
 
-import { dueReason, turnOf, type TurnEvent } from './conversation-overview';
+import { dueReason, turnOf, type TurnBolo, type TurnEvent } from './conversation-overview';
 import { comparePide, type OrderKey } from './conversation-order';
 import type { FeedThread } from './threads';
 import type { Relation } from './conversation-relation';
@@ -60,6 +60,8 @@ export interface FeedConversation {
   next_action_note: string | null;
   not_now_at: string | null;
   not_now_until: string | null;
+  /** Sus bolos, sólo si lo último vino de fuera (`loadConversationFeed`): un trato hecho no da turno. */
+  bolos?: TurnBolo[];
 }
 
 /** Un hilo de la lista: la forma de `thread_feed`. */
@@ -108,6 +110,7 @@ export function feedTurnRow(r: FeedConversation) {
     contacted_undated: false,
     reply_settled_at: r.reply_settled_at,
     next_action_at: r.next_action_at,
+    bolos: r.bolos,
   };
 }
 
