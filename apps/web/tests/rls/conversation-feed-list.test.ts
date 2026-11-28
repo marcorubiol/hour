@@ -296,7 +296,8 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
       const got = (await all(admin, c.args)).map((r) => r.id);
       expect(got, JSON.stringify(c.args)).toEqual(expected);
     }
-  });
+    // Some thirty cases, one round trip each: near 30 s against production since the stages (ADR-261).
+  }, 120_000);
 
   test('type, solo and city (ADR-177): each filter gives exactly the rows that carry it', async () => {
     // Dos de las nuestras con tipo y ciudad: una sala en Girona y un festival sin ciudad.
