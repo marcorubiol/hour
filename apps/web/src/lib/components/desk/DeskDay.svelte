@@ -357,7 +357,9 @@
   );
   /** Person id → full name: who a ticket is for (G4). */
   let teamNames = $derived(new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name] as [string, string])));
-  /** Edits the trip's space: picks whose a ticket is (the server has the last word). */
+  /** Owns or runs the trip's space: production for sure. Otherwise not known
+      here (a project's editor is production too): the tickets ask the server
+      when a file is picked (review B2). */
   const producesIn = (wsId: string | null | undefined) => ['owner', 'admin'].includes(workspaces.find((w) => w.id === wsId)?.my_role ?? '');
   /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
   let alsoLine = $derived.by(() => {
@@ -745,7 +747,7 @@
       workspaceId={ws}
       day={agenda?.day ?? today}
       canAdd={legTakesTicket(p.what.stage.mode) && (Boolean(me && goers.includes(me)) || producesIn(ws))}
-      production={producesIn(ws)}
+      production={producesIn(ws) ? true : null}
       going={goers}
       {locale}
     />

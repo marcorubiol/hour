@@ -32,6 +32,8 @@
     day: string;
     production: boolean;
     canAdd: boolean;
+    /** Who goes, by id: whom production picks (review B2). */
+    going: readonly string[];
   }
 
   interface Props {
@@ -82,6 +84,7 @@
                 day={tickets.day}
                 canAdd={tickets.canAdd && legTakesTicket(leg.mode)}
                 production={tickets.production}
+                going={tickets.going}
                 {locale}
               />
             </div>{/if}

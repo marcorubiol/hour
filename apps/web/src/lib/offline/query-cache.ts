@@ -157,6 +157,11 @@ let restoredThisOpen = false;
 /** Bumped on every wipe: a write or restore that started before it must not land after it. */
 let epoch = 0;
 
+/** The wipe counter: a write that started before a wipe must not land after it (the pocket uses it too). */
+export function cacheEpoch(): number {
+  return epoch;
+}
+
 /** Whether this open keeps its answers on the device (for the pocket's «guardado» mark, ADR-292). */
 export function deviceCacheActive(): boolean {
   return store !== null;

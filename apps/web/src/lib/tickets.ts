@@ -88,15 +88,39 @@ function dayBefore(day: string): string {
 /** Two days, in ms: what a file opened outside a trip lives. */
 const LOOSE_MS = 2 * 24 * 3_600_000;
 
+/** The day after `day` (YYYY-MM-DD). */
+function dayAfter(day: string): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** The path of an address (`/api/files/…`), whole or relative. */
+const pathOf = (url: string) => (url.startsWith('/') ? url : new URL(url).pathname);
+
 /**
  * What to drop: a file for a day before yesterday; a file without a day saved
  * more than two days ago; then the oldest saved until the rest fits.
+ *
+ * `visible`: the tickets the viewer can see now (the pulse's trips). A file
+ * up to tomorrow that is no longer among them goes: a ticket taken off, or
+ * one that was never theirs (hung for the wrong person and corrected), does
+ * not stay on the phone until it ages out. Further days are not in the pulse
+ * whole, so they wait for their day.
  */
-export function pocketDrops(entries: readonly PocketEntry[], today: string, now: number, maxBytes = POCKET_MAX_BYTES): string[] {
+export function pocketDrops(
+  entries: readonly PocketEntry[],
+  today: string,
+  now: number,
+  maxBytes = POCKET_MAX_BYTES,
+  visible: ReadonlySet<string> | null = null,
+): string[] {
   const floor = dayBefore(today);
+  const tomorrow = dayAfter(today);
   const drop = new Set<string>();
   for (const e of entries) {
     if (e.day ? e.day < floor : now - e.at > LOOSE_MS) drop.add(e.url);
+    else if (visible && (e.day === '' || e.day <= tomorrow) && !visible.has(pathOf(e.url))) drop.add(e.url);
   }
   let total = entries.filter((e) => !drop.has(e.url)).reduce((n, e) => n + e.bytes, 0);
   const oldest = entries.filter((e) => !drop.has(e.url)).sort((a, b) => a.at - b.at);
@@ -134,4 +158,37 @@ export function pocketWants(trips: readonly PocketTrip[], me: string | null, day
     }
   }
   return [...out].map(([url, day]) => ({ url, day }));
+}
+
+/** Every ticket the viewer can see on these trips (paths): what `pocketDrops` keeps. */
+export function visibleTickets(trips: readonly Pick<PocketTrip, 'stages'>[]): Set<string> {
+  const out = new Set<string>();
+  for (const trip of trips) for (const st of trip.stages) for (const t of st.tickets ?? []) out.add(t.file_url);
+  return out;
+}
+
+/**
+ * The tickets of a trip's legs as a sheet draws them (no ids): each leg takes
+ * the id and tickets of the one leg with its mode and hours. A key that two
+ * legs share hangs nothing on either: better no ticket than one on the wrong
+ * leg (M3 of the review).
+ */
+export function hangTickets<L extends { mode: string; depart_at: string | null; arrive_at: string | null }>(
+  legs: readonly L[],
+  rows: readonly { id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[] }[],
+): (L & { id?: string; tickets?: TravelTicket[] })[] {
+  const count = new Map<string, number>();
+  const byKey = new Map<string, (typeof rows)[number]>();
+  for (const r of rows) {
+    const k = legKey(r);
+    count.set(k, (count.get(k) ?? 0) + 1);
+    byKey.set(k, r);
+  }
+  const legCount = new Map<string, number>();
+  for (const l of legs) legCount.set(legKey(l), (legCount.get(legKey(l)) ?? 0) + 1);
+  return legs.map((l) => {
+    const k = legKey(l);
+    const hit = byKey.get(k);
+    return hit && count.get(k) === 1 && legCount.get(k) === 1 ? { ...l, id: hit.id, tickets: hit.tickets } : l;
+  });
 }

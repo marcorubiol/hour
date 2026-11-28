@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstName, legKey, legTakesTicket, pocketDrops, pocketWants, ticketKind, ticketsShown, type PocketEntry } from './tickets';
+import { firstName, hangTickets, legKey, legTakesTicket, pocketDrops, pocketWants, ticketKind, ticketsShown, visibleTickets, type PocketEntry } from './tickets';
 
 const t = (id: string, person_id: string | null, file = id) => ({
   id,
@@ -84,5 +84,33 @@ describe('pocketWants', () => {
   });
   it('keeps nothing without a person', () => {
     expect(pocketWants(trips, null, ['2026-11-28'])).toEqual([]);
+  });
+});
+
+describe('pocketDrops with what is visible', () => {
+  const now = Date.parse('2026-11-28T10:00:00Z');
+  const e = (url: string, day: string): PocketEntry => ({ url: `https://hour.test${url}`, day, at: now - 3_600_000, bytes: 10 });
+  it('drops a ticket up to tomorrow that is no longer visible; keeps later days', () => {
+    const visible = new Set(['/a']);
+    expect(pocketDrops([e('/a', '2026-11-28'), e('/b', '2026-11-29'), e('/c', '2026-12-04'), e('/d', '')], '2026-11-28', now, 1e9, visible)).toEqual([
+      'https://hour.test/b',
+      'https://hour.test/d',
+    ]);
+  });
+  it('visibleTickets gathers the paths', () => {
+    expect([...visibleTickets([{ stages: [{ tickets: [t('1', null, 'x')] }, {}] }])]).toEqual(['/api/files/ws/w/ticket/x.pdf']);
+  });
+});
+
+describe('hangTickets', () => {
+  const leg = (mode: string, d: string) => ({ mode, depart_at: d, arrive_at: null });
+  it('hangs each leg its own', () => {
+    const out = hangTickets([leg('train', '2026-11-28T08:55:00Z')], [{ id: 's1', ...leg('train', '2026-11-28T08:55:00+00:00'), tickets: [t('1', null)] }]);
+    expect(out[0]).toMatchObject({ id: 's1', tickets: [{ id: '1' }] });
+  });
+  it('hangs nothing on two legs that look the same', () => {
+    const same = leg('train', '2026-11-28T08:55:00Z');
+    const out = hangTickets([same, same], [{ id: 's1', ...same, tickets: [] }, { id: 's2', ...same, tickets: [t('2', null)] }]);
+    expect(out.every((l) => !('id' in l))).toBe(true);
   });
 });

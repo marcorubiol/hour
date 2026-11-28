@@ -8,7 +8,12 @@
 --   3. A traveller sees every ticket of her trip; nobody outside sees them.
 --   4. Not on the van: no upload, no ticket.
 --   5. Removing: hers yes, Pau's no; the file still used or not.
+--   6. The upload asks with the folder's space: another space's says no.
+--   7. Whose a ticket is when the person goes: production picks, a traveller hers.
+-- Repeatable: it clears the two legs' tickets first (inside the transaction).
 BEGIN;
+DELETE FROM public.travel_ticket
+WHERE stage_id IN ('01a2227d-eed5-761b-ae28-dbb0a2f16113', '01a2227d-eed6-7c78-bacc-e3e6a21685e5');
 INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at)
 VALUES ('01a2227d-ee64-7d2c-b3b4-720222709430', 'project', 'aa5089af-9905-4e33-883c-a0430a8bf15b',
         '25757e7d-723e-49df-9994-c4918219547b', 'view', now());
@@ -31,8 +36,13 @@ DECLARE
 BEGIN
   -- ── Anouk (performer, goes on the train) ──
   PERFORM set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
-  ASSERT public.can_add_travel_ticket(v_train), 'Anouk can add on her train';
-  ASSERT NOT public.can_add_travel_ticket(v_van), 'Anouk cannot add on the van';
+  ASSERT public.can_add_travel_ticket(v_train, v_ws), 'Anouk can add on her train';
+  ASSERT NOT public.can_add_travel_ticket(v_van, v_ws), 'Anouk cannot add on the van';
+  -- 6. Her leg, another space's folder: no.
+  ASSERT NOT public.can_add_travel_ticket(v_train, gen_random_uuid()), 'not into another space''s folder';
+  -- 7. What she is for the train: a traveller.
+  ASSERT public.travel_ticket_role(v_train) = 'traveller', 'Anouk is a traveller';
+  ASSERT public.travel_ticket_role(v_van) IS NULL, 'nothing on the van';
   v_t := public.add_travel_ticket(v_train, v_url_a);
   ASSERT v_t.person_id = v_anouk, 'no person given: hers';
   v_mine := v_t.id;
@@ -51,6 +61,7 @@ BEGIN
 
   -- ── Marco (owner, does not go) ──
   PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+  ASSERT public.travel_ticket_role(v_train) = 'production', 'Marco produces';
   v_t := public.add_travel_ticket(v_train, v_url_p, v_pau);
   v_paus := v_t.id;
   v_t := public.add_travel_ticket(v_train, v_url_g, NULL);

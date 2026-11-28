@@ -19,12 +19,12 @@
    * piece passes its own).
    */
   import { useQueryClient } from '@tanstack/svelte-query';
-  import { ApiError, mutateJSON } from '$lib/api';
+  import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { invalidateDateFeeds } from '$lib/date';
   import { t, type Locale } from '$lib/i18n';
   import { addToast } from './Toast.svelte';
   import { PRIVATE_FILE_ACCEPT, uploadPrivateFile } from '$lib/upload';
-  import { loadPocket, pocketDataUrl, pocketSaved, savePocket, workerServes } from '$lib/pocket.svelte';
+  import { dropPocket, loadPocket, pocketDataUrl, pocketSaved, savePocket, workerServes } from '$lib/pocket.svelte';
   import { firstName, ticketKind, ticketsShown, type ShownTicket } from '$lib/tickets';
   import type { TravelTicket } from '$lib/travel-stage';
   import { session } from '$lib/session.svelte';
@@ -43,8 +43,10 @@
     day: string;
     /** May add: whoever goes on the trip, or production. */
     canAdd?: boolean;
-    /** Edits the trip: picks whose a ticket is, removes any. */
-    production?: boolean;
+    /** Edits the trip: picks whose a ticket is, removes any. `null`: not
+        known here (Hoy knows a space's owner, not a project's editor); the
+        server is asked when a file is picked (`travel_ticket_role`). */
+    production?: boolean | null;
     /** Who goes (person ids): what production picks from. */
     going?: readonly string[];
     /** Offer «Quitar» (the trip's pase). */
@@ -69,7 +71,9 @@
   const queryClient = useQueryClient();
   let shown = $derived(ticketsShown(tickets, me, names, locale));
   let hasMine = $derived(shown.some((s) => s.mine));
-  let addable = $derived(Boolean(canAdd && stageId && workspaceId && (production || !hasMine)));
+  /* Yours is sent as yours (`person_id: me`), never as «nobody» (review B2):
+     without your person there is no «yours» to add. */
+  let addable = $derived(Boolean(canAdd && stageId && workspaceId && (production !== false || (me && !hasMine))));
 
   $effect(() => {
     if (shown.length > 0) void loadPocket();
@@ -77,7 +81,7 @@
 
   const label = (s: ShownTicket) =>
     s.mine ? t('tickets.mine', locale) : s.group ? t('tickets.group', locale) : s.name ? t('tickets.of', locale, { name: firstName(s.name) ?? s.name }) : t('tickets.someone', locale);
-  const mayRemove = (s: ShownTicket) => removable && (production || s.mine || (s.created_by !== null && s.created_by === session.user?.sub));
+  const mayRemove = (s: ShownTicket) => removable && (production === true || s.mine || (s.created_by !== null && s.created_by === session.user?.sub));
 
   // ── Opening ────────────────────────────────────────────────────────────
   let viewer = $state<string | null>(null);
@@ -112,9 +116,9 @@
   let input = $state<HTMLInputElement | null>(null);
   let pending = $state<File | null>(null);
   let busy = $state(false);
-  /** Whom production can pick: who goes, by name, the viewer first. */
+  /** Whom production can pick: who goes, by name, the viewer first (also when not marked as going). */
   let whom = $derived(
-    [...going]
+    [...going, ...(me ? [me] : [])]
       .filter((id, i, all) => all.indexOf(id) === i)
       .map((id) => ({ id, name: id === me ? t('tickets.for_me', locale) : (firstName(names.get(id) ?? null) ?? '?') }))
       .sort((a, b) => Number(b.id === me) - Number(a.id === me) || a.name.localeCompare(b.name, locale)),
@@ -126,25 +130,34 @@
     void queryClient.invalidateQueries({ queryKey: ['travel-stages'] });
   }
 
-  function picked(e: Event) {
+  async function picked(e: Event) {
     const el = e.currentTarget as HTMLInputElement;
     const file = el.files?.[0] ?? null;
     el.value = '';
-    if (!file) return;
-    // Production picks whose it is; a traveller's is theirs.
-    if (production && whom.length > 0) pending = file;
-    else void upload(file, undefined);
+    if (!file || !stageId) return;
+    // Production picks whose it is; a traveller's is theirs, said so.
+    let producing = production;
+    if (producing === null) {
+      try {
+        producing = (await fetchJSON<{ role: string | null }>(`/api/travel-stages/${stageId}/tickets`)).role === 'production';
+      } catch {
+        producing = false;
+      }
+    }
+    if (producing) pending = file;
+    else if (me) void upload(file, me);
+    else addToast({ tone: 'danger', message: t('tickets.failed', locale) });
   }
 
-  async function upload(file: File, person: string | null | undefined) {
+  async function upload(file: File, person: string | null) {
     if (!stageId || !workspaceId) return;
     pending = null;
     busy = true;
     try {
       const url = await uploadPrivateFile(workspaceId, 'ticket', file, { stage: stageId });
-      await mutateJSON('POST', `/api/travel-stages/${stageId}/tickets`, person === undefined ? { url } : { url, person_id: person });
+      await mutateJSON('POST', `/api/travel-stages/${stageId}/tickets`, { url, person_id: person });
       // Yours or the group's: in the pocket already, for the platform.
-      if (person === undefined || person === null || person === me) void savePocket(url, day);
+      if (person === null || person === me) void savePocket(url, day);
       refresh();
     } catch (err) {
       const status = err instanceof ApiError ? err.status : 0;
@@ -161,6 +174,8 @@
     busy = true;
     try {
       await mutateJSON('DELETE', `/api/travel-tickets/${s.id}`);
+      // Out of this phone's pocket at once; the others' at their next open (`pocketDrops`).
+      void dropPocket(s.file_url);
       refresh();
     } catch {
       addToast({ tone: 'danger', message: t('tickets.failed', locale) });

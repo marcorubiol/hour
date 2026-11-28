@@ -20,7 +20,7 @@
 --   Quitar: quien edita el viaje, quien lo subió o su dueño.
 -- Escritura solo por RPC (como `travel_stage`); la tabla es de solo lectura.
 --
--- No destructiva: tabla nueva, tres funciones nuevas. Orden de producción:
+-- No destructiva: tabla nueva, cuatro funciones nuevas. Orden de producción:
 -- después de `20261128173000` (Factura) y de la de Gira (`20261128180000`).
 
 CREATE TABLE public.travel_ticket (
@@ -29,8 +29,10 @@ CREATE TABLE public.travel_ticket (
   project_id   uuid NOT NULL REFERENCES public.project(id) ON DELETE CASCADE,
   date_id      uuid NOT NULL REFERENCES public.date(id) ON DELETE CASCADE,
   stage_id     uuid NOT NULL REFERENCES public.travel_stage(id) ON DELETE CASCADE,
-  -- De quién es; NULL: del grupo entero.
-  person_id    uuid REFERENCES public.person(id) ON DELETE SET NULL,
+  -- De quién es; NULL: del grupo entero. Borrar la persona borra su billete:
+  -- nunca se vuelve del grupo (lo verían y guardarían todos los que van).
+  -- La fusión de personas (`merge_workspace_person`) aún no lo mueve: anotado.
+  person_id    uuid REFERENCES public.person(id) ON DELETE CASCADE,
   file_url     text NOT NULL,
   created_by   uuid REFERENCES auth.users(id) ON DELETE SET NULL DEFAULT auth.uid(),
   created_at   timestamptz NOT NULL DEFAULT now(),
@@ -103,9 +105,11 @@ CREATE TRIGGER travel_ticket_audit
 AFTER INSERT OR DELETE OR UPDATE ON public.travel_ticket
 FOR EACH ROW EXECUTE FUNCTION public.write_audit();
 
--- ¿Puede la sesión colgar un billete de este tramo? La subida a R2 lo
--- pregunta antes de escribir (`POST /api/files/ws/<espacio>/ticket?stage=`).
-CREATE OR REPLACE FUNCTION public.can_add_travel_ticket(p_stage_id uuid)
+-- ¿Puede la sesión colgar un billete de este tramo, en la carpeta de este
+-- espacio? La subida a R2 lo pregunta antes de escribir
+-- (`POST /api/files/ws/<espacio>/ticket?stage=`): el tramo tiene que ser del
+-- espacio de la carpeta, o un viajero de A llenaría la carpeta privada de B.
+CREATE OR REPLACE FUNCTION public.can_add_travel_ticket(p_stage_id uuid, p_workspace_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
@@ -115,10 +119,28 @@ AS $$
     FROM public.travel_stage s
     JOIN public.date d ON d.id = s.date_id AND d.deleted_at IS NULL
     WHERE s.id = p_stage_id
+      AND s.workspace_id = p_workspace_id
       AND auth.uid() IS NOT NULL
       AND public.has_permission(s.project_id, 'read:performance')
       AND (public.has_permission(s.project_id, 'edit:performance') OR private.goes_on_trip(s.date_id))
   );
+$$;
+
+-- Qué es la sesión para los billetes de este tramo: 'production' (edita el
+-- viaje: elige de quién es), 'traveller' (va: cuelga el suyo) o NULL. La
+-- pantalla lo pregunta al escoger un fichero cuando no lo sabe.
+CREATE OR REPLACE FUNCTION public.travel_ticket_role(p_stage_id uuid)
+RETURNS text
+LANGUAGE sql STABLE SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $$
+  SELECT CASE
+    WHEN public.has_permission(s.project_id, 'edit:performance') THEN 'production'
+    WHEN public.has_permission(s.project_id, 'read:performance') AND private.goes_on_trip(s.date_id) THEN 'traveller'
+  END
+  FROM public.travel_stage s
+  JOIN public.date d ON d.id = s.date_id AND d.deleted_at IS NULL
+  WHERE s.id = p_stage_id AND auth.uid() IS NOT NULL;
 $$;
 
 -- Cuelga un billete ya subido. Quien edita el viaje, para cualquiera (o para
@@ -209,9 +231,11 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.can_add_travel_ticket(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.can_add_travel_ticket(uuid, uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.travel_ticket_role(uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.add_travel_ticket(uuid, text, uuid) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.remove_travel_ticket(uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.can_add_travel_ticket(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.can_add_travel_ticket(uuid, uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.travel_ticket_role(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.add_travel_ticket(uuid, text, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.remove_travel_ticket(uuid) TO authenticated;

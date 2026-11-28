@@ -213,6 +213,8 @@ export interface RoadsheetTrip {
   /** The stages with an hour, in time order (`timedStages`). */
   stages: RoadsheetStage[];
   going: string[];
+  /** Internal reads only (the performance's trips, ADR-291): who said «voy», by id. */
+  going_ids?: string[];
   status?: string;
   /** Set on internal reads (`trips_for_performance`, `tripsOfPerformance`):
       how the trip is linked (`bolo` | `line` | `suggested`). */

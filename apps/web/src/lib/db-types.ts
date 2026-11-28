@@ -6446,7 +6446,7 @@ export type Database = {
       can_access_project: { Args: { p_project_id: string }; Returns: boolean }
       can_edit_project: { Args: { p_project_id: string }; Returns: boolean }
       can_add_travel_ticket: {
-        Args: { p_stage_id: string }
+        Args: { p_stage_id: string; p_workspace_id: string }
         Returns: boolean
       }
       can_edit_workspace_money: {
@@ -9501,6 +9501,10 @@ export type Database = {
       set_my_calendar_scope: {
         Args: { p_scope: string | null; p_workspace_id: string }
         Returns: undefined
+      }
+      travel_ticket_role: {
+        Args: { p_stage_id: string }
+        Returns: string
       }
       update_my_calendar_feed: {
         Args: { p_alarm_mode: string }

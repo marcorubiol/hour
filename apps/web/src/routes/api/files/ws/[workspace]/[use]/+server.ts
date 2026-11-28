@@ -9,7 +9,7 @@
  * `edit:money` en algún proyecto suyo: `can_edit_workspace_money`): quien
  * apunta gastos es quien sube tickets. Un billete, `?stage=<tramo>` y quien
  * puede colgarlo de ese tramo (`can_add_travel_ticket`: quien edita el viaje o
- * va en él, ADR-291). Comprobado con su sesión antes de escribir en R2. El
+ * va en él, ADR-291), y el tramo tiene que ser del espacio de la carpeta. Comprobado con su sesión antes de escribir en R2. El
  * objeto guarda quién lo subió, para que pueda verlo antes de colgarlo.
  */
 
@@ -36,7 +36,11 @@ export const POST: RequestHandler = async ({ request, params, url, platform, loc
     if (p.output.use === 'ticket') {
       const stage = url.searchParams.get('stage') ?? '';
       if (!v.is(v.pipe(v.string(), v.uuid()), stage)) return jsonNoStore({ error: 'not_found' }, 404);
-      const { data } = await pgPostRpc<boolean>(env, 'can_add_travel_ticket', jwt, { p_stage_id: stage });
+      // The leg must be of the folder's space (B1 of the review): not another's.
+      const { data } = await pgPostRpc<boolean>(env, 'can_add_travel_ticket', jwt, {
+        p_stage_id: stage,
+        p_workspace_id: p.output.workspace,
+      });
       if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
     } else {
       const { data } = await pgPostRpc<boolean>(env, 'can_edit_workspace_money', jwt, {

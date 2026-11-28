@@ -1614,8 +1614,10 @@
                 names: teamNames,
                 workspaceId: perf.workspace_id,
                 day: dayIso,
-                production: canEdit,
-                canAdd: canEdit || Boolean(myPerson && tr.going.includes(teamNames.get(myPerson) ?? '')),
+                // Sure only once known (review M6): while it loads, nobody is production.
+                production: $editQuery.data?.can_edit === true,
+                canAdd: $editQuery.data?.can_edit === true || Boolean(myPerson && tr.going_ids?.includes(myPerson)),
+                going: tr.going_ids ?? [],
               }}
             />
           {/each}

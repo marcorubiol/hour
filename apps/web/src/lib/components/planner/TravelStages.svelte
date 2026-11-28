@@ -64,6 +64,7 @@
   import PlaceField from './PlaceField.svelte';
   import TripLeg from '../TripLeg.svelte';
   import TripTickets from '../TripTickets.svelte';
+  import { dayKeyInTz } from '$lib/planner';
   import { meQueryOptions, teamQueryOptions } from '$lib/nav-queries';
   import { viewerTimeZone } from '$lib/datetime';
   import type { PickedPlace } from '$lib/places';
@@ -704,7 +705,7 @@
                   {me}
                   {names}
                   {workspaceId}
-                  day={(s.depart_at ?? dayIso).slice(0, 10)}
+                  day={s.depart_at ? dayKeyInTz(s.depart_at, departZoneOf(s)) : dayIso}
                   canAdd={ticketsAdd}
                   {production}
                   {going}

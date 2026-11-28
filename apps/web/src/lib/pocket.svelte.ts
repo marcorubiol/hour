@@ -20,7 +20,7 @@
  */
 
 import { SvelteSet } from 'svelte/reactivity';
-import { automatedWithoutOptIn } from '$lib/offline/query-cache';
+import { automatedWithoutOptIn, cacheEpoch } from '$lib/offline/query-cache';
 import { pocketDrops, type PocketEntry } from '$lib/tickets';
 
 export const POCKET_CACHE = 'hour-pocket';
@@ -74,6 +74,8 @@ async function entries(cache: Cache): Promise<PocketEntry[]> {
  */
 export async function savePocket(url: string, day = ''): Promise<boolean> {
   if (!pocketOn()) return false;
+  // A logout while the file travels must not bring the pocket back (review M1).
+  const startedAt = cacheEpoch();
   try {
     const cache = await caches.open(POCKET_CACHE);
     const had = await cache.match(url);
@@ -84,6 +86,7 @@ export async function savePocket(url: string, day = ''): Promise<boolean> {
     const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
     if (!r.ok) return false;
     const blob = await r.blob();
+    if (cacheEpoch() !== startedAt) return false;
     await cache.put(
       url,
       new Response(blob, {
@@ -102,17 +105,28 @@ export async function savePocket(url: string, day = ''): Promise<boolean> {
   }
 }
 
-/** Drop what is old or over the limit (`pocketDrops`). */
-export async function prunePocket(today: string): Promise<void> {
+/** Drop what is old, over the limit, or no longer visible (`pocketDrops`). */
+export async function prunePocket(today: string, visible: ReadonlySet<string> | null = null): Promise<void> {
   if (!pocketOn()) return;
   try {
     const cache = await caches.open(POCKET_CACHE);
-    for (const url of pocketDrops(await entries(cache), today, Date.now())) {
+    for (const url of pocketDrops(await entries(cache), today, Date.now(), undefined, visible)) {
       await cache.delete(url);
       pocketSaved.delete(pathOf(url));
     }
   } catch {
     // Pruning is housekeeping: a failure waits for the next open.
+  }
+}
+
+/** Take one file out (a ticket removed). */
+export async function dropPocket(url: string): Promise<void> {
+  pocketSaved.delete(pathOf(url));
+  if (typeof caches === 'undefined') return;
+  try {
+    await (await caches.open(POCKET_CACHE)).delete(url);
+  } catch {
+    // Pruning catches it later.
   }
 }
 

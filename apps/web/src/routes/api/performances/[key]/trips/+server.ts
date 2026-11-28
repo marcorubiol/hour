@@ -18,37 +18,35 @@ import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 import { TICKET_SELECT, type TravelTicket } from '$lib/travel-stage';
-import { legKey } from '$lib/tickets';
+import { hangTickets } from '$lib/tickets';
 
 /**
  * THE TICKETS OF EACH LEG (G4, ADR-291). The RPC draws the legs as a sheet
  * does (no ids, nothing private); the tickets are read here, under the
- * viewer's own RLS, and hung on the leg with the same hours and mode.
- * Best effort: without them the trips still answer.
+ * viewer's own RLS, and hung on the leg with the same mode and hours
+ * (`hangTickets`: a key two legs share hangs nothing). And who said «voy»,
+ * by id (`going_ids`): the sheet's `going` are names. Best effort: without
+ * them the trips still answer.
  */
 async function withTickets(env: SupabaseEnv, jwt: string, trips: RoadsheetTrip[]): Promise<RoadsheetTrip[]> {
   if (trips.length === 0) return trips;
+  const ids = trips.map((t) => t.id).join(',');
   try {
-    const { data } = await pgGet<{
-      id: string;
-      date_id: string;
-      mode: string;
-      depart_at: string | null;
-      arrive_at: string | null;
-      tickets: TravelTicket[];
-    }>(env, 'travel_stage', jwt, {
-      search: {
-        select: `id,date_id,mode,depart_at,arrive_at,tickets:travel_ticket(${TICKET_SELECT})`,
-        date_id: `in.(${trips.map((t) => t.id).join(',')})`,
-      },
-    });
-    const byKey = new Map(data.map((s) => [`${s.date_id}|${legKey(s)}`, s]));
+    const [stages, going] = await Promise.all([
+      pgGet<{ id: string; date_id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[] }>(
+        env,
+        'travel_stage',
+        jwt,
+        { search: { select: `id,date_id,mode,depart_at,arrive_at,tickets:travel_ticket(${TICKET_SELECT})`, date_id: `in.(${ids})` } },
+      ),
+      pgGet<{ date_id: string; person_id: string }>(env, 'commitment_person', jwt, {
+        search: { select: 'date_id,person_id', date_id: `in.(${ids})`, state: 'eq.going' },
+      }),
+    ]);
     return trips.map((t) => ({
       ...t,
-      stages: t.stages.map((st) => {
-        const hit = byKey.get(`${t.id}|${legKey(st)}`);
-        return hit ? { ...st, id: hit.id, tickets: hit.tickets } : st;
-      }),
+      stages: hangTickets(t.stages, stages.data.filter((s) => s.date_id === t.id)),
+      going_ids: [...new Set(going.data.filter((g) => g.date_id === t.id).map((g) => g.person_id))],
     }));
   } catch {
     return trips;

@@ -1,10 +1,16 @@
 /**
- * POST /api/travel-stages/:stageId/tickets { url, person_id? } → { ticket }
+ * The tickets of a leg (G4, ADR-291).
  *
- * Hangs a ticket already uploaded (`POST /api/files/ws/<espacio>/ticket?stage=`)
- * from a leg (G4, ADR-291) through `add_travel_ticket`: whoever edits the trip,
- * for anyone or for the whole group (`person_id` null); whoever goes on it,
- * their own (without `person_id`, theirs). The file must be a ticket of the
+ * GET → { role }: what the session is for this leg's tickets, 'production'
+ * (edits the trip: picks whose a ticket is), 'traveller' (goes: hangs their
+ * own) or null. The screen asks when it picks a file and does not know.
+ *
+ * POST { url, person_id? } → { ticket }: hangs a ticket already uploaded
+ * (`POST /api/files/ws/<espacio>/ticket?stage=`) through `add_travel_ticket`:
+ * whoever edits the trip, for anyone or for the whole group (`person_id`
+ * null); whoever goes on it, their own. The file must be one the session
+ * uploaded (R2's `uploaded_by`): hanging someone else's address on a leg of
+ * yours would be a way to read it (R1 of the review). And a ticket of the
  * leg's space (the table's CHECK).
  */
 
@@ -13,7 +19,8 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { json } from '$lib/server/http';
+import { privateFileFromUrl } from '$lib/server/files';
+import { json, jwtSubject } from '$lib/server/http';
 import type { TravelTicket } from '$lib/travel-stage';
 
 const Id = v.pipe(v.string(), v.uuid());
@@ -22,10 +29,27 @@ const BodySchema = v.object({
   person_id: v.optional(v.nullable(Id)),
 });
 
-export const POST: RequestHandler = async ({ request, params, platform, locals }) => {
+export const GET: RequestHandler = async ({ request, params, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
   const jwt = extractAccessToken(request);
   if (!jwt) return json({ error: 'missing_authorization' }, 401);
+  if (!v.is(Id, params.stageId)) return json({ error: 'invalid_id' }, 400);
+  try {
+    const { data } = await pgPostRpc<string | null>(platform.env as unknown as SupabaseEnv, 'travel_ticket_role', jwt, {
+      p_stage_id: params.stageId,
+    });
+    const role = data[0] ?? null;
+    return json({ role: role === 'production' || role === 'traveller' ? role : null });
+  } catch (err) {
+    return pgErrorResponse(err, { route: 'GET /api/travel-stages/[stageId]/tickets', requestId: locals.requestId });
+  }
+};
+
+export const POST: RequestHandler = async ({ request, params, platform, locals }) => {
+  if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
+  const jwt = extractAccessToken(request);
+  const sub = jwt ? jwtSubject(jwt) : null;
+  if (!jwt || !sub) return json({ error: 'missing_authorization' }, 401);
   if (!v.is(Id, params.stageId)) return json({ error: 'invalid_id' }, 400);
   let raw: unknown;
   try {
@@ -35,6 +59,10 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
   }
   const body = v.safeParse(BodySchema, raw);
   if (!body.success) return json({ error: 'invalid_body' }, 400);
+  // Only a file this session put in R2.
+  const file = privateFileFromUrl(body.output.url);
+  const object = file && platform.env.MEDIA ? await platform.env.MEDIA.head(file.key) : null;
+  if (!object || object.customMetadata?.uploaded_by !== sub) return json({ error: 'not_found' }, 404);
   try {
     const { data } = await pgPostRpc<TravelTicket & Record<string, unknown>>(platform.env as unknown as SupabaseEnv, 'add_travel_ticket', jwt, {
       p_stage_id: params.stageId,

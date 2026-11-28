@@ -26,7 +26,10 @@ import { ahoraRoadsheetRole } from '$lib/ahora';
 import { createPulseFeeds } from '$lib/pulse-feeds.svelte';
 import { peopleOf } from '$lib/people';
 import { pocketOn, prunePocket, savePocket } from '$lib/pocket.svelte';
-import { pocketWants } from '$lib/tickets';
+import { pocketWants, visibleTickets } from '$lib/tickets';
+
+/** The pocket's preload asks a page again only when it is this old (not on every pulse). */
+const POCKET_PRELOAD_STALE_MS = 10 * 60_000;
 import { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
 
 export interface AhoraRoadsheet {
@@ -85,11 +88,13 @@ export function useAhoraPreload(today: () => string) {
       if (p.status === 'cancelled' || !inAhoraWindow(p.performed_at.slice(0, 10), day)) continue;
       void queryClient.prefetchQuery(ahoraRoadsheetQuery(p.id, roleFor(p, feeds.workspaces)));
       if (!online || p.performed_at.slice(0, 10) < day) continue;
-      // The day's page, ready for a basement (G5): the record, its trips, its hotel.
+      // The day's page, ready for a basement (G5): the record, its trips, its
+      // hotel. Asked again only when ten minutes old, not on every pulse (M7).
+      const fresh = { staleTime: POCKET_PRELOAD_STALE_MS };
       const ws = feeds.workspaces.find((w) => w.id === perfWorkspaceId(p))?.slug;
-      if (ws && p.slug) void queryClient.prefetchQuery(performancePageQuery(ws, p.slug));
-      void queryClient.prefetchQuery(performanceTripsQuery(p.id));
-      if (p.project?.id) void queryClient.prefetchQuery(staysOfDayQuery(p.project.id, p.performed_at.slice(0, 10)));
+      if (ws && p.slug) void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
+      void queryClient.prefetchQuery({ ...performanceTripsQuery(p.id), ...fresh });
+      if (p.project?.id) void queryClient.prefetchQuery({ ...staysOfDayQuery(p.project.id, p.performed_at.slice(0, 10)), ...fresh });
     }
     if (!online || !pocketOn()) return;
     // Your tickets of today and tomorrow, in the pocket before the platform.
@@ -99,8 +104,10 @@ export function useAhoraPreload(today: () => string) {
       
       .map((d) => ({ day: dayKeyInTz(d.starts_at, viewerTimeZone()), goingIds: peopleOf({ commitments: d.commitments }).personIds, stages: d.stages ?? [] }));
     const wants = pocketWants(trips, feeds.personId ?? null, days);
+    // A ticket no longer visible (taken off, or hung on the wrong person) leaves the phone (M2).
+    const visible = visibleTickets(trips);
     void (async () => {
-      await prunePocket(day);
+      await prunePocket(day, visible);
       for (const w of wants) await savePocket(w.url, w.day);
     })();
   });

@@ -6,7 +6,8 @@
  * end to end by `supabase/tests/travel_ticket.sql`, local, with ROLLBACK):
  *   - the table is read-only: a direct INSERT is refused, for a member too;
  *   - anon reads no ticket, may not ask nor add;
- *   - a leg that is not there: `can_add_travel_ticket` says false,
+ *   - a leg that is not there: `can_add_travel_ticket` says false and
+ *     `travel_ticket_role` null,
  *     `add_travel_ticket` and `remove_travel_ticket` answer 42501 (403);
  *   - a login of another space reads none of ours.
  */
@@ -40,14 +41,18 @@ describe.skipIf(!envReady())('RLS: the tickets of a leg (ADR-291)', () => {
 
   test('anon reads none, asks nothing, adds nothing', async () => {
     expect((await pgGet('travel_ticket', null, new URLSearchParams({ select: 'id', limit: '1' }))).rows.length).toBe(0);
-    expect((await pgRpc('can_add_travel_ticket', null, { p_stage_id: crypto.randomUUID() })).status).toBeGreaterThanOrEqual(400);
+    expect((await pgRpc('can_add_travel_ticket', null, { p_stage_id: crypto.randomUUID(), p_workspace_id: workspaceId })).status).toBeGreaterThanOrEqual(400);
+    expect((await pgRpc('travel_ticket_role', null, { p_stage_id: crypto.randomUUID() })).status).toBeGreaterThanOrEqual(400);
     expect((await pgRpc('add_travel_ticket', null, { p_stage_id: crypto.randomUUID(), p_file_url: url() })).status).toBeGreaterThanOrEqual(400);
   });
 
   test('a leg that is not there: false, and 403 to add or remove', async () => {
-    const can = await pgRpc<boolean>('can_add_travel_ticket', jwt, { p_stage_id: crypto.randomUUID() });
+    const can = await pgRpc<boolean>('can_add_travel_ticket', jwt, { p_stage_id: crypto.randomUUID(), p_workspace_id: workspaceId });
     expect(can.status).toBe(200);
     expect(can.data).toBe(false);
+    const role = await pgRpc<string | null>('travel_ticket_role', jwt, { p_stage_id: crypto.randomUUID() });
+    expect(role.status).toBe(200);
+    expect(role.data).toBeNull();
     expect((await pgRpc('add_travel_ticket', jwt, { p_stage_id: crypto.randomUUID(), p_file_url: url() })).status).toBe(403);
     expect((await pgRpc('remove_travel_ticket', jwt, { p_ticket_id: crypto.randomUUID() })).status).toBe(403);
   });
