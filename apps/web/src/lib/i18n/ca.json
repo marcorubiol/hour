@@ -3167,6 +3167,7 @@
   "envios.audience_lists": "Llistes del públic",
   "chat.yesterday": "ahir",
   "chat.follow_up": "Seguiment",
+  "chat.next_step": "torna {day}",
   "chat.never": "Sense contactar",
   "chat.team_empty": "Cap fil de bolo en aquest àmbit.",
   "chat.team_note": "Els fils de l'equip de cada sala no surten aquí: viuen dins de la seva conversa.",

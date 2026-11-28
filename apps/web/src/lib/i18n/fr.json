@@ -3167,6 +3167,7 @@
   "envios.audience_lists": "Listes du public",
   "chat.yesterday": "hier",
   "chat.follow_up": "Relance",
+  "chat.next_step": "relance {day}",
   "chat.never": "Pas contacté",
   "chat.team_empty": "Aucun fil de date dans ce périmètre.",
   "chat.team_note": "Le fil d'équipe de chaque salle n'apparaît pas ici : il vit dans sa conversation.",

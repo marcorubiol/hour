@@ -3167,6 +3167,7 @@
   "envios.audience_lists": "Audience lists",
   "chat.yesterday": "yesterday",
   "chat.follow_up": "Follow-up",
+  "chat.next_step": "follow up {day}",
   "chat.never": "Not contacted",
   "chat.team_empty": "No gig threads in this scope.",
   "chat.team_note": "Each venue's team thread is not listed here: it lives inside its conversation.",

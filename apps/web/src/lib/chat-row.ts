@@ -3,10 +3,10 @@
  * como en una app de mensajería. Puro: sin red y con `now` inyectable.
  */
 
-import { hourMark, localeDayMonthNear, localeWeekdayShort, timeInTz } from './datetime';
+import { hourMark, localDayISO, localeDayMonthNear, localeWeekdayShort, timeInTz } from './datetime';
 import { LOCALE_TAG, t, type Locale } from './i18n';
 import { eventKindLabel, type ConversationEventKind, type ConversationItem } from './conversation';
-import { relationLabel, type Relation } from './conversation-relation';
+import { daysSince, notNowInForce, relationLabel, type Relation, type RelationInput } from './conversation-relation';
 import type { TurnBolo, TurnEvent, TurnRow } from './conversation-overview';
 import { rowTurn, type RowTurn } from './conversation-row';
 import { zoneDay } from './zone-format';
@@ -87,6 +87,21 @@ export function chatLast(c: ChatSource, locale: Locale): { lead: string | null; 
   const said = ev.subject || ev.snippet || null;
   if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: said };
   return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: said };
+}
+
+/**
+ * Un siguiente paso por venir (H6, 28-11): la fila lo dice antes de que venza,
+ * «vuelve mar 1 dic». Vencido lo dice el turno; en «no esta vez», nada.
+ */
+export function chatNextStep(
+  row: Pick<RelationInput, 'not_now_at' | 'not_now_until' | 'last_in'> & { next_action_at: string | null },
+  now: Date,
+  locale: Locale,
+): string | null {
+  const day = row.next_action_at?.slice(0, 10);
+  if (!day || daysSince(day, now) >= 0 || notNowInForce(row, now)) return null;
+  const tag = LOCALE_TAG[locale];
+  return t('chat.next_step', locale, { day: `${localeWeekdayShort(day, tag)} ${localeDayMonthNear(day, localDayISO(now), tag)}` });
 }
 
 /** Una palabra de la línea de contexto; `ink` la pone en tinta (lo que nos toca). */

@@ -3167,6 +3167,7 @@
   "envios.audience_lists": "Listas del público",
   "chat.yesterday": "ayer",
   "chat.follow_up": "Seguimiento",
+  "chat.next_step": "vuelve {day}",
   "chat.never": "Sin contactar",
   "chat.team_empty": "Ningún hilo de bolo en este ámbito.",
   "chat.team_note": "Los hilos del equipo de cada sala no salen aquí: viven dentro de su conversación.",
