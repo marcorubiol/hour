@@ -94,6 +94,9 @@ export type NavProject = {
   workspaceName: string;
   /** Space identity color — same convention as NavLine.accent. */
   accent: string;
+  /** The show's own mark (its accent and monogram), for a list of shows:
+      the selector at the top (S10). */
+  mark?: { accent: string; initials: string | null };
 };
 
 export type RawLine = {
@@ -139,6 +142,7 @@ export function buildProjectIndex(
       workspaceSlug: ws.slug,
       workspaceName: ws.name,
       accent: accentVarFor(ws),
+      mark: { accent: accentVarFor(p), initials: p.initials ?? null },
     });
   }
   return out;

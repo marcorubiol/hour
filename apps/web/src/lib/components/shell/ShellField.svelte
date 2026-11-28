@@ -1,43 +1,33 @@
 <script lang="ts">
   /**
-   * The frame's one field: search and scope in one place, on every lens and
-   * at every width (ADR-202 § 12, design-system rule 15). Unscoped it says
-   * «Buscar en todo»; scoped, what is scoped sits inside it as a tag with its
-   * × (`ScopeTag`) and the field says only «Buscar» (at 390 px «Search in
-   * MaMeMi» broke in two).
+   * The frame's one field: search, on every lens and at every width
+   * (ADR-202 § 12, design-system rule 15). It says «Buscar en todo». What you
+   * see is no longer a tag inside it: the selector beside it says it (S10,
+   * ADR-281, `ScopePicker`).
    *
    * It is a door, not an input: pressing it opens the palette (ADR-178), whose
    * first rows with nothing typed are the saved scopes and the recents
    * (ADR-203 § 6). The field's own button takes every press the tag does not:
    * its hit area spans the whole field, and the tag sits above it.
    *
-   * ON A PHONE, NOTHING SCOPED, AN ICON (ADR-231): the field took a whole row
-   * on every screen. It shrinks to the glass in a circle beside calm and you;
-   * it opens the same palette, and its label stays its name. Scoped, it is
-   * the field again: the tag is what says the scope.
+   * ON A PHONE, AN ICON (ADR-231): the field took a whole row on every
+   * screen. It is the glass in a circle beside the selector and the «+»; it
+   * opens the same palette, and its label stays its name.
    */
   import { appLocale, t } from '$lib/i18n';
-  import { usePins } from '$lib/stores/pins.svelte';
-  import type { ScopeDoor } from '$lib/scope-door';
-  import ScopeTag from './ScopeTag.svelte';
 
-  let { door, onopen }: { door: ScopeDoor; onopen: () => void } = $props();
+  let { onopen }: { onopen: () => void } = $props();
 
-  const pins = usePins();
   const locale = appLocale();
-
-  let scoped = $derived(pins.pins.length > 0);
-  let openEl: HTMLButtonElement | undefined = $state();
 </script>
 
-<search class="field" class:field--scoped={scoped}>
+<search class="field">
   <svg class="field__glass" viewBox="0 0 14 14" aria-hidden="true">
     <circle cx="6.2" cy="6.2" r="4.2" />
     <path d="M9.4 9.4 12 12" />
   </svg>
-  {#if scoped}<ScopeTag {door} onclear={() => openEl?.focus()} />{/if}
-  <button bind:this={openEl} type="button" class="field__open" aria-keyshortcuts="Meta+K" onclick={onopen}>
-    <span class="field__label" class:visually-hidden--narrow={!scoped}>{t(scoped ? 'shell.search' : 'shell.search_everything', locale)}</span>
+  <button type="button" class="field__open" aria-keyshortcuts="Meta+K" onclick={onopen}>
+    <span class="field__label visually-hidden--narrow">{t('shell.search_everything', locale)}</span>
     <kbd class="kbd keys field__kbd" aria-hidden="true">⌘K</kbd>
   </button>
 </search>
@@ -121,7 +111,7 @@
     .field__kbd {
       display: none;
     }
-    .field:not(.field--scoped) {
+    .field {
       justify-content: center;
       inline-size: var(--control-size-s);
       block-size: var(--control-size-s);
@@ -131,10 +121,10 @@
       color: var(--text-muted);
     }
     /* The finger's target grows past the drawn circle, never the circle. */
-    .field:not(.field--scoped) .field__open::before {
+    .field .field__open::before {
       inset: min(0em, calc((var(--control-size-s) - var(--touch-target)) / 2));
     }
-    .field:not(.field--scoped) .field__open {
+    .field .field__open {
       flex: none;
       cursor: pointer;
     }

@@ -138,21 +138,24 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
   (ADR-208): al entrar en calma el reloj de la app pasa un segundo por `--:--` y la hora vuelve.
 - Qué hace calma en Hoy (dejar el día, lo que viene y las pastillas, sin filas) está PROPUESTO.
 
-### 15. Buscar y acotar, un solo campo. DECIDIDO
+### 15. Qué ves se elige arriba; el campo solo busca. DECIDIDO (S10, ADR-281)
 
-Sin acotar, el campo dice «Search everything». Acotado, lleva lo acotado dentro como una etiqueta con su × y el campo
-dice solo «Search». No hay pastilla de ámbito en la fila del título.
-- **Por qué:** una puerta por gesto, y que el ámbito se vea donde se busca.
-- **Decisión:** 146, «DECIDIDO por Marco (13-11, noche): el punto (5), en toda la app».
+El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
+busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
+para combinar (una persona, dos espectáculos). En el móvil es la segunda fila de la barra, con la lupa y el «+».
+Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
+- **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
+- **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11).
 
-### 16. El ámbito acota todo; lo tuyo de fuera se cuenta; un aviso no se acota. DECIDIDO
+### 16. Lo que eliges arriba filtra todo; lo tuyo de fuera se cuenta; un aviso no se filtra. DECIDIDO
 
-Acotado, también se acota lo personal: la agenda y la pieza de Hoy, lo que viene, el pulso del raíl. Si algo tuyo de
-hoy queda fuera, una línea lo dice debajo de la pieza («1 más hoy fuera de MaMeMi»), contando solo lo de la persona.
-Los avisos (el técnico que llega tarde, una opción que vence hoy) salen siempre.
-- **Por qué:** quien lleva muchas compañías trabaja acotado a una y espera ver solo esa; una regla que se dice en una
-  frase. La línea y los avisos evitan que acotar esconda algo urgente.
-- **Decisión:** 145, y 146 segunda tanda (c).
+Elegido un espectáculo, también se filtra lo personal: la agenda y la pieza de Hoy, lo que viene, el pulso del raíl.
+Si algo tuyo de hoy queda fuera, una línea lo dice debajo de la pieza («1 más hoy fuera de MaMeMi»), contando solo lo
+de la persona. Los avisos (el técnico que llega tarde, una opción que vence hoy) salen siempre. Lo que se crea va al
+espacio de lo elegido; con «Todo», al de la compañía, nunca al personal vacío (S5). Ajustes abre ese espacio.
+- **Por qué:** quien lleva muchas compañías trabaja en una y espera ver solo esa; una regla que se dice en una
+  frase. La línea y los avisos evitan que elegir esconda algo urgente.
+- **Decisión:** 145, y 146 segunda tanda (c); S10 y S5 (28-11).
 
 ### 17. Un tema cambia tokens, nunca la estructura. PROPUESTO
 

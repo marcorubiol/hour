@@ -9348,3 +9348,32 @@ borrador de Zaragoza estaba listo.
 **Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-261 en esta rama).
 
 **Cómo se revierte.** Revertir el commit de C9.
+
+## [2026-11-28] ADR-281 · Qué ves se elige arriba: «cia demo · Todo ▾» (S10; enmienda ADR-202 § 12 y ADR-203 § 6)
+
+**Contexto.** Revisión de usabilidad del 28-11, S10 (opción A). «Ámbito», «acotar», «operador» y «facetas» frenaban;
+lo acotado era una etiqueta dentro del campo de buscar que solo aparecía si ya habías acotado desde la paleta, y no
+había acceso visible a los espectáculos ni a las giras. Ajustes y «+ Añadir» abrían el espacio personal aunque
+trabajaras en la compañía: la RPC del alta escribe todo espacio como `personal`, así que «compañía» no se podía leer
+del tipo.
+
+**Decisión.**
+1. **Un selector visible arriba** (`ScopePicker`, lógica pura en `$lib/scope-picker` con test), primero en la barra
+   del marco en todas las páginas de `/h`: «cia demo · Todo ▾». Lista Todo, cada espectáculo (con su monograma) y sus
+   giras debajo, y Personal; al pie, «Ver solo…» abre la paleta como filtro para combinar (una persona, dos
+   espectáculos). Una combinación que la lista no tiene se dice en el selector y sale marcada arriba.
+2. **Escribe los mismos pins** que la paleta (ADR-202 § 13): filtra las cuatro lentes, decide dónde se crea y qué
+   espacio abre Ajustes.
+3. **Una compañía es un espacio de equipo o uno con espectáculos** (`companySpaces`). `settingsWorkspace` la acepta;
+   Ajustes sin espacio en la dirección abre la compañía, no el personal vacío.
+4. **El campo solo busca.** Fuera la etiqueta del ámbito dentro del campo (`ScopeTag`) y su diálogo: guardar,
+   renombrar y copiar enlace se van (la dirección ya lleva `?scope=`); los guardados que hubiera siguen en la paleta.
+   En el móvil la barra tiene siempre dos filas: reloj, calma y tú; debajo el selector, la lupa y el «+».
+5. **Fuera la jerga** en los cuatro idiomas: «ámbito» pasa a «lo que ves», «acotar» a «ver solo», «operador» a
+   «cuenta» o «equipo de Hour», «facetas» a «temas» (Ajustes).
+
+**Qué no cambia.** Los pins, `?scope=` y su sintaxis, la paleta y su «ver solo» (antes «acotar»), la línea «N más hoy
+fuera de…» de Hoy.
+
+**Cómo se revierte.** Recuperar `ScopeTag.svelte` y su sitio en `ShellField`, quitar `ScopePicker` de la barra y
+volver las claves de i18n de la historia.

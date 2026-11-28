@@ -71,16 +71,19 @@ export function homeWorkspace<T extends WithRole>(workspaces: readonly T[]): T |
  * Where «Todos los ajustes» goes with no space in the URL (neon M6): the one
  * space in scope, else the company space last worked in, else the first
  * company space, and only then their own (`homeWorkspace`). Never one they
- * are a guest of.
+ * are a guest of. A company is a team space or, when given, one of
+ * `companies` (S10: the signup RPC writes every space `personal`, so a space
+ * with shows is a company too, `$lib/scope-picker`).
  */
 export function settingsWorkspace<T extends WithRole & { id: string; kind: 'personal' | 'team' }>(
   workspaces: readonly T[],
   inScope: readonly T[],
   lastTeamId: string | null,
+  companies: ReadonlySet<string> = new Set(),
 ): T | undefined {
   const mine = workspaces.filter((w) => !isGuestIn(w));
   if (inScope.length === 1 && mine.includes(inScope[0])) return inScope[0];
-  const teams = mine.filter((w) => w.kind === 'team');
+  const teams = mine.filter((w) => w.kind === 'team' || companies.has(w.id));
   return teams.find((w) => w.id === lastTeamId) ?? teams[0] ?? homeWorkspace(workspaces);
 }
 
