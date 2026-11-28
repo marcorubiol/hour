@@ -1139,7 +1139,7 @@
   "perf.notes_placeholder": "Notes de producció: compartides, en directe.",
   "perf.notes_placeholder_short": "Notes…",
   "perf.notes_here": "{n} aquí",
-  "perf.notes_offline": "sense connexió: els canvis se sincronitzen en reconnectar",
+  "perf.notes_offline": "sense connexió: es desa en tornar",
   "perf.notes_connecting": "connectant…",
   "perf.notes_editing": "editant: {names}",
   "perf.someone": "algú",

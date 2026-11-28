@@ -785,7 +785,7 @@
                 <span class="hours__w" class:ro__w--show={s.kind === 'start'}>{slotWord(s, kindWord)}</span>
                 {#if s.notes}<span class="hours__n">{s.notes}</span>{/if}
               </span>
-              {#if canEdit}<span class="ro__grip" aria-hidden="true"></span>{/if}
+              {#if canEdit && !unsynced}<span class="ro__grip" aria-hidden="true"></span>{/if}
             </svelte:element>
             {#if hangRow.get(i)}
               <div class="ro__hang">{#each hangRow.get(i) ?? [] as h, k (k)}{@render h()}{/each}</div>
