@@ -1242,10 +1242,10 @@
         {#each scope.figures as f, i (f.currency)}
           <tr class="res__row" class:res__row--line={nested} data-scope={scope.kind}>
             <th scope="row">{#if i === 0}{#if nested}<a class="res__link hit" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
-            <td class="res__num">{fmtAmount(f.collected, f.currency)}</td>
-            <td class="res__num">{fmtAmount(f.pending, f.currency)}</td>
-            <td class="res__num">{fmtAmount(f.spent, f.currency)}</td>
-            <td class="res__num res__left">{fmtAmount(f.left, f.currency)}</td>
+            <td class="res__num" data-label={t('books.res_collected', locale)}>{fmtAmount(f.collected, f.currency)}</td>
+            <td class="res__num" data-label={t('books.res_pending', locale)}>{fmtAmount(f.pending, f.currency)}</td>
+            <td class="res__num" data-label={t('books.res_spent', locale)}>{fmtAmount(f.spent, f.currency)}</td>
+            <td class="res__num res__left" data-label={t('books.res_left', locale)}>{fmtAmount(f.left, f.currency)}</td>
           </tr>
         {/each}
       {/snippet}
@@ -1859,12 +1859,18 @@
     .mny__inv-total-preview { font-size: var(--text-s); margin-block-start: var(--space-s); }
     @media (max-width: 47.999rem) {
       .cards { grid-template-columns: minmax(0, 1fr); }
-      /* Four amounts in a hand: smaller, closer, never past the edge (S11). */
-      .res__table { font-size: var(--text-xs); }
-      .res__table th, .res__table td { padding-inline: var(--space-2xs); }
+      /* In a hand each show or tour is a block (review M4): its name and what
+         is left on top, the three amounts it comes from under it, each with
+         its word. */
+      .res__table, .res__table tbody { display: block; }
+      .res__table thead { display: none; }
+      .res__row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs) var(--space-s); padding-block: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); }
+      .res__table .res__row th, .res__table .res__row td { padding: 0; border: 0; }
+      .res__row th { grid-column: 1 / 3; grid-row: 1; overflow-wrap: anywhere; }
+      .res__table .res__row .res__left { grid-column: 3; grid-row: 1; }
+      .res__table .res__row td:not(.res__left) { grid-row: 2; text-align: start; font-size: var(--text-xs); color: var(--text-muted); }
+      .res__table .res__row td:not(.res__left)::before { content: attr(data-label); display: block; color: var(--text-faint); }
       .res__row--line th { padding-inline-start: var(--space-s); }
-      .res__row th { overflow-wrap: anywhere; hyphens: auto; }
-      .res__table thead th, .res__table thead .res__num { letter-spacing: 0; white-space: normal; }
       .card { padding: var(--space-s); }
       /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
       .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
