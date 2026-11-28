@@ -371,12 +371,14 @@
     wasOpen = open;
   });
 
-  // The project, once the list is there: deduce, never overwrite.
+  // The project, once the list is there: deduce, never overwrite. A space in
+  // scope with one active project is that one (neon A8).
   $effect(() => {
     if (!open || d.project || projects.length === 0) return;
+    const here = projects.filter((p) => p.workspace_id === presetWorkspaceId);
     d.project = deduceProject({
       preset: presetProjectId,
-      projectIds: projects.map((p) => p.id),
+      projectIds: (here.length > 0 ? here : projects).map((p) => p.id),
       last: lastProject(),
     });
   });
@@ -717,7 +719,8 @@
   async function submit() {
     checked = true;
     errors = {};
-    if (sk.owner === 'project' && !d.project) {
+    // A project the list does not know (a stale pick) is no project either (neon A8).
+    if (sk.owner === 'project' && (!d.project || (projects.length > 0 && !project))) {
       errors.project = tr('create.pick_project');
       panel = 'owner';
     } else if (sk.owner === 'person' && !d.workspace) {
@@ -734,7 +737,8 @@
       }
     }
     await tick();
-    panelEl?.querySelector<HTMLElement>('[aria-invalid="true"], .field--error input, .field--error select')?.focus();
+    const field = panelEl?.querySelector<HTMLElement>('[aria-invalid="true"], .field--error input, .field--error select');
+    (field ?? document.getElementById(chipId(panel ?? 'owner')))?.focus();
   }
 
   function discard() {
