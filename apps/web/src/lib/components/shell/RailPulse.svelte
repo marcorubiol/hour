@@ -89,7 +89,7 @@
     axis: feeds.axis,
     me: feeds.personId,
   });
-  // NOW is today's agenda, the card's own (ADR-HOY): one answer, two places.
+  // NOW is today's agenda, the card's own (ADR-256): one answer, two places.
   let nowIs = $derived(agendaNow(rows, now));
   let pulse = $derived(computePulse({ ...rows, nextKeeps: (ref) => railNextShows(ref.family, calm.on) }, now));
 

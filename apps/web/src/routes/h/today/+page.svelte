@@ -282,7 +282,7 @@
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
-  /** Today's trips that are not yours (ADR-HOY): one quiet line in the piece. */
+  /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
@@ -711,7 +711,7 @@
    * «Te han convocado» (ADR-235): the next two weeks' performances whose list
    * of who goes names you, and you have not said «voy» nor «no puedo».
    */
-  /* On the day of the performance it is no longer a question (ADR-HOY):
+  /* On the day of the performance it is no longer a question (ADR-256):
      today's calls are not asked, here nor in the piece. */
   function convocations(): DeskConvocationInput[] {
     if (!me) return [];
@@ -995,7 +995,7 @@
   // welcome's place while it lives; never two cards at once.
   let startSpace = $derived(startTarget(spacesOnScreen));
 
-  /* Where «+» writes (ADR-HOY): the one space in scope, else today's
+  /* Where «+» writes (ADR-256): the one space in scope, else today's
      performance's, else the last one used, never the personal one by default. */
   const LAST_SPACE = 'hour.composer.space';
   let lastWsId = $state<string | null>(null);

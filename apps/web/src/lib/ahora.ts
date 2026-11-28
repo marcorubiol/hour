@@ -157,7 +157,7 @@ const STREET = /^(c\/|c\.|calle|carrer|avda\.?|av\.?|avenida|avinguda|pl\.?|plaz
 const NUMBERED = /\d+\w?\s*,\s*\p{L}/u;
 
 /**
- * THE HOTEL ON THE MAP (ADR-HOY, a bridge until the hotel is data): the
+ * THE HOTEL ON THE MAP (ADR-256, a bridge until the hotel is data): the
  * parts «Mapa» asks for when the free text holds an address («Hotel Sauce ·
  * Calle Espoz y Mina 33, Zaragoza · check-in 14h»), its name first; null
  * when it does not, so a line with no address stays text.

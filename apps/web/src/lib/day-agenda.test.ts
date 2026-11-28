@@ -286,7 +286,7 @@ describe('the same rows as the pulse', () => {
   });
 });
 
-describe('one now for the rail and the card (ADR-HOY)', () => {
+describe('one now for the rail and the card (ADR-256)', () => {
   // Carga 12–15h, Dinar 15–16h (a free moment), prueba de sonido 17h, función 20h.
   const day = perf({
     id: 'p-day',
@@ -324,7 +324,7 @@ describe('one now for the rail and the card (ADR-HOY)', () => {
   });
 });
 
-describe('the card is your day (ADR-HOY)', () => {
+describe('the card is your day (ADR-256)', () => {
   const ME = 'me';
   const trip = (id: string, commitments: { person_id: string; state: 'going' | 'not_going' }[]) =>
     date({ ...train, id, commitments } as Partial<DateEvent>);

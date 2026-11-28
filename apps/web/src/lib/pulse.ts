@@ -8,7 +8,7 @@
  *   NEXT  [ÚO] 20h  CALL 15h30
  *         Teatre Principal
  *
- * NOW HAS MOVED to today's agenda (`agendaNow` in $lib/day-agenda, ADR-HOY):
+ * NOW HAS MOVED to today's agenda (`agendaNow` in $lib/day-agenda, ADR-256):
  * the card and the rail read one answer, written ends and free moments
  * included. What follows on segments is the rule that answer keeps.
  *
@@ -125,7 +125,7 @@ export interface PulseNext {
   today: boolean;
 }
 
-/** NOW is not here: it is today's agenda (`agendaNow`, ADR-HOY), one rule with Hoy's card. */
+/** NOW is not here: it is today's agenda (`agendaNow`, ADR-256), one rule with Hoy's card. */
 interface Pulse {
   next: PulseNext | null;
 }
@@ -140,7 +140,7 @@ interface PulseInput {
       with no person) means the pulse speaks for the whole company. */
   axis?: PersonAttributionScope | null;
   /** The viewer's person: today's agenda leaves out a trip that is not
-      theirs (`notYourTrip`, ADR-HOY). Absent: every trip stays. */
+      theirs (`notYourTrip`, ADR-256). Absent: every trip stays. */
   me?: string | null;
   /** Which rows NEXT may name. Absent: every row. Calm passes its rule
       (`railNextShows`, enmienda a ADR-096 § 5); NOW never asks it. */
@@ -333,7 +333,7 @@ function dateEntry(d: DateEvent, viewerTz: string, attribution: PersonAttributio
  * NEXT for one moment in time: the first row whose naming moment is still
  * ahead, so a gig you are loading in for stays NEXT until its own hour. The
  * rail says the sheet's next moment instead while you are inside it
- * (`agendaNow().then`, ADR-HOY).
+ * (`agendaNow().then`, ADR-256).
  */
 /** Whose function this is, by the pulse's rule: with an active person axis
     it asks the axis; without one every function speaks. The Desk reads the

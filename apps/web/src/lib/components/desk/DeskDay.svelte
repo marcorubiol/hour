@@ -84,7 +84,7 @@
     workspaces: readonly NavWorkspace[];
     /** The viewer's person (`/api/me`): «tu hora» when the list names them (ADR-234). */
     me?: string | null;
-    /** Today's trips that are not yours (`theirTrips`, ADR-HOY): one quiet line. */
+    /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
     locale: Locale;
   }
@@ -160,7 +160,7 @@
   let shows = $derived(agenda ? showsDay(agenda) : null);
   /** More than three (ADR-237): the piece counts the day, the rows are what is left. */
   let many = $derived(agenda ? manyDay(agenda, now) : null);
-  /** What of today has gone by: on a phone, one fold line (ADR-HOY). */
+  /** What of today has gone by: on a phone, one fold line (ADR-256). */
   let pastN = $derived(agenda && !many ? agenda.past.filter(Boolean).length : 0);
   let pastOpen = $state(false);
   let pastFold = $derived(pastN > 1 && !pastOpen);
@@ -233,7 +233,7 @@
     const m = s.ahead?.at ? minutesTo(s.ahead.at, now) : 0;
     return m > 0 ? t(s.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: duration(m) }, showsVoice) : '';
   });
-  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-HOY): a
+  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-256): a
      written end («Dinar 15–16h») leaves a gap, and the card says so. */
   let free = $derived(agenda && agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null);
   let eye = $derived(
@@ -268,7 +268,7 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
-  /* A HOTEL OF SEVERAL NIGHTS STAYS (ADR-HOY, a bridge until the hotel is
+  /* A HOTEL OF SEVERAL NIGHTS STAYS (ADR-256, a bridge until the hotel is
      data): with none on today's sheet, the project's last performance of the
      week before lends its hotel while the nights it books last. */
   const beforeQuery = createQuery(
@@ -298,7 +298,7 @@
   });
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
   const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
-  /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-HOY): the trips of the day that are not yours. */
+  /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
   let alsoLine = $derived.by(() => {
     if (also.length === 0) return '';
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
@@ -311,7 +311,7 @@
     });
     return t('desk.also_today', locale, { list: list.join(' · ') });
   });
-  /* WHO GOES, ONE SOURCE (ADR-HOY): «Confirmados» said «voy»; «Sin
+  /* WHO GOES, ONE SOURCE (ADR-256): «Confirmados» said «voy»; «Sin
      contestar» is the list without an answer; each person once. Without a
      list on file, the sheet's people are «En la lista». */
   let going = $derived.by(() => {
@@ -512,7 +512,7 @@
       {#if agenda.points.length > 1 && (!many || many.left.length > 0)}
         <ol class="piece__day" class:piece__day--many={many} class:piece__day--folded={pastFold} data-testid="desk-agenda">
           {#if pastN > 1}
-            <!-- On a phone what has gone by folds to one line (ADR-HOY), so the
+            <!-- On a phone what has gone by folds to one line (ADR-256), so the
                  facts and Llamar/Mapa come up; on a desktop it never shows. -->
             <li class="piece__row piece__row--past piece__before">
               <span class="piece__h"></span>
@@ -877,7 +877,7 @@
     margin: 0;
     min-inline-size: 0;
   }
-  /* The hotel with an address opens the map (ADR-HOY): a link, so it says so. */
+  /* The hotel with an address opens the map (ADR-256): a link, so it says so. */
   .piece__facts :global(.piece__factlink) {
     position: relative;
     z-index: 2;

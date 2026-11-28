@@ -404,7 +404,7 @@ export function yourStop(
 }
 
 /**
- * WHO GOES, ONE SOURCE (ADR-HOY): who said «voy», and who is on the list
+ * WHO GOES, ONE SOURCE (ADR-256): who said «voy», and who is on the list
  * without an answer, each person once, by name (unknown ids drop out).
  */
 export function whoGoes(
@@ -420,7 +420,7 @@ export function whoGoes(
 }
 
 /**
- * WHERE «+» OF «TE ESPERA» WRITES (ADR-HOY): the first pick that is one of
+ * WHERE «+» OF «TE ESPERA» WRITES (ADR-256): the first pick that is one of
  * the spaces a task can go to (the one in scope, today's performance's, the
  * last used), else the first space.
  */

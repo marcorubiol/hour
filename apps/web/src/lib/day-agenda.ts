@@ -13,7 +13,7 @@
  * NOW AND NEXT ARE THE PULSE'S (ADR-146). The same rows (`pulseRows`, the
  * person axis included), the same segments: a moment lasts until the end
  * somebody wrote («Dinar 15–16h»), else until the next moment of ITS row
- * (ADR-HOY), a stage until its arrival, a date until its end; the
+ * (ADR-256), a stage until its arrival, a date until its end; the
  * last moment of a sheet runs soft to midnight, a wrap or a curfew closes it.
  * Inside two things at once, the innermost wins (a rehearsal during the
  * load-in is what you are doing). And the headline rule is Ahora's: within
@@ -178,7 +178,7 @@ export function agendaRows(points: readonly AgendaPoint[]): PulseRef[] {
 }
 
 /**
- * A TRIP THAT IS NOT YOURS (ADR-HOY): you said «no puedo», or its «voy» list
+ * A TRIP THAT IS NOT YOURS (ADR-256): you said «no puedo», or its «voy» list
  * names others and not you. It leaves your day; the card names it in one
  * quiet line («También hoy»). A trip nobody answered stays: it may be yours.
  */
@@ -303,7 +303,7 @@ export interface AgendaNow {
 }
 
 /**
- * NOW, ONCE (ADR-149, ADR-HOY): the rail asks today's agenda, so it and the
+ * NOW, ONCE (ADR-149, ADR-256): the rail asks today's agenda, so it and the
  * card cannot say two things about what you are doing. A free moment
  * («Dinar») is a moment; a written end is the end.
  */

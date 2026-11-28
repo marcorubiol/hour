@@ -115,7 +115,7 @@ describe('the road sheet Hoy\'s piece asks for (ADR-146 § 6)', () => {
   });
 });
 
-describe('the hotel on the map, and its nights (ADR-HOY)', () => {
+describe('the hotel on the map, and its nights (ADR-256)', () => {
   test('an address in the line becomes the map’s parts, the hotel’s name first', () => {
     expect(hotelPlace('Hotel Sauce · Calle Espoz y Mina 33, Zaragoza · 4 habitacions · check-in 14h')).toEqual([
       'Hotel Sauce',

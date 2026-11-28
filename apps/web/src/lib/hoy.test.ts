@@ -441,7 +441,7 @@ describe('comingLimit (ADR-250)', () => {
   });
 });
 
-describe('whoGoes: one source, each person once (ADR-HOY)', () => {
+describe('whoGoes: one source, each person once (ADR-256)', () => {
   const names = new Map([['a', 'Anouk'], ['b', 'Bernat'], ['m', 'Marco']]);
   it('«voy» is confirmed, the list without an answer is open, nobody twice', () => {
     const p = {
@@ -456,7 +456,7 @@ describe('whoGoes: one source, each person once (ADR-HOY)', () => {
   });
 });
 
-describe('composerSpace: «+» writes where today is (ADR-HOY)', () => {
+describe('composerSpace: «+» writes where today is (ADR-256)', () => {
   const spaces = [{ id: 'personal' }, { id: 'cia' }, { id: 'other' }];
   it('the space in scope, else today’s performance’s, else the last used, else the first', () => {
     expect(composerSpace(spaces, ['other', 'cia', null])).toBe('other');

@@ -127,7 +127,7 @@ describe('buildDeskFeed — fixed within-day order', () => {
     expect(b.runs[1].items[0]).toMatchObject({ verbKey: 'reply', subject: 'Anna Prat' });
   });
 
-  it('«te escribió» only when they did: our message last waits for them, out of «respuestas» (ADR-HOY)', () => {
+  it('«te escribió» only when they did: our message last waits for them, out of «respuestas» (ADR-256)', () => {
     const feed = buildDeskFeed(
       {
         conversations: [

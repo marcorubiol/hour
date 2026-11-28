@@ -1147,7 +1147,7 @@
 
   let logistics = $derived(logisticsLines(perf?.logistics));
   let hotelLine = $derived(logistics.hotel ?? null);
-  /** The hotel's «Mapa», when its line holds an address (ADR-HOY). */
+  /** The hotel's «Mapa», when its line holds an address (ADR-256). */
   let hotelMap = $derived(hotelPlace(hotelLine));
   let dayExtras = $derived<ExtraStop[]>([
     ...tripExtras,
