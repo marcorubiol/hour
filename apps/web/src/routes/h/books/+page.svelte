@@ -45,6 +45,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import Input from '$lib/components/Input.svelte';
   import Textarea from '$lib/components/Textarea.svelte';
+  import { undoableRemovals } from '$lib/undo-remove.svelte';
   import Select from '$lib/components/Select.svelte';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -226,12 +227,23 @@
   const expensesQuery = createQuery(expensesOptions);
   const payersQuery = createQuery(payersOptions);
 
+  // «Quitar» an other income or an expense (review B6): it leaves at once, the
+  // notice says so with «Deshacer», and the DELETE goes when the notice ends
+  // (`undoableRemovals`, tarea 134): a typo of 60.000 is not stuck for ever.
+  const removals = undoableRemovals({
+    locale,
+    onsettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ['payments'] });
+      void queryClient.invalidateQueries({ queryKey: ['expenses'] });
+    },
+  });
+
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let invoices = $derived($invoicesQuery.data?.items ?? []);
   // A pinned tour sees its own expenses, not its show's other tours' (review 2).
   let expenses = $derived(
     expensesInScope(
-      $expensesQuery.data?.items ?? [],
+      ($expensesQuery.data?.items ?? []).filter((e) => !removals.hidden.has(e.id)),
       scope,
       new Set(bolos.map((b) => b.id)),
       new Map(lineIndex.map((l) => [l.id, { projectId: l.projectId }])),
@@ -299,6 +311,7 @@
   /** Other income (K4): grants, sponsors, co-productions, hung from a project or a line. */
   let incomes = $derived(
     ($incomesQuery.data?.items ?? []).filter((i) => {
+      if (removals.hidden.has(i.id)) return false;
       if (scope.isEmpty || scope.workspaceIds.includes(i.workspace_id)) return true;
       const projectId = i.project_id ?? lineNames.get(i.line_id ?? '')?.projectId ?? null;
       if (projectId && scope.projects.some((p) => p.id === projectId)) return true;
@@ -681,6 +694,7 @@
   let seasonEmpty = $derived(!loading && !$incomesQuery.isLoading && frontEmpty({ bolos, expenses, incomes }));
 
   const queryClient = useQueryClient();
+
 
   // ── Fee editor (ADR-043) — writes the bolo fee ────────────────────────
   let feeOpen = $state(false);
@@ -1527,13 +1541,14 @@
           {:else if incomes.length === 0}
             <EmptyLine text={t('books.income_none', locale)} busy={$incomesQuery.isLoading} />
           {:else}
-            <ul class="mny__expenses" role="list" data-testid="books-income">
+            <ul class="mny__expenses mny__expenses--rm" role="list" data-testid="books-income">
               {#each [...incomes].sort((a, b) => b.received_on.localeCompare(a.received_on)) as i (i.id)}
                 <li>
                   <span class="mny__cell-date">{dayLabel(i.received_on)}</span>
                   <span class="mny__expense-description"><b>{i.counterparty ?? incomeKindLabel(i.category)}</b><span class="mny__expense-counter">{` · ${incomeHome(i)}`}</span>{#if i.notes}<span class="mny__expense-counter">{` · ${i.notes}`}</span>{/if}</span>
                   <span class="mny__expense-category">{incomeKindLabel(i.category)}</span>
                   <strong class="mny__income-amt">{fmtFee(Number(i.amount), INCOME_CURRENCY)}</strong>
+                  <Button size="xs" variant="quiet" onclick={() => removals.remove(i.id, { message: t('books.income_removed', locale, { amount: fmtAmount(Number(i.amount), INCOME_CURRENCY) }), url: `/api/payments/${i.id}` })}>{t('books.remove', locale)}</Button>
                 </li>
               {/each}
             </ul>
@@ -1576,13 +1591,14 @@
                 {/each}
               </section>
             {/if}
-            <ul class="mny__expenses" role="list">
+            <ul class="mny__expenses mny__expenses--rm" role="list">
               {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
                   <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
                   <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
+                  <Button size="xs" variant="quiet" onclick={() => removals.remove(expense.id, { message: t('books.expense_removed', locale, { what: expense.description }), url: `/api/expenses/${expense.id}` })}>{t('books.remove', locale)}</Button>
                 </li>
               {/each}
             </ul>
@@ -1822,6 +1838,7 @@
     .mny__expenses { display: flex; flex-direction: column; }
     .mny__expenses li { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto; gap: var(--space-m); align-items: baseline; padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); font-size: var(--text-s); }
     /* An expense is money out in ink, not in red (S1: red is a clash). */
+    .mny__expenses--rm li { grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto auto; }
     .mny__expenses strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-color); }
     .mny__income-amt::before { content: "+ "; }
     .mny__expense-category { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); text-transform: lowercase; }
@@ -1884,6 +1901,8 @@
       .mny__expenses li { grid-template-columns: 1fr auto; gap: var(--space-2xs) var(--space-s); }
       .mny__expense-description { grid-column: 1 / -1; }
       .mny__expenses strong { grid-column: 2; grid-row: 1; }
+      .mny__expenses--rm li { grid-template-columns: 1fr auto; }
+      .mny__expenses--rm li > :global(.btn--quiet) { grid-column: 2; justify-self: end; }
     }
   }
 </style>

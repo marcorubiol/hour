@@ -3962,5 +3962,7 @@
   "books.remind_due": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}, due on {date}. Do you need anything else to process the payment?\n\nThank you.",
   "books.remind_due_rest": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is outstanding, due on {date}. Do you need anything else to process the payment?\n\nThank you.",
   "books.remind_due_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}. Could you tell us when it will be paid?\n\nThank you.",
-  "books.remind_due_rest_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is still outstanding. Could you tell us when it will be paid?\n\nThank you."
+  "books.remind_due_rest_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is still outstanding. Could you tell us when it will be paid?\n\nThank you.",
+  "books.income_removed": "Income of {amount} removed",
+  "books.expense_removed": "Expense removed: {what}"
 }
