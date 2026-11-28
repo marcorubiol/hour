@@ -28,7 +28,10 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { copyText } from '$lib/clipboard';
   import { t, type Locale } from '$lib/i18n';
-  import { workspacesQueryOptions } from '$lib/nav-queries';
+  import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
+  import { STAGE_SLUG } from '$lib/conversation-stage';
+  import { refreshAfterWrite } from '$lib/query-refresh';
+  import type { DifusionResult } from '$lib/contact-import-difusion';
   import { spaceName } from '$lib/utils/identity';
   import { readXlsx, sheetKind, XLSX_MAX_BYTES } from '$lib/xlsx-read';
   import {
@@ -300,6 +303,45 @@
     addToast({ tone: ok ? 'info' : 'danger', message: t(ok ? 'contact_import.copied' : 'contact_import.copy_failed_toast', locale) });
   }
 
+  // ── A la difusión (C3, ADR-263): «¿Las añades a la difusión de …?» ───────
+  const projectsQuery = createQuery(activeProjectsQueryOptions());
+  /** The shows of the space the sheet went into: where its salas are written to. */
+  let projectOptions = $derived(
+    ($projectsQuery.data?.items ?? []).filter((p) => p.workspace_id === workspaceId).map((p) => ({ value: p.id, label: p.name ?? p.slug })),
+  );
+  let difusionProject = $state('');
+  $effect(() => {
+    if (!projectOptions.some((p) => p.value === difusionProject) && projectOptions.length > 0) difusionProject = projectOptions[0]!.value;
+  });
+  /** null: still asking; 'no': «Ahora no»; a result: done. */
+  let difusion = $state<null | 'no' | DifusionResult>(null);
+  let addingDifusion = $state(false);
+  let askDifusion = $derived(
+    step === 'done' &&
+      Boolean(result?.import_id) &&
+      difusion === null &&
+      projectOptions.length > 0 &&
+      (result?.persons_created ?? 0) + (result?.organizations_created ?? 0) + (result?.organizations_filled ?? 0) > 0,
+  );
+  async function addToDifusion() {
+    if (!result?.import_id || !difusionProject || addingDifusion) return;
+    addingDifusion = true;
+    try {
+      const r = await mutateJSON<DifusionResult>('POST', `/api/contact-imports/${result.import_id}/difusion`, { project_id: difusionProject });
+      difusion = r ?? { opened: 0, existing: 0, failed: 0 };
+      for (const key of ['conversations', 'conversation-overview', 'conversation-feed', 'line-eng-stats']) void refreshAfterWrite(queryClient, [key]);
+    } catch (err) {
+      addToast({
+        tone: 'danger',
+        title: t('contact_import.difusion_failed', locale),
+        message: err instanceof ApiError && err.status === 403 ? t('contact_import.difusion_forbidden', locale) : t('perf.unexpected', locale),
+      });
+    } finally {
+      addingDifusion = false;
+    }
+  }
+  let difusionProjectName = $derived(projectOptions.find((p) => p.value === difusionProject)?.label ?? '');
+
   // ── Deshacer ────────────────────────────────────────────────────────────
   let undoOpen = $state(false);
   let undoing = $state(false);
@@ -342,6 +384,7 @@
     decisions = {};
     result = null;
     notReady = false;
+    difusion = null;
     if (inputEl) inputEl.value = '';
   }
 
@@ -490,6 +533,35 @@
     {#if result.partial}<p class="cim__error" role="alert">{t('contact_import.partial', locale)}</p>{/if}
     {#if result.warnings.some((w) => w.reason === 'unavailable')}<p class="cim__hint">{t('contact_import.warn_hidden', locale)}</p>{/if}
     {#if failedLines.length > 0}<p class="cim__hint">{t('contact_import.failed_hint', locale)}</p>{/if}
+    {#if askDifusion}
+      <!-- El arranque real: «pego mi hoja y les escribo» (C3). Una pregunta, no la lista llena sin preguntar. -->
+      <div class="cim__ask" data-testid="import-difusion">
+        <p class="cim__ask-q">
+          {projectOptions.length === 1
+            ? t('contact_import.difusion_ask_one', locale, { project: difusionProjectName })
+            : t('contact_import.difusion_ask', locale)}
+        </p>
+        {#if projectOptions.length > 1 && projectOptions.length <= 3}
+          <Segmented ariaLabel={t('contact_import.difusion_project', locale)} options={projectOptions} bind:value={difusionProject} />
+        {:else if projectOptions.length > 3}
+          <Select label={t('contact_import.difusion_project', locale)} options={projectOptions} bind:value={difusionProject} />
+        {/if}
+        <p class="cim__hint">{t('contact_import.difusion_hint', locale)}</p>
+        <span class="cim__ask-acts">
+          <Button onclick={addToDifusion} loading={addingDifusion}>{t('contact_import.difusion_yes', locale)}</Button>
+          <Button variant="quiet" onclick={() => (difusion = 'no')}>{t('contact_import.difusion_no', locale)}</Button>
+        </span>
+      </div>
+    {:else if difusion && difusion !== 'no'}
+      <p class="cim__ask-done" role="status" data-testid="import-difusion-done">
+        {t('contact_import.difusion_done', locale, { n: difusion.opened, project: difusionProjectName })}{#if difusion.existing > 0}{' '}{t(
+            'contact_import.difusion_existing',
+            locale,
+            { n: difusion.existing },
+          )}{/if}
+        <a href={`/h/conversations?etapa=${STAGE_SLUG.to_write}`} onclick={() => (open = false)}>{t('contact_import.difusion_see', locale)}</a>
+      </p>
+    {/if}
   {/if}
 
   {#snippet lead()}
@@ -629,6 +701,26 @@
       letter-spacing: var(--tracking-xs);
     }
     .cim__tally,
+    .cim__ask {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      margin-block-start: var(--space-m);
+      padding: var(--space-s) var(--space-m);
+      border-radius: var(--radius-m);
+      background: var(--bg-box);
+    }
+    .cim__ask-q {
+      margin: 0;
+      font-weight: 500;
+    }
+    .cim__ask-acts {
+      display: flex;
+      gap: var(--space-xs);
+    }
+    .cim__ask-done {
+      margin-block: var(--space-m) 0;
+    }
     .cim__done {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));

@@ -3953,5 +3953,16 @@
   "said_yes.fee": "Caixet (€)",
   "said_yes.save": "Desar el bolo",
   "said_yes.saved": "Bolo amb {venue} desat: ja és al Planificador.",
-  "said_yes.saved_undated": "Bolo amb {venue} desat, sense data: és a {project} › Bolos."
+  "said_yes.saved_undated": "Bolo amb {venue} desat, sense data: és a {project} › Bolos.",
+  "contact_import.difusion_ask_one": "Les afegeixes a la difusió de {project}?",
+  "contact_import.difusion_ask": "Les afegeixes a la difusió d'un espectacle?",
+  "contact_import.difusion_project": "Espectacle",
+  "contact_import.difusion_hint": "Cada sala tindrà la seva conversa a «Per escriure», a punt per escriure-li.",
+  "contact_import.difusion_yes": "Sí, afegeix-les",
+  "contact_import.difusion_no": "Ara no",
+  "contact_import.difusion_done": "{n} converses obertes a {project}, a «Per escriure».",
+  "contact_import.difusion_existing": "{n} ja hi eren.",
+  "contact_import.difusion_see": "Veure-les",
+  "contact_import.difusion_failed": "No s'han afegit a la difusió",
+  "contact_import.difusion_forbidden": "No pots obrir converses en aquest espectacle."
 }

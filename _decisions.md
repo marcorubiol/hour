@@ -9194,3 +9194,16 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Usa las altas de siempre (`create_bolo`, `create_performance`, con sus permisos: `edit:money` para el bolo). Sin `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C4.
+
+## [2026-11-28] ADR-263 · Lo importado llega a la difusión con una pregunta (cierra la tarea 118; enmienda ADR-201 § 1)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H4). Importar una hoja de salas dejaba los contactos en el directorio: la lista de Conversaciones seguía igual y no se les podía escribir en bloque (ADR-201 § 1 lo decidió así para no llenar la lista sin preguntar). El primer gesto de un booker, «pego mi hoja y les escribo», acababa en un callejón. Marco eligió la opción A (C3).
+
+**Decisión.**
+1. **Al acabar de importar, una pregunta**: «¿Las añades a la difusión de <espectáculo>?» (con los espectáculos del espacio para elegir si hay varios), «Sí, añadirlas» y «Ahora no». Sólo si la importación trajo algo y el espacio tiene espectáculos.
+2. **Sí abre una conversación por sala** en ese espectáculo (`POST /api/contact-imports/:id/difusion`, `$lib/contact-import-difusion`): una por organización nacida o completada en la importación, con su primer contacto importado como principal, y una por persona sin casa. Por el alta de siempre (`create_conversation`, con `edit:conversation`). Nacen sin contactar: en «Por escribir» (ADR-258). Las que ya tenían una en ese espectáculo se cuentan («2 ya estaban») y se dejan. Al final, «N conversaciones abiertas en Vol Ras, en «Por escribir». Verlas».
+3. **Deshacer la importación** después de añadirlas deja lo que ya tiene conversación (`undo_contact_import` lo cuenta como tocado); las conversaciones se quedan.
+
+**Sin cambios de datos.** Un endpoint nuevo sobre funciones existentes; sin migración ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C3.

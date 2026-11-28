@@ -3953,5 +3953,16 @@
   "said_yes.fee": "Cachet (€)",
   "said_yes.save": "Enregistrer la date",
   "said_yes.saved": "Date avec {venue} enregistrée : elle est dans le Planificateur.",
-  "said_yes.saved_undated": "Date avec {venue} enregistrée, sans jour : elle est dans {project} › Dates."
+  "said_yes.saved_undated": "Date avec {venue} enregistrée, sans jour : elle est dans {project} › Dates.",
+  "contact_import.difusion_ask_one": "Tu les ajoutes à la diffusion de {project} ?",
+  "contact_import.difusion_ask": "Tu les ajoutes à la diffusion d'un spectacle ?",
+  "contact_import.difusion_project": "Spectacle",
+  "contact_import.difusion_hint": "Chaque salle aura sa conversation dans « À écrire », prête pour lui écrire.",
+  "contact_import.difusion_yes": "Oui, les ajouter",
+  "contact_import.difusion_no": "Pas maintenant",
+  "contact_import.difusion_done": "{n} conversations ouvertes dans {project}, dans « À écrire ».",
+  "contact_import.difusion_existing": "{n} y étaient déjà.",
+  "contact_import.difusion_see": "Les voir",
+  "contact_import.difusion_failed": "Non ajoutées à la diffusion",
+  "contact_import.difusion_forbidden": "Tu ne peux pas ouvrir de conversations dans ce spectacle."
 }

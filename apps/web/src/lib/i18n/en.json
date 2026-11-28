@@ -3953,5 +3953,16 @@
   "said_yes.fee": "Fee (€)",
   "said_yes.save": "Save the booking",
   "said_yes.saved": "Booking with {venue} saved: it is in the Planner.",
-  "said_yes.saved_undated": "Booking with {venue} saved, without a date: it is in {project} › Bookings."
+  "said_yes.saved_undated": "Booking with {venue} saved, without a date: it is in {project} › Bookings.",
+  "contact_import.difusion_ask_one": "Add them to the outreach for {project}?",
+  "contact_import.difusion_ask": "Add them to a show's outreach?",
+  "contact_import.difusion_project": "Show",
+  "contact_import.difusion_hint": "Each venue gets its conversation in «To write», ready to write to.",
+  "contact_import.difusion_yes": "Yes, add them",
+  "contact_import.difusion_no": "Not now",
+  "contact_import.difusion_done": "{n} conversations opened in {project}, in «To write».",
+  "contact_import.difusion_existing": "{n} were already there.",
+  "contact_import.difusion_see": "See them",
+  "contact_import.difusion_failed": "Not added to the outreach",
+  "contact_import.difusion_forbidden": "You cannot open conversations in that show."
 }
