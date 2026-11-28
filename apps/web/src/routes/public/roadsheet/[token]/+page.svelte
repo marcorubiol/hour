@@ -14,6 +14,7 @@
    */
 
   import { docTitle } from '$lib/doc-title';
+  import { crewRoleWord } from '$lib/crew-role';
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
@@ -67,7 +68,7 @@
   let holder = $derived.by(() => {
     const h = $query.data?.holder;
     if (!h?.name) return null;
-    return t('roadsheet.holder', locale, { name: h.role ? `${h.name} · ${h.role}` : h.name });
+    return t('roadsheet.holder', locale, { name: h.role ? `${h.name} · ${crewRoleWord(h.role, locale)}` : h.name });
   });
   let moments = $derived(sheet?.schedule?.moments ?? []);
 

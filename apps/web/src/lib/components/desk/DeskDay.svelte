@@ -574,7 +574,7 @@
               {#if call?.phone}<a class="piece__act" href={telHref(call.phone)} aria-label={t('ahora.call_aria', locale, { name: call.name })}
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
-                  >{t('ahora.call', locale)}</a
+                  >{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</a
                 >{/if}
               {#if map}<MapLink class="piece__act" parts={mapParts} changeIn="settings"
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"

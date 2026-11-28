@@ -320,7 +320,8 @@ export function comingPlace(sl: { lead: string | null; name: string; city: strin
   if (!sl.lead) return sl.city || sl.name;
   const trimmed = sl.name.trim();
   const alreadyPrefixed = trimmed.toLocaleLowerCase().startsWith(`${toWord.toLocaleLowerCase()} `);
-  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed)) return trimmed;
+  // A route («Zaragoza → Barcelona») already says where: no «a» in front of it.
+  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed) || trimmed.includes('→')) return trimmed;
   return `${toWord} ${trimmed}`;
 }
 
