@@ -920,7 +920,7 @@
   "books.method": "Método",
   "books.counterparty_payer": "Quién pagó",
   "books.ph_venue": "p. ej. Teatre Municipal",
-  "books.ph_reference": "N.º de transferencia, concepto…",
+  "books.ph_reference": "Transferencia, concepto…",
   "books.pay_note": "Lo cobrado sale de los cobros contra el caché, no de un documento.",
   "books.pay_note_doc": "El cobro va contra la factura emitida del bolo; se propone lo que falta, con impuestos.",
   "books.record": "Apuntar",
@@ -2946,7 +2946,6 @@
   "books.paid_by_named": "lo pagó {name}",
   "books.owed_team": "Se debe al equipo",
   "books.owed_someone": "alguien del equipo",
-  "books.reimbursed_mark": "Devuelto",
   "books.reimbursed": "devuelto",
   "books.reimbursed_on": "devuelto el {date}",
   "books.reimbursed_done": "Marcado como devuelto.",
@@ -3965,5 +3964,6 @@
   "books.remind_due_rest_nodate": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}: queda pendiente {owed}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
   "books.income_removed": "Ingreso de {amount} quitado",
   "books.expense_removed": "Gasto quitado: {what}",
-  "books.owed_short": "falta"
+  "books.owed_short": "falta",
+  "books.income_total": "En total, {amount}."
 }

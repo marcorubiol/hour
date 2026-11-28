@@ -920,7 +920,7 @@
   "books.method": "Mètode",
   "books.counterparty_payer": "Qui ha pagat",
   "books.ph_venue": "p. ex. Teatre Municipal",
-  "books.ph_reference": "Núm. de transferència, concepte…",
+  "books.ph_reference": "Transferència, concepte…",
   "books.pay_note": "El cobrat surt dels cobraments contra el caixet, no d’un document.",
   "books.pay_note_doc": "El cobrament va contra la factura emesa del bolo; es proposa el que falta, amb impostos.",
   "books.record": "Apunta",
@@ -2946,7 +2946,6 @@
   "books.paid_by_named": "ho va pagar {name}",
   "books.owed_team": "Es deu a l'equip",
   "books.owed_someone": "algú de l'equip",
-  "books.reimbursed_mark": "Retornat",
   "books.reimbursed": "retornat",
   "books.reimbursed_on": "retornat el {date}",
   "books.reimbursed_done": "Marcat com a retornat.",
@@ -3965,5 +3964,6 @@
   "books.remind_due_rest_nodate": "Hola:\n\nUs escric per la factura {number}, de {total}, de {what}: queda pendent {owed}. Ens podeu dir quan es pagarà?\n\nGràcies.",
   "books.income_removed": "Ingrés de {amount} tret",
   "books.expense_removed": "Despesa treta: {what}",
-  "books.owed_short": "falta"
+  "books.owed_short": "falta",
+  "books.income_total": "En total, {amount}."
 }

@@ -920,7 +920,7 @@
   "books.method": "Method",
   "books.counterparty_payer": "Payer",
   "books.ph_venue": "e.g. Teatre Municipal",
-  "books.ph_reference": "Transfer no., concept…",
+  "books.ph_reference": "Transfer, reference…",
   "books.pay_note": "Collected derives from payments against the fee, not from a document.",
   "books.pay_note_doc": "The payment goes against the bolo's issued invoice; what is still owed, taxes included, is proposed.",
   "books.record": "Log",
@@ -2946,7 +2946,6 @@
   "books.paid_by_named": "paid by {name}",
   "books.owed_team": "Owed to the team",
   "books.owed_someone": "someone on the team",
-  "books.reimbursed_mark": "Paid back",
   "books.reimbursed": "paid back",
   "books.reimbursed_on": "paid back on {date}",
   "books.reimbursed_done": "Marked as paid back.",
@@ -3965,5 +3964,6 @@
   "books.remind_due_rest_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is still outstanding. Could you tell us when it will be paid?\n\nThank you.",
   "books.income_removed": "Income of {amount} removed",
   "books.expense_removed": "Expense removed: {what}",
-  "books.owed_short": "owed"
+  "books.owed_short": "owed",
+  "books.income_total": "In all, {amount}."
 }

@@ -885,7 +885,7 @@
   "books.method": "Mode",
   "books.counterparty_payer": "Payeur",
   "books.ph_venue": "ex. Teatre Municipal",
-  "books.ph_reference": "N° de virement, objet…",
+  "books.ph_reference": "Virement, libellé…",
   "books.pay_note": "L’encaissé vient des encaissements sur le prix de cession, pas d’un document.",
   "books.pay_note_doc": "L’encaissement va sur la facture émise du contrat ; le reste dû, taxes comprises, est proposé.",
   "books.record": "Noter",
@@ -2946,7 +2946,6 @@
   "books.paid_by_named": "payé par {name}",
   "books.owed_team": "Dû à l'équipe",
   "books.owed_someone": "quelqu'un de l'équipe",
-  "books.reimbursed_mark": "Remboursé",
   "books.reimbursed": "remboursé",
   "books.reimbursed_on": "remboursé le {date}",
   "books.reimbursed_done": "Marqué comme remboursé.",
@@ -3965,5 +3964,6 @@
   "books.remind_due_rest_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what} : il reste {owed} à régler. Pouvez-vous nous dire quand ce sera réglé ?\n\nMerci.",
   "books.income_removed": "Recette de {amount} retirée",
   "books.expense_removed": "Dépense retirée : {what}",
-  "books.owed_short": "reste"
+  "books.owed_short": "reste",
+  "books.income_total": "Au total, {amount}."
 }

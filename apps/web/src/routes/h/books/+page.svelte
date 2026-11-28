@@ -1533,7 +1533,7 @@
         {:else if tab === 'income'}
           <!-- Otros ingresos (K4): no bolo's, counted in collected and in what is left. -->
           <div class="mny__section-head">
-            <p class="mny__note">{t('books.income_lede', locale)}</p>
+            <p class="mny__note">{t('books.income_lede', locale)} {t('books.filter_all_seasons', locale)}.{#if incomes.length > 0}{' '}<span class="mny__income-total">{t('books.income_total', locale, { amount: fmtAmount(incomes.reduce((sum, i) => sum + Number(i.amount), 0), INCOME_CURRENCY) })}</span>{/if}</p>
             <Button size="xs" variant="secondary" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add', locale)}</Button>
           </div>
           {#if $incomesQuery.isError}
@@ -1556,7 +1556,9 @@
         {:else}
           <div class="mny__section-head">
             {#if expenseTotals.length > 0}
-              <p class="mny__expense-totals">
+              <!-- Every season, unlike «Ha quedado» (review M6): it says so. -->
+              <p class="mny__expense-totals" title={t('books.filter_all_seasons', locale)}>
+                <span class="mny__expense-scope">{t('books.filter_all_seasons', locale)}</span>
                 {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtMoney(amount)} {currency}</span>{/each}
               </p>
             {/if}
@@ -1582,7 +1584,7 @@
                         <li>
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
                           <span class="mny__expense-description">{e.description}</span>
-                          <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.reimbursed_mark', locale)}</Button></span>
+                          <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.debt_pay', locale)}</Button></span>
                           <strong>{fmtFee(e.amount, e.currency)}</strong>
                         </li>
                       {/each}
@@ -1625,7 +1627,7 @@
   {/snippet}
 </Dialog>
 
-<Dialog bind:open={payOpen} title={t('books.record_payment', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
+<Dialog bind:open={payOpen} title={t('books.paid_it', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>
     <div class="mny__row2">
       <Input id="pay-amount" label={t('books.amount_cur', locale, { currency: payBolo?.fee_currency ?? 'EUR' })} type="number" step="0.01" bind:value={payAmount} required error={formErrors.of('pay-amount')} />
@@ -1740,6 +1742,10 @@
     .mny__note { font-size: var(--text-xs); color: var(--text-faint); }
     .mny__empty { display: flex; flex-direction: column; gap: var(--space-s); align-items: flex-start; }
     .mny__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-m); }
+    /* The tab's verb keeps its one line beside a lede that wraps (review M6). */
+    .mny__section-head > :global([class*="btn--"]) { flex: none; white-space: nowrap; }
+    .mny__expense-scope { font-family: var(--font-sans); }
+    .mny__income-total { color: var(--text-color); font-variant-numeric: tabular-nums; }
 
     /* ── 1 · the four questions (K1, ADR-259) ── */
     /* Four soft boxes, two by two on a desk, one under the other in a hand:
