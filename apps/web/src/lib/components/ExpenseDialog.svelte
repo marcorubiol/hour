@@ -32,7 +32,7 @@
   interface Props {
     open: boolean;
     anchors: ExpenseAnchor[];
-    /** The anchor it opens on; the first one if none. */
+    /** The anchor it opens on; the first one if none: today's or the nearest bolo (`expenseAnchors`). */
     anchor?: string;
     /** The anchor is the host's (a bolo's record): it is shown, not chosen. */
     lockAnchor?: boolean;

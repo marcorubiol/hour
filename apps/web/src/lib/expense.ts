@@ -8,6 +8,7 @@ import * as v from 'valibot';
 import { Constants, type Enums, type Tables } from './db-types';
 import { t, type Locale } from './i18n';
 import { DASH } from './glyphs';
+import { localDayISO, localeDayMonthNear } from './datetime';
 import type { MoneyBolo } from './money';
 import type { NavLine } from './nav';
 
@@ -96,6 +97,18 @@ export type ExpenseItem = Pick<
   paid_by_name?: string | null;
 };
 
+/**
+ * What a line spent: the expenses hung on the line AND on its bolos (A3,
+ * 28-11). `GET /api/expenses` unions its id lists, so one read gets both; the
+ * bolo ids are sorted so the query key does not change with the feed's order.
+ */
+export function lineExpensesQuery(lineId: string, boloIds: Iterable<string>): { key: string[]; url: string } {
+  const bolos = [...new Set(boloIds)].sort();
+  const params = new URLSearchParams({ line_ids: lineId, limit: '500' });
+  if (bolos.length > 0) params.set('bolo_ids', bolos.join(','));
+  return { key: [lineId, ...bolos], url: `/api/expenses?${params}` };
+}
+
 /** `POST /api/expenses/:id/reimbursed` body: mark or unmark, with its day. */
 export const ExpenseReimbursedSchema = v.object({
   reimbursed: v.boolean(),
@@ -150,26 +163,52 @@ export interface ExpenseAnchor {
   workspaceId: string;
 }
 
+/** Days from today to a bolo: 0 while it runs, else to its nearest function; undated last. */
+function boloDistance(b: Pick<MoneyBolo, 'first_performed_at' | 'last_performed_at'>, today: string): number {
+  const first = b.first_performed_at?.slice(0, 10);
+  if (!first) return Number.POSITIVE_INFINITY;
+  const last = b.last_performed_at?.slice(0, 10) ?? first;
+  if (today >= first && today <= last) return 0;
+  const days = (a: string, z: string) => Math.abs(Date.parse(`${a}T00:00:00Z`) - Date.parse(`${z}T00:00:00Z`)) / 86_400_000;
+  return Math.min(days(today, first), days(today, last));
+}
+
 /**
- * What an expense can hang from, among the bolos on screen: the lines they
- * belong to, then the bolos themselves. Cuentas and the shell (163) offer these.
+ * What an expense can hang from, among the bolos on screen: the bolos first,
+ * today's or the nearest one at the top (it is the dialog's default: a ticket
+ * is for the gig of the day, A6), each with its date so two at the same venue
+ * are told apart; then the lines they belong to and the `lines` given, which
+ * may have no bolo yet (a creation). Cuentas and the shell (163) offer these.
  */
-export function expenseAnchors(bolos: MoneyBolo[], lineById: Map<string, NavLine>, locale: Locale): ExpenseAnchor[] {
+export function expenseAnchors(
+  bolos: MoneyBolo[],
+  lineById: Map<string, NavLine>,
+  locale: Locale,
+  { today = localDayISO(), lines: extra = [] }: { today?: string; lines?: NavLine[] } = {},
+): ExpenseAnchor[] {
   const lines = new Map<string, NavLine>();
   for (const b of bolos) {
     const line = b.line_id ? lineById.get(b.line_id) : undefined;
     if (line && !lines.has(line.id)) lines.set(line.id, line);
   }
+  for (const l of extra) if (!lines.has(l.id)) lines.set(l.id, l);
+  const near = bolos
+    .map((b) => ({ b, d: boloDistance(b, today) }))
+    .sort((x, y) => x.d - y.d || (x.b.first_performed_at ?? '').localeCompare(y.b.first_performed_at ?? ''));
   return [
+    ...near.map(({ b }) => {
+      const where = [b.venue_name, b.city].filter(Boolean).join(', ') || b.project?.name || DASH;
+      const day = b.first_performed_at ? ` · ${localeDayMonthNear(b.first_performed_at.slice(0, 10), today, locale)}` : '';
+      return {
+        value: `bolo:${b.id}`,
+        label: `${t('books.anchor_deal', locale, { where })}${day}`,
+        workspaceId: b.project?.workspace_id ?? '',
+      };
+    }),
     ...[...lines.values()].map((l) => ({
       value: `line:${l.id}`,
       label: t('books.anchor_line', locale, { name: l.name, project: l.projectName }),
       workspaceId: l.workspaceId,
-    })),
-    ...bolos.map((b) => ({
-      value: `bolo:${b.id}`,
-      label: t('books.anchor_deal', locale, { where: [b.venue_name, b.city].filter(Boolean).join(', ') || b.project?.name || DASH }),
-      workspaceId: b.project?.workspace_id ?? '',
     })),
   ];
 }

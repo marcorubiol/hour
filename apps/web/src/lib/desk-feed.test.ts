@@ -6,6 +6,7 @@ import {
   invoiceHref,
   laterSummary,
   overdueInvoices,
+  chaseHrefs,
   rankWaiting,
   type DeskConvInput,
   type DeskInvoiceInput,
@@ -205,6 +206,29 @@ describe('buildDeskFeed — tasks, AI, money', () => {
     const rows = overdueInvoices([late, notYet, partly], NOW);
     expect(rows.map((r) => r.invoice.id).sort()).toEqual(['a', 'c']);
     expect(rows.find((r) => r.invoice.id === 'c')!.owed).toBe(600);
+  });
+
+  it('A2: an advance against the bolo pays the invoice in Hoy too, as in the ledger', () => {
+    const inv = invoice('z', { total: 5512, expected_on: isoDay(-3) });
+    expect(overdueInvoices([inv], NOW, new Map([['z', 1560]]))[0]!.owed).toBe(3952);
+    expect(overdueInvoices([inv], NOW, new Map([['z', 5512]]))).toEqual([]);
+  });
+
+  it('a late invoice is chased where Cuentas chases it: its bolo\'s conversation, else the bolo in Cuentas', () => {
+    const bolos = [
+      { id: 'b1', conversation_id: 'c1', project: { workspace_id: 'w1' } },
+      { id: 'b2', conversation_id: null, project: { workspace_id: 'w1' } },
+    ];
+    const hrefs = chaseHrefs(
+      [invoice('withConv'), invoice('noConv', { lines: [{ bolo_id: 'b2' }] })],
+      bolos,
+      new Map([['w1', 'cia']]),
+    );
+    expect(hrefs.get('withConv')).toBe('/h/cia/conversation/c1');
+    expect(hrefs.has('noConv')).toBe(false);
+    const feed = buildDeskFeed({ ...EMPTY, invoices: [invoice('withConv')], chaseHrefs: hrefs }, NOW, 'en');
+    const row = feed.flatMap((b) => b.runs).flatMap((r) => r.items)[0]!;
+    expect(row).toMatchObject({ verbKey: 'remind', href: '/h/cia/conversation/c1' });
   });
 
   it('an invoice with no bolo opens the lens', () => {
