@@ -294,7 +294,7 @@
           {#each boxes as b (b.id)}
             <li class="stub__box" class:stub__box--done={b.done} class:stub__box--urgent={b.urgent} data-box={b.id} data-done={b.done}>
               <span class="stub__mark" aria-hidden="true"></span>
-              <span class="stub__name">{b.label}</span>
+              <span class="stub__name" title={b.label}>{b.label}</span>
               <span class="visually-hidden">{t(b.done ? 'pass.box_done' : 'pass.box_open', locale)}</span>
             </li>
           {/each}
@@ -738,6 +738,13 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* Five boxes or more: a name takes two short lines, never «Reserv…»
+       (Neon M7). */
+    .stub__boxes:has(> :nth-child(5)) .stub__name {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.15;
+    }
     .stub__lines {
       display: grid;
       gap: var(--space-xs);
@@ -911,10 +918,16 @@
       border-block-start: 0;
     }
     /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */
+    /* Four acts in a 380px pase: a step smaller, so «Compartir» fits whole
+       (Neon M7). */
+    .pass__acts:has(> :nth-child(4)) :global(.pass__act) {
+      font-size: var(--text-s);
+    }
     .pass__acts :global(.pass__act) {
       display: flex;
       align-items: center;
       justify-content: center;
+      min-inline-size: 0;
       min-block-size: 2.75rem;
       padding: var(--space-2xs) var(--space-xs);
       border-radius: var(--radius);
