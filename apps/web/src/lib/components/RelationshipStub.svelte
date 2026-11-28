@@ -18,7 +18,7 @@
   import { appLocale, t } from '$lib/i18n';
   import { viewerTimeZone } from '$lib/datetime';
   import { conversationTitle, relationInputOf, type ConversationItem } from '$lib/conversation';
-  import { lastActivity, relationLabel } from '$lib/conversation-relation';
+  import { lastEventAt, relationLabel } from '$lib/conversation-relation';
   import { boloLabel, nearestBolo } from '$lib/conversation-row';
   import { chatLine, chatWhen, type ChatContext } from '$lib/chat-row';
   import { relationStubQueryOptions } from '$lib/relation-stub';
@@ -52,7 +52,7 @@
     // The project is this page: the context is the turn, else the relation, and the bolo.
     const context: ChatContext[] = [chat.turn ?? { text: relationLabel(item.relation, locale) }];
     if (bolo) context.push({ text: boloLabel(bolo, locale) });
-    const at = lastActivity(relationInputOf(item));
+    const at = lastEventAt(relationInputOf(item));
     const unread = item.unread_count ?? 0;
     return {
       item,

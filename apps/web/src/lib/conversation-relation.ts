@@ -70,6 +70,17 @@ export function lastActivity(
   return latest(row.last?.occurred_at, row.last_in?.occurred_at, row.last_contacted_at);
 }
 
+/**
+ * La hora que dice la fila: la del último evento, la misma que su burbuja
+ * (neon B3). El sello de contacto es cuándo se apuntó, no cuándo pasó; solo
+ * cuenta si no hay ningún evento.
+ */
+export function lastEventAt(
+  row: { last: { occurred_at: string } | null; last_in: { occurred_at: string } | null; last_contacted_at: string | null },
+): string | null {
+  return latest(row.last?.occurred_at, row.last_in?.occurred_at) ?? row.last_contacted_at;
+}
+
 /** Han contestado: nos escribieron alguna vez, o su estado viejo lo decía. */
 export function hasAnswered(row: Pick<RelationInput, 'last_in' | 'legacy_status'>): boolean {
   return Boolean(row.last_in) || LEGACY_ANSWERED.has(row.legacy_status ?? '');
