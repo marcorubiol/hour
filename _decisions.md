@@ -9207,3 +9207,17 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Un endpoint nuevo sobre funciones existentes; sin migración ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C3.
+
+## [2026-11-28] ADR-264 · Un envío que se entiende: una cifra, «por qué puedes escribirle» y nunca a lo cerrado (enmienda ADR-180)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H10). El borrador de un envío hablaba en jerga («Sin base · Apuntar base» dieciséis veces) y contaba cuatro cifras distintas («19 destinatarios», «1 / 17», «la base de 16», «0 listos»). «Hola {{nom}},» salía tal cual sin aviso. El atajo de elegir metía las 19 salas del espectáculo, también las confirmadas y cobradas. Marco eligió la opción A (C8); Neon añadió elegir por etapa y zona excluyendo siempre lo confirmado, cobrado o «no esta vez».
+
+**Decisión.**
+1. **Una cifra arriba: «16 listos de 19»**, encima de la lista y en la barra de enviar. Debajo, plegado, «Por qué no salen 3» con cada motivo y su cuenta.
+2. **«Base» se dice «Por qué puedes escribirle»** (el botón de la fila, el diálogo, el estado «Falta por qué puedes escribirle» y lo que falta para enviar). Una acción en bloque en el desglose: «Es su correo profesional (16)» apunta `sector` a todos los que no lo tienen.
+3. **Un campo que no existe** (`{nom}`, `{{nom}}`) se marca debajo del texto, además de en la vista previa, y **bloquea el envío** («Para enviar falta: un campo que no existe: {{nom}}»).
+4. **Se elige por etapa y zona** en la lista (ADR-258; «Escribir a N» sale ya desde cualquier etapa, no sólo bajo la etiqueta Difusión) y **nunca se escribe a lo cerrado**: `POST /api/mailout` quita las salas con un bolo firme de esta temporada (confirmado, hecho, facturado, cobrado) y las de «no esta vez» (`$lib/mailout-pick`), y lo dice («8 se quedan fuera: confirmadas, cobradas o «no esta vez»»). Una opción sí recibe.
+
+**Sin cambios de datos.** Sin migración. `POST /api/mailout` devuelve además `left_out`; sin `CACHE_SCHEMA` (no se guarda en la caché).
+
+**Cómo se revierte.** Revertir el commit de C8.

@@ -367,7 +367,31 @@
       out.push({ key: 'basis', text: t(noBasis === 1 ? 'mailout.block_basis_one' : 'mailout.block_basis', locale, { n: noBasis }), onclick: showWho });
     }
     if (!subject.trim() || !body.trim()) out.push({ key: 'text', text: t('mailout.block_text', locale) });
+    // A field that does not exist goes out as it is: it blocks the send (C8, ADR-264).
+    if (unknown.length > 0) out.push({ key: 'unknown', text: t('mailout.block_unknown', locale, { fields: unknown.join(', ') }) });
     return out;
+  });
+  let unknown = $derived(unknownFields(subject, body));
+  /**
+   * One figure on top (C8, ADR-264): how many go out of how many. Why the
+   * others do not, folded under it, each reason with its count.
+   */
+  let totalCount = $derived(proRows.length + (invitation ? audienceReady : 0));
+  let outReasons = $derived(
+    (['no_basis', 'no_address', 'missing_fields', 'not_now', 'suppressed', 'duplicate', 'unavailable', 'cancelled'] as const)
+      .map((s) => ({ state: s, n: rows.filter((x) => x.state === s).length }))
+      .filter((x) => x.n > 0),
+  );
+  let noBasisRows = $derived(rows.filter((x) => x.state === 'no_basis' && x.row.conversation_id));
+  /** «Es un contacto profesional del sector» for every one that lacks why (C8): one click, not sixteen. */
+  const basisAll = createMutation({
+    mutationFn: async () => {
+      for (const x of noBasisRows) {
+        await mutateJSON('POST', `/api/mailout/${id}/basis`, { recipient_id: x.row.recipient_id, kind: 'sector', note: null });
+      }
+    },
+    onSuccess: () => refresh(),
+    onError: failed,
   });
   let counts = $derived(recipientCounts(rows.map((x) => x.state)));
 
@@ -786,6 +810,12 @@
               </div>
             {:else}
             <Textarea id="mailout-body" label={t('mail.body', locale)} rows={10} maxlength={20000} bind:value={body} oninput={touch} />
+            {#if unknown.length > 0}
+              <!-- Marked where it is written (C8): it blocks the send until it is a field or gone. -->
+              <p class="mo__warn" role="alert" data-testid="mailout-unknown-body">
+                {t('mailout.unknown_fields', locale, { fields: unknown.join(', ') })}
+              </p>
+            {/if}
             <p class="mo__fields">
               <span>{t('mailout.fields', locale)}</span>
               {#each mergeFieldsFor(invitation ? 'invitation' : 'outreach') as f (f)}
@@ -1044,9 +1074,21 @@
             {@render recipientList(proRows, 'mailout-recipients')}
           </section>
         {:else}
-          <div class="block-head">
-            <h2 class="eyebrow eyebrow--sub">{t('mailout.recipients', locale)} · {rows.length}</h2>
-          </div>
+          <!-- One figure (C8): how many go out of how many; the why of the rest, folded. -->
+          <p class="mo__headline" data-testid="mailout-headline">{t('mailout.ready_of', locale, { n: readyCount, total: totalCount })}</p>
+          {#if outReasons.length > 0}
+            <details class="mo__why">
+              <summary>{t('mailout.why_out', locale, { n: totalCount - readyCount })}</summary>
+              <ul>
+                {#each outReasons as r (r.state)}<li>{r.n} · {t(`mailout.r_${r.state}`, locale)}</li>{/each}
+              </ul>
+              {#if editable && noBasisRows.length > 0}
+                <Button size="xs" variant="secondary" loading={$basisAll.isPending} onclick={() => $basisAll.mutate()}
+                  >{t('mailout.basis_all', locale, { n: noBasisRows.length })}</Button
+                >
+              {/if}
+            </details>
+          {/if}
           {@render recipientList(rows, 'mailout-recipients')}
         {/if}
       </div>
@@ -1055,11 +1097,11 @@
     {#if editable}
       <div class="action-bar">
         <div class="action-bar__note">
-          <p class="mo__ready">
+          <p class="mo__ready" data-testid="mailout-ready">
             {#if missingCount}
               {t(missingCount === 1 ? 'mailout.missing_one' : 'mailout.missing_n', locale, { n: missingCount })}
             {:else}
-              {t(readyCount === 1 ? 'mailout.ready_one' : 'mailout.ready_other', locale, { n: readyCount })}
+              {t('mailout.ready_of', locale, { n: readyCount, total: totalCount })}
             {/if}
           </p>
           <!-- What stands between this and sending, in one place (ADR-180), each with its way. -->
@@ -1086,7 +1128,12 @@
         </Button>
         <Button
           size="s"
-          disabled={!(domain || (invitation && proRows.length === 0)) || !subject.trim() || !body.trim() || readyCount === 0 || missingCount > 0}
+          disabled={!(domain || (invitation && proRows.length === 0)) ||
+            !subject.trim() ||
+            !body.trim() ||
+            readyCount === 0 ||
+            missingCount > 0 ||
+            unknown.length > 0}
           onclick={() => (confirmOpen = true)}
         >
           {t('mailout.send_to', locale, { n: readyCount })}
@@ -1345,6 +1392,20 @@
       max-inline-size: var(--mail-preview-mobile);
     }
     /* The send bar's note: how many are ready, and what still stands in the way. */
+    .mo__headline {
+      margin: 0 0 var(--space-2xs);
+      font-family: var(--font-display);
+      font-size: var(--text-l);
+    }
+    .mo__why {
+      margin-block-end: var(--space-s);
+      color: var(--text-muted);
+      font-size: var(--text-s);
+    }
+    .mo__why ul {
+      margin: var(--space-2xs) 0 var(--space-xs);
+      padding-inline-start: var(--space-m);
+    }
     .mo__ready {
       margin: 0;
     }

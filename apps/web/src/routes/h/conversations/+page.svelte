@@ -902,19 +902,27 @@
 
   const writeMutation = createMutation({
     mutationFn: () =>
-      mutateJSON<{ id: string; workspace_slug: string }>('POST', '/api/mailout', {
+      mutateJSON<{ id: string; workspace_slug: string; left_out?: { firm: number; not_now: number } }>('POST', '/api/mailout', {
         project_id: pickedProjects[0],
         conversation_ids: picked.map((c) => c.id),
       }),
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
+      // Never to a confirmed or paid one, nor to «no esta vez» (ADR-264): said, not hidden.
+      const n = (r?.left_out?.firm ?? 0) + (r?.left_out?.not_now ?? 0);
+      if (n > 0) addToast({ tone: 'info', message: t(n === 1 ? 'mailout.left_out_one' : 'mailout.left_out', locale, { n }) });
       if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
     },
     onError: (err) => {
       addToast({
         tone: 'danger',
         title: t('mailout.not_created', locale),
-        message: err instanceof Error ? err.message : t('perf.unexpected', locale),
+        message:
+          err instanceof ApiError && err.status === 409
+            ? t('mailout.nobody_left', locale)
+            : err instanceof Error
+              ? err.message
+              : t('perf.unexpected', locale),
       });
     },
   });

@@ -75,7 +75,8 @@ export function chipHref(chip: LensChip, params: URLSearchParams): string {
 
 /** El envío en bloque es un añadido de venta (ADR-138 § 7: a prensa, más adelante). */
 export function canBulkSend(chip: LensChip): boolean {
-  return chip === SALES;
+  // The stages (ADR-258) are Difusión's by default: writing to N goes from any of them.
+  return chip === SALES || chip === ALL;
 }
 
 /** La etiqueta con la que nace una conversación desde «Añadir»: la del chip, o Difusión. */
