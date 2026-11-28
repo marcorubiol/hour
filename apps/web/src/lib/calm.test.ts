@@ -22,7 +22,7 @@ describe('calm as focus (ADR-139 § 5): what each lens keeps', () => {
 
   it('Conversaciones keeps «Te toca» and the way to add one; Cuentas one figure and «Pide atención»', () => {
     expect(Object.entries(CALM_FOCUS.conversations).filter(([, v]) => v).map(([k]) => k)).toEqual(['due', 'add']);
-    expect(Object.entries(CALM_FOCUS.books).filter(([, v]) => v).map(([k]) => k)).toEqual(['inflow_figure', 'attention']);
+    expect(Object.entries(CALM_FOCUS.books).filter(([, v]) => v).map(([k]) => k)).toEqual(['attention']);
   });
 
   it('every lens keeps something and folds something: calm is never empty, never a no-op', () => {

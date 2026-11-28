@@ -34,7 +34,6 @@
   import { shows } from '$lib/calm';
   import Button from '$lib/components/Button.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
-  import { blockDrawn } from '$lib/dashboard-blocks';
   import Chip from '$lib/components/Chip.svelte';
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
@@ -53,6 +52,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
+  import { moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -64,15 +64,12 @@
     boloStatusLabel,
     collectTarget,
     esTaxLines,
-    expectedInflow,
     fmtFee,
     fmtCurrency,
     fmtMoney,
-    fmtMoneyCompact,
     invoicesByBolo as groupInvoicesByBolo,
     boloCredits,
     invoiceStatusLabel,
-    isQuietPosition,
     LEDGER_FILTERS,
     matchesLedgerFilter,
     moneyPosition,
@@ -80,6 +77,7 @@
     PAYMENT_METHODS,
     paymentProposal,
     paymentMethodLabel,
+    payerFiscalState,
     seasonsOf,
     sharedTaxNote,
     totalsByCurrency,
@@ -256,14 +254,76 @@
     return t('books.season_span', locale, { from: m(from), to: m(to) });
   }
 
-  // ── The radar ─────────────────────────────────────────────────────────
+  // ── The four questions (K1, ADR-259) ───────────────────────────────────
+  // Me deben · Tengo que facturar · Debo · Ha quedado: each card is the sum
+  // of the rows it shows (`$lib/books-front`). Debts read every season; only
+  // «Ha quedado» reads the season on screen. The book stays below, second.
   let position = $derived(moneyPosition(bolos, ctx, season));
-  // Calm (ADR-139 § 5, `$lib/calm`): one figure, what comes in over the next
-  // thirty days in the main currency, and «Pide atención»; the other figures,
-  // the months and the book fold into one line that leaves calm.
+  // Calm (ADR-139 § 5, S8): what asks for a hand, Me deben and Tengo que
+  // facturar; the other two cards and the book fold into one line.
   const calm = useCalm();
-  let shownPosition = $derived(shows('books', 'other_figures', calm.on) ? position : position.slice(0, 1));
   let attention = $derived(attentionItems(bolos, ctx));
+  /** What the cards do not already say: an unsigned contract, a deal with no fee. */
+  let attentionRest = $derived(attention.filter((a) => a.kind === 'contract' || a.kind === 'no_fee'));
+  const CARD_ROWS = 3;
+  let owedList = $derived(owedRows(bolos, moneyOf));
+  let invoiceList = $derived(toInvoiceRows(bolos, moneyOf, today));
+  let debts = $derived(teamDebts(expenses));
+  /** Other income (K4): grants, sponsors, co-productions, hung from a project or a line. */
+  let incomes = $derived<OtherIncome[]>([]);
+  let lineNames = $derived(new Map(lineIndex.map((l) => [l.id, { name: l.name, projectId: l.projectId }]))) ;
+  let projectNames = $derived(new Map(projectIndex.map((p) => [p.id, { name: p.name }])));
+  let result = $derived(
+    moneyResult({ bolos, moneyOf, expenses, incomes, lines: lineNames, projects: projectNames, season, today, seasonStarts: seasonStarts() }),
+  );
+  /** Per currency, the largest first: a card says its main figure big and the others after it. */
+  function sums<T>(rows: readonly T[], currency: (r: T) => string, amount: (r: T) => number): [string, number][] {
+    return totalsByCurrency(rows, currency, amount).sort((a, b) => b[1] - a[1]);
+  }
+  let owedSums = $derived(sums(owedList, (r) => r.money.currency, (r) => r.amount));
+  let owedLate = $derived(sums(owedList.filter((r) => r.money.overdue), (r) => r.money.currency, (r) => r.amount));
+  let invoiceSums = $derived(sums(invoiceList, (r) => r.money.currency, (r) => r.amount));
+  let debtSums = $derived(sums(debts.flatMap((d) => d.totals), ([c]) => c, ([, n]) => n));
+  /** «2.544 €», and the other currencies after it in small. */
+  function figure(rows: [string, number][]): { main: string; rest: string } {
+    const [first, ...rest] = rows.length > 0 ? rows : [[currencies[0] ?? 'EUR', 0] as [string, number]];
+    return { main: fmtCurrency(first![1], first![0]), rest: rest.map(([c, n]) => fmtCurrency(n, c)).join(' · ') };
+  }
+  function lastDayWords(row: ToInvoiceRow): string {
+    const voice = tradeFor(row.bolo.project?.workspace_id);
+    const tax = row.money.doc && row.money.doc.doc_type === 'factura' && payerFiscalState(row.money.doc) !== 'ready';
+    if (row.why === 'draft') return t(tax ? 'books.card_inv_draft_fiscal' : 'books.card_inv_draft', locale);
+    if (!row.lastDay) return t('books.card_inv_nodate', locale, undefined, voice);
+    const todayIso = localDayISO(today);
+    if (row.why === 'done') return t('books.card_inv_done', locale, { date: dayLabel(row.lastDay) }, voice);
+    if (row.lastDay === todayIso) return t('books.card_inv_today', locale, undefined, voice);
+    return t('books.card_inv_soon', locale, { date: dayLabel(row.lastDay) }, voice);
+  }
+  /**
+   * The verb of a row to invoice. A draft opens in Documentos (K2 will make it
+   * «Emitir» with the invoice as it will go out); without one, «Hacer factura».
+   */
+  function invoiceAct(row: ToInvoiceRow): { label: string; run: () => void } {
+    const doc = row.money.doc;
+    if (doc) return { label: t('books.card_inv_open_draft', locale), run: () => void showDocument(doc.id) };
+    const mode = boloMode(row.bolo);
+    return { label: t(mode === 'interno' ? 'books.create_proforma' : 'books.att_act_invoice', locale), run: () => openInvoice(row.bolo) };
+  }
+  function owedWhy(m: BoloMoney): string {
+    if (m.overdue) return t(m.daysLate === 1 ? 'books.att_late_one' : 'books.att_late_many', locale, { n: m.daysLate });
+    if (m.aging?.expectedOn) return t('books.card_owed_expected', locale, { date: dayLabel(m.aging.expectedOn) });
+    return '';
+  }
+  /** The bolo's one sheet (K7): its vistazo, over Cuentas. */
+  function openBolo(b: MoneyBolo) {
+    openPeek({ kind: 'bolo', projectId: b.project_id, id: b.id });
+  }
+  async function showExpenses() {
+    calm.set(false);
+    tab = 'expenses';
+    await tick();
+    document.getElementById('mny-ledger')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
   // The bank's figures carry their taxes, and say which (K8, ADR-258).
   let owedNote = $derived.by(() => {
     const docs = bolos.map((b) => moneyOf(b)).filter((m) => m.owed > 0 && m.doc).map((m) => m.doc!);
@@ -289,20 +349,6 @@
       };
     }),
   );
-  let inflow = $derived(expectedInflow(bolos, ctx, 4));
-  const ATTENTION_VISIBLE = 6;
-  let attentionAll = $state(false);
-  let attentionShown = $derived(attentionAll ? attention : attention.slice(0, ATTENTION_VISIBLE));
-
-  function monthLabel(key: string): string {
-    const [y, m] = key.split('-').map(Number);
-    return new Intl.DateTimeFormat(localeTag, { month: 'short', timeZone: 'UTC' }).format(
-      new Date(Date.UTC(y!, m! - 1, 1)),
-    );
-  }
-  function pct(part: number, whole: number): number {
-    return whole > 0 ? Math.max(0, Math.min(100, (part / whole) * 100)) : 0;
-  }
   function where(b: MoneyBolo): string {
     return [b.venue_name, b.city].filter(Boolean).join(' · ') || b.project?.name || DASH;
   }
@@ -520,17 +566,6 @@
   // the server's text is for the logs, not for the reader.
   let bolosError = $derived($bolosQuery.isError);
   let invoicesError = $derived($invoicesQuery.isError);
-  // «Lo que entra» with nothing coming is a legend without a chart: it is not
-  // drawn (ADR-145 § 1).
-  let drawInflow = $derived(
-    blockDrawn({
-      count:
-        inflow.filter((f) => f.undated > 0 || f.months.some((m) => m.expected + m.contracted > 0)).length +
-        position.filter((p) => p.overdue > 0).length,
-      loading,
-      errored: invoicesError,
-    }),
-  );
   let expensesError = $derived($expensesQuery.isError);
   let currencies = $derived([...new Set(bolos.map((b) => b.fee_currency ?? 'EUR'))].sort());
   /** With more than one currency every amount carries its code: a column of numbers invites summing. */
@@ -539,8 +574,7 @@
     ($bolosQuery.data?.items.length ?? 0) >= BOLOS_CAP || ($invoicesQuery.data?.items.length ?? 0) >= INVOICES_CAP,
   );
   let expenseTotals = $derived(totalsByCurrency(expenses, (e) => e.currency, (e) => Number(e.amount)));
-  let seasonEmpty = $derived(!loading && seasonBolos.length === 0 && attention.length === 0);
-  let previousSeason = $derived(seasons.find((s) => s < season) ?? null);
+  let seasonEmpty = $derived(!loading && bolos.length === 0);
 
   const queryClient = useQueryClient();
 
@@ -989,172 +1023,155 @@
     {#if bolosError}
       {@render failed('books.err_bolos', () => $bolosQuery.refetch())}
     {:else}
-      <!-- 1 · Las cuatro cifras, una fila por moneda -->
-      <div class="figs" aria-label={t('books.figures', locale)} data-help-step="books-figs">
-        {#if loading}
-          <div class="figs__row" aria-hidden="true">
-            {#each ['books.fig_owed', 'books.fig_to_invoice', 'books.fig_inflow', 'books.fig_season'] as key (key)}
-              <div class="fig"><span class="fig__label eyebrow eyebrow--sub">{t(key, locale)}</span><span class="fig__num stat">{DASH}</span></div>
-            {/each}
-          </div>
-        {:else if !seasonEmpty}
-          {#each shownPosition as pos, i (pos.currency)}
-            {#if i > 0 && isQuietPosition(pos)}
-            {#if pos.sold > 0 || pos.holds > 0}
-            <p class="figs__quiet" data-currency={pos.currency}>{t('books.fig_quiet_currency', locale, { amount: fmtCurrency(pos.sold, pos.currency), season: seasonLabel(season, startMonth) })}{#if pos.holds > 0}{` · ${t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}`}{/if}</p>
-            {/if}
-            {:else}
-            <div class="figs__row" data-currency={pos.currency}>
-              {#if shows('books', 'other_figures', calm.on)}
-              <button type="button" class="fig" data-fig="owed" onclick={() => showLedger('owed')}>
-                <span class="fig__label eyebrow eyebrow--sub">{t('books.fig_owed', locale)}</span>
-                <span class="fig__num stat">{fmtCurrency(pos.owed, pos.currency)}</span>
-                {#if owedNote}<span class="fig__sub">{owedNote}</span>{/if}
-                {#if pos.owedCount > 0}
-                <span class="fig__sub">
-                  {#if pos.overdue > 0}
-                    <span class="fig__danger">{t('books.fig_overdue', locale, { amount: fmtMoneyCompact(pos.overdue) })}</span>
-                    · {t(pos.owedCount === 1 ? 'books.fig_of_one' : 'books.fig_of_many', locale, { n: pos.owedCount })}
-                  {:else}
-                    {t('books.fig_nothing_late', locale)} · {t(pos.owedCount === 1 ? 'books.fig_of_one' : 'books.fig_of_many', locale, { n: pos.owedCount })}
-                  {/if}
-                </span>
-                {/if}
-              </button>
-              <!-- «Por facturar» is what is DONE and not invoiced (ADR-131): a confirmed
-                   fee whose date is ahead, or that has no date, waits beside it, so a 0
-                   with confirmed fees on screen says why (tarea 131). -->
-              <button type="button" class="fig" data-fig="to_invoice" title={t('books.fig_to_invoice_rule', locale)} onclick={() => showLedger('to_invoice')}>
-                <span class="fig__label eyebrow eyebrow--sub">{t('books.fig_to_invoice', locale)}</span>
-                <span class="fig__num stat">{fmtCurrency(pos.toInvoice, pos.currency)}</span>
-                {#if pos.toInvoiceCount > 0}<span class="fig__sub">{t(pos.toInvoiceCount === 1 ? 'books.fig_to_invoice_one' : 'books.fig_to_invoice_many', locale, { n: pos.toInvoiceCount })}</span>{/if}
-                {#if pos.toInvoiceLater > 0}<span class="fig__sub" data-fig-later>{t('books.fig_to_invoice_later', locale, { amount: fmtMoneyCompact(pos.toInvoiceLater) })}{#if pos.undatedCount > 0}{` · ${t(pos.undatedCount === 1 ? 'books.fig_undated_one' : 'books.fig_undated_many', locale, { n: pos.undatedCount })}`}{/if}</span>{/if}
-              </button>
-              {/if}
-              <div class="fig" data-fig="inflow">
-                <span class="fig__label eyebrow eyebrow--sub">{t('books.fig_inflow', locale)}</span>
-                <span class="fig__num stat">{fmtCurrency(pos.inflow30, pos.currency)}</span>
-                {#if pos.inflow30Count > 0}<span class="fig__sub">{t(pos.inflow30Count === 1 ? 'books.fig_inflow_one' : 'books.fig_inflow_many', locale, { n: pos.inflow30Count })}</span>{/if}
-              </div>
-              {#if shows('books', 'other_figures', calm.on)}
-              <button type="button" class="fig" data-fig="season" onclick={() => showLedger('all')}>
-                <span class="fig__label eyebrow eyebrow--sub">{t('books.fig_season', locale)} {seasonLabel(season, startMonth)}</span>
-                <span class="fig__num stat">{fmtCurrency(pos.collected, pos.currency)}</span>
-                {#if pos.sold > 0}<span class="fig__sub">{t('books.fig_collected_of_sold', locale, { amount: fmtMoneyCompact(pos.sold) })}</span>{/if}
-                {#if pos.sold > 0}
-                <span class="fig__bar" role="img" aria-label={t('books.fig_bar_aria', locale, { collected: fmtMoney(pos.collected), invoiced: fmtMoney(pos.invoicedOpen), uninvoiced: fmtMoney(pos.uninvoiced) })}>
-                  {#each [['collected', pos.collected], ['invoiced', pos.invoicedOpen], ['open', pos.uninvoiced]] as [tone, value] (tone)}
-                    {#if Number(value) > 0}<span class="mbar__seg" data-tone={tone} style={`inline-size:${pct(Number(value), pos.sold)}%`}></span>{/if}
-                  {/each}
-                </span>
-                <span class="mkeys" aria-hidden="true">
-                  <span><i class="mkey" data-tone="collected"></i>{t('books.key_collected', locale)}</span>
-                  <span><i class="mkey" data-tone="invoiced"></i>{t('books.key_invoiced', locale)}</span>
-                  <span><i class="mkey" data-tone="open"></i>{t('books.key_open', locale)}</span>
-                </span>
-                {/if}
-                {#if pos.holds > 0}
-                  <span class="fig__sub">{t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}</span>
-                {/if}
-              </button>
-              {/if}
-            </div>
-            {/if}
-          {/each}
-          <FirstTimeNote event="first_payment" when={position.some((p) => p.collected > 0)} />
-        {/if}
-      </div>
-
+      <!-- 1 · Las cuatro preguntas (K1, ADR-259): Me deben · Tengo que facturar · Debo · Ha quedado -->
+      {#snippet cardFigure(rows: [string, number][], note: string | null)}
+        {@const f = figure(rows)}
+        <p class="card__num stat">{loading ? DASH : f.main}{#if !loading && f.rest}<span class="card__rest">{` · ${f.rest}`}</span>{/if}</p>
+        {#if note}<p class="card__note">{note}</p>{/if}
+      {/snippet}
       {#if seasonEmpty}
         <div class="mny__empty">
           <EmptyLine text={t('books.season_empty', locale, { season: seasonLabel(season, startMonth) })} />
-          <div class="mny__empty-acts">
-            {#if previousSeason !== null}
-              <Button size="xs" variant="secondary" onclick={() => (pickedSeason = previousSeason)}>{t('books.season_previous', locale, { season: seasonLabel(previousSeason, startMonth) })}</Button>
-            {/if}
-          </div>
         </div>
       {:else}
-        <div class="radar" aria-busy={loading}>
-          <!-- 2 · Pide atención -->
-          <section class="att" aria-label={t('books.attention', locale)} data-help-step="books-att">
-            <!-- At zero, no head and no count: the one line in its place keeps
-                 the grid square (ADR-154). Loading or failing, as before. -->
-            {#if loading || invoicesError || attention.length > 0}
-            <BlockHead title={t('books.attention', locale)} display>
-              {#if attention.length > ATTENTION_VISIBLE}
-                <button type="button" class="block-head__act" onclick={() => (attentionAll = !attentionAll)}>
-                  {attentionAll ? t('books.attention_less', locale) : t('books.attention_all', locale, { n: attention.length })}
-                </button>
-              {/if}
-            </BlockHead>
-            {/if}
-            <FirstTimeNote event="first_overdue" when={!loading && attention.some((a) => a.kind === 'overdue')} />
-            {#if invoicesError}
-              {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
-            {:else if loading}
-              {@render ghost(3)}
-            {:else if attention.length === 0}
-              <EmptyLine text={t('books.attention_none', locale)} />
-            {:else}
-              <ul class="att__list" role="list">
-                {#each attentionShown as item (item.kind + item.bolo.id)}
-                  <li class="att__row" data-kind={item.kind}>
-                    <span class="att__what">
-                      <a class="att__who" href={`#bolo-${item.bolo.id}`} onclick={(e) => { e.preventDefault(); focusBolo(item.bolo.id); }}>
-                        {item.doc?.payer?.name ?? item.bolo.venue_name ?? item.bolo.project?.name ?? DASH}
-                      </a>
-                      <span class="att__ctx">{[item.doc?.number ?? item.bolo.city, item.kind === 'fiscal' || item.kind === 'draft' ? invoiceStatusLabel('draft', locale) : null].filter(Boolean).map((x) => ` · ${x}`).join('')}</span>
-                      <span class="att__why">{attentionWhy(item)}</span>
-                    </span>
-                    <!-- No figure, no mark: a lone «–» at the row's end said nothing (ADR-248). -->
-                    <span class="att__amt">{#if item.amount !== null}{fmtMoney(item.amount)}{#if multiCurrency}&nbsp;{item.currency}{/if}{/if}</span>
-                    <Button size="xs" variant="secondary" onclick={() => act(item)}>{t(actionKey(item), locale)}</Button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-
-          <!-- 3 · Lo que entra -->
-          {#if shows('books', 'inflow_months', calm.on) && drawInflow}
-          <section class="inflow" aria-label={t('books.inflow', locale)}>
-            <BlockHead title={t('books.inflow', locale)} />
-            {#if invoicesError}
-              {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
-            {:else if loading}
-              {@render ghost(3)}
-            {:else}
-              {#each position.filter((p) => p.overdue > 0) as p (p.currency)}
-                <p class="mny__note inflow__overdue">{t('books.inflow_plus_overdue', locale, { amount: fmtCurrency(p.overdue, p.currency) })}</p>
-              {/each}
-              {#each inflow as f (f.currency)}
-                {@const max = Math.max(1, ...f.months.map((m) => m.expected + m.contracted))}
-                {#if inflow.length > 1}<p class="inflow__cur">{f.currency}</p>{/if}
-                <ul class="inflow__list" role="list">
-                  {#each f.months as m (m.month)}
-                    <li class="inflow__row">
-                      <span class="inflow__month">{monthLabel(m.month)}</span>
-                      <span class="inflow__bar" aria-hidden="true">
-                        {#if m.expected > 0}<span class="mbar__seg" data-tone="invoiced" style={`inline-size:${pct(m.expected, max)}%`}></span>{/if}
-                        {#if m.contracted > 0}<span class="mbar__seg" data-tone="open" style={`inline-size:${pct(m.contracted, max)}%`}></span>{/if}
-                      </span>
-                      <span class="inflow__amt">{fmtMoneyCompact(m.expected)}{#if m.contracted > 0}<span class="inflow__con">{` + ${fmtMoneyCompact(m.contracted)}`}</span>{/if}</span>
-                    </li>
-                  {/each}
-                </ul>
-                {#if f.undated > 0}
-                  <p class="mny__note">{t(f.undated === 1 ? 'books.inflow_undated_one' : 'books.inflow_undated_many', locale, { n: f.undated })}</p>
-                {/if}
-              {/each}
-              <p class="mkeys">
-                <span><i class="mkey" data-tone="invoiced"></i>{t('books.inflow_expected', locale)}</span>
-                <span><i class="mkey" data-tone="open"></i>{t('books.inflow_contracted', locale)}</span>
-              </p>
-            {/if}
-          </section>
+      <div class="cards" class:cards--calm={calm.on} aria-busy={loading} data-help-step="books-figs">
+        <section class="card" data-card="owed" aria-label={t('books.card_owed', locale)}>
+          <BlockHead title={t('books.card_owed', locale)} display />
+          {@render cardFigure(owedSums, owedSums.length > 0 ? owedNote : null)}
+          {#if !loading}
+            <p class="card__sub">
+              <!-- The one amber of the screen (S1): what is late. -->
+              {#if owedLate.length > 0}<span class="card__urgent">{t('books.card_owed_late', locale, { amount: owedLate.map(([c, n]) => fmtCurrency(n, c)).join(' · ') })}</span>{:else if owedList.length > 0}{t('books.fig_nothing_late', locale)}{/if}{#if position[0] && position[0].inflow30 > 0}{owedList.length > 0 ? ' · ' : ''}{t('books.card_inflow30', locale, { amount: fmtCurrency(position[0].inflow30, position[0].currency) })}{/if}
+            </p>
           {/if}
-        </div>
+          {#if invoicesError}
+            {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
+          {:else if loading}
+            {@render ghost(2)}
+          {:else if owedList.length === 0}
+            <p class="card__empty">{t('books.card_owed_none', locale)}</p>
+          {:else}
+            <ul class="card__rows" role="list">
+              {#each owedList.slice(0, CARD_ROWS) as r (r.bolo.id)}
+                <li class="card__row">
+                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                    <span class="card__who">{r.money.doc?.payer?.name ?? r.bolo.venue_name ?? r.bolo.project?.name ?? DASH}</span>
+                    <span class="card__why">{[r.money.doc?.number, owedWhy(r.money)].filter(Boolean).join(' · ')}</span>
+                  </button>
+                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__acts">
+                    <Button size="xs" variant="secondary" onclick={() => openPay(r.bolo)}>{t('books.paid_it', locale)}</Button>
+                  </span>
+                </li>
+              {/each}
+            </ul>
+            {#if owedList.length > CARD_ROWS}
+              <button type="button" class="card__more" onclick={() => showLedger('owed')}>{t('books.card_see_all', locale, { n: owedList.length })}</button>
+            {/if}
+          {/if}
+        </section>
+
+        <section class="card" data-card="to_invoice" aria-label={t('books.card_to_invoice', locale)}>
+          <BlockHead title={t('books.card_to_invoice', locale)} display />
+          {@render cardFigure(invoiceSums, invoiceList.length > 0 ? t('books.card_to_invoice_note', locale) : null)}
+          {#if loading}
+            {@render ghost(2)}
+          {:else if invoiceList.length === 0}
+            <p class="card__empty">{t('books.card_to_invoice_none', locale)}</p>
+          {:else}
+            <ul class="card__rows" role="list">
+              {#each invoiceList.slice(0, CARD_ROWS) as r (r.bolo.id)}
+                {@const verb = invoiceAct(r)}
+                <li class="card__row" data-why={r.why}>
+                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                    <span class="card__who">{r.bolo.venue_name ?? r.bolo.city ?? r.bolo.project?.name ?? DASH}{#if r.bolo.city && r.bolo.venue_name}<span class="card__city">{` · ${r.bolo.city}`}</span>{/if}</span>
+                    <span class="card__why">{lastDayWords(r)}</span>
+                  </button>
+                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__acts"><Button size="xs" variant="secondary" onclick={verb.run}>{verb.label}</Button></span>
+                </li>
+              {/each}
+            </ul>
+            {#if invoiceList.length > CARD_ROWS}
+              <button type="button" class="card__more" onclick={() => showLedger('to_invoice')}>{t('books.card_see_all', locale, { n: invoiceList.length })}</button>
+            {/if}
+          {/if}
+        </section>
+
+        {#if shows('books', 'debts', calm.on)}
+        <section class="card" data-card="debts" aria-label={t('books.card_debts', locale)} data-testid="books-owed">
+          <BlockHead title={t('books.card_debts', locale)} display />
+          {@render cardFigure(debtSums, null)}
+          {#if expensesError}
+            {@render failed('books.err_expenses', () => $expensesQuery.refetch())}
+          {:else if loading}
+            {@render ghost(2)}
+          {:else if debts.length === 0}
+            <p class="card__empty">{t('books.card_debts_none', locale)}</p>
+          {:else}
+            <ul class="card__rows" role="list">
+              {#each debts.slice(0, CARD_ROWS) as d (d.personId)}
+                <li class="card__row">
+                  <button type="button" class="card__what" onclick={showExpenses}>
+                    <span class="card__who">{d.name ?? t('books.owed_someone', locale)}</span>
+                    <span class="card__why">{t(d.advances.length === 1 ? 'books.card_debts_advances_one' : 'books.card_debts_advances_many', locale, { n: d.advances.length })}</span>
+                  </button>
+                  <span class="card__amt">{d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ')}</span>
+                  <span class="card__acts"></span>
+                </li>
+              {/each}
+            </ul>
+            {#if debts.length > CARD_ROWS}
+              <button type="button" class="card__more" onclick={showExpenses}>{t('books.card_see_all', locale, { n: debts.length })}</button>
+            {/if}
+          {/if}
+        </section>
+        {/if}
+
+        {#if shows('books', 'result', calm.on)}
+        {@const r = result.total[0] ?? { currency: currencies[0] ?? 'EUR', collected: 0, other: 0, pending: 0, spent: 0, left: 0 }}
+        <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
+          <BlockHead title={t('books.card_result', locale)} display>
+            {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
+          </BlockHead>
+          {@render cardFigure([[r.currency, r.left], ...result.total.slice(1).map((x): [string, number] => [x.currency, x.left])], t('books.no_taxes', locale))}
+          {#if loading}
+            {@render ghost(3)}
+          {:else}
+            <!-- A subtraction anyone can check: collected + to collect − spent (K3). -->
+            <dl class="card__sum">
+              <div><dt>{t('books.res_collected', locale)}</dt><dd>{fmtCurrency(r.collected, r.currency)}</dd></div>
+              {#if r.other > 0}<div class="card__sum-sub"><dt>{t('books.res_other', locale)}</dt><dd>{fmtCurrency(r.other, r.currency)}</dd></div>{/if}
+              <div><dt>{t('books.res_pending', locale)}</dt><dd>+ {fmtCurrency(r.pending, r.currency)}</dd></div>
+              <div><dt>{t('books.res_spent', locale)}</dt><dd>− {fmtCurrency(r.spent, r.currency)}</dd></div>
+            </dl>
+          {/if}
+        </section>
+        {/if}
+      </div>
+      {/if}
+      <FirstTimeNote event="first_payment" when={position.some((p) => p.collected > 0)} />
+
+      <!-- 2 · Lo que las tarjetas no dicen: un contrato sin firmar, un trato sin caché -->
+      {#if !loading && attentionRest.length > 0}
+        <section class="att" aria-label={t('books.attention', locale)} data-help-step="books-att">
+          <BlockHead title={t('books.attention', locale)} />
+          <ul class="att__list" role="list">
+            {#each attentionRest as item (item.kind + item.bolo.id)}
+              <li class="att__row" data-kind={item.kind}>
+                <span class="att__what">
+                  <button type="button" class="att__who" onclick={() => openBolo(item.bolo)}>
+                    {item.bolo.venue_name ?? item.bolo.project?.name ?? DASH}
+                  </button>
+                  {#if item.bolo.city}<span class="att__ctx">{` · ${item.bolo.city}`}</span>{/if}
+                  <span class="att__why">{attentionWhy(item)}</span>
+                </span>
+                <span class="att__amt">{#if item.amount !== null}{fmtCurrency(item.amount, item.currency)}{/if}</span>
+                <Button size="xs" variant="secondary" onclick={() => act(item)}>{t(actionKey(item), locale)}</Button>
+              </li>
+            {/each}
+          </ul>
+        </section>
       {/if}
 
       {#if capped}
@@ -1442,27 +1459,7 @@
 
 <style>
   @layer components {
-    /* The three states of the money, one grammar for both bars (season and
-       «lo que entra»): collected, invoiced and not collected, contracted and
-       not invoiced. Separated by lightness, not by a mix that fades into the
-       track: in light they step up from the green toward the track, in dark
-       they step down, because the mixes go toward --bg-light either way. */
-    .mny {
-      display: flex; flex-direction: column; gap: var(--space-l);
-      /* The three inks of the money bar, mixed with the ink shares the theme
-         sets (--money-invoiced-ink, --money-open-ink in tokens.css). */
-      --money-collected: var(--success);
-      --money-invoiced: color-mix(in oklch, var(--success) var(--money-invoiced-ink), var(--bg-light));
-      --money-open: color-mix(in oklch, var(--text-color) var(--money-open-ink), var(--bg-light));
-    }
-    .mbar__seg, .mkey { display: block; background: var(--mbar-tone); }
-    .mbar__seg { block-size: 100%; }
-    [data-tone='collected'] { --mbar-tone: var(--money-collected); }
-    [data-tone='invoiced'] { --mbar-tone: var(--money-invoiced); }
-    [data-tone='open'] { --mbar-tone: var(--money-open); }
-    .mkeys { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-m); font-size: var(--text-xs); color: var(--text-muted); }
-    .mkeys span { display: inline-flex; align-items: center; gap: var(--space-2xs); }
-    .mkey { inline-size: 0.75rem; block-size: 0.5rem; border-radius: var(--radius-xs); }
+    .mny { display: flex; flex-direction: column; gap: var(--space-l); }
     .mny__subrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-m); inline-size: 100%; }
     .mny__subleft { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-xs) var(--space-s); }
     /* The export keeps its one line beside a season list that wraps (the phone scale, ADR-145 § 4). */
@@ -1478,68 +1475,54 @@
     .mny__ghost { display: grid; gap: var(--space-xs); font-size: var(--text-s); }
     .mny__note { font-size: var(--text-xs); color: var(--text-faint); }
     .mny__empty { display: flex; flex-direction: column; gap: var(--space-s); align-items: flex-start; }
-    .mny__empty-acts { display: flex; gap: var(--space-xs); flex-wrap: wrap; }
     .mny__section-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-m); }
 
-    /* ── 1 · the four figures ── */
-    .figs { display: flex; flex-direction: column; gap: var(--space-s); }
-    .figs__quiet { font-size: var(--text-xs); color: var(--text-muted); font-variant-numeric: tabular-nums; }
-    .figs__row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-m) var(--space-l); }
-    /* A FIGURE IS NOT A BOX (ADR-145, fase 2): its label, its number and,
-       when there is one, its sentence, on the page's ground. Four boxes for
-       four figures, three of them zero, were the screen's loudest shapes. */
-    .fig {
-      appearance: none; text-align: start; font: inherit; color: inherit;
-      display: flex; flex-direction: column; gap: var(--space-2xs);
-      padding: 0; border: 0; background: none; min-inline-size: 0;
-    }
-    button.fig { cursor: pointer; }
-    button.fig:hover .fig__label { color: var(--text-color); }
-    /* The currency is the locale's («0 €», «€0»), part of the figure. */
-    .fig__num { white-space: nowrap; }
-    .fig__sub { font-size: var(--text-xs); color: var(--text-muted); }
-    .fig__danger { color: var(--danger); }
-    .fig__bar { display: flex; gap: var(--space-2xs); block-size: var(--dot-m); border-radius: var(--radius-circle); background: var(--bg-light); overflow: hidden; margin-block: var(--space-2xs); }
+    /* ── 1 · the four questions (K1, ADR-259) ── */
+    /* Four soft boxes, two by two on a desk, one under the other in a hand:
+       a question, its figure, at most three rows with one verb each. */
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-m); align-items: start; }
+    .cards[aria-busy='true'] { min-block-size: 14rem; }
+    .card { display: flex; flex-direction: column; gap: var(--space-2xs); min-inline-size: 0; padding: var(--space-m); border-radius: var(--radius-m); background: var(--bg-box); }
+    .card :global(.block-head) { margin-block-end: var(--space-2xs); }
+    .card__num { margin: 0; white-space: nowrap; }
+    .card__rest { font-size: var(--text-s); color: var(--text-muted); }
+    .card__note, .card__sub { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
+    /* The one amber of the screen (S1): what is late and asks for a hand. */
+    .card__urgent { color: var(--warning); }
+    .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
+    .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
+    /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */
+    .card__rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-s); margin: var(--space-s) 0 0; padding: 0; list-style: none; }
+    .card__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    .card__what { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; display: flex; flex-direction: column; min-inline-size: 0; }
+    .card__what:hover .card__who { text-decoration: underline; }
+    .card__who { font-size: var(--text-s); font-weight: 500; color: var(--text-color); overflow-wrap: anywhere; }
+    .card__city { font-weight: 400; color: var(--text-muted); }
+    .card__why { font-size: var(--text-xs); color: var(--text-muted); }
+    .card__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+    .card__acts { display: inline-flex; gap: var(--space-2xs); justify-content: flex-end; }
+    .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+    .card__more:hover { color: var(--text-color); }
+    /* «Ha quedado»: the subtraction written out, one figure per line. */
+    .card__sum { display: grid; gap: var(--space-2xs); margin: var(--space-s) 0 0; font-size: var(--text-s); }
+    .card__sum div { display: flex; justify-content: space-between; gap: var(--space-s); padding-block-start: var(--space-2xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    .card__sum dt { color: var(--text-muted); }
+    .card__sum dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .card__sum .card__sum-sub { border: 0; padding: 0; font-size: var(--text-xs); }
+    .card__sum .card__sum-sub dt { padding-inline-start: var(--space-s); }
+    .mny--calm .cards { grid-template-columns: minmax(0, 1fr); }
 
-    /* ── 2 + 3 · the radar ── */
-    /* While the feeds load the radar keeps roughly its height, so the ledger does not jump down. */
-    .radar[aria-busy='true'] { min-block-size: 14rem; }
-    .radar { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-l); align-items: start; }
-    /* Calm: one column at the reading measure, from the same left edge. */
-    .mny--calm > :global(:not(.lenshead)) { max-inline-size: var(--calm-measure); }
-    .mny--calm .radar { grid-template-columns: minmax(0, 1fr); }
-    .radar :global(.block-head) { margin-block-end: var(--space-xs); }
-    /* One grid for the whole list (rows are subgrids): amounts and buttons
-       fall in columns whatever each row's text measures. */
-    /* The rows of «Te espera» (Marco, 23-11-2026): each in its soft box, the
-       verb a word at rest that takes its box under the pointer or the focus. */
-    .att__list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-m); row-gap: var(--space-2xs); margin: var(--space-s) 0 0; padding: 0; }
-    .att__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: var(--space-s); border-radius: var(--radius-m); background: var(--bg-box); transition: background var(--transition); }
-    .att__row:hover, .att__row:focus-within { background: var(--bg-box-hover); }
-    .att__row :global(.btn) { justify-self: end; --btn-border-color: transparent; --btn-background: transparent; text-transform: lowercase; }
-    .att__row:hover :global(.btn), .att__row:focus-within :global(.btn) { --btn-border-color: var(--border-color-light); --btn-background: var(--bg-ultra-light); }
-    @media (hover: none) { .att__row :global(.btn) { --btn-border-color: var(--border-color-light); --btn-background: var(--bg-ultra-light); } }
+    /* ── 2 · what the cards do not say ── */
+    .att :global(.block-head) { margin-block-end: var(--space-xs); }
+    .att__list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-m); row-gap: var(--space-2xs); margin: 0; padding: 0; }
+    .att__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding: var(--space-xs) var(--space-s); border-radius: var(--radius-m); }
+    .att__row:hover, .att__row:focus-within { background: var(--bg-box); }
     .att__what { min-inline-size: 0; display: flex; flex-wrap: wrap; column-gap: var(--space-2xs); align-items: baseline; }
-    .att__who { color: var(--text-color); font-weight: 500; text-decoration: none; }
+    .att__who { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); font-weight: 500; cursor: pointer; }
     .att__who:hover { text-decoration: underline; }
     .att__ctx { font-size: var(--text-s); color: var(--text-muted); }
     .att__why { inline-size: 100%; font-size: var(--text-xs); color: var(--text-muted); }
-    .att__row[data-kind='overdue'] .att__why { color: var(--warning); }
-    /* The red once per block (ADR-139 § 6): the first overdue row carries it;
-       the ones under it say how late in ink, the list is already in order. */
-    .att__row[data-kind='overdue'] ~ .att__row[data-kind='overdue'] .att__why { color: var(--text-color); }
-    .att__amt { font-family: var(--font-mono); font-size: var(--text-s); font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
-    .inflow__overdue { color: var(--danger); }
-    .inflow__cur { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); }
-    .inflow__list + .inflow__cur, .mny__note + .inflow__cur { margin-block-start: var(--space-s); padding-block-start: var(--space-xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
-    /* One grid per currency, rows as subgrids: every bar has the same length,
-       so the scale is the same in every month. */
-    .inflow__list { display: grid; grid-template-columns: 3.5ch minmax(0, 1fr) auto; gap: var(--space-xs) var(--space-s); padding-block: var(--space-2xs); }
-    .inflow__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; }
-    .inflow__month { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); text-transform: lowercase; }
-    .inflow__bar { display: flex; gap: var(--space-2xs); block-size: 0.625rem; border-radius: var(--radius-s); background: var(--bg-light); overflow: hidden; }
-    .inflow__amt { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
-    .inflow__con { color: var(--text-faint); }
+    .att__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
 
     /* ── 4 · the ledger ── */
     .ledger { display: flex; flex-direction: column; gap: var(--space-s); scroll-margin-block-start: var(--space-l); }
@@ -1608,14 +1591,12 @@
     .mny__inv-fee-line { font-size: var(--text-s); color: var(--text-muted); margin-block-start: var(--space-xs); }
     .mny__inv-total-preview { font-size: var(--text-s); margin-block-start: var(--space-s); }
     @media (max-width: 47.999rem) {
-      .figs__row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .radar { grid-template-columns: 1fr; }
-      .att__list { grid-template-columns: minmax(0, 1fr) auto; }
-      /* The verb at the row's end, under the figure, as «Waiting for you» says
-         it (ADR-248): nine full-width «Set fee» buttons were the loudest
-         thing on the screen. */
-      .att__what { grid-row: span 2; }
-      .att__row :global(.btn) { grid-column: 2; justify-self: end; align-self: end; }
+      .cards { grid-template-columns: minmax(0, 1fr); }
+      .card { padding: var(--space-s); }
+      /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
+      .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
+      .card__what, .att__what { grid-row: span 2; }
+      .card__acts, .att__row :global(.btn) { grid-column: 2; justify-self: end; }
       /* The five filters wrap to a second line rather than run off the edge cut (tarea 131). */
       .book thead { display: none; }
       .book, .book tbody { display: block; }
@@ -1633,7 +1614,7 @@
          outweighed the venue beside it. It reads in the body face, in
          tabular figures, at the row's size; the date stays mono at the label
          step (fase 2). */
-      .book .book__num, .att__amt { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+      .book .book__num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
       .book__collect { grid-column: 2; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
       .book__status, .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
@@ -1646,7 +1627,6 @@
       /* The bolo's acts stay a row that wraps, as on a desk: three buttons
          stacked full-width were the loudest thing in the ledger. */
       .sheet__acts { gap: var(--space-s); }
-      .att__row { padding-block: var(--space-s); }
       .mny__expenses li { grid-template-columns: 1fr auto; gap: var(--space-2xs) var(--space-s); }
       .mny__expense-description { grid-column: 1 / -1; }
       .mny__expenses strong { grid-column: 2; grid-row: 1; }

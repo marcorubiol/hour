@@ -9152,3 +9152,26 @@ emitir la factura de Zaragoza subía 312 € sin vender nada, y la ficha decía 
 
 **Fuera.** Un cobro contra una factura cancelada sigue contando (ADR-125 § 8), con la proporción de esa factura.
 
+## [2026-11-28] ADR-259 · La portada de Cuentas son cuatro preguntas; el libro, debajo (enmienda ADR-117 § 1 a 3)
+
+**Contexto.** Revisión de usabilidad de Cuentas (28-11-2026, `revision-usabilidad-2811/cuentas.md`; decisiones K1, K3,
+K4, K5 y K7 de Marco, todas en A). Marco: «no entro porque no entiendo». La portada daba unas veinte cifras de
+contable (vendido, facturado, esperado, contratado) antes del primer bolo, y ninguna contestaba sus cuatro preguntas
+del lunes: quién me debe, qué tengo que facturar, qué debo y cuánto ha quedado. «Por facturar 0 €» el día que el
+borrador de Zaragoza estaba listo.
+
+**Decisión.**
+1. **Cuatro tarjetas** (K1, `$lib/books-front`), cada una la suma de las filas que enseña (tres como mucho, «Ver los N»
+   lleva al libro filtrado):
+   - **Me deben**: lo emitido y sin cobrar, con impuestos y su nota (ADR-258); lo vencido es el único ámbar de la
+     pantalla (S1); «entra en 30 días» en la misma línea. Cada fila, «Ha pagado».
+   - **Tengo que facturar**: un trato confirmado o hecho, con caché y sin factura emitida, cuando ya está hecho, cuando
+     su borrador está listo o cuando su última función cae en los próximos 7 días (`INVOICE_SOON_DAYS`, M4). En base.
+     El verbo es «Hacer factura», o «Ver borrador» si lo hay (K2 lo convertirá en «Emitir»).
+   - **Debo**: por persona, lo que adelantó y nadie le ha devuelto.
+   - **Ha quedado**, de la temporada elegida: cobrado + por cobrar − gastado, en base, con la resta escrita.
+2. **«Pide atención» queda para lo que las tarjetas no dicen**: un contrato sin firmar y un trato sin caché. «Lo que
+   entra» mes a mes y la barra de la temporada salen de la portada.
+3. **El libro de bolos va debajo**, igual que antes, en segundo plano.
+4. **Calma** (S8) deja «Me deben», «Tengo que facturar» y «Pide atención»; «Debo», «Ha quedado» y el libro se pliegan.
+

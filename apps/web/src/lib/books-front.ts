@@ -1,0 +1,342 @@
+/**
+ * La portada de Cuentas (K1, ADR-259): cuatro preguntas, cuatro tarjetas.
+ *
+ *   Me deben            lo emitido y sin cobrar, con sus impuestos (el banco)
+ *   Tengo que facturar  lo hecho, o a punto, y sin factura emitida, en base
+ *   Debo                lo que se le debe a cada persona del equipo
+ *   Ha quedado          cobrado + por cobrar − gastado, en base (K3)
+ *
+ * Puras y con el reloj inyectado, como `$lib/money`: cada tarjeta suma las
+ * filas que enseña, así que una cifra y su lista no pueden contar distinto.
+ * Las bases son las de ADR-258: el negocio sin impuestos, el banco con ellos.
+ */
+
+import { localDayISO } from './datetime';
+import { boloSeason, type BoloMoney, type MoneyBolo } from './money';
+import { seasonStartFor, seasonYearOf, type SeasonStarts } from './season-year';
+import type { ExpenseItem } from './expense';
+
+// ── Me deben ────────────────────────────────────────────────────────────
+
+export interface OwedRow {
+	bolo: MoneyBolo;
+	money: BoloMoney;
+	/** Lo que falta de la factura emitida, con impuestos. */
+	amount: number;
+}
+
+/** Lo que me deben, lo más vencido primero; después lo que se espera antes. */
+export function owedRows(bolos: readonly MoneyBolo[], moneyOf: (b: MoneyBolo) => BoloMoney): OwedRow[] {
+	return bolos
+		.map((bolo) => ({ bolo, money: moneyOf(bolo) }))
+		.filter((r) => r.money.owed > 0)
+		.map((r) => ({ ...r, amount: r.money.owed }))
+		.sort(
+			(a, b) =>
+				Number(b.money.overdue) - Number(a.money.overdue) ||
+				b.money.daysLate - a.money.daysLate ||
+				(a.money.aging?.expectedOn ?? '9999').localeCompare(b.money.aging?.expectedOn ?? '9999'),
+		);
+}
+
+// ── Tengo que facturar ──────────────────────────────────────────────────
+
+/** Días antes de la última función en que un bolo ya pide su factura (M4: «esta semana se factura»). */
+export const INVOICE_SOON_DAYS = 7;
+
+/**
+ * Por qué un bolo está en «Tengo que facturar»:
+ *  - `draft`: tiene un borrador listo, se emite cuando toque;
+ *  - `done`: su última función ya pasó y no hay nada;
+ *  - `soon`: su última función cae en los próximos `INVOICE_SOON_DAYS` días.
+ * Un borrador sin los datos fiscales del pagador también es `draft`: la fila
+ * lo dice, y el verbo lleva a completarlos.
+ */
+export type InvoiceWhy = 'draft' | 'done' | 'soon';
+
+export interface ToInvoiceRow {
+	bolo: MoneyBolo;
+	money: BoloMoney;
+	why: InvoiceWhy;
+	/** El caché, sin impuestos: la factura aún no existe (o es un borrador). */
+	amount: number;
+	/** El día de su última función, si tiene. */
+	lastDay: string | null;
+}
+
+function addDays(day: string, n: number): string {
+	const d = new Date(`${day}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() + n);
+	return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Lo que hay que facturar (K1): un trato confirmado o hecho, con caché, con la
+ * facturación encendida y sin documento emitido, cuando ya está hecho, cuando
+ * su borrador está listo o cuando su última función es esta semana. Así el
+ * borrador de Zaragoza, listo para el lunes, cuenta el día de su función, y no
+ * un «0 €» (M4). Lo hecho primero (lo más viejo arriba), después los
+ * borradores, después lo de esta semana.
+ */
+export function toInvoiceRows(
+	bolos: readonly MoneyBolo[],
+	moneyOf: (b: MoneyBolo) => BoloMoney,
+	today: Date,
+): ToInvoiceRow[] {
+	const day = localDayISO(today);
+	const horizon = addDays(day, INVOICE_SOON_DAYS);
+	const out: ToInvoiceRow[] = [];
+	for (const bolo of bolos) {
+		const money = moneyOf(bolo);
+		if (!money.toInvoice && !money.toInvoiceLater) continue;
+		const lastDay = bolo.last_performed_at?.slice(0, 10) ?? null;
+		const why: InvoiceWhy | null = money.toInvoice
+			? money.doc
+				? 'draft'
+				: 'done'
+			: money.doc?.status === 'draft'
+				? 'draft'
+				: lastDay && lastDay <= horizon
+					? 'soon'
+					: null;
+		if (!why) continue;
+		out.push({ bolo, money, why, amount: money.fee ?? 0, lastDay });
+	}
+	const rank: Record<InvoiceWhy, number> = { done: 0, draft: 1, soon: 2 };
+	return out.sort(
+		(a, b) => rank[a.why] - rank[b.why] || (a.lastDay ?? '9999').localeCompare(b.lastDay ?? '9999'),
+	);
+}
+
+// ── Debo ────────────────────────────────────────────────────────────────
+
+/**
+ * Un caché por función de alguien del equipo (K5). Hour aún no lo sabe: no hay
+ * caché por persona y espectáculo. El sitio está hecho para que, cuando lo
+ * sepa (quién fue, de «Quién va», por su caché pactado), entre aquí sin tocar
+ * la tarjeta. Hoy la lista va siempre vacía.
+ */
+export interface TeamFee {
+	performanceId: string;
+	day: string;
+	amount: number;
+	currency: string;
+}
+
+export interface TeamDebt {
+	personId: string;
+	name: string | null;
+	/** Gastos que adelantó y nadie le ha devuelto (ADR-170). */
+	advances: ExpenseItem[];
+	/** Cachés por función, cuando Hour los sepa (hoy, vacío). */
+	fees: TeamFee[];
+	/** Por moneda, la mayor primero: nunca se suman monedas. */
+	totals: Array<[string, number]>;
+}
+
+/**
+ * Lo que debo a cada persona (K5): sus adelantos sin devolver y, cuando
+ * existan, sus cachés por función. Quien más se le debe, primero.
+ */
+export function teamDebts(expenses: readonly ExpenseItem[], fees: readonly (TeamFee & { personId: string })[] = []): TeamDebt[] {
+	const byPerson = new Map<string, TeamDebt>();
+	const row = (personId: string, name: string | null) => {
+		let r = byPerson.get(personId);
+		if (!r) {
+			r = { personId, name, advances: [], fees: [], totals: [] };
+			byPerson.set(personId, r);
+		}
+		if (!r.name && name) r.name = name;
+		return r;
+	};
+	for (const e of expenses) {
+		if (!e.paid_by_person_id || e.reimbursed) continue;
+		row(e.paid_by_person_id, e.paid_by_name ?? null).advances.push(e);
+	}
+	for (const f of fees) row(f.personId, null).fees.push(f);
+	const out = [...byPerson.values()];
+	for (const r of out) {
+		r.advances.sort((a, b) => (a.incurred_on ?? '').localeCompare(b.incurred_on ?? ''));
+		const sums = new Map<string, number>();
+		for (const e of r.advances) sums.set(e.currency, (sums.get(e.currency) ?? 0) + Number(e.amount));
+		for (const f of r.fees) sums.set(f.currency, (sums.get(f.currency) ?? 0) + f.amount);
+		r.totals = [...sums.entries()]
+			.map(([c, n]): [string, number] => [c, Math.round(n * 100) / 100])
+			.sort((a, b) => b[1] - a[1]);
+	}
+	const top = (r: TeamDebt) => r.totals[0]?.[1] ?? 0;
+	return out.sort((a, b) => top(b) - top(a) || (a.name ?? '').localeCompare(b.name ?? ''));
+}
+
+// ── Otros ingresos (K4) ─────────────────────────────────────────────────
+
+/** Las clases de ingreso que no son un bolo (K4, ADR-259). `payment.category`. */
+export const INCOME_KINDS = ['grant', 'sponsorship', 'coproduction', 'other'] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+/** Un cobro que no es de un bolo ni de una factura: colgado de un proyecto o de una línea. */
+export interface OtherIncome {
+	id: string;
+	workspace_id: string;
+	project_id: string | null;
+	line_id: string | null;
+	amount: number;
+	received_on: string;
+	category: string | null;
+	counterparty: string | null;
+	notes: string | null;
+}
+
+/** Las monedas de un otro ingreso: el cobro no tiene moneda propia; el de la compañía (ADR-258 § 6). */
+export const INCOME_CURRENCY = 'EUR';
+
+// ── Ha quedado (K3) ─────────────────────────────────────────────────────
+
+export interface ResultFigures {
+	currency: string;
+	/** Cobrado en base: bolos (sin impuestos) y otros ingresos. */
+	collected: number;
+	/** De lo cobrado, lo que son otros ingresos. */
+	other: number;
+	/** Por cobrar en base: lo que falta de los cachés contratados. */
+	pending: number;
+	/** Gastado, por el importe apuntado. */
+	spent: number;
+	/** cobrado + por cobrar − gastado. */
+	left: number;
+}
+
+export interface ResultScope {
+	kind: 'project' | 'line';
+	id: string;
+	name: string;
+	/** El proyecto de una línea; el propio, de un proyecto. */
+	projectId: string;
+	figures: ResultFigures[];
+}
+
+export interface ResultInput {
+	bolos: readonly MoneyBolo[];
+	moneyOf: (b: MoneyBolo) => BoloMoney;
+	expenses: readonly ExpenseItem[];
+	incomes: readonly OtherIncome[];
+	/** Las líneas que se ven: nombre y proyecto. */
+	lines: ReadonlyMap<string, { name: string; projectId: string }>;
+	/** Los nombres de los proyectos que se ven. */
+	projects: ReadonlyMap<string, { name: string }>;
+	season: number;
+	today: Date;
+	seasonStarts?: SeasonStarts;
+}
+
+export interface MoneyResult {
+	total: ResultFigures[];
+	projects: ResultScope[];
+	lines: ResultScope[];
+}
+
+function cents(n: number): number {
+	return Math.round(n * 100) / 100;
+}
+
+/**
+ * Lo que ha quedado en la temporada, en base (K3, ADR-258): por espectáculo
+ * (proyecto), por gira (línea) y en total. Cada bolo cuenta en la temporada de
+ * su primera función; un gasto de un bolo, con su bolo; un gasto de una línea y
+ * un otro ingreso, por su fecha. Un proyecto suma sus líneas.
+ */
+export function moneyResult(input: ResultInput): MoneyResult {
+	const { season, today, seasonStarts } = input;
+	const total = new Map<string, ResultFigures>();
+	const byProject = new Map<string, Map<string, ResultFigures>>();
+	const byLine = new Map<string, Map<string, ResultFigures>>();
+	const fig = (map: Map<string, ResultFigures>, currency: string) => {
+		let f = map.get(currency);
+		if (!f) {
+			f = { currency, collected: 0, other: 0, pending: 0, spent: 0, left: 0 };
+			map.set(currency, f);
+		}
+		return f;
+	};
+	const bucket = (outer: Map<string, Map<string, ResultFigures>>, id: string) => {
+		let m = outer.get(id);
+		if (!m) {
+			m = new Map();
+			outer.set(id, m);
+		}
+		return m;
+	};
+	const add = (
+		projectId: string | null,
+		lineId: string | null,
+		currency: string,
+		apply: (f: ResultFigures) => void,
+	) => {
+		apply(fig(total, currency));
+		if (projectId) apply(fig(bucket(byProject, projectId), currency));
+		if (lineId) apply(fig(bucket(byLine, lineId), currency));
+	};
+	const lineProject = (lineId: string | null) => (lineId ? input.lines.get(lineId)?.projectId ?? null : null);
+	const daySeason = (day: string, workspaceId: string | undefined) =>
+		seasonYearOf(day.slice(0, 10), seasonStartFor(seasonStarts, workspaceId));
+
+	const boloById = new Map(input.bolos.map((b) => [b.id, b]));
+	for (const b of input.bolos) {
+		if (b.status === 'cancelled' || boloSeason(b, today, seasonStarts) !== season) continue;
+		const m = input.moneyOf(b);
+		if (m.collectedBase <= 0 && m.pendingBase <= 0) continue;
+		add(b.project_id, b.line_id, m.currency, (f) => {
+			f.collected += m.collectedBase;
+			f.pending += m.pendingBase;
+		});
+	}
+	for (const e of input.expenses) {
+		const b = e.bolo_id ? boloById.get(e.bolo_id) : null;
+		if (e.bolo_id && !b) continue;
+		const inSeason = b
+			? boloSeason(b, today, seasonStarts) === season
+			: daySeason(e.incurred_on, e.workspace_id) === season;
+		if (!inSeason) continue;
+		const lineId = b ? b.line_id : e.line_id;
+		const projectId = b ? b.project_id : lineProject(e.line_id);
+		add(projectId, lineId, e.currency, (f) => (f.spent += Number(e.amount)));
+	}
+	for (const i of input.incomes) {
+		if (daySeason(i.received_on, i.workspace_id) !== season) continue;
+		const projectId = i.project_id ?? lineProject(i.line_id);
+		add(projectId, i.line_id, INCOME_CURRENCY, (f) => {
+			f.collected += Number(i.amount);
+			f.other += Number(i.amount);
+		});
+	}
+
+	const finish = (map: Map<string, ResultFigures>): ResultFigures[] =>
+		[...map.values()]
+			.map((f) => {
+				const collected = cents(f.collected);
+				const pending = cents(f.pending);
+				const spent = cents(f.spent);
+				return { ...f, collected, pending, spent, other: cents(f.other), left: cents(collected + pending - spent) };
+			})
+			.sort((a, b) => b.collected + b.pending + b.spent - (a.collected + a.pending + a.spent) || a.currency.localeCompare(b.currency));
+	const projects: ResultScope[] = [...byProject.entries()].map(([id, m]) => ({
+		kind: 'project',
+		id,
+		projectId: id,
+		name: input.projects.get(id)?.name ?? input.bolos.find((b) => b.project_id === id)?.project?.name ?? '',
+		figures: finish(m),
+	}));
+	const lines: ResultScope[] = [...byLine.entries()].map(([id, m]) => ({
+		kind: 'line',
+		id,
+		projectId: input.lines.get(id)?.projectId ?? input.bolos.find((b) => b.line_id === id)?.project_id ?? '',
+		name: input.lines.get(id)?.name ?? '',
+		figures: finish(m),
+	}));
+	const weight = (s: ResultScope) => s.figures[0] ? s.figures[0].collected + s.figures[0].pending + s.figures[0].spent : 0;
+	return {
+		total: finish(total),
+		projects: projects.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name)),
+		lines: lines.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name)),
+	};
+}

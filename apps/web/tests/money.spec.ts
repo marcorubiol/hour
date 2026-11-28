@@ -97,16 +97,17 @@ test.describe('Cuentas', () => {
       await page.reload();
       await waitForLoaded(page);
 
-      // The four figures are there, and «Pide atención» names the deal with
-      // the one action that fits it.
-      await expect(page.locator('.fig[data-fig="owed"]').first()).toBeVisible();
-      await expect(page.locator('.fig[data-fig="season"]').first()).toBeVisible();
-      const row = page.locator('.att__row', { hasText: RADAR });
-      await expect(row).toHaveAttribute('data-kind', 'to_invoice');
-      await expect(row.getByRole('button')).toHaveText('Make invoice');
+      // The four questions are there (K1), and «To invoice» names the deal
+      // with the one action that fits it.
+      await expect(page.locator('.card[data-card="owed"]')).toBeVisible();
+      await expect(page.locator('.card[data-card="result"]')).toBeVisible();
+      const card = page.locator('.card[data-card="to_invoice"]');
+      const row = card.locator('.card__row', { hasText: RADAR });
+      await expect(row).toHaveAttribute('data-why', 'done');
+      await expect(row.getByRole('button', { name: 'Make invoice' })).toBeVisible();
 
-      // The «to invoice» figure filters the ledger to exactly that.
-      await page.locator('.fig[data-fig="to_invoice"]').first().click();
+      // The «to invoice» filter of the book lists exactly that.
+      await page.locator('.ledger__filters button', { hasText: 'To invoice' }).click();
       const chip = page.locator('.ledger__filters button', { hasText: 'To invoice' });
       await expect(chip).toHaveAttribute('aria-pressed', 'true');
       const ledgerRow = page.locator(`#bolo-${boloId}`);
