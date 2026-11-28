@@ -17,6 +17,7 @@ import {
   requireLimitedEnv,
   serviceDelete,
 } from './_helpers';
+import { recordHash } from '../../src/lib/einvoice/verifactu';
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -302,6 +303,18 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     expect([401, 403]).toContain(taxWrite.status);
     const gone = await pgRpc('delete_invoice', jwt, { p_invoice_id: facId });
     expect(gone.status).toBeGreaterThanOrEqual(400);
+
+    // Issuing wrote its Verifactu record (20261128172000), whose hash is the
+    // SHA-256 of the text it keeps, as `$lib/einvoice/verifactu` computes it.
+    const records = await pgGet<{ hash_input: string; hash: string; invoice_type: string; invoice_number: string }>(
+      `invoice_record?invoice_id=eq.${facId}&select=hash_input,hash,invoice_type,invoice_number`,
+      jwt,
+    );
+    expect(records.status).toBe(200);
+    expect(records.rows).toHaveLength(1);
+    expect(records.rows[0]!.invoice_type).toBe('F1');
+    expect(records.rows[0]!.invoice_number).toBe(facIssued.data!.number);
+    expect(await recordHash(records.rows[0]!.hash_input)).toBe(records.rows[0]!.hash);
 
     // …and is corrected with a rectificativa (20261128171000): by difference
     // it carries only what changes, with the original's taxes, and takes its
