@@ -81,6 +81,10 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
 
   test('a task due today is in «Waiting for you»; «See all» swaps in the list by days', async ({ page }) => {
     test.setTimeout(90_000);
+    // From 22h to 8h «Waiting for you» folds to its pills as in calm (H5): at noon, its rows.
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    await page.clock.setFixedTime(noon);
     await page.goto(DESK);
     const wsId = await playwrightWsId(page);
     await sweep(page, wsId);
