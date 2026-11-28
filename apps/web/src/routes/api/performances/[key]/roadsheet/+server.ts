@@ -48,6 +48,7 @@ import {
   type PerformanceBundleResult,
 } from '$lib/server/performance-bundle';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { STAY_SELECT, type Stay } from '$lib/stay';
 import { decodeJwtPayload } from '$lib/server/session';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
@@ -184,6 +185,22 @@ async function readTrips(
   return Array.isArray(raw) ? (raw as RoadsheetTrip[]) : [];
 }
 
+/** H2 (ADR-270): the project's hotels that touch the performance's day. */
+async function readStays(env: SupabaseEnv, jwt: string, performance: PerformanceBundleResult['performance']): Promise<Stay[]> {
+  if (!performance.project_id) return [];
+  const day = performance.performed_at.slice(0, 10);
+  const { data } = await pgGet<Stay>(env, 'stay', jwt, {
+    search: new URLSearchParams({
+      select: STAY_SELECT,
+      project_id: `eq.${performance.project_id}`,
+      check_in: `lte.${day}`,
+      check_out: `gte.${day}`,
+      order: 'check_in.asc',
+    }),
+  });
+  return data;
+}
+
 /** The outbound links of the performance and its line (88), as the public sheet reads them. */
 async function readMaterials(
   env: SupabaseEnv,
@@ -270,7 +287,7 @@ export const GET: RequestHandler = async ({ request, params, url, platform, loca
     }
     const bundle = toProjectionBundle(result);
     if (ROLE_SECTIONS[role].includes('travel')) {
-      bundle.travel = await readTrips(env, jwt, result.performance);
+      [bundle.travel, bundle.stays] = await Promise.all([readTrips(env, jwt, result.performance), readStays(env, jwt, result.performance)]);
     }
     if (ROLE_SECTIONS[role].includes('materials')) {
       bundle.materials = await readMaterials(env, jwt, result.performance);

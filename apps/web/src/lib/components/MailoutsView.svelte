@@ -1,12 +1,12 @@
 <script lang="ts">
   /**
-   * La vista Envíos de Conversaciones (ADR-176): lo que sale a muchos. Arriba
-   * la temporada de Difusión (SeasonBand); debajo, difusión e invitaciones en
-   * una lista, lo que va a salir y lo último arriba, con a quién y sus cifras
-   * (`GET /api/mailout?list=1`, de 20 en 20); al lado, las listas del público
-   * (AudiencePanel), que son el «a quién» de una invitación. Las respuestas de
-   * un envío se leen en Conversaciones (`?envio=`), no aquí: un envío no es
-   * un chat.
+   * La vista Envíos de Conversaciones (ADR-176): lo que sale a muchos salas y
+   * programadores. Arriba la temporada de Difusión (SeasonBand); debajo, los
+   * envíos de difusión, lo que va a salir y lo último arriba, con a quién y sus
+   * cifras (`GET /api/mailout?list=1&tipo=difusion`, de 20 en 20). El público
+   * (sus listas y sus invitaciones) vive en la ficha de su espectáculo desde
+   * C9 (ADR-269): Conversaciones queda para salas y programadores. Las
+   * respuestas de un envío se leen en Conversaciones (`?envio=`).
    */
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
@@ -14,11 +14,10 @@
   import { t, type Locale } from '$lib/i18n';
   import { dayMonth } from '$lib/datetime';
   import { retryLoad } from '$lib/load-fail';
-  import type { Relation } from '$lib/conversation-relation';
+  import type { Stage } from '$lib/conversation-stage';
   import { audienceListQueryOptions } from '$lib/audience-query';
   import {
     MAILOUT_PAGE,
-    MAILOUT_TYPES,
     type MailoutListResponse,
     type MailoutRow,
     type MailoutType,
@@ -36,14 +35,16 @@
     workspaces: NavWorkspace[];
     workspaceSlugById: Map<string, string>;
     locale: Locale;
-    /** Who reads conversations sees the mailouts; who carries an audience, its lists. */
+    /** Who reads conversations sees the mailouts. */
     canRead: boolean;
-    canAudience: boolean;
-    type: MailoutType;
-    typeHref: (type: MailoutType) => string;
+    /**
+     * Spaces on screen without any show: their audience has no «Público» to
+     * live in (ADR-269), so their lists stay here, only if they have any.
+     */
+    audienceOnlyWorkspaceIds?: string[];
     /** A link into the Conversaciones view, with these filters (`envio=…&r=respuestas`). */
     conversationsHref: (qs: string) => string;
-    onrelation: (relation: Relation, linea?: string) => void;
+    onstage: (stage: Stage, linea?: string) => void;
     online: (linea: string) => void;
   }
 
@@ -54,24 +55,21 @@
     workspaceSlugById,
     locale,
     canRead,
-    canAudience,
-    type,
-    typeHref,
+    audienceOnlyWorkspaceIds = [],
     conversationsHref,
-    onrelation,
+    onstage,
     online,
   }: Props = $props();
 
-  // Who carries an audience but reads no conversation sees the invitations
-  // alone (ADR-173 § 3): they came with the lists before ADR-176.
-  let shownType = $derived<MailoutType>(canRead ? type : 'invitaciones');
+  // Only outreach (ADR-269): the invitations go with their show's audience.
+  const shownType: MailoutType = 'difusion';
 
   // «Ver más» asks for the next page of 20 (`offset`): each request has a
   // fixed number of reads (Workers Free), and the pages already read stay.
   const query = createInfiniteQuery(
     toStore(() => ({
       queryKey: ['mailout-list', filters.projectIds, filters.workspaceIds, scopeWorkspaceIds, shownType] as const,
-      enabled: filters.enabled && (canRead || canAudience),
+      enabled: filters.enabled && canRead,
       retry: retryLoad,
       initialPageParam: 0,
       getNextPageParam: (last: MailoutListResponse, all: MailoutListResponse[]) => {
@@ -96,17 +94,15 @@
   // The list names of the invitations: the same read as the panel beside it.
   const audienceQuery = createQuery(toStore(() => audienceListQueryOptions(scopeWorkspaceIds)));
   let listName = $derived(new Map(($audienceQuery.data?.items ?? []).map((a) => [a.id, a.name])));
+  let orphanLists = $derived(
+    audienceOnlyWorkspaceIds.filter((w) => ($audienceQuery.data?.items ?? []).some((a) => a.workspace_id === w)),
+  );
 
   /** What has yet to go out (diseño 2026-11-05): its own section, on top. */
   const PENDING = new Set(['draft', 'review', 'queued', 'paused']);
   /** States the section already says: the row does not repeat them. */
   const QUIET_STATUS = new Set(['done', 'draft']);
 
-  const TYPE_WORD: Record<MailoutType, string> = {
-    todos: 'envios.type_all',
-    difusion: 'envios.type_outreach',
-    invitaciones: 'envios.type_invitation',
-  };
 
   function href(m: MailoutRow): string | undefined {
     const ws = workspaceSlugById.get(m.workspace_id);
@@ -126,20 +122,14 @@
 
 <div class="envios">
   {#if canRead}
-    <SeasonBand {filters} {locale} allHref={conversationsHref('etiqueta=sales&temporada=actual')} {onrelation} {online} />
+    <SeasonBand {filters} {locale} allHref={conversationsHref('etiqueta=sales&temporada=actual')} {onstage} {online} />
   {/if}
 
-  <div class="envios__body" class:envios__body--solo={!canAudience}>
-    {#if canRead || canAudience}
+  <div class="envios__body" class:envios__body--solo={orphanLists.length === 0}>
+    {#if canRead}
       <section class="envios__main" aria-labelledby="envios-list" data-testid="mailout-list">
         <h2 class="visually-hidden" id="envios-list">{t('envios.list_title', locale)}</h2>
-        {#if canRead}
-          <nav class="listfilter envios__types" aria-label={t('envios.type_label', locale)}>
-            {#each MAILOUT_TYPES as k (k)}
-              <a class="listfilter__opt envios__type" href={typeHref(k)} aria-current={type === k ? 'page' : undefined} data-type={k}>{t(TYPE_WORD[k], locale)}</a>
-            {/each}
-          </nav>
-        {/if}
+        <p class="envios__audience">{t('envios.audience_moved', locale)}</p>
 
         {#if $query.isPending}
           <EmptyLine text={t('envios.loading', locale)} busy />
@@ -149,7 +139,7 @@
             <Button size="xs" variant="secondary" onclick={() => void $query.refetch()}>{t('ui.retry', locale)}</Button>
           </p>
         {:else if data && data.items.length === 0}
-          <EmptyLine text={t(shownType === 'todos' ? 'envios.empty' : 'envios.empty_type', locale)} />
+          <EmptyLine text={t('envios.empty_type', locale)} />
         {:else if data}
           {@const pending = data.items.filter((m) => PENDING.has(m.status))}
           {@const gone = data.items.filter((m) => !PENDING.has(m.status))}
@@ -196,10 +186,9 @@
         {/if}
       </section>
     {/if}
-
-    {#if canAudience}
+    {#if orphanLists.length > 0}
       <aside class="envios__aside">
-        <AudiencePanel workspaceIds={scopeWorkspaceIds} {workspaces} {locale} />
+        <AudiencePanel workspaceIds={orphanLists} {workspaces} {locale} />
       </aside>
     {/if}
   </div>
@@ -226,6 +215,11 @@
       .envios__body {
         grid-template-columns: minmax(0, 1fr);
       }
+    }
+    .envios__audience {
+      margin: 0;
+      color: var(--text-faint);
+      font-size: var(--text-xs);
     }
     .envios__main {
       display: flex;
@@ -306,11 +300,11 @@
     .mrow__warn {
       color: var(--warning-dark);
     }
-    .envios__more {
-      padding-block-start: var(--space-xs);
-    }
     .envios__aside {
       min-inline-size: 0;
+    }
+    .envios__more {
+      padding-block-start: var(--space-xs);
     }
   }
 </style>

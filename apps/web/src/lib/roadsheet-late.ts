@@ -53,6 +53,29 @@ export interface PublicLate {
   last: PublicLateNotice | null;
 }
 
+/**
+ * «Llego tarde» from the app (H3, ADR-270, `late_state`): the public one's
+ * shape plus who produces and whom to call or write. `production`: the
+ * caller edits the performance, so the notice goes to the rest of who goes.
+ */
+export interface AppLate extends PublicLate {
+  production: boolean;
+  /** The first of production with a phone, when someone else warns. */
+  call: { name: string | null; phone: string } | null;
+}
+
+/**
+ * THE WAY OUT OF THE APP (Neon: nobody reads mail in the van): a WhatsApp
+ * link with the words already written, to the person's number when there is
+ * one (digits only, the country code kept), else to the chat the sender
+ * picks. A link, never a send.
+ */
+export function whatsappHref(phone: string | null | undefined, text: string): string {
+  const digits = (phone ?? '').replace(/[^\d]/g, '');
+  const q = `text=${encodeURIComponent(text)}`;
+  return digits ? `https://wa.me/${digits}?${q}` : `https://wa.me/?${q}`;
+}
+
 /** Whose sheet it is (`get_public_roadsheet` · `holder`). */
 export interface RoadsheetHolder {
   name: string | null;
@@ -95,6 +118,10 @@ export interface LateNotice {
   };
   /** May move the time and mark it seen (`edit:performance`). */
   can_edit: boolean;
+  /** H3 (ADR-270): from the app or from a sheet link. */
+  source?: 'app' | 'roadsheet_link';
+  /** May mark it «Visto»: production, or a recipient of production's notice from the app. */
+  can_see?: boolean;
 }
 
 const sameInstant = (a: string, b: string) => Date.parse(a) === Date.parse(b);
@@ -126,9 +153,9 @@ export function canProposeMove(n: Pick<LateNotice, 'can_edit' | 'milestone' | 'm
   return n.can_edit && n.milestone !== null && n.minutes !== null && n.moved_to === null;
 }
 
-/** «Visto» is production's answer: only for whoever edits the performance. */
-export function canMarkSeen(n: Pick<LateNotice, 'can_edit'>): boolean {
-  return n.can_edit;
+/** «Visto» is production's answer; of production's own notice from the app, its recipients' (ADR-270). */
+export function canMarkSeen(n: Pick<LateNotice, 'can_edit' | 'can_see'>): boolean {
+  return n.can_see ?? n.can_edit;
 }
 
 /**
@@ -178,6 +205,8 @@ export interface LateLineData {
   milestone_at: string | null;
   moved_from: string | null;
   moved_to: string | null;
+  /** H3 (ADR-270): a notice from the app says the new hour and not «desde su hoja». */
+  source?: 'app' | 'roadsheet_link' | null;
 }
 
 /**
@@ -204,6 +233,14 @@ export function lateLineText(
       from: lateClock(late.moved_from, tz),
       to: lateClock(late.moved_to, tz),
     });
+  }
+  if (late.source === 'app') {
+    // From the app (Neon): the new hour, no alarm. «Marco llega hacia las 19:50 · puertas 19:30».
+    const eta = lateEta(late.milestone_at, late.minutes);
+    const head = eta
+      ? t(late.minutes === 45 ? 'late.line_app_eta_more' : 'late.line_app_eta', locale, { name: late.person_name, time: lateClock(eta, tz) })
+      : t('late.line_notice', locale, { name: late.person_name });
+    return [head, late.milestone_at ? `${moment} ${lateClock(late.milestone_at, tz)}` : null].filter(Boolean).join(' · ');
   }
   const head =
     late.minutes == null

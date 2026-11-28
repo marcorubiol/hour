@@ -9203,6 +9203,168 @@ borrador de Zaragoza estaba listo.
     guardián que impide ponerlo a mano. Un anticipo que se apunta o se quita después de emitir recalcula las facturas
     de su bolo. Prueba local: `supabase/tests/invoice_paid_counts_bolo_advance.sql`; RLS: `payment.test.ts`.
 
+## [2026-11-28] ADR-260 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
+
+**Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/`, `planificador-viajes.md` y `marco-sistema.md`). Marco puntuó el Planificador con un 5 y eligió la opción A en S3, S12, P2, P3, P4, P6, P7 y P8.
+
+**Decisión.**
+1. **Un tramo, una forma (S3).** `TripLeg` es la fila de un tramo: la hora de salida, el medio en palabra, «sitio → sitio» (el sitio si lo hay, si no la ciudad: «Poblenou → Sants», nunca «Barcelona → Barcelona») y «llega 9h40». La usan Hoy, el trayecto del vistazo, la ficha de la función y el día abierto del Planificador. En la Agenda, una línea por viaje: su medio y su título («Coche · Furgoneta amb l'escenografia»), a la hora del primer tramo.
+2. **Un viaje es un grupo con nombre y caras (P3).** En la ficha de la función y en el día abierto, cada viaje del día es «Furgo · Bernat» o «Tren · Anouk, Pau, Júlia, Laia» (su título, si no el medio del primer tramo; quien dijo «voy»), con sus tramos debajo. Sustituye a las paradas «Salida de… / Llegada a…» tejidas en la escaleta (ADR-213). En Hoy manda ADR-256 § 2.
+3. **Lo que viene, primero (P2).** El Mes empieza en la semana actual (lo pasado tras «meses anteriores») y ya no abre hoy solo; solo abre el día que se pide. En la Agenda, los pasos y notas de un día se pliegan en una línea, «8 pasos · 2 notas ›», en cualquier ancho. Lo vencido es ámbar, no rojo (S1).
+4. **La hora de una función, al crearla y sin red (P4).** El alta guarda la hora escrita («función 27 dic 20h») como el momento `start` de la escaleta, escrito como fila justo después de crear (el documento aún no existe y se siembra de las filas). La escaleta deja escribir sin la colaboración en vivo: el cambio se guarda en el dispositivo, se dibuja y se repite sobre el documento cuando llega (`replayOrder`); solo mover filas espera. Enmienda ADR-090 P3 («una función no lleva hora al crearse»).
+5. **Los tramos se apuntan enteros (P6).** La fila de añadir pide salida y llegada; sin hora, sale cuando llega el anterior, y desde donde llegó. Lo tecleado sin elegir de la lista es un sitio (estación, hotel), no una ciudad. Tras cada cambio de tramos, un viaje de un día toma su inicio del primer tramo y su final del último y deja de ser «todo el día»; si pierde su último tramo con hora, vuelve a «todo el día». Un viaje de varios días no se toca (un tramo es una parte de él). La escaleta sin conexión casa los momentos por id al repetirse.
+6. **Quién falta, sin buscarlo (P7).** Una ausencia sale siempre en la Agenda, también en un día sin nada, con su motivo («Pau Serra · no disponible, Casament…»). Bajo cada función, «van 5 · falta Marco» (el reparto, menos quien dijo «no voy» o está ausente; una ausencia provisional pregunta) en lugar de los nombres.
+7. **Crear sin pelearse (P8).** El alta avisa del choque del día («Compañía cerrada · Júlia quizá no está»; en rojo si es seguro). Un día libre es de la compañía: no pide espectáculo ni «opción o confirmado» (siempre confirmado; la fila cuelga de un proyecto del espacio porque toda fecha lo hace). Un viaje nuevo se abre solo para poner sus tramos. La fecha del pase es un botón que lo parece. «Mover el inicio arrastra el final» ya estaba hecho; «No disponible» se ofrece con equipo (comprobado en local; producción, sin comprobar).
+8. **Un solo recuento de lo pendiente (S12).** `$lib/ours-to-answer` es la regla única (`dueReason`): Hoy y el margen del Planificador leen todas las respuestas que nos tocan (`overview.due.ours`, sin el corte de cinco del bloque del panel) y un paso de una conversación cuenta cuando llega su día. Conversaciones debe contar `answerCount(due.ours)` (lo conecta el coordinador con el carril de Conversaciones).
+
+**Tras la revisión de Neon en pantalla.** El medio de un viaje es el que lo lleva (`primaryTripMode`: avión, ferri, tren, bus, coche; el metro y el taxi de enlace no lo nombran). Quién va tiene una sola lectura (`attendance`): cuando alguien ha contestado, van quienes dijeron «voy», faltan los «no voy» y los ausentes, y el resto está «sin contestar»; la Agenda (también en el móvil), el día abierto y la ficha lo dicen así. Hoy en el móvil lee lo pendiente del mismo resumen que el escritorio. Un día libre no lleva monograma de espectáculo. Una ausencia futura dice solo hasta cuándo.
+
+**Cambios de datos.** Sin esquema. API: `POST /api/performances` y `/series` aceptan `start_at`; el resumen de conversaciones añade `due.ours`; las fechas del Planificador traen sus tramos (`stages=1`). `CACHE_SCHEMA` 45.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-planificador`.
+
+## [2026-11-28] ADR-261 · Conversaciones es la temporada en etapas (enmienda ADR-176 § 4 y 5, ADR-177 § 4 y 5)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, `build/coordination/revision-usabilidad-2811/conversaciones.md`, hallazgos H1, H2 y H6). Marco la puntuó con un 3 «porque no acabo de entenderlo». Cada sala llevaba a la vez cinco ejes (turno, relación, temperatura, bolo y siguiente paso) en cinco vocabularios; «Nos toca» contaba tratos cerrados y al entrar abría uno; lo que se persigue esta semana no se veía hasta el día que vencía. Marco piensa en una lista de salas que avanza por etapas: «escribí a 150; estas contestaron; a estas las persigo esta semana; estas ya son bolo». Eligió la opción A (C1).
+
+**Decisión.**
+1. **La lista se ordena en cinco etapas, cada una con su cifra:** Por escribir · Esperando · Hablando · Bolo · No esta vez (`?etapa=por-escribir|esperando|hablando|bolo|no-esta-vez`). Una sala está en una sola. La regla es `stageOf` (`$lib/conversation-stage`), con su espejo en SQL en `conversation_feed` (`stage` en cada fila, `p_stage` para filtrar; migración `20261128130000`): «no esta vez» en vigor > un bolo en opción o firme de esta temporada (su última función desde el inicio de la temporada del espacio, o sin fecha todavía) > han contestado alguna vez > les escribimos > nada. Un bolo propuesto todavía no es Bolo; uno de otra temporada tampoco: a esa sala se le vuelve a escribir. El panel (`/api/conversations/overview`) cuenta cada etapa y cuántas de ella nos tocan (`stages`).
+2. **Sustituye los chips Todo · Sin contactar · Nos toca · Sin noticias.** Relación y temperatura dejan de ser filtros a la vista (salen de «Filtrar»): la etapa las dice. Sus parámetros (`?turno=`, `?temp=`, `?relacion=`) siguen filtrando los enlaces de Hoy, del Desk y de Envíos, y entonces la lista cruza las etapas: ninguna pestaña está puesta y cada fila nombra la suya. La búsqueda también cruza las etapas.
+3. **Lo que te toca sube con un punto** de tinta delante de lo último dicho (una respuesta pendiente o un siguiente paso vencido, la regla de `shownTurn`); un paso vencido dice «Volver a escribir: <su nota>». La pestaña de una etapa con algo que te toca lleva el mismo punto. **El día de volver a escribir va a la derecha**, en el hueco de la hora, con una flecha: «→ mañana», el día de la semana si es de los seis siguientes («→ mar»), si no el día y el mes. Vencido, su día sin flecha («ayer», «27 nov»), nunca el del último mensaje. El siguiente paso se llama siempre «Volver a escribir».
+4. **Se entra en Hablando**, donde están las respuestas; vacía, en la primera etapa con algo. «No esta vez» va plegada (más callada, y sin pestaña si está vacía). El panel de al lado ya no abre ninguna conversación al entrar: dice cuántas te tocan y deja abrir la que más espera.
+5. **Equipo** (los hilos de los bolos) no es una etapa: va aparte, al final de la fila de pestañas, sin color.
+
+**Qué enmienda.** ADR-176 § 4 (los chips) y § 5 (el panel en reposo); ADR-177 § 4 y § 5 en lo que tocan a los chips («Sin contactar» como chip, «Nos toca» y «Sin noticias»). La relación (ADR-138 § 4) y la temperatura (ADR-117 § 5) siguen calculándose para Hoy, el Desk y Envíos.
+
+**Datos.** Sin tablas: una función de lectura (`conversation_feed`, firma de 19 a 20). `CACHE_SCHEMA` sube (el panel trae `stages`; la lista, `stage`).
+
+**Cómo se revierte.** Revertir los commits de C1 en la rama `claude/repaso-conversaciones` y la migración (DROP de la firma de 20 y el bloque de 20261103120000).
+
+## [2026-11-28] ADR-262 · La fila dice lo que se dijo: el trozo del cuerpo (cierra lo que ADR-176 dejó pendiente)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H3). La segunda línea de la fila leía el asunto del último evento; lo apuntado a mano no tiene asunto, así que sin buzón ninguna fila decía qué contestaron. El PR #81 puso un puente (el Worker leía la primera línea de lo apuntado sin asunto, sólo en la lista común). Marco eligió la opción A (C2): «Xavier: Ens interessa el 12. Ens podeu enviar el rider…».
+
+**Decisión.**
+1. **La fila dice el trozo del cuerpo de lo último dicho**, antes que el asunto: quién («Tú», o su contacto si no se llama como la casa) y lo que dijo. Una llamada o una reunión lo dicen delante («Tú: Llamada · tornar a trucar dimarts»). Sin cuerpo, el asunto; sin nada, la clase. La regla de la fila es `saidLine` (`$lib/conversation-row`), la misma para la lista, Hoy y las fichas.
+2. **El trozo lo calcula la base** (`private.said_snippet`, migración `20261128130100`): el cuerpo hasta la cita del mensaje anterior («>», «On … wrote:», «El … va escriure:», «-----Original Message-----»), sin la primera línea cuando es sólo el saludo («Hola Marco,», acaba en «,», «:» o «!»; «Hola, sí nos interesa el 12» se queda), en una línea y 160 caracteres como mucho. Se calcula sólo para las filas de la página. Llega en `conversation_feed` (`last.snippet`) y, para toda lectura por PostgREST, como campo calculado (`snippet:conversation_event_said` en el embebido `last_turn`). Un mensaje importado de un chat lee el cuerpo de su `channel_message`.
+3. **Lo que te toca lo dice entero**, hasta dos renglones (con el punto de ADR-261).
+4. Se quita el puente del PR #81 (`lastSnippets`).
+
+**Datos.** Sin tablas: dos funciones nuevas y `conversation_feed` redefinida con la misma firma. `CACHE_SCHEMA` ya sube con ADR-261 en esta rama (la fila trae `snippet`).
+
+**Cómo se revierte.** Revertir el commit de C2 y volver a correr la función de 20261128130000; `DROP FUNCTION public.conversation_event_said(public.conversation_event), private.said_snippet(text)`.
+
+## [2026-11-28] ADR-263 · Apuntar una llamada acaba con «¿Y ahora?» (enmienda ADR-182)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H7). Apuntar «llamé y le vuelvo a llamar el martes» eran 9 clics, 2 textos y 2 pantallas: el diálogo no dejaba poner el día y anunciaba «esperando su respuesta» después de llamar tú. El PR #81 lo alivió llevando a la ficha con el siguiente paso abierto. Marco eligió la opción A (C5).
+
+**Decisión.**
+1. **El diálogo de llamada termina con «¿Y ahora?»**: «Espero que me llamen» (por defecto) o «Llamo yo» con atajos de día: mañana y los dos días laborables siguientes («mañana · lun 30 nov · mar 1 dic»), y «Otro día» con su fecha. Todo en la misma pantalla; ya no se salta a la ficha.
+2. **Las dos dan por atendido lo de antes** (habéis hablado): `reply_settled_at` = el instante de la llamada. «Llamo yo» deja además el día como siguiente paso (`next_action_at`, nota «llamar»), que la fila enseña a la derecha («mar», ADR-261).
+3. **Se escribe y se deshace con la llamada**: el cambio viaja en la llamada pendiente (`$lib/call-log-pending`, `after`) y se escribe tras ella con el instante que devuelve; «Deshacer» no escribe ninguno de los dos. Al cerrar la pestaña sale con `keepalive`.
+
+**Sin cambios de datos.** Usa el PATCH de siempre. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C5.
+
+## [2026-11-28] ADR-264 · Sin buzón, el campo de una conversación es «Apuntar»; el equipo, una pestaña aparte sin color (enmienda ADR-184 y ADR-185)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H8). Sin buzón conectado (el caso de hoy), el campo de abajo caía en la nota del equipo, en una caja ámbar grande («David Casas no lo ve», «Guardar para el equipo»), y apuntar lo que dijo la sala era un botón de raya discreto en la esquina. Marco eligió la opción A (C6): lo que haces con una sala es apuntar, no escribir al equipo.
+
+**Decisión.**
+1. **Sin buzón que envíe, o sin el correo del contacto, el campo es «Apuntar»**, la primera pestaña y la elegida: «Qué le dijiste o qué te dijo», con qué fue (correo, mensaje, llamada, reunión, apunte, en ese orden) y quién empezó dicho con el verbo («Le escribí · Me escribió», «Le llamé · Me llamó»). Por defecto, un correo suyo: lo que falta en la fila es lo que contestaron. Una sola frase de ayuda y, al pie, «Conectar un buzón». Con buzón, el orden de ADR-184 no cambia.
+2. **Equipo pasa a una pestaña secundaria**, al final y más pequeña.
+3. **El campo del equipo no lleva ámbar**: borde discontinuo, sin fondo (la regla S1 del repaso: el ámbar es para lo que falta y tiene prisa; lo del equipo va sin color).
+4. «Quién empezó» con el verbo vale también en el diálogo de llamada (ADR-263): «Le llamé · Me llamó».
+
+**Sin cambios de datos.** Sin API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C6.
+
+## [2026-11-28] ADR-265 · Un «sí» se convierte en bolo desde la conversación: «Dijo que sí» (enmienda ADR-138 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H5). «+ Opción con esta sala» era un enlace de 11 px escondido en Detalles que creaba a ciegas una opción sin fecha y sin deshacer; el aviso mandaba al Planificador, donde no aparecía. Un sí con fechas eran 9 a 10 clics y 3 pantallas, y el caché iba aparte. Marco eligió la opción A (C4).
+
+**Decisión.**
+1. **«Dijo que sí» es un botón a la vista en los hechos de la ficha** mientras la sala no está en la etapa Bolo (un bolo de otra temporada no lo esconde). En Detalles, el mismo diálogo como «+ Otro bolo con esta sala» cuando ya lo tiene.
+2. **Abre un alta en una pantalla** (`SaidYesDialog`, `$lib/said-yes`) con la sala (lugar y ciudad de su organización), el espectáculo y el estado ya puestos (Confirmado; también opción o 1.ª opción), una o varias fechas y el caché. Al guardar, el bolo nace colgado de la conversación y cada fecha es una función suya, con el mismo estado, en una sola transacción (`public.said_yes`, migración `20261128130400`, por `POST /api/conversations/:id/said-yes`): o todo o nada, y reintentar tras un fallo no duplica el bolo. Sale en el Planificador y la sala pasa a la etapa Bolo (ADR-261). Sin fecha queda como opción, y el aviso enlaza a los bolos del espectáculo, nunca al Planificador.
+3. **La ficha dice la etapa**, no la relación, en su línea de hechos («Bolo ▾», con el mismo menú de «No esta vez»).
+4. Se quita la creación a ciegas («+ Opción con esta sala»).
+
+**Sin cambios de datos.** Usa las altas de siempre (`create_bolo`, `create_performance`, con sus permisos: `edit:money` para el bolo). Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C4.
+
+## [2026-11-28] ADR-266 · Lo importado llega a la difusión con una pregunta (cierra la tarea 118; enmienda ADR-201 § 1)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H4). Importar una hoja de salas dejaba los contactos en el directorio: la lista de Conversaciones seguía igual y no se les podía escribir en bloque (ADR-201 § 1 lo decidió así para no llenar la lista sin preguntar). El primer gesto de un booker, «pego mi hoja y les escribo», acababa en un callejón. Marco eligió la opción A (C3).
+
+**Decisión.**
+1. **Al acabar de importar, una pregunta**: «¿Las añades a la difusión de <espectáculo>?» (con los espectáculos del espacio para elegir si hay varios), «Sí, añadirlas» y «Ahora no». Sólo si la importación trajo algo y el espacio tiene espectáculos.
+2. **Sí abre una conversación por sala** en ese espectáculo (`POST /api/contact-imports/:id/difusion`, `$lib/contact-import-difusion`): una por organización nacida o completada en la importación, con su primer contacto importado como principal, y una por persona sin casa. Por el alta de siempre (`create_conversation`, con `edit:conversation`). Nacen sin contactar: en «Por escribir» (ADR-261). Las que ya tenían una en ese espectáculo se cuentan («2 ya estaban») y se dejan. Al final, «N conversaciones abiertas en Vol Ras, en «Por escribir». Verlas».
+3. **Deshacer la importación** después de añadirlas deja lo que ya tiene conversación (`undo_contact_import` lo cuenta como tocado); las conversaciones se quedan.
+
+**Sin cambios de datos.** Un endpoint nuevo sobre funciones existentes; sin migración ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C3.
+
+## [2026-11-28] ADR-267 · Un envío que se entiende: una cifra, «por qué puedes escribirle» y nunca a lo cerrado (enmienda ADR-180)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H10). El borrador de un envío hablaba en jerga («Sin base · Apuntar base» dieciséis veces) y contaba cuatro cifras distintas («19 destinatarios», «1 / 17», «la base de 16», «0 listos»). «Hola {{nom}},» salía tal cual sin aviso. El atajo de elegir metía las 19 salas del espectáculo, también las confirmadas y cobradas. Marco eligió la opción A (C8); Neon añadió elegir por etapa y zona excluyendo siempre lo confirmado, cobrado o «no esta vez».
+
+**Decisión.**
+1. **Una cifra arriba: «16 listos de 19»**, encima de la lista y en la barra de enviar. Debajo, plegado, «Por qué no salen 3» con cada motivo y su cuenta.
+2. **«Base» se dice «Por qué puedes escribirle»** (el botón de la fila, el diálogo, el estado «Falta por qué puedes escribirle» y lo que falta para enviar). Una acción en bloque en el desglose: «Es su correo profesional (16)» apunta `sector` a todos los que no lo tienen.
+3. **Un campo que no existe** (`{nom}`, `{{nom}}`) se marca debajo del texto, además de en la vista previa, y **bloquea el envío** («Para enviar falta: un campo que no existe: {{nom}}»).
+4. **Se elige por etapa y zona** en la lista (ADR-261; «Escribir a N» sale ya desde cualquier etapa, no sólo bajo la etiqueta Difusión) y **nunca se escribe a lo cerrado**: `POST /api/mailout` quita las salas con un bolo firme de esta temporada (confirmado, hecho, facturado, cobrado) y las de «no esta vez» (`$lib/mailout-pick`, en lotes de 150), y lo dice («8 se quedan fuera: confirmadas, cobradas o «no esta vez»»). Una opción sí recibe. **La base lo vuelve a mirar al poner en cola** (`queue_mailout`, migración `20261128130300`): una sala que confirmó después de crear el borrador queda fuera con `booked` («Ya es bolo»), como «no esta vez». El servidor también rechaza un campo desconocido al enviar (409 `unknown_fields`).
+
+**Sin cambios de datos.** Sin migración. `POST /api/mailout` devuelve además `left_out`; sin `CACHE_SCHEMA` (no se guarda en la caché).
+
+**Cómo se revierte.** Revertir el commit de C8.
+
+## [2026-11-28] ADR-268 · Buscar lo dicho y la ciudad; Zona por provincias y regiones (enmienda ADR-177 § 4)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026, hallazgo H9). La lupa de la lista no buscaba en lo dicho («rider», lo que pidió Kursaal ayer: «ninguna coincide») ni en la ciudad («Girona» encontraba el Municipal pero no Temporada Alta, que está en Salt). «Zona» era una ciudad exacta: «salas de Cataluña sin contactar» no se podía. Marco eligió la opción A (C7).
+
+**Decisión.**
+1. **La lupa busca también en lo dicho y en la ciudad**: el cuerpo y el asunto de la historia de cada conversación, el texto de un mensaje de chat importado, y la ciudad de la organización y de su contacto, además de lo de antes (nombre, contacto, correo, espectáculo, línea). Cruza las etapas (ADR-261). Sin índice nuevo: es un `EXISTS` por candidata por el índice de la conversación; uno de trigramas no se usaría.
+2. **Zona acepta una ciudad, una provincia o una región** («Cataluña», «Catalunya», «Girona», «Gerona», «Lleida»…; sin mayúsculas ni acentos, `private.zone_key`). Una fila entra si su ciudad es esa o si esa zona la contiene (`private.place_zone`: las capitales de provincia de España, las ciudades y pueblos con sala más comunes de Cataluña, el País Valencià, Euskadi, Navarra y las Illes Balears, y unas de Occitania e Île-de-France, con sus nombres en las lenguas de la gira). El campo lo dice («Ciudad, provincia o región: Cataluña, Girona, Lleida…») y sugiere las regiones y provincias. Con la etapa, «Por escribir» + «Cataluña» son las salas de Cataluña sin contactar.
+3. **Los datos de zona salen de un guion** (`scripts/place-zones.py`) que genera el INSERT y los nombres que sugiere el campo (`$lib/zones.ts`). Una ciudad que no está, sólo se encuentra por su nombre. Lo siguiente, si hace falta: generar la tabla del nomenclátor de GeoNames que ya usa `/api/places` (sus códigos de provincia y comunidad), con cobertura completa.
+
+**Datos.** Migración `20261128130200`: `private.zone_key`, la tabla de referencia `private.place_zone` (sin datos de ningún espacio, fuera de PostgREST) y `conversation_feed` con la misma firma. Sin `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit de C7; volver a correr la función de 20261128130100; `DROP TABLE private.place_zone; DROP FUNCTION private.zone_key(text)`.
+
+## [2026-11-28] ADR-269 · El público sale de Conversaciones: vive en su espectáculo, «Público» (enmienda ADR-176 § 2 y § 8, ADR-173 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026; lo vio Neon). «Envíos» mezclaba tres trabajos: escribir a programadores, la temporada y las listas del público con consentimiento (RGPD); «Invitar al público» creaba borradores vacíos sin aviso. Marco eligió la opción A (C9): una lente, un trabajo.
+
+**Decisión.**
+1. **Conversaciones queda para salas y programadores.** Envíos lista sólo la difusión (`tipo=difusion`), sin el filtro Todos · Difusión · Invitaciones ni las listas del público al lado; una línea dice dónde están. «Nuevo envío» abre directamente la selección (por etapa y zona, ADR-267). «Invitar a N» desde la selección sigue: invita a profesionales a una invitación, que vive en su espectáculo.
+2. **El público vive en la ficha del espectáculo, «Público»** (`#publico`, `ProjectAudience`): sus invitaciones (las del espectáculo y las de su espacio sin espectáculo, nacidas antes desde una lista) y las listas del público de su espacio (el mismo panel). «Invitar al público» crea la invitación ya con el espectáculo (`create_invitation` con `p_project_id`).
+3. **Las rutas antiguas redirigen**: `?etiqueta=audience`, `?view=audience` y `?view=envios&tipo=invitaciones` llevan a «Público» del espectáculo del ámbito, o del primero de sus espacios. Un espacio con listas y sin ningún espectáculo las sigue viendo en Envíos.
+4. **La barra de la temporada de Envíos habla en etapas** (ADR-261), no en relaciones: «Gira d'hivern 2026 · 9 Bolo» en vez de «9 Hablando» con ocho confirmados. Un tramo abre esa pestaña con su línea (`?etapa=…&linea=…`).
+
+**Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-261 en esta rama).
+
+**Cómo se revierte.** Revertir el commit de C9.
+
+## [2026-11-28] ADR-270 · Hoy, día de bolo (2): el hotel es un dato, «llego tarde» desde la app, «Mañana» a medianoche, la ficha en dos modos y cerrar el bolo (enmienda ADR-146 § 4, ADR-183, ADR-214, ADR-234 § 3 y ADR-256 § 5)
+
+**Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`). Marco eligió la opción A en H2, H3, H5, H8, S9 y G6.
+
+**Decisión.**
+1. **El hotel como dato (H2).** Una estancia (`stay`) tiene nombre, dirección, ciudad, teléfono, entrada y salida (las noches son la resta), horas y notas; cuelga del proyecto y de sus días, y del viaje o la función desde donde se apuntó. Sustituye a la línea `logistics.hotel` y a su puente (ADR-256 § 5): la migración convierte los textos (nombre, dirección, «3 nits», «check-in 14h»; «segona nit» del mismo hotel alarga la estancia) y quita la clave. Hoy enseña el hotel de esta noche («noche 2 de 2») y el que dejas esta mañana, también a medianoche y el segundo día; la tarjeta tiene «Mapa · teatro» y «Mapa · hotel». Se apunta en tres toques desde la parada «Noche» de la ficha y desde el viaje. La hoja de ruta lo lleva con los viajes (quien viaja, nunca la sala). `lat`/`lng` quedan vacías para «comer cerca del hotel».
+2. **«Llego tarde» desde la app (H3).** La tarjeta del día de la función lleva la pieza de la hoja pública para quien está en la lista, dijo «voy» o produce. Avisa a producción; si avisa producción, al resto de quien va (la banda la ven quienes leen la función, menos quien envía). Dice la nueva hora, sin alarma, y ofrece WhatsApp con el texto escrito y «Llamar a …». Un aviso puede salir de la sesión (`source = 'app'`, `reporter_id`) además del enlace personal.
+3. **«Mañana» dentro de la pieza (H5).** Cuando nada de hoy queda por delante, la pieza enseña la salida del hotel, tu primera hora de mañana y el hotel de mañana si cambia; la casilla de mañana no se repite en «Lo que viene». Los avisos de trabajo de «Lo que viene» (el ámbar y los pendientes) callan de 22h a 8h.
+4. **La ficha en dos modos (H8).** Hasta la víspera, el talón pide también el hotel cuando un viaje de la función sale o vuelve otro día (si la lista del proyecto no lo pide ya). El día de la función, lo hecho se pliega y las acciones son cuatro, grandes: Muelle de carga, Mapa · hotel, Llamar a …, Equipo.
+5. **El bolo en una línea (S9).** Bajo el pase, «Bolo 2 funciones · cobrado en parte · 5.200 € · con Teatro de las Esquinas ›»: el dinero (solo con `read:money`) abre el bolo en Cuentas y la sala abre la conversación. «Hablar» pasa a «Equipo». «‹ Volver» se ve también en escritorio en la página de la función.
+6. **Cerrar el bolo (G6).** Del día siguiente a la última función y durante tres días, un bolo por facturar pide una vez en Hoy: «Zaragoza terminado: ¿emitimos la factura de 5.200 € y revisamos los 4 gastos?» con «Cerrar el bolo», que abre el bolo en Cuentas. Neutro, no ámbar.
+
+**Cambios de datos.** Migraciones `20261128150000_stay.sql` (tabla `stay`, RLS por `read:performance`/`edit:performance`, textos migrados, `get_public_roadsheet` con `stays`) y `20261128151000_late_from_app.sql` (`roadsheet_late_notice.share_id` opcional y `reporter_id`, `late_state`, `report_late`, `roadsheet_late_notices` sin el aviso propio). API: `/api/stays`, `/api/stays/:id`, `/api/performances/:id/late`; la hoja lleva `stays`. `CACHE_SCHEMA` 47.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).
+
 ## [2026-11-28] ADR-271 · Hour hace la factura: emitir sin vuelta atrás, rectificativas, Facturae y UBL, y Verifactu preparado sin enviar (enmienda ADR-087 y ADR-162)
 
 **Contexto.** K2 del repaso (Marco: opción A, «y debemos ser compatibles con factura electrónica en España y

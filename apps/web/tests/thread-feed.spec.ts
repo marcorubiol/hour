@@ -151,8 +151,8 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
       'page',
     );
     await expect(page.locator('.conversations__chip[data-chip="equipo"]')).toHaveAttribute('aria-current', 'page');
-    // Los chips de la lista (ADR-176): Todo · Te toca · Se enfría · Equipo; la etiqueta pasó a «Filtrar ▾».
-    await expect(page.locator('.conversations__chip[data-chip="todo"]')).toHaveText(/^All/);
+    // Las etapas de la temporada (ADR-261), y Equipo aparte; la etiqueta pasó a «Filtrar ▾».
+    await expect(page.locator('.conversations__chip[data-chip="hablando"]')).toHaveText(/^Talking/);
 
     // Desk enseña lo nuevo del equipo y enlaza a la vista Equipo.
     await page.goto('/h/today?scope=s:playwright');
@@ -178,21 +178,12 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     await expect(rows.filter({ hasText: CONV })).toHaveCount(0);
     await expect(page.locator('.cfeed__note')).toBeVisible();
 
-    // En Todo, la conversación (con un mensaje más reciente, pero propio) va debajo del hilo con lo nuevo.
+    // Buscar cruza las etapas (ADR-261): la conversación sale; los hilos de los bolos son de Equipo, no de una etapa.
     await page.goto(`/h/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
-    const all = page.getByTestId('conversation-feed').getByTestId('feed-row');
-    const conv = all.filter({ hasText: CONV });
+    const conv = page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: CONV });
     await expect(conv).toHaveCount(1, { timeout: 30_000 });
-    await expect(conv).toHaveAttribute('data-kind', 'conversation');
     await expect(conv.locator('.chat__unread')).toHaveCount(0);
-    const fresh = all.filter({ hasText: NEW_BODY });
-    await expect(fresh).toHaveAttribute('data-kind', 'thread');
-    const order = await all.evaluateAll(
-      (els, [a, b]) => [els.findIndex((el) => el.textContent?.includes(a)), els.findIndex((el) => el.textContent?.includes(b))],
-      [NEW_BODY, CONV],
-    );
-    expect(order[0]).toBeGreaterThanOrEqual(0);
-    expect(order[0]).toBeLessThan(order[1]);
+    await expect(page.getByTestId('feed-row').filter({ hasText: NEW_BODY })).toHaveCount(0);
 
     await page.goto('/h/conversations?etiqueta=team');
     await expect(top).toContainText(NEW_BODY, { timeout: 30_000 });
@@ -237,7 +228,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     try {
       await page.setViewportSize({ width: 1024, height: 800 });
       await page.goto(`/h/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
-      const row = page.getByTestId('feed-row').filter({ hasText: CONV });
+      const row = page.getByTestId('conversation-row').filter({ hasText: CONV });
       await expect(row).toBeVisible({ timeout: 30_000 });
       await expect(row.locator('.chat__unread')).toBeVisible();
       await row.locator('a.chat__title').click();
@@ -267,7 +258,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
       await expect(page.getByText(TEAM_BODY)).toHaveCount(0);
       // Sin Converses no hay vista de venta, pero la lente sigue por Equipo: lee el General del bolo.
       await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Conversations' })).toBeVisible();
-      await expect(page.locator('.conversations__chip[data-chip="todo"]')).toHaveCount(0);
+      await expect(page.locator('.conversations__chip[data-chip="hablando"]')).toHaveCount(0);
     } finally {
       await context.close();
     }

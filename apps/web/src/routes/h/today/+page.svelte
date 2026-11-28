@@ -37,8 +37,9 @@
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
-  import { mobileReplyRows } from '$lib/mobile-replies';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
+  import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
+  import { booksHref } from '$lib/bolo-pick';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -48,6 +49,7 @@
   import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
   import { setCommitment } from '$lib/commitments';
   import { plusDays } from '$lib/set-aside';
+  import type { Stay } from '$lib/stay';
   import { dayKeyInTz, plannerDayHref } from '$lib/planner';
   import { page } from '$app/state';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -97,7 +99,7 @@
   import { blockDrawn } from '$lib/dashboard-blocks';
   import { daysAgoLabel } from '$lib/conversation';
   import { upcoming } from '$lib/pulse';
-  import { splitWaiting } from '$lib/set-aside';
+  import { asideUntil, splitWaiting } from '$lib/set-aside';
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
   import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
@@ -268,13 +270,17 @@
       wide desktop, with the Planner lens on. `phone`/`wide` are declared
       further down: read them inside the closure. */
   const plannerCard = () => lensOn('planner') && (phone.current || wide.current);
-  let tiles = $derived.by(() =>
-    visibleComingTiles(
-      allTiles,
+  /* H5 (ADR-270): when the piece already says «Mañana», tomorrow's tile is
+     not drawn a second time. */
+  let tiles = $derived.by(() => {
+    const inPiece = tomorrowInPiece(agenda, nextThing, today);
+    const shown = visibleComingTiles(
+      allTiles.filter((tl) => !(inPiece && tl.day === plusDays(today, 1))),
       comingLimit(phone.current ? COMING_TILES_PHONE : wide.current ? COMING_TILES_WIDE : COMING_TILES, plannerCard()),
       wide.current ? tilesOpen.urgentDay : null,
-    ),
-  );
+    );
+    return shown;
+  });
   // «Tu hora» (ADR-234): whose the viewer is, to know when a list names them.
   const meQuery = createQuery(meQueryOptions());
   let me = $derived($meQuery.data?.person_id ?? null);
@@ -286,6 +292,24 @@
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
+  /* THE HOTEL AS DATA (H2, ADR-270): the stays that touch today or tomorrow
+     in the spaces read, narrowed by the scope; a stay written from a trip
+     that is not yours stays out with the trip. */
+  const staysQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['stays', 'hoy', today, workspaces.map((w) => w.id).join(',')] as const,
+      enabled: workspaces.length > 0,
+      staleTime: 5 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: Stay[] }>(`/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${plusDays(today, -1)}&to=${plusDays(today, 1)}`, signal),
+    })),
+  );
+  let hoyStays = $derived.by(() => {
+    const notMine = new Set(alsoToday.map((d) => d.id));
+    return ($staysQuery.data?.items ?? []).filter(
+      (s) => (!s.date_id || !notMine.has(s.date_id)) && (scope.isEmpty || scopedProjectIds.has(s.project_id) || scope.workspaceIds.includes(s.workspace_id)),
+    );
+  });
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -386,12 +410,12 @@
   // And only where the space uses the lens (ADR-132): off, its calls, replies,
   // movement and door leave the Desk with it.
   let readConversations = $derived($convAccessQuery.data?.read !== false && lensOn('conversations'));
-  // On a phone «Ha cambiado» and «La temporada» are hidden, so we derive
-  // «te toca» replies directly from the conversations query already fetched
-  // above instead of hitting `/api/conversations/overview` (a second full
-  // scan of conversations + events). Desktop still reads `overviewQuery`.
+  // ONE COUNT (S12, Neon B1): the phone reads the overview too. Deriving
+  // «te toca» from the lean list missed its bolos, so a deal already closed
+  // or paid came back as a reply owed (8 on the phone, 6 on the desktop).
+  // «Ha cambiado» and «La temporada» stay hidden on a phone.
   const overviewQuery = createQuery(
-    toStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations && !phone.current)),
+    toStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations)),
   );
   let overview = $derived(readConversations && !phone.current ? ($overviewQuery.data ?? null) : null);
   // The last mailout, its own read (2026-10-24): a band with other news does
@@ -418,13 +442,9 @@
         )
       : [],
   );
-  let dueRowsForReplies = $derived(
-    phone.current
-      ? readConversations
-        ? mobileReplyRows(scopedConversations as unknown as ConversationItem[], clockNow)
-        : []
-      : (overview?.due.rows ?? []),
-  );
+  // ONE COUNT (S12, `$lib/ours-to-answer`): every reply we owe, uncut, as
+  // Conversations counts it; the panel's block of five was the third figure.
+  let dueRowsForReplies = $derived(readConversations ? ($overviewQuery.data?.due.ours ?? []) : []);
   let replies = $derived(
     overviewReplies(dueRowsForReplies, workspaceSlugById, projectNameById, (keys) => otherTagsName(keys, tagNames, locale)),
   );
@@ -560,7 +580,9 @@
   let waiting = $derived(rankWaiting(feed, clockNow, { limit: Infinity }));
   let waitingRows = $derived(
     waitingRowCount({
-      calm: calm.on,
+      // From 22h to 8h the work folds as in calm (H5, review of 28-11): the
+      // figures stay, a word opens them.
+      calm: calm.on || workQuiet(clockNow, viewerTz),
       empty: todayPoints.length === 0,
     }),
   );
@@ -577,7 +599,7 @@
       $accessQuery.isPending,
       $overviewQuery.isPending,
     ];
-    return pending[0] || pending[1] || pending[2] || pending[3] || (readConversations && !phone.current && pending[4]);
+    return pending[0] || pending[1] || pending[2] || pending[3] || (readConversations && pending[4]);
   });
   let waitingErrored = $derived($conversationsQuery.isError || $tasksQuery.isError);
 
@@ -862,6 +884,37 @@
       nothingOwed: positions.every((p) => p.owed === 0),
     };
   });
+  /* «CERRAR EL BOLO» (G6, ADR-270): the day after, the latest bolo still to
+     invoice, with its expenses counted (one more read, only then). */
+  let closeBolo = $derived.by(() => {
+    if (!$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
+    const bolos = ($bolosQuery.data?.items ?? []).filter((b) => byProject(b.project?.id, b.project?.workspace_id));
+    const modeById = new Map(
+      workspaces.map((w) => [w.id, ((w as NavWorkspace & { invoicing_mode?: string }).invoicing_mode ?? 'legal') as InvoicingMode]),
+    );
+    return (
+      bolosToClose(
+        bolos,
+        {
+          invoicesByBolo: invoicesByBolo(invoices),
+          termsByPayer: observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)),
+          modeOf: (b) => modeById.get(b.project?.workspace_id ?? '') ?? 'legal',
+          today: clockNow,
+          seasonStarts: seasonStarts(),
+        },
+        today,
+      ).find((x) => !asideUntil(setAside.items, `closebolo-${x.bolo.id}`, today)) ?? null
+    );
+  });
+  const closeExpensesQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['expenses', 'bolo', closeBolo?.bolo.id ?? ''] as const,
+      enabled: Boolean(closeBolo),
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: unknown[] }>(`/api/expenses?bolo_ids=${closeBolo!.bolo.id}`, signal),
+    })),
+  );
   let seasonLabel = $derived(t('overview.season_of', locale, { season: currentSeason(clockNow, screenSeasonStart()).label }));
 
   // aria-busy: the containers the pins resolve against and the lists the
@@ -1185,9 +1238,26 @@
           {slipCtx}
           {me}
           also={alsoToday}
+          stays={hoyStays}
           {locale}
         />
       </div>
+      {#if closeBolo?.bolo.project && closeBolo.money.fee !== null}
+        <div class="desk__slot" data-slot="day">
+        <DeskCloseBolo
+          place={closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
+          amount={fmtCurrency(
+            closeBolo.money.doc?.status === 'draft' ? Number(closeBolo.money.doc.total) : closeBolo.money.fee,
+            closeBolo.money.currency,
+            locale,
+          )}
+          onlater={setAside.ready ? () => void putAside(`closebolo-${closeBolo!.bolo.id}`, plusDays(today, CLOSE_BOLO_DAYS + 1)) : undefined}
+          expenses={$closeExpensesQuery.data ? $closeExpensesQuery.data.items.length : null}
+          href={booksHref(closeBolo.bolo.project.id, { boloId: closeBolo.bolo.id })}
+          {locale}
+        />
+        </div>
+      {/if}
       {#if besidePass}{@render sideBlocks()}{/if}
     </div>
     <div class="desk__col desk__col--read">
@@ -1203,7 +1273,7 @@
         {slipCtx}
         {me}
         {locale}
-        dots={shows('desk', 'coming_missing', calm.on)}
+        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz)}
         wide={wide.current}
       />
       </div>

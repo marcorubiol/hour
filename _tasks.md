@@ -29,14 +29,18 @@ Seis revisores (cinco Claude por sección y Neon) en un entorno local con una gi
 `build/coordination/revision-usabilidad-2811/` (fuera de git). Propuestas para elegir, 51 puntos con A (recomendada), B
 y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las elecciones de Marco quedan en su base `choices`).
 
-- [ ] 168 Marco: elegir en el artefacto. Después, cada punto elegido entra aquí con su número.
-- [ ] 169 PR #81 (`claude/repaso-integracion`, +1952 −617, ADR-254, 256 y 257): arreglos de Hoy, viajes, Conversaciones y
-  Cuentas. Espera el OK de Marco para fusionar y desplegar; tras el deploy, E2E contra producción (ojo a `ahora.spec` y
-  `roadsheet-share.spec`). Dos commits pasan de 100 líneas (`78f456be` y los dos primeros del carril de viajes) y el día
-  de la función ya no pregunta «¿Vas?» (enmienda ADR-234): los dos, a su validación.
-- [ ] 170 Piden migración (gate § 34), sin hacer: el hotel como dato (H2 A); la categoría de gasto «Gasolina y peajes»;
-  `sync_invoice_payment_status` que cuente el anticipo del bolo (una factura pagada con anticipo más resto se queda
-  «emitida»); el turno de «Nos toca» y el trozo de texto de la fila dentro de `conversation_feed`.
+- [x] 168 Marco eligió el 28-11: los 51 en A salvo G1 en B (integrado). Notas: G3 «que tenga en cuenta el tráfico»; K2
+  «compatibles con factura electrónica en España y Francia». Construir todo, fusionar, desplegar y pasar el E2E.
+- [x] 169 PR #81 fusionado (`03447460`) y desplegado el 28-11. E2E contra producción en marcha.
+- [ ] 170 Construcción del repaso por carriles (el 170 viejo, las migraciones, queda repartido abajo). Revisión doble de cada
+  carril (Neon en pantalla, Claude el código) antes de integrar. Ya hechos en el #81: S2, H1, H4, H6, H7, P1, P5.
+  - [ ] 171 Conversaciones en etapas: C1 a C9 (carril `claude/repaso-conversaciones`).
+  - [ ] 172 Cuentas en cuatro preguntas: K1, K3, K4, K5, K7, K8 (carril `claude/repaso-cuentas`).
+  - [ ] 173 Planificador y viajes: P2, P3, P4, P6, P7, P8, S3 (TripLeg), S12 (carril `claude/repaso-planificador`).
+  - [ ] 174 Hoy y la función: H2 (hotel como dato, migración), H3, H5, H8, S9, G6.
+  - [ ] 175 El marco: S1 (tabla de señales), S5 (un «+»), S6, S7, S8 (calma), S10 (selector de compañía), S11 (44 px y guarda), S4 (formateadores).
+  - [ ] 176 Factura y ficheros: K2 (emitir y PDF; factura electrónica España y Francia), K6 (gasto con foto), G4 (billete en el tramo), G5 (sin conexión).
+  - [ ] 177 En gira: G1 B (comer cerca o en ruta, integrado), G2 (sitios guardados), G3 (cuándo salgo, con tráfico). Pide clave de mapas.
 
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 

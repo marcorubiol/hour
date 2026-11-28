@@ -2,6 +2,7 @@
   import type { MailoutPick, TempFilter } from '$lib/conversation-overview';
   import type { Relation } from '$lib/conversation-relation';
   import type { Orden } from '$lib/conversation-order';
+  import type { Stage } from '$lib/conversation-stage';
 
   export interface ConversationFilters {
     projectIds?: string[];
@@ -26,6 +27,8 @@
     /** «Filtrar» by area and type (ADR-177): a city, a kind of organization or `solo`. */
     zona?: string;
     clase?: string;
+    /** The stage of the season (ADR-261). */
+    etapa?: Stage;
     /** The lens chip's tag key (ADR-138, fase 2); untagged rows read as `sales`. */
     etiqueta?: string;
     /** The lens's order (plan de la lista § 4); a module leaves it out and gets the next step's. */
@@ -57,7 +60,8 @@
   import Checkbox from '$lib/components/Checkbox.svelte';
   import ChatRow from '$lib/components/ChatRow.svelte';
   import ChatDone from '$lib/components/ChatDone.svelte';
-  import { chatWhen, chatWho } from '$lib/chat-row';
+  import { chatNextDay, chatWhen, chatWho } from '$lib/chat-row';
+  import { dayMonth } from '$lib/datetime';
   import { relationInputOf, type ConversationItem } from '$lib/conversation';
   import { lastEventAt, relationLabel } from '$lib/conversation-relation';
   import { boloLabel, nearestBolo, rowLast, rowTurn } from '$lib/conversation-row';
@@ -106,6 +110,12 @@
     onopen?: (item: ConversationItem, event: MouseEvent) => void;
     /** After a row's «Ya está» or its undo, the lists read again. */
     onchange?: () => void;
+    /**
+     * The lens's season in stages (ADR-261): what is ours to do carries a dot
+     * and its words, the day to write again sits on the right, and a list
+     * across stages names each row's stage.
+     */
+    stages?: boolean;
   }
 
   let {
@@ -128,6 +138,7 @@
     activeId = null,
     onopen,
     onchange,
+    stages = false,
   }: Props = $props();
   const tz = viewerTimeZone();
 
@@ -135,10 +146,17 @@
   function chatContext(r: RowView): { text: string; ink?: boolean }[] {
     const item = r.item;
     const out: { text: string; ink?: boolean }[] = [];
+    if (stages) {
+      // Across stages (a search, a link from Hoy) the row says its stage.
+      if (!filters.etapa && item.stage) out.push({ text: t(`stage.${item.stage}`, locale) });
+      // Ours is the dot; theirs, since when.
+      // With a day to write again, that day (on the right) is what is pending, not their reply.
+      if (r.turn?.reason === 'theirs' && !r.next) out.push({ text: `${r.turn.word} · ${r.turn.since}` });
+    } else if (r.turn?.word) {
     // Under «Nos toca» the chip says the turn: the row does not repeat it.
-    if (r.turn?.word) {
       if (filters.turno !== 'nuestro') out.push({ text: r.turn.word, ink: r.turn.tone === 'ours' || r.turn.tone === 'late' });
     } else if (r.last.last && item.relation !== 'contacted') out.push({ text: relationLabel(item.relation, locale) });
+    if (stages && item.not_now_until && item.stage === 'not_now') out.push({ text: t('stage.not_now_until', locale, { day: dayMonth(item.not_now_until, locale) }) });
     const tag = (item.tags.length > 0 ? item.tags : [SALES]).find((k) => k !== hideTag);
     if (tag && tagNames && mixed.tag) out.push({ text: keyLabel(tag, tagNames, locale) });
     if (r.bolo) out.push({ text: boloLabel(r.bolo, locale) });
@@ -191,6 +209,7 @@
     if (f.linea) p.set('linea', f.linea);
     if (f.zona) p.set('zona', f.zona);
     if (f.clase) p.set('clase', f.clase);
+    if (f.etapa) p.set('etapa', f.etapa);
     if (f.temporada) {
       p.set('temporada', 'actual');
       if (f.lineIds && f.lineIds.length > 0) p.set('line_ids', f.lineIds.join(','));
@@ -249,18 +268,35 @@
     bolo: ReturnType<typeof nearestBolo>;
     last: ReturnType<typeof rowLast>;
     lastAt: string | null;
+    /** Ours to do (ADR-261): a reply or a next step due. */
+    due: boolean;
+    next: ReturnType<typeof chatNextDay>;
   };
 
   function rowView(item: ConversationItem): RowView {
     const relation = relationInputOf(item);
     const byProject = titleBy === 'project' && item.project?.name;
     const title = (byProject ? item.project!.name : organizationOf(item)) ?? item.person?.full_name ?? '—';
+    const turn = rowTurn({ ...relation, reply_settled_at: item.reply_settled_at, next_action_at: item.next_action_at, bolos: item.bolos ?? undefined }, now, locale);
+    const due = stages && (turn?.reason === 'reply' || turn?.reason === 'follow_up');
+    const contact = item.person?.full_name ?? null;
+    const said = rowLast(
+      { last: relation.last ? (item.last_turn?.[0] ?? null) : null, last_in: relation.last_in, last_mailout: item.last_mailout },
+      locale,
+      contact && contact.trim().toLowerCase() !== (organizationOf(item) ?? '').trim().toLowerCase() ? contact : null,
+    );
     return {
       item,
       title,
-      turn: rowTurn({ ...relation, reply_settled_at: item.reply_settled_at, next_action_at: item.next_action_at, bolos: item.bolos ?? undefined }, now, locale),
+      turn,
+      due,
+      next: stages ? chatNextDay({ ...relation, next_action_at: item.next_action_at }, now, locale) : null,
+      // A next step due says its note: what you said you would do.
+      last:
+        due && turn?.reason === 'follow_up'
+          ? { lead: t('chat.write_again', locale), last: item.next_action_note || null }
+          : said,
       bolo: item.bolos ? nearestBolo(item.bolos, now) : null,
-      last: rowLast({ last: relation.last ? (item.last_turn?.[0] ?? null) : null, last_in: relation.last_in, last_mailout: item.last_mailout }, locale),
       lastAt: lastEventAt(relation),
     };
   }
@@ -418,6 +454,10 @@
         lead={r.last.lead}
         last={r.last.last ?? quietRelation(item.relation)}
         context={chatContext(r)}
+        due={r.due}
+        dueLabel={r.due ? t('stage.due', locale) : null}
+        next={r.next?.short ?? null}
+        nextLabel={r.next?.long ?? null}
         active={activeId === item.id}
         onopen={onopen ? (e) => onopen(item, e) : undefined}
         {picked}

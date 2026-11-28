@@ -44,6 +44,7 @@ import { loadListPage, loadRowExtras } from '$lib/server/conversation-list';
 import { MAILOUT_PICKS, ORG_CLASSES, ZONA_MAX, hasListFilter, parseLinea, type ListFilter } from '$lib/conversation-overview';
 import { ORDERS, type Orden } from '$lib/conversation-order';
 import { RELATIONS } from '$lib/conversation-relation';
+import { STAGES } from '$lib/conversation-stage';
 import { json } from '$lib/server/http';
 import { TAG_KEY_RE } from '$lib/conversation-tags';
 import { MATCHING_MAX } from '$lib/conversation-bulk';
@@ -69,6 +70,7 @@ const QuerySchema = v.object({
   // ADR-177: «Filtrar» by area (a city) and by type (a kind of organization, or `solo`).
   zona: v.optional(v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(ZONA_MAX))),
   clase: v.optional(v.picklist(ORG_CLASSES)),
+  etapa: v.optional(v.picklist(STAGES)),
   // ADR-138 fase 2: el chip de la lente, la clave de una etiqueta (sin ninguna se lee `sales`).
   etiqueta: v.optional(v.pipe(v.string(), v.regex(TAG_KEY_RE))),
   // Plan de la lista § 4: the lens's order.
@@ -138,7 +140,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       400,
     );
   }
-  const { project_ids, workspace_ids, line_id, organization_id, q, limit, offset, turno, temp, temporada, linea, line_ids, envio, r, relacion, zona, clase, etiqueta, orden, ids_only, lean } =
+  const { project_ids, workspace_ids, line_id, organization_id, q, limit, offset, turno, temp, temporada, linea, line_ids, envio, r, relacion, zona, clase, etapa, etiqueta, orden, ids_only, lean } =
     parsed.output;
   const idsOnly = ids_only === '1';
 
@@ -176,6 +178,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
     ...(envio ? { envio, r: r ?? 'todos' } : {}),
     zona,
     clase,
+    etapa,
   };
   if (hasListFilter(listFilter) || etiqueta || orden) {
     // The derived filters only exist for the global lens: project and line
@@ -298,7 +301,7 @@ async function lensPage(
       items.map((it) => {
         const r = byId.get(it.id);
         // The row says with whom by the RPC's one rule (ADR-177): kind, «por libre», city.
-        return { ...it, unread_count: r?.unread_count ?? 0, place: { kind: r?.org_kind ?? null, solo: r?.solo ?? false, city: r?.city ?? null } };
+        return { ...it, unread_count: r?.unread_count ?? 0, event_unread: r?.event_unread ?? 0, thread_unread: r?.thread_unread ?? 0, place: { kind: r?.org_kind ?? null, solo: r?.solo ?? false, city: r?.city ?? null }, stage: r?.stage ?? null };
       }),
     ),
   };

@@ -499,6 +499,10 @@
        38 · 34 · 30 px at 390. */
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
     --display-piece: clamp(2.125rem, 2rem + 0.5vw, 2.5rem);
+    /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
+    --piece-act-min: 8.5rem;
+    /* The pass's acts on the day of the gig (H8): big, two a row. */
+    --pass-act-gig: 3.5rem;
     --display-tile: clamp(1.875rem, 1.75rem + 0.5vw, 2.125rem);
     /* The pass (brief ficha-pase): a ticket of a phone's width that never
        stretches, its hour at 68 px, its day (no hour) at 56, its show at 30. */
@@ -848,6 +852,8 @@
        rows and a bolo's indent start on one vertical. */
     --chat-mark: calc(var(--chat-mono) * 5 / 3);
     --chat-badge: 1.25rem;
+    /* El punto de «te toca» delante de lo último dicho (ADR-261). */
+    --chat-dot: 0.5rem;
     --chat-list-inline: 26rem;
     /* A conversation's details (ADR-184): a column beside the thread when the
        pane is wide enough, a panel over it when it is not. */
@@ -959,6 +965,13 @@
   /* Asleep: the neutral, faded, as the faint pill fades it. */
   [data-relation='dormant'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
   [data-relation='not_now'] { --status: var(--danger); }
+  /* The stages of the season (ADR-261), for the season bar: quiet, one tone
+     each; the amber stays for what is late (S1). */
+  [data-stage='to_write'] { --status: var(--neutral); }
+  [data-stage='waiting'] { --status: var(--info); }
+  [data-stage='talking'] { --status: var(--primary); }
+  [data-stage='bolo'] { --status: var(--success); }
+  [data-stage='not_now'] { --status: color-mix(in oklab, var(--neutral) 45%, transparent); }
 
   /* ============================================================ */
   /* MODE — dark                                                    */

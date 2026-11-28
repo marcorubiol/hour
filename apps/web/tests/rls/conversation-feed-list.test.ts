@@ -25,6 +25,7 @@
  * Autolimpiante. Va rojo contra un origen sin 20261022200000.
  */
 
+import { STAGES } from '$lib/conversation-stage';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import {
   decodeJwt,
@@ -77,7 +78,12 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
   let workspaceId: string;
   let projectId: string;
   const created: string[] = [];
+  const bolos: string[] = [];
   let privateId = '';
+  /** C1/C2 (ADR-261/259): a body only the private one says, and the stage of three real bolos. */
+  const SAID = `rider-${RUN}`;
+  const stageOf: Record<string, string> = {};
+  let thanksId = '';
   const ORG = (label: string) => `ZZZ RLS List ${label} ${RUN}`;
 
   async function page(jwt: string, args: Record<string, unknown>): Promise<ListPage> {
@@ -166,10 +172,64 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     privateId = await createConversation('Private');
     await patch(privateId, { private_to: adminSub });
     await record(privateId, 'inbound', 1);
+    const said = await pgRpc('record_conversation_event', admin, {
+      p_conversation_id: privateId,
+      p_kind: 'email',
+      p_direction: 'inbound',
+      p_body: `Hola Marco,\n\nEns podeu enviar el ${SAID}?\n\nEl dv., 20 nov, Marco va escriure:\n> Bon dia`,
+    });
+    expect(said.status, said.error).toBe(200);
+
+    // Three bolos where the SQL and TS mirrors of the stage differ for real (ADR-261):
+    // firm this season → Bolo; firm of a past season → not Bolo; an option without date → Bolo.
+    const day = (d: number) => new Date(Date.now() + d * DAY).toISOString().slice(0, 10);
+    for (const [label, status, days, stage] of [
+      ['BoloFirm', 'confirmed', [day(20)], 'bolo'],
+      ['BoloPast', 'confirmed', [day(-400)], 'to_write'],
+      ['BoloOption', 'hold_1', [], 'bolo'],
+      ['BoloThanks', 'confirmed', [day(-3)], 'bolo'],
+    ] as const) {
+      const id = await createConversation(label);
+      const r = await pgRpc<{ bolo_id: string; performances: number }>('said_yes', admin, {
+        p_conversation_id: id,
+        p_venue_name: ORG(label),
+        p_city: null,
+        p_status: status,
+        p_days: days,
+      });
+      expect(r.status, r.error).toBe(200);
+      bolos.push(one(r.data)!.bolo_id);
+      stageOf[id] = stage;
+      // «Gràcies per la funció» after a deal done: no turn (`closesDeal`, the same rule in SQL and TS).
+      if (label === 'BoloThanks') {
+        thanksId = id;
+        await record(id, 'inbound', 1);
+      }
+    }
   });
 
   afterAll(async () => {
+    for (const id of bolos) await pgRpc('delete_bolo', admin, { p_bolo_id: id });
     for (const id of created) await pgRpc('delete_conversation', admin, { p_conversation_id: id });
+  });
+
+  test('the stage of real bolos (ADR-261): firm this season and an option are Bolo; a past season is not', async () => {
+    const rows = await all(admin);
+    const byId = new Map(rows.map((r) => [r.id, (r as ListRow & { stage?: string }).stage]));
+    for (const [id, stage] of Object.entries(stageOf)) expect(byId.get(id), id).toBe(stage);
+    const bolo = (await all(admin, { p_stage: 'bolo' })).map((r) => r.id);
+    for (const [id, stage] of Object.entries(stageOf)) expect(bolo.includes(id), id).toBe(stage === 'bolo');
+  });
+
+  test('a thank-you after the deal is done is not ours to answer, in SQL as in TS (closesDeal)', async () => {
+    expect((await all(admin, { p_turn: 'nuestro' })).map((r) => r.id)).not.toContain(thanksId);
+  });
+
+  test('search reads what was said (ADR-268); the row says it without the quote or the greeting (ADR-262)', async () => {
+    const found = await all(admin, { p_q: SAID });
+    expect(found.map((r) => r.id)).toEqual([privateId]);
+    const last = (found[0] as ListRow & { last?: { snippet?: string } }).last;
+    expect(last?.snippet).toBe(`Ens podeu enviar el ${SAID}?`);
   });
 
   test('the owner: exactly what PostgREST gives, every page; total, window and ids only', async () => {
@@ -203,6 +263,8 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cases: { args: Record<string, unknown>; filter: ListFilter; orden?: Orden }[] = [
       ...ORDERS.map((orden) => ({ args: { p_order: orden }, filter: {}, orden })),
       ...RELATIONS.map((relacion) => ({ args: { p_relation: relacion }, filter: { relacion } })),
+      // La etapa (ADR-261): `stageOf` en SQL, la misma regla que el panel.
+      ...STAGES.map((etapa) => ({ args: { p_stage: etapa }, filter: { etapa } })),
       { args: { p_turn: 'nuestro' }, filter: { turno: 'nuestro' } },
       { args: { p_turn: 'suyo' }, filter: { turno: 'suyo' } },
       ...(['caliente', 'fria', 'ronda', 'parada', 'sin-fecha'] as const).map((temp) => ({ args: { p_temp: temp }, filter: { temp } })),
@@ -277,8 +339,21 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     const cities = new Set(rows.map((r) => r.city?.trim().toLowerCase()).filter((c): c is string => !!c));
     for (const city of cities) {
       const want = rows.filter((r) => r.city?.trim().toLowerCase() === city).map((r) => r.id);
-      expect((await all(admin, { p_city: ` ${city.toUpperCase()} ` })).map((r) => r.id), city).toEqual(want);
+      // A city's name may also be a zone (ADR-268: «Girona» brings Salt too): every row that carries it is there.
+      expect((await all(admin, { p_city: ` ${city.toUpperCase()} ` })).map((r) => r.id), city).toEqual(expect.arrayContaining(want));
     }
+
+    // Zona por regiones (C7, ADR-268): una provincia o una región trae las ciudades que contiene.
+    const fest = orgOf.get(created[1]!)!;
+    const salt = await pgRpc('update_workspace_organization', admin, { p_organization_id: fest.id, p_name: fest.name, p_kind: 'festival', p_city: 'Salt' });
+    expect(salt.status, salt.error).toBe(200);
+    for (const zone of ['Cataluña', 'catalunya', 'Gerona']) {
+      const got = (await all(admin, { p_city: zone })).map((r) => r.id);
+      // Exactly the two of ours with a city in the zone: no row of ours more (the others have no city).
+      expect(got.filter((id) => created.includes(id)).sort(), zone).toEqual([created[0]!, created[1]!].sort());
+    }
+    const back = await pgRpc('update_workspace_organization', admin, { p_organization_id: fest.id, p_name: fest.name, p_kind: 'festival', p_city: null });
+    expect(back.status, back.error).toBe(200);
 
     // Por ciudad: las mismas filas, las que tienen ciudad antes que las que no.
     const byCity = await all(admin, { p_order: 'ciudad' });
@@ -354,6 +429,8 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
           expect(JSON.stringify(p), JSON.stringify(args)).not.toContain(privateId);
         }
         expect((await page(limited, { p_q: ORG('Private') })).total).toBe(0);
+        // What was said in someone else's private conversation is not searchable (ADR-268).
+        expect((await page(limited, { p_q: SAID })).total).toBe(0);
       });
     }
   });

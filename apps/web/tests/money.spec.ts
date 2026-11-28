@@ -181,7 +181,7 @@ test.describe('Cuentas', () => {
       // No bubbles, no «send»: recording a payment says it stays in Hour,
       // and goes to Cuentas with its dialog open.
       const write = page.getByTestId('bolo-record-payment');
-      await expect(write).toContainText('nobody is told');
+      await expect(page.getByTestId('bolo-record-payment-note')).toContainText('nobody is told');
       await write.getByRole('link', { name: 'Paid' }).click();
       await expect(page).toHaveURL(/\/h\/books/);
       await expect(page.locator('dialog[open]').getByLabel('Amount')).toBeVisible({ timeout: 15_000 });
@@ -367,7 +367,7 @@ test.describe('Cuentas without read:money', () => {
     // The list's chips (ADR-176): only Team, active; no All, and no «Filter» with nothing to filter.
     const chips = page.locator('.conversations__chips');
     await expect(chips.locator('[data-chip="equipo"]')).toHaveAttribute('aria-current', 'page');
-    await expect(chips.locator('[data-chip="todo"]')).toHaveCount(0);
+    await expect(chips.locator('[data-chip="hablando"]')).toHaveCount(0);
     await expect(page.locator('.conversations__filter-open')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Add:/ })).toHaveCount(0);
 

@@ -107,6 +107,10 @@
   import DayFoot, { type DayNextVM } from '$lib/components/planner/DayFoot.svelte';
   import { performanceThread, dateThread, stripWindow, hourOf } from '$lib/day-strip';
   import DayBox from '$lib/components/planner/DayBox.svelte';
+  import TripLeg from '$lib/components/TripLeg.svelte';
+  import { attendance, goingLine, peopleOf } from '$lib/people';
+  import { timedStages } from '$lib/pulse';
+  import { tripGroupHead, tripGroupName } from '$lib/travel-stage';
   import { hasAppEntryBefore } from '$lib/back';
   import { stagesQuery, type StagesFeed } from '$lib/components/planner/TravelStages.svelte';
   import { ORDERED_DATE_KINDS, type RunningOrderTarget } from '$lib/running-order';
@@ -143,6 +147,7 @@
     type Conflict,
     type DecisionSide,
     normalizePlannerView,
+    plannerYm,
     plannerEntryView,
     plannerViewWrites,
     statusWord as statusWordIn,
@@ -213,7 +218,9 @@
 
   const viewerTz = viewerTimeZone();
   const now = new Date();
-  let ym = $state({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  // The month a link names is the state from the start (see `plannerYm`).
+  const ymAsked = plannerYm(new URL(location.href).searchParams.get('ym'));
+  let ym = $state(ymAsked ?? { year: now.getFullYear(), month: now.getMonth() + 1 });
   let todayIso = dayKeyInTz(now.toISOString(), viewerTz);
 
   /* THERE IS NO DAY SCREEN (ADR-249, Marco 25-11-2026: «¿por qué necesito
@@ -251,13 +258,32 @@
   const MONTH_SPAN_MAX = 24;
   // One rule with the frame's warm-up, which asks for this window before the Planner opens.
   const monthSeed = monthSeedWindow(now);
-  let mesFrom = $state<Ym>(monthSeed.mesFrom);
-  let mesTo = $state<Ym>(monthSeed.mesTo);
+  // A month the seed does not hold opens the paper there, as the inbound effect would.
+  const ymOutside =
+    ymAsked !== null && (ymKey(ymAsked) < ymKey(monthSeed.mesFrom) || ymKey(ymAsked) > ymKey(monthSeed.mesTo));
+  let mesFrom = $state<Ym>(ymOutside ? ymAsked! : monthSeed.mesFrom);
+  let mesTo = $state<Ym>(ymOutside ? addMonths(ymAsked!.year, ymAsked!.month, MONTH_SPAN - 1) : monthSeed.mesTo);
   function openMonthsAt(m: Ym) {
     mesFrom = m;
     mesTo = addMonths(m.year, m.month, MONTH_SPAN - 1);
   }
-  let gridWeeks = $derived(monthSpanWeeks(mesFrom, mesTo));
+  /* THE MONTH STARTS AT THIS WEEK (P2, revisión 28-11): the paper used to
+     start at the month's first week, four weeks gone on the 28th, and no
+     day ahead fitted the fold. While the paper starts at this month, the
+     weeks before this one stay behind «meses anteriores» (which prepends a
+     month and so shows them). A day asked for in them keeps its week. */
+  const weekCutFrom = (() => {
+    const from = dayIso && dayIso < todayIso && dayIso.slice(0, 7) === todayIso.slice(0, 7) ? dayIso : todayIso;
+    const d = new Date(`${from}T00:00:00Z`);
+    d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+    return d.toISOString().slice(0, 10);
+  })();
+  let gridWeeks = $derived.by(() => {
+    const weeks = monthSpanWeeks(mesFrom, mesTo);
+    if (ymKey(mesFrom) !== ymKey({ year: now.getFullYear(), month: now.getMonth() + 1 })) return weeks;
+    const kept = weeks.filter((w) => w[6] >= weekCutFrom);
+    return kept.length > 0 ? kept : weeks;
+  });
   let gridFrom = $derived(gridWeeks[0][0]);
   let gridTo = $derived(gridWeeks[gridWeeks.length - 1][6]);
 
@@ -553,13 +579,11 @@
     const rawD = params.get('d');
     if (rawD && /^\d{4}-\d{2}-\d{2}$/.test(rawD) && rawD !== untrack(() => dayIso)) dayIso = rawD;
 
-    const rawYm = params.get('ym');
-    const m = rawYm?.match(/^(\d{4})-(\d{2})$/);
-    if (m) {
-      const year = Number(m[1]);
-      const month = Number(m[2]);
+    const asked = plannerYm(params.get('ym'));
+    if (asked) {
+      const { year, month } = asked;
       const cur = untrack(() => ym);
-      if (month >= 1 && month <= 12 && (year !== cur.year || month !== cur.month)) {
+      if (year !== cur.year || month !== cur.month) {
         ym = { year, month };
         // A month the paper does not hold opens the paper there.
         const k = year * 12 + month;
@@ -930,6 +954,25 @@
       one: t('planner.cast_you_one', locale),
       many: t('planner.cast_you', locale),
     });
+  const goingWords = {
+    going: (n: number) => t('planner.cast_going', locale, { n }),
+    missing: (names: string, n: number) => t(n === 1 ? 'planner.cast_missing_one' : 'planner.cast_missing_n', locale, { names }),
+    maybe: (names: string) => t('planner.cast_maybe', locale, { names }),
+    open: (names: string) => t('planner.cast_open', locale, { names }),
+  };
+  /** «van 5 · falta Marco» (P7): the cast counted, who of it is out named
+      (a «no voy», or an absence of theirs over the day). [] is «sin reparto». */
+  function goingOf(p: PerformanceEvent): string[] {
+    const day = perfDayKey(p);
+    const ws = perfWorkspaceId(p);
+    const absent = new Map<string, { tentative: boolean }>();
+    for (const b of allBlackouts) {
+      if (!b.person_id || b.workspace_id !== ws || day < b.starts_on || day > b.ends_on) continue;
+      if (!absent.has(b.person_id) || absent.get(b.person_id)!.tentative) absent.set(b.person_id, { tentative: b.certainty === 'tentative' });
+    }
+    const line = goingLine(attendance({ roster: p.person_ids, commitments: p.commitments }, absent), personNames, goingWords);
+    return line ? [line] : [];
+  }
   let personNames = $derived.by(() => {
     const m = new Map<string, string>();
     for (const item of $teamQuery.data?.items ?? []) m.set(item.person_id, item.full_name);
@@ -1592,7 +1635,8 @@
         slip: sl,
         // Data or the honest word — the project-team inference is not drawn
         // here (design law: four people affirmed at a radio at 10h).
-        cast: goesOf(p),
+        // One reading of who goes (Neon B7): the line, not every name.
+        cast: goingOf(p),
         clash: cl?.clash ?? null,
         clashPeople: cl?.people ?? false,
       };
@@ -1820,18 +1864,36 @@
       const city = o.target === 'trip' ? null : (sl.city ?? (o.target === 'performance' ? null : o.sub || null));
       const venue = p ? (p.venue?.name ?? p.venue_name ?? null) : null;
       const place = o.target === 'performance' ? venue : o.name !== kindLabel(sl.kind) ? o.name : null;
+      /* A TRIP IS A GROUP WITH A NAME AND FACES (P3): «Furgo · Bernat»,
+         its route under it and its legs, one `TripLeg` each. */
+      const trip =
+        o.target === 'trip'
+          ? (() => {
+              const d = shownDates.find((x) => x.id === o.id);
+              const legs = timedStages({ stages: stagesByTrip.get(o.id) ?? d?.stages ?? [] });
+              const people = peopleOf({ commitments: o.commitments })
+                .personIds.flatMap((id) => personNames.get(id) ?? [])
+                .sort((a, b) => a.localeCompare(b, localeTag));
+              const name = tripGroupName({ title: d?.title, stages: legs }, (m) => t(`planner.mode_${m}`, locale)) ?? (kindLabel('travel_day').charAt(0).toLocaleUpperCase() + kindLabel('travel_day').slice(1));
+              return { head: tripGroupHead(name, people), people, legs, route: sl.name };
+            })()
+          : null;
       return {
         o,
+        trip,
         hour: hourOfClock(clock),
         // No hour: a date with none takes the whole day (Marco 25-11: «tenemos
         // que poner all day, si no esa raya queda fatal»); a performance
         // without one still lacks it.
-        at: clock ? hourMark(clock) : o.target === 'performance' ? null : t('planner.all_day', locale),
-        what: o.target === 'performance' && city ? `${kind} · ${city}` : kind,
+        // «7h30», as its legs say it (Neon M9).
+        at: clock ? hourMark(clock).replace(/^0(\d)/, '$1') : o.target === 'performance' ? null : t('planner.all_day', locale),
+        what: trip ? `${trip.head}${o.guess ? '?' : ''}` : o.target === 'performance' && city ? `${kind} · ${city}` : kind,
         sub:
           o.target === 'performance'
             ? (dayState(sl) ?? '')
-            : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
+            : trip
+              ? [trip.route, dayState(sl)].filter(Boolean).join(' · ')
+              : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
         // Never an empty dark band (ADR-248): with no venue or city written,
         // the name the slip goes by (the town, as the Agenda says it).
         band: o.target === 'performance' && p ? { place: venue ?? city ?? o.name ?? '', call: dayCall(p, o.tz) } : null,
@@ -1942,6 +2004,7 @@
   /** The absences covering this day, as sentences — same voice as the
       agenda's away lines: who, until when, how much is left. */
   let dayAwayLines = $derived.by(() => {
+    const closedWord = t('planner.bar_closed', locale).replace(/^./, (c) => c.toLocaleUpperCase());
     const words = {
       until: t('planner.away_until', locale),
       back: t('planner.away_back', locale),
@@ -1957,12 +2020,16 @@
         // named and it carries the verb («Mia Serra — away»); reaching past
         // it for the bare subject printed «Mia Serra until 20 Aug», which
         // says nothing about what she is doing.
-        who: it.label,
+        // Its reason too (Neon M4), and a company closure says so.
+        who:
+          'company' in it
+            ? `${it.company ? closedWord : it.label}${it.note?.trim() ? `, ${it.note.trim()}` : ''}`
+            : it.label,
         // A tour says it was deduced, and from which two trips (§ 38), in the
         // same sentence as the rest: the Day is not a band and has no margin
         // voice to put it in.
         rest:
-          awayRest(selectedDay, it.to, words, (iso) => localeDayMonth(iso, localeTag)) +
+          awayRest(selectedDay, it.to, words, (iso) => localeDayMonth(iso, localeTag), todayIso) +
           ('deduced' in it ? ` · ${deducedPhrase(it.deduced)}` : ''),
         // The doubt travels with the sentence. It did not, and the Day was the
         // one view where a tentative absence read exactly like a settled one.
@@ -2051,7 +2118,8 @@
           : [],
         tasks: stepTasks,
         replies: readConversations
-          ? overviewReplies($stepOverviewQuery.data?.due.rows ?? [], workspaceSlugById, projectNameById)
+          ? // ONE COUNT (S12): every reply we owe, uncut, as Hoy and Conversations count it.
+            overviewReplies($stepOverviewQuery.data?.due.ours ?? $stepOverviewQuery.data?.due.rows ?? [], workspaceSlugById, projectNameById)
           : [],
       },
       now,
@@ -3697,6 +3765,9 @@
         </p>
       {/each}
       {#if dayThreads.length >= 2}
+        <!-- On a phone the strip had ~110px for a whole day and its hours
+             piled up (Neon B2): the boxes under it say every hour. -->
+        <div class="dayopen__strip">
         <DayStrip
           threads={dayThreads}
           win={dayWin}
@@ -3716,6 +3787,7 @@
           unplaced={[]}
           noHourWord={t('planner.no_hour', locale)}
         />
+        </div>
       {/if}
       {#if dayOrders.length > 0}
         <div class="dayopen__boxes" data-testid="day-boxes">
@@ -3732,7 +3804,9 @@
               band={r.band}
               clashes={r.clashes}
               done={r.done}
-            />
+              faces={r.trip?.people ?? []}
+            >{#if r.trip}{#each r.trip.legs as leg, li (li)}<TripLeg {leg} tz={r.o.tz} {viewerTz} {locale} />{/each}{/if}</DayBox
+            >
           {/each}
         </div>
       {:else}
@@ -3740,7 +3814,7 @@
       {/if}
       {#each dayAwayLines as a (a.key)}
         <p class="away-line dayopen__away" class:away-line--tent={a.tentative}>
-          <span class="away-line__who">{a.who}</span>{a.rest}
+          <span class="away-line__who">{a.who}</span>{' '}{a.rest}
         </p>
       {/each}
       </div>
@@ -3841,7 +3915,9 @@
             band={r.band}
             clashes={r.clashes}
             done={r.done}
-          />
+            faces={r.trip?.people ?? []}
+          >{#if r.trip}{#each r.trip.legs as leg, li (li)}<TripLeg {leg} tz={r.o.tz} {viewerTz} {locale} />{/each}{/if}</DayBox
+          >
         {:else}
           <p class="dayboxes__none">{t('planner.day_filter_none', locale)}</p>
         {/each}
@@ -3858,7 +3934,7 @@
       <div class="cal__dayaway">
         {#each dayAwayLines as a (a.key)}
           <p class="away-line" class:away-line--tent={a.tentative}>
-            <span class="away-line__who">{a.who}</span>{a.rest}
+            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
           </p>
         {/each}
       </div>
@@ -3946,7 +4022,7 @@
       gaps={agendaGaps}
       gapLabel={(n) => `${n} ${t('planner.stat_free', locale)}`}
       missingOf={agendaMissing}
-      castOf={(p) => (p.person_ids || p.commitments ? goesOf(p) : null)}
+      castOf={(p) => (p.person_ids || p.commitments ? goingOf(p) : null)}
       noCastWord={(voice) => t('planner.no_cast', locale, undefined, voice)}
       twoPlacesLabel={t('planner.agenda_two_places', locale)}
       stepsFoldLabel={(n) => `${n === 1 ? t('planner.steps_one', locale) : t('planner.steps_n', locale, { n })} ›`}
@@ -4306,6 +4382,11 @@
        on the NOTES rule, it becomes the band's first line. */
     /* THE DAY IS ALWAYS THE SAME (ADR-247): the boxes, 380 px, no wider. */
     /* THE OPEN DAY (ADR-249): the tinted card of «Waiting for you». */
+    @media (max-width: 47.999rem) {
+      .dayopen__strip {
+        display: none;
+      }
+    }
     .dayopen {
       display: grid;
       gap: var(--space-xs);

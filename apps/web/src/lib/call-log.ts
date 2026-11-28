@@ -204,11 +204,37 @@ export function callEvent(input: {
   return contactEvent({ ...when, kind: 'call', via: 'whatsapp' }, note);
 }
 
+// ── ¿Y ahora? (C5, ADR-263) ──────────────────────────────────────────────
+// Una llamada acaba con un acuerdo: o esperas que te llamen, o llamas tú un
+// día. Las dos dan por atendido lo que te habían escrito (habéis hablado);
+// «Llamo yo» deja además el día de volver a llamar como siguiente paso.
+
+export type CallAfter = { kind: 'wait' } | { kind: 'me'; day: string };
+
 /**
- * La ficha a la que lleva una llamada apuntada: con el siguiente paso abierto,
- * para decir cuándo volver a llamar (H7, 28-11). La ficha lee este `#`.
+ * Los días a los que se vuelve a llamar: mañana y los dos días laborables
+ * siguientes (un sábado: «mañana, lun 30, mar 1»). Días de calendario de quien
+ * mira (`localDayISO`).
  */
-export const NEXT_STEP_HASH = '#next';
-export function nextStepHref(href: string | null): string | null {
-  return href ? `${href}${NEXT_STEP_HASH}` : null;
+export function callBackShortcuts(now: Date = new Date()): string[] {
+  const day = (n: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  const out = [localDayISO(day(1))];
+  for (let n = 2; out.length < 3; n += 1) {
+    const d = day(n);
+    if (d.getDay() !== 0 && d.getDay() !== 6) out.push(localDayISO(d));
+  }
+  return out;
 }
+
+/**
+ * El PATCH de la conversación tras escribir la llamada: lo de fuera hasta la
+ * llamada queda atendido (`settledAt`, su `occurred_at`) y, si llamas tú, el
+ * día y la nota del siguiente paso.
+ */
+export function callAfterPatch(after: CallAfter, settledAt: string, note: string): Record<string, unknown> {
+  if (after.kind === 'me' && after.day) return { reply_settled_at: settledAt, next_action_at: after.day, next_action_note: note };
+  return { reply_settled_at: settledAt };
+}
+
+/** La ficha abierta con el siguiente paso desplegado (H7, 28-11): la ficha lee este `#`. */
+export const NEXT_STEP_HASH = '#next';

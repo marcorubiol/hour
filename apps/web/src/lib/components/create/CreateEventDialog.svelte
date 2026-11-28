@@ -83,6 +83,9 @@
     dateBody,
     deducePerson,
     deduceProject,
+    isCompanyDay,
+    clashNote,
+    type ClashBlock,
     deduceTrip,
     deduceWorkspace,
     draftWritten,
@@ -372,16 +375,44 @@
     wasOpen = open;
   });
 
+  /** A day off's spaces: those with a show to hang the row from (Neon B6). */
+  let companySpaceOptions = $derived(
+    workspaces.filter((w) => projects.some((p) => p.workspace_id === w.id)).map((w) => ({ value: w.id, label: spaceName(w.name) })),
+  );
+  let companySpace = $state('');
+  $effect(() => {
+    companySpace = project?.workspace_id ?? '';
+  });
+  function pickCompanySpace() {
+    const first = projects.find((p) => p.workspace_id === companySpace);
+    if (!first) return;
+    d.project = first.id;
+    companyProject = first.id;
+  }
+  /** The project a day off took by itself, not chosen by anybody (review 7). */
+  let companyProject = $state('');
   // The project, once the list is there: deduce, never overwrite. A space in
   // scope with one active project is that one (neon A8).
   $effect(() => {
     if (!open || d.project || projects.length === 0) return;
     const here = projects.filter((p) => p.workspace_id === presetWorkspaceId);
-    d.project = deduceProject({
-      preset: presetProjectId,
-      projectIds: (here.length > 0 ? here : projects).map((p) => p.id),
-      last: lastProject(),
-    });
+    const ids = (here.length > 0 ? here : projects).map((p) => p.id);
+    const deduced = deduceProject({ preset: presetProjectId, projectIds: ids, last: lastProject() });
+    if (deduced) d.project = deduced;
+    else if (isCompanyDay(d.type) && ids[0]) {
+      d.project = ids[0];
+      companyProject = ids[0];
+    }
+  });
+  /* The project a day off took by itself is the day off's (review 7):
+     leaving that type gives it back, so a function still asks for its show. */
+  $effect(() => {
+    if (!companyProject) return;
+    if (d.project !== companyProject) companyProject = '';
+    else if (!isCompanyDay(d.type)) {
+      d.project = '';
+      companyProject = '';
+    }
   });
 
   // An unavailability: its space (the project's, the scope's, the only one)
@@ -431,20 +462,30 @@
   // A trip goes to a performance or comes back from one: the nearest says
   // where to, and which way. Again whenever the day or the project moves.
   let tripGuess = $derived(d.type === 'travel_day' ? deduceTrip(d.when.day, nearPerfs) : null);
+  /** What the last guess wrote into the trip's fields. */
+  let tripFilled = { origin: '', city: '', performance: '' };
   $effect(() => {
     if (!open || d.type !== 'travel_day' || !$nearQuery.isSuccess) return;
     const key = `${d.project}|${d.when.day}`;
     if (seeded.trip === key) return;
     seeded.trip = key;
-    if (!tripGuess) return;
+    // A GUESS IS NOT A CHOICE (Neon M6): what the last guess filled, and
+    // nobody has changed since, gives way to the new day's guess (or goes,
+    // with no guess); only what was typed stays.
+    const keep = (k: 'origin' | 'city' | 'performance') => (d[k] === tripFilled[k] ? '' : d[k]);
     const filled = fillEmpty(
-      { origin: d.origin, city: d.city, performance: d.performance },
-      { origin: tripGuess.origin, city: tripGuess.destination, performance: tripGuess.performance_id },
+      { origin: keep('origin'), city: keep('city'), performance: keep('performance') },
+      tripGuess ? { origin: tripGuess.origin, city: tripGuess.destination, performance: tripGuess.performance_id } : {},
     );
+    tripFilled = {
+      origin: filled.origin !== keep('origin') ? filled.origin : '',
+      city: filled.city !== keep('city') ? filled.city : '',
+      performance: filled.performance !== keep('performance') ? filled.performance : '',
+    };
     d.origin = filled.origin;
     d.city = filled.city;
     d.performance = filled.performance;
-    if (!touched.direction) d.direction = tripGuess.direction;
+    if (tripGuess && !touched.direction) d.direction = tripGuess.direction;
   });
   let tripHint = $derived.by(() => {
     if (!tripGuess || d.performance !== tripGuess.performance_id) return '';
@@ -562,6 +603,11 @@
       const ws = workspaces.length > 1 ? workspaces.find((w) => w.id === d.workspace) : null;
       return ws ? `${name} · ${spaceName(ws.name)}` : name;
     }
+    // A day off is the company's (P8): the chip names the space, not a show.
+    if (isCompanyDay(d.type) && project) {
+      const ws = workspaces.find((w) => w.id === project.workspace_id);
+      return ws ? spaceName(ws.name) : project.name;
+    }
     return project?.name ?? '';
   });
   let whenText = $derived(whenLabel(d.type, d.when, tag, tr('block.days_unit')));
@@ -629,6 +675,42 @@
     ]);
     return what ? tr('qa.understood', { what }) : '';
   });
+  /* THE CLASH, SAID AT CREATION (P8, revisión 28-11): the day's absences in
+     the chosen show's space, before adding to it. Not for an unavailability
+     (it IS one). */
+  let clashSpace = $derived.by(() => {
+    if (d.type === 'unavailable') return '';
+    if (project) return project.workspace_id;
+    if (presetWorkspaceId) return presetWorkspaceId;
+    // No show chosen yet: the space every show is in, when there is one.
+    const spaces = [...new Set(projects.map((p) => p.workspace_id))];
+    return spaces.length === 1 ? spaces[0] : '';
+  });
+  let clashDays = $derived.by(() => {
+    const plan = planWhen(d.type, d.when, entryTz);
+    return plan.shape === 'error' || plan.shape === 'range' ? [] : plan.days;
+  });
+  const clashQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['create-clash', clashSpace, clashDays[0] ?? '', clashDays.at(-1) ?? ''] as const,
+      enabled: open && Boolean(clashSpace) && clashDays.length > 0,
+      staleTime: 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: ClashBlock[] }>(
+          `/api/availability?workspace_ids=${clashSpace}&from=${clashDays[0]}&to=${clashDays.at(-1)}`,
+          signal,
+        ),
+    })),
+  );
+  let clash = $derived(
+    clashSpace && clashDays.length > 0
+      ? clashNote($clashQuery.data?.items ?? [], clashDays, {
+          closed: tr('qa.clash_closed'),
+          out: (names) => tr('qa.clash_out', { names }),
+          maybe: (names) => tr('qa.clash_maybe', { names }),
+        })
+      : null,
+  );
   let unusedNote = $derived(
     reading && reading.text === d.said && reading.p.unused.length
       ? tr('qa.unused_hours', { hours: reading.p.unused.join(', ') })
@@ -677,8 +759,9 @@
         return { what, day, undo: async () => (id ? undoAvailability(id, queryClient) : undefined), made: [] };
       }
       if (draft.type === 'performance') {
-        const { rows, noticeFailed } = await createPerformances(performanceBody(draft, plan), draft.notice);
+        const { rows, noticeFailed, startFailed } = await createPerformances(performanceBody(draft, plan), draft.notice);
         if (noticeFailed) addToast({ tone: 'warning', message: tr('perf.hold_notice_not_saved') });
+        if (startFailed) addToast({ tone: 'warning', message: tr('perf.start_not_saved') });
         const made = rows.map((r) => r.id);
         return { what, day, undo: () => undoPerformances(made, queryClient), perf: rows[0], made };
       }
@@ -686,7 +769,11 @@
       return { what, day, undo: () => undoDates(ids, queryClient), made: ids };
     },
     onSuccess: (done, draft) => {
-      if (draft.type === 'unavailable') void queryClient.invalidateQueries({ queryKey: ['planner-availability'] });
+      if (draft.type === 'unavailable') {
+        void queryClient.invalidateQueries({ queryKey: ['planner-availability'] });
+        // The alta's clash line reads absences too (review 9).
+        void queryClient.invalidateQueries({ queryKey: ['create-clash'] });
+      }
       else if (draft.type === 'performance') void invalidatePerformanceFeeds(queryClient);
       else invalidateDateFeeds(queryClient);
       if (draft.project) rememberProject(draft.project);
@@ -695,14 +782,11 @@
         locale,
         message: tr('create.added', { what: done.what, day: done.day }),
         undo: done.undo,
-        // A trip opens its vistazo too, to put its legs (finding 11).
-        open:
-          done.perf && onOpenPerformance
-            ? () => onOpenPerformance(done.perf!)
-            : draft.type === 'travel_day' && done.made.length === 1
-              ? () => openPeek({ kind: 'date', id: done.made[0] })
-              : undefined,
+        open: done.perf && onOpenPerformance ? () => onOpenPerformance(done.perf!) : undefined,
       });
+      // A NEW TRIP OPENS ITSELF, to put its legs (P8, revisión 28-11): a
+      // trip without legs has no hour, and «Abrir» in a toast was missed.
+      if (draft.type === 'travel_day' && done.made.length === 1) openPeek({ kind: 'date', id: done.made[0] });
       d = afterCreate(d);
       typed = false;
       touched = { ...handFresh(), day: true, person: touched.person };
@@ -739,7 +823,9 @@
         errors[plan.error.field] = tr(plan.error.key, { max: String(BLOCK_MAX_DAYS) });
         panel = 'when';
       } else {
-        $save.mutate($state.snapshot(d) as Draft);
+        const draft = $state.snapshot(d) as Draft;
+        if (isCompanyDay(draft.type)) draft.certainty = 'confirmed';
+        $save.mutate(draft);
         return;
       }
     }
@@ -842,6 +928,7 @@
         type="button"
         id={chipId('owner')}
         data-chip="owner"
+        disabled={isCompanyDay(d.type) && companySpaceOptions.length <= 1}
         class="qa__chip"
         class:qa__chip--empty={!ownerLabel}
         class:qa__chip--error={Boolean(errors.project || errors.workspace)}
@@ -881,7 +968,9 @@
         </button>
       {/if}
 
-      <Segmented ariaLabel={tr('qa.certainty')} options={certaintyOptions} bind:value={d.certainty} />
+      {#if !isCompanyDay(d.type)}
+        <Segmented ariaLabel={tr('qa.certainty')} options={certaintyOptions} bind:value={d.certainty} />
+      {/if}
 
       {#if hasMore}
         <button
@@ -898,6 +987,9 @@
       {/if}
     </div>
 
+    {#if clash}
+      <p class="qa__note qa__clash" class:qa__clash--hard={clash.hard} role="status" data-testid="qa-clash">{clash.text}</p>
+    {/if}
     {#if unusedNote}
       <p class="qa__note">{unusedNote}</p>
     {/if}
@@ -913,7 +1005,10 @@
             helper={!canUnavailable ? tr('qa.unavailable_absent') : undefined}
           />
         {:else if panel === 'owner'}
-          {#if sk.owner === 'project'}
+          {#if sk.owner === 'project' && isCompanyDay(d.type)}
+            <!-- A day off is the company's (Neon B6): the space, never a show. -->
+            <Select label={tr('blackout.space')} options={companySpaceOptions} bind:value={companySpace} onchange={pickCompanySpace} />
+          {:else if sk.owner === 'project'}
             <Select
               label={tr('create.project')}
               placeholder={tr('create.project_placeholder')}
@@ -1225,6 +1320,13 @@
       font-size: var(--text-xs);
       color: var(--text-faint);
     }
+    /* A clash is red, the one thing red says (S1); a «quizá» is ink. */
+    .qa__clash {
+      color: var(--text-color);
+    }
+    .qa__clash--hard {
+      color: var(--danger);
+    }
     .qa__title::placeholder {
       color: var(--text-faint);
     }
@@ -1261,6 +1363,11 @@
       transition:
         border-color var(--transition),
         background var(--transition);
+    }
+    /* A day off's space, when there is only one: said, not asked. */
+    .qa__chip:disabled {
+      cursor: default;
+      color: var(--text-color);
     }
     @media (hover: hover) and (pointer: fine) {
       .qa__chip:hover {

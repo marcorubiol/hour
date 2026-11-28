@@ -11,7 +11,7 @@
 import * as v from 'valibot';
 import { addDaysIso } from './planner';
 import { Constants, type Enums } from './db-types';
-import { localeDayMonth, localeWeekdayShort, realIsoDate } from './datetime';
+import { localeDayMonth, localeWeekdayShort, realIsoDate, realIsoInstant } from './datetime';
 import { t, type Locale } from './i18n';
 import { KV_KEY_MAX, KV_LINES_MAX, KV_VALUE_MAX } from './kv-lines';
 
@@ -286,6 +286,12 @@ export const PerformanceCreateSchema = v.object({
    * repite. Un bolo ajeno o inexistente sale 403, los dos igual.
    */
   bolo_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+  /**
+   * P4 (revisión 28-11): «función 27 dic 20h» keeps its hour. The show's
+   * moment (`schedule_slot` kind `start`) is written right after the row,
+   * before any running-order doc exists, so the doc seeds from it.
+   */
+  start_at: v.optional(v.nullable(realIsoInstant)),
 });
 
 export type PerformanceCreate = v.InferOutput<typeof PerformanceCreateSchema>;
@@ -317,6 +323,8 @@ export const PerformanceSeriesCreateSchema = v.object({
   line_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   /** ADR-087 · § 37 — todas las filas de la tanda cuelgan del mismo bolo. */
   bolo_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+  /** P4: each day's show hour, by day (`YYYY-MM-DD` → instant). */
+  start_at: v.optional(v.nullable(v.record(isoDateField, realIsoInstant))),
 });
 
 export type PerformanceSeriesCreate = v.InferOutput<typeof PerformanceSeriesCreateSchema>;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatLast, chatLine, chatNextStep, chatWhen, chatWho } from './chat-row';
+import { chatLast, chatLine, chatNextDay, chatNextStep, chatWhen, chatWho } from './chat-row';
 
 describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
   const now = new Date('2026-11-05T12:00:00Z');
@@ -85,10 +85,12 @@ describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
     expect(chatLast({ person: null, last: null, relation: 'contacted' }, 'es').lead).toBeNull();
     expect(chatLast({ person: null, last: null, relation: 'never' }, 'es').last).toBe('Sin contactar');
   });
-  it('sin asunto (lo apuntado a mano), la fila dice la primera línea de lo dicho', () => {
+  it('la fila dice lo que se dijo (ADR-262): el trozo del cuerpo antes que el asunto', () => {
     const call = { direction: 'outbound' as const, occurred_at: '2026-11-27T10:00:00Z', kind: 'call', subject: null, snippet: 'Tornar a trucar dimarts' };
-    expect(chatLast({ person: null, last: call }, 'es')).toEqual({ lead: 'Llamada', last: 'Tornar a trucar dimarts' });
-    expect(chatLast({ person: null, last: { ...call, kind: 'email', subject: 'Fechas' } }, 'es').last).toBe('Fechas');
+    expect(chatLast({ person: null, last: call }, 'es')).toEqual({ lead: 'Tú', last: 'Llamada · Tornar a trucar dimarts' });
+    const mail = { ...call, direction: 'inbound' as const, kind: 'email', subject: 'Re: Vol Ras', snippet: 'Ens interessa el 12' };
+    expect(chatLast({ person: 'Xavier', last: mail }, 'es')).toEqual({ lead: 'Xavier', last: 'Ens interessa el 12' });
+    expect(chatLast({ person: null, last: { ...mail, snippet: null } }, 'es').last).toBe('Re: Vol Ras');
   });
 });
 
@@ -136,5 +138,16 @@ describe('chatNextStep (H6, 28-11)', () => {
     expect(chatNextStep(row('2026-11-28'), now, 'es')).toBeNull();
     expect(chatNextStep(row(null), now, 'es')).toBeNull();
     expect(chatNextStep(row('2026-12-01', { not_now_at: now.toISOString() }), now, 'es')).toBeNull();
+  });
+});
+
+describe('chatNextDay (Neon M1)', () => {
+  const now = new Date('2026-11-28T10:00:00');
+  const row = (next: string) => ({ not_now_at: null, not_now_until: null, last_in: null, next_action_at: next });
+  it('lo que viene lleva flecha; lo vencido dice su día, no el del último mensaje', () => {
+    expect(chatNextDay(row('2026-12-01'), now, 'es')).toMatchObject({ short: '→ mar', late: false });
+    expect(chatNextDay(row('2026-11-29'), now, 'es')).toMatchObject({ short: '→ mañana' });
+    expect(chatNextDay(row('2026-11-27'), now, 'es')).toMatchObject({ short: 'ayer', late: true });
+    expect(chatNextDay(row('2026-11-28'), now, 'es')).toMatchObject({ short: 'hoy', late: true });
   });
 });

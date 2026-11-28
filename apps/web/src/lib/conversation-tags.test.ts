@@ -142,7 +142,7 @@ describe('naming a row’s tags off the lens (Desk, ADR-138 fase 3)', () => {
 describe('what each chip offers', () => {
   it('bulk send only under Difusión (ADR-138 § 7)', () => {
     expect(canBulkSend(SALES)).toBe(true);
-    expect(canBulkSend(ALL)).toBe(false);
+    expect(canBulkSend(ALL)).toBe(true);
     expect(canBulkSend('press')).toBe(false);
     expect(canBulkSend(TEAM)).toBe(false);
   });

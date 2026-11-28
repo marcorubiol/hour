@@ -786,6 +786,19 @@ const VIEW_ALIASES: Record<string, PlannerView> = {
   overview: 'month',
 };
 
+/**
+ * The month an address names (`ym=2031-06`), or null. Read when the page is
+ * set up, not only by the inbound effect: the Month's first pick writes the
+ * address before that effect runs (a child's effects go first), and it must
+ * write the month the link asked for, not today's.
+ */
+export function plannerYm(raw: string | null | undefined): { year: number; month: number } | null {
+  const m = raw?.match(/^(\d{4})-(\d{2})$/);
+  if (!m) return null;
+  const month = Number(m[2]);
+  return month >= 1 && month <= 12 ? { year: Number(m[1]), month } : null;
+}
+
 /** A token from a URL or from storage → a view, or null if it is neither. */
 export function normalizePlannerView(v: string | null | undefined): PlannerView | null {
   const n = plannerViewToken(v);

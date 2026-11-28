@@ -71,13 +71,12 @@ test.describe('smoke', () => {
     await expect(page.getByTestId('desk-next').or(page.getByTestId('desk-hollow')).first()).toBeVisible();
 
     // Project detail proves the read path: session survived, RLS let the
-    // conversations through, the count renders. Entities stay space-scoped.
+    // conversations through, the rows render. Entities stay space-scoped.
     await page.goto('/h/playwright/project/zzz-difusion/');
     await waitForLoaded(page);
-    // The count rides in the block's head: «Conversations · 12» (ADR-139 § 4).
-    const countLabel = page.locator('#rel-stub-title .block-head__n');
-    await expect(countLabel).toBeVisible();
-    await expect(countLabel).toHaveText(/^\d+$/);
+    // The block's head speaks in the pass's voice since #69 (BlockHead
+    // `display`): no figure beside the title, so the rows are the proof.
+    await expect(page.locator('#rel-stub-title')).toBeVisible();
     // The lens's chat row (ADR-141 § 1, mesa punto 6), one per conversation.
     expect(await page.getByTestId('project-conversations').getByTestId('project-conversation').count()).toBeGreaterThan(0);
 
@@ -90,9 +89,9 @@ test.describe('smoke', () => {
     // Conversations.
     await page.goto('/h/conversations?etiqueta=sales');
     await waitForLoaded(page);
-    // The count rides in the list's chip since ADR-176 («All · N»), not a status bar.
-    await expect(page.locator('.conversations__chip[data-chip="todo"] .conversations__chip-n')).toHaveText(/^\d+$/);
-    // Todo with only a tag is the common feed (ADR-176).
-    await expect(page.locator('[data-testid="feed-row"]').first()).toBeVisible({ timeout: 30_000 });
+    // The count rides in the stage's tab since ADR-261 («Talking · N»), not a status bar.
+    await expect(page.locator('.conversations__chip[aria-current="page"] .conversations__chip-n')).toHaveText(/^\d+$/);
+    // The stage on screen is the list (ADR-261).
+    await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible({ timeout: 30_000 });
   });
 });

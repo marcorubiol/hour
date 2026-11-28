@@ -38,7 +38,7 @@ async function sweep(page: Page) {
 }
 
 async function search(page: Page) {
-  await page.getByRole('searchbox', { name: 'Search conversations and team…' }).fill(ORG);
+  await page.getByRole('searchbox', { name: 'Search what was said, the venue or the city…' }).fill(ORG);
 }
 
 /** The Tag of «Filter ▾»: the tag is a filter of the list (ADR-176). */
@@ -64,14 +64,10 @@ test.describe('conversation tags', () => {
     // A red here must not leave its org-only row on top of the list: other
     // specs read the first row of Conversations and expect a contact.
     try {
-      // 1. The chips, Todo active; Press is the Tag filter. Selection, but no bulk send and no season outside Difusión.
+      // 1. The stages (ADR-261), one on; Press is the Tag filter. Selection, but no bulk send and no season outside Difusión.
       const chips = page.locator('.conversations__chips [data-chip]');
-      await expect(chips.first()).toHaveAttribute('data-chip', 'todo');
-      // A chip at 0 is not shown (ADR-177): only All, the one on, may read 0.
-      for (const n of await page.locator('.conversations__chips [data-chip]:not([data-chip="todo"]) .conversations__chip-n').allTextContents()) {
-        expect(n).not.toBe('0');
-      }
-      await expect(page.locator('.conversations__chips [data-chip="todo"]')).toHaveAttribute('aria-current', 'page');
+      await expect(chips.first()).toHaveAttribute('data-chip', 'por-escribir');
+      await expect(page.locator('.conversations__chips [aria-current="page"]')).toHaveCount(1);
       await expect(page.locator('.conversations__chips [data-chip="press"]')).toHaveCount(0);
       await expect(page.locator('.conversations__active')).toContainText('Press');
       await expect(page.locator('.conversations__filter-open')).toHaveAttribute('aria-label', 'Filter, 1 on');
@@ -105,7 +101,7 @@ test.describe('conversation tags', () => {
       // Searching with a chip on goes through rpc/conversation_search, which
       // only orders by what it selects (42703 before the fix).
       await search(page);
-      const row = page.locator('main [data-testid="feed-row"]', { hasText: ORG });
+      const row = page.locator('main [data-testid="conversation-row"]', { hasText: ORG });
       await expect(row).toHaveCount(1, { timeout: 15_000 });
       await expect(page.getByText('The conversations could not be read.')).toHaveCount(0);
       // Filtered by its own tag the row does not repeat it (and may have no context line at all, ADR-179).
@@ -113,17 +109,16 @@ test.describe('conversation tags', () => {
 
       await filterTag(page, 'sales');
       await search(page);
-      await expect(page.locator('main [data-testid="feed-row"]', { hasText: ORG })).toHaveCount(0, { timeout: 15_000 });
+      await expect(page.locator('main [data-testid="conversation-row"]', { hasText: ORG })).toHaveCount(0, { timeout: 15_000 });
 
       // Taking the tag off (its chip under the search) is the plain list.
       await page.locator('.conversations__active').getByRole('button', { name: 'Remove «Venues»' }).click();
       await expect(page).not.toHaveURL(/etiqueta=/);
       await search(page);
-      // Todas is one list since phase 3 (conversations and threads, one order),
-      // and its search reads both sources.
-      const all = page.getByTestId('conversation-feed').getByTestId('feed-row').filter({ hasText: ORG });
+      // A search cuts across the stages (ADR-261)
+      // and the row names its tag.
+      const all = page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: ORG });
       await expect(all).toHaveCount(1, { timeout: 15_000 });
-      await expect(all).toHaveAttribute('data-kind', 'conversation');
       // Its tag rides in the context line (ChatRow), as in the filtered list's rows.
       await expect(all.locator('.chat__ctx')).toContainText('Press');
 
@@ -149,7 +144,7 @@ test.describe('conversation tags', () => {
       await page.goto(`${LENS}&etiqueta=sales`);
       await waitForLoaded(page);
       await search(page);
-      await expect(page.locator('main [data-testid="feed-row"]', { hasText: ORG })).toHaveCount(1, { timeout: 15_000 });
+      await expect(page.locator('main [data-testid="conversation-row"]', { hasText: ORG })).toHaveCount(1, { timeout: 15_000 });
       await expect(page.getByRole('button', { name: /^Select$/ })).toBeVisible();
     } finally {
       await sweep(page);

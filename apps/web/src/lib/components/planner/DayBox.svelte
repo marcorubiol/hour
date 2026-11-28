@@ -12,6 +12,8 @@
    * its monogram; the state only when it is not closed (never «Confirmada»).
    * A clash is said inside the box it is about.
    */
+  import type { Snippet } from 'svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import type { ProjectLite } from '$lib/month-events';
   import { accentVarFor } from '$lib/utils/accent';
@@ -35,6 +37,10 @@
     /** One line (ADR-249): the day opened in place in Month or Agenda,
         where a full day has to sit beside its neighbours. */
     compact?: boolean;
+    /** A trip's people (P3): their faces after its name, «Furgo · Bernat». */
+    faces?: readonly string[];
+    /** What goes under the line: a trip's legs (`TripLeg`). */
+    children?: Snippet;
   }
   let {
     href,
@@ -48,6 +54,8 @@
     clashes = [],
     done = false,
     compact = false,
+    faces = [],
+    children,
   }: Props = $props();
 </script>
 
@@ -73,9 +81,12 @@
       <span class="dbox__what" class:guess
         >{#if project}<span class="dbox__mark"
             ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} /></span
-          >{/if}<span>{what}</span></span
+          >{/if}<span>{what}</span>{#if faces.length > 0}<span class="dbox__faces" aria-hidden="true"
+            >{#each faces as f (f)}<Avatar size="xs" name={f} />{/each}</span
+          >{/if}</span
       >
       {#if sub}<span class="dbox__sub">{sub}</span>{/if}
+      {#if children}<span class="dbox__more">{@render children()}</span>{/if}
       {#each clashes as c (c)}<span class="dbox__clash">{c}</span>{/each}
     </span>
     {#if href}<span class="dbox__go" aria-hidden="true">›</span>{/if}
@@ -104,6 +115,15 @@
     .dbox--done {
       opacity: 0.55;
     }
+    /* On dark paper the dimmed box still reads (Neon M9). */
+    :global(:root[data-theme='dark']) .dbox--done {
+      opacity: 0.75;
+    }
+    @media (prefers-color-scheme: dark) {
+      :global(:root:not([data-theme='light'])) .dbox--done {
+        opacity: 0.75;
+      }
+    }
     .dbox__band {
       display: flex;
       justify-content: space-between;
@@ -131,6 +151,22 @@
       align-items: center;
       padding: var(--space-s);
       min-block-size: var(--touch-target);
+    }
+    .dbox__faces {
+      display: inline-flex;
+      margin-inline-start: var(--space-xs);
+      vertical-align: middle;
+    }
+    .dbox__faces > :global(* + *) {
+      margin-inline-start: calc(var(--space-2xs) * -1);
+    }
+    .dbox__more:empty {
+      display: none;
+    }
+    .dbox__more {
+      display: grid;
+      gap: var(--space-2xs);
+      font-size: var(--text-xs);
     }
     .dbox__at {
       font-family: var(--font-mono);
@@ -200,6 +236,14 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    /* A trip's legs wrap: their destination and «llega» are the point
+       (Neon B2), never cut at the box's edge. */
+    .dbox--compact .dbox__more {
+      white-space: normal;
+    }
+    .dbox--compact:has(.dbox__more:not(:empty)) .dbox__body {
+      white-space: normal;
     }
     .dbox--compact .dbox__what {
       display: inline-flex;

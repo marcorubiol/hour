@@ -67,6 +67,7 @@ export function listPageArgs(query: ListPageQuery): Record<string, unknown> {
     p_mailout_pick: f.envio ? (f.r ?? 'todos') : null,
     p_kind: f.clase ?? null,
     p_city: f.zona?.trim() || null,
+    p_stage: f.etapa ?? null,
     p_ids_only: Boolean(query.idsOnly),
   };
   return Object.fromEntries(Object.entries(args).filter(([, v]) => v !== null && v !== false));

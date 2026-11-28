@@ -66,7 +66,9 @@
   import type { Commitment } from '$lib/people';
   import { performanceRoster } from '$lib/planner';
   import Select from '$lib/components/Select.svelte';
-  import { boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
+  import { boloCollect, boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
+  import { fmtCurrency, type MoneyBolo } from '$lib/money';
+  import { stayMapParts, stayOn } from '$lib/stay';
   import { usePins } from '$lib/stores/pins.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { performanceBoloQueryOptions, projectBolosQueryOptions } from '$lib/bolo-queries';
@@ -81,9 +83,11 @@
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
   import { daysBetween } from '$lib/away';
   import { passFigure, passWhenWord } from '$lib/pass-read';
-  import { hotelPlace, logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import StayBlock, { staysOfDayQuery } from '$lib/components/StayBlock.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
+  import TripGroup from '$lib/components/TripGroup.svelte';
   import type { RoadsheetTrip } from '$lib/roadsheet';
   import { dayOf } from '$lib/running-order';
   import { hasJsonContent } from '$lib/components/JsonKV.svelte';
@@ -764,7 +768,12 @@
 
   // ── Hechos y «Falta» (ADR-139 p2 A) ────────────────────────────────────
   // La hora de la función, en el reloj de la sala (regla de zona horaria).
-  let startTime = $derived(passFigure(perf?.start_at, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
+  /* THE PASE SAYS THE HOUR THE DAY SAYS (Neon B4): the running order tells
+     its show's hour, a change kept offline included; until it does, the
+     row's. Two hours side by side was the bug. */
+  let orderStart = $state<string | null | undefined>(undefined);
+  let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
+  let startTime = $derived(passFigure(effectiveStart, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
 
   // Los enlaces de la hoja de ruta: la misma lectura (y caché) que su página.
   // Solo los ve quien edita la función; para el resto la respuesta es un
@@ -816,7 +825,18 @@
   });
   const closeHand = (thing: string, estado: ManualEstado | null) => $handMutation.mutate({ thing, estado });
 
-  const today = localDayISO();
+  /* The day follows the clock (review of 28-11): a record left open on the
+     eve turns into the gig mode at midnight without a reload. */
+  let dayTick = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (dayTick = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+  let today = $derived(localDayISO(dayTick));
+  /** A thing of the project's list that is the hotel («Reservar l'hotel»). */
+  function isHotelThing(name: string): boolean {
+    return /hotel|hostal|allotjament|alojamiento|hébergement|accommodation/i.test(name);
+  }
   let missingInput = $derived<PerformanceMissingInput | null>(
     perf && bundle
       ? {
@@ -825,7 +845,7 @@
           hold_notice_days: perf.hold_notice_days,
           roster: performanceRoster(bundle),
           commitments: perf.commitments,
-          start_at: perf.start_at,
+          start_at: effectiveStart,
           hasBolo: boloReadable ? currentBoloId !== null : null,
           // An expired link opens nothing (ADR-163 § 2): it does not count.
           roadsheetLinks: $sharesQuery.isSuccess
@@ -916,13 +936,21 @@
     }));
     if (hand) {
       for (const m of manualReading.open) {
-        boxes.push({ id: m.id, label: m.name, done: false, urgent: isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
+        // The project's «Reservar l'hotel» is done once a stay holds the night (review of 28-11).
+        const byStay = sleepsHere && isHotelThing(m.name);
+        boxes.push({ id: m.id, label: m.name, done: byStay, urgent: !byStay && isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
       }
       for (const m of manualReading.closed) {
         if (m.state.estado === 'hecho') boxes.push({ id: m.id, label: m.name, done: true, rank: thingRank(preparation, m.id) });
       }
     }
-    return boxes.sort((x, y) => x.rank - y.rank).map(({ rank: _rank, ...b }) => b);
+    if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: sleepsHere, rank: Number.MAX_SAFE_INTEGER });
+    // ONE AMBER (review of 28-11): only the box of the stub's first line with hurry.
+    const amber = passLines.find((l) => l.urgent);
+    const amberBox = amber ? lineThing(amber.id) : null;
+    return boxes
+      .sort((x, y) => x.rank - y.rank)
+      .map(({ rank: _rank, ...b }) => ({ ...b, urgent: Boolean(b.urgent) && b.id === amberBox }));
   });
 
   /** «La función es en 2 días»: why a thing with hurry has it. */
@@ -954,9 +982,9 @@
     }
   }
   /** The project's own things still open: a box and the text that opens «Hecho» / «Aquí no hace falta». */
-  let handLines = $derived<PassLine[]>(
+  let handLines = $derived.by<PassLine[]>(() =>
     perf && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today
-      ? manualReading.open.map((m) => ({
+      ? manualReading.open.filter((m) => !(sleepsHere && isHotelThing(m.name))).map((m) => ({
           id: m.id,
           text: m.name,
           verbs: [],
@@ -1001,7 +1029,7 @@
   const LINE_THING: Record<string, string> = { hold_deadline: 'status', no_time: 'hours', nobody_going: 'team', roadsheet_unshared: 'sheet' };
   const lineThing = (id: string) => LINE_THING[id] ?? id;
   let urgentIds = $derived(new Set(readiness.filter((b) => b.urgent && b.id !== 'status').map((b) => b.id as string)));
-  let passLines = $derived<PassLine[]>(
+  let passLines = $derived.by<PassLine[]>(() =>
     canEdit
       ? [
           ...readiness.filter((b) => !b.done).flatMap((b) => boxLine(b) ?? []),
@@ -1015,6 +1043,13 @@
           .concat(handLines.map((l) => (l.urgent ? { ...l, reason: urgentReason() } : l)))
           .sort((a, b) => thingRank(preparation, lineThing(a.id)) - thingRank(preparation, lineThing(b.id)))
           .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
+          .concat(
+            hotelAsked && !projectHotelThing && !sleepsHere
+              ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
+              : [],
+          )
+          // ONE AMBER per screen: the first thing with hurry keeps it, the rest are open and neutral.
+          .map((l, i, all) => (l.urgent && all.findIndex((x) => x.urgent) !== i ? { ...l, urgent: false, reason: undefined } : l))
       : [],
   );
 
@@ -1022,36 +1057,83 @@
   let passPlace = $derived(
     [perf?.venue?.name ?? perf?.venue_name, placeLine].filter(Boolean).join(' · '),
   );
+  /* H8 (ADR-270): THE PASS IN TWO MODES. Until the eve, preparing: the stub
+     says what is missing. On the day, the gig: what is done folds and the
+     acts are the ones you need there, big: the load-in dock, the hotel,
+     the venue's call and the team. */
+  let gigMode = $derived(Boolean(perf && perf.status !== 'cancelled' && perf.performed_at.slice(0, 10) === today));
   let passActs = $derived.by<PassAct[]>(() => {
     if (!perf) return [];
     const out: PassAct[] = [];
-    // «Hablar» (ADR-214): only with a bolo behind it (no bolo, no board).
-    if (boardView?.bolo) {
-      out.push({
-        id: 'talk',
-        label: t('pass.talk', locale),
-        lead: true,
-        count: boardNew,
-        ariaLabel: boardNew > 0 ? t('pass.talk_new', locale, { n: boardNew }) : undefined,
-        onclick: () => (talkOpen = true),
-        testid: 'pass-talk',
-      });
-    }
     const call = venueCall(perf.venue?.contacts);
-    if (call?.phone) {
-      out.push({ id: 'call', label: t('ahora.call', locale), href: telHref(call.phone), ariaLabel: t('ahora.call_aria', locale, { name: call.name }) });
-    }
     const v = perf.venue;
     const mapParts = v?.address ? [v.address, v.city ?? perf.city] : [v?.name ?? perf.venue_name, v?.city ?? perf.city];
+    // «Hablar» is «Equipo» now (S9): the board of the bolo's people, next to
+    // «Llamar» to the venue. Only with a bolo behind it (no bolo, no board).
+    const team: PassAct | null = boardView?.bolo
+      ? {
+          id: 'talk',
+          label: t('pass.talk', locale),
+          lead: !gigMode,
+          count: boardNew,
+          ariaLabel: boardNew > 0 ? t('pass.talk_new', locale, { n: boardNew }) : undefined,
+          onclick: () => (talkOpen = true),
+          testid: 'pass-talk',
+        }
+      : null;
+    const callAct: PassAct | null = call?.phone
+      ? {
+          id: 'call',
+          label: gigMode ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale),
+          href: telHref(call.phone),
+          ariaLabel: t('ahora.call_aria', locale, { name: call.name }),
+        }
+      : null;
+    if (gigMode) {
+      if (mapsHref(mapParts) !== null)
+        out.push({ id: 'load', label: t(logistics.load_access ? 'pass.act_load' : 'stay.venue_map', locale), map: mapParts, ariaLabel: logistics.load_access ?? undefined, testid: 'pass-load' });
+      const night = stayOn(dayStays, dayIso).tonight;
+      if (night) out.push({ id: 'hotel', label: t('stay.map', locale), map: stayMapParts(night), testid: 'pass-hotel' });
+      if (callAct) out.push(callAct);
+      out.push(team ?? { id: 'team', label: t('pass.talk', locale), href: '#who-goes' });
+      return out;
+    }
+    if (team) out.push(team);
+    if (callAct) out.push(callAct);
     if (mapsHref(mapParts) !== null) out.push({ id: 'map', label: t('ahora.map', locale), map: mapParts });
     // «Compartir» (ADR-222, ADR-230): sharing lives in the pass. The dialog
     // opens for everyone; whoever cannot edit the performance cannot manage
     // links (the endpoint would answer 403), so it shows them only the preview.
     // While «Hoja de ruta sin compartir» offers it right above, once (neon M7).
     if (!missing.some((m) => m.kind === 'roadsheet_unshared')) {
-      out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+      // Whoever cannot edit only previews the sheet (M6): the button says so.
+      out.push({ id: 'sheet', label: t(canEdit ? 'pass.share' : 'pass.see_sheet', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
     }
     return out;
+  });
+
+  /* S9 (ADR-270): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
+     cobrado en parte · 5.512 € · con Teatro de las Esquinas ›»: a tap to its
+     money (Cuentas), another to the conversation. The money only for whoever
+     reads it (`read:money`, the bolo link); the venue for everyone. */
+  // The project's bolos come from the money feed (`MoneyBolo`): fee and collected ride along.
+  let boloMoney = $derived(currentBolo as unknown as MoneyBolo | null);
+  let boloHead = $derived.by(() => {
+    if (!perf?.project || !currentBolo || !boloReadable) return null;
+    const m = boloMoney;
+    const state = m ? boloCollect(m) : 'none';
+    return {
+      href: lensOn('books') ? booksHref(perf.project.id, { boloId: currentBolo.id }) : null,
+      text: [
+        currentBolo.function_count === 1
+          ? t('perf.bolo_functions_one', locale)
+          : t('perf.bolo_functions_other', locale, { n: currentBolo.function_count }),
+        state === 'none' ? null : t(state === 'full' ? 'books.status_paid' : state === 'partial' ? 'books.pill_partial' : 'books.pill_unpaid', locale),
+        m?.fee_amount ? fmtCurrency(m.fee_amount, m.fee_currency, locale) : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    };
   });
 
   // ── El día, parada a parada (ADR-213) ──────────────────────────────────
@@ -1076,8 +1158,16 @@
     })),
   );
   let perfTrips = $derived<RoadsheetTrip[]>($tripsQuery.data?.items ?? []);
-  let tripExtras = $derived<TripStop[]>(
-    perfTrips.flatMap((d) => tripStops(d.id, d.stages, (iso) => dayOf(iso, dayTz) === dayIso)),
+  /* EACH TRIP OF THE DAY IS A GROUP (P3): «Furgo · Bernat» with its legs,
+     «Tren · Anouk, Pau, Júlia, Laia» with its own, in the order they leave.
+     They were two stops each woven into the running order, with neither the
+     trip nor who goes in it. */
+  let dayTrips = $derived(
+    perfTrips
+      .map((d) => ({ trip: d, stops: tripStops(d.id, d.stages, (iso) => dayOf(iso, dayTz) === dayIso) }))
+      .filter((x) => x.stops.length > 0)
+      .sort((a, b) => Date.parse(a.stops[0].at) - Date.parse(b.stops[0].at))
+      .map((x) => x.trip),
   );
   let asideTrips = $derived.by(() => {
     if (!dayIso) return [];
@@ -1150,15 +1240,35 @@
   }
 
   let logistics = $derived(logisticsLines(perf?.logistics));
-  let hotelLine = $derived(logistics.hotel ?? null);
-  /** The hotel's «Mapa», when its line holds an address (ADR-256). */
-  let hotelMap = $derived(hotelPlace(hotelLine));
+  /* THE HOTEL AS DATA (H2, ADR-270): the project's stays that touch the
+     day, the same cache as Hoy's piece and the trip. The night is a stop
+     when there is one, or when whoever edits can write it there. */
+  const staysQuery = createQuery(
+    toStore(() => ({ ...staysOfDayQuery(perf?.project?.id ?? '', dayIso), enabled: Boolean(perf?.project?.id && dayIso) })),
+  );
+  let dayStays = $derived($staysQuery.data?.items ?? []);
+  /* THE HOTEL IN «FALTA» (H8): asked of a confirmed performance still ahead
+     when a trip of it leaves or comes back on another day (someone sleeps
+     away); done once a stay touches the day. */
+  /** A stay holds the night of the performance (not the one left that morning: review of 28-11). */
+  let sleepsHere = $derived(stayOn(dayStays, dayIso).tonight !== null);
+  let hotelAsked = $derived(
+    Boolean(perf && canEdit && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today && $staysQuery.isSuccess) &&
+      (sleepsHere || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
+  );
+  /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
+  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => isHotelThing(m.name)));
+  function writeHotel() {
+    const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
+    add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    add?.click();
+  }
+
   let dayExtras = $derived<ExtraStop[]>([
-    ...tripExtras,
     // The show without an hour: a stop with a dash (the running order drops
     // it once a row is the show).
     { key: 'show', kind: 'show', at: null },
-    ...(hotelLine ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
+    ...((dayStays.length > 0 || canEdit) && perf?.project ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
   ]);
 
   // What hangs on the stops: the address and the load access on the arrival,
@@ -1271,7 +1381,7 @@
       slim
       {crumbs}
       {title}
-      tools={canInvite
+      tools={canInvite && !gigMode
         ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
         : []}
     />
@@ -1301,6 +1411,7 @@
       boxes={passBoxes}
       lines={passLines}
       closed={passClosed}
+      mode={gigMode ? 'gig' : 'prep'}
     >
       {#snippet tag()}
         {#if canEdit}
@@ -1339,6 +1450,21 @@
         {/if}
       {/snippet}
     </RecordPass>
+
+    {#if boloHead || withWhom}
+      <!-- S9: the bolo and who it is with, one tap each. -->
+      <p class="perf__bolo-head" data-testid="perf-bolo-head">
+        <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
+        {#if boloHead}
+          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
+        {/if}
+        {#if withWhom}<span class="perf__bolo-with"
+            >{boloHead ? '· ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
+              >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
+            ></span
+          >{/if}
+      </p>
+    {/if}
 
 
     <!-- ADR-103: «quién va», con el reparto al lado. Sube: es lo que se
@@ -1449,6 +1575,22 @@
           {/if}
         </ul>
       {/if}
+      {#if dayTrips.length > 0}
+        <div class="perf__trips" data-testid="perf-trips">
+          {#each dayTrips as tr (tr.id)}
+            <TripGroup
+              title={tr.title}
+              legs={tr.stages.filter((st) => [st.depart_at, st.arrive_at].some((iso) => iso && dayOf(iso, dayTz) === dayIso))}
+              people={tr.going}
+              tz={tr.tz ?? dayTz}
+              {viewerTz}
+              {locale}
+              href={`/h/planner?peek=date/${tr.id}`}
+              route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
+            />
+          {/each}
+        </div>
+      {/if}
       <RunningOrder
         target="performance"
         id={perf.id}
@@ -1457,8 +1599,9 @@
         {viewerTz}
         {locale}
         placing="stops"
-        title={t(perf.start_at ? 'pass.day_title' : 'pass.day_title_open', locale)}
+        title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
+        onstart={(at) => (orderStart = at)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />
@@ -1656,9 +1799,17 @@
         <span class="hours__w perf__stop-show">{t('desk.anchor_show', locale)}</span>
       {:else if stop.kind === 'night'}
         <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
-        {#if hotelLine}<span class="hours__n">{hotelLine}</span>{/if}
-        {#if hotelMap}
-          <span class="perf__hang-acts"><MapLink class="perf__hang-act" parts={hotelMap} changeIn="settings">{t('ahora.map', locale)}</MapLink></span>
+        {#if perf!.project}
+          <StayBlock
+            compact
+            projectId={perf!.project.id}
+            dayIso={perf!.performed_at.slice(0, 10)}
+            performanceId={perf!.id}
+            city={perf!.venue?.city ?? perf!.city}
+            country={perf!.venue?.country ?? perf!.country}
+            {canEdit}
+            {locale}
+          />
         {/if}
       {:else}
         {@const trip = stop as TripStop}
@@ -1899,6 +2050,33 @@
 
 <style>
   @layer components {
+    /* S9: the bolo under the pass, one line, each part a door. */
+    .perf__bolo-head {
+      margin: 0;
+      line-height: 1.6;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+    }
+    .perf__bolo-with {
+      white-space: nowrap;
+    }
+    .perf__bolo-head a {
+      display: inline-block;
+      min-block-size: var(--touch-target);
+      padding-block: var(--space-xs);
+      color: var(--text-color);
+      text-decoration: none;
+    }
+    .perf__bolo-head a:hover {
+      text-decoration: underline;
+    }
+    .perf__bolo-eye {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing-loose);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
     .perf__bolo-line {
       display: flex;
       flex-wrap: wrap;
@@ -2030,6 +2208,7 @@
     .perf__hang-acts :global(.perf__hang-act) {
       display: inline-flex;
       align-items: center;
+      min-block-size: var(--touch-target);
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);
@@ -2048,6 +2227,12 @@
       color: var(--text-muted);
     }
 
+    /* P3: the day's trips, one group each, above the running order. */
+    .perf__trips {
+      display: grid;
+      gap: var(--space-s);
+      margin-block-end: var(--space-m);
+    }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {
       display: flex;

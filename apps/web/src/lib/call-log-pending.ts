@@ -30,6 +30,12 @@ export interface PendingCall {
   locale: Locale;
   /** Las listas y el hilo se vuelven a leer tras escribir o deshacer. */
   refresh: (conversationId: string) => void;
+  /**
+   * «¿Y ahora?» (C5, ADR-263): lo que la conversación cambia tras la llamada,
+   * desde el instante en que quedó escrita (lo de fuera hasta ahí, atendido;
+   * el siguiente paso, si llamas tú). Se escribe con ella y se deshace con ella.
+   */
+  after?: (occurredAt: string) => Record<string, unknown> | null;
 }
 
 let pending: PendingCall | null = null;
@@ -64,10 +70,19 @@ export async function holdCall(p: PendingCall) {
 export async function commitCall(): Promise<boolean> {
   const p = take();
   if (!p) return true;
+  let written = false;
   try {
-    await mutateJSON('POST', `/api/conversations/${p.conversationId}/events`, p.event);
+    const res = await mutateJSON<{ item?: { occurred_at?: string } }>('POST', `/api/conversations/${p.conversationId}/events`, p.event);
+    written = true;
+    const patch = p.after?.(res?.item?.occurred_at ?? new Date().toISOString());
+    if (patch) await mutateJSON('PATCH', `/api/conversations/${p.conversationId}`, patch);
     return true;
   } catch (err) {
+    // The call is written and only «¿Y ahora?» failed: say so, and do not ask to log it again (it would double).
+    if (written) {
+      addToast({ tone: 'warning', title: t('call.after_not_saved', p.locale), message: t('call.after_not_saved_hint', p.locale) });
+      return true;
+    }
     addToast({
       tone: 'danger',
       title: t('conversations.not_recorded', p.locale),
@@ -105,13 +120,15 @@ export function flushCall() {
   const p = take();
   if (!p) return;
   try {
-    void fetch(`/api/conversations/${p.conversationId}/events`, {
-      method: 'POST',
-      keepalive: true,
-      credentials: 'same-origin',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(p.event),
-    }).catch(() => {});
+    const send = (method: string, url: string, body: unknown) =>
+      fetch(url, { method, keepalive: true, credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    // Both leave now, side by side (Neon B6): a `.then` after an unloading page never runs.
+    // The call carries its own instant (a second ago if it was «now»), and «¿Y ahora?» settles
+    // up to that same instant, whichever lands first: never ahead of the call.
+    const at = p.event.occurred_at ?? new Date(Date.now() - 1000).toISOString();
+    const patch = p.after?.(at);
+    void send('POST', `/api/conversations/${p.conversationId}/events`, { ...p.event, occurred_at: at }).catch(() => {});
+    if (patch) void send('PATCH', `/api/conversations/${p.conversationId}`, patch).catch(() => {});
   } catch {
     /* the page is going: nothing to tell */
   }

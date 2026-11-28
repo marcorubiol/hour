@@ -497,10 +497,13 @@
      up, so arriving at the Month shows it opening too. Short, and not at all
      for a reader who asked for less motion. */
   let picked = $state<string | null>(null);
+  /* NOT TODAY BY ITSELF (P2, revisión 28-11): opened at today, the day
+     filled the fold and no day ahead was on screen. Only a day asked for
+     (Hoy, a link) opens on arrival; the rest open when tapped. */
   $effect(() => {
     untrack(() => {
-      if (picked === null) {
-        picked = pickWanted ?? todayIso;
+      if (picked === null && pickWanted) {
+        picked = pickWanted;
         onPick?.(picked);
       }
     });

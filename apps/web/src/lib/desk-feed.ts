@@ -742,6 +742,11 @@ export function rankWaiting(feed: readonly DeskBucket[], now: Date, opts: Waitin
   };
 }
 
+/** A conversation's own next step (`conv-`, `back-`): not a reply, a «voy» or a proposal. */
+function isConversationStep(item: DeskItem): boolean {
+  return item.concern === 'conversation' && (item.id.startsWith('conv-') || item.id.startsWith('back-'));
+}
+
 /** The ranked rows with their tier: 0 overdue, 1 today, 2 this week, 3 a «voy» of next week. */
 function rankTiered(
   feed: readonly DeskBucket[],
@@ -764,6 +769,10 @@ function rankTiered(
         }
         // A task inside its warning (`lead_days`) is this week's, whatever its due day.
         const t = tier ?? (item.concern === 'task' && item.dueLabel === 'due' ? 2 : null);
+        // ONE COUNT (S12, `$lib/ours-to-answer`): a conversation's step is
+        // ours when its day has come, as Conversations' «Nos toca» says; the
+        // ones later this week wait on their day in the Planner's margin.
+        if (t === 2 && isConversationStep(item)) continue;
         if (t !== null) tiered.push({ tier: t, day: item.day ?? '', item });
       }
   }

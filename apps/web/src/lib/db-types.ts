@@ -4351,7 +4351,8 @@ export type Database = {
           project_id: string
           seen_at: string | null
           seen_by: string | null
-          share_id: string
+          reporter_id: string | null
+          share_id: string | null
           source: string
           workspace_id: string
         }
@@ -4375,7 +4376,8 @@ export type Database = {
           project_id: string
           seen_at?: string | null
           seen_by?: string | null
-          share_id: string
+          reporter_id?: string | null
+          share_id?: string | null
           source?: string
           workspace_id: string
         }
@@ -4399,7 +4401,8 @@ export type Database = {
           project_id?: string
           seen_at?: string | null
           seen_by?: string | null
-          share_id?: string
+          reporter_id?: string | null
+          share_id?: string | null
           source?: string
           workspace_id?: string
         }
@@ -4582,6 +4585,104 @@ export type Database = {
           },
           {
             foreignKeyName: "schedule_slot_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      stay: {
+        Row: {
+          address: string | null
+          check_in: string
+          check_in_time: string | null
+          check_out: string
+          check_out_time: string | null
+          city: string | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          date_id: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string
+          notes: string | null
+          performance_id: string | null
+          phone: string | null
+          project_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          address?: string | null
+          check_in: string
+          check_in_time?: string | null
+          check_out: string
+          check_out_time?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name: string
+          notes?: string | null
+          performance_id?: string | null
+          phone?: string | null
+          project_id: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Update: {
+          address?: string | null
+          check_in?: string
+          check_in_time?: string | null
+          check_out?: string
+          check_out_time?: string | null
+          city?: string | null
+          country?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string
+          notes?: string | null
+          performance_id?: string | null
+          phone?: string | null
+          project_id?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stay_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stay_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspace"
@@ -6239,6 +6340,21 @@ export type Database = {
           venue_name: string | null
         }[]
       }
+      said_yes: {
+        Args: {
+          p_city: string
+          p_conversation_id: string
+          p_days?: string[]
+          p_fee_amount?: number
+          p_status: Database["public"]["Enums"]["performance_status"]
+          p_venue_name: string
+        }
+        Returns: Json
+      }
+      conversation_event_said: {
+        Args: { e: Database["public"]["Tables"]["conversation_event"]["Row"] }
+        Returns: string
+      }
       conversation_feed: {
         Args: {
           p_city?: string
@@ -6256,6 +6372,7 @@ export type Database = {
           p_relation?: string
           p_season?: boolean
           p_season_line_ids?: string[]
+          p_stage?: string
           p_tag?: string
           p_temp?: string
           p_turn?: string
@@ -7696,6 +7813,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      late_state: { Args: { p_performance_id: string }; Returns: Json }
       list_calendar_shares: {
         Args: { p_workspace_id: string }
         Returns: {
@@ -8662,6 +8780,10 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      report_late: {
+        Args: { p_minutes?: number; p_note?: string; p_performance_id: string }
+        Returns: Json
       }
       report_roadsheet_late: {
         Args: { p_minutes?: number; p_note?: string; p_token: string }
@@ -9912,6 +10034,7 @@ export type Database = {
         | "cancelled"
         | "unavailable"
         | "not_now"
+        | "booked"
       mailout_status:
         | "draft"
         | "review"
@@ -10203,6 +10326,7 @@ export const Constants = {
         "cancelled",
         "unavailable",
         "not_now",
+        "booked",
       ],
       mailout_status: [
         "draft",
