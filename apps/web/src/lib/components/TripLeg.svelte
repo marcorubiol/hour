@@ -15,7 +15,7 @@
    */
   import { dualTime, hourMark } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
-  import { legRoute, type TravelStageRow } from '$lib/travel-stage';
+  import { arrivesDaysLater, legRoute, type TravelStageRow } from '$lib/travel-stage';
 
   type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
     depart_tz?: string | null;
@@ -39,11 +39,13 @@
   let route = $derived(legRoute(leg));
   let departs = $derived(leg.depart_at ? hour(leg.depart_at, leg.depart_tz) : null);
   let arrives = $derived(leg.arrive_at ? t('ahora.arrives', locale, { time: hour(leg.arrive_at, leg.arrive_tz) }) : null);
+  /** «llega 7h +1»: it lands another day (review 5). */
+  let later = $derived(arrivesDaysLater(leg, tz || viewerTz));
 </script>
 
 <span class="leg" data-mode={leg.mode} data-testid="trip-leg"
   >{#if time && departs}<span class="leg__at">{departs}</span>{/if}<span class="leg__mode">{t(`planner.mode_${leg.mode}`, locale)}</span
-  >{#if route}<span class="leg__route">{route}</span>{/if}{#if arrives}<span class="leg__arr">{arrives}</span>{/if}</span
+  >{#if route}<span class="leg__route">{route}</span>{/if}{#if arrives}<span class="leg__arr">{arrives}{#if later > 0}<sup class="leg__plus" title={t('planner.ro_next_day', locale)}>+{later}</sup>{/if}</span>{/if}</span
 >
 
 <style>
@@ -69,6 +71,9 @@
     .leg__arr {
       color: var(--leg-faint, var(--text-faint));
       white-space: nowrap;
+    }
+    .leg__plus {
+      margin-inline-start: var(--space-2xs);
     }
     .leg__arr::before {
       content: '· ';

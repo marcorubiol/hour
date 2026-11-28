@@ -256,6 +256,23 @@ export function tripSpanPatch(
   return null;
 }
 
+/**
+ * HOW MANY DAYS LATER A LEG ARRIVES (review 5): the «+1» of «llega 7h +1»,
+ * each end read in its own clock (its zone, else the trip's). 0 when it
+ * lands the day it leaves, or when an hour is missing.
+ */
+export function arrivesDaysLater(
+  s: Pick<TravelStageRow, 'depart_at' | 'arrive_at'> & { depart_tz?: string | null; arrive_tz?: string | null },
+  tz: string,
+): number {
+  if (!s.depart_at || !s.arrive_at) return 0;
+  const day = (iso: string, zone: string) =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+  const a = Date.parse(`${day(s.depart_at, s.depart_tz || tz)}T00:00:00Z`);
+  const b = Date.parse(`${day(s.arrive_at, s.arrive_tz || tz)}T00:00:00Z`);
+  return Math.max(0, Math.round((b - a) / 86_400_000));
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,

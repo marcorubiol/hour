@@ -65,7 +65,7 @@
   import TripLeg from '../TripLeg.svelte';
   import { viewerTimeZone } from '$lib/datetime';
   import type { PickedPlace } from '$lib/places';
-  import { clockText, dayOf, endFor, instantFor, parseClock } from '$lib/running-order';
+  import { clockText, endFor, instantFor, parseClock } from '$lib/running-order';
   import {
     TRANSPORT_MODES,
     chainedFrom,
@@ -479,7 +479,6 @@
   {#if open}
     <ol class="hours__list">
       {#each stages as s (s.id)}
-        {@const late = s.arrive_at ? dayOf(s.arrive_at, arriveZoneOf(s)) !== dayIso : false}
         {@const zn = zoneNote(s, tz)}
         {#if editing === s.id}
           <li class="hours__row hours__row--edit">
@@ -652,10 +651,7 @@
               <!-- The one shape of a leg (S3, `TripLeg`): the hour it leaves
                    in the column, then mode, «sitio → sitio», «llega». -->
               <span class="hours__at"
-                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if late}<sup
-                    class="hours__plus"
-                    title={t('planner.ro_next_day', locale)}>+1</sup
-                  >{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
+                >{#if s.depart_at}{clockText(s.depart_at, departZoneOf(s))}{/if}{#if zn}<span class="hours__n ts__zone" title={t('planner.trip_zone_note', locale)}
                     >{zn}</span
                   >{/if}</span
               >

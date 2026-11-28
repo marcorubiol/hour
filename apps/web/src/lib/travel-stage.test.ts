@@ -4,6 +4,7 @@ import {
   StageInputSchema,
   TRANSPORT_MODES,
   chainedFrom,
+  arrivesDaysLater,
   legRoute,
   placeStage,
   sameOrder,
@@ -301,5 +302,19 @@ describe('tripSpanPatch (review 2 and 9)', () => {
     ).toEqual({ starts_at: '2026-12-26T00:00:00.000Z', ends_at: null, all_day: true });
     // A trip timed by hand, whose legs never had hours, keeps its hours.
     expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: null, all_day: false }, [], [], madrid)).toBeNull();
+  });
+});
+
+describe('arrivesDaysLater (review 5)', () => {
+  it('a night train arrives a day later; a morning one the same day', () => {
+    expect(arrivesDaysLater({ depart_at: '2026-12-26T22:00:00Z', arrive_at: '2026-12-27T06:00:00Z' }, 'Europe/Madrid')).toBe(1);
+    expect(arrivesDaysLater({ depart_at: '2026-12-26T08:00:00Z', arrive_at: '2026-12-26T12:00:00Z' }, 'Europe/Madrid')).toBe(0);
+  });
+  it('reads each end in its own clock, and is 0 without both hours', () => {
+    // Leaves 23h30 Madrid, lands 23h50 London the same day.
+    expect(
+      arrivesDaysLater({ depart_at: '2026-12-26T22:30:00Z', arrive_at: '2026-12-26T23:50:00Z', arrive_tz: 'Europe/London' }, 'Europe/Madrid'),
+    ).toBe(0);
+    expect(arrivesDaysLater({ depart_at: null, arrive_at: '2026-12-27T06:00:00Z' }, 'Europe/Madrid')).toBe(0);
   });
 });
