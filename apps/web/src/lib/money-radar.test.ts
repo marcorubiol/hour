@@ -3,6 +3,7 @@ import {
 	attentionItems,
 	boloCredits,
 	boloMoney,
+	collectTarget,
 	contractDue,
 	contractState,
 	boloSeason,
@@ -151,6 +152,16 @@ describe('boloCredits (A2: the advance at signing belongs to the invoice)', () =
 		const covered = boloMoney(bolo({ id: 'z', collected: 5512, fee_amount: 5200 }), ctx([inv]));
 		expect(covered.aging?.state).toBe('paid');
 		expect(covered.overdue).toBe(false);
+	});
+});
+
+describe('collectTarget (one base for «cobrado X / Y»)', () => {
+	it('measures against the live document, draft included, else the fee', () => {
+		const b = bolo({ id: 'z', fee_amount: 5200, collected: 1560 });
+		expect(collectTarget(boloMoney(b, ctx()))).toBe(5200);
+		const draft = invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512 });
+		expect(collectTarget(boloMoney(b, ctx([draft])))).toBe(5512);
+		expect(collectTarget(boloMoney(bolo({ id: 'n', fee_amount: null }), ctx()))).toBe(null);
 	});
 });
 

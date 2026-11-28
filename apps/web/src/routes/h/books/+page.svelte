@@ -62,6 +62,7 @@
     boloMoney,
     boloSeason,
     boloStatusLabel,
+    collectTarget,
     esTaxLines,
     expectedInflow,
     fmtFee,
@@ -1266,7 +1267,7 @@
                             </div>
                             <div class="sheet__col">
                               <p class="sheet__h">{t('books.sheet_money', locale)}</p>
-                              <p class="sheet__num">{t('books.collected_of', locale, { collected: fmtMoney(m.collected), fee: m.fee === null ? DASH : fmtMoney(m.fee) })}</p>
+                              <p class="sheet__num">{t('books.collected_of', locale, { collected: fmtMoney(m.collected), fee: collectTarget(m) === null ? DASH : fmtMoney(collectTarget(m)!) })}</p>
                               {#if spent.length > 0}
                                 <p class="sheet__faint">{t('books.expenses', locale)}: {spent.map((e) => `${e.description} ${fmtMoney(Number(e.amount))}`).join(' · ')}</p>
                               {/if}

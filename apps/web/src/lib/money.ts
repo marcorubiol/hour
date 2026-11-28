@@ -766,6 +766,15 @@ export function boloMoney(b: MoneyBolo, ctx: MoneyContext): BoloMoney {
 	};
 }
 
+/**
+ * What «collected» is measured against, in one base: the live document's
+ * total (taxes in) when there is one, draft included; else the fee. «cobrado
+ * 1.560 / 5.200» on an invoice of 5.512 mixed the two (M1, 28-11).
+ */
+export function collectTarget(m: Pick<BoloMoney, 'doc' | 'fee'>): number | null {
+	return m.doc ? Number(m.doc.total) : m.fee;
+}
+
 // ── Registrar un cobro (ADR-123) ──
 
 interface PaymentProposal {
