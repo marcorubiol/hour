@@ -133,8 +133,8 @@
     /* Two lines, as a messaging app draws a chat (ADR-176; diseño 2026-11-05):
        who and when; what was said last and how many are new. The right
        column is two slots on one vertical: the time over the figure. «Ya
-       está» takes the time's slot, on hover or focus where there is a
-       pointer, always on a touch screen. A third, quiet line only when the
+       está» takes the time's slot on hover or focus where there is a
+       pointer; on a touch screen it sits under the time. A third, quiet line only when the
        row has context the list does not already say. */
     .chat {
       position: relative;
@@ -282,9 +282,20 @@
         opacity: 0;
       }
     }
+    /* Touch: the time keeps its slot (when they wrote is what «Nos toca»
+       needs, revisión 28-11); the act goes under it, or a line lower when
+       the unread count holds that end. */
     @media not ((hover: hover) and (pointer: fine)) {
-      .chat--act .chat__when {
-        display: none;
+      .chat--act .chat__act {
+        grid-area: count;
+      }
+      .chat--act.is-new .chat__act {
+        grid-area: auto;
+        grid-column: side;
+        grid-row: 3;
+      }
+      .chat--act.is-new .chat__ctx {
+        grid-column: body;
       }
     }
 
