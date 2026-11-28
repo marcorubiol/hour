@@ -43,6 +43,8 @@
       `chip--${size}`,
       selected && 'chip--selected',
       disabled && !onclick && 'chip--disabled',
+      // A finger's reach on a coarse pointer (S11): the invisible 44px target of base.css.
+      onclick && !onRemove && 'hit',
     ]
       .filter(Boolean)
       .join(' ')

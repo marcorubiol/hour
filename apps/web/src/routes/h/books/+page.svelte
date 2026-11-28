@@ -1227,7 +1227,7 @@
       {#snippet resultRow(scope: ResultScope, nested: boolean)}
         {#each scope.figures as f, i (f.currency)}
           <tr class="res__row" class:res__row--line={nested} data-scope={scope.kind}>
-            <th scope="row">{#if i === 0}{#if nested}<a class="res__link" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
+            <th scope="row">{#if i === 0}{#if nested}<a class="res__link hit" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
             <td class="res__num">{fmtCurrency(f.collected, f.currency)}</td>
             <td class="res__num">{fmtCurrency(f.pending, f.currency)}</td>
             <td class="res__num">{fmtCurrency(f.spent, f.currency)}</td>
@@ -1265,7 +1265,7 @@
             <ul class="card__rows" role="list">
               {#each owedList.slice(0, CARD_ROWS) as r (r.bolo.id)}
                 <li class="card__row">
-                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                  <button type="button" class="card__what hit" onclick={() => openBolo(r.bolo)}>
                     <span class="card__who">{r.money.doc?.payer?.name ?? r.bolo.venue_name ?? r.bolo.project?.name ?? DASH}</span>
                     <span class="card__why">{[r.money.doc?.number, owedWhy(r.money)].filter(Boolean).join(' · ')}</span>
                   </button>
@@ -1278,7 +1278,7 @@
               {/each}
             </ul>
             {#if owedList.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={() => showLedger('owed')}>{t('books.card_see_all', locale, { n: owedList.length })}</button>
+              <button type="button" class="card__more hit" onclick={() => showLedger('owed')}>{t('books.card_see_all', locale, { n: owedList.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1295,7 +1295,7 @@
               {#each invoiceList.slice(0, CARD_ROWS) as r (r.bolo.id)}
                 {@const verb = invoiceAct(r)}
                 <li class="card__row" data-why={r.why}>
-                  <button type="button" class="card__what" onclick={() => openBolo(r.bolo)}>
+                  <button type="button" class="card__what hit" onclick={() => openBolo(r.bolo)}>
                     <span class="card__who">{r.bolo.venue_name ?? r.bolo.city ?? r.bolo.project?.name ?? DASH}{#if r.bolo.city && r.bolo.venue_name}<span class="card__city">{` · ${r.bolo.city}`}</span>{/if}</span>
                     <span class="card__why">{lastDayWords(r)}</span>
                   </button>
@@ -1305,7 +1305,7 @@
               {/each}
             </ul>
             {#if invoiceList.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={() => showLedger('to_invoice')}>{t('books.card_see_all', locale, { n: invoiceList.length })}</button>
+              <button type="button" class="card__more hit" onclick={() => showLedger('to_invoice')}>{t('books.card_see_all', locale, { n: invoiceList.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1324,7 +1324,7 @@
             <ul class="card__rows" role="list">
               {#each debts.slice(0, CARD_ROWS) as d (d.personId)}
                 <li class="card__row">
-                  <button type="button" class="card__what" onclick={showExpenses}>
+                  <button type="button" class="card__what hit" onclick={showExpenses}>
                     <span class="card__who">{d.name ?? t('books.owed_someone', locale)}</span>
                     <span class="card__why">{t(d.advances.length === 1 ? 'books.card_debts_advances_one' : 'books.card_debts_advances_many', locale, { n: d.advances.length })}</span>
                   </button>
@@ -1334,7 +1334,7 @@
               {/each}
             </ul>
             {#if debts.length > CARD_ROWS}
-              <button type="button" class="card__more" onclick={showExpenses}>{t('books.card_see_all', locale, { n: debts.length })}</button>
+              <button type="button" class="card__more hit" onclick={showExpenses}>{t('books.card_see_all', locale, { n: debts.length })}</button>
             {/if}
           {/if}
         </section>
@@ -1345,7 +1345,7 @@
         <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
           <BlockHead title={t('books.card_result', locale)} display>
             {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
-            <button type="button" class="block-head__act" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
+            <button type="button" class="block-head__act hit" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
           </BlockHead>
           {@render cardFigure([[r.currency, r.left], ...result.total.slice(1).map((x): [string, number] => [x.currency, x.left])], t('books.no_taxes', locale))}
           {#if loading}
@@ -1368,7 +1368,7 @@
             {#each attentionRest as item (item.kind + item.bolo.id)}
               <li class="att__row" data-kind={item.kind}>
                 <span class="att__what">
-                  <button type="button" class="att__who" onclick={() => openBolo(item.bolo)}>
+                  <button type="button" class="att__who hit" onclick={() => openBolo(item.bolo)}>
                     {item.bolo.venue_name ?? item.bolo.project?.name ?? DASH}
                   </button>
                   {#if item.bolo.city}<span class="att__ctx">{` · ${item.bolo.city}`}</span>{/if}
@@ -1423,12 +1423,12 @@
       <section class="ledger" id="mny-ledger" aria-label={t('books.ledger', locale)} data-help-step="books-ledger">
         <div class="ledger__tabrow">
         <div class="ledger__tabs" role="tablist" aria-label={t('books.ledger', locale)}>
-          <button type="button" role="tab" aria-selected={tab === 'bolos'} onclick={() => (tab = 'bolos')}>{t('books.tab_bolos', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'bolos'} onclick={() => (tab = 'bolos')}>{t('books.tab_bolos', locale)}</button>
           {#if anyDocMode}
-            <button type="button" role="tab" aria-selected={tab === 'documents'} onclick={() => (tab = 'documents')}>{t('books.documents', locale)}</button>
+            <button type="button" class="hit" role="tab" aria-selected={tab === 'documents'} onclick={() => (tab = 'documents')}>{t('books.documents', locale)}</button>
           {/if}
-          <button type="button" role="tab" aria-selected={tab === 'expenses'} onclick={() => (tab = 'expenses')}>{t('books.expenses', locale)}</button>
-          <button type="button" role="tab" aria-selected={tab === 'income'} onclick={() => (tab = 'income')}>{t('books.income_tab', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'expenses'} onclick={() => (tab = 'expenses')}>{t('books.expenses', locale)}</button>
+          <button type="button" class="hit" role="tab" aria-selected={tab === 'income'} onclick={() => (tab = 'income')}>{t('books.income_tab', locale)}</button>
         </div>
         </div>
 
@@ -1472,7 +1472,7 @@
                   {#if grouped}
                     <tr class="book__group">
                       <th colspan="8" scope="rowgroup">
-                        <button type="button" class="book__obra" onclick={() => group.slug && openProject(group.slug, group.workspaceId)} disabled={!group.slug}>
+                        <button type="button" class="book__obra hit" onclick={() => group.slug && openProject(group.slug, group.workspaceId)} disabled={!group.slug}>
                           <span class="book__dot"></span>{group.name}
                         </button>
                       </th>
@@ -1485,13 +1485,13 @@
                     <tr class="book__row" class:is-open={markedId === b.id} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
-                        <button type="button" class="book__toggle" aria-haspopup="dialog" onclick={() => openBolo(b)}>
+                        <button type="button" class="book__toggle hit" aria-haspopup="dialog" onclick={() => openBolo(b)}>
                           {#if b.venue_name}{b.venue_name}{#if b.city}<span class="book__city">{` · ${b.city}`}</span>{/if}{:else}{b.city || b.project?.name || DASH}{/if}
                         </button>
                       </td>
                       <td class="book__status"><StateBadge label={boloStatusLabel(b.status, locale)} tone={boloStatusTone(b.status)} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num"><button type="button" class="book__fee" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
+                      <td class="book__num"><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
                       <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__num book__owed">{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__collect">
