@@ -310,6 +310,13 @@
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */
     --surface-hollow-edge: var(--border-color-dark);
+    /* A door, not a thing: the card that only leads to a lens (Hoy's
+       Planner card, ADR-254). Translucent paper and quiet ink, so it sits
+       behind the day tiles; full paper when pointed at. */
+    --door-paper: color-mix(in oklch, var(--bg-ultra-light) 40%, transparent);
+    --door-paper-hover: var(--bg-ultra-light);
+    --door-edge: var(--border-color-light);
+    --door-ink: var(--text-muted);
 
     /* the kind word — AWAY / ON TOUR */
     --away-word: var(--text-muted);

@@ -9086,3 +9086,13 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit.
+
+## [2026-11-28] ADR-254 · La tarjeta a Planner de «Lo que viene» es una puerta translúcida (enmienda ADR-250 § 2)
+
+**Contexto.** Marco, 28-11-2026, usando la app de gira: la tarjeta que lleva al Planificador en Hoy pesa como una ficha de día; la quiere «más semitransparente o algo así».
+
+**Decisión.** La casilla de Planner (escritorio ancho y móvil) conserva forma, raya y radio, pero lleva papel translúcido (`--door-paper`, el blanco al 40 %) y tinta apagada (`--door-ink`); al pasar el ratón, o al pulsar en el móvil, toma el papel entero y la tinta de título. Los tokens `--door-*` viven en `tokens.css` para cualquier tarjeta que solo lleva a una lente.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit.
