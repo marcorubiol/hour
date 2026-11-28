@@ -1,15 +1,21 @@
 /**
- * The printable proforma (ADR-162): what the page of one proforma reads and
- * the pure rules that turn it into a document. The server
- * (`/api/invoices/:id/proforma`) gathers it under the caller's RLS; the page
- * (`/proforma/:id`) draws it and the browser prints or saves the PDF.
+ * The printable invoice (ADR-162, extended by ADR-261): what the page of one
+ * document reads and the pure rules that turn it into paper. The server
+ * (`/api/invoices/:id/document`) gathers it under the caller's RLS; the page
+ * (`/invoice/:id`) draws it and the browser prints or saves the PDF; the
+ * «Emitir» sheet shows the same drawing before the invoice goes out.
  *
- * Only proformas. A factura that has been issued sits next to Verifactu
- * (ADR-087): printing one is a fiscal act with its own rules, not a page.
+ * A proforma, a factura and a rectificativa are the same drawing with a
+ * different title and, for the two legal ones, the fiscal mentions the law
+ * asks for (RD 1619/2012 art. 6): the date of the operation when it is not
+ * the issue date, the invoice a rectificativa corrects, the VAT ID of an EU
+ * client, the reverse-charge mention, and the Verifactu QR.
  *
  * Nothing here invents a party. A field that is not on record comes back as
  * missing, and the page says so in a discreet gap that never prints.
  */
+
+import { countryCode, euVatId, EU } from '$lib/einvoice/country';
 
 /** The printed subset of a fiscal identity: `fiscal_identity_snapshot`'s shape. */
 export interface FiscalPrint {
@@ -69,10 +75,28 @@ export interface ProformaTaxLine {
   ordinal: number;
 }
 
-export interface ProformaDocument {
+export type InvoiceDocType = 'factura' | 'proforma' | 'rectificativa';
+
+/** What a rectificativa says about the invoice it corrects. */
+export interface RectifiedRef {
   id: string;
   number: string | null;
+  issued_on: string;
+  mode: 'difference' | 'substitution';
+  code: 'R1' | 'R2' | 'R3' | 'R4';
+  reason: string;
+}
+
+export interface ProformaDocument {
+  id: string;
+  doc_type: InvoiceDocType;
+  number: string | null;
   status: string;
+  /** Fecha de la operación, when it is not the issue date (set at issue). */
+  operation_date: string | null;
+  /** The tax regime the document was made under (ISO-2), if known. */
+  country: string | null;
+  rectifies: RectifiedRef | null;
   issued_on: string;
   due_on: string | null;
   payment_condition: string | null;
@@ -83,6 +107,8 @@ export interface ProformaDocument {
   project: { name: string } | null;
   /** The space that bills: where its issuer data is completed (ADR-168). */
   workspace_slug: string | null;
+  /** Who pays, to complete its fiscal data from the «Emitir» sheet. */
+  payer_organization_id: string | null;
   issuer: ProformaParty;
   payer: ProformaParty;
   lines: ProformaLine[];
@@ -174,4 +200,63 @@ export function resolveParty(input: {
   const row = toFiscalPrint(input.row);
   if (row) return { state: 'ok', name, fiscal: row };
   return { state: input.pointer ? 'hidden' : 'none', name, fiscal: null };
+}
+
+/** A legal invoice (factura or rectificativa): the fiscal rules apply. */
+export function isLegal(doc: Pick<ProformaDocument, 'doc_type'>): boolean {
+  return doc.doc_type !== 'proforma';
+}
+
+/** The i18n key of the document's title. */
+export function titleKey(doc: Pick<ProformaDocument, 'doc_type'>): string {
+  return doc.doc_type === 'factura' ? 'invoice_doc.title_factura' : doc.doc_type === 'rectificativa' ? 'invoice_doc.title_rectificativa' : 'proforma.title';
+}
+
+/** A party's country as ISO-2: its own, else (for the issuer) the regime's. */
+export function partyCountry(party: Pick<ProformaParty, 'fiscal'>, fallback: string | null = null): string | null {
+  return countryCode(party.fiscal?.country) ?? countryCode(fallback);
+}
+
+/**
+ * The client is a business in ANOTHER EU country: the invoice goes without
+ * Spanish VAT and with the reverse-charge mention (art. 69.Uno.1 LIVA, art.
+ * 196 Directive 2006/112/EC), and both VAT IDs print. False when either
+ * country is unknown: Hour never guesses a tax regime.
+ */
+export function isIntraEu(doc: Pick<ProformaDocument, 'issuer' | 'payer' | 'country'>): boolean {
+  const from = partyCountry(doc.issuer, doc.country);
+  const to = partyCountry(doc.payer);
+  return !!from && !!to && from !== to && EU.has(from) && EU.has(to);
+}
+
+/** The mention an intra-EU invoice carries instead of VAT (RD 1619/2012 art. 6.1.m). */
+export const REVERSE_CHARGE_REASON = 'Inversión del sujeto pasivo. Operación no sujeta al IVA español (art. 69.Uno.1 LIVA; art. 196 Directiva 2006/112/CE)';
+
+/** The taxes an intra-EU invoice carries: no VAT, the mention; no IRPF (a foreign payer withholds nothing). */
+export const REVERSE_CHARGE_TAX_LINES = [
+  { label: 'IVA', kind: 'exempt' as const, rate_pct: 0, exempt_reason: REVERSE_CHARGE_REASON },
+];
+
+/**
+ * An intra-EU draft that still charges VAT or withholds IRPF: the «Emitir»
+ * sheet proposes the reverse charge before it goes out.
+ */
+export function needsReverseCharge(doc: Pick<ProformaDocument, 'issuer' | 'payer' | 'country' | 'tax_lines' | 'status' | 'doc_type'>): boolean {
+  return doc.status === 'draft' && isLegal(doc) && isIntraEu(doc) && doc.tax_lines.some((t) => t.kind !== 'exempt');
+}
+
+/** The EU VAT ID a party prints on an intra-EU invoice, null otherwise. */
+export function partyVatId(doc: Pick<ProformaDocument, 'issuer' | 'payer' | 'country'>, role: 'issuer' | 'payer'): string | null {
+  if (!isIntraEu(doc)) return null;
+  const party = doc[role];
+  return euVatId(party.fiscal?.tax_id, partyCountry(party, role === 'issuer' ? doc.country : null));
+}
+
+/** What stops a legal draft from being issued: each party's missing fields. */
+export function issueBlockers(doc: Pick<ProformaDocument, 'issuer' | 'payer' | 'doc_type'>): { issuer: (keyof FiscalPrint)[]; payer: (keyof FiscalPrint)[] } {
+  if (!isLegal(doc)) return { issuer: [], payer: [] };
+  return {
+    issuer: doc.issuer.state === 'hidden' ? [] : missingFields(doc.issuer),
+    payer: doc.payer.state === 'hidden' ? [] : missingFields(doc.payer),
+  };
 }

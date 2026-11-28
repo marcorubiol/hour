@@ -1,0 +1,188 @@
+/**
+ * One invoice as a document (ADR-162, ADR-261), read under the caller's JWT:
+ * what the printable page, the «Emitir» sheet and the Facturae and UBL
+ * exports all draw from. RLS is the gate (`read:money` on the project, or a
+ * workspace admin); a fiscal record comes back only to who may read it.
+ */
+
+import type { RequestEvent } from '@sveltejs/kit';
+import * as v from 'valibot';
+import { extractAccessToken } from '$lib/auth';
+import { pgGet, type SupabaseEnv } from '$lib/supabase';
+import { pgErrorResponse } from '$lib/server/errors';
+import { json } from '$lib/server/http';
+import { countryCode } from '$lib/einvoice/country';
+import {
+  FISCAL_PRINT_FIELDS,
+  resolveParty,
+  type InvoiceDocType,
+  type ProformaDocument,
+  type ProformaLine,
+  type ProformaTaxLine,
+  type RectifiedRef,
+} from '$lib/proforma';
+
+const IdSchema = v.pipe(v.string(), v.uuid());
+
+type InvoiceRow = {
+  id: string;
+  number: string | null;
+  status: string;
+  doc_type: InvoiceDocType;
+  issued_on: string;
+  operation_date: string | null;
+  due_on: string | null;
+  payment_condition: string | null;
+  notes: string | null;
+  currency: string;
+  country: string | null;
+  subtotal: number;
+  total: number;
+  workspace_id: string;
+  payer_organization_id: string | null;
+  payer_fiscal_identity_id: string | null;
+  issuer_snapshot: unknown;
+  payer_snapshot: unknown;
+  rectifies_invoice_id: string | null;
+  rectification_mode: RectifiedRef['mode'] | null;
+  rectification_code: RectifiedRef['code'] | null;
+  rectification_reason: string | null;
+  rectified: { id: string; number: string | null; issued_on: string } | null;
+  project: { name: string } | null;
+  payer: { name: string } | null;
+  lines: ProformaLine[];
+  tax_lines: ProformaTaxLine[];
+};
+
+type FiscalRow = Record<string, unknown> & { id: string };
+
+export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: string): Promise<ProformaDocument | null> {
+  const { data: invoices } = await pgGet<InvoiceRow>(env, 'invoice', jwt, {
+    search: {
+      id: `eq.${id}`,
+      deleted_at: 'is.null',
+      select: [
+        'id,number,status,doc_type,issued_on,operation_date,due_on,payment_condition,notes,currency,country,subtotal,total',
+        'workspace_id,payer_organization_id,payer_fiscal_identity_id,issuer_snapshot,payer_snapshot',
+        'rectifies_invoice_id,rectification_mode,rectification_code,rectification_reason',
+        'rectified:rectifies_invoice_id(id,number,issued_on)',
+        'project:project_id(name)',
+        'payer:workspace_organization!invoice_workspace_payer_organization_fkey(name)',
+        'lines:invoice_line(description,quantity,unit_amount,line_total)',
+        'tax_lines:invoice_tax_line(id,label,kind,rate_pct,base_amount,amount,exempt_reason,ordinal)',
+      ].join(','),
+      'lines.order': 'created_at.asc',
+    },
+  });
+  const inv = invoices[0];
+  if (!inv) return null;
+
+  const { data: workspaces } = await pgGet<{
+    name: string;
+    slug: string;
+    country: string | null;
+    fiscal_identity_id: string | null;
+    account_id: string;
+  }>(env, 'workspace', jwt, {
+    search: { id: `eq.${inv.workspace_id}`, select: 'name,slug,country,fiscal_identity_id,account_id' },
+  });
+  const ws = workspaces[0] ?? null;
+
+  let issuerId = ws?.fiscal_identity_id ?? null;
+  if (!inv.issuer_snapshot && !issuerId && ws) {
+    const { data: accounts } = await pgGet<{ default_fiscal_identity_id: string | null }>(env, 'account', jwt, {
+      search: { id: `eq.${ws.account_id}`, select: 'default_fiscal_identity_id' },
+    });
+    issuerId = accounts[0]?.default_fiscal_identity_id ?? null;
+  }
+
+  const wanted = [inv.issuer_snapshot ? null : issuerId, inv.payer_snapshot ? null : inv.payer_fiscal_identity_id].filter(
+    (x): x is string => Boolean(x),
+  );
+  const rows = new Map<string, FiscalRow>();
+  if (wanted.length > 0) {
+    const { data } = await pgGet<FiscalRow>(env, 'fiscal_identity', jwt, {
+      search: { id: `in.(${wanted.join(',')})`, select: ['id', ...FISCAL_PRINT_FIELDS].join(',') },
+    });
+    for (const row of data) rows.set(row.id, row);
+  }
+
+  return {
+    id: inv.id,
+    doc_type: inv.doc_type,
+    number: inv.number,
+    status: inv.status,
+    issued_on: inv.issued_on,
+    operation_date: inv.operation_date,
+    country: countryCode(inv.country) ?? countryCode(ws?.country),
+    rectifies:
+      inv.doc_type === 'rectificativa' && inv.rectified && inv.rectification_mode && inv.rectification_code
+        ? {
+            id: inv.rectified.id,
+            number: inv.rectified.number,
+            issued_on: inv.rectified.issued_on,
+            mode: inv.rectification_mode,
+            code: inv.rectification_code,
+            reason: inv.rectification_reason ?? '',
+          }
+        : null,
+    due_on: inv.due_on,
+    payment_condition: inv.payment_condition,
+    notes: inv.notes,
+    currency: inv.currency,
+    subtotal: Number(inv.subtotal),
+    total: Number(inv.total),
+    project: inv.project,
+    workspace_slug: ws?.slug ?? null,
+    payer_organization_id: inv.payer_organization_id,
+    issuer: resolveParty({
+      snapshot: inv.issuer_snapshot,
+      pointer: issuerId,
+      row: issuerId ? rows.get(issuerId) : null,
+      name: ws?.name,
+    }),
+    payer: resolveParty({
+      snapshot: inv.payer_snapshot,
+      pointer: inv.payer_fiscal_identity_id,
+      row: inv.payer_fiscal_identity_id ? rows.get(inv.payer_fiscal_identity_id) : null,
+      name: inv.payer?.name,
+    }),
+    lines: inv.lines.map((l) => ({
+      description: l.description,
+      quantity: Number(l.quantity),
+      unit_amount: Number(l.unit_amount),
+      line_total: Number(l.line_total),
+    })),
+    tax_lines: inv.tax_lines.map((tx) => ({
+      ...tx,
+      rate_pct: Number(tx.rate_pct),
+      base_amount: Number(tx.base_amount),
+      amount: Number(tx.amount),
+    })),
+  };
+}
+
+/** The common shell of a route that answers with one document. */
+export async function invoiceDocumentRoute(
+  event: Pick<RequestEvent, 'request' | 'params' | 'platform' | 'locals' | 'route'>,
+  answer: (doc: ProformaDocument) => Promise<Response>,
+): Promise<Response> {
+  const { request, params, platform, locals, route } = event;
+  if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
+  const env = platform.env as unknown as SupabaseEnv;
+  const jwt = extractAccessToken(request);
+  if (!jwt) return json({ error: 'missing_authorization' }, 401);
+  const idParsed = v.safeParse(IdSchema, (params as Record<string, string>).id);
+  if (!idParsed.success) return json({ error: 'invalid_id' }, 400);
+  try {
+    const doc = await loadInvoiceDocument(env, jwt, idParsed.output);
+    if (!doc) return json({ error: 'not_found' }, 404);
+    return await answer(doc);
+  } catch (err) {
+    return pgErrorResponse(
+      err,
+      { route: `GET ${route.id ?? '/api/invoices/[id]'}`, requestId: locals.requestId },
+      { passUpstream: [401, 403] },
+    );
+  }
+}

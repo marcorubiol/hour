@@ -647,6 +647,9 @@
     /* The project monogram's dense tile (IdentityMark `mini`): its height;
        the width is always × 5/3 (ADR-210), so 12 by 20. */
     --mark-mini: 0.75rem;
+    /* The Verifactu QR of an issued invoice (ADR-261): between 30 and 40 mm on
+       paper (Orden HAC/1177/2024), so a physical length, not a rem. */
+    --invoice-qr-size: 32mm;
 
     --border-size: var(--line-hairline);
     --border-width: var(--border-size);
