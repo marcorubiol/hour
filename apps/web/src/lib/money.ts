@@ -438,6 +438,14 @@ export function fmtCurrency(amount: number, currency: string | null, locale: Loc
 	return numberFormat(locale, 0, currency || 'EUR').format(amount);
 }
 
+/**
+ * «148,35 €» when there are cents, «300 €» when there are none (S4, review
+ * B7): what is paid to a person, or a sum that must add up, keeps its cents.
+ */
+export function fmtAmount(amount: number, currency: string | null, locale: Locale = appLocale()): string {
+	return Number.isInteger(Math.round(amount * 100) / 100) ? fmtCurrency(amount, currency, locale) : fmtFee(amount, currency, locale);
+}
+
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */
 function wordOr(key: string, locale: Locale, fallback: string): string {
 	const out = t(key, locale);

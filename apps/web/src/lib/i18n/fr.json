@@ -3946,8 +3946,6 @@
   "books.remind_desc": "Un texte proposé : modifie-le si tu veux, copie-le ou ouvre-le dans ta messagerie.",
   "books.remind_subject": "Facture {number}",
   "books.remind_what": "la représentation du {date} à {venue}",
-  "books.remind_body": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {amount}, pour {what}. Nous l'attendions le {date}. Pouvez-vous nous dire quand elle sera réglée ?\n\nMerci.",
-  "books.remind_body_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {amount}, pour {what}. Pouvez-vous nous dire quand elle sera réglée ?\n\nMerci.",
   "books.remind_copy": "Copier",
   "books.remind_copied": "Texte copié",
   "books.remind_copy_failed": "Impossible de copier",
@@ -3957,5 +3955,12 @@
   "bolo.remind": "Relancer",
   "bolo.make_invoice": "Faire la facture",
   "books.debt_paid_partial": "Seules {saved} des {n} dépenses de {name} ont été marquées. Les autres sont peut-être d'un projet dont tu ne modifies pas l'argent.",
-  "books.debt_undo_partial": "{n} dépenses restent marquées comme remboursées."
+  "books.debt_undo_partial": "{n} dépenses restent marquées comme remboursées.",
+  "books.remind_what_many": "les représentations du {date} à {venue}",
+  "books.remind_late": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what}. Nous l'attendions le {date}. Pouvez-vous nous dire quand elle sera réglée ?\n\nMerci.",
+  "books.remind_late_rest": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what} : il reste {owed} à régler. Nous l'attendions le {date}. Pouvez-vous nous dire quand ce sera réglé ?\n\nMerci.",
+  "books.remind_due": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what}, à régler le {date}. Vous manque-t-il une information pour traiter le paiement ?\n\nMerci.",
+  "books.remind_due_rest": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what} : il reste {owed}, à régler le {date}. Vous manque-t-il une information pour traiter le paiement ?\n\nMerci.",
+  "books.remind_due_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what}. Pouvez-vous nous dire quand elle sera réglée ?\n\nMerci.",
+  "books.remind_due_rest_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what} : il reste {owed} à régler. Pouvez-vous nous dire quand ce sera réglé ?\n\nMerci."
 }

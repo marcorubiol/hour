@@ -373,3 +373,30 @@ export function moneyResult(input: ResultInput): MoneyResult {
 		lines: lines.sort((a, b) => weight(b) - weight(a) || a.name.localeCompare(b.name)),
 	};
 }
+
+// ── Recordar (K7, review B3) ────────────────────────────────────────────
+
+/** The text a reminder says, by where the debt stands. Literal keys: the dictionaries' guard reads them. */
+const REMIND_KEYS = {
+	late: 'books.remind_late',
+	late_rest: 'books.remind_late_rest',
+	due: 'books.remind_due',
+	due_rest: 'books.remind_due_rest',
+	due_nodate: 'books.remind_due_nodate',
+	due_rest_nodate: 'books.remind_due_rest_nodate',
+} as const;
+
+/**
+ * Which reminder fits: late («la esperábamos el…») or still in time («vence
+ * el…», never a past tense for a date to come), and the whole invoice or its
+ * rest after an advance («queda pendiente…», never the rest as if it were the
+ * invoice).
+ */
+export function remindKey(m: Pick<BoloMoney, 'overdue' | 'owed' | 'doc' | 'aging'>): (typeof REMIND_KEYS)[keyof typeof REMIND_KEYS] {
+	const rest = m.doc !== null && m.owed < Number(m.doc.total) - 0.005;
+	if (m.overdue) return rest ? REMIND_KEYS.late_rest : REMIND_KEYS.late;
+	const dated = Boolean(m.aging?.expectedOn);
+	if (rest) return dated ? REMIND_KEYS.due_rest : REMIND_KEYS.due_rest_nodate;
+	return dated ? REMIND_KEYS.due : REMIND_KEYS.due_nodate;
+}
+

@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, remindKey, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -66,6 +66,7 @@
     collectTarget,
     esTaxLines,
     fmtFee,
+    fmtAmount,
     fmtCurrency,
     fmtMoney,
     invoicesByBolo as groupInvoicesByBolo,
@@ -814,12 +815,20 @@
     const m = moneyOf(b);
     const doc = m.doc;
     remindBolo = b;
+    const voice = tradeFor(b.project?.workspace_id);
+    const venue = b.venue_name ?? b.city ?? '';
     const what = b.first_performed_at
-      ? t('books.remind_what', locale, { date: dayLabel(b.first_performed_at), venue: b.venue_name ?? b.city ?? '' }, tradeFor(b.project?.workspace_id))
-      : (b.venue_name ?? '');
-    const vars = { number: doc?.number ?? '', amount: Number.isInteger(m.owed) ? fmtCurrency(m.owed, m.currency) : fmtFee(m.owed, m.currency), what, date: m.aging?.expectedOn ? dayLabel(m.aging.expectedOn) : '' };
+      ? t(b.function_count > 1 ? 'books.remind_what_many' : 'books.remind_what', locale, { date: dayLabel(b.first_performed_at), venue }, voice)
+      : venue;
+    const vars = {
+      number: doc?.number ?? '',
+      total: fmtAmount(Number(doc?.total ?? m.owed), m.currency),
+      owed: fmtAmount(m.owed, m.currency),
+      what,
+      date: m.aging?.expectedOn ? dayLabel(m.aging.expectedOn) : '',
+    };
     remindSubject = t('books.remind_subject', locale, { number: doc?.number ?? '' });
-    remindText = t(m.aging?.expectedOn ? 'books.remind_body' : 'books.remind_body_nodate', locale, vars);
+    remindText = t(remindKey(m), locale, vars);
     remindOpen = true;
   }
   let remindMailto = $derived(
@@ -1662,6 +1671,7 @@
     {#if remindBolo && conversationHref(remindBolo)}
       <Button variant="quiet" onclick={() => { const href = conversationHref(remindBolo!); remindOpen = false; if (href) chaseIn(href); }}>{t('books.remind_conversation', locale)}</Button>
     {/if}
+    <Button variant="quiet" onclick={() => (remindOpen = false)}>{t('books.close', locale)}</Button>
     <Button variant="secondary" onclick={() => void copyRemind()}>{t('books.remind_copy', locale)}</Button>
     <a class="btn--primary btn--s" href={remindMailto} onclick={() => (remindOpen = false)}>{t('books.remind_mail', locale)}</a>
   {/snippet}

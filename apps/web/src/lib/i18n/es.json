@@ -3946,8 +3946,6 @@
   "books.remind_desc": "Un texto propuesto: cámbialo si quieres, cópialo o ábrelo en el correo.",
   "books.remind_subject": "Factura {number}",
   "books.remind_what": "la función del {date} en {venue}",
-  "books.remind_body": "Hola:\n\nOs escribo por la factura {number}, de {amount}, de {what}. La esperábamos el {date}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
-  "books.remind_body_nodate": "Hola:\n\nOs escribo por la factura {number}, de {amount}, de {what}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
   "books.remind_copy": "Copiar",
   "books.remind_copied": "Texto copiado",
   "books.remind_copy_failed": "No se ha podido copiar",
@@ -3957,5 +3955,12 @@
   "bolo.remind": "Recordar",
   "bolo.make_invoice": "Hacer factura",
   "books.debt_paid_partial": "De {name} solo se han marcado {saved} de {n} gastos. Los otros pueden ser de un proyecto cuyo dinero no editas.",
-  "books.debt_undo_partial": "{n} gastos siguen marcados como devueltos."
+  "books.debt_undo_partial": "{n} gastos siguen marcados como devueltos.",
+  "books.remind_what_many": "las funciones del {date} en {venue}",
+  "books.remind_late": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}. La esperábamos el {date}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
+  "books.remind_late_rest": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}: queda pendiente {owed}. Lo esperábamos el {date}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
+  "books.remind_due": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}, que vence el {date}. ¿Os falta algún dato para tramitar el pago?\n\nGracias.",
+  "books.remind_due_rest": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}: queda pendiente {owed}, que vence el {date}. ¿Os falta algún dato para tramitar el pago?\n\nGracias.",
+  "books.remind_due_nodate": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}. ¿Nos podéis decir cuándo se pagará?\n\nGracias.",
+  "books.remind_due_rest_nodate": "Hola:\n\nOs escribo por la factura {number}, de {total}, de {what}: queda pendiente {owed}. ¿Nos podéis decir cuándo se pagará?\n\nGracias."
 }

@@ -3946,8 +3946,6 @@
   "books.remind_desc": "A proposed text: change it if you like, copy it or open it in your mail.",
   "books.remind_subject": "Invoice {number}",
   "books.remind_what": "the show on {date} at {venue}",
-  "books.remind_body": "Hello,\n\nI am writing about invoice {number}, for {amount}, for {what}. We expected it on {date}. Could you tell us when it will be paid?\n\nThank you.",
-  "books.remind_body_nodate": "Hello,\n\nI am writing about invoice {number}, for {amount}, for {what}. Could you tell us when it will be paid?\n\nThank you.",
   "books.remind_copy": "Copy",
   "books.remind_copied": "Text copied",
   "books.remind_copy_failed": "Could not copy",
@@ -3957,5 +3955,12 @@
   "bolo.remind": "Remind",
   "bolo.make_invoice": "Make invoice",
   "books.debt_paid_partial": "Only {saved} of {name}'s {n} expenses were marked. The others may belong to a project whose money you do not edit.",
-  "books.debt_undo_partial": "{n} expenses are still marked as given back."
+  "books.debt_undo_partial": "{n} expenses are still marked as given back.",
+  "books.remind_what_many": "the shows from {date} at {venue}",
+  "books.remind_late": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}. We expected it on {date}. Could you tell us when it will be paid?\n\nThank you.",
+  "books.remind_late_rest": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is still outstanding. We expected it on {date}. Could you tell us when it will be paid?\n\nThank you.",
+  "books.remind_due": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}, due on {date}. Do you need anything else to process the payment?\n\nThank you.",
+  "books.remind_due_rest": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is outstanding, due on {date}. Do you need anything else to process the payment?\n\nThank you.",
+  "books.remind_due_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}. Could you tell us when it will be paid?\n\nThank you.",
+  "books.remind_due_rest_nodate": "Hello,\n\nI am writing about invoice {number}, for {total}, for {what}: {owed} is still outstanding. Could you tell us when it will be paid?\n\nThank you."
 }
