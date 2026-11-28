@@ -3955,5 +3955,7 @@
   "books.remind_conversation": "Aller à la conversation",
   "books.remind_text": "Texte",
   "bolo.remind": "Relancer",
-  "bolo.make_invoice": "Faire la facture"
+  "bolo.make_invoice": "Faire la facture",
+  "books.debt_paid_partial": "Seules {saved} des {n} dépenses de {name} ont été marquées. Les autres sont peut-être d'un projet dont tu ne modifies pas l'argent.",
+  "books.debt_undo_partial": "{n} dépenses restent marquées comme remboursées."
 }

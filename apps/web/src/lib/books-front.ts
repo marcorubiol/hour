@@ -194,6 +194,23 @@ export function expensesInScope<E extends Pick<ExpenseItem, 'workspace_id' | 'bo
 	});
 }
 
+/**
+ * Run one write per id and say which went through (review 3): «Pagado» marks
+ * each advance on its own, and one can fail (no `edit:money` in its project)
+ * while the others are saved. Never throws; the caller refreshes either way
+ * and offers «Deshacer» over `saved` only.
+ */
+export async function settleAll(
+	ids: readonly string[],
+	run: (id: string) => Promise<unknown>,
+): Promise<{ saved: string[]; failed: string[] }> {
+	const results = await Promise.allSettled(ids.map((id) => run(id)));
+	const saved: string[] = [];
+	const failed: string[] = [];
+	results.forEach((r, i) => (r.status === 'fulfilled' ? saved : failed).push(ids[i]!));
+	return { saved, failed };
+}
+
 // ── Otros ingresos (K4) ─────────────────────────────────────────────────
 
 /** Las clases de ingreso que no son un bolo (K4, ADR-259). `payment.category`. */

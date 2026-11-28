@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boloMoney, invoicesByBolo, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
-import { expensesInScope, moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
+import { expensesInScope, moneyResult, owedRows, settleAll, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
 import type { ExpenseItem } from './expense';
 
 // Saturday 28 November 2026, the day of the first Zaragoza function.
@@ -221,5 +221,12 @@ describe('a pinned tour (review 2)', () => {
 		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], projects: [{ id: 'vr' }] }, new Set(['zgz']), lines).map((e) => e.id)).toEqual(['gas', 'van', 'other']);
 		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], workspaceIds: ['w'] }, new Set(), lines)).toHaveLength(4);
 		expect(expensesInScope(feed, { isEmpty: true, workspaceIds: [], lineIds: [], projects: [] }, new Set(), lines)).toHaveLength(4);
+	});
+});
+
+describe('«Pagado» that half fails (review 3)', () => {
+	it('says which writes went through and never throws', async () => {
+		const run = (id: string) => (id === 'b' ? Promise.reject(new Error('forbidden')) : Promise.resolve(id));
+		await expect(settleAll(['a', 'b', 'c'], run)).resolves.toEqual({ saved: ['a', 'c'], failed: ['b'] });
 	});
 });

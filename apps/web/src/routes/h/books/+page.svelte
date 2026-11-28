@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, expensesInScope, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, expensesInScope, moneyResult, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -959,25 +959,42 @@
   });
 
   // ── «Pagado» (K5): everything owed to one person, given back at once ──
-  // Each advance is marked returned today; «Deshacer» unmarks the same ones.
-  async function markAll(ids: string[], reimbursed: boolean) {
-    await Promise.all(ids.map((id) => mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed })));
-    await queryClient.invalidateQueries({ queryKey: ['expenses'] });
+  // Each advance is marked returned today, one write each: one can fail (no
+  // edit:money in its project) while the others are saved. The card refreshes
+  // either way, and «Deshacer» unmarks only what was marked (review 3).
+  async function markAll(ids: readonly string[], reimbursed: boolean) {
+    try {
+      return await settleAll(ids, (id) => mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed }));
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: ['expenses'] });
+    }
   }
   let payingPerson = $state<string | null>(null);
+  async function undoPaid(ids: string[]) {
+    const { failed } = await markAll(ids, false);
+    if (failed.length > 0) addToast({ tone: 'danger', title: t('books.reimbursed_not_saved', locale), message: t('books.debt_undo_partial', locale, { n: failed.length }) });
+  }
   async function payPerson(d: TeamDebt) {
     if (payingPerson) return;
     payingPerson = d.personId;
-    const ids = d.advances.map((e) => e.id);
     try {
-      await markAll(ids, true);
-      addToast({
-        tone: 'success',
-        message: t('books.debt_paid', locale, { name: d.name ?? t('books.owed_someone', locale), amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
-        action: { label: t('ui.undo', locale), run: () => void markAll(ids, false) },
-      });
-    } catch (err) {
-      addToast({ tone: 'danger', title: t('books.reimbursed_not_saved', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+      const { saved, failed } = await markAll(d.advances.map((e) => e.id), true);
+      const name = d.name ?? t('books.owed_someone', locale);
+      const undo = saved.length > 0 ? { label: t('ui.undo', locale), run: () => void undoPaid(saved) } : undefined;
+      if (failed.length === 0) {
+        addToast({
+          tone: 'success',
+          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
+          action: undo,
+        });
+      } else {
+        addToast({
+          tone: 'danger',
+          title: t('books.reimbursed_not_saved', locale),
+          message: t('books.debt_paid_partial', locale, { name, saved: saved.length, n: d.advances.length }),
+          action: undo,
+        });
+      }
     } finally {
       payingPerson = null;
     }
