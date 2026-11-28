@@ -3753,6 +3753,9 @@
         </p>
       {/each}
       {#if dayThreads.length >= 2}
+        <!-- On a phone the strip had ~110px for a whole day and its hours
+             piled up (Neon B2): the boxes under it say every hour. -->
+        <div class="dayopen__strip">
         <DayStrip
           threads={dayThreads}
           win={dayWin}
@@ -3772,6 +3775,7 @@
           unplaced={[]}
           noHourWord={t('planner.no_hour', locale)}
         />
+        </div>
       {/if}
       {#if dayOrders.length > 0}
         <div class="dayopen__boxes" data-testid="day-boxes">
@@ -4366,6 +4370,11 @@
        on the NOTES rule, it becomes the band's first line. */
     /* THE DAY IS ALWAYS THE SAME (ADR-247): the boxes, 380 px, no wider. */
     /* THE OPEN DAY (ADR-249): the tinted card of «Waiting for you». */
+    @media (max-width: 47.999rem) {
+      .dayopen__strip {
+        display: none;
+      }
+    }
     .dayopen {
       display: grid;
       gap: var(--space-xs);
