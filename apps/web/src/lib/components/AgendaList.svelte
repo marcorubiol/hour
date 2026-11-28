@@ -672,7 +672,12 @@
         <div class="ag__marg">
           {#if steps.length > 0}
             {#if phone.current && !stepsOpen.has(day)}
-              <button type="button" class="ag__fold" aria-expanded="false" onclick={() => stepsOpen.add(day)}
+              <button
+                type="button"
+                class="ag__fold"
+                class:ag__fold--late={steps.some((s) => s.late)}
+                aria-expanded="false"
+                onclick={() => stepsOpen.add(day)}
                 >{stepsFoldLabel(steps.length)}</button
               >
             {:else}
@@ -1109,8 +1114,12 @@
       font-size: var(--text-xs);
       letter-spacing: var(--tracking-l);
       text-transform: uppercase;
-      color: var(--danger);
+      color: var(--text-color);
       cursor: pointer;
+    }
+    /* Red only when a step is overdue: red is kept for what is late. */
+    .ag__fold--late {
+      color: var(--danger);
     }
     .ag__card {
       padding-block-start: var(--space-2xs);
