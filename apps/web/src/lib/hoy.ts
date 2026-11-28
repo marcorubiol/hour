@@ -417,3 +417,12 @@ export function whoGoes(
   const say = (ids: Set<string>) => [...ids].flatMap((id) => names.get(id) ?? []);
   return { said: say(said), open: say(open) };
 }
+
+/**
+ * WHERE «+» OF «TE ESPERA» WRITES (ADR-HOY): the first pick that is one of
+ * the spaces a task can go to (the one in scope, today's performance's, the
+ * last used), else the first space.
+ */
+export function composerSpace(spaces: readonly { id: string }[], picks: readonly (string | null | undefined)[]): string {
+  return picks.find((id): id is string => Boolean(id) && spaces.some((w) => w.id === id)) ?? spaces[0]?.id ?? '';
+}

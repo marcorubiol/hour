@@ -24,6 +24,7 @@ import {
   waitingPills,
   waitingRowCount,
   whoGoes,
+  composerSpace,
 } from './hoy';
 import { resolveScope, type NavLine, type NavProject, type NavWorkspace } from './nav';
 import { upcoming } from './pulse';
@@ -451,5 +452,15 @@ describe('whoGoes: one source, each person once (ADR-HOY)', () => {
       ],
     };
     expect(whoGoes(p, names)).toEqual({ said: ['Anouk'], open: ['Bernat'] });
+  });
+});
+
+describe('composerSpace: «+» writes where today is (ADR-HOY)', () => {
+  const spaces = [{ id: 'personal' }, { id: 'cia' }, { id: 'other' }];
+  it('the space in scope, else today’s performance’s, else the last used, else the first', () => {
+    expect(composerSpace(spaces, ['other', 'cia', null])).toBe('other');
+    expect(composerSpace(spaces, [null, 'cia', 'other'])).toBe('cia');
+    expect(composerSpace(spaces, [null, 'gone', 'other'])).toBe('other');
+    expect(composerSpace(spaces, [null, null, null])).toBe('personal');
   });
 });

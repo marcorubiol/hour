@@ -38,7 +38,7 @@
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import { mobileReplyRows } from '$lib/mobile-replies';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -995,10 +995,23 @@
   // welcome's place while it lives; never two cards at once.
   let startSpace = $derived(startTarget(spacesOnScreen));
 
+  /* Where «+» writes (ADR-HOY): the one space in scope, else today's
+     performance's, else the last one used, never the personal one by default. */
+  const LAST_SPACE = 'hour.composer.space';
+  let lastWsId = $state<string | null>(null);
+  $effect(() => {
+    try {
+      lastWsId = localStorage.getItem(LAST_SPACE);
+    } catch {
+      lastWsId = null;
+    }
+  });
+  let todayWsId = $derived.by(() => {
+    const p = scopedPerfs.find((x) => x.id === cardPerformanceId);
+    return p ? perfWorkspaceId(p) : null;
+  });
   let defaultWsId = $derived(
-    scope.workspaceIds.length === 1 && taskSpaces.some((w) => w.id === scope.workspaceIds[0])
-      ? scope.workspaceIds[0]
-      : (taskSpaces[0]?.id ?? ''),
+    composerSpace(taskSpaces, [scope.workspaceIds.length === 1 ? scope.workspaceIds[0] : null, todayWsId, lastWsId]),
   );
   let composerTarget = $derived.by<TaskTarget>(() => {
     const ws = taskSpaces.find((w) => w.id === defaultWsId) ?? taskSpaces[0];
@@ -1027,6 +1040,12 @@
     })),
   );
   function onTaskCreated(task: TaskItem) {
+    try {
+      if (task.workspace_id) localStorage.setItem(LAST_SPACE, task.workspace_id);
+    } catch {
+      /* a private window keeps no last space */
+    }
+    lastWsId = task.workspace_id ?? lastWsId;
     if (byProject(taskProjectId(task), task.workspace_id)) return;
     const space = workspaces.find((w) => w.id === task.workspace_id);
     addToast({
