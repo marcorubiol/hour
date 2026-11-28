@@ -23,6 +23,7 @@ import {
   waitingDrawsPills,
   waitingPills,
   waitingRowCount,
+  whoGoes,
 } from './hoy';
 import { resolveScope, type NavLine, type NavProject, type NavWorkspace } from './nav';
 import { upcoming } from './pulse';
@@ -435,5 +436,20 @@ describe('comingLimit (ADR-250)', () => {
     expect(comingLimit(COMING_TILES_WIDE, true)).toBe(5);
     expect(comingLimit(COMING_TILES, false)).toBe(COMING_TILES);
     expect(comingLimit(1, true)).toBe(1);
+  });
+});
+
+describe('whoGoes: one source, each person once (ADR-HOY)', () => {
+  const names = new Map([['a', 'Anouk'], ['b', 'Bernat'], ['m', 'Marco']]);
+  it('«voy» is confirmed, the list without an answer is open, nobody twice', () => {
+    const p = {
+      person_ids: ['a', 'b', 'm', 'b'],
+      commitments: [
+        { person_id: 'a', state: 'going' as const },
+        { person_id: 'a', state: 'going' as const },
+        { person_id: 'm', state: 'not_going' as const },
+      ],
+    };
+    expect(whoGoes(p, names)).toEqual({ said: ['Anouk'], open: ['Bernat'] });
   });
 });

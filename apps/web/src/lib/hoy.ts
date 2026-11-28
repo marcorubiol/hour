@@ -401,3 +401,19 @@ export function yourStop(
   if (timed.length === 0) return null;
   return timed.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
 }
+
+/**
+ * WHO GOES, ONE SOURCE (ADR-HOY): who said «voy», and who is on the list
+ * without an answer, each person once, by name (unknown ids drop out).
+ */
+export function whoGoes(
+  p: Pick<PerformanceEvent, 'person_ids' | 'commitments'>,
+  names: ReadonlyMap<string, string>,
+): { said: string[]; open: string[] } {
+  const words = p.commitments ?? [];
+  const said = new Set(words.filter((c) => c.state === 'going').map((c) => c.person_id));
+  const answered = new Set(words.map((c) => c.person_id));
+  const open = new Set((p.person_ids ?? []).filter((id) => !answered.has(id)));
+  const say = (ids: Set<string>) => [...ids].flatMap((id) => names.get(id) ?? []);
+  return { said: say(said), open: say(open) };
+}

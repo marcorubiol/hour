@@ -45,7 +45,7 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, yourStop } from '$lib/hoy';
+  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
   import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
@@ -85,10 +85,6 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-HOY): one quiet line. */
     also?: readonly DateEvent[];
-    /** The piece's performance calls you and you have not answered (ADR-234):
-        it is answered here, not in «Te espera» (Marco, 23-11-2026). */
-    ask?: boolean;
-    onask?: (state: 'going' | 'not_going') => void;
     locale: Locale;
   }
 
@@ -110,8 +106,6 @@
     workspaces,
     me = null,
     also = [],
-    ask = false,
-    onask,
     locale,
   }: Props = $props();
 
@@ -284,15 +278,17 @@
     });
     return t('desk.also_today', locale, { list: list.join(' · ') });
   });
-  // Being on the list is not going (Marco, 23-11): until somebody says «voy»,
-  // the names are «On the list», not «Going» — else the piece says you go and,
-  // two lines down, asks whether you are going (24-11-2026).
-  let going = $derived.by((): { said: boolean; names: string } => {
-    if (!gig || !actionPerf) return { said: false, names: '' };
+  /* WHO GOES, ONE SOURCE (ADR-HOY): «Confirmados» said «voy»; «Sin
+     contestar» is the list without an answer; each person once. Without a
+     list on file, the sheet's people are «En la lista». */
+  let going = $derived.by(() => {
+    const none = { said: '', open: '', listed: '' };
+    if (!gig || !actionPerf) return none;
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
-    const said = (actionPerf.commitments ?? []).filter((c) => c.state === 'going').map((c) => names.get(c.person_id)).filter(Boolean);
-    if (said.length > 0) return { said: true, names: said.join(' · ') };
-    return { said: false, names: [...(sheet?.crew ?? []), ...(sheet?.cast ?? [])].map((c) => c.person?.full_name).filter(Boolean).join(' · ') };
+    const who = whoGoes(actionPerf, names);
+    if (who.said.length > 0 || who.open.length > 0) return { ...none, said: who.said.join(' · '), open: who.open.join(' · ') };
+    const listed = new Set([...(sheet?.crew ?? []), ...(sheet?.cast ?? [])].map((c) => c.person?.full_name).filter(Boolean));
+    return { ...none, listed: [...listed].join(' · ') };
   });
   let facts = $derived(
     gig
@@ -300,7 +296,9 @@
           call ? { k: t('ahora.venue', locale), v: [call.name, t(`ahora.contact_${call.by}`, locale)].filter(Boolean).join(', ') } : null,
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
           lines.hotel ? { k: t('ahora.hotel', locale), v: lines.hotel } : null,
-          going.names ? { k: t(going.said ? 'ahora.going' : 'ahora.on_list', locale), v: going.names } : null,
+          going.said ? { k: t('ahora.going', locale), v: going.said } : null,
+          going.open ? { k: t('ahora.unanswered', locale), v: going.open } : null,
+          going.listed ? { k: t('ahora.on_list', locale), v: going.listed } : null,
         ].filter((f): f is { k: string; v: string } => f !== null)
       : [],
   );
@@ -512,20 +510,6 @@
         </dl>
       {/if}
 
-      {#if ask && onask}
-        <!-- Today's call is answered in the piece it is about. The question
-             reads across the whole piece and the two answers sit under it,
-             half and half (24-11-2026, Marco: beside the buttons the sentence
-             was squeezed into a narrow column). No «To close · yours» over it:
-             the question says what it is. -->
-        <div class="piece__ask" data-testid="desk-day-ask">
-          <span class="piece__ask-q">{t('desk.day_ask_q', locale)}</span>
-          <span class="piece__acts piece__ask-acts">
-            <button type="button" class="piece__act" onclick={() => onask('not_going')}>{t('desk.no_puedo', locale)}</button>
-            <button type="button" class="piece__act" data-testid="desk-day-going" onclick={() => onask('going')}>{t('desk.voy', locale)}</button>
-          </span>
-        </div>
-      {/if}
 
       {#if boardHref || whoHref || acts}
         <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref) && acts && !(call?.phone && map))}>
@@ -930,23 +914,6 @@
     text-decoration: none;
     white-space: nowrap;
     transition: background var(--transition);
-  }
-  .piece__ask {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-s);
-    padding-block-start: var(--space-s);
-    border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
-  }
-  .piece__ask-q {
-    font-size: var(--text-m);
-  }
-  .piece__ask-acts :global(.piece__act) {
-    border: 0;
-    font-family: inherit;
-    cursor: pointer;
   }
   .piece__acts :global(.piece__act:hover) {
     background: var(--surface-focus-act-hover);

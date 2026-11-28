@@ -711,27 +711,8 @@
    * «Te han convocado» (ADR-235): the next two weeks' performances whose list
    * of who goes names you, and you have not said «voy» nor «no puedo».
    */
-  /* Today's call on the piece's own performance is answered in the piece
-     (Marco, 23-11-2026), so it leaves «Te espera». */
-  let pieceAsk = $derived.by(() => {
-    if (!me || !cardPerformanceId) return null;
-    const p = scopedPerfs.find((x) => x.id === cardPerformanceId);
-    return p &&
-      p.status !== 'cancelled' &&
-      perfDayKey(p) === today &&
-      (p.person_ids ?? []).includes(me) &&
-      !(p.commitments ?? []).some((c) => c.person_id === me)
-      ? p.id
-      : null;
-  });
-  async function answerPiece(state: 'going' | 'not_going') {
-    if (!pieceAsk || !me) return;
-    try {
-      await setCommitment(queryClient, 'performance', pieceAsk, me, state);
-    } catch (err) {
-      addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message: err instanceof ApiError ? err.message : t('perf.unexpected', locale) });
-    }
-  }
+  /* On the day of the performance it is no longer a question (ADR-HOY):
+     today's calls are not asked, here nor in the piece. */
   function convocations(): DeskConvocationInput[] {
     if (!me) return [];
     const until = plusDays(today, 14);
@@ -740,8 +721,7 @@
         const day = perfDayKey(p);
         return (
           p.status !== 'cancelled' &&
-          p.id !== pieceAsk &&
-          day >= today &&
+          day > today &&
           day <= until &&
           (p.person_ids ?? []).includes(me!) &&
           !(p.commitments ?? []).some((c) => c.person_id === me)
@@ -1182,8 +1162,6 @@
           {slipCtx}
           {me}
           also={alsoToday}
-          ask={pieceAsk !== null}
-          onask={answerPiece}
           {locale}
         />
       </div>
