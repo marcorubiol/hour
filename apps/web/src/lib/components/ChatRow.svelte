@@ -41,6 +41,18 @@
     /** Quién dijo lo último («Tú», «Laia», «Llamada»). */
     lead?: string | null;
     last?: string | null;
+    /**
+     * Te toca (ADR-261): un punto delante de lo último dicho, que sube la
+     * fila a la vista; `dueLabel` lo dice al lector de pantalla.
+     */
+    due?: boolean;
+    dueLabel?: string | null;
+    /**
+     * El día de volver a escribir («mar», «4 dic»): ocupa el hueco de la hora,
+     * en tinta; `nextLabel` lo dice entero («Volver a escribir el martes 1»).
+     */
+    next?: string | null;
+    nextLabel?: string | null;
     /** La línea de contexto; `ink` la pone en tinta (te toca). */
     context?: { text: string; ink?: boolean }[];
     active?: boolean;
@@ -72,6 +84,10 @@
     lead = null,
     last = null,
     context = [],
+    due = false,
+    dueLabel = null,
+    next = null,
+    nextLabel = null,
     active = false,
     onopen,
     picking = false,
@@ -91,6 +107,7 @@
   class:chat--picking={picking && !!pick}
   class:chat--flush={flush}
   class:chat--act={!!act}
+  class:chat--due={due}
   data-group={group || undefined}
 >
   {#if picking && pick}<span class="chat__pick">{@render pick()}</span>{/if}
@@ -111,11 +128,13 @@
     {/if}
     {#if words.length > 0}<span class="chat__words">{words.join(' · ')}</span>{/if}
   </span>
-  {#if at}<time class="chat__when" datetime={at}>{when}</time>{/if}
+  {#if next}<span class="chat__when chat__when--next" title={nextLabel ?? undefined}
+      ><span aria-hidden="true">{next}</span>{#if nextLabel}<span class="visually-hidden">{nextLabel}</span>{/if}</span
+    >{:else if at}<time class="chat__when" datetime={at}>{when}</time>{/if}
   {#if act}<span class="chat__act">{@render act()}</span>{/if}
-  {#if lead || last}
+  {#if lead || last || due}
     <span class="chat__last"
-      >{#if lead}<span class="chat__lead">{lead}{last ? ':' : ''}</span>{#if last}{' '}{/if}{/if}{last ?? ''}</span
+      >{#if due}<span class="chat__dot" aria-hidden="true"></span>{#if dueLabel}<span class="visually-hidden">{dueLabel}: </span>{/if}{/if}{#if lead}<span class="chat__lead">{lead}{last ? ':' : ''}</span>{#if last}{' '}{/if}{/if}{last ?? ''}</span
     >
   {/if}
   {#if unread > 0}<span class="chat__unread" title={unreadLabel ?? undefined}
@@ -256,8 +275,19 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    .is-new .chat__when {
+    .is-new .chat__when,
+    .chat__when--next {
       color: var(--text-color);
+    }
+    /* Te toca: un punto de tinta delante de lo dicho (ADR-261). */
+    .chat__dot {
+      display: inline-block;
+      inline-size: var(--chat-dot);
+      block-size: var(--chat-dot);
+      margin-inline-end: var(--space-xs);
+      border-radius: var(--radius-circle);
+      background: var(--text-color);
+      vertical-align: middle;
     }
     .chat__act {
       position: relative;
@@ -310,6 +340,15 @@
     }
     .chat__lead {
       color: var(--text-color);
+    }
+    /* What is ours to answer says it whole, up to two lines (ADR-262): its
+       words are what decides whether to open it. */
+    .chat--due .chat__last {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
     }
     /* Sin leer: una cifra en un círculo, el único color de la fila. */
     .chat__unread {

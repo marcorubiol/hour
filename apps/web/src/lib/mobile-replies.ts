@@ -9,7 +9,8 @@
  */
 
 import { conversationTitle, relationInputOf, type ConversationItem } from './conversation';
-import { BLOCK_ROWS, dueReason } from './conversation-overview';
+import { BLOCK_ROWS } from './conversation-overview';
+import { oursToAnswer } from './ours-to-answer';
 import type { OverviewReplyRow } from './desk-feed';
 
 const FOLLOW_UP_ROWS = 2;
@@ -22,15 +23,16 @@ export function mobileReplyRows(
   const replies: { item: ConversationItem; at: string; atMs: number }[] = [];
   let followUpCount = 0;
 
-  for (const item of conversations) {
-    const input = {
-      ...relationInputOf(item),
-      reply_settled_at: item.reply_settled_at ?? null,
-      next_action_at: item.next_action_at ?? null,
-    };
-    const reason = dueReason(input, now);
-    if (reason === 'reply' && input.last) {
-      replies.push({ item, at: input.last.occurred_at, atMs: Date.parse(input.last.occurred_at) });
+  // The one rule of what is ours (S12, `oursToAnswer`).
+  const inputs = conversations.map((item) => ({
+    item,
+    ...relationInputOf(item),
+    reply_settled_at: item.reply_settled_at ?? null,
+    next_action_at: item.next_action_at ?? null,
+  }));
+  for (const { row, reason } of oursToAnswer(inputs, now)) {
+    if (reason === 'reply' && row.last) {
+      replies.push({ item: row.item, at: row.last.occurred_at, atMs: Date.parse(row.last.occurred_at) });
     } else if (reason === 'follow_up') {
       followUpCount++;
     }

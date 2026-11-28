@@ -41,6 +41,17 @@
     note: 'note',
   };
 
+  /**
+   * Quién empezó, dicho con el verbo (C6, ADR-264): «Le escribí · Me
+   * escribió», «Le llamé · Me llamó». Los demás, «Yo · Elena».
+   */
+  const VERBS: Partial<Record<ConversationEventKind, [string, string]>> = {
+    email: ['thread.log_dir_wrote', 'thread.log_dir_they_wrote'],
+    message: ['thread.log_dir_wrote', 'thread.log_dir_they_wrote'],
+    call: ['thread.log_dir_called', 'thread.log_dir_they_called'],
+  };
+  let verbs = $derived(VERBS[log.kind] ?? null);
+
   function otherDay() {
     if (!log.edited) log = { ...log, edited: true, day: localDayISO(), time: localTime(new Date()) };
   }
@@ -51,7 +62,7 @@
     <div class="logf__row" role="group" aria-label={t('conversations.event_kind', locale)}>
       <span class="logf__label">{t('thread.log_what', locale)}</span>
       {#each kinds as k (k)}
-        <button type="button" class="logf__opt" aria-pressed={log.kind === k} onclick={() => (log = withKind(log, k))}
+        <button type="button" class="logf__opt hit" aria-pressed={log.kind === k} onclick={() => (log = withKind(log, k))}
           ><ThreadIcon name={ICON[k]} />{k === 'note' ? t('thread.ev_note', locale) : eventKindLabel(k, locale)}</button
         >
       {/each}
@@ -61,7 +72,7 @@
     <div class="logf__row" role="group" aria-label={t('thread.log_via', locale)}>
       <span class="logf__label">{t('thread.log_via', locale)}</span>
       {#each MESSAGE_APPS as a (a)}
-        <button type="button" class="logf__opt" aria-pressed={log.via === a} onclick={() => (log = { ...log, via: a })}
+        <button type="button" class="logf__opt hit" aria-pressed={log.via === a} onclick={() => (log = { ...log, via: a })}
           ><ThreadIcon name={messageAppIcon(a)} />{messageAppName(a, locale)}</button
         >
       {/each}
@@ -72,24 +83,24 @@
       <span class="logf__label">{t('thread.log_who', locale)}</span>
       <button
         type="button"
-        class="logf__opt"
+        class="logf__opt hit"
         aria-pressed={log.direction === 'outbound'}
-        onclick={() => (log = { ...log, direction: 'outbound' })}>{t('thread.log_me', locale)}</button
+        onclick={() => (log = { ...log, direction: 'outbound' })}>{verbs ? t(verbs[0], locale) : t('thread.log_me', locale)}</button
       >
       <button
         type="button"
-        class="logf__opt"
+        class="logf__opt hit"
         aria-pressed={log.direction === 'inbound'}
-        onclick={() => (log = { ...log, direction: 'inbound' })}>{them || t('thread.log_them', locale)}</button
+        onclick={() => (log = { ...log, direction: 'inbound' })}>{verbs ? t(verbs[1], locale) : them || t('thread.log_them', locale)}</button
       >
     </div>
   {/if}
   <div class="logf__row" role="group" aria-label={t('conversations.event_day', locale)}>
     <span class="logf__label">{t('thread.log_when', locale)}</span>
-    <button type="button" class="logf__opt" aria-pressed={!log.edited} onclick={() => (log = { ...log, edited: false })}
+    <button type="button" class="logf__opt hit" aria-pressed={!log.edited} onclick={() => (log = { ...log, edited: false })}
       >{t('thread.log_now', locale)}</button
     >
-    <button type="button" class="logf__opt" aria-pressed={log.edited} onclick={otherDay}>{t('thread.log_other_day', locale)}</button>
+    <button type="button" class="logf__opt hit" aria-pressed={log.edited} onclick={otherDay}>{t('thread.log_other_day', locale)}</button>
     {#if log.edited}
       <input
         type="date"

@@ -75,7 +75,11 @@ describe('nearestBolo', () => {
 describe('rowLast', () => {
   it('lo nuestro con «Tú», lo suyo sin nadie, sin asunto la clase', () => {
     expect(rowLast({ last: { direction: 'outbound', kind: 'email', subject: 'Rider' }, last_in: null }, 'es')).toEqual({ lead: 'Tú', last: 'Rider' });
-    expect(rowLast({ last: { direction: 'inbound', kind: 'call', subject: null }, last_in: null }, 'es')).toEqual({ lead: null, last: 'Llamada' });
+    expect(rowLast({ last: { direction: 'inbound', kind: 'call', subject: null }, last_in: null }, 'es')).toEqual({ lead: 'Llamada', last: null });
+    expect(rowLast({ last: { direction: 'inbound', kind: 'email', subject: 'Re', snippet: 'Ens interessa' }, last_in: null }, 'es', 'Xavier')).toEqual({
+      lead: 'Xavier',
+      last: 'Ens interessa',
+    });
   });
   it('sin historial, el último envío que recibió', () => {
     const m = { mailout_id: 'm', at: ago(30), status: 'delivered' };

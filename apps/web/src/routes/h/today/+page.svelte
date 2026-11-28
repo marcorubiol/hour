@@ -37,7 +37,6 @@
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
-  import { mobileReplyRows } from '$lib/mobile-replies';
   import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
@@ -386,12 +385,12 @@
   // And only where the space uses the lens (ADR-132): off, its calls, replies,
   // movement and door leave the Desk with it.
   let readConversations = $derived($convAccessQuery.data?.read !== false && lensOn('conversations'));
-  // On a phone «Ha cambiado» and «La temporada» are hidden, so we derive
-  // «te toca» replies directly from the conversations query already fetched
-  // above instead of hitting `/api/conversations/overview` (a second full
-  // scan of conversations + events). Desktop still reads `overviewQuery`.
+  // ONE COUNT (S12, Neon B1): the phone reads the overview too. Deriving
+  // «te toca» from the lean list missed its bolos, so a deal already closed
+  // or paid came back as a reply owed (8 on the phone, 6 on the desktop).
+  // «Ha cambiado» and «La temporada» stay hidden on a phone.
   const overviewQuery = createQuery(
-    toStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations && !phone.current)),
+    toStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations)),
   );
   let overview = $derived(readConversations && !phone.current ? ($overviewQuery.data ?? null) : null);
   // The last mailout, its own read (2026-10-24): a band with other news does
@@ -418,13 +417,9 @@
         )
       : [],
   );
-  let dueRowsForReplies = $derived(
-    phone.current
-      ? readConversations
-        ? mobileReplyRows(scopedConversations as unknown as ConversationItem[], clockNow)
-        : []
-      : (overview?.due.rows ?? []),
-  );
+  // ONE COUNT (S12, `$lib/ours-to-answer`): every reply we owe, uncut, as
+  // Conversations counts it; the panel's block of five was the third figure.
+  let dueRowsForReplies = $derived(readConversations ? ($overviewQuery.data?.due.ours ?? []) : []);
   let replies = $derived(
     overviewReplies(dueRowsForReplies, workspaceSlugById, projectNameById, (keys) => otherTagsName(keys, tagNames, locale)),
   );
@@ -577,7 +572,7 @@
       $accessQuery.isPending,
       $overviewQuery.isPending,
     ];
-    return pending[0] || pending[1] || pending[2] || pending[3] || (readConversations && !phone.current && pending[4]);
+    return pending[0] || pending[1] || pending[2] || pending[3] || (readConversations && pending[4]);
   });
   let waitingErrored = $derived($conversationsQuery.isError || $tasksQuery.isError);
 

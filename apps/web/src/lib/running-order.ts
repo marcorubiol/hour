@@ -304,3 +304,53 @@ export function outOfTime(order: ReadonlyArray<Pick<ScheduleSlotInput, 'at'>>, i
   if (i <= 0 || i >= order.length) return false;
   return Date.parse(order[i].at) < Date.parse(order[i - 1].at);
 }
+
+/**
+ * A CHANGE MADE WITHOUT THE LIVE DOC, REPLAYED ON IT (P4, revisión 28-11).
+ *
+ * In a venue without coverage the doc never syncs, and the hour of your own
+ * show could not be put. Now the change is kept as what it did to the order
+ * the screen showed (`base` → `next`) and, when the doc arrives, it is done
+ * again on the doc's order (`current`).
+ *
+ * MOMENTS ARE MATCHED BY ID, never by their text: the rows and the doc share
+ * ids (the doc is seeded from the rows), but not the way an instant is
+ * written (`+00:00` from PostgREST, `.000Z` from the editor). What the change
+ * removed goes; what it edited takes its new fields on the doc's moment of
+ * the same id (if it is still there); what it added (no id, or an id the base
+ * did not have) lands where its hour says (`placeByTime`). Somebody else's
+ * moments, written meanwhile, stay. A pure reorder carries nothing to replay.
+ */
+export function replayOrder(
+  base: readonly ScheduleSlotInput[],
+  next: readonly ScheduleSlotInput[],
+  current: readonly ScheduleSlotInput[],
+): ScheduleSlotInput[] {
+  const instant = (iso: string | null | undefined) => (iso ? Date.parse(iso) : null);
+  const same = (a: ScheduleSlotInput, b: ScheduleSlotInput) =>
+    (a.kind ?? null) === (b.kind ?? null) &&
+    (a.label ?? null) === (b.label ?? null) &&
+    instant(a.at) === instant(b.at) &&
+    instant(a.ends_at) === instant(b.ends_at) &&
+    (a.notes ?? null) === (b.notes ?? null);
+  const baseById = new Map(base.filter((s) => s.id).map((s) => [s.id as string, s]));
+  const nextById = new Map(next.filter((s) => s.id).map((s) => [s.id as string, s]));
+  const gone = new Set([...baseById.keys()].filter((id) => !nextById.has(id)));
+  let out: ScheduleSlotInput[] = current
+    .filter((s) => !(s.id && gone.has(s.id)))
+    .map((s) => {
+      const was = s.id ? baseById.get(s.id) : undefined;
+      const now = s.id ? nextById.get(s.id) : undefined;
+      return was && now && !same(was, now)
+        ? { ...s, kind: now.kind, label: now.label, at: now.at, ends_at: now.ends_at, notes: now.notes }
+        : s;
+    });
+  for (const s of next) {
+    if (s.id && baseById.has(s.id)) continue;
+    if (s.id && out.some((o) => o.id === s.id)) continue;
+    if (out.some((o) => same(o, s))) continue;
+    const { id: _id, ...fresh } = s;
+    out = placeByTime(out, fresh);
+  }
+  return out;
+}

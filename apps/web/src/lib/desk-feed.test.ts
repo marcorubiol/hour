@@ -267,7 +267,8 @@ describe('buildDeskFeed — tasks, AI, money', () => {
     expect(rows[1]).toMatchObject({ day: isoDay(-3) });
     // Both wait now, the longest-waiting first; neither counts as late.
     const w = rankWaiting(feed, NOW);
-    expect(w.rows.map((r) => r.id)).toEqual(['reply-c1', 'reply-c2', 'conv-c3']);
+    // S12: a step four days ahead is not ours yet; it waits on its day.
+    expect(w.rows.map((r) => r.id)).toEqual(['reply-c1', 'reply-c2']);
     expect(w.overdue).toBe(0);
   });
 

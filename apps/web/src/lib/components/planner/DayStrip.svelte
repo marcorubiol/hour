@@ -209,7 +209,10 @@
                  marks with their own labels. Two prints of one number is not
                  twice as clear. -->
             {#each t.spans as sp, i (i)}
-              {@const onA = t.marks.some((m) => Math.abs(m.at - sp.from) < 0.01)}
+              <!-- A departure right after another (the metro at 9h20, the
+                   train at 9h55) leaves its hour to the first one (Neon B2). -->
+              {@const prev = t.spans[i - 1]}
+              {@const onA = (prev ? pct(sp.from, win) - pct(prev.from, win) < 8 : false) || t.marks.some((m) => Math.abs(m.at - sp.from) < 0.01)}
               {@const next = t.spans[i + 1]}
               <!-- TWO BARS CLOSE TOGETHER (a trip's stages: the train lands at
                    10h40, the car leaves at 11h) cannot both print an hour in

@@ -73,14 +73,18 @@ export function holdNoticeToSend(status: string | undefined, notice: number | nu
 export async function createPerformances(
   input: PerformanceCreate | PerformanceSeriesCreate,
   notice: number | null,
-): Promise<{ rows: CreatedPerformance[]; noticeFailed: boolean }> {
+): Promise<{ rows: CreatedPerformance[]; noticeFailed: boolean; startFailed: boolean }> {
   let rows: CreatedPerformance[];
+  // P4, review 4: an hour asked for and not kept is said, not swallowed.
+  let startFailed = false;
   if (Array.isArray(input.performed_at)) {
-    const body = await mutateJSON<{ performances: CreatedPerformance[] }>('POST', '/api/performances/series', input);
+    const body = await mutateJSON<{ performances: CreatedPerformance[]; start_missing?: string[] }>('POST', '/api/performances/series', input);
     rows = body?.performances ?? [];
+    startFailed = (body?.start_missing?.length ?? 0) > 0;
   } else {
-    const body = await mutateJSON<{ performance: CreatedPerformance }>('POST', '/api/performances', input);
+    const body = await mutateJSON<{ performance: CreatedPerformance & { start_at?: string | null } }>('POST', '/api/performances', input);
     rows = body?.performance ? [body.performance] : [];
+    startFailed = Boolean('start_at' in input && input.start_at && body?.performance && !body.performance.start_at);
   }
   if (rows.length === 0) throw new Error('Malformed response');
   const send = holdNoticeToSend(input.status, notice);
@@ -92,7 +96,7 @@ export async function createPerformances(
       noticeFailed = true;
     }
   }
-  return { rows, noticeFailed };
+  return { rows, noticeFailed, startFailed };
 }
 
 export async function undoPerformances(ids: readonly string[], client: Client): Promise<void> {

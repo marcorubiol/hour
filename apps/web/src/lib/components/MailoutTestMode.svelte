@@ -23,7 +23,8 @@
       padding: var(--space-s) var(--space-m);
       background: var(--bg-light);
       border: var(--line-hairline) solid var(--border-color-light);
-      border-inline-start: var(--line-thick) solid var(--warning, var(--border-color-dark));
+      /* Information, not urgency (S1): the screen's amber is what blocks the send. */
+      border-inline-start: var(--line-thick) solid var(--info, var(--border-color-dark));
       border-radius: var(--radius);
       font-size: var(--text-s);
       line-height: 1.5;

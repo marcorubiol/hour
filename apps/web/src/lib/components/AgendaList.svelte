@@ -76,6 +76,8 @@
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import PlannerSteps, { type StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
+  import { timedStages } from '$lib/pulse';
+  import { primaryTripMode } from '$lib/travel-stage';
   import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
 
   interface Props {
@@ -121,6 +123,8 @@
     pendingId?: string | null;
     confirmLabel?: string;
     awayUntilWord?: string;
+    /** «Compañía cerrada»: a company absence, named as the Month names it. */
+    closedWord?: string;
     awayLeftWord?: string;
     awayLeftOneWord?: string;
     awayBackWord?: string;
@@ -161,6 +165,7 @@
   }
 
   const L = appLocale();
+  const modeWord = (m: string) => t(`planner.mode_${m}`, L);
 
   let {
     days,
@@ -190,6 +195,10 @@
     pendingId = null,
     confirmLabel = t('planner.dec_confirm_short', L),
     awayUntilWord = t('planner.away_until', L),
+    closedWord = (() => {
+      const w = t('planner.bar_closed', L);
+      return w.charAt(0).toLocaleUpperCase() + w.slice(1);
+    })(),
     awayLeftWord = t('planner.away_left', L, { n: '{n}' }),
     awayLeftOneWord = t('planner.away_left_one', L),
     awayBackWord = t('planner.away_back', L),
@@ -259,11 +268,15 @@
     return dualTime(p.start_at, tz, viewerTz).primary;
   }
   function hourOf(row: Row): string | null {
-    if (row.kind === 'date') return row.slip.time?.primary ?? null;
+    if (row.kind === 'date') return row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null);
     return row.sort ? hourMark(row.sort) : null;
   }
+  /* A TRIP LEAVES WHEN ITS FIRST LEG LEAVES (P6): a trip still marked «all
+     day» but with timed legs says that hour, and sorts by it. */
   function dateSort(d: DateEvent): string {
-    return d.all_day ? '' : dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
+    if (!d.all_day) return dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
+    const leg = d.kind === 'travel_day' ? timedStages(d)[0] : undefined;
+    return leg?.depart_at ? dualTime(leg.depart_at, leg.depart_tz ?? d.venue?.timezone, viewerTz).primary : '';
   }
 
   let byDay = $derived.by(() => {
@@ -288,6 +301,7 @@
   function kept(day: string): boolean {
     return Boolean(
       byDay.rows.get(day)?.length ||
+        awayStarts.has(day) ||
         stepsByDay?.get(day)?.length ||
         decisionsByDay?.get(day)?.length ||
         notesByDay?.get(day)?.length ||
@@ -317,7 +331,10 @@
   function under(row: Row): string | null {
     const sl = row.slip;
     if (row.kind === 'perf') return sl.city ? sl.name : null;
-    const raw = dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
+    // A TRIP SAYS HOW IT GOES (P3, S3): «Coche · Furgoneta amb
+    // l'escenografia», «Tren»: one line per trip, its mode and its title.
+    const mode = row.date.kind === 'travel_day' ? primaryTripMode(row.date.stages ?? []) : null;
+    const raw = mode ? modeWord(mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
     const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
     const what = sl.subtitle ?? (sl.city ? sl.name : null);
     if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;
@@ -370,8 +387,16 @@
         (d) => (stepsByDay?.get(d)?.length ?? 0) > 0 || (decisionsByDay?.get(d)?.length ?? 0) > 0 || (notesByDay?.get(d)?.length ?? 0) > 0,
       ),
   );
-  /** On a phone the day's steps are one line until it is opened. */
+  /** The day's steps and notes are one line until it is opened (P2). */
   const stepsOpen = new SvelteSet<string>();
+  /** «8 pasos · 2 notas ›». */
+  function marginFoldLabel(steps: number, notes: number, open = false): string {
+    const parts = [
+      steps > 0 ? stepsFoldLabel(steps).replace(/\s*›\s*$/, '') : null,
+      notes > 0 ? (notes === 1 ? t('planner.notes_one', L) : t('planner.notes_n', L, { n: notes })) : null,
+    ].filter(Boolean);
+    return `${parts.join(' · ')} ${open ? '▴' : '›'}`;
+  }
 
   /* THE POST-IT'S WRITER (ADR-093): a day with one entry pre-fills that
      anchor, a day with several asks which, an empty day says where it falls. */
@@ -409,7 +434,12 @@
       ...(opt?.date_id ? { date_id: opt.date_id } : {}),
     });
     notePending = false;
-    if (ok) closeNoteWriter();
+    if (ok) {
+      // The note just written stays in sight (review 3): its day opens, it
+      // does not fold into «1 nota ›» as if it had not been kept.
+      stepsOpen.add(day);
+      closeNoteWriter();
+    }
   }
   function noteKeydown(e: KeyboardEvent, day: string) {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -422,9 +452,18 @@
 
   // ── An absence is a sentence at the foot of the first row it covers ──
   let railItems = $derived([
-    ...blackouts.map((b) => ({ from: b.from, to: b.to, label: b.label, tentative: b.tentative, deduced: undefined as string | undefined })),
+    // Its reason too, when somebody wrote one: «Pau · no disponible, boda».
+    // The company closed says so, as the Month does (Neon M4).
+    ...blackouts.map((b) => {
+      const who = b.company ? closedWord : b.label;
+      return { from: b.from, to: b.to, label: b.note?.trim() ? `${who}, ${b.note.trim()}` : who, tentative: b.tentative, deduced: undefined as string | undefined };
+    }),
     ...aways.map((a) => ({ from: a.from, to: a.to, label: a.label, tentative: false, deduced: deducedPhrase(a.deduced) })),
   ]);
+  /* AN ABSENCE IS ALWAYS SAID (P7, revisión 28-11): «Pau fuera, boda» gets
+     its day even when the day holds nothing else; it used to need a row to
+     hang from, and the wedding on two empty days was nowhere. */
+  let awayStarts = $derived(new Set(railItems.flatMap((it) => days.find((d) => d >= it.from && d <= it.to) ?? [])));
   let railLabelDay = $derived(railItems.map((it) => keptDays.find((d) => d >= it.from && d <= it.to) ?? null));
   let awayWords = $derived({ until: awayUntilWord, back: awayBackWord, left: awayLeftWord, leftOne: awayLeftOneWord });
   function awayLines(day: string) {
@@ -434,7 +473,7 @@
             {
               key: `${i}:${day}`,
               who: item.label,
-              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale)) + (item.deduced ? ` · ${item.deduced}` : ''),
+              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale), todayIso) + (item.deduced ? ` · ${item.deduced}` : ''),
               tentative: Boolean(item.tentative),
             },
           ]
@@ -584,6 +623,8 @@
       {@const cards = marginCards(day)}
       {@const lone =
         steps.length === 0 && cards.length === 0 && !notesByDay?.get(day)?.length && writingDay !== day}
+      {@const notes = notesByDay?.get(day) ?? []}
+      {@const folded = !stepsOpen.has(day) && steps.length + notes.length > 0 && writingDay !== day}
       <section
         class="ag__day"
         class:ag__day--lone={lone}
@@ -605,7 +646,7 @@
             {@const sl = row.slip}
             {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
             {@const sub = under(row)}
-            {@const cast = row.kind === 'perf' && !phone.current ? (castOf?.(row.perf) ?? null) : null}
+            {@const cast = row.kind === 'perf' ? (castOf?.(row.perf) ?? null) : null}
             {@const open = row.kind === 'date' && onDateOpen ? () => onDateOpen?.(row.date) : undefined}
             <div
               class="ag__it"
@@ -639,7 +680,7 @@
                   >
                 {/if}
                 <!-- WHO GOES, the third line (Marco, 16-11; `styles/cast.css`),
-                     on a desktop: the phone keeps the row to two lines. -->
+                     on every width since Neon B7: «van 5 · falta Marco» is short. -->
                 {#if cast && row.kind === 'perf'}
                   <span class="ag__cast cast-line" class:cast-line--none={cast.length === 0}
                     >{cast.length > 0 ? cast.join(' · ') : noCastWord(tradeFor(perfWorkspaceId(row.perf)))}</span
@@ -664,23 +705,37 @@
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
             <p class="away-line ag__away" class:away-line--tent={a.tentative}>
-              <span class="away-line__who">{a.who}</span>{a.rest}
+              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
             </p>
           {/each}
         </div>
         <!-- A div, not an <aside>: a landmark inside <main> nobody reaches (axe). -->
         <div class="ag__marg">
-          {#if steps.length > 0}
-            {#if phone.current && !stepsOpen.has(day)}
+          {#if folded}
+            <!-- THE DAY'S STEPS AND NOTES FOLD TO ONE LINE (P2, revisión
+                 28-11), on every width: a day with eight steps no longer
+                 stretches to half a screen and hides the next one. -->
+            <button
+              type="button"
+              class="ag__fold"
+              aria-expanded="false"
+              data-testid="agenda-fold"
+              onclick={() => stepsOpen.add(day)}
+              >{marginFoldLabel(steps.length, notes.length)}</button
+            >
+          {:else}
+            {#if stepsOpen.has(day) && steps.length + notes.length > 0}
+              <!-- And it folds back (Neon M3): opened, it said nothing more. -->
               <button
                 type="button"
                 class="ag__fold"
-                class:ag__fold--late={steps.some((s) => s.late)}
-                aria-expanded="false"
-                onclick={() => stepsOpen.add(day)}
-                >{stepsFoldLabel(steps.length)}</button
+                aria-expanded="true"
+                data-testid="agenda-unfold"
+                onclick={() => stepsOpen.delete(day)}
+                >{marginFoldLabel(steps.length, notes.length, true)}</button
               >
-            {:else}
+            {/if}
+            {#if steps.length > 0}
               <PlannerSteps {steps} label={stepsLabel} />
             {/if}
           {/if}
@@ -702,7 +757,7 @@
               {/each}
             </div>
           {/each}
-          {#each notesByDay?.get(day) ?? [] as n (n.id)}
+          {#each folded ? [] : notes as n (n.id)}
             <div class="ag__note">
               <p class="ag__note-body">{n.body}</p>
               {#if onNoteDelete}
@@ -1107,6 +1162,8 @@
       border: 0;
     }
     .ag__fold {
+      /* A tap target on a phone (Neon M1): the token is 44px there, 0 here. */
+      min-block-size: var(--touch-target);
       padding: 0;
       border: 0;
       background: none;
@@ -1117,10 +1174,9 @@
       color: var(--text-color);
       cursor: pointer;
     }
-    /* Red only when a step is overdue: red is kept for what is late. */
-    .ag__fold--late {
-      color: var(--danger);
-    }
+    /* The folded line stays in ink even with a step overdue (S1: one amber
+       per screen, and the row's own «falta» has it); opened, the overdue
+       step says it in amber. */
     .ag__card {
       padding-block-start: var(--space-2xs);
       border-block-start: var(--line-thin) solid var(--info);
