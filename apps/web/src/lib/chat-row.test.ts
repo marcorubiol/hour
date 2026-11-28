@@ -100,8 +100,8 @@ describe('la fila de chat (ADR-176)', () => {
     expect(chatWhen('2026-11-02T12:02:00Z', 'es', 'UTC', now)).toBe('12h02');
     expect(chatWhen('2026-11-01T09:00:00Z', 'es', 'UTC', now)).toBe('ayer');
     expect(chatWhen('2026-10-29T09:00:00Z', 'en', 'UTC', now)).toBe('Thu');
-    expect(chatWhen('2026-10-02T09:00:00Z', 'es', 'UTC', now)).toBe('2 oct');
-    expect(chatWhen('2024-10-02T09:00:00Z', 'es', 'UTC', now)).toBe('2 oct 2024');
+    expect(chatWhen('2026-10-02T09:00:00Z', 'es', 'UTC', now)).toBe('vie 2 oct');
+    expect(chatWhen('2024-10-02T09:00:00Z', 'es', 'UTC', now)).toBe('mié 2 oct 2024');
   });
 });
 
@@ -148,6 +148,9 @@ describe('chatNextDay (Neon M1)', () => {
     expect(chatNextDay(row('2026-12-01'), now, 'es')).toMatchObject({ short: '→ mar', late: false });
     expect(chatNextDay(row('2026-11-29'), now, 'es')).toMatchObject({ short: '→ mañana' });
     expect(chatNextDay(row('2026-11-27'), now, 'es')).toMatchObject({ short: 'ayer', late: true });
+    // Said in full once: the weekday is not repeated (review m1).
+    expect(chatNextDay(row('2026-12-08'), now, 'es')?.long).not.toMatch(/martes mar/);
+    expect(chatNextDay(row('2026-12-08'), now, 'es')?.long).toContain('martes 8 dic');
     expect(chatNextDay(row('2026-11-28'), now, 'es')).toMatchObject({ short: 'hoy', late: true });
   });
 });

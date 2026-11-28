@@ -35,8 +35,10 @@
     body?: string;
     /** YYYY-MM-DD; absent, today. */
     day?: string | null;
+    /** Where it falls when the view does not say (S5): the company's space. */
+    workspaceId?: string | null;
   }
-  let { open = $bindable(false), scope, body: preset = '', day = null }: Props = $props();
+  let { open = $bindable(false), scope, body: preset = '', day = null, workspaceId = null }: Props = $props();
 
   const locale = appLocale();
   const queryClient = useQueryClient();
@@ -45,7 +47,11 @@
   const bodyId = `note-body-${uid}`;
   const dayId = `note-day-${uid}`;
   const workspacesQuery = createQuery(workspacesQueryOptions());
-  let fallback = $derived(noteFallback(scope, ($workspacesQuery.data?.items ?? []) as NavWorkspace[], locale));
+  let fallback = $derived.by(() => {
+    const all = ($workspacesQuery.data?.items ?? []) as NavWorkspace[];
+    const first = all.filter((w) => w.id === workspaceId);
+    return noteFallback(scope, [...first, ...all.filter((w) => w.id !== workspaceId)], locale);
+  });
 
   let text = $state('');
   let onDay = $state('');

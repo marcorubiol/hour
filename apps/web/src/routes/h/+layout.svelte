@@ -36,6 +36,8 @@
   import BrandMark from '$lib/components/BrandMark.svelte';
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
+  import ScopePicker from '$lib/components/shell/ScopePicker.svelte';
+  import { companySpaces, defaultCreateSpace } from '$lib/scope-picker';
   import CalmMark from '$lib/components/shell/CalmMark.svelte';
   import ClockFigures from '$lib/components/shell/ClockFigures.svelte';
   import PullRefresh from '$lib/components/shell/PullRefresh.svelte';
@@ -79,7 +81,7 @@
   import { fetchJSON } from '$lib/api';
   import { hydrateFromBootstrap } from '$lib/bootstrap-client';
   import { useAhoraPreload } from '$lib/ahora-feeds.svelte';
-  import { viewerTimeZone } from '$lib/datetime';
+  import { formatClock, localDayISO, localeMonthShort, localeWeekdayLong, viewerTimeZone } from '$lib/datetime';
   import { dayKeyInTz, plannerEntryView } from '$lib/planner';
   import { lensWarmReads, lineSparesData, warmLenses } from '$lib/lens-warm';
   import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
@@ -280,12 +282,15 @@
   // ADR-132: and the lenses they use. Both read the same workspaces.
   // Tarea 78: and the month their season starts (`$lib/season-start.svelte`).
   let onScreen = $derived(workspacesOnScreen(workspaceSlug, pins.pins, wsItems, lineIndex, projectIndex));
+  // The companies (S10): a team space or one with shows; the signup RPC
+  // writes every space `personal`, so the kind alone misses them.
+  let companyIds = $derived(new Set(companySpaces(wsItems, projectIndex).map((w) => w.id)));
   // Settings without a space in the URL (neon M6): the space in scope, else
   // the company space last worked in, never one they are a guest of.
   const LAST_TEAM = 'hour.settings.space';
   let lastTeamId = $state<string | null>(null);
   $effect(() => {
-    const one = onScreen.length === 1 && onScreen[0].kind === 'team' ? onScreen[0].id : null;
+    const one = onScreen.length === 1 && companyIds.has(onScreen[0].id) ? onScreen[0].id : null;
     try {
       if (one) localStorage.setItem(LAST_TEAM, one);
       lastTeamId = one ?? localStorage.getItem(LAST_TEAM);
@@ -293,7 +298,7 @@
       lastTeamId = one;
     }
   });
-  let menuWorkspaceSlug = $derived(workspaceSlug || settingsWorkspace(wsItems, onScreen, lastTeamId)?.slug || '');
+  let menuWorkspaceSlug = $derived(workspaceSlug || settingsWorkspace(wsItems, onScreen, lastTeamId, companyIds)?.slug || '');
   $effect(() => {
     setTrade(tradeOf(onScreen));
     setWorkspaceTrades(wsItems);
@@ -374,25 +379,6 @@
     return lineIndex.find((l) => l.id === key)?.kind ?? '';
   }
 
-  // Save ⇄ Update ⇄ Delete state. `editingBaseTokens` = the saved scope the
-  // current pins derive from (set on applying a saved scope, kept while you
-  // tweak it, cleared when the scope empties). exactSaved = pins land on a
-  // saved scope verbatim → Delete. modified = there is a base but you changed
-  // it → offer Update (the base) + Save new (the variant).
-  let editingBaseTokens = $state<string[] | null>(null);
-  $effect(() => {
-    if (pins.pins.length === 0) editingBaseTokens = null;
-  });
-  let exactSaved = $derived(
-    scopes.saved.find((s) => scopesSameSet(s.tokens, pins.pins)) ?? null,
-  );
-  let baseScope = $derived(
-    editingBaseTokens
-      ? (scopes.saved.find((s) => scopesSameSet(s.tokens, editingBaseTokens!)) ?? null)
-      : null,
-  );
-  let isModified = $derived(!!baseScope && !exactSaved);
-
   function scopeAutoName(tokens: string[]): string {
     return (
       tokens.map(tokenLabel).slice(0, 2).join(' + ') +
@@ -417,17 +403,6 @@
    *  in place. */
   function landOnScopedLens() {
     if (!routedLens) void goto(lensHref(lensOn(lens.current) ? lens.current : 'desk'));
-  }
-
-  function saveCurrentScope() {
-    if (pins.pins.length === 0) return;
-    scopes.save(scopeAutoName(pins.pins), pins.pins);
-    editingBaseTokens = [...pins.pins];
-  }
-  function updateScope() {
-    if (!editingBaseTokens || pins.pins.length === 0) return;
-    scopes.update(editingBaseTokens, pins.pins);
-    editingBaseTokens = [...pins.pins];
   }
 
   // THE SECTIONS LIVE IN THE FRAME (ADR-140, amending 2026-07-18, when they
@@ -680,7 +655,7 @@
   // scope tag's «+ añadir» FILTERS («Ver solo…», the builder, Apply sets
   // the pins).
   let paletteOpen = $state(false);
-  let paletteMode = $state<'search' | 'filter'>('search');
+  let paletteMode = $state<'search' | 'filter' | 'add'>('search');
   // What the palette's BUILDING bar starts with. Opening from the scope tag
   // (+ add) seeds it with the current filters (you're adding to the scope);
   // opening from the field or ⌘K starts EMPTY — a fresh scope from zero. Reset on close so ⌘K is always
@@ -694,9 +669,15 @@
     paletteMode = 'search';
     paletteOpen = true;
   }
-  function openPaletteAdd() {
+  function openPaletteFilter() {
     paletteSeed = [...pins.pins];
     paletteMode = 'filter';
+    paletteOpen = true;
+  }
+  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir». */
+  function openPaletteCreate() {
+    paletteSeed = [];
+    paletteMode = 'add';
     paletteOpen = true;
   }
 
@@ -752,6 +733,19 @@
     wasAdding = adding;
   });
   function onPaletteKey(e: KeyboardEvent) {
+    // `n` anywhere opens «Añadir» (163, Marco 16-11): never while typing or
+    // with a dialog open, and the Planner keeps its own `n` (a new date).
+    if (e.key === 'n' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.defaultPrevented && authChecked && !blocked) {
+      const el = document.activeElement as HTMLElement | null;
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+      // Nor inside an open menu (the selector at the top, review m3).
+      const inMenu = !!el?.closest('[role="menu"], [role="listbox"]') || !!document.querySelector('[role="menu"]');
+      if (!typing && !inMenu && !paletteOpen && routedLens !== 'planner' && !document.querySelector('dialog[open]')) {
+        e.preventDefault();
+        openPaletteCreate();
+      }
+      return;
+    }
     if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'k' || !authChecked || blocked) return;
     e.preventDefault();
     if (paletteOpen) paletteOpen = false;
@@ -761,11 +755,6 @@
     rememberWorkingScope(tokens);
     pins.set(tokens);
     landOnScopedLens();
-    // Applied a verbatim saved scope → that's the base; otherwise keep the
-    // current base (you may be modifying it) — the effect nulls it when empty.
-    if (scopes.saved.some((s) => scopesSameSet(s.tokens, tokens))) {
-      editingBaseTokens = [...tokens];
-    }
     if (tokens.length) scopes.remember(scopeAutoName(tokens), tokens);
   }
   function onPickAction(action: 'new-line' | 'new-project' | 'new-space') {
@@ -778,8 +767,18 @@
   //    shell's one quick add, task and conversation dialogs; whatever the
   //    door does not say comes from the pinned scope. ──
   let createScope = $derived(resolveScope(pins.pins, wsItems, lineIndex, projectIndex));
-  let createPresets = $derived(scopeCreatePresets(createScope, wsItems.map((w) => w.id)));
-  let taskTarget = $derived(scopeTaskTarget(createScope, taskWorkspaces(onScreen)));
+  // Where a new thing goes when the view does not say (S5): the company, never
+  // the empty personal space a signup leaves (the team does not see it).
+  const companyFirst = <W extends { id: string }>(list: readonly W[]): W[] => [
+    ...list.filter((w) => companyIds.has(w.id)),
+    ...list.filter((w) => !companyIds.has(w.id)),
+  ];
+  let createPresets = $derived.by(() => {
+    const p = scopeCreatePresets(createScope, wsItems.map((w) => w.id));
+    const writable = spaceWriteWorkspaces(wsItems);
+    return { ...p, workspaceId: p.workspaceId ?? defaultCreateSpace([], writable, projectIndex) };
+  });
+  let taskTarget = $derived(scopeTaskTarget(createScope, companyFirst(taskWorkspaces(onScreen))));
   // What the spaces take from the person (`$lib/workspace-role`): a guest of a
   // bolo makes no task, project or line in the company's space.
   let canTask = $derived(taskWorkspaces(onScreen).length > 0);
@@ -833,20 +832,12 @@
   // § 3): the device cache keeps what was asked, so the frame asks.
   const shellTz = viewerTimeZone();
   useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz));
-  let clockTime = $derived(
-    new Intl.DateTimeFormat(locale, {
-      hour: '2-digit',
-      minute: '2-digit',
-      hourCycle: 'h23',
-    }).format(clockNow),
-  );
+  let clockTime = $derived(formatClock(clockNow, LOCALE_TAG[locale]));
 
   // The phone's clock is a piece with the date (ADR-202 § 10, design-system
   // rule 5): the weekday over the day and month, in two lines beside it.
-  let clockWeekday = $derived(new Intl.DateTimeFormat(LOCALE_TAG[locale], { weekday: 'long' }).format(clockNow));
-  let clockDay = $derived(
-    `${clockNow.getDate()} ${new Intl.DateTimeFormat(LOCALE_TAG[locale], { month: 'short' }).format(clockNow).replace(/\.$/, '')}`,
-  );
+  let clockWeekday = $derived(localeWeekdayLong(localDayISO(clockNow), LOCALE_TAG[locale]));
+  let clockDay = $derived(`${clockNow.getDate()} ${localeMonthShort(localDayISO(clockNow), LOCALE_TAG[locale])}`);
 
   /** Clear from the scope tag = abandoning the working combo too. */
   function clearScope() {
@@ -854,22 +845,14 @@
     pins.set([]);
   }
 
-  // THE SCOPE IS A TAG IN THE FRAME'S FIELD (ADR-202 § 12): the field draws
-  // it, and what it does lives here, beside the pins' companions.
+  // WHAT YOU SEE IS THE SELECTOR AT THE TOP (S10, ADR-281): it draws it, and
+  // what it does lives here, beside the pins' companions.
   const scopeDoorValue: ScopeDoor = {
-    openPalette: openPaletteAdd,
+    openPalette: openPaletteFilter,
     tokenLabel,
     tokenAccent,
     tokenKind,
     tokenLineKind,
-    get exactSaved() {
-      return exactSaved;
-    },
-    get isModified() {
-      return isModified;
-    },
-    save: saveCurrentScope,
-    update: updateScope,
     clear: clearScope,
   };
   provideScopeDoor(scopeDoorValue);
@@ -888,7 +871,7 @@
   }}
 >
 {#if authChecked && !blocked}
-  <div class="shell" class:shell--settings={inSettings} class:shell--scoped={pins.pins.length > 0}>
+  <div class="shell" class:shell--settings={inSettings}>
     <!-- THE FIRST STOP SKIPS THE CHROME (móvil #8, WCAG 2.4.1): twenty stops of
          search, account, rail and scope stood before the first day. Unseen
          until focused. -->
@@ -908,12 +891,33 @@
         <span class="shell__date" aria-hidden="true"><b>{clockWeekday}</b><span>{clockDay}</span></span>
       </a>
 
-      <!-- Search and scope, one field (ADR-202 § 12): the bar's left on a
-           desktop. On a phone (ADR-231) an icon beside the clock while
-           nothing is scoped; scoped, the whole width, because the tag must
-           stay in sight. -->
-      <div class="shell__search">
-        <ShellField door={scopeDoorValue} onopen={openPaletteFresh} />
+      <!-- WHAT YOU SEE, THEN SEARCH (S10, ADR-281): «cia demo · Todo ▾» opens
+           the bar on the left, the field beside it. On a phone they are the
+           bar's second row, the field an icon (ADR-231). -->
+      <div class="shell__lead">
+        <span class="shell__pick">
+          <ScopePicker
+            door={scopeDoorValue}
+            workspaces={wsItems}
+            projects={projectIndex}
+            lines={lineIndex}
+            onpick={onApplyScope}
+          />
+        </span>
+        <div class="shell__search">
+          <ShellField onopen={openPaletteFresh} />
+        </div>
+        <!-- ADD FROM ONE PLACE (S5, ADR-282): the app's one filled button. It
+             opens «Añadir» with what this screen makes first; `n` too. -->
+        <button
+          type="button"
+          class="shell__add"
+          aria-label={t('shell.add_aria', locale)}
+          aria-keyshortcuts="N"
+          title="{t('shell.add_aria', locale)} (N)"
+          onclick={openPaletteCreate}
+          ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg></button
+        >
       </div>
 
       <!-- The sections (ADR-140), against the right edge of the page since
@@ -992,6 +996,8 @@
     <palette.component
       bind:open={paletteOpen}
       mode={paletteMode}
+      herePath={page.url.pathname}
+      hereSearch={page.url.search}
       initialTokens={paletteSeed}
       {onApplyScope}
       {onPickAction}
@@ -1084,7 +1090,7 @@
     <!-- Una llamada (163): los espacios en pantalla, como el «+» de Conversaciones. -->
     <dialogs.call.component
       bind:open={creation.callOpen}
-      workspaceIds={onScreen.map((w) => w.id)}
+      workspaceIds={companyFirst(onScreen).map((w) => w.id)}
       search={creation.callSearch}
       {locale}
     />
@@ -1095,6 +1101,7 @@
       scope={createScope}
       body={creation.note.body}
       day={creation.note.day}
+      workspaceId={createPresets.workspaceId}
     />
   {/if}
 {/if}
@@ -1188,7 +1195,7 @@
        their whole width against the right edge, so their box is the same on
        every page. You live at the foot of the rail. */
     grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'search lenses';
+    grid-template-areas: 'lead lenses';
     align-items: center;
     gap: var(--space-m);
     padding-block: var(--space-s);
@@ -1243,13 +1250,64 @@
     min-inline-size: 0;
   }
 
-  /* The field's cell: the bar's left on a desktop, never wider than a
-     search wants to be; the whole width on a phone (below). */
-  .shell__search {
-    grid-area: search;
-    display: grid;
-    inline-size: min(24rem, 100%);
+  /* What you see and the field: the bar's left on a desktop, the selector
+     at its own width (it gives way first), the field never wider than a
+     search wants to be. */
+  .shell__lead {
+    grid-area: lead;
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
     min-inline-size: 0;
+  }
+  .shell__pick {
+    display: flex;
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
+  .shell__pick :global(.menu-wrapper) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+  .shell__search {
+    display: grid;
+    flex: 1 1 auto;
+    max-inline-size: 24rem;
+    min-inline-size: 0;
+  }
+  /* The one filled button of the app (S5): a circle the field's height, ink
+     on paper inverted, the plus drawn. */
+  .shell__add {
+    position: relative;
+    flex: none;
+    display: inline-grid;
+    place-items: center;
+    inline-size: var(--shell-field-size, var(--control-size-m));
+    block-size: var(--shell-field-size, var(--control-size-m));
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: var(--heading-color);
+    color: var(--bg);
+    cursor: pointer;
+    transition: background var(--transition);
+  }
+  .shell__add svg {
+    inline-size: 0.875rem;
+    block-size: 0.875rem;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: var(--mark-stroke);
+    stroke-linecap: round;
+  }
+  @media (hover: hover) {
+    .shell__add:hover {
+      background: var(--text-muted);
+    }
+  }
+  .shell__add:focus-visible {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
   }
   /* Wide, the rail's cut (64rem, $lib/breakpoints). A tablet with the rail beside it (48–64rem): the sections take most of
      the bar, so the field keeps what is left, never less than its lens. */
@@ -1258,7 +1316,7 @@
       gap: var(--space-s);
     }
     .shell__search {
-      min-inline-size: var(--field-size);
+      max-inline-size: var(--field-size);
     }
   }
 
@@ -1310,7 +1368,7 @@
       grid-template-rows: var(--display-clock) var(--shell-field-size);
       grid-template-areas:
         'now me'
-        'search search';
+        'lead lead';
       gap: var(--space-s);
     }
     .shell__now {
@@ -1331,18 +1389,14 @@
     .shell__lenses {
       display: contents;
     }
+    /* The second row: what you see takes the width, the field is its icon
+       (ShellField draws it) at the end. */
+    .shell__pick {
+      flex: 1 1 auto;
+    }
     .shell__search {
-      inline-size: auto;
-    }
-    /* NOTHING SCOPED, ONE ROW (ADR-231): the field is an icon beside calm
-       and you (ShellField draws it), and the bar loses its second row. */
-    .shell:not(.shell--scoped) {
-      --header-height: calc(var(--display-clock) + 2 * var(--space-s));
-    }
-    .shell:not(.shell--scoped) .shell__top {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-rows: var(--display-clock);
-      grid-template-areas: 'now search me';
+      flex: none;
+      margin-inline-start: auto;
     }
   }
   /* The time, the frame's largest display figure outside the filled piece

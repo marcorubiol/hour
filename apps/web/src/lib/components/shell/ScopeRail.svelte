@@ -10,6 +10,7 @@
    * ADR-202 § 10: the clock and calm went to the top bar, the pulse is Hoy's
    * piece, and the sheet that hung from the clock is gone.
    */
+  import { localeWeekdayLong, localeMonthShort, localDayISO } from '$lib/datetime';
   import type { Snippet } from 'svelte';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import CalmMark from './CalmMark.svelte';
@@ -41,7 +42,7 @@
   // "dilluns · 13 jul" — CSS mono-caps does the shouting; strip the
   // abbreviation dot some locales append to the short month.
   let clockDate = $derived(
-    `${new Intl.DateTimeFormat(LOCALE_TAG[locale], { weekday: 'long' }).format(clockNow)} · ${clockNow.getDate()} ${new Intl.DateTimeFormat(LOCALE_TAG[locale], { month: 'short' }).format(clockNow).replace(/\.$/, '')}`,
+    `${localeWeekdayLong(localDayISO(clockNow), LOCALE_TAG[locale])} · ${clockNow.getDate()} ${localeMonthShort(localDayISO(clockNow), LOCALE_TAG[locale])}`,
   );
 </script>
 

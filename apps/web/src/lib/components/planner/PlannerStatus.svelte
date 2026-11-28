@@ -12,6 +12,7 @@
    */
   import type { Snippet } from 'svelte';
   import { t, type Locale } from '$lib/i18n';
+  import { urgentClaim } from '$lib/signal.svelte';
 
   interface Props {
     locale: Locale;
@@ -28,6 +29,10 @@
 
   let { locale, decide, decisionsOpen, onDecide, clashes, clashesOpen, onClashes, onClashDay, children }: Props =
     $props();
+
+  // A call to make is amber only when one expires soon, and only if nothing
+  // more urgent on screen holds the amber (S1, ADR-284); else it is ink.
+  const urgent = urgentClaim(() => (decide && decide.urgent > 0 ? 0 : null));
 </script>
 
 <!-- ON A PHONE THE LINE IS ONLY FOR ASKS (ADR-231): with nothing to decide
@@ -38,7 +43,8 @@
     {#if decide}
       <button
         type="button"
-        class="cal__stat pstat__ask"
+        class="cal__stat pstat__ask pstat__ask--decide"
+        class:pstat__ask--quiet={!urgent.holds}
         aria-expanded={decisionsOpen}
         aria-controls="cal-decisions"
         onclick={onDecide}
@@ -129,8 +135,24 @@
       .pstat__line::-webkit-scrollbar {
         display: none;
       }
+      /* Each part keeps its width and the line scrolls: shrunk, the calm
+         phrase ran under «ver todo» (S8, 28-11). */
+      .pstat__line :global(.cal__stat) {
+        flex: none;
+      }
       .pstat__line :global(.cal__stat--soft) {
         white-space: nowrap;
+      }
+      /* In calm the line is a sentence and its way back (Neon B2): it wraps,
+         whole, «ver todo →» in sight. No drawing words sit under it to jump. */
+      .pstat__line:has(:global(.cal__stat--soft)) {
+        flex-wrap: wrap;
+        overflow: visible;
+        mask-image: none;
+      }
+      .pstat__line:has(:global(.cal__stat--soft)) :global(.cal__stat--soft) {
+        white-space: normal;
+        flex: 1 1 100%;
       }
     }
     .pstat__line :global(.cal__stat b) {
@@ -140,22 +162,32 @@
       color: var(--text-muted);
       margin-inline-end: var(--space-2xs);
     }
-    /* The two that ask for something: red is conflict and a call to make,
-       underlined because they open what they name. */
+    /* The two that ask for something, underlined because they open what
+       they name: a clash in red, a call to make in amber (S1, ADR-284). */
     .pstat__ask {
+      --ask: var(--signal-clash);
+      --ask-strong: var(--signal-clash-strong);
       font: inherit;
       letter-spacing: inherit;
       text-transform: inherit;
-      color: var(--danger);
+      color: var(--ask);
       background: none;
       border: 0;
-      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--danger) 40%, transparent);
+      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--ask) 40%, transparent);
       padding: 0;
       cursor: pointer;
     }
+    .pstat__ask--decide {
+      --ask: var(--signal-urgent);
+      --ask-strong: var(--signal-urgent-strong);
+    }
+    .pstat__ask--quiet {
+      --ask: var(--text-color);
+      --ask-strong: var(--heading-color);
+    }
     .pstat__ask:hover {
-      color: var(--danger-dark);
-      border-color: var(--danger);
+      color: var(--ask-strong);
+      border-color: var(--ask);
     }
     .pstat__list {
       display: grid;

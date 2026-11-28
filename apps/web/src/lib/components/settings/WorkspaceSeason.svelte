@@ -4,6 +4,7 @@
    * defecto. Cuentas, Conversaciones y Hoy cuentan la temporada desde él
    * (`$lib/season-year`). Lo decide un admin.
    */
+  import { formatMonth } from '$lib/datetime';
   import Select from '$lib/components/Select.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -53,9 +54,8 @@
   let canEdit = $derived($query.data?.can_edit ?? false);
 
   // Month names in the reader's language; the 15th keeps every zone in the month.
-  const monthName = new Intl.DateTimeFormat(appLocaleTag(), { month: 'long', timeZone: 'UTC' });
   const options = Array.from({ length: 12 }, (_, i) => {
-    const name = monthName.format(new Date(Date.UTC(2026, i, 15)));
+    const name = formatMonth(`2026-${String(i + 1).padStart(2, '0')}-15`, appLocaleTag());
     return { value: String(i + 1), label: name.charAt(0).toLocaleUpperCase() + name.slice(1) };
   });
 </script>

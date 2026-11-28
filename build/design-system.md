@@ -72,7 +72,13 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Decisión:** 146, pedido de Marco: «la hora al tamaño de la cosa, no solo la cuenta atrás».
 - **Enmienda (ADR-207):** a la izquierda va de quién es, no qué es; la palabra baja a la segunda línea (regla 19).
 
-### 7. El monograma del proyecto delante de cada cosa. DECIDIDO
+### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
+
+**Desde S7:** si todas las filas son de un proyecto (y la cabecera ya lo dice), las filas no lo repiten
+(`marksInform` en `$lib/utils/identity`); con mezcla, cada fila lo lleva. Dos formas, no tres: el monograma
+(`IdentityMark`) para lo tuyo, proyecto y espacio; iniciales grises en un círculo para la gente y las organizaciones de
+fuera (`ChatMonogram` y `Avatar`, con una sola regla de iniciales), y tu avatar en ese mismo gris. Lo de abajo es la
+regla de origen.
 
 Cada cosa de la pieza llena, del día y de las fichas lleva el monograma de su proyecto (`IdentityMark` mini, tres
 letras sobre su tinte). Sustituye a los cuadraditos de color. En una pieza estrecha va encima de la palabra, no al
@@ -108,15 +114,23 @@ en una ficha final «Planner →».
 - **Por qué:** en el móvil las secciones ya están fijas abajo; una puerta escrita repite la barra.
 - **Decisión:** 146 (1), y 13-11 noche (b) para la ficha final.
 
-### 11. La cabecera de bloque es la voz del margen. DECIDIDO (ya vigente)
+### 11. Una voz tipográfica por rango. DECIDIDO (S6, ADR-285; sustituye a «la cabecera de bloque es la voz del margen»)
 
-Mono, mayúsculas, tinta suave, sin raya debajo. Es lo único en mayúsculas mono de un bloque.
-- **Por qué:** nombra sin competir con lo que nombra.
-- **Decisión:** ADR-145 § 3; el boceto la mantiene.
+| Rango | Voz | Pieza |
+|---|---|---|
+| Título de pantalla | serif cursiva | `LensTitle`, `RecordHead`, el título de la conversación |
+| Cabecera de bloque | serif recta, en su caja, sin filete; su cifra en mono pequeña | `BlockHead` (una sola variante), `.block-title` |
+| Etiqueta de un dato | mono, mayúsculas, tenue | `.eyebrow--sub` («SALA», «ÚLTIMO CONTACTO») |
+| Contenido | sans | todo lo demás; la etiqueta de un control de formulario, `.field__label` |
+
+- **Por qué:** cuatro rangos, una voz cada uno; la mono deja de ser cabecera y una pantalla no mezcla dos voces para
+  bloques hermanos.
+- **Decisión:** Marco, 23-11 (Hoy) y 28-11 (S6, opción A): terminar la migración en toda la app.
 
 ### 12. El retraso se dice en color solo en el metadato. DECIDIDO (por el boceto)
 
-«2 días tarde», «vence hoy» van en el tono de aviso, en la línea pequeña. Nunca el título, nunca un relleno.
+«2 días tarde», «vence hoy» van en el tono de aviso, en la línea pequeña. Nunca el título, nunca un relleno. Desde
+S1 el tono es `--signal-urgent` y vale una vez por pantalla (regla 20).
 - **Por qué:** una sola cosa llama (regla 1); el aviso tiñe una palabra, no una pieza.
 - **Decisión:** boceto final, cerrado por Marco. Tokens: la familia de estado que ya existe (`--warning`,
   `--tone-warning-fg`).
@@ -136,23 +150,35 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 - **Por qué:** una palabra cambia con el idioma y el tema; una marca no. Y un tema punk la engorda sin redibujarla.
 - **Decisión:** 13-11 noche (a); calma a la barra de arriba, en el DECIDIDO de quitar la hoja del reloj. El dibujo, 16-11
   (ADR-208): al entrar en calma el reloj de la app pasa un segundo por `--:--` y la hora vuelve.
-- Qué hace calma en Hoy (dejar el día, lo que viene y las pastillas, sin filas) está PROPUESTO.
+- **Qué hace calma en cada lente (S8, ADR-283), DECIDIDO:** su bloque de ahora y nada más, en una columna de
+  `--calm-measure` centrada. Hoy: la pieza y lo que viene. Planificador: la Agenda sin pasos. Conversaciones: lo que te
+  toca. Cuentas: lo que pide atención. Lo demás se dice en una línea que apaga calma. Desde ADR-229 calma es la palabra
+  en su botón, no la marca.
 
-### 15. Buscar y acotar, un solo campo. DECIDIDO
+### 15. Qué ves se elige arriba; el campo solo busca. DECIDIDO (S10, ADR-281)
 
-Sin acotar, el campo dice «Search everything». Acotado, lleva lo acotado dentro como una etiqueta con su × y el campo
-dice solo «Search». No hay pastilla de ámbito en la fila del título.
-- **Por qué:** una puerta por gesto, y que el ámbito se vea donde se busca.
-- **Decisión:** 146, «DECIDIDO por Marco (13-11, noche): el punto (5), en toda la app».
+El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
+busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
+para combinar (una persona, dos espectáculos). En el móvil es la segunda fila de la barra, con la lupa y el «+».
+Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
+- **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
+- **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11).
 
-### 16. El ámbito acota todo; lo tuyo de fuera se cuenta; un aviso no se acota. DECIDIDO
+### 16. Lo que eliges arriba filtra todo; lo tuyo de fuera se cuenta; un aviso no se filtra. DECIDIDO
 
-Acotado, también se acota lo personal: la agenda y la pieza de Hoy, lo que viene, el pulso del raíl. Si algo tuyo de
-hoy queda fuera, una línea lo dice debajo de la pieza («1 más hoy fuera de MaMeMi»), contando solo lo de la persona.
-Los avisos (el técnico que llega tarde, una opción que vence hoy) salen siempre.
-- **Por qué:** quien lleva muchas compañías trabaja acotado a una y espera ver solo esa; una regla que se dice en una
-  frase. La línea y los avisos evitan que acotar esconda algo urgente.
-- **Decisión:** 145, y 146 segunda tanda (c).
+Elegido un espectáculo, también se filtra lo personal: la agenda y la pieza de Hoy, lo que viene, el pulso del raíl.
+Si algo tuyo de hoy queda fuera, una línea lo dice debajo de la pieza («1 más hoy fuera de MaMeMi»), contando solo lo
+de la persona. Los avisos (el técnico que llega tarde, una opción que vence hoy) salen siempre. Lo que se crea va al
+espacio de lo elegido; con «Todo», al de la compañía, nunca al personal vacío (S5). Ajustes abre ese espacio.
+- **Por qué:** quien lleva muchas compañías trabaja en una y espera ver solo esa; una regla que se dice en una
+  frase. La línea y los avisos evitan que elegir esconda algo urgente.
+- **Decisión:** 145, y 146 segunda tanda (c); S10 y S5 (28-11).
+
+### 15 b. Añadir desde un solo sitio: el «+» del marco. DECIDIDO (S5, ADR-282)
+
+Un «+» relleno junto al campo (y `n`) abre «Añadir»: «Aquí» lo que crea la pantalla, debajo «Cualquier cosa». Es el
+único botón relleno fuera de un diálogo; los de cada lente llevan filete. Lo creado va a la compañía si no se elige
+otra cosa arriba, y se dice con un aviso con «Deshacer».
 
 ### 17. Un tema cambia tokens, nunca la estructura. PROPUESTO
 
@@ -184,6 +210,48 @@ su carga ni su prueba.
 - **Por qué:** con varias compañías, de quién es se lee antes que qué es (regla 7); y con dos funciones, dar más peso
   a una miente sobre el día.
 - **Decisión:** Marco, 14-11: «la A pero si hay más de un show no podemos darle más peso a uno que a otro» (ADR-207).
+
+### 20. Un color, un sentido: la tabla de señales. DECIDIDO (S1, ADR-284)
+
+| Señal | Color | Qué dice | Token |
+|---|---|---|---|
+| Normal | tinta | lo de siempre: confirmado, facturado, hablando, una opción | `--text-color`, tono `neutral` |
+| Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
+| Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
+| Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
+| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo | `--suggest-*` |
+| Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
+| Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
+
+- **Una vez por pantalla** (`$lib/signal`): cada bloque que pintaría ámbar lo reclama con su urgencia (días hasta que
+  vence; lo vencido, antes; un aviso que pasa ahora, antes que todo). Lo lleva el más urgente; los demás dicen su
+  palabra en tinta. Un aviso no se dice dos veces: en Hoy, la línea «Mañana, Zaragoza: compartir la hoja» lleva el
+  ámbar y la ficha del 29 dice «Hoja sin enviar» en tinta.
+- **El estado es una palabra en tinta**: `StateBadge` y sus tonos (`performanceStatusTone`, `relationTone`,
+  `boloStatusTone`) ya no dan verde, ámbar, azul ni rojo; solo tinta o gris.
+- **La guarda** (`styles/signals-guard.test.ts`): ningún componente nombra la paleta de estado (`--danger*`,
+  `--warning*`, `--tone-danger*`, `--tone-warning*`), solo `base.css` (las primitivas) y `tokens.css`; y
+  `--signal-clash` solo lo leen las piezas que dibujan un choque.
+- **Por qué:** con TDAH, si el color no significa siempre lo mismo deja de servir para saltar a lo urgente.
+
+### 21. En el móvil todo se toca: 44 px. DECIDIDO (S11, ADR-287)
+
+Con `pointer: coarse` cada control alcanza 44 × 44 px; la caja dibujada no crece, crece un alcance invisible
+(`::after`, `--touch-target`). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
+grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lentes, las fichas y los vistazos a 390 px.
+
+### 22. Un formato por cosa: fecha, hora y dinero. DECIDIDO (S4, ADR-288)
+
+| Cosa | Formato | Dónde se escribe |
+|---|---|---|
+| Un día | «sáb 28 nov»; el año solo fuera de este año y de los próximos doce meses («mié 15 ene 2031»); sin coma ni cero delante | `formatDay` (`$lib/datetime`) |
+| Una hora | «20h», «9h20»; sin cero delante; nunca «20:00» salvo el reloj | `hourMark` |
+| Dinero | «2.544 €», y los céntimos solo si los hay («148,35 €») | `formatMoney` (`$lib/money`; `fmtAmount`, `fmtFee`) |
+| Un mes, un día como título, el reloj, un momento | «noviembre», «sábado, 28 de noviembre», «21:05», «sáb 21 nov, 15h25» | `formatMonth`, `formatDayLong`, `formatClock`, `formatMoment` |
+
+La guarda (`lib/formats-guard.test.ts`) no deja a ningún otro fichero construir un formateador de fecha, hora o
+moneda: solo los cálculos en una configuración fija de máquina (`'en-CA'`), los números que no son dinero y lo que sale
+de Hour en la lengua de quien lo recibe (un envío, un correo citado).
 
 ## Contra los cinco principios (`03_AGENCY/_area-methød/code/philosophy.md`)
 

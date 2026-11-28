@@ -972,12 +972,12 @@
 
       <dl class="details__facts">
         <div>
-          <dt class="field__label">{t('mail.last_contact', locale)}</dt>
+          <dt class="eyebrow eyebrow--sub">{t('mail.last_contact', locale)}</dt>
           <dd>{relativeContactDate(conv.last_contacted_at, locale)}</dd>
         </div>
         {#if plannerHref}
           <div>
-            <dt class="field__label">{t('lens.planner', locale)}</dt>
+            <dt class="eyebrow eyebrow--sub">{t('lens.planner', locale)}</dt>
             <dd><a href={plannerHref} data-testid="conversation-planner">{t('conversations.see_in_planner', locale)}</a></dd>
           </div>
         {/if}
@@ -1107,16 +1107,25 @@
       gap: var(--space-2xs);
       min-inline-size: 0;
     }
+    /* The screen's title (S6, ADR-285): the serif italic, as every record. */
     .chat__title {
       margin: 0;
       overflow: hidden;
       color: var(--heading-color);
-      font-family: var(--font-sans);
-      font-size: var(--text-l);
-      font-weight: 500;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      font-style: italic;
+      font-weight: 400;
       letter-spacing: normal;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    /* On a finger, the title's line is 44 px tall (Neon B3): its overflow
+       clips, and the link's reach must fit inside it. */
+    @media (pointer: coarse) {
+      .chat__title {
+        line-height: var(--touch-target);
+      }
     }
     .chat__titlelink {
       color: inherit;
@@ -1206,7 +1215,7 @@
       font-weight: 400;
     }
     .chat__fact--due .fact-act {
-      color: var(--warning);
+      color: var(--signal-urgent-strong);
     }
     .chat__private {
       color: var(--text-faint);

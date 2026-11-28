@@ -65,4 +65,21 @@ test.describe('⌘K creates (ADR-139)', () => {
     );
     expect(left).toBe(0);
   });
+
+  // S5 (ADR-282): the frame's «+» (and `n`) opens «Add»: what this screen
+  // makes first («Here»), the rest below; the lens's own buttons are outlined.
+  test('the frame’s + opens Add with Here first; n does too', async ({ page }) => {
+    await page.goto('/h/books?scope=s:playwright');
+    await waitForLoaded(page);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    const add = page.getByRole('dialog', { name: 'Add' });
+    await expect(add).toBeVisible();
+    await expect(add.locator('.cmdk__group').first()).toHaveText('Here');
+    await expect(add.getByRole('option').first()).toContainText(/New deal|bolo/i);
+    await page.keyboard.press('Escape');
+    await page.goto('/h/today?scope=s:playwright');
+    await waitForLoaded(page);
+    await page.keyboard.press('n');
+    await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('option').first()).toContainText(/task/i);
+  });
 });

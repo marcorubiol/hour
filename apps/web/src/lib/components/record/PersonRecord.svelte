@@ -8,6 +8,7 @@
    * this component.
    */
 
+  import { crewRoleWord } from '$lib/crew-role';
   import { undoableRemovals } from '$lib/undo-remove.svelte';
   import { docTitle } from '$lib/doc-title';
   import StateBadge from '$lib/components/StateBadge.svelte';
@@ -599,7 +600,7 @@
     </RecordHead>
 
     <section class="person__section" aria-label={t('conversations.col_contact', locale)}>
-      <BlockHead display title={t('conversations.col_contact', locale)} />
+      <BlockHead  title={t('conversations.col_contact', locale)} />
       {#if !file.person.email && !file.person.phone && !file.person.website && file.person.languages.length === 0}
         <EmptyLine text={t('person.no_contact', locale)} />
       {/if}
@@ -636,7 +637,7 @@
 
     <section class="person__section" aria-label={t('lens.conversations', locale)}>
       {#if file.conversations.length > 0}
-        <BlockHead display title={t('lens.conversations', locale)} count={file.conversations.length}>
+        <BlockHead  title={t('lens.conversations', locale)} count={file.conversations.length}>
           <button type="button" class="block-head__act" onclick={() => (addOpen = true)}>{t('person.add_to_project', locale)}</button>
         </BlockHead>
         <ul class="person__rows" role="list">
@@ -665,7 +666,7 @@
     </section>
 
     <section class="person__section" aria-label={t('person.notes', locale)}>
-      <BlockHead display title={t('person.notes', locale)} />
+      <BlockHead  title={t('person.notes', locale)} />
       <!-- «Lo conozco» y «Mi nota»: las dos cosas tuyas sobre esta persona (ADR-138 § 5). -->
       <Acquaintance workspaceId={contextWorkspaceId} personId={file.person.id} {locale} />
       <div class="person__composer">
@@ -710,17 +711,17 @@
 
     {#if file.cast.length > 0 || file.crew.length > 0}
       <section class="person__section" aria-label={t('person.appearances', locale)}>
-        <BlockHead display title={t('person.appearances', locale)} />
+        <BlockHead  title={t('person.appearances', locale)} />
         <ul class="person__rows" role="list">
           {#each file.cast as c (c.id)}
             <li>
-              <span class="person__row-kind">{t('person.cast', locale)} · {c.role}</span>
+              <span class="person__row-kind">{t('person.cast', locale)} · {crewRoleWord(c.role, locale)}</span>
               <span class="person__row-main">{c.project?.name ?? '—'}</span>
             </li>
           {/each}
           {#each file.crew as c (c.id)}
             <li>
-              <span class="person__row-kind">{t('person.crew', locale)} · {c.role}</span>
+              <span class="person__row-kind">{t('person.crew', locale)} · {crewRoleWord(c.role, locale)}</span>
               <span class="person__row-main">
                 {c.performance?.venue_name ?? c.performance?.city ?? '—'}
               </span>
@@ -954,7 +955,7 @@
       text-underline-offset: 0.2em;
     }
     .person__note-delete:hover {
-      color: var(--danger);
+      color: var(--signal-error);
     }
 
     .person__note-body {

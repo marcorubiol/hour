@@ -213,7 +213,7 @@ describe('lateLineText', () => {
 
   test('the notice in the reader’s words', () => {
     expect(lateLineText('late_notice', late, '', 'fallback', 'es', 'UTC')).toBe(
-      'Pau Roca llega tarde, unos 20 min · carga 15:00 · desde su hoja',
+      'Pau Roca llega tarde, unos 20 min · carga 15h · desde su hoja',
     );
     expect(lateLineText('late_notice', { ...late, minutes: null, milestone_at: null }, '', 'fallback', 'en', 'UTC')).toBe(
       'Pau Roca is running late · from their sheet',
@@ -222,7 +222,7 @@ describe('lateLineText', () => {
 
   test('the move, with who moved it', () => {
     const moved = { ...late, moved_from: at('15:00'), moved_to: at('15:20') };
-    expect(lateLineText('late_moved', moved, 'Núria', 'fallback', 'es', 'UTC')).toBe('Núria movió carga de 15:00 a 15:20');
+    expect(lateLineText('late_moved', moved, 'Núria', 'fallback', 'es', 'UTC')).toBe('Núria movió carga de 15h a 15h20');
   });
 
   test('without its notice, the base’s words', () => {
@@ -282,7 +282,7 @@ describe('a notice from the app (ADR-270)', async () => {
   };
   test('says the new hour, without «desde su hoja»', () => {
     const line = lateLineText('late_notice', { ...late, source: 'app' }, '', '', 'es', 'Europe/Madrid');
-    expect(line).toContain('19:50');
+    expect(line).toContain('19h50');
     expect(line).not.toContain('hoja');
   });
   test('45 says «o más»', () => {

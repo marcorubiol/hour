@@ -138,7 +138,9 @@
     .hint::before {
       content: '';
       position: absolute;
-      inset: min(0em, calc((1.4em - var(--touch-target)) / 2));
+      /* From the padding box, which a 1 px border would shave (Neon B3). */
+      inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+      inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
     }
 
     /* The panel: the browser's popover, set beside its «i» by the script. */

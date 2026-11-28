@@ -61,7 +61,7 @@
   import { conversationAccessQueryOptions } from '$lib/conversation-access';
   import { planAccessQueryOptions } from '$lib/plan-create';
   import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
-  import { CREATE_LABEL_KEYS, paletteCreates, type PaletteCreate } from '$lib/palette-create';
+  import { CREATE_LABEL_KEYS, addMenu, paletteCreates, type CreateKind, type PaletteCreate } from '$lib/palette-create';
   import { organizationCreateQueryOptions } from '$lib/directory-create';
   import { paletteFindRows, paletteSearchQueryOptions, paletteSearchTerm } from '$lib/palette-search';
   import { enterAct, rowAct, rowAside, type PaletteMode } from '$lib/palette-mode';
@@ -77,8 +77,12 @@
 
   interface Props {
     open: boolean;
-    /** Search (the field, ⌘K) or filter (the scope tag's «+ añadir»): ADR-178. */
+    /** Search (the field, ⌘K), filter (the selector's «Ver solo…»): ADR-178;
+        or add (the frame's «+», S5). */
     mode?: PaletteMode;
+    /** Add: the screen's path and query, for «Aquí» (`addMenu`). */
+    herePath?: string;
+    hereSearch?: string;
     /** the currently-applied scope — pre-staged when the palette opens */
     initialTokens?: string[];
     onApplyScope: (tokens: string[]) => void;
@@ -94,6 +98,8 @@
   let {
     open = $bindable(),
     mode = 'search',
+    herePath = '',
+    hereSearch = '',
     initialTokens = [],
     onApplyScope,
     onPickAction,
@@ -359,7 +365,9 @@
       .filter(Boolean),
   );
   let placeholder = $derived(
-    mode === 'search'
+    mode === 'add'
+      ? t('palette.add_placeholder', locale)
+      : mode === 'search'
       ? examples.length > 0
         ? t('palette.search_placeholder_try', locale, { examples: examples.map((e) => `“${e}”`).join(', ') })
         : t('palette.search_placeholder', locale)
@@ -405,7 +413,8 @@
   let scopeGroups = $derived<Group[]>(
     mode === 'search'
       ? ([
-          { key: 'scope', header: t('shell.saved', locale), rows: scopes.saved.map((sc) => scopeRow(sc, 'saved')) },
+          // Saved scopes are no longer shown (review m2): since the selector at
+          // the top (S10) nothing can rename or delete one. The recents renew themselves.
           {
             key: 'scope',
             header: t('shell.recent', locale),
@@ -417,8 +426,28 @@
 
   // Results grouped under section headers (Spaces / Projects / Working lines).
   // Filter mode surfaces all three; browsing shows just the current level's.
+  const createRow = (c: PaletteCreate): Row => ({
+    token: `c:${c.kind}`,
+    kind: 'create',
+    name: t(CREATE_LABEL_KEYS[c.kind], locale),
+    path: c.title ? `«${c.title}»` : '',
+    drill: null,
+    create: c,
+  });
+  const kindRows = (kinds: CreateKind[]) => kinds.map((kind) => createRow({ kind, title: '' }));
   let groups = $derived.by<Group[]>(() => {
     const q = query.trim().toLowerCase();
+    // «Añadir» (S5): only what can be made. Typed, what the words name.
+    if (mode === 'add') {
+      if (q) return [{ key: 'create', header: t('palette.create', locale), rows: paletteCreates(query, can).map(createRow) }];
+      const menu = addMenu(herePath, hereSearch, can);
+      return (
+        [
+          { key: 'create', header: t('palette.add_here', locale), rows: kindRows(menu.here) },
+          { key: 'create', header: t('palette.add_any', locale), rows: kindRows(menu.any) },
+        ] as Group[]
+      ).filter((g) => g.rows.length > 0);
+    }
     if (q) {
       const spaces = workspaces
         .filter((w) => w.name.toLowerCase().includes(q) || w.slug.includes(q))
@@ -461,14 +490,7 @@
         : [];
       // Lo que se puede crear con lo escrito; una fecha escrita es un destino,
       // no un título.
-      const createRows: Row[] = (parsedDay ? [] : paletteCreates(query, can)).map((c) => ({
-        token: `c:${c.kind}`,
-        kind: 'create',
-        name: t(CREATE_LABEL_KEYS[c.kind], locale),
-        path: c.title ? `«${c.title}»` : '',
-        drill: null,
-        create: c,
-      }));
+      const createRows: Row[] = (parsedDay ? [] : paletteCreates(query, can)).map(createRow);
       const persons = people
         .filter((p) => fold(p.full_name).includes(nq) || p.slug.includes(q))
         .map((p) => personRow(p, spaceName(p.workspaceName)));
@@ -755,13 +777,16 @@
       class="cmdk"
       role="dialog"
       aria-modal="true"
-      aria-label={t(mode === 'filter' ? 'palette.filter_head' : 'palette.search_aria', locale)}
+      aria-label={t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
       tabindex={-1}
       onmousedown={(e) => e.stopPropagation()}
     >
       {#if mode === 'filter'}
         <!-- The pill's door: what it does is narrow, and it says so first. -->
         <p class="cmdk__head">{t('palette.filter_head', locale)}</p>
+      {:else if mode === 'add'}
+        <!-- The frame's «+» (S5): what it does is make, and it says so first. -->
+        <p class="cmdk__head">{t('palette.add_head', locale)}</p>
       {/if}
       <div class="cmdk__search">
         <svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -773,7 +798,7 @@
           bind:value={query}
           type="text"
           {placeholder}
-          aria-label={t(mode === 'filter' ? 'palette.filter_aria' : 'palette.search_aria', locale)}
+          aria-label={t(mode === 'filter' ? 'palette.filter_aria' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
           oninput={() => {
             drill = null;
             cur = 0;
@@ -784,6 +809,7 @@
       </div>
 
       <div class="cmdk__list" role="listbox" aria-label={t('palette.results', locale)}>
+        {#if mode !== 'add'}
         <p class="cmdk__crumb">
           {#each crumb as c, i (i)}
             {#if i > 0}<span class="cmdk__crumb-sep" aria-hidden="true">›</span>{/if}
@@ -798,6 +824,7 @@
             {/if}
           {/each}
         </p>
+        {/if}
 
         {#if flatRows.length === 0 && !groups.some((g) => g.note)}
           <p class="cmdk__empty">{t('picker.no_match', locale)}</p>
@@ -899,12 +926,16 @@
 
       <div class="cmdk__foot">
         <span class="keys"><b>↑↓</b> {t('picker.hint_move', locale)}</span>
-        <span class="keys"><b>→</b> {t('palette.hint_drill', locale)}</span>
-        <span class="keys"><b>←</b> {t('picker.hint_back', locale)}</span>
+        {#if mode !== 'add'}
+          <span class="keys"><b>→</b> {t('palette.hint_drill', locale)}</span>
+          <span class="keys"><b>←</b> {t('picker.hint_back', locale)}</span>
+        {/if}
         {#if mode === 'filter'}
           <span class="keys"><b>↵</b> {t('palette.hint_toggle', locale)}</span>
           <span class="keys"><b>⌘↵</b> {t('palette.open', locale)}</span>
           <span class="keys"><b>⇧↵</b> {t('palette.hint_apply', locale)}</span>
+        {:else if mode === 'add'}
+          <span class="keys"><b>↵</b> {t('palette.add_hint', locale)}</span>
         {:else}
           <span class="keys"><b>↵</b> {t('palette.open', locale)}</span>
           <span class="keys"><b>⇧↵</b> {t('palette.narrow', locale)}</span>
@@ -1095,7 +1126,7 @@
     flex: none;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-    color: var(--success);
+    color: var(--signal-done);
   }
   .cmdk__aside {
     flex: none;

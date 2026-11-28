@@ -242,7 +242,7 @@
         {#each split.ours as row (feedKey(row))}{@render feedRow(row)}{/each}
       </ul>
       {#if split.rest.length > 0}
-        <h3 class="eyebrow eyebrow--sub cfeed__head" data-testid="feed-section" data-section="rest">
+        <h3 class="block-title block-title--s cfeed__head" data-testid="feed-section" data-section="rest">
           {t('chat.section_rest', locale)}{#if !feed.more}{' '}· {split.restConversations}{#if split.groups > 0}{' '}{t(
                 split.groups === 1 ? 'chat.section_groups_one' : 'chat.section_groups',
                 locale,

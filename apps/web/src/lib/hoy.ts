@@ -22,7 +22,7 @@ import { agendaPoints, agendaRows, type AgendaPoint, type DayAgenda } from './da
 import type { PulseInputRows, PulseNext } from './pulse';
 import type { DeskItem } from './desk-feed';
 import { boloMoney, type BoloMoney, type MoneyBolo, type MoneyContext } from './money';
-import { localeDayMonthNear, localeWeekdayLong, localeWeekdayShort } from './datetime';
+import { localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, formatDay } from './datetime';
 import { t, type Locale } from './i18n';
 
 /** Does a pulse row fall inside the scope (container pins only, `inScope`)? */
@@ -331,7 +331,7 @@ export function nextWhen(day: string, today: string, locale: Locale): string {
   const days = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000);
   if (days <= 1) return t('desk.next_tomorrow', locale);
   if (days < 7) return localeWeekdayLong(day, locale);
-  return `${localeWeekdayShort(day, locale)} ${localeDayMonthNear(day, today, locale)}`;
+  return `${formatDay(day, { locale: locale, today: today })}`;
 }
 
 /** The kinds «Te espera» counts in its pills, in the order they are drawn. */

@@ -40,6 +40,6 @@
     margin-block-start: var(--space-xs);
   }
   .calm-line__lead {
-    color: var(--danger);
+    color: var(--signal-urgent-strong);
   }
 </style>

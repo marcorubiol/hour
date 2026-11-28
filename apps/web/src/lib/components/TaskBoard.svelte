@@ -210,10 +210,10 @@
       white-space: nowrap;
     }
     .taskrow__due--overdue {
-      color: var(--danger);
+      color: var(--signal-urgent-strong);
     }
     .taskrow__due--urgent {
-      color: var(--warning);
+      color: var(--signal-urgent);
     }
     .taskrow__due--dormant {
       color: var(--text-faint);
@@ -244,7 +244,7 @@
       opacity: 1;
     }
     .taskrow__remove:hover {
-      color: var(--danger);
+      color: var(--signal-error);
     }
 
     .taskboard__more {

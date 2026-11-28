@@ -27,6 +27,8 @@
    * decide keeps its tile with its «?» even when «Te espera» asks it too
    * (ADR-203 § 10). With nothing in two weeks, the sentence of always.
    */
+  import { marksInform } from '$lib/utils/identity';
+  import { urgentClaim } from '$lib/signal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -154,8 +156,15 @@
       .filter(Boolean)
       .join(' · ');
   }
-  /** Does this tile carry the screen's one amber? */
+  /** S7 (ADR-286): the tiles say whose only when what comes mixes projects. */
+  let tileMarks = $derived(marksInform(tiles.flatMap((x) => x.items.map((i) => i.ref.row.project?.id))));
+  /** Does this tile say what is missing? */
   const amberOn = (tile: ComingTile) => dots && open.urgentDay === tile.day && tile.urgent !== null;
+  /* ONE AMBER PER SCREEN (S1, ADR-284), AND SAID ONCE: the line under the
+     tiles («Mañana, Zaragoza: compartir la hoja · Compartir») carries it, if
+     nothing more urgent on screen does; the tile says its word in ink. */
+  const urgent = urgentClaim(() => (dots && open.urgent ? dayDiff(open.urgent.day) : null));
+  const tileAmber = (tile: ComingTile) => amberOn(tile) && !showOpen && urgent.holds;
   let farHref = $derived.by(() => {
     if (!far) return undefined;
     return pulseSlip(far.ref, far.day, slipCtx).href ?? (planner ? plannerDayHref('day', far.day) : undefined);
@@ -170,7 +179,7 @@
   {@const stop = stopOf(item)}
   <span class="tile__place">{placeOf(item, day)}</span>
   <small class="tile__meta"
-    >{#if item.ref.row.project}<IdentityMark
+    >{#if item.ref.row.project && tileMarks}<IdentityMark
         mini
         accent={accentVarFor(item.ref.row.project)}
         name={item.ref.row.project.name}
@@ -186,14 +195,14 @@
 
 {#snippet amber(tile: ComingTile)}
   {#if amberOn(tile) && tile.urgent}<p class="tile__falta" data-testid="desk-tile-missing">
-      <span class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></span>{urgentShort(tile.urgent)}
+      <span class="missing-dot missing-dot--s" class:missing-dot--urgent={tileAmber(tile)} aria-hidden="true"></span>{urgentShort(tile.urgent)}
     </p>{/if}
 {/snippet}
 
 {#if !errored}
   <section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
     <div class="coming__head">
-      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h" display />
+      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h"  />
     </div>
     {#if !settled}
       <ol class="coming__strip" class:coming__strip--grid={wide} aria-hidden="true">
@@ -210,7 +219,7 @@
             <div
               class="tile tile--card"
               class:tile--single={single || Boolean(manyText)}
-              class:tile--urgent={amberOn(tile)}
+              class:tile--urgent={tileAmber(tile)}
               data-testid="desk-tile"
               data-day={tile.day}
             >
@@ -252,7 +261,7 @@
               this={href ? 'a' : 'div'}
               {href}
               class="tile"
-              class:tile--urgent={amberOn(tile)}
+              class:tile--urgent={tileAmber(tile)}
               data-testid="desk-tile"
               data-day={tile.day}
             >
@@ -287,8 +296,8 @@
       {#if showOpen}
         <div class="coming__open">
           {#if open.urgent}
-            <p class="coming__line coming__line--urgent" data-testid="desk-coming-urgent">
-              <span class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></span><span
+            <p class="coming__line" class:coming__line--urgent={urgent.holds} data-testid="desk-coming-urgent">
+              <span class="missing-dot missing-dot--s" class:missing-dot--urgent={urgent.holds} aria-hidden="true"></span><span
                 >{urgentLine(open.urgent)}{#if urgentHref}{' · '}<a href={urgentHref}>{urgentVerb(open.urgent)}</a>{/if}</span
               >
             </p>
@@ -296,7 +305,7 @@
           {#if open.rest > 0}
             <p class="coming__line" data-testid="desk-coming-open">
               <span class="missing-dot missing-dot--s" aria-hidden="true"></span><span
-                >{restWords}{#if planner}{' · '}<a href="/h/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
+                >{restWords}{#if planner}{' · '}<a class="coming__see" href="/h/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
               >
             </p>
           {/if}
@@ -556,6 +565,9 @@
     align-items: center;
     margin: 0;
     font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .tile--urgent .tile__falta {
     color: var(--missing-ink);
   }
   /* Under the strip: the one amber line with its verb, and the grey figure
@@ -580,6 +592,12 @@
   .coming__line .missing-dot {
     vertical-align: 0.05em;
     margin-inline-end: var(--space-xs);
+  }
+  /* A word to press: on a finger it is a box, so its reach is 44 wide too (Neon B3). */
+  @media (pointer: coarse) {
+    .coming__see {
+      display: inline-block;
+    }
   }
   .coming__line--urgent {
     color: var(--missing-ink);

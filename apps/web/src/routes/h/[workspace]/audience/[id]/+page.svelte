@@ -438,7 +438,7 @@
           {#each a.languages as lang (lang)}
             {#if texts[lang]}
               <div class="al__text" data-lang={lang}>
-                <h3 class="eyebrow eyebrow--sub">{t('audience.text_in', locale, { language: t(`mailout.lang_${lang}`, locale) })}</h3>
+                <h3 class="block-title block-title--s">{t('audience.text_in', locale, { language: t(`mailout.lang_${lang}`, locale) })}</h3>
                 <Textarea id={`al-consent-${lang}`} label={t('audience.consent_text', locale)} rows={2} maxlength={500} bind:value={texts[lang].consent_text} />
                 <Textarea id={`al-info-${lang}`} label={t('audience.info_text', locale)} rows={4} maxlength={1500} bind:value={texts[lang].info_text} />
               </div>
@@ -613,7 +613,7 @@
         {t(`audience.basis_${openPerson.basis_kind}`, locale)}
       </p>
       <AudienceAlsoLine items={$history.data?.also ?? []} {workspaceSlug} {locale} />
-      <h3 class="eyebrow eyebrow--sub">{t('audience.person_invitations', locale)}</h3>
+      <h3 class="block-title block-title--s">{t('audience.person_invitations', locale)}</h3>
       {#if $history.isLoading}
         <p class="al__hint">{t('audience.loading', locale)}</p>
       {:else if $history.isError}
@@ -636,7 +636,7 @@
         </ul>
       {/if}
       {#if proof}
-        <h3 class="eyebrow eyebrow--sub">{t('audience.consent_proof', locale)}</h3>
+        <h3 class="block-title block-title--s">{t('audience.consent_proof', locale)}</h3>
         <pre class="al__proof">{JSON.stringify(proof, null, 2)}</pre>
       {/if}
     {/if}
@@ -783,7 +783,7 @@
     }
     .al__warn {
       margin: 0;
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
       font-size: var(--text-s);
     }
     .al__line,

@@ -154,7 +154,7 @@
       opacity: 0;
     }
     .hours__in[aria-invalid='true'] {
-      border-block-end-color: var(--danger);
+      border-block-end-color: var(--signal-error);
     }
     .hours__in--clock {
       inline-size: 5ch;

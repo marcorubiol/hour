@@ -200,11 +200,11 @@
       padding-inline-start: calc(var(--space-s) * 2);
     }
     .set-nav__item.is-danger {
-      color: var(--danger);
+      color: var(--signal-error);
     }
     .set-nav__item.is-danger.is-active {
-      background: var(--danger-ultra-light);
-      box-shadow: inset var(--line) 0 0 var(--danger);
+      background: var(--signal-error-wash);
+      box-shadow: inset var(--line) 0 0 var(--signal-error);
     }
     .set-nav__glyph {
       font-family: var(--font-mono);
@@ -216,7 +216,7 @@
       color: var(--text-color);
     }
     .set-nav__item.is-danger .set-nav__glyph {
-      color: var(--danger);
+      color: var(--signal-error);
     }
   }
 </style>

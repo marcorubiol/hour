@@ -132,7 +132,7 @@
       {@render doorsBody()}
     </Fold>
   {:else}
-  <BlockHead id="desk-season-h" title={t('desk.band_season', locale)} display={horizontal} />
+  <BlockHead id="desk-season-h" title={t('desk.band_season', locale)}  />
   {@render doorsBody()}
   {/if}
 </section>
@@ -257,10 +257,10 @@
   .door__txt em {
     font-style: normal;
   }
-  /* THE RED ONCE PER BLOCK: the first door with something hot keeps it;
-     a later one says it in ink. */
+  /* THE AMBER ONCE PER BLOCK (S1): the first door with something hot keeps
+     it; a later one says it in ink. Red is a clash only. */
   .door__hot {
-    color: var(--danger);
+    color: var(--signal-urgent-strong);
   }
   .door:has(.door__hot) ~ .door .door__hot {
     color: var(--text-color);

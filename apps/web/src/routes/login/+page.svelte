@@ -442,7 +442,7 @@
 
     .login__error {
       font-size: var(--text-s);
-      color: var(--danger);
+      color: var(--signal-error);
       margin: 0;
     }
 

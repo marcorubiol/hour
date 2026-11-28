@@ -7,11 +7,14 @@
  * - `filter`: the scope pill («Ver solo…»). Choosing a row stages it into the
  *   scope being built, «abrir» is the secondary action, and «Aplicar» sets it.
  *
+ * - `add`: the frame's «+» (S5, ADR-282). Only «crear» rows: «Aquí» and
+ *   «Cualquier cosa» with nothing typed, what the words name once typed.
+ *
  * A row that cannot be scoped (a contact, a conversation, a day, a «crear»)
- * opens in both: it has one gesture only.
+ * opens in all: it has one gesture only.
  */
 
-export type PaletteMode = 'search' | 'filter';
+export type PaletteMode = 'search' | 'filter' | 'add';
 
 /** What a click on the row, or a plain ↵, does. */
 export type RowAct = 'open' | 'stage';
@@ -25,7 +28,7 @@ export function rowAct(mode: PaletteMode, pinnable: boolean): RowAct {
 }
 
 export function rowAside(mode: PaletteMode, pinnable: boolean): RowAside {
-  if (!pinnable) return null;
+  if (!pinnable || mode === 'add') return null;
   return mode === 'search' ? 'narrow' : 'open';
 }
 

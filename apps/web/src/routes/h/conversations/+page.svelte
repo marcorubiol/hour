@@ -953,7 +953,7 @@
     {#snippet title()}<LensTitle text={t('lens.conversations', locale)} />{/snippet}
     {#snippet tools()}
       {#if envios && canNewMailout}
-        <Button size="s" onclick={() => void goto(conversationsHref('seleccionar=1'))} label={t('envios.new', locale)}
+        <Button size="s" variant="secondary" onclick={() => void goto(conversationsHref('seleccionar=1'))} label={t('envios.new', locale)}
           ><span class="conversations__add-long">{t('envios.new', locale)}</span><span class="conversations__add-short" aria-hidden="true"
             >+</span
           ></Button
@@ -968,7 +968,7 @@
         {/if}
         <!-- Un solo «+» (tarea 130): conversación, llamada (121 A, ADR-182), importar chat (128,
              ADR-189) e importar contactos (138), igual en el móvil. En Equipo sólo la conversación. -->
-        <Menu items={addItems} align="end" label={t('conversations.add_menu_aria', locale)} triggerClass="btn--primary btn--s">
+        <Menu items={addItems} align="end" label={t('conversations.add_menu_aria', locale)} triggerClass="btn--secondary btn--s">
           {#snippet trigger()}<span class="conversations__plus" aria-hidden="true">+</span><span class="conversations__add-long"
               >{t('conversations.add_menu', locale)}</span
             >{/snippet}
@@ -1366,10 +1366,12 @@
       flex-direction: column;
       gap: var(--space-m);
     }
-    /* Calm: one column at the reading measure, from the same left edge; the
-       head keeps the page's width, so the lens switcher does not move. */
+    /* Calm (S8, ADR-283): one column at the reading measure, centred, as in
+       every lens; the head keeps the page's width. */
     .conversations--calm > :global(:not(.lenshead)) {
+      inline-size: 100%;
       max-inline-size: var(--calm-measure);
+      margin-inline: auto;
     }
     .conversations__none {
       margin: 0;

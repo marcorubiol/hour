@@ -82,7 +82,7 @@
       text-decoration-color: currentColor;
     }
     .is-warn b {
-      color: var(--warning-dark);
+      color: var(--signal-urgent-strong);
     }
   }
 </style>

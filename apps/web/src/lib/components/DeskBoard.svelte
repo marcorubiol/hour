@@ -212,7 +212,7 @@
       font-weight: var(--today-weight);
     }
     .week__day--overdue {
-      color: var(--danger);
+      color: var(--signal-urgent);
     }
     .week__rows {
       border-inline-start: var(--line-hairline) solid var(--border-color-light);
@@ -239,8 +239,8 @@
       border: var(--line-thin) solid var(--border-color-dark);
     }
     .week__item--overdue::before {
-      background: var(--danger);
-      border-color: var(--danger);
+      background: var(--signal-urgent);
+      border-color: var(--signal-urgent);
     }
     .week__verb {
       font-family: var(--font-mono);
@@ -249,7 +249,7 @@
       text-transform: lowercase;
     }
     .week__item--overdue .week__verb {
-      color: var(--danger);
+      color: var(--signal-urgent);
     }
     .week__subject {
       font-size: var(--text-s);

@@ -43,7 +43,9 @@
   .calmmark::before {
     content: '';
     position: absolute;
-    inset: min(0em, calc((var(--control-size-s) - var(--touch-target)) / 2));
+    /* From the padding box, which a 1 px border would shave (Neon B3). */
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
   }
   @media (hover: hover) {
     .calmmark:hover {

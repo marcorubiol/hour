@@ -73,6 +73,11 @@ describe('settingsWorkspace: the company, not the personal space', () => {
     expect(settingsWorkspace(all, [guest], null)?.id).toBe('cia');
     expect(settingsWorkspace([own, guest], [own, guest], 'guest')?.id).toBe('own');
   });
+  test('a space with shows is a company even when written personal (S10)', () => {
+    const demo = { id: 'demo', kind: 'personal' as const, my_role: 'owner' as const };
+    expect(settingsWorkspace([own, demo], [own, demo], null)?.id).toBe('own');
+    expect(settingsWorkspace([own, demo], [own, demo], null, new Set(['demo']))?.id).toBe('demo');
+  });
 });
 
 describe('settings in a space they are a guest of', () => {

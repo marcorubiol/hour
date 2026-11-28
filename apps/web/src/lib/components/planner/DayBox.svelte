@@ -204,7 +204,7 @@
     /* Red is conflict, and only conflict. */
     .dbox__clash {
       font-size: var(--text-s);
-      color: var(--danger);
+      color: var(--signal-clash);
     }
     .dbox__go {
       color: var(--text-muted);

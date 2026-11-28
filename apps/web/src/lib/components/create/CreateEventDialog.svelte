@@ -1325,7 +1325,7 @@
       color: var(--text-color);
     }
     .qa__clash--hard {
-      color: var(--danger);
+      color: var(--signal-clash);
     }
     .qa__title::placeholder {
       color: var(--text-faint);
@@ -1390,8 +1390,8 @@
       border-color: var(--border-color-dark);
     }
     .qa__chip--error {
-      border-color: var(--danger);
-      color: var(--danger-dark);
+      border-color: var(--signal-error);
+      color: var(--signal-error-strong);
     }
     /* The certainty is a chip too: the Segmented's track as a pill, the
        chosen word raised, at the chips' height. */
@@ -1433,7 +1433,7 @@
     .qa__error {
       margin: 0;
       font-size: var(--text-xs);
-      color: var(--danger-dark);
+      color: var(--signal-error-strong);
     }
 
     .qa__kbd {

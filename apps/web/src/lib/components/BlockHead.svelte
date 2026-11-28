@@ -1,13 +1,14 @@
 <script lang="ts">
   /**
-   * The head of a block: the sub-eyebrow over a hairline, its figure after
-   * the title («Te toca · 3») and its action at the end of the line. One for
-   * the four dashboards (Desk, Planner, Conversations, Cuentas) and for every
-   * block of a record's page (ADR-139 § 4). The italic serif stays for each
-   * screen's own title (ADR-130 § 1). The figure is part of the heading, so a
-   * screen reader hears it with the name; `alert` paints it in danger
-   * (something waits for a decision). `level` 3 is a block inside a block
-   * (a thread inside the conversation's column).
+   * The head of a block, in ONE VOICE (S6, ADR-285; the migration Marco
+   * started on Hoy, 23-11): the title in the display serif, upright, in its
+   * own case, no hairline; its figure after it in the data's mono («Te toca ·
+   * 3»); its action at the end of the line. One for every dashboard and every
+   * block of a record's page. The italic serif is each screen's own title
+   * (ADR-130 § 1); the mono, a datum's label; the sans, the content. The
+   * figure is part of the heading, so a screen reader hears it with the name;
+   * `alert` says it in the urgent amber (S1). `level` 3 is a block inside a
+   * block, one step smaller.
    */
   import type { Snippet } from 'svelte';
   import ConceptHint from '$lib/components/ConceptHint.svelte';
@@ -33,14 +34,7 @@
     level?: 2 | 3;
     /** The action at the end: a `.block-head__act` link or button. */
     children?: Snippet;
-    /**
-     * The pass's voice (Hoy, 23-11-2026): the title in the display serif, in
-     * its own case, with no hairline under it and no figure beside it. What
-     * the block says about itself (its filter words) goes on the same line,
-     * in `inline`, right after the title.
-     */
-    display?: boolean;
-    /** Words that sit on the title's line, after it (a display head's filter). */
+    /** Words that sit on the title's line, after it (a block's filter words). */
     inline?: Snippet;
   }
 
@@ -56,28 +50,28 @@
     concept,
     level = 2,
     children,
-    display = false,
     inline,
   }: Props = $props();
 </script>
 
 {#snippet words()}
-  {#if titleId}<span id={titleId}>{title}</span>{:else}{title}{/if}{#if !display && count !== null && count !== ''}&nbsp;·
-    <span class="block-head__n" class:block-head__n--alert={alert}>{count}</span>{/if}{#if !display && alertNote}&nbsp;·
-    <span class="block-head__n block-head__n--alert">{alertNote}</span>{/if}
+  {#if titleId}<span id={titleId}>{title}</span>{:else}{title}{/if}{#if count !== null && count !== ''}<span
+      class="block-head__n"
+      class:block-head__n--alert={alert}>&nbsp;· {count}</span
+    >{/if}{#if alertNote}<span class="block-head__n block-head__n--alert">&nbsp;· {alertNote}</span>{/if}
 {/snippet}
 
 {#snippet heading()}
   <svelte:element
     this={`h${level}`}
-    class={display ? 'block-head__title' : 'eyebrow eyebrow--sub'}
+    class="block-head__title block-head__title--{level}"
     {id}
     tabindex={focusable ? -1 : undefined}
     bind:this={el}>{@render words()}</svelte:element
   >
 {/snippet}
 
-<div class="block-head" class:block-head--display={display}>
+<div class="block-head">
   {#if concept}
     <span class="block-head__lead">{@render heading()}<ConceptHint {concept} /></span>
   {:else}

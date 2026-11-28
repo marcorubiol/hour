@@ -203,7 +203,7 @@
     }
 
     [data-collab-status='live'] .ynotes__dot {
-      background: var(--success);
+      background: var(--signal-done);
     }
 
     /* Offline is a state, not a hurry (S1, Neon M2): no amber. */

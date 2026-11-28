@@ -52,7 +52,7 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { toastCreated } from '$lib/created';
   import { FormErrors } from '$lib/form-errors.svelte';
-  import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
+  import { localDayISO, localeDayMonthNear, localeWeekdayShort, formatDay, formatMonth } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
   import { INCOME_CURRENCY, INCOME_KINDS, actFits, expensesInScope, frontEmpty, moneyResult, remindKey, settleAll, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
@@ -71,6 +71,7 @@
     esTaxLines,
     fmtFee,
     fmtAmount,
+    moneyColumn,
     fmtMoney,
     invoicesByBolo as groupInvoicesByBolo,
     boloCredits,
@@ -133,7 +134,7 @@
   /** A day as the rest of the app says it («Thu 8 Oct»; the year only when
       it is not near), not «Thu, 08 Oct 2026» (ADR-248). */
   function dayLabel(iso: string): string {
-    return `${localeWeekdayShort(iso, localeTag)} ${localeDayMonthNear(iso, localDayISO(), localeTag)}`;
+    return `${formatDay(iso, { locale: localeTag, today: localDayISO() })}`;
   }
 
   const accessQuery = createQuery(moneyAccessAnyQueryOptions());
@@ -285,10 +286,7 @@
   let seasonBolos = $derived(bolos.filter((b) => boloSeason(b, today, seasonStarts()) === season));
   function seasonSpan(start: number): string {
     const { start: from, end: to } = seasonAt(start, startMonth);
-    const m = (day: string) =>
-      new Intl.DateTimeFormat(localeTag, { month: 'short', year: '2-digit', timeZone: 'UTC' }).format(
-        new Date(`${day}T00:00:00Z`),
-      );
+    const m = (day: string) => `${formatMonth(day, localeTag, 'short')} ${day.slice(2, 4)}`;
     return t('books.season_span', locale, { from: m(from), to: m(to) });
   }
 
@@ -591,6 +589,10 @@
     }
     return [...map.values()];
   });
+  /* One precision per table (review m4): «1.200,00» beside «148,35», never «1.200». */
+  let bookMoney = $derived(
+    moneyColumn(ledgerGroups.flatMap((g) => g.rows.flatMap((b) => { const m = moneyOf(b); return [b.fee_amount === null ? null : Number(b.fee_amount), m.collected, m.owed]; }))),
+  );
   /** Group by obra only when there is more than one: with one, the group is noise. */
   let grouped = $derived(ledgerGroups.length > 1);
   const FILTER_LABEL: Record<LedgerFilter, string> = {
@@ -660,17 +662,16 @@
     openBolo(b);
   }
 
-  const shortDayFormat = new Intl.DateTimeFormat(localeTag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   function shortDay(day: string): string {
-    return shortDayFormat.format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
+    return formatDay(day, { locale: localeTag });
   }
   // One amber per screen, and it is «Me deben»'s (S1): the book says late and
   // to invoice in words, in ink.
-  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'neutral' | 'faint'; label: string } | null {
+  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'neutral' | 'faint'; label: string } | null {
     if (m.overdue) return { tone: 'neutral', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
     if (m.invoiceWhy) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
     // A deal whose status already says «paid» needs no second «collected».
-    if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'success', label: t('books.collected', locale) };
+    if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'neutral', label: t('books.collected', locale) };
     // Owed and not late yet: when it is expected says more than «unpaid».
     const expected = m.owed > 0 && m.aging?.expectedOn ? shortDay(m.aging.expectedOn) : null;
     if (m.collect === 'partial') return { tone: 'faint', label: expected ? t('books.pill_partial_expected', locale, { date: expected }) : t('books.pill_partial', locale) };
@@ -695,7 +696,6 @@
   let expensesError = $derived($expensesQuery.isError);
   let currencies = $derived([...new Set(bolos.map((b) => b.fee_currency ?? 'EUR'))].sort());
   /** With more than one currency every amount carries its code: a column of numbers invites summing. */
-  let multiCurrency = $derived(currencies.length > 1);
   let capped = $derived(
     ($bolosQuery.data?.items.length ?? 0) >= BOLOS_CAP || ($invoicesQuery.data?.items.length ?? 0) >= INVOICES_CAP,
   );
@@ -1199,7 +1199,7 @@
     {#snippet tools()}
       <!-- The section's act at the end of the title row, as Conversations' «Añadir» (tarea 131). -->
       {#if !noAccess}
-        <Button size="s" onclick={() => openDeal()} disabled={projectIndex.length === 0}>{t('books.new_deal', locale)}</Button>
+        <Button size="s" variant="secondary" onclick={() => openDeal()} disabled={projectIndex.length === 0}>+ {t('books.new_deal', locale)}</Button>
       {/if}
     {/snippet}
     {#snippet sub()}
@@ -1278,7 +1278,7 @@
       {:else}
       <div class="cards" class:cards--calm={calm.on} aria-busy={loading} data-help-step="books-figs">
         <section class="card" data-card="owed" aria-label={t('books.card_owed', locale)}>
-          <BlockHead title={t('books.card_owed', locale)} display />
+          <BlockHead title={t('books.card_owed', locale)}  />
           {@render cardFigure(owedSums, owedSums.length > 0 ? owedNote : null)}
           {#if !loading}
             <p class="card__sub">
@@ -1315,7 +1315,7 @@
         </section>
 
         <section class="card" data-card="to_invoice" aria-label={t('books.card_to_invoice', locale)}>
-          <BlockHead title={t('books.card_to_invoice', locale)} display />
+          <BlockHead title={t('books.card_to_invoice', locale)}  />
           {@render cardFigure(invoiceSums, invoiceList.length > 0 ? t('books.card_to_invoice_note', locale) : null)}
           {#if loading}
             {@render ghost(2)}
@@ -1343,7 +1343,7 @@
 
         {#if shows('books', 'debts', calm.on)}
         <section class="card" data-card="debts" aria-label={t('books.card_debts', locale)} data-testid="books-owed">
-          <BlockHead title={t('books.card_debts', locale)} display />
+          <BlockHead title={t('books.card_debts', locale)}  />
           {@render cardFigure(debtSums, null)}
           {#if expensesError}
             {@render failed('books.err_expenses', () => $expensesQuery.refetch())}
@@ -1374,7 +1374,7 @@
         {#if shows('books', 'result', calm.on)}
         {@const r = result.total[0] ?? { currency: currencies[0] ?? 'EUR', collected: 0, other: 0, pending: 0, spent: 0, left: 0 }}
         <section class="card" data-card="result" aria-label={t('books.card_result', locale)}>
-          <BlockHead title={t('books.card_result', locale)} display>
+          <BlockHead title={t('books.card_result', locale)} >
             {#snippet inline()}<span class="card__season">{seasonLabel(season, startMonth)}</span>{/snippet}
             <button type="button" class="block-head__act hit" onclick={openIncome} disabled={incomeHomes.length === 0}>{t('books.income_add_short', locale)}</button>
           </BlockHead>
@@ -1522,9 +1522,9 @@
                       </td>
                       <td class="book__status"><StateBadge label={boloStatusLabel(boloCertainty(b.status), locale)} tone={boloStatusTone(boloCertainty(b.status))} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
-                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : bookMoney(Number(b.fee_amount), m.currency)}</button></td>
+                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{bookMoney(m.collected, m.currency)}{/if}</td>
+                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{bookMoney(m.owed, m.currency)}{/if}</td>
                       <td class="book__collect">
                         {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
                         <!-- K7: what is owed is settled from the row, in two words. -->
@@ -1576,7 +1576,7 @@
               <!-- Every season, unlike «Ha quedado» (review M6): it says so. -->
               <p class="mny__expense-totals" title={t('books.filter_all_seasons', locale)}>
                 <span class="mny__expense-scope">{t('books.filter_all_seasons', locale)}</span>
-                {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtMoney(amount)} {currency}</span>{/each}
+                {#each expenseTotals as [currency, amount] (currency)}<span>− {fmtAmount(amount, currency)}</span>{/each}
               </p>
             {/if}
             <Button size="xs" variant="secondary" onclick={() => openExpense()} disabled={bolos.length === 0}>{t('books.add_expense', locale)}</Button>
@@ -1594,7 +1594,7 @@
                   <div class="mny__owed-person">
                     <p class="mny__owed-who">
                       <b>{o.name ?? t('books.owed_someone', locale)}</b>
-                      <span class="mny__owed-total">{o.totals.map(([c, n]) => `${fmtMoney(n)} ${c}`).join(' · ')}</span>
+                      <span class="mny__owed-total">{o.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ')}</span>
                     </p>
                     <ul class="mny__expenses mny__expenses--rm" role="list">
                       {#each o.items as e (e.id)}
@@ -1779,7 +1779,7 @@
     .card__rest { font-size: var(--text-s); color: var(--text-muted); }
     .card__note, .card__sub { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
     /* The one amber of the screen (S1): what is late and asks for a hand. */
-    .card__urgent { color: var(--warning); }
+    .card__urgent { color: var(--signal-urgent-strong); }
     .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
     .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
     /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */
@@ -1809,8 +1809,8 @@
     .res__left { font-weight: 500; }
     .res__link { color: inherit; text-decoration: none; }
     .res__link:hover { text-decoration: underline; }
-    /* Calm: one column at the reading measure, from the same left edge. */
-    .mny--calm > :global(:not(.lenshead)) { max-inline-size: var(--calm-measure); }
+    /* Calm (S8, ADR-283): one column at the reading measure, centred, as in every lens. */
+    .mny--calm > :global(:not(.lenshead)) { inline-size: 100%; max-inline-size: var(--calm-measure); margin-inline: auto; }
     .mny--calm .cards { grid-template-columns: minmax(0, 1fr); }
 
     /* ── 2 · what the cards do not say ── */
@@ -1853,7 +1853,6 @@
     .book__city { font-weight: 400; }
     /* The document is named, not boxed: the row already has two badges' worth of chrome. */
     .book__chip { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
-    .book__cur { margin-inline-start: 0.5ch; font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-s); }
     .book__fee { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); cursor: pointer; }
     .book__fee:hover { text-decoration: underline; }
     .book__group th { padding-block-start: var(--space-m); text-transform: none; letter-spacing: 0; }

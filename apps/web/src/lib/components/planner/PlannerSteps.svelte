@@ -23,6 +23,7 @@
    */
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { accentVarFor } from '$lib/utils/accent';
+  import { urgentClaim } from '$lib/signal.svelte';
 
   interface Props {
     steps: StepVM[];
@@ -31,6 +32,11 @@
   }
 
   let { steps, label }: Props = $props();
+
+  // One amber per screen (S1, ADR-284): an overdue step claims it; the first
+  // day that has one keeps it, the others say «vencido» in ink.
+  let firstLate = $derived(steps.find((s) => s.late)?.id ?? null);
+  const urgent = urgentClaim(() => (firstLate ? -1 : null));
 </script>
 
 <ul class="steps" aria-label={label} data-testid="planner-steps">
@@ -45,7 +51,7 @@
               initials={s.project.initials}
             />{/if}
           <span>{s.verb}</span>
-          {#if s.late}<span class="steps__late">{s.late}</span>{/if}
+          {#if s.late}<span class="steps__late" class:steps__late--on={s.id === firstLate && urgent.holds}>{s.late}</span>{/if}
         </span>
         <span class="steps__s">{s.subject}</span>
       </svelte:element>
@@ -86,6 +92,9 @@
     }
     /* S1: overdue is what is missing and in a hurry, amber; red is a clash. */
     .steps__late {
+      color: var(--text-muted);
+    }
+    .steps__late--on {
       color: var(--missing-ink);
     }
     .steps__s {

@@ -31,6 +31,7 @@
    * where it was when something is added (the notice says it, with undo).
    */
 
+  import { marksInform } from '$lib/utils/identity';
   import { undoableRemovals } from '$lib/undo-remove.svelte';
   import { docTitle } from '$lib/doc-title';
   import { bookingModeOf } from '$lib/booking-mode';
@@ -177,7 +178,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
-  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeWeekdayShort, dualTime, viewerTimeZone } from '$lib/datetime';
+  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
   import { peekHref } from '$lib/peek';
   import {
     holdDeadlineLabel,
@@ -710,6 +711,33 @@
       as the way in for every space on screen. The write never blocks the
       drawing: the feed's cache moves at once, the PUTs go behind, and a
       failed one only means the next visit opens where it did before. */
+  // CALM IS THE AGENDA (S8, ADR-283): on, the Month or the Board give way to
+  // the Agenda, without its margin of steps; off, the drawing you had comes
+  // back. The address keeps your drawing, so calm never rewrites a choice.
+  // It reads the view too (review M2): whatever brings the Month or the Board
+  // back while calm is on (the space's saved drawing, «back», the Day's ×) is
+  // turned to the Agenda again, and remembered as the drawing to return to.
+  let viewBeforeCalm: PlannerView | null = null;
+  // Only a switch folds the day: opening a day in calm (a tile of Hoy) keeps it.
+  let wasCalm = untrack(() => !shows('planner', 'views', calm.on));
+  $effect(() => {
+    const on = !shows('planner', 'views', calm.on);
+    const v = view;
+    untrack(() => {
+      // Turning calm on folds an open day too: its notes and steps are not the
+      // block of now (Neon B1).
+      if (on && !wasCalm) openDay = null;
+      wasCalm = on;
+      if (on && (v === 'month' || v === 'board')) {
+        viewBeforeCalm = v;
+        openDay = null;
+        view = 'agenda';
+      } else if (!on && viewBeforeCalm) {
+        if (view === 'agenda') view = viewBeforeCalm;
+        viewBeforeCalm = null;
+      }
+    });
+  });
   function chooseView(v: PlannerView) {
     entryOwed = false;
     // Another drawing chosen in the bar starts closed (ADR-249).
@@ -1443,10 +1471,7 @@
       page re-words the whole-month fold label. The italic month-start name
       goes through the `monthWord` prop instead — same writer, one word. */
   function boardMonthWord(iso: string): string {
-    return new Date(`${iso}T00:00:00Z`)
-      .toLocaleDateString(localeTag, { month: 'short', timeZone: 'UTC' })
-      .replace(/\.$/, '')
-      .toLowerCase();
+    return formatMonth(iso, localeTag, 'short').toLowerCase();
   }
   let boardWordedColumns = $derived(
     boardColumns.map((c) => ({
@@ -1806,12 +1831,7 @@
 
   /** The Day's title IS its date — the whole day, spelled out. */
   let dayLabel = $derived(
-    new Date(`${selectedDay}T00:00:00Z`).toLocaleDateString(localeTag, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      timeZone: 'UTC',
-    }),
+    formatDayLong(selectedDay, localeTag),
   );
   let dayWin = $derived(stripWindow(dayThreads));
   /* WRITING THE RIGHT HOUR IS NEVER OPTIONAL (design law): the now mark
@@ -2774,7 +2794,7 @@
   /** A day as a screen reader should say it («jue 22 oct»), never the ISO
       string it would spell out digit by digit (móvil #10). */
   function spokenDay(iso: string): string {
-    return `${localeWeekdayShort(iso, localeTag)} ${localeDayMonth(iso, localeTag)}`;
+    return `${formatDay(iso, { locale: localeTag })}`;
   }
 
   /* THE TITLE IS THE MONTH, its year small beside it (ADR-209 head): the
@@ -3411,6 +3431,7 @@
 
 <section
   class="cal"
+  class:cal--calm={calm.on}
   class:cal--pinned={view === 'month' || view === 'agenda'}
   data-pinned-head={view === 'month' || view === 'agenda' ? '' : undefined}
   aria-busy={busy}
@@ -3713,6 +3734,7 @@
     {laneAxis}
     {canBlackout}
     {locale}
+    views={shows('planner', 'views', calm.on)}
     onSetView={chooseView}
     onSetLaneAxis={setLaneAxis}
     onCreate={canPlan ? () => openCreate() : undefined}
@@ -3741,12 +3763,7 @@
           class="dayopen__date"
           aria-expanded="true"
           onclick={() => openDayHere(iso)}
-          >{new Date(`${iso}T00:00:00Z`).toLocaleDateString(localeTag, {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-            timeZone: 'UTC',
-          })}</button
+          >{formatDayLong(iso, localeTag)}</button
         >
         {#if canPlan}
           <button
@@ -3795,7 +3812,7 @@
             <DayBox
               compact
               href={r.o.href}
-              project={r.o.project}
+              project={marksInform(dayBoxRows.map((x) => x.o.project?.id)) ? r.o.project : null}
               what={r.what}
               at={r.at}
               noHourWord={t('planner.no_hour', locale)}
@@ -3906,7 +3923,7 @@
         {#each dayBoxes as r (r.o.id)}
           <DayBox
             href={r.o.href}
-            project={r.o.project}
+            project={marksInform(dayBoxes.map((x) => x.o.project?.id)) ? r.o.project : null}
             what={r.what}
             at={r.at}
             noHourWord={t('planner.no_hour', locale)}
@@ -4055,8 +4072,8 @@
       pendingId={decisionPendingId}
       confirmLabel={t('planner.dec_confirm_short', locale)}
       onDateOpen={openDate}
-      {notesByDay}
-      stepsByDay={stepVMsByDay}
+      notesByDay={shows('planner', 'margin', calm.on) ? notesByDay : undefined}
+      stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       stepsLabel={t('planner.steps', locale)}
       onNoteCreate={notesAbsent ? undefined : createNote}
       onNoteDelete={notesAbsent ? undefined : deleteNote}
@@ -4126,6 +4143,13 @@
      weekday axis under it (MonthGrid, at `--month-axis-top`). Its air above
      is lent and paid back, so at rest nothing moves. The bar of views scrolls
      away here, and with no stacking of its own it passes under the strip. */
+  /* Calm (S8, ADR-283): the Agenda alone, at the reading measure, centred,
+     as every lens draws its block of now. */
+  .cal--calm :global(.ag) {
+    inline-size: 100%;
+    max-inline-size: var(--calm-measure);
+    margin-inline: auto;
+  }
   .cal--pinned {
     /* A hairline under the bar's foot, which paints over it: edge to edge,
        the columns showed through the sub-pixel seam (Marco, 17-11). */
@@ -4144,8 +4168,10 @@
     inset-block-start: 0;
     z-index: auto;
   }
+  /* The screen's title is the serif italic, here too (S6, Neon M2); the year
+     beside it stays a datum, upright mono. */
   .cal__month {
-    font-style: normal;
+    font-style: italic;
   }
   .cal__yr {
     font-family: var(--font-mono);
@@ -4357,17 +4383,17 @@
       font-size: var(--text-xs);
       letter-spacing: var(--mono-letter-spacing-loose);
       text-transform: uppercase;
-      color: var(--danger);
+      color: var(--signal-urgent-strong);
       background: none;
       border: none;
       padding: 0;
       cursor: pointer;
-      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--danger) 40%, transparent);
+      border-block-end: var(--line-hairline) solid color-mix(in oklch, var(--signal-urgent) 40%, transparent);
       transition: color var(--transition), border-color var(--transition);
     }
     .cal__stat--decide:hover {
-      color: var(--danger-dark);
-      border-color: var(--danger);
+      color: var(--signal-urgent-strong);
+      border-color: var(--signal-urgent);
     }
 
     /* The absence's line is `.away-line` (styles/absence.css) and its
@@ -4479,7 +4505,7 @@
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-m);
-      color: var(--danger);
+      color: var(--signal-clash);
     }
 
     .cal__clashfix {

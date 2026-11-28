@@ -28,7 +28,7 @@
  */
 
 import type { Relation } from './conversation-relation';
-import { localDayISO } from './datetime';
+import { localDayISO, formatDay, localeWeekdayLong } from './datetime';
 import { taskSurfaceState, taskContextLabel, taskProjectId, type TaskItem } from './task';
 import { LOCALE_TAG, t, type Locale } from './i18n';
 import { invoiceAging, observedPayerTermsDays, type MoneyInvoiceItem } from './money';
@@ -260,7 +260,7 @@ export function dayBucket(
   const d = new Date(`${dayISO.slice(0, 10)}T00:00:00`);
   const diff = Math.floor((d.getTime() - start.getTime()) / DAY);
   const tag = LOCALE_TAG[locale];
-  const dateLabel = `${new Intl.DateTimeFormat(tag, { weekday: 'short' }).format(d)} · ${d.getDate()} ${new Intl.DateTimeFormat(tag, { month: 'short' }).format(d).replace(/\.$/, '')}`;
+  const dateLabel = formatDay(dayISO.slice(0, 10), { locale: tag });
   if (diff < 0) return { sortKey: -1, labelKey: 'overdue', weekday: '', dateLabel: '' };
   if (diff === 0) return { sortKey: 0, labelKey: 'today', weekday: '', dateLabel };
   if (diff === 1) return { sortKey: 1, labelKey: 'tomorrow', weekday: '', dateLabel };
@@ -268,7 +268,7 @@ export function dayBucket(
     return {
       sortKey: diff,
       labelKey: 'weekday',
-      weekday: new Intl.DateTimeFormat(tag, { weekday: 'long' }).format(d),
+      weekday: localeWeekdayLong(dayISO.slice(0, 10), tag),
       dateLabel,
     };
   if (diff < 14) return { sortKey: 7, labelKey: 'next_week', weekday: '', dateLabel };

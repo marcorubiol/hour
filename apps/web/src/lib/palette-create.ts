@@ -253,3 +253,42 @@ export function scopeTaskTarget(scope: Scope, workspaces: readonly NavWorkspace[
     ? { kind: 'space', id: ws.id, name: spaceName(ws.name), accent: accentVarFor(ws) }
     : { kind: 'space', id: '', name: '', accent: 'var(--text-faint)' };
 }
+
+/**
+ * THE FRAME'S «+» (S5, ADR-282; tarea 163 fase 2). It opens the palette as
+ * «Añadir»: with nothing typed, «Aquí» first, what the screen you are on
+ * makes, and under it «Cualquier cosa» in a fixed order. Both filtered by who
+ * may make what (`allowed`); «Aquí» is never repeated below.
+ */
+export const ANY_CREATES: readonly CreateKind[] = [
+  'performance',
+  'date',
+  'task',
+  'conversation',
+  'call',
+  'note',
+  'deal',
+  'expense',
+  'person',
+  'organization',
+  'import',
+];
+
+/** What the screen at `path` makes first: a lens, or a record's kind. */
+export function hereKinds(path: string, search = ''): CreateKind[] {
+  if (path.startsWith('/h/today')) return ['task', 'note', 'call'];
+  if (path.startsWith('/h/planner')) return ['date', 'performance', 'note'];
+  if (path.startsWith('/h/conversations')) return /[?&]view=envios\b/.test(search) ? ['conversation', 'import'] : ['conversation', 'call', 'import'];
+  if (path.startsWith('/h/books')) return ['deal', 'expense'];
+  const record = /^\/h\/[^/]+\/([a-z]+)\//.exec(path)?.[1];
+  if (record === 'performance') return ['travel_day', 'note', 'task'];
+  if (record === 'project' || record === 'line') return ['performance', 'conversation', 'task'];
+  if (record === 'person' || record === 'organization' || record === 'venue' || record === 'conversation') return ['call', 'conversation', 'task'];
+  return ['task', 'date', 'conversation'];
+}
+
+/** The two groups of «Añadir» with nothing typed. */
+export function addMenu(path: string, search: string, can: CreateCan): { here: CreateKind[]; any: CreateKind[] } {
+  const here = hereKinds(path, search).filter((k) => allowed(k, can));
+  return { here, any: ANY_CREATES.filter((k) => !here.includes(k) && allowed(k, can)) };
+}

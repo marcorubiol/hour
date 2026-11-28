@@ -615,7 +615,7 @@
     inline-size: var(--dot-m);
     block-size: var(--dot-m);
     border-radius: 50%;
-    background: var(--success);
+    background: var(--signal-done);
   }
   .set-access__row.is-pending .set-access__mark {
     background: transparent;

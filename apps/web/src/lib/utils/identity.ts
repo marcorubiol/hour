@@ -103,3 +103,13 @@ export function userDisplayName(
 ): string {
 	return profileName?.trim() || sessionName?.trim() || email?.split('@')[0] || '';
 }
+
+/**
+ * THE MONOGRAM ONLY WHEN IT INFORMS (S7, ADR-286). A project's mark tells
+ * whose a row is when the rows are of several; when every row is of one
+ * project (and the head already says it), repeating it on each row is noise.
+ * True when the list mixes two projects or more.
+ */
+export function marksInform(projectIds: readonly (string | null | undefined)[]): boolean {
+	return new Set(projectIds.filter((id): id is string => Boolean(id))).size > 1;
+}

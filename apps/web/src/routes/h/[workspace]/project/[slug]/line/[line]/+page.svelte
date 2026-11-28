@@ -256,8 +256,8 @@
   });
 
   /* Line lifecycle → badge tone (open = alive, everything closed = faint). */
-  const LINE_STATUS_TONE: Record<string, 'success' | 'faint'> = {
-    open: 'success',
+  const LINE_STATUS_TONE: Record<string, 'neutral' | 'faint'> = {
+    open: 'neutral',
     closed: 'faint',
     archived: 'faint',
   };
@@ -443,7 +443,7 @@
     }
     .line-detail__stat--danger,
     .line-detail__stat--danger b {
-      color: var(--danger);
+      color: var(--signal-urgent-strong);
     }
 
     /* Sibling lines — where this line sits among its peers. Current is

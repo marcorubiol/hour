@@ -63,6 +63,8 @@
     showCountry?: boolean;
     /** Monogram click — opens the identity quick panel (ADR-081, «las siete» §7). */
     onMarkOpen?: (e: MouseEvent, project: ProjectLite | null) => void;
+    /** The project's monogram on the slip; false where the place already says whose (S7, a show's lane). */
+    mark?: boolean;
     /**
      * Opens the thing. A slip with no page of its own (a `date`) still has to
      * be openable — that is where its edit dialog lives — so it becomes a
@@ -159,6 +161,7 @@
     stateUrgent = false,
     showCountry = false,
     onMarkOpen,
+    mark = true,
     onOpen,
     clash = 'none',
     clashPeople = false,
@@ -196,7 +199,7 @@
   <span class="slip__h">
     <!-- The pack. Indivisible: `flex: none` on the whole thing. -->
     <span class="slip__pack">
-      {#if slip.project}
+      {#if slip.project && mark}
         <!-- A door inside a door is two controls in one place: Enter on the
              card opened the date, Enter on the mark the monogram editor, and
              a screen reader lost one of them (móvil #9, axe
@@ -836,11 +839,11 @@
         color-mix(in oklch, var(--clash-ink) 62%, var(--border-color-light));
     }
     .slip[data-clash-people] {
-      --clash-ink: var(--danger);
+      --clash-ink: var(--signal-clash);
     }
     /* Somebody on it is out: the monogram's edge in the alarm red. */
     .slip[data-absent] :global(.mark__chip) {
-      box-shadow: 0 0 0 var(--line-thin) var(--danger);
+      box-shadow: 0 0 0 var(--line-thin) var(--signal-clash);
     }
     .slip[data-clash='hard'] {
       border-inline-start-style: solid;

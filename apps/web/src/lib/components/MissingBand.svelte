@@ -41,7 +41,7 @@
 
 {#if items.length > 0}
   <section class="missing" aria-labelledby="missing-title" data-testid="record-missing">
-    <h2 class="eyebrow eyebrow--sub missing__label" id="missing-title">{t('record.missing', locale)}</h2>
+    <h2 class="block-title missing__label" id="missing-title">{t('record.missing', locale)}</h2>
     <ul class="missing__list" role="list">
       {#each items as item (item.id)}
         <li class="missing__row" data-missing={item.id}>

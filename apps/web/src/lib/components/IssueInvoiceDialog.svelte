@@ -234,7 +234,7 @@
     }
 
     .issue__todo {
-      border-inline-start: var(--line-bar) solid var(--warning);
+      border-inline-start: var(--line-bar) solid var(--signal-urgent);
     }
 
     .issue__todo-title {

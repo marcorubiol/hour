@@ -145,7 +145,7 @@
           {@const gone = data.items.filter((m) => !PENDING.has(m.status))}
           {#each [{ key: 'pending', items: pending }, { key: 'sent', items: gone }] as s (s.key)}
             {#if s.items.length > 0}
-              <h3 class="eyebrow eyebrow--sub envios__head" data-section={s.key}>
+              <h3 class="block-title block-title--s envios__head" data-section={s.key}>
                 <span class="envios__head-word">{t(s.key === 'pending' ? 'envios.section_pending' : 'envios.section_sent', locale)}</span>{#if s.key === 'pending' || !$query.hasNextPage}{' '}· {s.items.length}{/if}
               </h3>
               <ul class="envios__rows">
@@ -298,7 +298,7 @@
       color: var(--text-color);
     }
     .mrow__warn {
-      color: var(--warning-dark);
+      color: var(--signal-urgent-strong);
     }
     .envios__aside {
       min-inline-size: 0;
