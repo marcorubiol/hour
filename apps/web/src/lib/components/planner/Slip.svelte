@@ -261,11 +261,10 @@
   >
   {/if}
 
-  <!-- WHERE THE LEG BEGAN, under where it goes — the shape the design draws
-       for a travel day: `to Brussels` over `from Barcelona`. It is deduced
-       from the sheet, and absent rather than guessed when nothing precedes. -->
-  {#if slip.origin}
-    <span class="slip__c"><i class="slip__pre">{t('planner.slip_from', L)}</i>{slip.origin}</span>
+  <!-- A trip is named by its ends («Barcelona → Zaragoza») and the title
+       somebody gave it goes under, quieter (ADR-257). -->
+  {#if slip.subtitle}
+    <span class="slip__c">{slip.subtitle}</span>
   {:else if slip.city}
     <span class="slip__c"
       >{slip.city}{#if showCountry && slip.country}<i class="slip__cc">{slip.country}</i>{/if}</span

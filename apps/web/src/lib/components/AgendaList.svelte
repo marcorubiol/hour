@@ -332,9 +332,8 @@
   function legText(row: Row): string {
     const d = (row as Extract<Row, { kind: 'date' }>).date;
     const sl = row.slip;
-    const dest = d.destination_city ?? d.city ?? sl.name;
-    const where = sl.origin ? `${sl.origin} → ${dest}` : `${toWord} ${dest}`;
-    return [dateKindLabel(d.kind), where, sl.time?.primary].filter(Boolean).join(' · ');
+    const where = sl.lead ? `${toWord} ${sl.name}` : sl.name;
+    return [dateKindLabel(d.kind), where, sl.subtitle, sl.time?.primary].filter(Boolean).join(' · ');
   }
   function held(sl: Slip): boolean {
     return sl.cert === 'hold' || sl.cert === 'proposed';

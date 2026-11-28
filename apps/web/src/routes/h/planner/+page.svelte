@@ -1696,7 +1696,7 @@
         out.push({
           target: 'trip',
           id: d.id,
-          name: sl.origin ? `${sl.origin} → ${sl.name}` : sl.name,
+          name: sl.lead ? `${t('planner.slip_to', locale)} ${sl.name}` : sl.name,
           tz: clockOf(d.venue?.timezone, d.project?.workspace_id),
           from: d.starts_at,
           // Only a WRITTEN origin seeds the first stage: a deduced one is a
@@ -1708,7 +1708,7 @@
           // is OFFERED as the new stage's destination (Marco, 2026-10-10).
           suggestVenue: tonightsVenue(d.project?.id ?? null),
           href: peekHref({ kind: 'date', id: d.id }, page.url),
-          sub: sl.city ?? '',
+          sub: sl.subtitle ?? '',
           eyebrow: `${kindLabel(sl.kind)}${sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : ''}`,
           timed: !d.all_day,
           project: d.project ?? null,
@@ -1826,7 +1826,7 @@
         sub:
           o.target === 'performance'
             ? (dayState(sl) ?? '')
-            : [place, city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
+            : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
         // Never an empty dark band (ADR-248): with no venue or city written,
         // the name the slip goes by (the town, as the Agenda says it).
         band: o.target === 'performance' && p ? { place: venue ?? city ?? o.name ?? '', call: dayCall(p, o.tz) } : null,

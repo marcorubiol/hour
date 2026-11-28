@@ -1254,7 +1254,6 @@
   "planner.state_tentative": "hold",
   "planner.state_cancelled": "cancelled",
   "planner.slip_to": "to",
-  "planner.slip_from": "from",
   "planner.slip_loadin": "load-in",
   "planner.feed_title": "Calendar feed",
   "planner.feed_hint": "Subscribe from Google or Apple Calendar: confirmed performances, holds and dates stay in sync, with no copying by hand. The link is the key: anyone holding it sees the feed (never money, never notes) until you revoke it.",

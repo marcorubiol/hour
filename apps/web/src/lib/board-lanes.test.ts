@@ -57,7 +57,7 @@ function mkSlip(name: string): Slip {
     cert: 'hold',
     name,
     lead: null,
-    origin: null,
+    subtitle: null,
     city: null,
     country: null,
     time: null,

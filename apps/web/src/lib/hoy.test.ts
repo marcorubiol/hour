@@ -422,12 +422,9 @@ describe('visibleComingTiles and comingPlace (Hoy desktop 3×2)', () => {
     expect(withLateUrgent.at(-1)?.day).toBe('2026-11-21');
   });
 
-  it('does not prepend «to» when a travel title already starts with a travel word or the prefix', () => {
+  it('a trip named by its ends reads as is; one that knows only where it goes reads «to …» (ADR-257)', () => {
     expect(comingPlace({ lead: 'to', name: 'Donostia', city: null }, 'to')).toBe('to Donostia');
-    expect(comingPlace({ lead: 'to', name: 'Zaragoza → Barcelona', city: null }, 'a')).toBe('Zaragoza → Barcelona');
-    expect(comingPlace({ lead: 'to', name: 'Tornada Getxo', city: null }, 'to')).toBe('Tornada Getxo');
-    expect(comingPlace({ lead: 'to', name: 'Viatge / Gota', city: null }, 'to')).toBe('Viatge / Gota');
-    expect(comingPlace({ lead: 'to', name: 'a Bilbao', city: null }, 'a')).toBe('a Bilbao');
+    expect(comingPlace({ lead: null, name: 'Zaragoza → Barcelona', city: null }, 'a')).toBe('Zaragoza → Barcelona');
     expect(comingPlace({ lead: null, name: 'Kursaal', city: 'Manresa' }, 'to')).toBe('Manresa');
   });
 });

@@ -308,21 +308,13 @@ export function visibleComingTiles(
   return [...head.slice(0, Math.max(0, limit - 1)), urgentTile];
 }
 
-/** Travel words whose title already says it is a trip/return — never prefix «to » / «a » in front of them. */
-const TRAVEL_WORD_PREFIX = /^(?:viatge|viaje|tornada|vuelta|ida|anada|travel|trip|return|aller|retour|voyage)\b/i;
-
 /**
- * The title of a thing inside a «Coming up» tile: its city (else its name),
- * or «to <destination>» for a trip — without awkwardly prepending «to» to a
- * title that already begins with a travel/return word («to Viatge / Gota»).
+ * The title of a thing inside a «Coming up» tile: its city (else its name).
+ * A trip is already named by its ends («Barcelona → Zaragoza», ADR-257); one
+ * that only knows where it goes reads «to Donostia».
  */
 export function comingPlace(sl: { lead: string | null; name: string; city: string | null }, toWord: string): string {
-  if (!sl.lead) return sl.city || sl.name;
-  const trimmed = sl.name.trim();
-  const alreadyPrefixed = trimmed.toLocaleLowerCase().startsWith(`${toWord.toLocaleLowerCase()} `);
-  // A route («Zaragoza → Barcelona») already says where: no «a» in front of it.
-  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed) || trimmed.includes('→')) return trimmed;
-  return `${toWord} ${trimmed}`;
+  return sl.lead ? `${toWord} ${sl.name}` : sl.city || sl.name;
 }
 
 /** The first thing after today, however far: what the hollow piece names (ADR-202 § 3). */
