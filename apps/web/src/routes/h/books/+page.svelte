@@ -1,16 +1,15 @@
 <script lang="ts">
   /**
-   * Cuentas (`/h/books`) as a dashboard (ADR-117, propuesta A): a collection
-   * radar on top, the ledger below.
+   * Cuentas (`/h/books`): four questions on top, the book below (ADR-259,
+   * after ADR-117).
    *
-   *   1. Four figures per currency: por cobrar (issued and not collected, with
-   *      what is past its EXPECTED date inside), por facturar, what comes in
-   *      within 30 days, and the season (sold, with a three-part bar).
-   *   2. Pide atención: one row per problem, worst first, ONE action each.
-   *   3. Lo que entra: the next four months.
-   *   4. The ledger (tabs Bolos · Documentos · Gastos), a table whose filters
-   *      ARE the figures; a row unfolds in place into the bolo's sheet, and
-   *      `#bolo-<id>` opens the page with that row unfolded.
+   *   1. Me deben · Tengo que facturar · Debo · Ha quedado (`$lib/books-front`).
+   *      The bank with its taxes, the business without (ADR-258).
+   *   2. Pide atención: what the cards do not say (contract, no fee).
+   *   3. Por espectáculo y gira: the result of the season, per show and tour.
+   *   4. The book (tabs Bolos · Documentos · Gastos · Otros ingresos), a table
+   *      whose filters are the cards' questions. A row opens the bolo's ONE
+   *      sheet, its vistazo (K7); `#bolo-<id>` marks the row and opens it.
    *
    * Every number comes from the pure functions in `$lib/money` (one look at
    * each bolo, `boloMoney`, summed), so a figure and its filter cannot count
@@ -45,6 +44,7 @@
   import { help } from '$lib/help-seen.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import Input from '$lib/components/Input.svelte';
+  import Textarea from '$lib/components/Textarea.svelte';
   import Select from '$lib/components/Select.svelte';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -107,9 +107,10 @@
   } from '$lib/nav';
   import { activeProjectsQueryOptions, allLinesQueryOptions } from '$lib/nav-queries';
   import { goto, replaceState } from '$app/navigation';
+  import { page } from '$app/state';
   import { peekFromLink } from '$lib/peek';
   import { openPeek } from '$lib/peek.svelte';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import {
     QUARTER_COLUMNS,
     defaultQuarter,
@@ -524,7 +525,8 @@
   type Tab = 'bolos' | 'documents' | 'expenses' | 'income';
   let tab = $state<Tab>('bolos');
   let filter = $state<LedgerFilter>('all');
-  let expandedId = $state<string | null>(null);
+  /** The row the address points at (`#bolo-<id>`): marked, and scrolled to. */
+  let markedId = $state<string | null>(null);
   let focusInvoiceId = $state<string | null>(null);
 
   // «all» and «in progress» read the chosen season; owed, overdue and to
@@ -590,13 +592,14 @@
     document.getElementById('mny-ledger')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   /**
-   * Bring one bolo into view, unfolded: its season (a July overdue lives in
-   * last season's ledger), the filter in «all», the Bolos tab. The table waits
-   * for invoices and expenses too (`loading`), so the scroll waits for the row
-   * to exist, not for the bolos.
+   * Bring one bolo into view: its season (a July overdue lives in last
+   * season's ledger), the filter in «all», the Bolos tab, its row marked. With
+   * `sheet`, its one sheet opens too (K7): the vistazo, over Cuentas. The
+   * table waits for invoices and expenses too (`loading`), so the scroll
+   * waits for the row to exist, not for the bolos.
    */
   let pendingFocus = $state<string | null>(null);
-  function focusBolo(id: string) {
+  function focusBolo(id: string, sheet: boolean) {
     const target = bolos.find((b) => b.id === id);
     if (!target) return;
     calm.set(false);
@@ -604,11 +607,9 @@
     pickedSeason = s === currentSeason ? null : s;
     filter = 'all';
     tab = 'bolos';
-    expandedId = id;
+    markedId = id;
     pendingFocus = id;
-    const url = new URL(location.href);
-    url.hash = `bolo-${id}`;
-    replaceState(url, {});
+    if (sheet) openBolo(target);
   }
   $effect(() => {
     const id = pendingFocus;
@@ -620,44 +621,31 @@
       pendingFocus = null;
     });
   });
-  function toggleRow(b: MoneyBolo) {
-    expandedId = expandedId === b.id ? null : b.id;
-    const url = new URL(location.href);
-    url.hash = expandedId ? `bolo-${expandedId}` : '';
-    replaceState(url, {});
-  }
-  /** A click anywhere on the row opens its sheet; its own buttons keep theirs (the venue one is the keyboard path). */
+  /** A click anywhere on the row opens the bolo's sheet; its own buttons keep theirs. */
   function rowClick(event: MouseEvent, b: MoneyBolo) {
     if ((event.target as HTMLElement).closest('button, a, input, select')) return;
-    toggleRow(b);
+    openBolo(b);
   }
 
   const shortDayFormat = new Intl.DateTimeFormat(localeTag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
   function shortDay(day: string): string {
     return shortDayFormat.format(new Date(`${day.slice(0, 10)}T00:00:00Z`));
   }
-  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'warning' | 'danger' | 'faint'; label: string } | null {
-    if (m.overdue) return { tone: 'danger', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
-    if (m.toInvoice) return { tone: 'warning', label: t('books.filter_to_invoice', locale).toLowerCase() };
+  // One amber per screen, and it is «Me deben»'s (S1): the book says late and
+  // to invoice in words, in ink.
+  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'neutral' | 'faint'; label: string } | null {
+    if (m.overdue) return { tone: 'neutral', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
+    if (m.toInvoice) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
     // A deal whose status already says «paid» needs no second «collected».
     if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'success', label: t('books.collected', locale) };
     // Owed and not late yet: when it is expected says more than «unpaid».
     const expected = m.owed > 0 && m.aging?.expectedOn ? shortDay(m.aging.expectedOn) : null;
-    if (m.collect === 'partial') return { tone: 'warning', label: expected ? t('books.pill_partial_expected', locale, { date: expected }) : t('books.pill_partial', locale) };
+    if (m.collect === 'partial') return { tone: 'faint', label: expected ? t('books.pill_partial_expected', locale, { date: expected }) : t('books.pill_partial', locale) };
     // Nothing owed yet (no issued document, or the deal is not confirmed): not a debt, no pill.
     if (m.collect === 'unpaid' && m.owed === 0) return null;
     if (m.collect === 'unpaid') return { tone: 'faint', label: expected ? t('books.pill_expected', locale, { date: expected }) : t('books.pill_unpaid', locale) };
     return null;
   }
-
-  let expensesByBolo = $derived.by(() => {
-    const map = new Map<string, ExpenseItem[]>();
-    for (const e of expenses) {
-      if (!e.bolo_id) continue;
-      map.set(e.bolo_id, [...(map.get(e.bolo_id) ?? []), e]);
-    }
-    return map;
-  });
 
   // ── States ────────────────────────────────────────────────────────────
   let loading = $derived($bolosQuery.isLoading || $invoicesQuery.isLoading || $expensesQuery.isLoading);
@@ -804,6 +792,37 @@
     },
     onError: (err) => addToast({ tone: 'danger', title: t('books.payment_not_recorded', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
   });
+
+  // ── Recordar (K7, M3): the reminder to the payer, written for you ───────
+  // Hour has no mailbox of its own here: the text is proposed, then copied or
+  // opened in the mail app, or taken to the bolo's conversation.
+  let remindOpen = $state(false);
+  let remindBolo = $state<MoneyBolo | null>(null);
+  let remindText = $state('');
+  let remindSubject = $state('');
+  function openRemind(b: MoneyBolo) {
+    const m = moneyOf(b);
+    const doc = m.doc;
+    remindBolo = b;
+    const what = b.first_performed_at
+      ? t('books.remind_what', locale, { date: dayLabel(b.first_performed_at), venue: b.venue_name ?? b.city ?? '' }, tradeFor(b.project?.workspace_id))
+      : (b.venue_name ?? '');
+    const vars = { number: doc?.number ?? '', amount: Number.isInteger(m.owed) ? fmtCurrency(m.owed, m.currency) : fmtFee(m.owed, m.currency), what, date: m.aging?.expectedOn ? dayLabel(m.aging.expectedOn) : '' };
+    remindSubject = t('books.remind_subject', locale, { number: doc?.number ?? '' });
+    remindText = t(m.aging?.expectedOn ? 'books.remind_body' : 'books.remind_body_nodate', locale, vars);
+    remindOpen = true;
+  }
+  let remindMailto = $derived(
+    `mailto:?subject=${encodeURIComponent(remindSubject)}&body=${encodeURIComponent(remindText)}`,
+  );
+  async function copyRemind() {
+    try {
+      await navigator.clipboard.writeText(remindText);
+      addToast({ tone: 'success', message: t('books.remind_copied', locale) });
+    } catch {
+      addToast({ tone: 'danger', message: t('books.remind_copy_failed', locale) });
+    }
+  }
 
   // ── Invoice creation (ADR-050) — doc_type driven by workspace mode ─────
   let invOpen = $state(false);
@@ -1034,22 +1053,31 @@
     url.searchParams.delete('new_bolo');
     replaceState(url, {});
   });
-  // `#bolo-<id>` es la ficha del bolo: la fila existe solo cuando el feed
-  // llega, así que el navegador no puede desplazarse solo. Una vez, cuando
-  // llegan los bolos: `focusBolo`.
-  let targetHandled = false;
+  // `#bolo-<id>` es el bolo: su fila marcada y su ficha abierta (K7). La fila
+  // existe solo cuando el feed llega, así que el navegador no puede
+  // desplazarse solo. Cada vez que la dirección cambia de bolo, también desde
+  // el vistazo abierto aquí mismo (sus verbos traen `act=`): `page.url`.
+  let lastHash = '';
   $effect(() => {
-    if (targetHandled || !$bolosQuery.isSuccess || !location.hash.startsWith('#bolo-')) return;
-    targetHandled = true;
-    const id = location.hash.slice('#bolo-'.length);
-    const url = new URL(location.href);
+    const url = page.url;
+    if (!$bolosQuery.isSuccess) return;
+    const hash = url.hash;
     const kind = url.searchParams.get('act');
+    if (!hash.startsWith('#bolo-')) {
+      lastHash = hash;
+      return;
+    }
+    if (hash === lastHash && !kind) return;
+    lastHash = hash;
+    const id = hash.slice('#bolo-'.length);
     if (kind) {
-      url.searchParams.delete('act');
-      replaceState(url, {});
+      const next = new URL(url);
+      next.searchParams.delete('act');
+      replaceState(next, {});
       pendingAct = { id, kind };
     }
-    focusBolo(id);
+    // With a verb the dialog is the point; without one, the sheet.
+    void untrack(() => focusBolo(id, !kind && !url.searchParams.has('peek')));
   });
   // `&act=<tipo>` (los verbos de «Falta» del vistazo del bolo) abre el diálogo
   // que resuelve ese «Pide atención», como su botón aquí. Una vez, con los
@@ -1061,9 +1089,12 @@
     pendingAct = null;
     // «Apuntar cobro» under the bolo's history (tarea 120): the payment
     // dialog, whether or not the bolo is late.
-    if (want.kind === 'pay') {
-      const target = bolos.find((b) => b.id === want.id);
-      if (target) openPay(target);
+    const target = bolos.find((b) => b.id === want.id);
+    if (want.kind === 'pay' || want.kind === 'remind' || want.kind === 'invoice') {
+      if (!target) return;
+      if (want.kind === 'pay') openPay(target);
+      else if (want.kind === 'remind') openRemind(target);
+      else openInvoice(target);
       return;
     }
     const item = attention.find((a) => a.bolo.id === want.id && a.kind === want.kind);
@@ -1202,6 +1233,7 @@
                   <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
                   <span class="card__acts">
                     <Button size="xs" variant="secondary" onclick={() => openPay(r.bolo)}>{t('books.paid_it', locale)}</Button>
+                    <Button size="xs" variant="quiet" onclick={() => openRemind(r.bolo)}>{t('books.remind', locale)}</Button>
                   </span>
                 </li>
               {/each}
@@ -1317,6 +1349,7 @@
           <BlockHead title={t('books.res_by', locale)}>
             <span class="res__season">{t('books.res_by_note', locale, { season: seasonLabel(season, startMonth) })}</span>
           </BlockHead>
+          <div class="res__wrap">
           <table class="res__table">
             <thead>
               <tr>
@@ -1336,6 +1369,7 @@
               {/each}
             </tbody>
           </table>
+          </div>
         </section>
       {/if}
 
@@ -1408,12 +1442,11 @@
                   {#each group.rows as b (b.id)}
                     {@const m = moneyOf(b)}
                     {@const pill = collectLabel(b, m)}
-                    {@const open = expandedId === b.id}
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                    <tr class="book__row" class:is-open={open} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
+                    <tr class="book__row" class:is-open={markedId === b.id} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
-                        <button type="button" class="book__toggle" aria-expanded={open} aria-controls={`bolo-sheet-${b.id}`} onclick={() => toggleRow(b)}>
+                        <button type="button" class="book__toggle" aria-haspopup="dialog" onclick={() => openBolo(b)}>
                           {#if b.venue_name}{b.venue_name}{#if b.city}<span class="book__city">{` · ${b.city}`}</span>{/if}{:else}{b.city || b.project?.name || DASH}{/if}
                         </button>
                       </td>
@@ -1422,63 +1455,17 @@
                       <td class="book__num"><button type="button" class="book__fee" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
                       <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__num book__owed">{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__collect">{#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}</td>
+                      <td class="book__collect">
+                        {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
+                        <!-- K7: what is owed is settled from the row, in two words. -->
+                        {#if m.owed > 0}
+                          <span class="book__acts">
+                            <Button size="xs" variant="secondary" onclick={() => openPay(b)}>{t('books.paid_it', locale)}</Button>
+                            <Button size="xs" variant="quiet" onclick={() => openRemind(b)}>{t('books.remind', locale)}</Button>
+                          </span>
+                        {/if}
+                      </td>
                     </tr>
-                    {#if open}
-                      {@const docs = docsByBolo.get(b.id) ?? []}
-                      {@const spent = expensesByBolo.get(b.id) ?? []}
-                      {@const mode = boloMode(b)}
-                      <tr class="book__sheet" id={`bolo-sheet-${b.id}`}>
-                        <td colspan="8">
-                          <div class="sheet">
-                            <div class="sheet__col">
-                              <p class="sheet__h">{t('books.sheet_functions', locale, undefined, tradeFor(b.project?.workspace_id))}</p>
-                              <p>
-                                {#if b.first_performed_at && lensOn('planner')}<a class="sheet__a" href={plannerDayHref('day', b.first_performed_at.slice(0, 10))}>{dayLabel(b.first_performed_at)}</a>{:else if b.first_performed_at}{dayLabel(b.first_performed_at)}{:else}{t('books.no_date', locale)}{/if}
-                                · {t(b.function_count === 1 ? 'books.sheet_fn_one' : 'books.sheet_fn_many', locale, { n: b.function_count }, tradeFor(b.project?.workspace_id))}
-                              </p>
-                              {#if b.project}<p class="sheet__faint">{b.project.name}</p>{/if}
-                              {#if conversationHref(b)}
-                                <p><a class="sheet__a" href={conversationHref(b)}>{t('books.sheet_conversation', locale)}</a></p>
-                              {/if}
-                            </div>
-                            <div class="sheet__col">
-                              <p class="sheet__h">{t('books.documents', locale)}</p>
-                              {#if docs.length === 0}
-                                <p class="sheet__faint">{t('books.sheet_no_doc', locale)}</p>
-                              {:else}
-                                {#each docs as d (d.id)}
-                                  <p>
-                                    <button type="button" class="sheet__link" onclick={() => void showDocument(d.id)}>{d.number ?? invoiceStatusLabel(d.status, locale)}</button>
-                                    {#if d.number}· {invoiceStatusLabel(d.status, locale)}{/if} · <span class="sheet__num">{fmtFee(Number(d.total), d.currency)}</span>
-                                    {#if d.doc_type === 'proforma'}· <a class="sheet__a" href={`/proforma/${d.id}`} target="_blank" rel="noopener">{t('proforma.print', locale)}</a>{/if}
-                                  </p>
-                                  {#if d.id === m.doc?.id && m.aging?.expectedOn && d.status === 'issued'}
-                                    <p class="sheet__faint" class:sheet__danger={m.overdue}>{t('books.sheet_expected', locale, { date: dayLabel(m.aging.expectedOn) })}{#if d.payer}{` · ${d.payer.name}`}{/if}</p>
-                                  {/if}
-                                {/each}
-                              {/if}
-                            </div>
-                            <div class="sheet__col">
-                              <p class="sheet__h">{t('books.sheet_money', locale)}</p>
-                              <p class="sheet__num">{t('books.collected_of', locale, { collected: fmtMoney(m.collected), fee: collectTarget(m) === null ? DASH : fmtMoney(collectTarget(m)!) })}</p>
-                              {#if spent.length > 0}
-                                <p class="sheet__faint">{t('books.expenses', locale)}: {spent.map((e) => `${e.description} ${fmtMoney(Number(e.amount))}`).join(' · ')}</p>
-                              {/if}
-                            </div>
-                            <div class="sheet__acts">
-                              {#if m.collect !== 'full'}
-                                <Button size="xs" variant="secondary" onclick={() => openPay(b)}>{t('books.record_payment', locale)}</Button>
-                              {/if}
-                              <Button size="xs" variant="secondary" onclick={() => openExpense(b)}>{t('books.add_expense', locale)}</Button>
-                              {#if mode !== 'off' && !m.doc}
-                                <Button size="xs" variant="secondary" onclick={() => openInvoice(b)}>{t(mode === 'interno' ? 'books.create_proforma' : 'books.create_invoice', locale)}</Button>
-                              {/if}
-                            </div>
-                          </div>
-                        </td>
-                      </tr>
-                    {/if}
                   {/each}
                 </tbody>
               {/each}
@@ -1633,6 +1620,23 @@
   {/snippet}
 </Dialog>
 
+<Dialog bind:open={remindOpen} title={t('books.remind_title', locale)} size="m" description={t('books.remind_desc', locale)} onclose={() => (remindBolo = null)}>
+  {#if remindBolo}
+    {@const payerName = moneyOf(remindBolo).doc?.payer?.name}
+    <p class="mny__dialog-who">{[payerName !== remindBolo.venue_name ? payerName : null, [remindBolo.venue_name, remindBolo.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
+  {/if}
+  <div class="mny__pay-form" data-testid="books-remind">
+    <Textarea label={t('books.remind_text', locale)} bind:value={remindText} rows={8} />
+  </div>
+  {#snippet actions()}
+    {#if remindBolo && conversationHref(remindBolo)}
+      <Button variant="quiet" onclick={() => { const href = conversationHref(remindBolo!); remindOpen = false; if (href) chaseIn(href); }}>{t('books.remind_conversation', locale)}</Button>
+    {/if}
+    <Button variant="secondary" onclick={() => void copyRemind()}>{t('books.remind_copy', locale)}</Button>
+    <a class="btn--primary btn--s" href={remindMailto} onclick={() => (remindOpen = false)}>{t('books.remind_mail', locale)}</a>
+  {/snippet}
+</Dialog>
+
 <Dialog bind:open={incomeOpen} title={t('books.income_title', locale)} size="s" description={t('books.income_desc', locale)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitIncome(); }}>
     <Select label={t('books.income_kind', locale)} bind:value={incKind} options={INCOME_KINDS.map((k) => ({ value: k, label: incomeKindLabel(k) }))} />
@@ -1711,6 +1715,7 @@
     /* ── 3 · by tour and show ── */
     .res { display: flex; flex-direction: column; gap: var(--space-xs); }
     .res__season { font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: auto; }
+    .res__wrap { overflow-x: auto; }
     .res__table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-s); }
     .res__table th, .res__table td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); text-align: start; font-weight: 400; }
     .res__table thead th { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); }
@@ -1748,7 +1753,8 @@
     .book { inline-size: 100%; border-collapse: collapse; font-size: var(--text-s); }
     .book th { text-align: start; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); padding: var(--space-2xs) var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); }
     .book td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
-    .book .book__collect { padding-inline-start: var(--space-m); }
+    .book .book__collect { padding-inline-start: var(--space-m); white-space: nowrap; }
+    .book__acts { display: inline-flex; gap: var(--space-2xs); margin-inline-start: var(--space-xs); vertical-align: middle; }
     .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
     .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
@@ -1769,17 +1775,6 @@
     .book__obra { display: inline-flex; align-items: center; gap: var(--space-xs); border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-sans); font-size: var(--text-s); color: var(--text-color); cursor: pointer; }
     .book__obra:disabled { cursor: default; }
     .book__dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--radius-circle); background: var(--c); }
-    .book__sheet td { background: color-mix(in oklch, var(--bg-light) 55%, transparent); padding: var(--space-s) var(--space-m) var(--space-m); }
-    .sheet { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-m); font-size: var(--text-s); white-space: normal; }
-    .sheet p { margin: 0; }
-    .sheet__num { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
-    .sheet__col { display: flex; flex-direction: column; gap: var(--space-2xs); min-inline-size: 0; }
-    .sheet__h { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); }
-    .sheet__faint { color: var(--text-muted); font-size: var(--text-xs); }
-    .sheet__danger { color: var(--danger); }
-    .sheet__a { color: var(--text-color); text-underline-offset: 0.2em; white-space: nowrap; }
-    .sheet__link { appearance: none; border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-color); text-decoration: underline; cursor: pointer; }
-    .sheet__acts { grid-column: 1 / -1; display: flex; gap: var(--space-xs); flex-wrap: wrap; }
 
     .mny__expense-totals { display: flex; flex-wrap: wrap; gap: var(--space-m); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); }
     .mny__expenses { display: flex; flex-direction: column; }
@@ -1805,6 +1800,12 @@
     .mny__inv-total-preview { font-size: var(--text-s); margin-block-start: var(--space-s); }
     @media (max-width: 47.999rem) {
       .cards { grid-template-columns: minmax(0, 1fr); }
+      /* Four amounts in a hand: smaller, closer, never past the edge (S11). */
+      .res__table { font-size: var(--text-xs); }
+      .res__table th, .res__table td { padding-inline: var(--space-2xs); }
+      .res__row--line th { padding-inline-start: var(--space-s); }
+      .res__row th { overflow-wrap: anywhere; hyphens: auto; }
+      .res__table thead th, .res__table thead .res__num { letter-spacing: 0; white-space: normal; }
       .card { padding: var(--space-s); }
       /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
       .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
@@ -1834,12 +1835,10 @@
       /* What is still owed (with taxes) stands where the fee was, when there is any (M6). */
       .book__row.has-owed .book__num:nth-of-type(5) { display: none; }
       .book__row.has-owed .book__owed { display: block; grid-column: 2; grid-row: 1; }
-      .book__group, .book__sheet { display: block; }
-      .book__group th, .book__sheet td { display: block; }
-      .sheet { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
-      /* The bolo's acts stay a row that wraps, as on a desk: three buttons
-         stacked full-width were the loudest thing in the ledger. */
-      .sheet__acts { gap: var(--space-s); }
+      .book__group { display: block; }
+      .book__group th { display: block; }
+      /* What is owed takes its own line, its two verbs at the end (K7). */
+      .book__row.has-owed .book__collect { grid-column: 1 / -1; grid-row: 3; justify-self: end; }
       .mny__expenses li { grid-template-columns: 1fr auto; gap: var(--space-2xs) var(--space-s); }
       .mny__expense-description { grid-column: 1 / -1; }
       .mny__expenses strong { grid-column: 2; grid-row: 1; }

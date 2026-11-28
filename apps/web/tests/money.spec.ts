@@ -113,10 +113,10 @@ test.describe('Cuentas', () => {
       const ledgerRow = page.locator(`#bolo-${boloId}`);
       await expect(ledgerRow).toBeVisible();
 
-      // The row unfolds in place into the bolo's sheet, and says so in the URL.
+      // The row opens the bolo's one sheet, its vistazo (K7), and says so in the URL.
       await ledgerRow.getByRole('button', { name: RADAR }).click();
-      await expect(page.locator(`#bolo-sheet-${boloId}`)).toBeVisible();
-      await expect(page).toHaveURL(new RegExp(`#bolo-${boloId}$`));
+      await expect(page.getByTestId('bolo-record')).toBeVisible({ timeout: 15_000 });
+      await expect(page).toHaveURL(new RegExp(`peek=bolo%2F${projectId}%2F${boloId}`));
     } finally {
       await page.evaluate(async (id) => {
         await fetch(`/api/performances/${id}`, { method: 'DELETE' });
@@ -172,7 +172,7 @@ test.describe('Cuentas', () => {
       // and goes to Cuentas with its dialog open.
       const write = page.getByTestId('bolo-record-payment');
       await expect(write).toContainText('nobody is told');
-      await write.getByRole('link', { name: 'Log a payment' }).click();
+      await write.getByRole('link', { name: 'Paid' }).click();
       await expect(page).toHaveURL(/\/h\/books/);
       await expect(page.locator('dialog[open]').getByLabel('Amount')).toBeVisible({ timeout: 15_000 });
       await expect(page).not.toHaveURL(/act=/);

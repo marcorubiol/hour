@@ -285,6 +285,20 @@
   let here = $derived({ pins: pins.pins, workspaceSlug: workspaceSlug || null });
   let rowHref = $derived(booksHref(projectId, { boloId: id }));
   let payHref = $derived(booksHref(projectId, { boloId: id, act: 'pay', here }));
+  // K7: the bolo's one sheet carries the verbs of its row in Cuentas.
+  let remindHref = $derived(booksHref(projectId, { boloId: id, act: 'remind', here }));
+  let invoiceHref = $derived(booksHref(projectId, { boloId: id, act: 'invoice', here }));
+  let canRemind = $derived(lensOn('books') && !!money && money.owed > 0);
+  let canInvoice = $derived(
+    lensOn('books') &&
+      !!bolo &&
+      !!money &&
+      !money.doc &&
+      money.contracted &&
+      money.fee !== null &&
+      money.fee > 0 &&
+      (space?.invoicing_mode ?? 'legal') !== 'off',
+  );
   let conversationHref = $derived(
     bolo?.conversation_id && workspaceSlug ? `/h/${workspaceSlug}/conversation/${bolo.conversation_id}` : null,
   );
@@ -301,7 +315,7 @@
     no_fee: 'record.missing_bolo_no_fee',
   };
   const ATTENTION_VERB: Record<AttentionItem['kind'], string> = {
-    overdue: 'books.att_act_chase',
+    overdue: 'bolo.remind',
     to_invoice: 'books.att_act_invoice',
     draft: 'books.att_act_issue',
     fiscal: 'books.att_act_fiscal',
@@ -317,8 +331,8 @@
         verbs: [{ label: t(contractVerb, locale).toLowerCase(), onclick: contractForward }],
       };
     }
-    // Late money is chased in its conversation; everything else is done in Cuentas.
-    const chase = a.kind === 'overdue' && conversationHref;
+    // Late money is reminded (K7): the proposed text, in Cuentas; everything
+    // else is done in Cuentas too.
     return {
       id: a.kind,
       text: t(ATTENTION_TEXT[a.kind], locale),
@@ -327,10 +341,10 @@
           ? t(a.daysLate === 1 ? 'books.att_late_one' : 'books.att_late_many', locale, { n: a.daysLate })
           : undefined,
       verbs: [
-        chase
-          ? { label: t(ATTENTION_VERB[a.kind], locale).toLowerCase(), href: conversationHref! }
+        a.kind === 'overdue'
+          ? { label: t('bolo.remind', locale).toLowerCase(), href: remindHref }
           : {
-              label: t(a.kind === 'overdue' ? 'books.record_payment' : ATTENTION_VERB[a.kind], locale).toLowerCase(),
+              label: t(ATTENTION_VERB[a.kind], locale).toLowerCase(),
               // The row, with the dialog that settles it already open.
               href: booksHref(projectId, { boloId: id, act: a.kind, here }),
             },
@@ -499,10 +513,12 @@
           {/each}
         </ol>
       {/if}
-      {#if canRecordPayment}
+      {#if canRecordPayment || canInvoice}
         <p class="bolo-history__write" data-testid="bolo-record-payment">
-          <a class="link-arrow" href={payHref}>{t('bolo.record_payment', locale)}</a>
-          <span class="bolo-record__faint">{t('bolo.record_payment_note', locale)}</span>
+          {#if canRecordPayment}<a class="link-arrow" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
+          {#if canRemind}<a class="link-arrow" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
+          {#if canInvoice}<a class="link-arrow" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
+          {#if canRecordPayment}<span class="bolo-record__faint">{t('bolo.record_payment_note', locale)}</span>{/if}
         </p>
       {/if}
       {#if conversationHref}

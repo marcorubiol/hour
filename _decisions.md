@@ -9188,3 +9188,12 @@ borrador de Zaragoza estaba listo.
 7. **Debo, por persona** (K5): sus adelantos sin devolver y un «Pagado» que los marca devueltos hoy, todos a la vez, con
    «Deshacer». El caché por función de quien fue aún no existe en Hour (ni caché por persona y espectáculo ni su
    cruce con «Quién va»): `TeamDebt.fees` es el sitio, hoy siempre vacío, para que entre sin tocar la tarjeta.
+8. **Una ficha del bolo** (K7): el vistazo del bolo, el mismo desde Cuentas, Hoy, la función y el buscador. En el libro,
+   la fila entera lo abre (la ficha desplegada en la tabla desaparece) y `#bolo-<id>` marca la fila y lo abre. La
+   ficha lleva los verbos de la fila: «Ha pagado», «Recordar» (si se debe) y «Hacer factura» (si no hay documento);
+   van a Cuentas con su diálogo abierto (`act=pay|remind|invoice`), también estando ya en Cuentas. Sobre Cuentas no
+   dice «Abrir en Cuentas».
+9. **«Ha pagado» y «Recordar» en la fila** de lo que se debe, en «Me deben» y en el libro. «Recordar» sustituye a
+   «Reclamar» en Cuentas y en la ficha: propone el texto (factura, importe, función, fecha esperada), que se copia,
+   se abre en el correo o se lleva a la conversación del bolo. En el libro, vencido y por facturar van en tinta: el
+   ámbar de la pantalla es el de «Me deben» (S1).
