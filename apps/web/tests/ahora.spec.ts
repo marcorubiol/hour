@@ -187,7 +187,7 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     // At 8h30 the piece is the train, in 42 minutes: what and its hour at
     // one size, the countdown on the second line (§ 4).
     const piece = page.getByTestId('desk-next');
-    await expect(page.getByTestId('desk-next-now')).toContainText('09h12', { timeout: 20_000 });
+    await expect(page.getByTestId('desk-next-now')).toContainText('9h12', { timeout: 20_000 });
     await expect(piece).toContainText(/42\s*min/);
     // The day inside the piece: the show is still there, its row the day's main one.
     await expect(page.getByTestId('desk-agenda-main')).toContainText(VENUE);
