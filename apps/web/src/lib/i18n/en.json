@@ -3948,5 +3948,7 @@
   "books.res_what": "Show or tour",
   "books.res_left": "Left",
   "books.res_title": "Result",
-  "books.res_line_note": "the whole tour, before taxes"
+  "books.res_line_note": "the whole tour, before taxes",
+  "books.debt_pay": "Paid",
+  "books.debt_paid": "Paid to {name}: {amount}"
 }

@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -931,6 +931,31 @@
       }),
   });
 
+  // ── «Pagado» (K5): everything owed to one person, given back at once ──
+  // Each advance is marked returned today; «Deshacer» unmarks the same ones.
+  async function markAll(ids: string[], reimbursed: boolean) {
+    await Promise.all(ids.map((id) => mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed })));
+    await queryClient.invalidateQueries({ queryKey: ['expenses'] });
+  }
+  let payingPerson = $state<string | null>(null);
+  async function payPerson(d: TeamDebt) {
+    if (payingPerson) return;
+    payingPerson = d.personId;
+    const ids = d.advances.map((e) => e.id);
+    try {
+      await markAll(ids, true);
+      addToast({
+        tone: 'success',
+        message: t('books.debt_paid', locale, { name: d.name ?? t('books.owed_someone', locale), amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
+        action: { label: t('ui.undo', locale), run: () => void markAll(ids, false) },
+      });
+    } catch (err) {
+      addToast({ tone: 'danger', title: t('books.reimbursed_not_saved', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+    } finally {
+      payingPerson = null;
+    }
+  }
+
   // ── New deal — a bolo by hand (ADR-087), the shell's dialog (163) ───────
   function openDeal(projectId?: string) {
     creation.openDeal({ projectId: projectId ?? scope.projects[0]?.id ?? null, currency: currencies[0] ?? 'EUR' });
@@ -1233,7 +1258,7 @@
                     <span class="card__why">{t(d.advances.length === 1 ? 'books.card_debts_advances_one' : 'books.card_debts_advances_many', locale, { n: d.advances.length })}</span>
                   </button>
                   <span class="card__amt">{d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ')}</span>
-                  <span class="card__acts"></span>
+                  <span class="card__acts"><Button size="xs" variant="secondary" loading={payingPerson === d.personId} disabled={payingPerson !== null} onclick={() => void payPerson(d)}>{t('books.debt_pay', locale)}</Button></span>
                 </li>
               {/each}
             </ul>
@@ -1503,7 +1528,7 @@
           {:else}
             {#if owed.length > 0}
               <!-- Se debe al equipo (ADR-170): who advanced what, still to give back. -->
-              <section class="mny__owed" aria-label={t('books.owed_team', locale)} data-testid="books-owed">
+              <section class="mny__owed" aria-label={t('books.owed_team', locale)}>
                 <BlockHead title={t('books.owed_team', locale)} count={owed.length} />
                 {#each owed as o (o.personId)}
                   <div class="mny__owed-person">

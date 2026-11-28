@@ -9185,3 +9185,6 @@ borrador de Zaragoza estaba listo.
    resultado de toda la gira encima de sus cachés (`ResultSum`). Los gastos de una gira suman los suyos y los de sus
    bolos (A3); un espectáculo suma sus giras. Sustituye las tres cifras «confirmado sin facturar · facturado · cobrado»
    del módulo de la línea.
+7. **Debo, por persona** (K5): sus adelantos sin devolver y un «Pagado» que los marca devueltos hoy, todos a la vez, con
+   «Deshacer». El caché por función de quien fue aún no existe en Hour (ni caché por persona y espectáculo ni su
+   cruce con «Quién va»): `TeamDebt.fees` es el sitio, hoy siempre vacío, para que entre sin tocar la tarjeta.

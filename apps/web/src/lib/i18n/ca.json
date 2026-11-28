@@ -3948,5 +3948,7 @@
   "books.res_what": "Espectacle o gira",
   "books.res_left": "Queda",
   "books.res_title": "Resultat",
-  "books.res_line_note": "tota la gira, sense impostos"
+  "books.res_line_note": "tota la gira, sense impostos",
+  "books.debt_pay": "Pagat",
+  "books.debt_paid": "Pagat a {name}: {amount}"
 }

@@ -3948,5 +3948,7 @@
   "books.res_what": "Espectáculo o gira",
   "books.res_left": "Queda",
   "books.res_title": "Resultado",
-  "books.res_line_note": "toda la gira, sin impuestos"
+  "books.res_line_note": "toda la gira, sin impuestos",
+  "books.debt_pay": "Pagado",
+  "books.debt_paid": "Pagado a {name}: {amount}"
 }

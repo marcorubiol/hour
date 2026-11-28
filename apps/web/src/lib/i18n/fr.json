@@ -3948,5 +3948,7 @@
   "books.res_what": "Spectacle ou tournée",
   "books.res_left": "Reste",
   "books.res_title": "Résultat",
-  "books.res_line_note": "toute la tournée, hors taxes"
+  "books.res_line_note": "toute la tournée, hors taxes",
+  "books.debt_pay": "Payé",
+  "books.debt_paid": "Payé à {name} : {amount}"
 }
