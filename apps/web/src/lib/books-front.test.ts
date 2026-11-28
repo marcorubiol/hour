@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boloMoney, invoicesByBolo, type MoneyBolo, type MoneyContext, type MoneyInvoiceItem } from './money';
-import { moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
+import { expensesInScope, moneyResult, owedRows, teamDebts, toInvoiceRows, type OtherIncome } from './books-front';
 import type { ExpenseItem } from './expense';
 
 // Saturday 28 November 2026, the day of the first Zaragoza function.
@@ -195,5 +195,31 @@ describe('Zaragoza: advance at signing, invoice of the total, the rest paid (rev
 		const a = boloMoney(bolo({ id: 'a', fee_amount: 1000 }), c);
 		const b2 = boloMoney(bolo({ id: 'b', fee_amount: 1000 }), c);
 		expect(a.collectedBase + b2.collectedBase).toBeLessThanOrEqual(2000);
+	});
+});
+
+describe('a pinned tour (review 2)', () => {
+	const lines = new Map([
+		['gira', { name: "Gira d'hivern", projectId: 'vr' }],
+		['creacio', { name: 'Creació', projectId: 'vr' }],
+	]);
+	const feed = [
+		expense({ id: 'gas', bolo_id: 'zgz', amount: 120 }),
+		expense({ id: 'van', line_id: 'gira', amount: 400 }),
+		expense({ id: 'other', line_id: 'creacio', amount: 250 }),
+		expense({ id: 'elsewhere', bolo_id: 'not-on-screen', amount: 77 }),
+	];
+	const pinnedTour = { isEmpty: false, workspaceIds: [], lineIds: ['gira'], projects: [] };
+	it('sees its own expenses and its bolos\', not the other tours of its show', () => {
+		const seen = expensesInScope(feed, pinnedTour, new Set(['zgz']), lines);
+		expect(seen.map((e) => e.id)).toEqual(['gas', 'van']);
+		const r = moneyResult({ bolos: [zgz], moneyOf, expenses: seen, incomes: [], lines, projects: new Map(), season: 2026, today: TODAY });
+		expect(r.total[0]!.spent).toBe(520);
+		expect(r.lines.map((l) => l.id)).toEqual(['gira']);
+	});
+	it('a pinned show, a pinned space or nothing pinned sees all of it', () => {
+		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], projects: [{ id: 'vr' }] }, new Set(['zgz']), lines).map((e) => e.id)).toEqual(['gas', 'van', 'other']);
+		expect(expensesInScope(feed, { ...pinnedTour, lineIds: [], workspaceIds: ['w'] }, new Set(), lines)).toHaveLength(4);
+		expect(expensesInScope(feed, { isEmpty: true, workspaceIds: [], lineIds: [], projects: [] }, new Set(), lines)).toHaveLength(4);
 	});
 });

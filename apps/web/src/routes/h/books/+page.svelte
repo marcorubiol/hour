@@ -53,7 +53,7 @@
   import { localDayISO, localeDayMonthNear, localeWeekdayShort } from '$lib/datetime';
   import { DASH } from '$lib/glyphs';
   import { categoryLabel, owedToTeam, type ExpenseItem } from '$lib/expense';
-  import { INCOME_CURRENCY, INCOME_KINDS, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
+  import { INCOME_CURRENCY, INCOME_KINDS, expensesInScope, moneyResult, owedRows, teamDebts, toInvoiceRows, type IncomeKind, type OtherIncome, type ResultScope, type TeamDebt, type ToInvoiceRow } from '$lib/books-front';
   import { seasonAt, seasonLabel, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
@@ -227,7 +227,15 @@
 
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let invoices = $derived($invoicesQuery.data?.items ?? []);
-  let expenses = $derived($expensesQuery.data?.items ?? []);
+  // A pinned tour sees its own expenses, not its show's other tours' (review 2).
+  let expenses = $derived(
+    expensesInScope(
+      $expensesQuery.data?.items ?? [],
+      scope,
+      new Set(bolos.map((b) => b.id)),
+      new Map(lineIndex.map((l) => [l.id, { projectId: l.projectId }])),
+    ),
+  );
   let payers = $derived($payersQuery.data?.items ?? []);
 
   function boloMode(b: MoneyBolo): InvoicingMode {

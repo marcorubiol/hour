@@ -168,6 +168,32 @@ export function teamDebts(expenses: readonly ExpenseItem[], fees: readonly (Team
 	return out.sort((a, b) => top(b) - top(a) || (a.name ?? '').localeCompare(b.name ?? ''));
 }
 
+// ── El ámbito de los gastos ─────────────────────────────────────────────
+
+/**
+ * The expenses a scope sees. The feed is read by project, so a pinned line
+ * brings every expense of its project, the other tours' included. A line
+ * narrows to its own (as `boloInScope` does for bolos): with nothing pinned,
+ * or a space or a project pinned, all; otherwise only the expenses of a bolo
+ * on screen or of a pinned line.
+ */
+export function expensesInScope<E extends Pick<ExpenseItem, 'workspace_id' | 'bolo_id' | 'line_id'>>(
+	expenses: readonly E[],
+	scope: { isEmpty: boolean; workspaceIds: readonly string[]; lineIds: readonly string[]; projects: readonly { id: string }[] },
+	boloIds: ReadonlySet<string>,
+	lineProject: ReadonlyMap<string, { projectId: string }>,
+): E[] {
+	if (scope.isEmpty) return [...expenses];
+	return expenses.filter((e) => {
+		if (scope.workspaceIds.includes(e.workspace_id)) return true;
+		if (e.bolo_id) return boloIds.has(e.bolo_id);
+		if (!e.line_id) return false;
+		if (scope.lineIds.includes(e.line_id)) return true;
+		const projectId = lineProject.get(e.line_id)?.projectId;
+		return Boolean(projectId && scope.projects.some((p) => p.id === projectId));
+	});
+}
+
 // ── Otros ingresos (K4) ─────────────────────────────────────────────────
 
 /** Las clases de ingreso que no son un bolo (K4, ADR-259). `payment.category`. */
