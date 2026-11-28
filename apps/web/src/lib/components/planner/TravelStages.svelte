@@ -433,8 +433,19 @@
   function onEditKey(ev: KeyboardEvent) {
     if (ev.key === 'Escape') {
       ev.preventDefault();
+      ev.stopPropagation();
       cancelEdit();
     }
+  }
+
+  /** Esc in a leg being typed empties nothing and closes nothing (Neon B5):
+      the vistazo stays, the leg stays, the focus leaves the field. */
+  function onAddKey(ev: KeyboardEvent) {
+    if (ev.key !== 'Escape') return;
+    if (!(aClock.trim() || aArrive.trim() || aFrom.trim() || aTo.trim())) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    (ev.target as HTMLElement | null)?.blur?.();
   }
 
   /** Focus the first field of a row the moment it becomes a form. */
@@ -676,6 +687,7 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
+                onkeydown={onAddKey}
                 disabled={pending}
               />
               <span class="hours__dash" aria-hidden="true">–</span>
@@ -687,6 +699,7 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aArrive}
+                onkeydown={onAddKey}
                 disabled={pending}
               />
             </span>
@@ -696,6 +709,7 @@
                   class="hours__in ts__mode"
                   aria-label={t('planner.trip_mode', locale)}
                   bind:value={aMode}
+                  onkeydown={onAddKey}
                   disabled={pending}
                 >
                   {#each TRANSPORT_MODES as m (m)}<option value={m}>{modeWord(m)}</option>{/each}
@@ -704,6 +718,7 @@
                 <PlaceField
                   bind:value={aFrom}
                   bind:picked={aFromPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_from', locale)}
                   placeholder={chain.place || chain.city || t('planner.trip_from_ph', locale)}
                   {prefer}
@@ -716,6 +731,7 @@
                 <PlaceField
                   bind:value={aTo}
                   bind:picked={aToPick}
+                  onkeydown={onAddKey}
                   label={t('planner.trip_to', locale)}
                   placeholder={offer
                     ? t('planner.trip_to_suggest', locale, { venue: offer.name })
