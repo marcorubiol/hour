@@ -462,3 +462,26 @@ describe('composerSpace: «+» writes where today is (ADR-256)', () => {
     expect(composerSpace(spaces, [null, null, null])).toBe('personal');
   });
 });
+
+describe('«Mañana» inside the piece and the quiet night (H5, ADR-259)', async () => {
+  const { tomorrowInPiece, workQuiet } = await import('./hoy');
+  const at = (x: string | null) => ({ at: x });
+  it('nothing of today left: tomorrow goes in the piece', () => {
+    expect(tomorrowInPiece(null, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+    expect(tomorrowInPiece({ next: null, points: [at('2026-11-28T20:00:00Z')] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+  });
+  it('something of today still ahead, or what comes is not tomorrow: no', () => {
+    expect(tomorrowInPiece({ next: 0, points: [at('2026-11-28T20:00:00Z')] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(false);
+    expect(tomorrowInPiece(null, { day: '2026-11-30' }, '2026-11-28')).toBe(false);
+    expect(tomorrowInPiece(null, null, '2026-11-28')).toBe(false);
+  });
+  it('a day of no hours lets tomorrow in', () => {
+    expect(tomorrowInPiece({ next: 0, points: [at(null)] } as never, { day: '2026-11-29' }, '2026-11-28')).toBe(true);
+  });
+  it('work keeps quiet from 22h to 8h on the viewer clock', () => {
+    expect(workQuiet(new Date('2026-11-28T22:55:00Z'), 'Europe/Madrid')).toBe(true); // 23:55
+    expect(workQuiet(new Date('2026-11-28T06:59:00Z'), 'Europe/Madrid')).toBe(true); // 7:59
+    expect(workQuiet(new Date('2026-11-28T07:00:00Z'), 'Europe/Madrid')).toBe(false); // 8:00
+    expect(workQuiet(new Date('2026-11-28T20:59:00Z'), 'Europe/Madrid')).toBe(false); // 21:59
+  });
+});

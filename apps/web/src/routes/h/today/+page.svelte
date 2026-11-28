@@ -38,7 +38,7 @@
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import { mobileReplyRows } from '$lib/mobile-replies';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -269,13 +269,17 @@
       wide desktop, with the Planner lens on. `phone`/`wide` are declared
       further down: read them inside the closure. */
   const plannerCard = () => lensOn('planner') && (phone.current || wide.current);
-  let tiles = $derived.by(() =>
-    visibleComingTiles(
-      allTiles,
+  /* H5 (ADR-259): when the piece already says «Mañana», tomorrow's tile is
+     not drawn a second time. */
+  let tiles = $derived.by(() => {
+    const inPiece = tomorrowInPiece(agenda, nextThing, today);
+    const shown = visibleComingTiles(
+      allTiles.filter((tl) => !(inPiece && tl.day === plusDays(today, 1))),
       comingLimit(phone.current ? COMING_TILES_PHONE : wide.current ? COMING_TILES_WIDE : COMING_TILES, plannerCard()),
       wide.current ? tilesOpen.urgentDay : null,
-    ),
-  );
+    );
+    return shown;
+  });
   // «Tu hora» (ADR-234): whose the viewer is, to know when a list names them.
   const meQuery = createQuery(meQueryOptions());
   let me = $derived($meQuery.data?.person_id ?? null);
@@ -1225,7 +1229,7 @@
         {slipCtx}
         {me}
         {locale}
-        dots={shows('desk', 'coming_missing', calm.on)}
+        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz)}
         wide={wide.current}
       />
       </div>

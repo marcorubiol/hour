@@ -49,7 +49,7 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
+  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
   import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
@@ -426,13 +426,48 @@
   );
   let headRest = $derived(yours ? inWords(minutesTo(yours.at, now)) : shows ? showsLeft : left);
 
-  /* «Mañana · sales a las 10h hacia Getxo» (ADR-234): inside the piece once
-     nothing of today is still ahead, or today has no hours. */
-  let tomorrowLine = $derived.by(() => {
-    if (!agenda || !next || next.day !== plusDays(today, 1)) return '';
-    const ahead = agenda.next !== null && agenda.points.some((p) => p.at);
-    return ahead ? '' : nextWords(next, true);
+  /* «MAÑANA» INSIDE THE PIECE (H5, ADR-259; ADR-234 § 3): once nothing of
+     today is still ahead, what is decided before sleeping, in the day's own
+     rows: leaving the hotel, the first hour (yours when the list names you)
+     and tomorrow's hotel when it is another. Tomorrow's tile is not drawn
+     again (the page asks `tomorrowInPiece` too). */
+  type TomorrowRow = { key: string; h: string; what: string; href?: string; map?: string[] | null };
+  let tomorrowIso = $derived(plusDays(today, 1));
+  let tomorrowRows = $derived.by((): TomorrowRow[] => {
+    if (!next || !tomorrowInPiece(agenda, next, today)) return [];
+    const rows: TomorrowRow[] = [];
+    const out = stay.tonight && stay.tonight.check_out === tomorrowIso ? stay.tonight : null;
+    if (out) rows.push({ key: 'out', h: out.check_out_time ? hourMark(out.check_out_time) : '', what: `${t('stay.leaving', locale)} · ${out.name}` });
+    rows.push({ key: 'first', ...firstTomorrow(next), href: nextHref });
+    const sleep = stayOn(stays, tomorrowIso).tonight;
+    if (sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
+    return rows;
   });
+  /** Tomorrow's first thing, as a row: a train at its hour, your call, or what it is and where. */
+  function firstTomorrow(n: PulseNext): { h: string; what: string } {
+    const sl = pulseSlip(n.ref, n.day, slipCtx);
+    const held = sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : '';
+    const leg = n.ref.of === 'date' ? timedStages(n.ref.row as DateEvent)[0] : undefined;
+    const legTo = leg ? stagePlace(leg.to_city, leg.to_place) : null;
+    if (leg?.depart_at)
+      return {
+        h: hour(leg.depart_at, leg.depart_tz ?? n.ref.tz),
+        what: [`${cap(t(`planner.mode_${leg.mode}`, locale))}${held}`, legTo ? `${t('planner.slip_to', locale)} ${legTo}` : null].filter(Boolean).join(' '),
+      };
+    const where = sl.city || sl.name;
+    if (n.ref.of === 'performance') {
+      const row = n.ref.row as PerformanceEvent;
+      const st = yourStop(row, me);
+      if (st && (st.label || st.key)) {
+        const w = cap(st.label || t(momentWordKey(st.key!), locale, undefined, tradeFor(perfWorkspaceId(row))));
+        return { h: hour(st.at, n.ref.tz), what: [`${w}${held}`, where].filter(Boolean).join(' · ') };
+      }
+    }
+    return {
+      h: n.at ? hour(n.at, n.ref.tz) : t('planner.all_day', locale),
+      what: [`${cap(kindLabel(sl.kind, tradeFor(perfWorkspaceId(n.ref.row))))}${held}`, where].filter(Boolean).join(' · '),
+    };
+  }
 
   // ── Freshness (ADR-146 § 3): one line, only without a network or with
   //    what is on screen over an hour old.
@@ -501,6 +536,24 @@
   {#if project}<span class="piece__mark"
       ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} /></span
     >{/if}
+{/snippet}
+
+<!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
+{#snippet tomorrow()}
+  {#if tomorrowRows.length > 0}
+    <div class="piece__tomorrow" data-testid="desk-tomorrow">
+      <span class="piece__tomorrow-eye">{t('desk.next_tomorrow', locale)}</span>
+      <ol class="piece__day piece__day--tomorrow">
+        {#each tomorrowRows as r (r.key)}
+          <li class="piece__row">
+            <span class="piece__h">{r.h}</span>
+            {#if r.map}<MapLink class="piece__rowwhat piece__factlink" parts={r.map} changeIn="settings">{r.what}</MapLink
+              >{:else}<svelte:element this={r.href ? 'a' : 'span'} href={r.href} class="piece__rowwhat">{r.what}</svelte:element>{/if}
+          </li>
+        {/each}
+      </ol>
+    </div>
+  {/if}
 {/snippet}
 
 <section class="dband day" aria-labelledby="desk-day-h">
@@ -646,18 +699,14 @@
         </div>
       {/if}
 
-      {#if tomorrowLine}
-        <p class="piece__tomorrow" data-testid="desk-tomorrow">
-          {#if nextHref}<a href={nextHref}>{tomorrowLine}</a>{:else}{tomorrowLine}{/if}
-        </p>
-      {/if}
+      {@render tomorrow()}
     </div>
   {:else}
     <!-- TODAY IS ALWAYS THE BIG PIECE (ADR-202 § 3): hollow, in its place. -->
     <div class="piece piece--hollow" data-testid="desk-hollow">
       <span class="piece__eye">{cap(t('desk.next_today', locale))}</span>
       <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
-      {#if next}
+      {#if next && tomorrowRows.length === 0}
         <div class="piece__sub">
           {#if nextHref}<a class="piece__next" href={nextHref}>{t('desk.piece_next', locale, { next: nextWords(next) })}</a
             >{:else}<span>{t('desk.piece_next', locale, { next: nextWords(next) })}</span>{/if}
@@ -677,6 +726,7 @@
           </nav>
         {/if}
       {/if}
+      {@render tomorrow()}
     </div>
   {/if}
 
@@ -718,7 +768,7 @@
     cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {
-    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, a.piece__rowwhat:hover, .piece__tomorrow a:hover, .piece__left-head a:hover)) {
+    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, a.piece__rowwhat:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
       background: color-mix(in oklch, var(--surface-focus) 92%, var(--surface-focus-ink));
     }
   }
@@ -809,29 +859,31 @@
     padding-block: var(--space-s);
   }
   .piece__tomorrow {
-    margin: 0;
+    display: grid;
+    gap: var(--space-2xs);
     padding-block-start: var(--space-s);
-    border-block-start: var(--line-hairline) solid color-mix(in oklch, var(--surface-focus-ink) 18%, transparent);
-    font-size: var(--text-s);
+    border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+  }
+  .piece__tomorrow-eye {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--mono-letter-spacing-loose);
+    text-transform: uppercase;
     color: var(--surface-focus-muted);
   }
-  .piece__tomorrow a {
-    position: relative;
-    z-index: 2;
-    display: inline-block;
-    padding: var(--space-2xs) var(--space-xs);
-    margin-block: calc(-1 * var(--space-2xs));
-    margin-inline: calc(-1 * var(--space-xs));
-    border-radius: var(--radius-m);
-    text-decoration: none;
-    transition:
-      background var(--transition),
-      color var(--transition);
+  .piece__day--tomorrow {
+    padding-block-start: 0;
+    border-block-start: 0;
   }
-  .piece__tomorrow a:hover {
-    background: var(--surface-focus-act);
-    color: var(--surface-focus-ink);
-    text-decoration: none;
+  .piece--hollow .piece__tomorrow {
+    border-block-start-color: var(--surface-hollow-edge);
+  }
+  .piece--hollow .piece__tomorrow-eye,
+  .piece--hollow .piece__h {
+    color: var(--text-faint);
+  }
+  .piece--hollow .piece__rowwhat {
+    color: var(--text-color);
   }
   .piece__sub {
     display: flex;
