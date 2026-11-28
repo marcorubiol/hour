@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «Rectificar» (K2, ADR-261): an issued invoice is corrected with another
+   * «Rectificar» (K2, ADR-271): an issued invoice is corrected with another
    * invoice that says which it corrects. The person says what happened, in
    * their words; `$lib/rectify` turns it into the law (mode, Verifactu code,
    * Facturae subject). The draft then goes through the same «Emitir» sheet.
@@ -31,7 +31,8 @@
   const INTENTS = Object.keys(RECTIFY_INTENTS) as RectifyIntent[];
 
   let intent = $state<string | null>('amount');
-  let amount = $state('');
+  /** A number input binds a number once typed; read it through `String`. */
+  let amount = $state<string | number>('');
   let reason = $state('');
   let reasonTouched = false;
 
@@ -50,7 +51,7 @@
 
   let plan = $derived(RECTIFY_INTENTS[(intent ?? 'amount') as RectifyIntent]);
   let base = $derived(
-    invoice ? rectifyBase((intent ?? 'amount') as RectifyIntent, { subtotal: Number(invoice.subtotal) }, amount.trim() === '' ? null : Number(amount)) : null,
+    invoice ? rectifyBase((intent ?? 'amount') as RectifyIntent, { subtotal: Number(invoice.subtotal) }, String(amount).trim() === '' ? null : Number(amount)) : null,
   );
 
   const create = createMutation({

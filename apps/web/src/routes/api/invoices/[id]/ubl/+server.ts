@@ -1,6 +1,6 @@
 /**
  * GET /api/invoices/:id/ubl → the UBL 2.1 / EN 16931 file of an issued
- * factura or rectificativa (ADR-261): what a French theatre or, from 2028, the
+ * factura or rectificativa (ADR-271): what a French theatre or, from 2028, the
  * AEAT's public B2B solution read. 409 for a draft or a proforma, 422 when a
  * party lacks its fiscal data.
  */

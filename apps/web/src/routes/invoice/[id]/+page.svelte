@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * One invoice as a document (ADR-162, ADR-261): a proforma, a factura or a
+   * One invoice as a document (ADR-162, ADR-271): a proforma, a factura or a
    * rectificativa, drawn by `InvoiceSheet` on one page that prints. No library
    * and no file: «Imprimir · guardar PDF» is the browser's print, where saving
    * the PDF is one of the destinations. Outside the shell, like the public road

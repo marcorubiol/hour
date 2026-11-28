@@ -2896,7 +2896,7 @@
   "proforma.field_postal_code": "codi postal",
   "proforma.field_city": "ciutat",
   "proforma.party_none_issuer": "Aquest espai encara no té dades fiscals d'emissor.",
-  "proforma.party_none_payer": "El pagador no té dades fiscals en aquesta proforma.",
+  "proforma.party_none_payer": "El pagador encara no té dades fiscals.",
   "proforma.party_hidden": "Hi ha dades fiscals, però no les pots veure.",
   "proforma.fix_in_settings": "Completar a Configuració",
   "invoice_doc.title_factura": "Factura",

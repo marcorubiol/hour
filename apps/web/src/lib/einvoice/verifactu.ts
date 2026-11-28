@@ -1,5 +1,5 @@
 /**
- * Verifactu, preparado sin enviar (ADR-261). Lo que la base escribe al emitir
+ * Verifactu, preparado sin enviar (ADR-271). Lo que la base escribe al emitir
  * (`invoice_record`, migración 20261128172000) y lo que la factura imprime:
  *
  *   · `recordHashInput` / `recordHash`: la huella del registro de alta, con

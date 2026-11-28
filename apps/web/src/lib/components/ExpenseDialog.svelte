@@ -4,7 +4,7 @@
    * record and Hoy open this dialog, each with its anchors. A record that
    * knows its bolo passes that one and `lockAnchor`.
    *
-   * K6 (ADR-262): from the phone, in the venue, three things and the camera
+   * K6 (ADR-272): from the phone, in the venue, three things and the camera
    * first: the ticket's photo, the amount, a big category, and «lo pagué yo /
    * la compañía». The rest (what it was, the day, where it hangs, the
    * currency, who was paid, notes, somebody else who paid) is folded. It
@@ -140,7 +140,6 @@
   });
 
   function clearReceipt() {
-    if (receiptPreview) URL.revokeObjectURL(receiptPreview);
     receiptFile = null;
     receiptPreview = null;
     receiptUrl = null;
@@ -155,7 +154,14 @@
     if (!file || !workspaceId) return;
     clearReceipt();
     receiptFile = file;
-    receiptPreview = file.type.startsWith('image/') ? URL.createObjectURL(file) : null;
+    // A data URL, not a blob one: the app's CSP admits `data:` images only.
+    if (file.type.startsWith('image/')) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (receiptFile === file && typeof reader.result === 'string') receiptPreview = reader.result;
+      };
+      reader.readAsDataURL(file);
+    }
     receiptBusy = true;
     try {
       const url = await uploadPrivateFile(workspaceId, 'receipt', file);
@@ -253,11 +259,6 @@
       }),
   });
 
-  /** What the fold keeps, said while closed: where it hangs. */
-  function moreKeeps(): string {
-    return anchors.find((a) => a.value === eAnchor)?.label ?? '';
-  }
-
   const amountId = `exp-amount-${uid}`;
   const currencyId = `exp-currency-${uid}`;
   const anchorId = `exp-anchor-${uid}`;
@@ -338,7 +339,7 @@
       />
     {/if}
 
-    <Fold word={t('expense.more', locale)} keeps={moreKeeps()} bind:open={moreOpen}>
+    <Fold word={t('expense.more', locale)} bind:open={moreOpen}>
       <Input label={t('books.description', locale)} bind:value={eDescription} placeholder={categoryLabel(eCategory, locale)} />
       <Input label={t('perf.date', locale)} type="date" bind:value={eIncurredOn} />
       <Select label={t('books.category', locale)} bind:value={eCategory} options={categoryOptions} />
@@ -383,6 +384,11 @@
       flex-direction: column;
       gap: var(--field-gap);
       margin-block-start: var(--space-s);
+    }
+
+    /* The fold sits in the form's column, not inset like a page section. */
+    .expense-form :global(.fold) {
+      padding: 0;
     }
 
     /* The ticket's tile: the biggest target on the sheet (K6). */

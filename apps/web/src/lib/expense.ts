@@ -16,7 +16,7 @@ import type { NavLine } from './nav';
 export const EXPENSE_CATEGORIES = Constants.public.Enums.expense_category;
 
 /**
- * The big buttons of the quick expense (K6, ADR-262), in the order a tour
+ * The big buttons of the quick expense (K6, ADR-272), in the order a tour
  * spends: the car, the motorway, food, the hotel, a train or a plane. The
  * rest of the vocabulary waits in the fold.
  */
@@ -65,7 +65,7 @@ export const ExpenseCreateSchema = v.object({
   // 79 (ADR-170): who advanced it, a person with a dossier in the space; none
   // = the company paid.
   paid_by_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
-  // K6 (ADR-262): the ticket, a private file of the space (`/api/files`). The
+  // K6 (ADR-272): the ticket, a private file of the space (`/api/files`). The
   // base checks it is of the expense's own space.
   receipt_url: v.optional(v.nullable(v.pipe(v.string(), v.regex(RECEIPT_PATH)))),
 });

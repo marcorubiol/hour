@@ -192,7 +192,7 @@ export interface MoneyInvoiceItem {
 	payer: InvoicePayer | null;
 	lines: { bolo_id: string | null }[];
 	payments: PaymentItem[];
-	/** A rectificativa: the invoice it corrects (ADR-261). */
+	/** A rectificativa: the invoice it corrects (ADR-271). */
 	rectifies_invoice_id?: string | null;
 	rectification_mode?: 'difference' | 'substitution' | null;
 	/**

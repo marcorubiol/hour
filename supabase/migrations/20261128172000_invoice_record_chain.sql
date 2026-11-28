@@ -1,6 +1,6 @@
 -- K2 (repaso 28-11) · Verifactu, preparado sin enviar: el registro de
 -- facturación de alta de cada factura, inalterable, con su huella SHA-256
--- encadenada a la anterior del mismo emisor. ADR-261.
+-- encadenada a la anterior del mismo emisor. ADR-271.
 --
 -- Verifactu (RD 1007/2023, Orden HAC/1177/2024) obliga desde el 6-10-2028
 -- (RDL 43/2026); hasta entonces es periodo de pruebas. Hour aún no envía nada
@@ -60,7 +60,7 @@ CREATE TABLE public.invoice_record (
 );
 
 COMMENT ON TABLE public.invoice_record IS
-  'Registro de facturación (Verifactu, RD 1007/2023): one append-only row per alta/anulación, SHA-256 chained per issuer NIF. Not sent to the AEAT yet (ADR-261).';
+  'Registro de facturación (Verifactu, RD 1007/2023): one append-only row per alta/anulación, SHA-256 chained per issuer NIF. Not sent to the AEAT yet (ADR-271).';
 
 CREATE INDEX invoice_record_invoice_idx ON public.invoice_record (invoice_id);
 CREATE INDEX invoice_record_workspace_idx ON public.invoice_record (workspace_id, created_at);

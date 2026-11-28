@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * One invoice drawn as paper (ADR-162, ADR-261): emisor, pagador, líneas,
+   * One invoice drawn as paper (ADR-162, ADR-271): emisor, pagador, líneas,
    * impuestos, total, vencimiento y número. The printable page and the
    * «Emitir» sheet draw the same thing, so what is seen before issuing is what
    * goes out.
@@ -97,7 +97,7 @@
   </header>
 
   {#if doc.rectifies}
-    <section class="inv-sheet__rect">
+    <div class="inv-sheet__rect">
       <p>
         {t('invoice_doc.rectifies', locale, {
           number: doc.rectifies.number ?? '',
@@ -106,10 +106,10 @@
         · {t(`invoice_doc.mode_${doc.rectifies.mode}`, locale)}
       </p>
       <p>{t('invoice_doc.reason', locale)}: {doc.rectifies.reason} ({doc.rectifies.code})</p>
-    </section>
+    </div>
   {/if}
 
-  <section class="inv-sheet__parties">
+  <div class="inv-sheet__parties">
     {#each [['issuer', doc.issuer], ['payer', doc.payer]] as const as [role, party] (role)}
       {@const lines = partyLines(party)}
       {@const hole = gap(party, role)}
@@ -128,7 +128,7 @@
         {/if}
       </div>
     {/each}
-  </section>
+  </div>
 
   {#if doc.project}<p class="inv-sheet__faint">{doc.project.name}</p>{/if}
 
@@ -160,7 +160,8 @@
         <dt>{taxLineLabel(tax)}</dt>
         <dd>
           {#if tax.kind === 'exempt'}
-            {t('books.exempt', locale)}
+            <!-- No VAT charged; the reason prints under the totals. -->
+            {money(0)}
           {:else}
             {tax.amount < 0 ? '−' : '+'} {money(Math.abs(tax.amount))}
           {/if}
@@ -175,20 +176,20 @@
   {/each}
 
   {#if doc.payment_condition || doc.issuer.fiscal?.iban}
-    <section class="inv-sheet__foot">
+    <div class="inv-sheet__foot">
       <h2 class="inv-sheet__label">{t('proforma.payment', locale)}</h2>
       {#if doc.payment_condition}<p>{doc.payment_condition}</p>{/if}
       {#if doc.issuer.fiscal?.iban}
         <p>IBAN {doc.issuer.fiscal.iban}{#if doc.issuer.fiscal.swift_bic} · BIC {doc.issuer.fiscal.swift_bic}{/if}</p>
       {/if}
-    </section>
+    </div>
   {/if}
 
   {#if doc.notes}
-    <section class="inv-sheet__foot">
+    <div class="inv-sheet__foot">
       <h2 class="inv-sheet__label">{t('proforma.notes', locale)}</h2>
       <p>{doc.notes}</p>
-    </section>
+    </div>
   {/if}
 </article>
 

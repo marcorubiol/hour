@@ -1,6 +1,6 @@
 /**
  * POST /api/invoices/:id/rectificativa { intent, subtotal?, reason } → the
- * draft rectificativa of an issued invoice (ADR-261), through
+ * draft rectificativa of an issued invoice (ADR-271), through
  * `create_rectificativa`. The intent («amount», «cancel», «client», «other»)
  * decides the mode, the Verifactu code and the Facturae subject
  * (`$lib/rectify`); the draft is then issued like any invoice, after the same

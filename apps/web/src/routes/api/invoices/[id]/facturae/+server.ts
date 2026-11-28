@@ -1,6 +1,6 @@
 /**
  * GET /api/invoices/:id/facturae → the Facturae 3.2.2 file of an issued
- * factura or rectificativa (ADR-261), to sign with AutoFirma and upload to
+ * factura or rectificativa (ADR-271), to sign with AutoFirma and upload to
  * FACe or e-FACT. Read under the caller's RLS like the printable document.
  * 409 for a draft or a proforma, 422 when a party lacks its fiscal data.
  */

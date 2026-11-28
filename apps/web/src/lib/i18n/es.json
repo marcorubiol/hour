@@ -2896,7 +2896,7 @@
   "proforma.field_postal_code": "código postal",
   "proforma.field_city": "ciudad",
   "proforma.party_none_issuer": "Este espacio aún no tiene datos fiscales de emisor.",
-  "proforma.party_none_payer": "El pagador no tiene datos fiscales en esta proforma.",
+  "proforma.party_none_payer": "El pagador aún no tiene datos fiscales.",
   "proforma.party_hidden": "Hay datos fiscales, pero no los puedes ver.",
   "proforma.fix_in_settings": "Completar en Ajustes",
   "invoice_doc.title_factura": "Factura",

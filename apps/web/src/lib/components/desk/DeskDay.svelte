@@ -260,7 +260,7 @@
   let actionSlip = $derived(actionPoint && agenda ? pulseSlip(actionPoint.ref, agenda.day, slipCtx) : null);
   /** A gig day: the day has a performance (its main event). */
   let gig = $derived(Boolean(agenda?.points.some((p) => p.main)));
-  /* K6 (ADR-262): «+ Gasto» on a gig day, for whoever has Cuentas. The quick
+  /* K6 (ADR-272): «+ Gasto» on a gig day, for whoever has Cuentas. The quick
      expense opens on today's bolo by itself (`expenseAnchors`): the
      performance feed does not carry its bolo (the read:money frontier). */
   const creation = useCreation();

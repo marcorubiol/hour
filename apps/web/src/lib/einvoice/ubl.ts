@@ -1,5 +1,5 @@
 /**
- * UBL 2.1 con el modelo semántico europeo EN 16931 (ADR-261): la sintaxis que
+ * UBL 2.1 con el modelo semántico europeo EN 16931 (ADR-271): la sintaxis que
  * usa la solución pública de la AEAT para la factura electrónica B2B (desde el
  * 6-10-2028 para una compañía pequeña) y una de las tres que acepta la
  * plataforma francesa. Una compañía española sin establecimiento en Francia no

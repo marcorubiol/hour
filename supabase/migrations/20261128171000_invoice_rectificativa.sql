@@ -1,5 +1,5 @@
 -- K2 (repaso 28-11) · Facturas rectificativas y los campos fiscales que
--- faltaban. ADR-261.
+-- faltaban. ADR-271.
 --
 -- Una factura emitida no se toca (20261128170000): se corrige con una
 -- rectificativa (RD 1619/2012, art. 15), que es otra factura, con su propia

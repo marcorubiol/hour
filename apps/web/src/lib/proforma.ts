@@ -1,5 +1,5 @@
 /**
- * The printable invoice (ADR-162, extended by ADR-261): what the page of one
+ * The printable invoice (ADR-162, extended by ADR-271): what the page of one
  * document reads and the pure rules that turn it into paper. The server
  * (`/api/invoices/:id/document`) gathers it under the caller's RLS; the page
  * (`/invoice/:id`) draws it and the browser prints or saves the PDF; the

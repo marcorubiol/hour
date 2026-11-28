@@ -1,5 +1,5 @@
 -- K6 (repaso 28-11) · Un gasto desde el móvil, en la sala: foto del ticket,
--- importe y una categoría grande. ADR-262.
+-- importe y una categoría grande. ADR-272.
 --
 --   1. Categorías nuevas: `fuel` (gasolina), `tolls` (peajes) y `meals`
 --      (comida). Gasolina y peajes van separadas: se miran por separado (el
@@ -31,7 +31,7 @@ ALTER TABLE public.expense ADD CONSTRAINT expense_receipt_url_format CHECK (
 );
 
 COMMENT ON COLUMN public.expense.receipt_url IS
-  'The ticket: a private file of this space (/api/files/ws/<workspace>/receipt/<sha>.<ext>, ADR-262), or a legacy http link.';
+  'The ticket: a private file of this space (/api/files/ws/<workspace>/receipt/<sha>.<ext>, ADR-272), or a legacy http link.';
 
 DROP FUNCTION IF EXISTS public.create_expense(uuid, uuid, public.expense_category, text, numeric, text, date, text, text, uuid);
 

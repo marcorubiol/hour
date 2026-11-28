@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «Emitir» (K2, ADR-261): the invoice exactly as it will go out, before it
+   * «Emitir» (K2, ADR-271): the invoice exactly as it will go out, before it
    * does. Issuing has no way back (a factura is then corrected with a
    * rectificativa), so the sheet shows the paper, says what is missing, and
    * offers to fix it in place:
@@ -11,7 +11,7 @@
    * the print dialog on its own (save as PDF is one of its destinations).
    *
    * No «Emitir y mandar» yet: sending from a mailbox carries no attachment and
-   * Hour does not make the PDF on the server (ADR-261 § Pendiente).
+   * Hour does not make the PDF on the server (ADR-271 § Pendiente).
    */
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';

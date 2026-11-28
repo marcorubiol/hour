@@ -1,5 +1,5 @@
 /**
- * Ficheros privados de un espacio en R2 (ADR-262): la foto del ticket de un
+ * Ficheros privados de un espacio en R2 (ADR-272): la foto del ticket de un
  * gasto y, después, el billete de un tramo de viaje. La otra mitad de
  * `media.ts`, que guarda lo público (el logo, la imagen de un correo).
  *

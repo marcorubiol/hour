@@ -1,5 +1,5 @@
 /**
- * Subir un fichero privado del espacio (ADR-262): la foto del ticket de un
+ * Subir un fichero privado del espacio (ADR-272): la foto del ticket de un
  * gasto, el billete de un tramo. Una foto se reduce en el navegador (un
  * Worker no redimensiona, y desde la sala la red es la que es); un PDF va tal
  * cual. Devuelve la ruta que se guarda en la fila (`expense.receipt_url`).

@@ -1,5 +1,5 @@
 /**
- * Rectificativas en Cuentas (ADR-261). Una factura emitida no se toca: se
+ * Rectificativas en Cuentas (ADR-271). Una factura emitida no se toca: se
  * corrige con otra factura que dice a cuál corrige. Dos piezas:
  *
  *   · `RECTIFY_INTENTS`: lo que la persona elige («ha cambiado el importe»,

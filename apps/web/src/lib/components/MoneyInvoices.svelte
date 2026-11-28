@@ -123,7 +123,7 @@
     return invoice.doc_type !== 'proforma' && invoice.status !== 'draft' && invoice.number !== null;
   }
 
-  // «Emitir» and «Rectificar» (K2, ADR-261): the sheets, one per list.
+  // «Emitir» and «Rectificar» (K2, ADR-271): the sheets, one per list.
   let issueOpen = $state(false);
   let issueId = $state<string | null>(null);
   function openIssue(id: string) {
@@ -370,7 +370,7 @@
             {#if invoice.status === 'draft'}
               <Button size="xs" onclick={() => openIssue(invoice.id)}>{t('issue.verb', locale)}</Button>
             {:else}
-              <!-- ADR-162, ADR-261: the document, to print or save as PDF. -->
+              <!-- ADR-162, ADR-271: the document, to print or save as PDF. -->
               <a class="btn--secondary btn--xs" href={`/invoice/${invoice.id}`} target="_blank" rel="noopener">{t('issue.pdf', locale)}</a>
             {/if}
             {#if final(invoice) && invoice.status !== 'cancelled'}
@@ -388,7 +388,7 @@
         </div>
 
         {#if invoice.rectifications?.length}
-          <!-- ADR-261: its corrections, inside it; the total above is what stands after them. -->
+          <!-- ADR-271: its corrections, inside it; the total above is what stands after them. -->
           <ul class="mny-inv__rects" aria-label={t('rectify.list', locale)}>
             {#if invoice.printed_total !== undefined && invoice.printed_total !== invoice.total}
               <li class="mny-inv__muted">{t('rectify.printed', locale, { amount: fmtFee(invoice.printed_total, invoice.currency) })}</li>
@@ -753,7 +753,7 @@
       flex-direction: column;
     }
 
-    /* A factura's rectificativas, under its row (ADR-261). */
+    /* A factura's rectificativas, under its row (ADR-271). */
     .mny-inv__rects {
       display: flex;
       flex-direction: column;

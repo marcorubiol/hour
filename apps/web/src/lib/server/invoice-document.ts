@@ -1,5 +1,5 @@
 /**
- * One invoice as a document (ADR-162, ADR-261), read under the caller's JWT:
+ * One invoice as a document (ADR-162, ADR-271), read under the caller's JWT:
  * what the printable page, the «Emitir» sheet and the Facturae and UBL
  * exports all draw from. RLS is the gate (`read:money` on the project, or a
  * workspace admin); a fiscal record comes back only to who may read it.

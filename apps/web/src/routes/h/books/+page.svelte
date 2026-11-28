@@ -411,7 +411,7 @@
   }
   /**
    * The verb of a row to invoice. A draft is «Emitir»: the invoice as it will
-   * go out, with what it lacks (K2, ADR-261); without one, «Hacer factura».
+   * go out, with what it lacks (K2, ADR-271); without one, «Hacer factura».
    */
   function invoiceAct(row: ToInvoiceRow): { label: string; run: () => void } {
     const doc = row.money.doc;

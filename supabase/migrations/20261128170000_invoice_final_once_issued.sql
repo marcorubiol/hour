@@ -1,7 +1,7 @@
 -- K2 (repaso 28-11) · Una factura emitida no se edita: se corrige con una
 -- rectificativa (RD 1619/2012, art. 15). Y no se emite sin los datos fiscales
 -- de las dos partes (art. 6.1: nombre, NIF y domicilio de emisor y
--- destinatario). ADR-261.
+-- destinatario). ADR-271.
 --
 -- Comprobado en la base local antes de esta migración:
 --   · `update_invoice(id, {status:'draft'})` devolvía a borrador una factura

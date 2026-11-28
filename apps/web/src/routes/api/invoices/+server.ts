@@ -94,7 +94,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   try {
     const { data } = await pgGet<InvoiceDbItem>(env, 'invoice', jwt, { search });
-    // ADR-261: each rectificativa inside the invoice it corrects, which carries
+    // ADR-271: each rectificativa inside the invoice it corrects, which carries
     // what stands after it, so every reader counts the money once.
     const items: MoneyInvoiceItem[] = foldRectifications(
       data.map((item) => ({

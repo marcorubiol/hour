@@ -3,7 +3,7 @@
  *        status (issued; draft/cancelled only before issue, or on a
  *        proforma), due_on, expected_on, payment_condition,
  *        payer_organization_id (draft only), notes, and the taxes of a draft
- *        (`tax_lines`, ADR-261: the «Emitir» sheet switches an intra-EU
+ *        (`tax_lines`, ADR-271: the «Emitir» sheet switches an intra-EU
  *        invoice to the reverse charge). An issued factura is final: only
  *        expected_on moves, and it is corrected with a rectificativa
  *        (POST /api/invoices/:id/rectificativa).

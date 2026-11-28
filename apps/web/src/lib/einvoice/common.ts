@@ -1,5 +1,5 @@
 /**
- * Lo que comparten Facturae y UBL (ADR-261): una factura de Hour leída como
+ * Lo que comparten Facturae y UBL (ADR-271): una factura de Hour leída como
  * factura electrónica. Las dos son serializaciones del mismo documento
  * (`ProformaDocument`); aquí, las cifras y las partes ya resueltas.
  */

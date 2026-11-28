@@ -1,6 +1,6 @@
 /**
  * GET /api/invoices/:id/document — one invoice as a document to print
- * (ADR-162, ADR-261): a proforma, a factura or a rectificativa, draft or
+ * (ADR-162, ADR-271): a proforma, a factura or a rectificativa, draft or
  * issued. Everything is read with the caller's JWT, so RLS is the gate: an
  * invoice row only comes back with `read:money` on its project (or as a
  * workspace admin), and a fiscal record only to who may read it. Nothing is

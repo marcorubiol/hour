@@ -1,7 +1,7 @@
 /**
  * Facturae 3.2.2 (resolución de 25-7-2017): la factura electrónica que piden
  * FACe y los puntos de las comunidades (e-FACT en Cataluña) a quien factura a
- * una administración, un teatro o un festival públicos. ADR-261.
+ * una administración, un teatro o un festival públicos. ADR-271.
  *
  * Hour genera el fichero sin firmar: FACe pide firma XAdES, que se pone con
  * AutoFirma (o, más adelante, el proveedor). Tampoco lleva los códigos DIR3

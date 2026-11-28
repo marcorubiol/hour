@@ -1,6 +1,6 @@
 /**
  * GET /api/files/ws/<espacio>/<uso>/<sha>.<ext> → un fichero privado del
- * espacio (ADR-262): el ticket de un gasto, el billete de un tramo. Solo a un
+ * espacio (ADR-272): el ticket de un gasto, el billete de un tramo. Solo a un
  * miembro de ese espacio (su sesión lo comprueba en la base, por RLS), y sin
  * caché compartida.
  */

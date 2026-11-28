@@ -1,6 +1,6 @@
 /**
  * POST /api/files/ws/<espacio>/<uso> (cuerpo: el fichero, JPEG, PNG o PDF, sin
- * multipart) → { url }: guarda un fichero privado del espacio en R2 (ADR-262,
+ * multipart) → { url }: guarda un fichero privado del espacio en R2 (ADR-272,
  * `$lib/server/files.ts`). Usos: `receipt` (el ticket de un gasto), `ticket`
  * (el billete de un tramo). No lo cuelga de nada: lo hace el alta o la
  * edición de la fila con la `url` devuelta.
