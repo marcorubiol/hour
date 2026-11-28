@@ -254,8 +254,10 @@
        governs the name, in the margin voice. -->
   <!-- A date with no title of its own falls back to its kind for a name, and
        the kind word already said it: «DAY OFF / day off» (diseño B6). The
-       name is not printed twice; the title keeps it. -->
-  {#if !nameIsKind}
+       name is not printed twice; the title keeps it. A compact cell (the
+       Month) hides the kind word, so there the name stays: «día libre», not
+       a monogram alone. -->
+  {#if !nameIsKind || placing === 'compact'}
   <span class="slip__n" class:guess
     >{#if slip.lead}<i class="slip__pre">{slip.lead === 'to' ? t('planner.slip_to', L) : slip.lead}</i>{/if}{slip.name}</span
   >
