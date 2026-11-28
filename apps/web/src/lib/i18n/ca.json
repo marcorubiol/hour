@@ -3285,7 +3285,7 @@
   "chat.done_failed": "No s’ha pogut marcar",
   "chat.order_city": "Per ciutat",
   "chat.zone": "Zona",
-  "chat.zone_ph": "Ciutat, província o regió: Catalunya, Girona, Lleida…",
+  "chat.zone_ph": "Catalunya, Girona, Lleida…",
   "chat.kind": "Tipus",
   "chat.kind_ask": "Què és {name}?",
   "chat.kind_later": "Ara no",
@@ -3971,5 +3971,8 @@
   "mailout.err_unknown_fields": "El text té un camp que no existeix: sortiria tal qual. Canvia'l o treu-lo.",
   "call.after_not_saved": "Trucada apuntada; el que ve després no s'ha desat",
   "call.after_not_saved_hint": "Posa el pas següent a la seva conversa.",
-  "contact_import.difusion_no_shows": "Aquest espai no té espectacles: per escriure'ls, importa-les a l'espai de la companyia o crea-hi un espectacle."
+  "contact_import.difusion_no_shows": "Aquest espai no té espectacles: per escriure'ls, importa-les a l'espai de la companyia o crea-hi un espectacle.",
+  "chat.today": "avui",
+  "chat.next_short": "→ {day}",
+  "chat.next_step_late": "Tocava tornar a escriure el {day}"
 }

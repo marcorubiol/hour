@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatLast, chatLine, chatNextStep, chatWhen, chatWho } from './chat-row';
+import { chatLast, chatLine, chatNextDay, chatNextStep, chatWhen, chatWho } from './chat-row';
 
 describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
   const now = new Date('2026-11-05T12:00:00Z');
@@ -138,5 +138,16 @@ describe('chatNextStep (H6, 28-11)', () => {
     expect(chatNextStep(row('2026-11-28'), now, 'es')).toBeNull();
     expect(chatNextStep(row(null), now, 'es')).toBeNull();
     expect(chatNextStep(row('2026-12-01', { not_now_at: now.toISOString() }), now, 'es')).toBeNull();
+  });
+});
+
+describe('chatNextDay (Neon M1)', () => {
+  const now = new Date('2026-11-28T10:00:00');
+  const row = (next: string) => ({ not_now_at: null, not_now_until: null, last_in: null, next_action_at: next });
+  it('lo que viene lleva flecha; lo vencido dice su día, no el del último mensaje', () => {
+    expect(chatNextDay(row('2026-12-01'), now, 'es')).toMatchObject({ short: '→ mar', late: false });
+    expect(chatNextDay(row('2026-11-29'), now, 'es')).toMatchObject({ short: '→ mañana' });
+    expect(chatNextDay(row('2026-11-27'), now, 'es')).toMatchObject({ short: 'ayer', late: true });
+    expect(chatNextDay(row('2026-11-28'), now, 'es')).toMatchObject({ short: 'hoy', late: true });
   });
 });

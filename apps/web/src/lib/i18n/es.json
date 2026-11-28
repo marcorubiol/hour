@@ -3285,7 +3285,7 @@
   "chat.done_failed": "No se ha podido marcar",
   "chat.order_city": "Por ciudad",
   "chat.zone": "Zona",
-  "chat.zone_ph": "Ciudad, provincia o región: Cataluña, Girona, Lleida…",
+  "chat.zone_ph": "Cataluña, Girona, Lleida…",
   "chat.kind": "Tipo",
   "chat.kind_ask": "¿Qué es {name}?",
   "chat.kind_later": "Ahora no",
@@ -3971,5 +3971,8 @@
   "mailout.err_unknown_fields": "El texto tiene un campo que no existe: saldría tal cual. Cámbialo o quítalo.",
   "call.after_not_saved": "Llamada apuntada; lo de después no se guardó",
   "call.after_not_saved_hint": "Pon el siguiente paso en su conversación.",
-  "contact_import.difusion_no_shows": "Este espacio no tiene espectáculos: para escribirles, impórtalas en el de la compañía o crea un espectáculo aquí."
+  "contact_import.difusion_no_shows": "Este espacio no tiene espectáculos: para escribirles, impórtalas en el de la compañía o crea un espectáculo aquí.",
+  "chat.today": "hoy",
+  "chat.next_short": "→ {day}",
+  "chat.next_step_late": "Tocaba volver a escribir el {day}"
 }

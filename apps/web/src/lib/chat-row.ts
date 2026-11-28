@@ -111,15 +111,21 @@ export function chatNextDay(
   row: Pick<RelationInput, 'not_now_at' | 'not_now_until' | 'last_in'> & { next_action_at: string | null },
   now: Date,
   locale: Locale,
-): { short: string; long: string } | null {
+): { short: string; long: string; late: boolean } | null {
   const day = row.next_action_at?.slice(0, 10);
   if (!day || notNowInForce(row, now)) return null;
   const days = -daysSince(day, now);
-  if (days <= 0) return null;
   const tag = LOCALE_TAG[locale];
   const dm = localeDayMonthNear(day, localDayISO(now), tag);
-  const short = days === 1 ? t('chat.tomorrow', locale) : days < 7 ? localeWeekdayShort(day, tag) : dm;
-  return { short, long: t('chat.next_step_long', locale, { day: `${localeWeekdayLong(day, tag)} ${dm}` }) };
+  const long = `${localeWeekdayLong(day, tag)} ${dm}`;
+  // Due or late (Neon M1): its own day stays on the right, not the last message's.
+  if (days <= 0) {
+    const when = days === 0 ? t('chat.today', locale) : days === -1 ? t('chat.yesterday', locale) : dm;
+    return { short: when, long: t('chat.next_step_late', locale, { day: long }), late: true };
+  }
+  // Ahead, with an arrow: «→ mar» never reads like the day of a past message.
+  const when = days === 1 ? t('chat.tomorrow', locale) : days < 7 ? localeWeekdayShort(day, tag) : dm;
+  return { short: t('chat.next_short', locale, { day: when }), long: t('chat.next_step_long', locale, { day: long }), late: false };
 }
 
 /** Una palabra de la línea de contexto; `ink` la pone en tinta (lo que nos toca). */

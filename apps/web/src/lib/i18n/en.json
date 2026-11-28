@@ -3285,7 +3285,7 @@
   "chat.done_failed": "Could not mark it",
   "chat.order_city": "By city",
   "chat.zone": "Area",
-  "chat.zone_ph": "City, province or region: Catalonia, Girona, Lleida…",
+  "chat.zone_ph": "Catalonia, Girona, Lleida…",
   "chat.kind": "Type",
   "chat.kind_ask": "What is {name}?",
   "chat.kind_later": "Not now",
@@ -3971,5 +3971,8 @@
   "mailout.err_unknown_fields": "The text has a field that does not exist: it would go out as it is. Change it or remove it.",
   "call.after_not_saved": "Call logged; what comes next was not saved",
   "call.after_not_saved_hint": "Set the next step in its conversation.",
-  "contact_import.difusion_no_shows": "This space has no shows: to write to them, import them into the company's space or create a show here."
+  "contact_import.difusion_no_shows": "This space has no shows: to write to them, import them into the company's space or create a show here.",
+  "chat.today": "today",
+  "chat.next_short": "→ {day}",
+  "chat.next_step_late": "It was due to write again on {day}"
 }

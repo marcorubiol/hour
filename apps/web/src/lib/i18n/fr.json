@@ -3285,7 +3285,7 @@
   "chat.done_failed": "Impossible de le marquer",
   "chat.order_city": "Par ville",
   "chat.zone": "Zone",
-  "chat.zone_ph": "Ville, province ou région : Catalogne, Gérone, Lleida…",
+  "chat.zone_ph": "Catalogne, Gérone, Lleida…",
   "chat.kind": "Type",
   "chat.kind_ask": "Qu'est-ce que {name} ?",
   "chat.kind_later": "Pas maintenant",
@@ -3971,5 +3971,8 @@
   "mailout.err_unknown_fields": "Le texte contient un champ qui n'existe pas : il partirait tel quel. Change-le ou enlève-le.",
   "call.after_not_saved": "Appel noté ; la suite n'a pas été enregistrée",
   "call.after_not_saved_hint": "Indique l'étape suivante dans sa conversation.",
-  "contact_import.difusion_no_shows": "Cet espace n'a pas de spectacle : pour leur écrire, importe-les dans l'espace de la compagnie ou crée un spectacle ici."
+  "contact_import.difusion_no_shows": "Cet espace n'a pas de spectacle : pour leur écrire, importe-les dans l'espace de la compagnie ou crée un spectacle ici.",
+  "chat.today": "aujourd'hui",
+  "chat.next_short": "→ {day}",
+  "chat.next_step_late": "Il fallait réécrire le {day}"
 }
