@@ -375,6 +375,20 @@
     wasOpen = open;
   });
 
+  /** A day off's spaces: those with a show to hang the row from (Neon B6). */
+  let companySpaceOptions = $derived(
+    workspaces.filter((w) => projects.some((p) => p.workspace_id === w.id)).map((w) => ({ value: w.id, label: spaceName(w.name) })),
+  );
+  let companySpace = $state('');
+  $effect(() => {
+    companySpace = project?.workspace_id ?? '';
+  });
+  function pickCompanySpace() {
+    const first = projects.find((p) => p.workspace_id === companySpace);
+    if (!first) return;
+    d.project = first.id;
+    companyProject = first.id;
+  }
   /** The project a day off took by itself, not chosen by anybody (review 7). */
   let companyProject = $state('');
   // The project, once the list is there: deduce, never overwrite. A space in
@@ -904,6 +918,7 @@
         type="button"
         id={chipId('owner')}
         data-chip="owner"
+        disabled={isCompanyDay(d.type) && companySpaceOptions.length <= 1}
         class="qa__chip"
         class:qa__chip--empty={!ownerLabel}
         class:qa__chip--error={Boolean(errors.project || errors.workspace)}
@@ -980,7 +995,10 @@
             helper={!canUnavailable ? tr('qa.unavailable_absent') : undefined}
           />
         {:else if panel === 'owner'}
-          {#if sk.owner === 'project'}
+          {#if sk.owner === 'project' && isCompanyDay(d.type)}
+            <!-- A day off is the company's (Neon B6): the space, never a show. -->
+            <Select label={tr('blackout.space')} options={companySpaceOptions} bind:value={companySpace} onchange={pickCompanySpace} />
+          {:else if sk.owner === 'project'}
             <Select
               label={tr('create.project')}
               placeholder={tr('create.project_placeholder')}
@@ -1335,6 +1353,11 @@
       transition:
         border-color var(--transition),
         background var(--transition);
+    }
+    /* A day off's space, when there is only one: said, not asked. */
+    .qa__chip:disabled {
+      cursor: default;
+      color: var(--text-color);
     }
     @media (hover: hover) and (pointer: fine) {
       .qa__chip:hover {

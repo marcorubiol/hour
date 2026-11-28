@@ -651,7 +651,8 @@ export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
     city: ends ? null : cityUnder(name, goesTo),
     country: cc ? cc.toUpperCase() : null,
     time,
-    project: d.project,
+    // A day off is the company's (P8, Neon B6): no show's monogram on it.
+    project: d.kind === 'day_off' ? null : d.project,
     href: null,
     title: time ? `${said} · ${base} · ${time.primary}` : `${said} · ${base}`,
   };
