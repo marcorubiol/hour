@@ -143,6 +143,7 @@
     type Conflict,
     type DecisionSide,
     normalizePlannerView,
+    plannerYm,
     plannerEntryView,
     plannerViewWrites,
     statusWord as statusWordIn,
@@ -213,7 +214,9 @@
 
   const viewerTz = viewerTimeZone();
   const now = new Date();
-  let ym = $state({ year: now.getFullYear(), month: now.getMonth() + 1 });
+  // The month a link names is the state from the start (see `plannerYm`).
+  const ymAsked = plannerYm(new URL(location.href).searchParams.get('ym'));
+  let ym = $state(ymAsked ?? { year: now.getFullYear(), month: now.getMonth() + 1 });
   let todayIso = dayKeyInTz(now.toISOString(), viewerTz);
 
   /* THERE IS NO DAY SCREEN (ADR-249, Marco 25-11-2026: «¿por qué necesito
@@ -251,8 +254,11 @@
   const MONTH_SPAN_MAX = 24;
   // One rule with the frame's warm-up, which asks for this window before the Planner opens.
   const monthSeed = monthSeedWindow(now);
-  let mesFrom = $state<Ym>(monthSeed.mesFrom);
-  let mesTo = $state<Ym>(monthSeed.mesTo);
+  // A month the seed does not hold opens the paper there, as the inbound effect would.
+  const ymOutside =
+    ymAsked !== null && (ymKey(ymAsked) < ymKey(monthSeed.mesFrom) || ymKey(ymAsked) > ymKey(monthSeed.mesTo));
+  let mesFrom = $state<Ym>(ymOutside ? ymAsked! : monthSeed.mesFrom);
+  let mesTo = $state<Ym>(ymOutside ? addMonths(ymAsked!.year, ymAsked!.month, MONTH_SPAN - 1) : monthSeed.mesTo);
   function openMonthsAt(m: Ym) {
     mesFrom = m;
     mesTo = addMonths(m.year, m.month, MONTH_SPAN - 1);
@@ -553,13 +559,11 @@
     const rawD = params.get('d');
     if (rawD && /^\d{4}-\d{2}-\d{2}$/.test(rawD) && rawD !== untrack(() => dayIso)) dayIso = rawD;
 
-    const rawYm = params.get('ym');
-    const m = rawYm?.match(/^(\d{4})-(\d{2})$/);
-    if (m) {
-      const year = Number(m[1]);
-      const month = Number(m[2]);
+    const asked = plannerYm(params.get('ym'));
+    if (asked) {
+      const { year, month } = asked;
       const cur = untrack(() => ym);
-      if (month >= 1 && month <= 12 && (year !== cur.year || month !== cur.month)) {
+      if (year !== cur.year || month !== cur.month) {
         ym = { year, month };
         // A month the paper does not hold opens the paper there.
         const k = year * 12 + month;

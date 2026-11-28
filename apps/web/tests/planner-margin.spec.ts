@@ -117,7 +117,15 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
       'href',
       new RegExp(`/conversation/${convId}$`),
     );
-    // The margin is not the grid: the day's rows do not draw it.
+    // A day the address names opens in place, in its card (ADR-249, ADR-251):
+    // the steps ride in its foot, and its boxes (the day's grid) do not draw
+    // the conversation. The margin is not the grid.
+    await expect(theDay.getByTestId('day-open')).toBeVisible();
+    await expect(theDay.getByTestId('day-boxes').filter({ hasText: VENUE })).toHaveCount(0);
+    // Folded, it is the Agenda's row again: the step in its margin, not in its rows.
+    await theDay.locator('.dayopen__date').click();
+    await expect(theDay.getByTestId('day-open')).toHaveCount(0);
+    await expect(theDay.locator('.ag__marg').getByTestId('planner-steps')).toContainText(VENUE);
     await expect(theDay.locator('.ag__rows')).not.toContainText(VENUE);
   });
 
