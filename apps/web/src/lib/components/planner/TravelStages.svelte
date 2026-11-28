@@ -66,6 +66,7 @@
   import {
     TRANSPORT_MODES,
     chainedFrom,
+    stageLine,
     storedZone,
     zoneNote,
     type StageInput,
@@ -406,22 +407,18 @@
     node.querySelector<HTMLInputElement>('input')?.select();
   }
 
-  /** `Barcelona → Madrid`: the cities, or the places where no city was given. */
+  /** `Barcelona → Madrid`: the cities, or the places when no city was given
+      or both are the same city (`stageLine`). */
   function route(s: TravelStageRow): string | null {
-    const a = s.from_city || s.from_place;
-    const b = s.to_city || s.to_place;
-    if (!a && !b) return null;
-    return `${a ?? '…'} → ${b ?? '…'}`;
+    return stageLine(s).route;
   }
 
   /** The faint line: the stations (when the main line did not already say
       them), the booking reference, the note. Only what somebody wrote. */
   function gloss(s: TravelStageRow): string | null {
     const parts: string[] = [];
-    const fp = s.from_city ? s.from_place : null;
-    const tp = s.to_city ? s.to_place : null;
-    // One station alone keeps its side of the arrow: `→ Teatre Romà`.
-    if (fp || tp) parts.push([fp, tp].map((x) => x ?? '').join(' → ').trim());
+    const places = stageLine(s).places;
+    if (places) parts.push(places);
     if (s.reference) parts.push(s.reference);
     if (s.notes) parts.push(s.notes);
     return parts.length ? parts.join(' · ') : null;

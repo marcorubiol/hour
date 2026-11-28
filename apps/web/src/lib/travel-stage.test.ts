@@ -6,6 +6,7 @@ import {
   chainedFrom,
   placeStage,
   sameOrder,
+  stageLine,
   stagePlace,
   stageRpcArgs,
   storedZone,
@@ -162,5 +163,39 @@ describe('zones on a line', () => {
       depart_at: null, arrive_at: null, reference: null, notes: null, arrive_tz: 'Europe/London',
     });
     expect(stageRpcArgs(out)).toMatchObject({ p_depart_tz: null, p_arrive_tz: 'Europe/London' });
+  });
+});
+
+describe('stageLine', () => {
+  const leg = (from_city: string | null, from_place: string | null, to_city: string | null, to_place: string | null) => ({
+    from_city,
+    from_place,
+    to_city,
+    to_place,
+  });
+
+  it('two cities: the cities are the line, the stations go faint', () => {
+    expect(stageLine(leg('Barcelona', 'Sants', 'Zaragoza', 'Delicias'))).toEqual({
+      route: 'Barcelona → Zaragoza',
+      places: 'Sants → Delicias',
+    });
+  });
+
+  it('the same city at both ends: the places are the line, never «Barcelona → Barcelona»', () => {
+    expect(stageLine(leg('Barcelona', 'Poblenou (L4)', 'Barcelona', 'Estació de Sants'))).toEqual({
+      route: 'Poblenou (L4) → Estació de Sants',
+      places: null,
+    });
+    expect(stageLine(leg('Zaragoza', null, 'zaragoza ', 'Teatro Principal')).route).toBe('Zaragoza → Teatro Principal');
+  });
+
+  it('the same city and no places still says it, and nothing named says nothing', () => {
+    expect(stageLine(leg('Barcelona', null, 'Barcelona', null)).route).toBe('Barcelona → Barcelona');
+    expect(stageLine(leg(null, null, null, null))).toEqual({ route: null, places: null });
+  });
+
+  it('a place with no city stands in for it; one station alone keeps its side of the arrow', () => {
+    expect(stageLine(leg(null, 'Hotel Sauce', 'Toulouse', 'Théâtre')).route).toBe('Hotel Sauce → Toulouse');
+    expect(stageLine(leg('Girona', null, 'Salt', 'Teatre')).places).toBe('→ Teatre');
   });
 });
