@@ -105,6 +105,14 @@ GRANT ALL ON public.stay TO service_role;
 -- función y sale tras las noches que diga («3 nits», «tres noches»; una si no
 -- lo dice). Una línea del mismo hotel la noche que sigue a otra («segona nit»)
 -- alarga esa estancia en vez de crear otra. La clave sale de `logistics`.
+--
+-- CONSERVADORA (revisión del 28-11): solo se convierte una línea que nombra
+-- claramente un alojamiento en su primer trozo («Hotel…», «Hostal…»,
+-- «Apartament…», «Airbnb…»), de una función no cancelada, con nombre. Lo
+-- demás («Per confirmar», «No cal, tornem a casa», un texto suelto) se queda
+-- en la logística como estaba y se ve como una línea más. Nada aborta: las
+-- notas se recortan a 1000 y un nombre largo se corta a 200 con el texto
+-- entero en las notas. El texto original queda en `audit_log`.
 DO $$
 DECLARE
   r       record;
@@ -125,6 +133,7 @@ BEGIN
     SELECT p.id, p.project_id, p.performed_at, p.city, p.country, p.logistics
     FROM public.performance p
     WHERE p.deleted_at IS NULL
+      AND p.status <> 'cancelled'
       AND p.project_id IS NOT NULL
       AND jsonb_typeof(p.logistics) = 'object'
       AND EXISTS (
@@ -145,9 +154,17 @@ BEGIN
     END IF;
 
     v_parts := ARRAY(SELECT btrim(x) FROM unnest(string_to_array(v_text, '·')) x WHERE btrim(x) <> '');
-    v_name := left(v_parts[1], 200);
+    v_name := v_parts[1];
+    -- Solo lo que claramente es un alojamiento; lo demás se queda como estaba.
+    IF v_name IS NULL OR btrim(v_name) = ''
+       OR v_name !~* '(hotel|hôtel|hostal|hostel|hostería|albergue|alberg|auberge|aparthotel|apartament|apartamento|apartment|appartement|pensi[oó]n|pensió|parador|motel|airbnb|b&b|bed and breakfast|casa rural|residencia|résidence|gîte|guest ?house|ibis|ilunion)'
+       OR v_name ~* '^\s*((no|sin|sense|sans|per confirmar|por confirmar|pendent|pendiente|tbd|tbc)\y|\?)'
+    THEN
+      CONTINUE;
+    END IF;
     v_addr := NULL;
-    v_notes := '{}';
+    v_notes := CASE WHEN char_length(v_name) > 200 THEN ARRAY[v_name] ELSE '{}' END;
+    v_name := left(v_name, 200);
     v_n := 1;
     v_in := NULL;
     FOR i IN 2 .. coalesce(array_length(v_parts, 1), 1) LOOP
@@ -186,7 +203,7 @@ BEGIN
       UPDATE public.stay s SET
         check_out = greatest(s.check_out, r.performed_at + v_n),
         address = coalesce(s.address, v_addr),
-        notes = nullif(concat_ws(' · ', s.notes, nullif(array_to_string(v_notes, ' · '), '')), '')
+        notes = left(nullif(concat_ws(' · ', s.notes, nullif(array_to_string(v_notes, ' · '), '')), ''), 1000)
       WHERE s.id = v_prev;
     ELSE
       INSERT INTO public.stay (project_id, performance_id, name, address, city, country, check_in, check_out, check_in_time, notes)
