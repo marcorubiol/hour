@@ -305,7 +305,7 @@
     {:else if far}
       <!-- Far away is still «the next thing»: one sentence (ADR-149). -->
       {@const sl = pulseSlip(far.ref, far.day, slipCtx)}
-      {@const farText = t('desk.next_far', locale, { day: localeDayMonthNear(far.day, today, locale), place: sl.city || sl.name })}
+      {@const farText = t('desk.next_far', locale, { day: localeDayMonthNear(far.day, today, locale), place: comingPlace(sl, t('planner.slip_to', locale)) })}
       <p class="empty-line">
         {#if farHref}<a class="empty-line__text coming__far" href={farHref}>{farText} →</a>{:else}<span class="empty-line__text">{farText}</span>{/if}
       </p>
@@ -627,23 +627,25 @@
     }
   }
   /* THE PLANNER CARD (ADR-250): the grid's last cell, a tile of the same
-     family (white, its fine line, its radius), the word in the middle. On a
-     wide desktop here; on a phone, in its block below. No amber, no count. */
+     shape (its fine line, its radius), the word in the middle. On a wide
+     desktop here; on a phone, in its block below. No amber, no count. It is a
+     door, not a day (ADR-254): translucent paper and quiet ink, so the eye
+     lands on the dates first; pointed at, it takes full paper. */
   .tile.tile--door {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--space-xs);
     padding: var(--space-s);
-    border: var(--line-hairline) solid var(--border-color-light);
-    background: var(--bg-ultra-light);
+    border: var(--line-hairline) solid var(--door-edge);
+    background: var(--door-paper);
     font-size: var(--text-m);
-    color: var(--heading-color);
+    color: var(--door-ink);
   }
   @media (hover: hover) and (pointer: fine) {
     a.tile.tile--door:hover {
       border-color: var(--border-color-dark);
-      background: color-mix(in oklch, var(--bg-ultra-light) 96%, var(--heading-color));
+      background: var(--door-paper-hover);
       color: var(--heading-color);
     }
   }
@@ -689,13 +691,16 @@
       justify-content: center;
       gap: var(--space-xs);
       padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      background: var(--bg-ultra-light);
+      border: var(--line-hairline) solid var(--door-edge);
+      background: var(--door-paper);
       font-size: var(--text-m);
-      color: var(--heading-color);
+      color: var(--door-ink);
     }
-    a.tile.tile--end:hover {
+    a.tile.tile--end:hover,
+    a.tile.tile--end:active {
       border-color: var(--border-color-dark);
+      background: var(--door-paper-hover);
+      color: var(--heading-color);
     }
   }
 </style>

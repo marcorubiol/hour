@@ -238,7 +238,12 @@
     if (d === -1) return t('pass.when_yesterday', locale);
     return t(d > 0 ? 'pass.when_in' : 'pass.when_ago', locale, { n: Math.abs(d) });
   });
-  let passTime = $derived(info?.start ? (info.end ? `${info.start}–${info.end}` : info.start) : null);
+  // The start is the figure; the end goes under it, so a range never
+  // overflows the piece (A1): a trip «llega 11h40», a session «hasta 14h».
+  let passTime = $derived(info?.start ?? null);
+  let passTimeEnd = $derived(
+    info?.start && info.end ? t(isTrip ? 'ahora.arrives' : 'pass.until', locale, { time: info.end }) : null,
+  );
   let passPlace = $derived(
     info?.trip ? [info.trip.from, info.trip.to].filter(Boolean).join(' → ') : (info?.place ?? ''),
   );
@@ -284,6 +289,7 @@
       dayIso={info?.first ?? row.starts_at.slice(0, 10)}
       dayIsoEnd={info?.last ?? null}
       time={passTime}
+      timeEnd={passTimeEnd}
       timeOptional={isTrip}
       show={row.project?.name ?? null}
       place={passPlace}

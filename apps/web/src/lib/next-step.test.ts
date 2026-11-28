@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { nextStepShortcuts } from './next-step';
+import { nextStepShortcuts, shortcutDay } from './next-step';
 
 const days = (now: Date) => Object.fromEntries(nextStepShortcuts(now).map((s) => [s.key, s.day]));
 
@@ -26,5 +26,12 @@ describe('nextStepShortcuts', () => {
     const d = days(new Date(2026, 11, 31, 23, 30));
     expect(d.tomorrow).toBe('2027-01-01');
     expect(d.next_month).toBe('2027-01-01');
+  });
+});
+
+describe('shortcutDay', () => {
+  test('el día con su día de la semana', () => {
+    expect(shortcutDay('2026-12-01', 'es')).toBe('mar 1 dic');
+    expect(shortcutDay('2026-12-01', 'en')).toBe('Tue 1 Dec');
   });
 });

@@ -310,6 +310,13 @@
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */
     --surface-hollow-edge: var(--border-color-dark);
+    /* A door, not a thing: the card that only leads to a lens (Hoy's
+       Planner card, ADR-254). Translucent paper and quiet ink, so it sits
+       behind the day tiles; full paper when pointed at. */
+    --door-paper: color-mix(in oklch, var(--bg-ultra-light) 40%, transparent);
+    --door-paper-hover: var(--bg-ultra-light);
+    --door-edge: var(--border-color-light);
+    --door-ink: var(--text-muted);
 
     /* the kind word — AWAY / ON TOUR */
     --away-word: var(--text-muted);
@@ -502,6 +509,9 @@
     --pass-grid-max: 70rem;
     --display-pass: 4.25rem;
     --display-pass-day: 3.5rem;
+    /* The figure shrinks with the piece (the pass is a container) so it never
+       leaves it on a narrow phone: 68 px at the pass's full width. */
+    --display-pass-fit: min(var(--display-pass), 18cqi);
     --display-pass-show: 1.875rem;
     --h1: clamp(1.8rem, 1.5rem + 1.5vw, 2.4rem); /* 29-38 — masthead. Retuned 2026-07-12 to the size mastheads actually render (person/performance canonical); the old 32-48 was never consumed — every page rolled its own clamp to undershoot it. */
     --h2: var(--text-xxl);

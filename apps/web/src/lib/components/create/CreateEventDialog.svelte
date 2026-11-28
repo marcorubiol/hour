@@ -42,6 +42,7 @@
   import Select from '../Select.svelte';
   import BlockDays from '../BlockDays.svelte';
   import { addToast } from '../Toast.svelte';
+  import { openPeek } from '$lib/peek.svelte';
   import { toastCreated } from '$lib/created';
   import { markFresh } from '$lib/fresh.svelte';
   import { dayKeyInTz } from '$lib/planner';
@@ -371,12 +372,14 @@
     wasOpen = open;
   });
 
-  // The project, once the list is there: deduce, never overwrite.
+  // The project, once the list is there: deduce, never overwrite. A space in
+  // scope with one active project is that one (neon A8).
   $effect(() => {
     if (!open || d.project || projects.length === 0) return;
+    const here = projects.filter((p) => p.workspace_id === presetWorkspaceId);
     d.project = deduceProject({
       preset: presetProjectId,
-      projectIds: projects.map((p) => p.id),
+      projectIds: (here.length > 0 ? here : projects).map((p) => p.id),
       last: lastProject(),
     });
   });
@@ -692,7 +695,13 @@
         locale,
         message: tr('create.added', { what: done.what, day: done.day }),
         undo: done.undo,
-        open: done.perf && onOpenPerformance ? () => onOpenPerformance(done.perf!) : undefined,
+        // A trip opens its vistazo too, to put its legs (finding 11).
+        open:
+          done.perf && onOpenPerformance
+            ? () => onOpenPerformance(done.perf!)
+            : draft.type === 'travel_day' && done.made.length === 1
+              ? () => openPeek({ kind: 'date', id: done.made[0] })
+              : undefined,
       });
       d = afterCreate(d);
       typed = false;
@@ -717,7 +726,8 @@
   async function submit() {
     checked = true;
     errors = {};
-    if (sk.owner === 'project' && !d.project) {
+    // A project the list does not know (a stale pick) is no project either (neon A8).
+    if (sk.owner === 'project' && (!d.project || (projects.length > 0 && !project))) {
       errors.project = tr('create.pick_project');
       panel = 'owner';
     } else if (sk.owner === 'person' && !d.workspace) {
@@ -734,7 +744,8 @@
       }
     }
     await tick();
-    panelEl?.querySelector<HTMLElement>('[aria-invalid="true"], .field--error input, .field--error select')?.focus();
+    const field = panelEl?.querySelector<HTMLElement>('[aria-invalid="true"], .field--error input, .field--error select');
+    (field ?? document.getElementById(chipId(panel ?? 'owner')))?.focus();
   }
 
   function discard() {

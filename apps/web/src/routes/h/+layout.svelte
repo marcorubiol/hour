@@ -74,7 +74,7 @@
   import { activeProjectsQueryOptions, allLinesQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
-  import { homeWorkspace, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
+  import { importSpaces, settingsWorkspace, spaceWriteWorkspaces, taskWorkspaces } from '$lib/workspace-role';
   import type { NetworkPresenceStore, RealtimeHandle } from '$lib/realtime';
   import { fetchJSON } from '$lib/api';
   import { hydrateFromBootstrap } from '$lib/bootstrap-client';
@@ -265,11 +265,6 @@
   $effect(() => {
     if (ask === 'create' || ask === 'name') void newSpacePanel.load();
   });
-  // Settings without a space in the URL: the person's own space, never one
-  // they are a guest of (a bolo invitation), where there is nothing of theirs.
-  let menuWorkspaceSlug = $derived(
-    workspaceSlug || homeWorkspace(($workspacesQuery.data?.items ?? []) as NavWorkspace[])?.slug || '',
-  );
 
   // ── Scope model (pins → resolved scope) for the field's tag and the palette ──
   const projectsQuery = createQuery(activeProjectsQueryOptions());
@@ -285,6 +280,20 @@
   // ADR-132: and the lenses they use. Both read the same workspaces.
   // Tarea 78: and the month their season starts (`$lib/season-start.svelte`).
   let onScreen = $derived(workspacesOnScreen(workspaceSlug, pins.pins, wsItems, lineIndex, projectIndex));
+  // Settings without a space in the URL (neon M6): the space in scope, else
+  // the company space last worked in, never one they are a guest of.
+  const LAST_TEAM = 'hour.settings.space';
+  let lastTeamId = $state<string | null>(null);
+  $effect(() => {
+    const one = onScreen.length === 1 && onScreen[0].kind === 'team' ? onScreen[0].id : null;
+    try {
+      if (one) localStorage.setItem(LAST_TEAM, one);
+      lastTeamId = one ?? localStorage.getItem(LAST_TEAM);
+    } catch {
+      lastTeamId = one;
+    }
+  });
+  let menuWorkspaceSlug = $derived(workspaceSlug || settingsWorkspace(wsItems, onScreen, lastTeamId)?.slug || '');
   $effect(() => {
     setTrade(tradeOf(onScreen));
     setWorkspaceTrades(wsItems);
@@ -775,12 +784,8 @@
   // bolo makes no task, project or line in the company's space.
   let canTask = $derived(taskWorkspaces(onScreen).length > 0);
   let canProject = $derived(spaceWriteWorkspaces(wsItems).length > 0);
-  /** Where contacts can be imported (owner, admin, member), the scope's space first (138). */
-  let importWorkspaceIds = $derived.by(() => {
-    const ids = spaceWriteWorkspaces(wsItems).map((w) => w.id);
-    const first = createPresets.workspaceId;
-    return first && ids.includes(first) ? [first, ...ids.filter((id) => id !== first)] : ids;
-  });
+  /** Where contacts can be imported (owner, admin, member), the scope's space first, else a team one (138; H4, 28-11). */
+  let importWorkspaceIds = $derived(importSpaces(spaceWriteWorkspaces(wsItems), createPresets.workspaceId));
   let canLine = $derived(projectIndex.length > 0);
   function onCreate(c: PaletteCreate) {
     if (c.kind === 'task') creation.openTask({ title: c.title });

@@ -203,3 +203,12 @@ export function callEvent(input: {
   const { note, ...when } = input;
   return contactEvent({ ...when, kind: 'call', via: 'whatsapp' }, note);
 }
+
+/**
+ * La ficha a la que lleva una llamada apuntada: con el siguiente paso abierto,
+ * para decir cuándo volver a llamar (H7, 28-11). La ficha lee este `#`.
+ */
+export const NEXT_STEP_HASH = '#next';
+export function nextStepHref(href: string | null): string | null {
+  return href ? `${href}${NEXT_STEP_HASH}` : null;
+}

@@ -34,8 +34,8 @@
    * THE AGENDA (ADR-211, the drawing of ADR-209 § 3): a list from top to
    * bottom of the days with something. Each day is a row: its weekday and
    * number, then one line per thing — the monogram, the CITY as the strong
-   * word with the venue under it, the hour at the end. A trip is a leg
-   * between two days, not a row; three free nights or more are one line; the
+   * word with the venue under it, the hour at the end. A trip is a row of its
+   * day at its hour, «Barcelona → Zaragoza» (ADR-257); three free nights or more are one line; the
    * week is a stronger rule above its first row, and «semana» is said nowhere.
    * What a performance in the next two weeks still has open is said beside it
    * in the record's own words, grey; amber only when it has hurry.
@@ -67,7 +67,7 @@
     type Slip,
   } from '$lib/month-events';
   import { dayKeyInTz, statusWord } from '$lib/planner';
-  import { agendaItems, quietTail } from '$lib/agenda-items';
+  import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
   import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone } from '$lib/datetime';
@@ -101,7 +101,7 @@
     emptyLabel?: string;
     /** «sin hora» — said in amber when a confirmed performance lacks it. */
     noHourWord?: string;
-    /** «a» — a trip whose origin nobody knows goes «viaje · a Bilbao». */
+    /** «a» — a trip whose origin nobody knows goes «a Bilbao». */
     toWord?: string;
     /** The free runs the Month hatches (`gapWindows`), named here. */
     gaps?: ReadonlyArray<{ from: string; nights: number }>;
@@ -249,11 +249,6 @@
     | { kind: 'perf'; sort: string; perf: PerformanceEvent; slip: Slip }
     | { kind: 'date'; sort: string; date: DateEvent; slip: Slip };
 
-  /** Timed first, by the clock; then the un-timed: the day reads forwards. */
-  function byClock(a: Row, b: Row): number {
-    if (!a.sort !== !b.sort) return a.sort ? -1 : 1;
-    return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0;
-  }
   /* THE SORT KEY STAYS ON THE WIRE CLOCK: `9h` sorts above `20h30` by
      codepoint, so the printed hour cannot order the day. */
   /* A PERFORMANCE SAYS WHEN IT STARTS (the drawing): the get-in is the
@@ -273,24 +268,23 @@
 
   let byDay = $derived.by(() => {
     const rows = new Map<string, Row[]>();
-    const legs = new Map<string, Row[]>();
     const push = (m: Map<string, Row[]>, key: string, row: Row) => (m.get(key) ?? m.set(key, []).get(key)!).push(row);
     for (const p of performances) {
       push(rows, perfDayKey(p), { kind: 'perf', sort: perfSort(p), perf: p, slip: performanceSlip(p, slipCtx) });
     }
     for (const d of dates) {
       const row: Row = { kind: 'date', sort: dateSort(d), date: d, slip: dateSlip(d, slipCtx) };
-      push(d.kind === 'travel_day' ? legs : rows, dateDayKey(d, viewerTz), row);
+      // A TRIP IS A ROW OF ITS DAY, at its hour (ADR-257): the 23h return
+      // after the 20h show, and a day with only a trip still has its date.
+      push(rows, dateDayKey(d, viewerTz), row);
     }
     for (const list of rows.values()) list.sort(byClock);
-    for (const list of legs.values()) list.sort(byClock);
-    return { rows, legs };
+    return { rows };
   });
-  let legById = $derived(new Map([...byDay.legs.values()].flat().map((r) => [r.slip.id, r])));
 
   let writingDay = $state<string | null>(null);
-  /** A day gets a row when something is on it that is not a trip: a thing,
-      a step, a call to make or a note — the margin is part of the day. */
+  /** A day gets a row when something is on it: a thing (a trip too), a
+      step, a call to make or a note — the margin is part of the day. */
   function kept(day: string): boolean {
     return Boolean(
       byDay.rows.get(day)?.length ||
@@ -301,13 +295,13 @@
     );
   }
   let items = $derived(
-    agendaItems({ days, kept, legs: (d) => (byDay.legs.get(d) ?? []).map((r) => r.slip.id), gaps }),
+    agendaItems({ days, kept, gaps }),
   );
   let keptDays = $derived(items.flatMap((i) => (i.t === 'day' ? [i.day] : [])));
 
   /* THE LIST STOPS GROWING WHERE THE PLAN STOPS: a quiet last month turns
      the sentinel off and the page looks ahead once. */
-  let endStop = $derived(quietTail(days, todayIso, (d) => kept(d) || byDay.legs.has(d)));
+  let endStop = $derived(quietTail(days, todayIso, kept));
   $effect(() => {
     void days.length;
     if (endStop) onPlanEnds?.();
@@ -317,6 +311,7 @@
   /** The strong word is the city; the venue (or, for a date, its kind and
       title) goes under it. A slip never prints the same place twice. */
   function strong(sl: Slip): string {
+    if (sl.lead) return `${toWord} ${sl.name}`;
     return sl.city ?? sl.name;
   }
   function under(row: Row): string | null {
@@ -324,17 +319,10 @@
     if (row.kind === 'perf') return sl.city ? sl.name : null;
     const raw = dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
     const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
-    const what = sl.city ? sl.name : null;
+    const what = sl.subtitle ?? (sl.city ? sl.name : null);
     if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;
     // A date named by its kind («día libre») does not say it twice.
     return strong(sl).toLowerCase() === raw.toLowerCase() ? null : kind;
-  }
-  function legText(row: Row): string {
-    const d = (row as Extract<Row, { kind: 'date' }>).date;
-    const sl = row.slip;
-    const dest = d.destination_city ?? d.city ?? sl.name;
-    const where = sl.origin ? `${sl.origin} → ${dest}` : `${toWord} ${dest}`;
-    return [dateKindLabel(d.kind), where, sl.time?.primary].filter(Boolean).join(' · ');
   }
   function held(sl: Slip): boolean {
     return sl.cert === 'hold' || sl.cert === 'proposed';
@@ -577,25 +565,6 @@
       </h2>
     {:else if it.t === 'free'}
       <p class="ag__free" data-day={it.day} data-testid="agenda-free">{gapLabel(it.nights)}</p>
-    {:else if it.t === 'leg'}
-      {@const leg = legById.get(it.id)}
-      {#if leg}
-        <svelte:element
-          this={onDateOpen ? 'button' : 'p'}
-          class="ag__leg"
-          data-day={it.day}
-          data-testid="agenda-leg"
-          {...onDateOpen && leg.kind === 'date' ? { type: 'button', onclick: () => onDateOpen?.(leg.date) } : {}}
-        >
-          {#if leg.slip.project}<IdentityMark
-              mini
-              accent={accentVarFor(leg.slip.project)}
-              name={leg.slip.project.name}
-              initials={leg.slip.project.initials}
-            />{/if}
-          <span>{legText(leg)}</span>
-        </svelte:element>
-      {/if}
     {:else if dayBody && it.day === openDay}
       <section
         class="ag__day ag__day--open"
@@ -703,7 +672,12 @@
         <div class="ag__marg">
           {#if steps.length > 0}
             {#if phone.current && !stepsOpen.has(day)}
-              <button type="button" class="ag__fold" aria-expanded="false" onclick={() => stepsOpen.add(day)}
+              <button
+                type="button"
+                class="ag__fold"
+                class:ag__fold--late={steps.some((s) => s.late)}
+                aria-expanded="false"
+                onclick={() => stepsOpen.add(day)}
                 >{stepsFoldLabel(steps.length)}</button
               >
             {:else}
@@ -883,7 +857,6 @@
     /* A landing (`Now`, ‹ ›) goes under the stuck title row. */
     .ag__day,
     .ag__month,
-    .ag__leg,
     .ag__free {
       scroll-margin-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
     }
@@ -1066,29 +1039,6 @@
       padding: 0;
     }
 
-    /* A TRIP IS A LEG BETWEEN TWO DAYS: a dashed thread down the date
-       column and the way in mono, in the margin's voice. */
-    .ag__leg {
-      display: flex;
-      align-items: center;
-      gap: var(--space-s);
-      margin: 0 0 0 calc(var(--space-m));
-      padding: var(--space-xs) 0 var(--space-xs) calc(var(--ag-date) - var(--space-m));
-      border: 0;
-      border-inline-start: var(--line-thin) dashed var(--text-faint);
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: var(--mono-letter-spacing);
-      color: var(--text-muted);
-      text-align: start;
-    }
-    button.ag__leg {
-      cursor: pointer;
-    }
-    button.ag__leg:hover {
-      color: var(--text-color);
-    }
     /* Three free nights or more: one line, where they begin. */
     .ag__free {
       margin: 0;
@@ -1100,8 +1050,7 @@
       text-transform: uppercase;
       color: var(--text-faint);
     }
-    .ag__free,
-    .ag__leg {
+    .ag__free {
       --ag-date: 4.5rem;
     }
 
@@ -1165,8 +1114,12 @@
       font-size: var(--text-xs);
       letter-spacing: var(--tracking-l);
       text-transform: uppercase;
-      color: var(--danger);
+      color: var(--text-color);
       cursor: pointer;
+    }
+    /* Red only when a step is overdue: red is kept for what is late. */
+    .ag__fold--late {
+      color: var(--danger);
     }
     .ag__card {
       padding-block-start: var(--space-2xs);
@@ -1324,8 +1277,7 @@
         --ag-margin: 0;
       }
       .ag__day,
-      .ag__free,
-      .ag__leg {
+      .ag__free {
         --ag-date: 3.5rem;
       }
       .ag__marg {

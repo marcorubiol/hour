@@ -99,7 +99,7 @@
   {/if}
 
   {#if active === 'space'}
-    <SpaceSection workspaceId={currentWorkspace?.id} />
+    <SpaceSection workspaceId={currentWorkspace?.id} workspaceName={currentWorkspace?.name} />
   {/if}
 
   {#if active === 'lenses'}

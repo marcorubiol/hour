@@ -5,12 +5,14 @@
   import {
     PAYMENT_METHODS,
     agingState,
+    fmtFee,
     fmtMoney,
     invoiceStatusLabel,
     invoiceTone,
     observedPayerTermsDays,
     payerFiscalState,
     paymentMethodLabel,
+    taxLineLabel,
     type MoneyInvoiceItem,
     type PaymentItem,
     type MoneyPayer,
@@ -37,9 +39,11 @@
     payers?: MoneyPayer[];
     /** A document to open and bring into view (Cuentas: «complete fiscal data»). */
     focusId?: string | null;
+    /** What each document carries from its bolo's advance (`boloCredits`, A2). */
+    credits?: ReadonlyMap<string, number>;
   }
 
-  let { invoices, payers = [], focusId = null }: Props = $props();
+  let { invoices, payers = [], focusId = null, credits = new Map() }: Props = $props();
 
   const queryClient = useQueryClient();
   const today = new Date();
@@ -66,7 +70,22 @@
       },
       invoice.payments,
       today,
+      creditOf(invoice),
     );
+  }
+
+  function creditOf(invoice: MoneyInvoiceItem): number {
+    return credits.get(invoice.id) ?? 0;
+  }
+
+  /** Its own payments plus the bolo's advance: what the ledger reads. */
+  function collectedOf(invoice: MoneyInvoiceItem): number {
+    return Number(invoice.paid_amount) + creditOf(invoice);
+  }
+
+  /** Paid in full: nothing left to chase or to note down (neon B3). */
+  function settled(invoice: MoneyInvoiceItem): boolean {
+    return invoice.status === 'paid' || (invoice.total > 0 && collectedOf(invoice) >= invoice.total);
   }
 
   function payerName(invoice: MoneyInvoiceItem): string {
@@ -88,6 +107,8 @@
   }
 
   function agingCopy(invoice: MoneyInvoiceItem): string {
+    // A draft has not been issued: no days run, nothing to measure yet.
+    if (invoice.status === 'draft') return '';
     const aging = agingFor(invoice);
     if (aging.state === 'paid') return t('books.collected', locale);
     if (aging.expectedDays === null) return t('books.aging_no_expect', locale, { days: aging.daysRunning });
@@ -148,7 +169,7 @@
 
   function openPayment(invoice: MoneyInvoiceItem) {
     paymentInvoice = invoice;
-    pAmount = String(Math.max(0, Number(invoice.total) - Number(invoice.paid_amount)).toFixed(2));
+    pAmount = String(Math.max(0, Number(invoice.total) - collectedOf(invoice)).toFixed(2));
     pReceivedOn = today.toISOString().slice(0, 10);
     pMethod = 'transfer';
     pReference = '';
@@ -317,7 +338,7 @@
             {#if needsPayerFiscal(invoice)}<span class="mny-inv__warn">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
           </span>
           <span class="mny-inv__age mny-inv__age--{aging.state}">{agingCopy(invoice)}</span>
-          <span class="mny-inv__total">{fmtMoney(invoice.total)} {invoice.currency}</span>
+          <span class="mny-inv__total">{fmtFee(invoice.total, invoice.currency)}</span>
           <span class="mny-inv__actions">
             <button
               type="button"
@@ -407,9 +428,11 @@
             <!-- The same rows to read and to edit (ADR-139 p4): the two fixed
                  dates read, the expected one is written in its place. -->
             <div class="mny-inv__dates">
-              <Field id={`issued-${invoice.id}`} label={t('books.issued', locale)} group>
-                <span>{dayLabel(invoice.issued_on)}</span>
-              </Field>
+              {#if invoice.status !== 'draft'}
+                <Field id={`issued-${invoice.id}`} label={t('books.issued', locale)} group>
+                  <span>{dayLabel(invoice.issued_on)}</span>
+                </Field>
+              {/if}
               <Field id={`due-${invoice.id}`} label={t('books.contractual_due', locale)} group>
                 <span>{invoice.due_on ? dayLabel(invoice.due_on) : t('books.not_set', locale)}</span>
               </Field>
@@ -450,30 +473,37 @@
                   onblur={(event) => updateCondition(invoice, event)}
                 ></textarea>
               </Field>
-              <Button
-                size="xs"
-                variant="secondary"
-                disabled={!aging.expectedOn}
-                loading={$createFollowUp.isPending}
-                onclick={() => $createFollowUp.mutate(invoice)}
-              >{t('books.follow_up', locale)}</Button>
+              {#if !settled(invoice)}
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  disabled={!aging.expectedOn}
+                  loading={$createFollowUp.isPending}
+                  onclick={() => $createFollowUp.mutate(invoice)}
+                >{t('books.follow_up', locale)}</Button>
+              {/if}
             </div>
 
             <div class="mny-inv__progress-head">
               <span>
                 <span class="mny-inv__label">{t('books.collected_cap', locale)}</span>
-                {fmtMoney(invoice.paid_amount)} / {fmtMoney(invoice.total)} {invoice.currency}
+                {fmtMoney(collectedOf(invoice))} / {fmtFee(invoice.total, invoice.currency)}
               </span>
-              {#if invoice.status === 'issued' || invoice.status === 'paid'}
+              {#if invoice.status === 'issued' && !settled(invoice)}
                 <Button size="xs" variant="secondary" onclick={() => openPayment(invoice)}>
                   {t('books.record_payment', locale)}
                 </Button>
               {/if}
             </div>
             <span class="mny-inv__progress" aria-hidden="true">
-              <span style={`inline-size: ${Math.min(100, invoice.total > 0 ? (invoice.paid_amount / invoice.total) * 100 : 0)}%`}></span>
+              <span style={`inline-size: ${Math.min(100, invoice.total > 0 ? (collectedOf(invoice) / invoice.total) * 100 : 0)}%`}></span>
             </span>
 
+            {#if creditOf(invoice) > 0}
+              <p class="mny-inv__provenance">
+                {t('books.advance_on_bolo', locale, { amount: fmtFee(creditOf(invoice), invoice.currency) })}
+              </p>
+            {/if}
             {#if invoice.payments.length > 0}
               <ul class="mny-inv__payments" aria-label={t('books.payments', locale)}>
                 {#each invoice.payments as payment (payment.id)}
@@ -481,7 +511,7 @@
                     <span>{dayLabel(payment.received_on)}</span>
                     <span>{paymentMethodLabel(payment.method, locale)}</span>
                     <span>{payment.reference ?? '—'}</span>
-                    <strong>{fmtMoney(payment.amount)} {invoice.currency}</strong>
+                    <strong>{fmtFee(payment.amount, invoice.currency)}</strong>
                     <Button
                       size="xs"
                       variant="secondary"
@@ -492,15 +522,15 @@
                   </li>
                 {/each}
               </ul>
-            {:else}
+            {:else if creditOf(invoice) === 0}
               <EmptyLine text={t('books.no_payments', locale)} />
             {/if}
 
             <dl class="mny-inv__tax">
-              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtMoney(invoice.subtotal)} {invoice.currency}</dd></div>
+              <div><dt>{t('books.subtotal', locale)}</dt><dd>{fmtFee(invoice.subtotal, invoice.currency)}</dd></div>
               {#each invoice.tax_lines as tax (tax.id)}
                 <div>
-                  <dt>{tax.label}{#if tax.kind !== 'exempt'} {tax.rate_pct}%{/if}</dt>
+                  <dt>{taxLineLabel(tax)}</dt>
                   <dd>
                     {#if tax.kind === 'exempt'}
                       {t('books.exempt', locale)}{#if tax.exempt_reason} · {tax.exempt_reason}{/if}
@@ -510,7 +540,7 @@
                   </dd>
                 </div>
               {/each}
-              <div><dt>{t('books.total', locale)}</dt><dd>{fmtMoney(invoice.total)} {invoice.currency}</dd></div>
+              <div><dt>{t('books.total', locale)}</dt><dd>{fmtFee(invoice.total, invoice.currency)}</dd></div>
             </dl>
           </div>
         {/if}
@@ -523,7 +553,7 @@
   {#if paymentInvoice}
     <p class="mny-inv__dialog-who">
       {paymentInvoice.number ?? t('books.invoice', locale)} · {payerName(paymentInvoice)} ·
-      {fmtMoney(paymentInvoice.total)} {paymentInvoice.currency}
+      {fmtFee(paymentInvoice.total, paymentInvoice.currency)}
     </p>
     <form
       class="mny-inv__payment-form"

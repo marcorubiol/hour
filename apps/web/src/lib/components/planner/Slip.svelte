@@ -254,18 +254,19 @@
        governs the name, in the margin voice. -->
   <!-- A date with no title of its own falls back to its kind for a name, and
        the kind word already said it: «DAY OFF / day off» (diseño B6). The
-       name is not printed twice; the title keeps it. -->
-  {#if !nameIsKind}
+       name is not printed twice; the title keeps it. A compact cell (the
+       Month) hides the kind word, so there the name stays: «día libre», not
+       a monogram alone. -->
+  {#if !nameIsKind || placing === 'compact'}
   <span class="slip__n" class:guess
     >{#if slip.lead}<i class="slip__pre">{slip.lead === 'to' ? t('planner.slip_to', L) : slip.lead}</i>{/if}{slip.name}</span
   >
   {/if}
 
-  <!-- WHERE THE LEG BEGAN, under where it goes — the shape the design draws
-       for a travel day: `to Brussels` over `from Barcelona`. It is deduced
-       from the sheet, and absent rather than guessed when nothing precedes. -->
-  {#if slip.origin}
-    <span class="slip__c"><i class="slip__pre">{t('planner.slip_from', L)}</i>{slip.origin}</span>
+  <!-- A trip is named by its ends («Barcelona → Zaragoza») and the title
+       somebody gave it goes under, quieter (ADR-257). -->
+  {#if slip.subtitle}
+    <span class="slip__c">{slip.subtitle}</span>
   {:else if slip.city}
     <span class="slip__c"
       >{slip.city}{#if showCountry && slip.country}<i class="slip__cc">{slip.country}</i>{/if}</span

@@ -269,6 +269,23 @@ export function fieldsUsed(...texts: string[]): MergeField[] {
   return MERGE_FIELDS.filter((f) => found.has(f));
 }
 
+/** Lo que parece un campo entre llaves: `{nom}`, `{{nom}}`, `{ nombre }`. */
+const BRACE_RE = /\{\{?\s*([^{}\n]{1,40}?)\s*\}?\}/g;
+
+/**
+ * Lo que parece un campo y no lo es (revisión 28-11: «Hola {{nom}},» salía tal
+ * cual en la vista previa sin aviso): sale tal cual en el correo. Sin repetir.
+ */
+export function unknownFields(...texts: string[]): string[] {
+  const out = new Set<string>();
+  for (const text of texts) {
+    for (const m of text.matchAll(BRACE_RE)) {
+      if (m[0] !== `{${m[1]}}` || !(MERGE_FIELDS as readonly string[]).includes(m[1])) out.add(m[0]);
+    }
+  }
+  return [...out];
+}
+
 /** El nombre de pila de quien se apuntó, si lo dio. */
 function subscriberFirstName(name: string | null): string | null {
   return name?.trim().split(/\s+/)[0] || null;

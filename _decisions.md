@@ -9086,3 +9086,39 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit.
+
+## [2026-11-28] ADR-254 · La tarjeta a Planner de «Lo que viene» es una puerta translúcida (enmienda ADR-250 § 2)
+
+**Contexto.** Marco, 28-11-2026, usando la app de gira: la tarjeta que lleva al Planificador en Hoy pesa como una ficha de día; la quiere «más semitransparente o algo así».
+
+**Decisión.** La casilla de Planner (escritorio ancho y móvil) conserva forma, raya y radio, pero lleva papel translúcido (`--door-paper`, el blanco al 40 %) y tinta apagada (`--door-ink`); al pasar el ratón, o al pulsar en el móvil, toma el papel entero y la tinta de título. Los tokens `--door-*` viven en `tokens.css` para cualquier tarjeta que solo lleva a una lente.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit.
+## [2026-11-28] ADR-256 · Hoy, día de bolo: un solo «ahora», la tarjeta es tu día y «quién va» de una fuente (enmienda ADR-149, ADR-234 y ADR-146 § 4)
+
+**Contexto.** Revisión de usabilidad «hoy, día de bolo» (28-11-2026, `build/coordination/revision-usabilidad-2811/hoy-dia-de-bolo.md`, H1, H2, H8): a las 15:15 la tarjeta decía «Dinar → 17h», el rail «carga hasta 17h» y la hoja pública «Dinar hasta las 16h»; a las 9:00 el titular era un metro al que Marco había dicho «no puedo»; «quién va» repetía nombres y el día de la función aún preguntaba «¿Vas?».
+
+**Decisión.**
+1. **Un solo «ahora» (H1).** Un momento de la escaleta dura hasta su final escrito (`schedule_slot.ends_at`) y, si no lo tiene, hasta el siguiente. Entre el final de uno y el siguiente, la tarjeta dice «Libre hasta las 17h». El rail deja de calcular su propio AHORA: lee el de la agenda del día (`agendaNow` en `$lib/day-agenda`), así que un momento libre («Dinar») es un momento también allí. Durante una función, SIGUIENTE nombra su próximo momento («Prueba de sonido 17h»), no la función con sus horas ya pasadas.
+2. **La tarjeta es tu día (H2).** Un viaje al que dijiste «no puedo», o cuya lista de «voy» nombra a otros y no a ti, sale de tus filas de Hoy y del rail; la tarjeta lo resume en una línea, «También hoy: furgoneta (Bernat) · tren (4)». El titular solo puede ser algo tuyo. Un viaje que nadie ha contestado se queda: puede ser tuyo. El pase ordena las paradas de varios viajes por la hora.
+3. **Quién va, de una fuente (H8).** En la tarjeta, «Confirmados» son quienes dijeron «voy» y «Sin contestar» la lista de la función sin respuesta, cada persona una vez. El día de la función ya no se pregunta «¿Vas?» (ni en la tarjeta ni en «Te espera»): la convocatoria se contesta antes. Enmienda ADR-234 en lo que preguntaba la pieza.
+4. **«Te escribió» solo si te escribieron (H6).** Una conversación con el último mensaje tuyo dice «Esperando a {nombre}» y no cuenta en «respuestas».
+5. **Puente del hotel (H3, sin migración).** Si la línea del hotel trae una dirección, se abre en el mapa, en la tarjeta y en el pase; un hotel de varias noches («3 nits») sigue en las funciones siguientes del mismo proyecto mientras duran. El hotel como dato sigue en la cola.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/hoy-dia-de-bolo`.
+
+## [2026-11-28] ADR-257 · Un viaje se nombra por sus extremos y es una fila de su día en la Agenda (enmienda ADR-089 y ADR-211 § 1)
+
+**Contexto.** Revisión de usabilidad «planificador y viajes» (28-11-2026, `build/coordination/revision-usabilidad-2811/planificador-viajes.md`, hallazgos 1 y 6). Un viaje se nombraba por su título y los dibujos le ponían «a» delante y «desde» debajo: «a Zaragoza → Barcelona», «a Furgoneta amb l'escenografia / desde Barcelona». En la Agenda un viaje era una línea entre días: el de un día sin otra cosa salía sin fecha, encima del día siguiente, y la vuelta de las 23h iba antes que la función de las 20h.
+
+**Decisión.**
+1. **El nombre de un viaje son sus extremos.** «Barcelona → Zaragoza», del origen (el escrito, si no el que deduce la hoja) y el destino (el escrito, si no la `city` de una fila vieja). El título, si lo hay, va como segunda línea, más callada. Si solo se sabe adónde va, «a Zaragoza». Solo sin destino el título es el nombre. Lo decide `dateSlip` (`Slip.subtitle`), así que el Mes, el Tablero, el día abierto, la Agenda y Hoy dicen lo mismo; `Slip.origin` desaparece.
+2. **En la Agenda un viaje es una fila de su día**, colocada a su hora entre las demás cosas del día (`byClock`); un día con solo un viaje tiene su fila con su fecha. Desaparece la línea de tramo entre días (ADR-211 § 1).
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.

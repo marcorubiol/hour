@@ -431,17 +431,12 @@ export type Slip = {
    */
   lead: string | null;
   /**
-   * WHERE THE LEG STARTED, when it can be known — printed as a second line
-   * («from Barcelona»), which is how the design draws a travel day.
-   *
-   * The origin is not a column on `date` (that is ADR-089's subject), so it
-   * is DEDUCED, and the deduction is the one the calendar itself makes: where
-   * you were is the last place the sheet put you. The nearest event before
-   * this day that names a city is where this leg began. It is the same class
-   * of inference the tour band already makes from two legs, and it is null —
-   * not a guess — when nothing precedes it.
+   * The quieter second line a thing's own words earn when its name is not
+   * them: a trip is NAMED BY ITS ENDS («Barcelona → Zaragoza», ADR-257) and
+   * the title somebody gave it («Furgoneta amb l'escenografia») goes under.
+   * Null everywhere else.
    */
-  origin: string | null;
+  subtitle: string | null;
   city: string | null;
   /** ISO-2. The month drops it (the cell gives 57px and city+code needs
       58–70); the board and the day print it. The DRAWING decides, not this. */
@@ -482,8 +477,9 @@ export type SlipContext = {
   fallbackName?: (voice: Voice) => string;
   /** ADR-002 — the workspace's hold convention, resolved PER SLIP. */
   workspaceModeById?: Map<string, string>;
-  /** Where a travel leg began — see `Slip.origin`. The DRAWING supplies it,
-      because only a drawing knows what else is on the sheet. */
+  /** Where a travel leg began when the trip does not write it (see
+      `travelOriginFinder`). The DRAWING supplies it, because only a drawing
+      knows what else is on the sheet. */
   originOf?: (d: DateEvent) => string | null;
   dualTime: (
     at: string,
@@ -555,7 +551,7 @@ export function performanceSlip(p: PerformanceEvent, ctx: SlipContext): Slip {
         : null,
     name,
     lead: null,
-    origin: null,
+    subtitle: null,
     city: cityUnder(name, p.venue?.city ?? p.city),
     country: cc ? cc.toUpperCase() : null,
     time,
@@ -570,7 +566,7 @@ export function performanceSlip(p: PerformanceEvent, ctx: SlipContext): Slip {
 }
 
 /**
- * WHERE YOU WERE IS WHERE THE SHEET LAST PUT YOU (see `Slip.origin`): the
+ * WHERE YOU WERE IS WHERE THE SHEET LAST PUT YOU: the
  * nearest event BEFORE a travel day that names a city, of the trip's own
  * project (two companies share a calendar, and «where were you» has one
  * answer per company). Reads the whole loaded window. Null when nothing
@@ -606,13 +602,20 @@ export function travelOriginFinder(
   };
 }
 
+/** A route compared without its arrow, spaces or case: «Bcn → Zgz» = «bcn->zgz». */
+const routeKey = (s: string) => s.toLocaleLowerCase().replace(/[\s\u2192>\-\u2013\u2014]+/g, '');
+
 export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
   const kind = (d.kind as SlipKind) ?? 'other';
-  // ADR-089: a trip names where it goes. The written destination first; an
-  // old row's `city` already meant the same thing.
+  // A TRIP IS NAMED BY ITS ENDS (ADR-257): the written destination (an old
+  // row's `city` meant the same, ADR-089) and the written origin, else the one
+  // the sheet deduces, never the destination itself. Its title goes under.
   const trip = kind === 'travel_day';
   const goesTo = trip ? (d.destination_city ?? d.city) : d.city;
-  const name = d.title ?? d.venue_name ?? goesTo ?? ctx.kindLabel(kind);
+  const ends = trip && goesTo;
+  const from = ends ? (d.origin_city ?? ctx.originOf?.(d) ?? null) : null;
+  const origin = from && from !== goesTo ? from : null;
+  const name = ends ? (origin ? `${origin} → ${goesTo}` : goesTo) : (d.title ?? d.venue_name ?? goesTo ?? ctx.kindLabel(kind));
   // A venue-less DATE stays on the reader's clock on purpose: it buckets on
   // the reader's day (dateDayKey), and a slip must not print a wall time from
   // a zone other than the one that placed it in its cell.
@@ -631,24 +634,10 @@ export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
     : null;
   const cc = d.country ?? null;
   const base = `${ctx.kindLabel(kind)} — ${statusWordOf(d.status, ctx)}`;
-  /**
-   * `to`, and it is `to` for all three directions — see `Slip.lead`.
-   *
-   * A travel day stores ONE place and it is the DESTINATION, whichever way
-   * you are going: `tourPlaceFor()` reads the outbound leg's city as where
-   * the tour is, and the return leg's city is home. So the word that is true
-   * of the stored field is `to` — and it is not redundant for being constant:
-   * `Barcelona` on a travel day could be read as «this happens in Barcelona»,
-   * which is exactly what a travel day is not.
-   *
-   * The second place («from …») is WRITTEN when the trip has its origin
-   * (ADR-089), and deduced, not invented, when it has not — see `origin`.
-   * A written destination earns the `to` even without a direction: it says
-   * which end it is by itself.
-   */
-  const lead = trip && (d.travel_direction || d.destination_city) ? 'to' : null;
-  const from = lead ? (d.origin_city ?? ctx.originOf?.(d) ?? null) : null;
-  const origin = from && from !== name ? from : null;
+  // A title that only repeats the route («Barcelona -> Zaragoza») says nothing under it.
+  const sub = ends ? (d.title ?? d.venue_name ?? null) : null;
+  const subtitle = sub && routeKey(sub) !== routeKey(name ?? '') ? sub : null;
+  const said = subtitle ? `${name} · ${subtitle}` : name;
   return {
     id: d.id,
     kind,
@@ -656,14 +645,15 @@ export function dateSlip(d: DateEvent, ctx: SlipContext): Slip {
     // A date has no booking queue: `tentative` is the whole of what it says.
     hold: null,
     name,
-    lead,
-    origin,
-    city: cityUnder(name, goesTo),
+    // Only a trip that knows just where it goes needs the word: «to Sevilla».
+    lead: ends && !origin ? 'to' : null,
+    subtitle,
+    city: ends ? null : cityUnder(name, goesTo),
     country: cc ? cc.toUpperCase() : null,
     time,
     project: d.project,
     href: null,
-    title: time ? `${name} · ${base} · ${time.primary}` : `${name} · ${base}`,
+    title: time ? `${said} · ${base} · ${time.primary}` : `${said} · ${base}`,
   };
 }
 
@@ -708,9 +698,10 @@ export function runSheetSteps(p: PerformanceEvent): RunSheetStep[] {
  * One moment of a day's running order, for the drawings that read it whole
  * (the day strip): one of the five steps (`key`) or a free moment somebody
  * named (`key: null`, `label: 'photo call'`). A legacy step renamed by hand
- * keeps its key and carries its label too.
+ * keeps its key and carries its label too. `ends` is the end somebody wrote
+ * («Dinar 15–16h»), null when the moment only runs until the next one.
  */
-export type DayMoment = { key: MomentKey | null; label: string | null; at: string };
+export type DayMoment = { key: MomentKey | null; label: string | null; at: string; ends: string | null };
 
 /**
  * The moments with a NAME in the vocabulary: the five, plus doors and curfew
@@ -751,8 +742,9 @@ export function dayMoments(e: PerformanceEvent | DateEvent): DayMoment[] {
       key: m.kind && MOMENT_KEYS.has(m.kind) ? (m.kind as MomentKey) : null,
       label: m.label,
       at: m.at,
+      ends: m.ends_at ?? null,
     }));
   }
   if (!('performed_at' in e)) return [];
-  return runSheetSteps(e).map((s) => ({ key: s.key, label: null, at: s.at }));
+  return runSheetSteps(e).map((s) => ({ key: s.key, label: null, at: s.at, ends: null }));
 }

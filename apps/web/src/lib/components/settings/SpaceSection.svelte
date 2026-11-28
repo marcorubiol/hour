@@ -12,6 +12,7 @@
    * season starts (tarea 78), September by default.
    */
   import RecordHead from '$lib/components/RecordHead.svelte';
+  import { spaceName } from '$lib/utils/identity';
   import { t, appLocale } from '$lib/i18n';
   import WorkspaceTrade from './WorkspaceTrade.svelte';
   import WorkspaceSeason from './WorkspaceSeason.svelte';
@@ -25,7 +26,7 @@
   import { fetchJSON } from '$lib/api';
   import { ISSUER_FISCAL_FIELDS, type WorkspaceFiscalResponse } from '$lib/fiscal';
 
-  let { workspaceId }: { workspaceId?: string } = $props();
+  let { workspaceId, workspaceName }: { workspaceId?: string; workspaceName?: string } = $props();
 
   const locale = appLocale();
 
@@ -43,7 +44,11 @@
   let fromAccount = $derived($fiscalQuery.data?.source === 'account');
 </script>
 
-<RecordHead crumbs={[{ label: t('settings.title', locale) }]} title={t('settings.nav_space', locale)}>
+<!-- The title names the space it edits (neon M6); the address says what it is. -->
+<RecordHead
+  crumbs={[{ label: t('settings.title', locale) }, ...(workspaceName ? [{ label: t('settings.nav_space', locale) }] : [])]}
+  title={workspaceName ? spaceName(workspaceName) : t('settings.nav_space', locale)}
+>
   {#snippet facts()}<span>{t('settings.space_sub', locale)}</span>{/snippet}
 </RecordHead>
 

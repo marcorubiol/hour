@@ -24,6 +24,7 @@
   import PersonPicker from '$lib/components/PersonPicker.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { appLocale, t } from '$lib/i18n';
+  import { crewRoleWord } from '$lib/crew-role';
 
   interface Props {
     projectId: string;
@@ -135,13 +136,13 @@
         {#each cast as m (m.id)}
           <li class="cast__row">
             <span class="cast__name">{m.person?.full_name ?? t('perf.cast_unknown_person', locale)}</span>
-            <span class="cast__role">{m.role}</span>
+            <span class="cast__role">{crewRoleWord(m.role, locale)}</span>
             <!-- Role and phone, as the venue's contacts (ADR-177 § 4: the two records mirror). -->
             {#if m.person?.phone}<a class="cast__phone" href={`tel:${m.person.phone}`}>{m.person.phone}</a>{/if}
+            <!-- Removing is a quiet verb, not a red button beside a phone (neon M7). -->
             <Button
-              variant="secondary"
+              variant="quiet"
               size="s"
-              tone="warn"
               label={t('perf.cast_remove_named', locale, {
                 name: m.person?.full_name ?? t('perf.cast_this_person', locale),
               })}

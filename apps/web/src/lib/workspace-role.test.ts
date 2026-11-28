@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
   homeWorkspace,
+  importSpaces,
   isGuestIn,
   settingsSectionsFor,
+  settingsWorkspace,
   spaceWriteWorkspaces,
   taskWorkspaces,
   withMyRole,
@@ -58,6 +60,21 @@ describe('a door points at a space that takes it, never at the first one', () =>
   });
 });
 
+describe('settingsWorkspace: the company, not the personal space', () => {
+  const own = { id: 'own', kind: 'personal' as const, my_role: 'owner' as const };
+  const cia = { id: 'cia', kind: 'team' as const, my_role: 'admin' as const };
+  const band = { id: 'band', kind: 'team' as const, my_role: 'member' as const };
+  const guest = { id: 'guest', kind: 'team' as const, my_role: 'guest' as const };
+  const all = [own, cia, band, guest];
+  test('the one in scope, else the last company, else the first company, else their own', () => {
+    expect(settingsWorkspace(all, [own], 'band')?.id).toBe('own');
+    expect(settingsWorkspace(all, all, 'band')?.id).toBe('band');
+    expect(settingsWorkspace(all, all, null)?.id).toBe('cia');
+    expect(settingsWorkspace(all, [guest], null)?.id).toBe('cia');
+    expect(settingsWorkspace([own, guest], [own, guest], 'guest')?.id).toBe('own');
+  });
+});
+
 describe('settings in a space they are a guest of', () => {
   const ALL = ['profile', 'workspaces', 'space', 'lenses'] as const;
   test('only the profile', () => {
@@ -93,5 +110,21 @@ describe('withMyRole: the caller\'s own membership rows on each workspace', () =
       ['equip', 'all', 'board'],
       [null, null, null],
     ]);
+  });
+});
+
+describe('importSpaces (H4, 28-11)', () => {
+  const spaces = [
+    { id: 'me', kind: 'personal' as const },
+    { id: 'cia', kind: 'team' as const },
+    { id: 'other', kind: 'team' as const },
+  ];
+  test('sin alcance, un espacio de equipo antes que el personal', () => {
+    expect(importSpaces(spaces, null)).toEqual(['cia', 'other', 'me']);
+  });
+  test('el espacio del alcance va primero, también el personal', () => {
+    expect(importSpaces(spaces, 'other')).toEqual(['other', 'cia', 'me']);
+    expect(importSpaces(spaces, 'me')).toEqual(['me', 'cia', 'other']);
+    expect(importSpaces(spaces, 'gone')).toEqual(['cia', 'other', 'me']);
   });
 });

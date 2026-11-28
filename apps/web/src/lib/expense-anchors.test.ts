@@ -35,18 +35,31 @@ describe('boloInScope (Cuentas and the shell\'s expense, 163)', () => {
 
 describe('expenseAnchors', () => {
   const line = { id: 'l1', name: 'Gira', projectName: 'MaMeMi', workspaceId: 'w1' } as NavLine;
-  it('the lines of the bolos first, once each, then the bolos with their place', () => {
+  const at = (day: string, last = day) => ({ first_performed_at: day, last_performed_at: last });
+  it('the bolos first with their place and date, nearest to today on top, then their lines once', () => {
     const out = expenseAnchors(
-      [bolo('b1', { line_id: 'l1', venue_name: 'Antic', city: 'Barcelona' }), bolo('b2', { line_id: 'l1' })],
+      [
+        bolo('far', { line_id: 'l1', venue_name: 'Azkuna', city: 'Bilbao', ...at('2027-01-16') }),
+        bolo('today', { line_id: 'l1', venue_name: 'Arniches', city: 'Zaragoza', ...at('2026-11-27', '2026-11-29') }),
+        bolo('past', { ...at('2026-11-20') }),
+        bolo('nodate'),
+      ],
       new Map([['l1', line]]),
       'es',
+      { today: '2026-11-28' },
     );
-    expect(out.map((a) => a.value)).toEqual(['line:l1', 'bolo:b1', 'bolo:b2']);
-    expect(out[1].label).toContain('Antic, Barcelona');
-    expect(out[2].label).toContain('MaMeMi');
+    expect(out.map((a) => a.value)).toEqual(['bolo:today', 'bolo:past', 'bolo:far', 'bolo:nodate', 'line:l1']);
+    expect(out[0].label).toContain('Arniches, Zaragoza');
+    expect(out[0].label).toContain('27');
+    expect(out[2].label).toContain('16');
+    expect(out[3].label).toContain('MaMeMi');
     expect(out.every((a) => a.workspaceId === 'w1')).toBe(true);
   });
-  it('nothing without bolos', () => {
+  it('offers a line with no bolo yet', () => {
+    const creation = { id: 'l2', name: 'Creación', projectName: 'Fil de Pluja', workspaceId: 'w1' } as NavLine;
+    expect(expenseAnchors([], new Map(), 'es', { lines: [creation] }).map((a) => a.value)).toEqual(['line:l2']);
+  });
+  it('nothing without bolos or lines', () => {
     expect(expenseAnchors([], new Map(), 'es')).toEqual([]);
   });
 });

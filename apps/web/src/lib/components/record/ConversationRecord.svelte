@@ -37,6 +37,9 @@
   import { attachmentKey, type AttachmentType } from '$lib/whatsapp-export';
   import { conversationsListHref } from '$lib/conversations-return.svelte';
   import { docTitle } from '$lib/doc-title';
+  import { page } from '$app/state';
+  import { goto } from '$app/navigation';
+  import { NEXT_STEP_HASH } from '$lib/call-log';
   import { lensOn } from '$lib/lenses.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
@@ -148,6 +151,8 @@
   // «+ Opción con esta sala» (ADR-138 § 3, ADR-102): el trato nace aquí, con
   // el proyecto y la sala de la conversación, y ya colgado de ella.
   let canOpenBolo = $derived(Boolean(conv?.can_edit && conv?.project));
+  /** Los bolos de su espectáculo: donde vive uno sin fecha (no en el Planificador). */
+  let projectBolosHref = $derived(conv?.project?.slug ? `/h/${workspaceSlug}/project/${conv.project.slug}#bolos` : null);
   const openBolo = createMutation({
     mutationFn: () =>
       mutateJSON<{ bolo?: unknown }>('POST', '/api/money/bolos', {
@@ -160,7 +165,13 @@
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['conversation-bolos', conv?.id ?? ''] });
       void queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
-      addToast({ tone: 'success', message: t('conversations.bolo_opened', locale) });
+      // Sin fecha no sale en el Planificador (H5): dónde está de verdad, con su enlace.
+      const href = projectBolosHref;
+      addToast({
+        tone: 'success',
+        message: t('conversations.bolo_opened', locale, { project: conv?.project?.name ?? '' }),
+        action: href ? { label: t('conversations.bolo_see', locale), run: () => void goto(href) } : undefined,
+      });
     },
     onError: (err) =>
       addToast({
@@ -395,10 +406,17 @@
     },
   });
   let nextOpen = $state(false);
+  /** Desde una llamada apuntada (`nextStepHref`, H7): el siguiente paso, abierto. Una vez por llegada. */
+  let nextAskedFor = '';
+  $effect(() => {
+    if (!conv || inPeek || page.url.hash !== NEXT_STEP_HASH || nextAskedFor === page.url.href) return;
+    nextAskedFor = page.url.href;
+    nextOpen = true;
+  });
   /** El turno de la lista y de Hoy, la misma función (`shownTurn`, tarea 130). */
   let turn = $derived(
     conv
-      ? shownTurn({ ...relationInputOf(conv), reply_settled_at: conv.reply_settled_at, next_action_at: conv.next_action_at }, new Date())
+      ? shownTurn({ ...relationInputOf(conv), reply_settled_at: conv.reply_settled_at, next_action_at: conv.next_action_at, bolos }, new Date())
       : null,
   );
   /** Un siguiente paso vencido se dice en la línea de hechos, sin franja aparte. */
@@ -681,7 +699,8 @@
         {@const when = b.first_performed_at ? dayMonth(b.first_performed_at) : t('conversations.bolo_undated', locale)}
         <span class="chat__fact" data-testid="conversation-fact-bolo">
           <span class="chat__fact-label">{t('thread.bolo', locale)}</span>
-          {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a>{:else}{when}{/if}
+          {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
+            >{:else if projectBolosHref}<a href={projectBolosHref}>{when}</a>{:else}{when}{/if}
           · {performanceStatusLabel(b.status, locale)}
         </span>
       {/each}
@@ -938,7 +957,8 @@
           {#each bolos as b (b.bolo_id)}
             {@const when = b.first_performed_at ? dayMonth(b.first_performed_at) : t('conversations.bolo_undated', locale)}
             <p class="details__line">
-              {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a>{:else}{when}{/if}
+              {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
+            >{:else if projectBolosHref}<a href={projectBolosHref}>{when}</a>{:else}{when}{/if}
               · {performanceStatusLabel(b.status, locale)}{#if b.function_count > 1}<span class="muted">
                   · {t('perf.bolo_functions_other', locale, { n: b.function_count })}</span
                 >{/if}

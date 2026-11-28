@@ -81,7 +81,7 @@
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
   import { daysBetween } from '$lib/away';
   import { passFigure, passWhenWord } from '$lib/pass-read';
-  import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import { hotelPlace, logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import type { RoadsheetTrip } from '$lib/roadsheet';
@@ -883,7 +883,8 @@
           text: t('record.missing_roadsheet', locale),
           verbs: [
             // «Compartir» opens for everyone: the links for an editor, the preview for whoever cannot manage them.
-            { label: t('record.verb_share', locale), onclick: () => (shareOpen = true) },
+            // While this line offers it, the thumb row drops its own «Compartir»: this one carries its test id.
+            { label: t('record.verb_share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' },
           ],
         };
     }
@@ -1046,7 +1047,10 @@
     // «Compartir» (ADR-222, ADR-230): sharing lives in the pass. The dialog
     // opens for everyone; whoever cannot edit the performance cannot manage
     // links (the endpoint would answer 403), so it shows them only the preview.
-    out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+    // While «Hoja de ruta sin compartir» offers it right above, once (neon M7).
+    if (!missing.some((m) => m.kind === 'roadsheet_unshared')) {
+      out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+    }
     return out;
   });
 
@@ -1147,6 +1151,8 @@
 
   let logistics = $derived(logisticsLines(perf?.logistics));
   let hotelLine = $derived(logistics.hotel ?? null);
+  /** The hotel's «Mapa», when its line holds an address (ADR-256). */
+  let hotelMap = $derived(hotelPlace(hotelLine));
   let dayExtras = $derived<ExtraStop[]>([
     ...tripExtras,
     // The show without an hour: a stop with a dash (the running order drops
@@ -1651,6 +1657,9 @@
       {:else if stop.kind === 'night'}
         <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
         {#if hotelLine}<span class="hours__n">{hotelLine}</span>{/if}
+        {#if hotelMap}
+          <span class="perf__hang-acts"><MapLink class="perf__hang-act" parts={hotelMap} changeIn="settings">{t('ahora.map', locale)}</MapLink></span>
+        {/if}
       {:else}
         {@const trip = stop as TripStop}
         <span class="hours__w"

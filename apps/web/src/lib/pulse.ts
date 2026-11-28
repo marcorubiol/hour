@@ -8,6 +8,10 @@
  *   NEXT  [ÚO] 20h  CALL 15h30
  *         Teatre Principal
  *
+ * NOW HAS MOVED to today's agenda (`agendaNow` in $lib/day-agenda, ADR-256):
+ * the card and the rail read one answer, written ends and free moments
+ * included. What follows on segments is the rule that answer keeps.
+ *
  * ── THE DAY IS SEGMENTS, NOT EVENTS ────────────────────────────────────
  * A run sheet is a list of moments with no durations on file, so «what is
  * happening» cannot be read off an event — only off the gap between two of
@@ -73,7 +77,9 @@ export type PulseWord =
   /** A trip's stage (ADR-146): the train, the taxi. Its word is the mode. */
   | { of: 'stage'; key: TransportMode }
   /** `label` is the free text an `other` date carries instead of a kind. */
-  | { of: 'kind'; key: string; label: string | null };
+  | { of: 'kind'; key: string; label: string | null }
+  /** A moment somebody named («Dinar»): its word is its own. */
+  | { of: 'moment'; label: string };
 
 /** The row an answer came from, with everything the rail draws about it. */
 export interface PulseRef {
@@ -102,14 +108,6 @@ export interface PulseRef {
   family: StatusFamily;
 }
 
-interface PulseNow {
-  /** What you are in. Null is the real answer «free», never «unknown». */
-  doing: { word: PulseWord; ref: PulseRef } | null;
-  /** The next boundary of the day, when there is one and it falls today.
-      Null → the rail draws a dash; it never guesses an end. */
-  until: { at: string; tz: string | null } | null;
-}
-
 export interface PulseNext {
   ref: PulseRef;
   /** What it IS — a show, a rehearsal, a travel day. An hour and a venue
@@ -127,8 +125,8 @@ export interface PulseNext {
   today: boolean;
 }
 
+/** NOW is not here: it is today's agenda (`agendaNow`, ADR-256), one rule with Hoy's card. */
 interface Pulse {
-  now: PulseNow;
   next: PulseNext | null;
 }
 
@@ -141,13 +139,16 @@ interface PulseInput {
   /** The person axis, already resolved. Inactive (nobody pinned, or a login
       with no person) means the pulse speaks for the whole company. */
   axis?: PersonAttributionScope | null;
+  /** The viewer's person: today's agenda leaves out a trip that is not
+      theirs (`notYourTrip`, ADR-256). Absent: every trip stays. */
+  me?: string | null;
   /** Which rows NEXT may name. Absent: every row. Calm passes its rule
       (`railNextShows`, enmienda a ADR-096 § 5); NOW never asks it. */
   nextKeeps?: (ref: PulseRef) => boolean;
 }
 
 /** What a reader of the rows needs: the feeds, the zone and the person axis. */
-export type PulseInputRows = Pick<PulseInput, 'performances' | 'dates' | 'axis' | 'viewerTz'>;
+export type PulseInputRows = Pick<PulseInput, 'performances' | 'dates' | 'axis' | 'viewerTz' | 'me'>;
 
 /** A stretch of the day one row occupies. `hard` = the end is a real
     moment; soft means «until the day is out», which is not an hour. */
@@ -329,12 +330,10 @@ function dateEntry(d: DateEvent, viewerTz: string, attribution: PersonAttributio
 }
 
 /**
- * NOW and NEXT for one moment in time.
- *
- * Both rows read the same entries, so they can never disagree about what is
- * on: NEXT is simply the first row whose naming moment is still ahead, which
- * is why a gig you are already loading in for stays NEXT until its own hour
- * passes — the sheet's next moment IS what comes next.
+ * NEXT for one moment in time: the first row whose naming moment is still
+ * ahead, so a gig you are loading in for stays NEXT until its own hour. The
+ * rail says the sheet's next moment instead while you are inside it
+ * (`agendaNow().then`, ADR-256).
  */
 /** Whose function this is, by the pulse's rule: with an active person axis
     it asks the axis; without one every function speaks. The Desk reads the
@@ -449,42 +448,6 @@ export function computePulse(input: PulseInput, now: Date): Pulse {
 
   const entries = pulseEntries(input);
 
-  // ── NOW ──────────────────────────────────────────────────────────────
-  // The innermost segment wins: a rehearsal inside a residency is what you
-  // are DOING; the residency is only where you are.
-  let doing: Segment | null = null;
-  for (const entry of entries) {
-    for (const segment of entry.segments) {
-      if (segment.from <= t && t < segment.to && (!doing || segment.from > doing.from)) {
-        doing = segment;
-      }
-    }
-  }
-
-  // UNTIL (ADR-151 follow-up, the card's rule, so the rail and Hoy agree):
-  // what you are in ends at its own end when that is a real moment («carga
-  // hasta las 17h», even with a rehearsal at 14h30 in between: that is NEXT,
-  // not its end). A soft end, or an all-day row, runs until the next thing
-  // starts; free time too.
-  let boundaryAt = Number.POSITIVE_INFINITY;
-  let boundaryTz: string | null = null;
-  const consider = (at: number, tz: string | null) => {
-    if (!Number.isFinite(at) || at <= t || at >= boundaryAt) return;
-    boundaryAt = at;
-    boundaryTz = tz;
-  };
-  if (doing?.hard && !doing.allDay) {
-    consider(doing.to, doing.tz);
-  } else {
-    for (const entry of entries) {
-      for (const segment of entry.segments) consider(segment.from, segment.tz);
-    }
-  }
-
-  const untilIso = Number.isFinite(boundaryAt) ? new Date(boundaryAt).toISOString() : null;
-  const until =
-    untilIso && dayKeyInTz(untilIso, viewerTz) === today ? { at: untilIso, tz: boundaryTz } : null;
-
   // ── NEXT ─────────────────────────────────────────────────────────────
   // The first row still ahead (`nextKeyOf`); of two at the same instant, the
   // one the feeds bring first.
@@ -498,10 +461,7 @@ export function computePulse(input: PulseInput, now: Date): Pulse {
     nextKey = key;
   }
 
-  return {
-    now: { doing: doing ? { word: doing.word, ref: doing.ref } : null, until },
-    next: next ? toNext(next, today) : null,
-  };
+  return { next: next ? toNext(next, today) : null };
 }
 
 /**

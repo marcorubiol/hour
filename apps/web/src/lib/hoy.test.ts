@@ -23,6 +23,8 @@ import {
   waitingDrawsPills,
   waitingPills,
   waitingRowCount,
+  whoGoes,
+  composerSpace,
 } from './hoy';
 import { resolveScope, type NavLine, type NavProject, type NavWorkspace } from './nav';
 import { upcoming } from './pulse';
@@ -420,11 +422,9 @@ describe('visibleComingTiles and comingPlace (Hoy desktop 3×2)', () => {
     expect(withLateUrgent.at(-1)?.day).toBe('2026-11-21');
   });
 
-  it('does not prepend «to» when a travel title already starts with a travel word or the prefix', () => {
+  it('a trip named by its ends reads as is; one that knows only where it goes reads «to …» (ADR-257)', () => {
     expect(comingPlace({ lead: 'to', name: 'Donostia', city: null }, 'to')).toBe('to Donostia');
-    expect(comingPlace({ lead: 'to', name: 'Tornada Getxo', city: null }, 'to')).toBe('Tornada Getxo');
-    expect(comingPlace({ lead: 'to', name: 'Viatge / Gota', city: null }, 'to')).toBe('Viatge / Gota');
-    expect(comingPlace({ lead: 'to', name: 'a Bilbao', city: null }, 'a')).toBe('a Bilbao');
+    expect(comingPlace({ lead: null, name: 'Zaragoza → Barcelona', city: null }, 'a')).toBe('Zaragoza → Barcelona');
     expect(comingPlace({ lead: null, name: 'Kursaal', city: 'Manresa' }, 'to')).toBe('Manresa');
   });
 });
@@ -435,5 +435,30 @@ describe('comingLimit (ADR-250)', () => {
     expect(comingLimit(COMING_TILES_WIDE, true)).toBe(5);
     expect(comingLimit(COMING_TILES, false)).toBe(COMING_TILES);
     expect(comingLimit(1, true)).toBe(1);
+  });
+});
+
+describe('whoGoes: one source, each person once (ADR-256)', () => {
+  const names = new Map([['a', 'Anouk'], ['b', 'Bernat'], ['m', 'Marco']]);
+  it('«voy» is confirmed, the list without an answer is open, nobody twice', () => {
+    const p = {
+      person_ids: ['a', 'b', 'm', 'b'],
+      commitments: [
+        { person_id: 'a', state: 'going' as const },
+        { person_id: 'a', state: 'going' as const },
+        { person_id: 'm', state: 'not_going' as const },
+      ],
+    };
+    expect(whoGoes(p, names)).toEqual({ said: ['Anouk'], open: ['Bernat'] });
+  });
+});
+
+describe('composerSpace: «+» writes where today is (ADR-256)', () => {
+  const spaces = [{ id: 'personal' }, { id: 'cia' }, { id: 'other' }];
+  it('the space in scope, else today’s performance’s, else the last used, else the first', () => {
+    expect(composerSpace(spaces, ['other', 'cia', null])).toBe('other');
+    expect(composerSpace(spaces, [null, 'cia', 'other'])).toBe('cia');
+    expect(composerSpace(spaces, [null, 'gone', 'other'])).toBe('other');
+    expect(composerSpace(spaces, [null, null, null])).toBe('personal');
   });
 });

@@ -64,6 +64,19 @@
       .filter((g) => g.contacts.length > 0);
   }
 
+  /** Crew once per person and role, with the dates they work (neon M7): a
+      technician on twelve dates is one row, not twelve. */
+  export function crewByPerson(crew: LinePeople['crew']) {
+    const rows = new Map<string, LinePeople['crew'][number] & { dates: number }>();
+    for (const c of crew) {
+      const key = `${c.person?.id ?? c.id}|${c.role}`;
+      const row = rows.get(key);
+      if (row) row.dates += 1;
+      else rows.set(key, { ...c, dates: 1 });
+    }
+    return [...rows.values()];
+  }
+
   /** Nobody in any of the three groups: the module is not drawn. */
   export function teamIsEmpty(people: LinePeople): boolean {
     return people.cast.length === 0 && people.crew.length === 0 && venueGroupsOf(people).length === 0;
@@ -87,6 +100,7 @@
   import { toStore } from 'svelte/store';
   import { dayLabel } from '$lib/datetime';
   import { appLocale, t } from '$lib/i18n';
+  import { crewRoleWord } from '$lib/crew-role';
 
   let {
     line,
@@ -141,7 +155,7 @@
                     {:else}
                       {c.person?.full_name ?? '—'}
                     {/if}
-                    <span class="ppl__row-role">{c.role}</span>
+                    <span class="ppl__row-role">{crewRoleWord(c.role, locale)}</span>
                   </span>
                   {#if c.person && (c.person.email || c.person.phone)}
                     <span class="ppl__row-contact">
@@ -165,7 +179,7 @@
           <p class="eyebrow eyebrow--sub ppl__sub">{t('line.team_crew', locale)}</p>
           {#if people.crew.length > 0}
             <ul class="ppl__rows" role="list">
-              {#each people.crew as c (c.id)}
+              {#each crewByPerson(people.crew) as c (c.id)}
                 <li>
                   <span class="ppl__row-main">
                     {#if c.person?.slug}
@@ -173,7 +187,7 @@
                     {:else}
                       {c.person?.full_name ?? '—'}
                     {/if}
-                    <span class="ppl__row-role">{c.role}</span>
+                    <span class="ppl__row-role">{crewRoleWord(c.role, locale)}</span>
                   </span>
                   {#if c.person && (c.person.email || c.person.phone)}
                     <span class="ppl__row-contact">
@@ -185,7 +199,9 @@
                       {/if}
                     </span>
                   {/if}
-                  {#if c.performance}
+                  {#if c.dates > 1}
+                    <span class="ppl__row-perf">{t('perf.bolo_functions_other', locale, { n: c.dates })}</span>
+                  {:else if c.performance}
                     {#if c.performance.slug}
                       <a
                         class="ppl__row-perf"

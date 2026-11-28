@@ -3,7 +3,7 @@
  * the past dims, the show stays marked.
  */
 import { describe, expect, test } from 'vitest';
-import { agendaDay, agendaPoints, agendaRows, dayAgenda } from './day-agenda';
+import { agendaDay, agendaNow, agendaPoints, agendaRows, dayAgenda, theirTrips } from './day-agenda';
 import { dayThings } from './desk-bands';
 import { buildPersonAttribution } from './people';
 import type { DateEvent, PerformanceEvent } from './month-events';
@@ -283,5 +283,67 @@ describe('the same rows as the pulse', () => {
 
   test('a cancelled row is not on the day', () => {
     expect(agendaPoints({ ...input, performances: [{ ...show, status: 'cancelled' }] }, DAY).some((p) => p.ref.id === 'p-show')).toBe(false);
+  });
+});
+
+describe('one now for the rail and the card (ADR-256)', () => {
+  // Carga 12–15h, Dinar 15–16h (a free moment), prueba de sonido 17h, función 20h.
+  const day = perf({
+    id: 'p-day',
+    start_at: iso('20:00'),
+    schedule: [
+      { kind: 'load_in', label: null, at: iso('12:00'), ends_at: iso('15:00') },
+      { kind: null, label: 'Dinar', at: iso('15:00'), ends_at: iso('16:00') },
+      { kind: 'soundcheck', label: null, at: iso('17:00'), ends_at: null },
+      { kind: 'start', label: null, at: iso('20:00'), ends_at: null },
+    ],
+  });
+  const only = { performances: [day], dates: [], viewerTz: TZ };
+
+  test('a moment lasts until its written end: Dinar until 16h, not until the soundcheck', () => {
+    const a = dayAgenda(only, DAY, at('15:15'));
+    expect(a.points[a.current!].what).toEqual({ of: 'moment', key: null, label: 'Dinar' });
+    expect(a.until).toBe(iso('16:00'));
+    const now = agendaNow(only, at('15:15'));
+    expect(now.doing?.word).toEqual({ of: 'moment', label: 'Dinar' });
+    expect(now.until?.at).toBe(iso('16:00'));
+  });
+
+  test('between the end and the next moment you are free until it', () => {
+    const a = dayAgenda(only, DAY, at('16:15'));
+    expect(a.current).toBeNull();
+    expect(word(a, a.next)).toBe('soundcheck');
+    const now = agendaNow(only, at('16:15'));
+    expect(now.doing).toBeNull();
+    expect(now.until?.at).toBe(iso('17:00'));
+  });
+
+  test('inside a performance, what comes next is its next moment, not its first', () => {
+    expect(agendaNow(only, at('15:15')).then).toMatchObject({ word: { of: 'step', key: 'soundcheck' }, at: iso('17:00') });
+    expect(agendaNow(only, at('09:00')).then).toBeNull();
+  });
+});
+
+describe('the card is your day (ADR-256)', () => {
+  const ME = 'me';
+  const trip = (id: string, commitments: { person_id: string; state: 'going' | 'not_going' }[]) =>
+    date({ ...train, id, commitments } as Partial<DateEvent>);
+  const mine = { performances: [show], viewerTz: TZ, me: ME };
+
+  test('a trip you said «no puedo» to, or whose list names only others, leaves your day', () => {
+    const no = trip('d-no', [{ person_id: ME, state: 'not_going' }]);
+    const theirs = trip('d-theirs', [{ person_id: 'bernat', state: 'going' }]);
+    const yours = trip('d-yours', [{ person_id: ME, state: 'going' }]);
+    const open = trip('d-open', []);
+    const ids = (dates: DateEvent[]) => new Set(agendaPoints({ ...mine, dates }, DAY).map((p) => p.ref.id));
+    expect(ids([no, theirs]).has('d-no')).toBe(false);
+    expect(ids([no, theirs]).has('d-theirs')).toBe(false);
+    expect(ids([yours, open])).toEqual(new Set(['p-show', 'd-yours', 'd-open']));
+    expect(theirTrips({ ...mine, dates: [no, theirs, yours, open] }, DAY).map((d) => d.id)).toEqual(['d-no', 'd-theirs']);
+  });
+
+  test('without a person, every trip stays', () => {
+    const theirs = trip('d-theirs', [{ person_id: 'bernat', state: 'going' }]);
+    expect(agendaPoints({ performances: [], dates: [theirs], viewerTz: TZ }, DAY)).toHaveLength(1);
   });
 });

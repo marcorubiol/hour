@@ -41,7 +41,7 @@ function slipOf(id: string, cert: Slip['cert'], name: string, projectId = 'p1'):
     cert,
     name,
     lead: null,
-    origin: null,
+    subtitle: null,
     city: 'Igualada',
     country: 'ES',
     time: { primary: '20h', end: null, secondary: null },

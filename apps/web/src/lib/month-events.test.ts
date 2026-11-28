@@ -269,37 +269,62 @@ describe('dateSlip', () => {
     expect(dateSlip(dateRow(), CTX).href).toBeNull();
   });
 
-  describe('a trip (ADR-089)', () => {
+  describe('a trip is named by its ends (ADR-089, ADR-257)', () => {
     const trip = (over: Partial<DateEvent> = {}) => dateRow({ kind: 'travel_day', ...over });
 
-    test('names the written destination, with its origin under it', () => {
-      const s = dateSlip(trip({ origin_city: 'Barcelona', destination_city: 'Sevilla', city: 'Sevilla' }), CTX);
-      expect(s.name).toBe('Sevilla');
-      expect(s.lead).toBe('to');
-      expect(s.origin).toBe('Barcelona');
-      // The destination is the name, so it is not printed again as a city.
+    test('origin → destination is the name, and the title goes under it', () => {
+      const s = dateSlip(
+        trip({ origin_city: 'Barcelona', destination_city: 'Zaragoza', city: 'Zaragoza', title: "Furgoneta amb l'escenografia" }),
+        CTX,
+      );
+      expect(s.name).toBe('Barcelona → Zaragoza');
+      expect(s.lead).toBeNull();
+      expect(s.subtitle).toBe("Furgoneta amb l'escenografia");
+      // The ends are the name, so no place is printed again as a city.
       expect(s.city).toBeNull();
+      expect(s.title).toContain("Barcelona → Zaragoza · Furgoneta amb l'escenografia");
+    });
+
+    test('a title that is itself a route never becomes the name (Marco: «a Zaragoza → Barcelona»)', () => {
+      const s = dateSlip(trip({ origin_city: 'Zaragoza', destination_city: 'Barcelona', title: 'Barcelona → Zaragoza' }), CTX);
+      expect(s.name).toBe('Zaragoza → Barcelona');
+      expect(s.subtitle).toBe('Barcelona → Zaragoza');
+    });
+
+    test('a title that only repeats the route is not printed under it', () => {
+      const s = dateSlip(trip({ origin_city: 'Zaragoza', destination_city: 'Barcelona', title: 'Zaragoza -> barcelona' }), CTX);
+      expect(s.name).toBe('Zaragoza → Barcelona');
+      expect(s.subtitle).toBeNull();
     });
 
     test('a written origin wins over the deduced one', () => {
       const ctx = { ...CTX, originOf: () => 'Girona' };
-      const s = dateSlip(trip({ origin_city: 'Barcelona', destination_city: 'Sevilla' }), ctx);
-      expect(s.origin).toBe('Barcelona');
+      expect(dateSlip(trip({ origin_city: 'Barcelona', destination_city: 'Sevilla' }), ctx).name).toBe('Barcelona → Sevilla');
     });
 
     test('an old trip still reads its city and deduces where it left from', () => {
       const ctx = { ...CTX, originOf: () => 'Girona' };
-      const s = dateSlip(trip({ city: 'Sevilla', travel_direction: 'outbound' }), ctx);
+      expect(dateSlip(trip({ city: 'Sevilla', travel_direction: 'outbound' }), ctx).name).toBe('Girona → Sevilla');
+    });
+
+    test('with only where it goes: «to Sevilla», the title under it', () => {
+      const s = dateSlip(trip({ destination_city: 'Sevilla', title: 'Vuelta' }), CTX);
       expect(s.name).toBe('Sevilla');
-      expect(s.origin).toBe('Girona');
+      expect(s.lead).toBe('to');
+      expect(s.subtitle).toBe('Vuelta');
     });
 
     test('never says it leaves from where it goes', () => {
       const s = dateSlip(trip({ origin_city: 'Sevilla', destination_city: 'Sevilla' }), CTX);
-      expect(s.origin).toBeNull();
+      expect(s.name).toBe('Sevilla');
+      expect(s.lead).toBe('to');
     });
 
-    test('a trip with neither end nor direction has no lead', () => {
+    test('without a destination its title is all the name it has, and no lead', () => {
+      const s = dateSlip(trip({ title: 'Viatge / Gota' }), CTX);
+      expect(s.name).toBe('Viatge / Gota');
+      expect(s.lead).toBeNull();
+      expect(s.subtitle).toBeNull();
       expect(dateSlip(trip(), CTX).lead).toBeNull();
     });
   });

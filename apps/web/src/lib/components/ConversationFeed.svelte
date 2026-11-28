@@ -24,7 +24,7 @@
   import Button from '$lib/components/Button.svelte';
   import { viewerTimeZone } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
-  import { chatLast, chatTurn, chatWhen, chatWho, type ChatContext } from '$lib/chat-row';
+  import { chatLast, chatNextStep, chatTurn, chatWhen, chatWho, type ChatContext } from '$lib/chat-row';
   import { relationLabel } from '$lib/conversation-relation';
   import { SALES, TEAM, keyLabel, type WorkspaceTag } from '$lib/conversation-tags';
   import { feedKey, feedSections, feedTurnRow, type ConversationFeedView, type FeedConversationView, type FeedThreadRow } from '$lib/conversation-feed';
@@ -144,7 +144,7 @@
 
   /**
    * Lo que la fila añade a su nombre y a lo último: el seguimiento (nos toca
-   * sin que nos hayan escrito), el proyecto si hay varios, la etiqueta si se
+   * sin que nos hayan escrito) o su día si está por venir, el proyecto si hay varios, la etiqueta si se
    * mezclan. El turno lo dice la sección; con una etiqueta acotada, el turno
    * sigue en la fila, en tinta si nos toca.
    */
@@ -152,6 +152,8 @@
     const turn = turnOf(c);
     const out: ChatContext[] = [];
     if (turn && (!sectioned || turn.reason === 'follow_up')) out.push({ text: turn.text, ink: turn.ink });
+    const next = chatNextStep(c, new Date(), locale);
+    if (next) out.push({ text: next });
     if (showProject && mixedProjects) {
       const p = projectNameById.get(c.project_id);
       if (p) out.push({ text: p });

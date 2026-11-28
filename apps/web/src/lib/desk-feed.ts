@@ -57,6 +57,8 @@ export interface DeskConvInput {
   /** ADR-102: who the conversation is with; it titles the item when present. */
   organization?: { name: string } | null;
   project: { id: string; slug: string; name: string } | null;
+  /** The last message with a direction (`TURN_EMBEDS`): ours means we wait for them. */
+  last_turn?: { direction: 'inbound' | 'outbound' }[] | null;
 }
 
 /** The invoice as Cuentas reads it: aging needs its payments and payer. */
@@ -126,6 +128,10 @@ interface DeskFeedInput {
   tasks: TaskItem[];
   /** Only pass when the viewer can see fees; omit/empty to suppress money. */
   invoices?: DeskInvoiceInput[];
+  /** What each invoice carries from its bolo's advance (`boloCredits`, A2). */
+  invoiceCredits?: ReadonlyMap<string, number>;
+  /** Where each late invoice is chased (`chaseHrefs`); absent, its bolo in Cuentas. */
+  chaseHrefs?: ReadonlyMap<string, string>;
   /** A gig today keeps the quiet-day revive away (ADR-073). */
   showToday?: boolean;
   /**
@@ -344,12 +350,13 @@ function blankItem(over: Partial<DeskItem> & Pick<DeskItem, 'id' | 'concern' | '
 export function overdueInvoices(
   invoices: readonly DeskInvoiceInput[],
   now: Date,
+  credits: ReadonlyMap<string, number> = new Map(),
 ): { invoice: DeskInvoiceInput; owed: number; expectedOn: string }[] {
   const terms = observedPayerTermsDays([...invoices], invoices.flatMap((i) => i.payments ?? []));
   const out: { invoice: DeskInvoiceInput; owed: number; expectedOn: string }[] = [];
   for (const inv of invoices) {
     if (inv.status !== 'issued') continue;
-    const aging = invoiceAging({ ...inv, payments: inv.payments ?? [] }, terms, now);
+    const aging = invoiceAging({ ...inv, payments: inv.payments ?? [] }, terms, now, credits.get(inv.id) ?? 0);
     const owed = Number(inv.total) - aging.paidAmount;
     if (aging.state !== 'past-expected' || owed <= 0 || !aging.expectedOn) continue;
     out.push({ invoice: inv, owed, expectedOn: aging.expectedOn });
@@ -361,6 +368,27 @@ export function overdueInvoices(
 export function invoiceHref(inv: Pick<DeskInvoiceInput, 'lines'>): string {
   const bolo = inv.lines?.find((l) => l.bolo_id)?.bolo_id;
   return bolo ? `/h/books#bolo-${bolo}` : '/h/books';
+}
+
+/**
+ * Where a late invoice is chased, the same as Cuentas' «Reclamar» (ADR-125
+ * § 9): its bolo's conversation, when the bolo has one. Per invoice id; an
+ * invoice left out opens its bolo in Cuentas (`invoiceHref`).
+ */
+export function chaseHrefs(
+  invoices: readonly Pick<DeskInvoiceInput, 'id' | 'lines'>[],
+  bolos: readonly { id: string; conversation_id: string | null; project: { workspace_id: string } | null }[],
+  slugById: ReadonlyMap<string, string>,
+): Map<string, string> {
+  const boloById = new Map(bolos.map((b) => [b.id, b]));
+  const out = new Map<string, string>();
+  for (const inv of invoices) {
+    const id = inv.lines?.find((l) => l.bolo_id)?.bolo_id;
+    const b = id ? boloById.get(id) : undefined;
+    const slug = b?.project ? slugById.get(b.project.workspace_id) : undefined;
+    if (b?.conversation_id && slug) out.set(inv.id, `/h/${slug}/conversation/${b.conversation_id}`);
+  }
+  return out;
 }
 
 /** Build the full day-bucketed, fixed-order, concern-grouped Desk feed. */
@@ -481,7 +509,8 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
         subject: convSubject(e, locale),
         projectName: e.project?.name ?? '—',
         projectId: e.project?.id ?? null,
-        verbKey: conversationVerbKey(e.relation, overdue),
+        // «Te escribió» only when they did (ADR-256): our message last, with the step due, is «X no ha contestado · insistir».
+        verbKey: e.relation === 'talking' && e.last_turn?.[0]?.direction === 'outbound' ? 'chase' : conversationVerbKey(e.relation, overdue),
         overdue,
         conversationId: e.id,
         workspaceId: e.workspace_id ?? null,
@@ -515,7 +544,7 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
 
   // ── Money (derived, only when fees are visible): issued invoices past
   //    the date Cuentas expects them → "remind" calls, OVERDUE, owed shown.
-  for (const { invoice: inv, owed, expectedOn } of overdueInvoices(input.invoices ?? [], now)) {
+  for (const { invoice: inv, owed, expectedOn } of overdueInvoices(input.invoices ?? [], now, input.invoiceCredits)) {
     push(
       expectedOn,
       'money',
@@ -528,7 +557,7 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
         projectId: inv.project?.id ?? null,
         verbKey: 'remind',
         overdue: true,
-        href: invoiceHref(inv),
+        href: input.chaseHrefs?.get(inv.id) ?? invoiceHref(inv),
         amount: owed,
         currency: inv.currency,
       }),

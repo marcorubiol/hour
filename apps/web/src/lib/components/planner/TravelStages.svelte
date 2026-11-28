@@ -66,6 +66,7 @@
   import {
     TRANSPORT_MODES,
     chainedFrom,
+    stageLine,
     storedZone,
     zoneNote,
     type StageInput,
@@ -223,6 +224,14 @@
     }
     return { chain, zones, depart_at };
   }
+
+  /** The hour a new stage suggests: when the last one arrives, else the
+      shape of an hour («8h15»). A suggestion only: an empty hour is stored
+      as none, and the stage goes at the end. */
+  let clockHint = $derived.by(() => {
+    const last = stages.at(-1);
+    return last?.arrive_at ? clockText(last.arrive_at, arriveZoneOf(last)) : '8h15';
+  });
 
   /** Where the new stage leaves from, following the hour being typed. */
   let chain = $derived.by(() => {
@@ -406,22 +415,18 @@
     node.querySelector<HTMLInputElement>('input')?.select();
   }
 
-  /** `Barcelona → Madrid`: the cities, or the places where no city was given. */
+  /** `Barcelona → Madrid`: the cities, or the places when no city was given
+      or both are the same city (`stageLine`). */
   function route(s: TravelStageRow): string | null {
-    const a = s.from_city || s.from_place;
-    const b = s.to_city || s.to_place;
-    if (!a && !b) return null;
-    return `${a ?? '…'} → ${b ?? '…'}`;
+    return stageLine(s).route;
   }
 
   /** The faint line: the stations (when the main line did not already say
       them), the booking reference, the note. Only what somebody wrote. */
   function gloss(s: TravelStageRow): string | null {
     const parts: string[] = [];
-    const fp = s.from_city ? s.from_place : null;
-    const tp = s.to_city ? s.to_place : null;
-    // One station alone keeps its side of the arrow: `→ Teatre Romà`.
-    if (fp || tp) parts.push([fp, tp].map((x) => x ?? '').join(' → ').trim());
+    const places = stageLine(s).places;
+    if (places) parts.push(places);
     if (s.reference) parts.push(s.reference);
     if (s.notes) parts.push(s.notes);
     return parts.length ? parts.join(' · ') : null;
@@ -644,7 +649,7 @@
                 class="hours__in hours__in--clock"
                 aria-label={t('planner.trip_depart', locale)}
                 aria-invalid={aBad}
-                placeholder="8h15"
+                placeholder={clockHint}
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
@@ -666,7 +671,7 @@
                   bind:value={aFrom}
                   bind:picked={aFromPick}
                   label={t('planner.trip_from', locale)}
-                  placeholder={chain.city || chain.place || t('planner.trip_from_ph', locale)}
+                  placeholder={chain.place || chain.city || t('planner.trip_from_ph', locale)}
                   {prefer}
                   spaceTz={tz}
                   {locale}

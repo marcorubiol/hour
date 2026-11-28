@@ -51,6 +51,7 @@
   import {
     boloMoney,
     boloStatusLabel,
+    collectTarget,
     contractState,
     fmtFee,
     invoicesByBolo,
@@ -454,7 +455,7 @@
         <span class="bolo-record__num">{fmt(money!.fee, money!.currency)}</span>
         {#if money!.fee !== null || money!.collected > 0}
           <span class="bolo-record__num"
-            >{t('books.collected_of', locale, { collected: fmt(money!.collected, money!.currency), fee: fmt(money!.fee, money!.currency) })}</span
+            >{t('books.collected_of', locale, { collected: fmt(money!.collected, money!.currency), fee: fmt(collectTarget(money!), money!.currency) })}</span
           >
         {/if}
       {/snippet}

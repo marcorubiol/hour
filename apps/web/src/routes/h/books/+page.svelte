@@ -62,6 +62,7 @@
     boloMoney,
     boloSeason,
     boloStatusLabel,
+    collectTarget,
     esTaxLines,
     expectedInflow,
     fmtFee,
@@ -69,6 +70,7 @@
     fmtMoney,
     fmtMoneyCompact,
     invoicesByBolo as groupInvoicesByBolo,
+    boloCredits,
     invoiceStatusLabel,
     isQuietPosition,
     LEDGER_FILTERS,
@@ -229,6 +231,7 @@
   let today = $derived(new Date(nowMs));
 
   let docsByBolo = $derived(groupInvoicesByBolo(invoices));
+  let credits = $derived(boloCredits(bolos, docsByBolo));
   let termsByPayer = $derived(observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)));
   let ctx = $derived<MoneyContext>({ invoicesByBolo: docsByBolo, termsByPayer, modeOf: boloMode, today, seasonStarts: seasonStarts() });
   let moneyById = $derived(new Map(bolos.map((b) => [b.id, boloMoney(b, ctx)])));
@@ -465,6 +468,11 @@
     const url = new URL(location.href);
     url.hash = expandedId ? `bolo-${expandedId}` : '';
     replaceState(url, {});
+  }
+  /** A click anywhere on the row opens its sheet; its own buttons keep theirs (the venue one is the keyboard path). */
+  function rowClick(event: MouseEvent, b: MoneyBolo) {
+    if ((event.target as HTMLElement).closest('button, a, input, select')) return;
+    toggleRow(b);
   }
 
   const shortDayFormat = new Intl.DateTimeFormat(localeTag, { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -752,6 +760,9 @@
 
   // ── Se debe al equipo (79, ADR-170): advances not yet given back ──────
   let owed = $derived(owedToTeam(expenses));
+  // What «Se debe al equipo» already lists is not listed again below it (A5).
+  let owedIds = $derived(new Set(owed.flatMap((o) => o.items.map((e) => e.id))));
+  let otherExpenses = $derived(expenses.filter((e) => !owedIds.has(e.id)));
   const setReimbursed = createMutation({
     mutationFn: ({ id, reimbursed }: { id: string; reimbursed: boolean }) =>
       mutateJSON('POST', `/api/expenses/${id}/reimbursed`, { reimbursed }),
@@ -984,7 +995,7 @@
           {#each shownPosition as pos, i (pos.currency)}
             {#if i > 0 && isQuietPosition(pos)}
             {#if pos.sold > 0 || pos.holds > 0}
-            <p class="figs__quiet" data-currency={pos.currency}>{t('books.fig_quiet_currency', locale, { amount: fmtMoneyCompact(pos.sold), currency: pos.currency, season: seasonLabel(season, startMonth) })}{#if pos.holds > 0}{` · ${t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}`}{/if}</p>
+            <p class="figs__quiet" data-currency={pos.currency}>{t('books.fig_quiet_currency', locale, { amount: fmtCurrency(pos.sold, pos.currency), season: seasonLabel(season, startMonth) })}{#if pos.holds > 0}{` · ${t('books.fig_holds', locale, { amount: fmtMoneyCompact(pos.holds), n: pos.holdsCount })}`}{/if}</p>
             {/if}
             {:else}
             <div class="figs__row" data-currency={pos.currency}>
@@ -1108,7 +1119,7 @@
               {@render ghost(3)}
             {:else}
               {#each position.filter((p) => p.overdue > 0) as p (p.currency)}
-                <p class="mny__note inflow__overdue">{t('books.inflow_plus_overdue', locale, { amount: fmtMoneyCompact(p.overdue), currency: p.currency })}</p>
+                <p class="mny__note inflow__overdue">{t('books.inflow_plus_overdue', locale, { amount: fmtCurrency(p.overdue, p.currency) })}</p>
               {/each}
               {#each inflow as f (f.currency)}
                 {@const max = Math.max(1, ...f.months.map((m) => m.expected + m.contracted))}
@@ -1207,7 +1218,8 @@
                     {@const m = moneyOf(b)}
                     {@const pill = collectLabel(b, m)}
                     {@const open = expandedId === b.id}
-                    <tr class="book__row" class:is-open={open} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined}>
+                    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                    <tr class="book__row" class:is-open={open} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
                         <button type="button" class="book__toggle" aria-expanded={open} aria-controls={`bolo-sheet-${b.id}`} onclick={() => toggleRow(b)}>
@@ -1247,7 +1259,7 @@
                                 {#each docs as d (d.id)}
                                   <p>
                                     <button type="button" class="sheet__link" onclick={() => void showDocument(d.id)}>{d.number ?? invoiceStatusLabel(d.status, locale)}</button>
-                                    · {invoiceStatusLabel(d.status, locale)} · <span class="sheet__num">{fmtMoney(Number(d.total))} {d.currency}</span>
+                                    {#if d.number}· {invoiceStatusLabel(d.status, locale)}{/if} · <span class="sheet__num">{fmtFee(Number(d.total), d.currency)}</span>
                                     {#if d.doc_type === 'proforma'}· <a class="sheet__a" href={`/proforma/${d.id}`} target="_blank" rel="noopener">{t('proforma.print', locale)}</a>{/if}
                                   </p>
                                   {#if d.id === m.doc?.id && m.aging?.expectedOn && d.status === 'issued'}
@@ -1258,7 +1270,7 @@
                             </div>
                             <div class="sheet__col">
                               <p class="sheet__h">{t('books.sheet_money', locale)}</p>
-                              <p class="sheet__num">{t('books.collected_of', locale, { collected: fmtMoney(m.collected), fee: m.fee === null ? DASH : fmtMoney(m.fee) })}</p>
+                              <p class="sheet__num">{t('books.collected_of', locale, { collected: fmtMoney(m.collected), fee: collectTarget(m) === null ? DASH : fmtMoney(collectTarget(m)!) })}</p>
                               {#if spent.length > 0}
                                 <p class="sheet__faint">{t('books.expenses', locale)}: {spent.map((e) => `${e.description} ${fmtMoney(Number(e.amount))}`).join(' · ')}</p>
                               {/if}
@@ -1285,7 +1297,7 @@
           {#if invoicesError}
             {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
           {:else}
-            <MoneyInvoices {invoices} {payers} focusId={focusInvoiceId} />
+            <MoneyInvoices {invoices} {payers} {credits} focusId={focusInvoiceId} />
           {/if}
         {:else}
           <div class="mny__section-head">
@@ -1317,7 +1329,7 @@
                           <span class="mny__cell-date">{e.incurred_on ? dayLabel(e.incurred_on) : DASH}</span>
                           <span class="mny__expense-description">{e.description}</span>
                           <span><Button size="xs" variant="secondary" disabled={$setReimbursed.isPending} onclick={() => $setReimbursed.mutate({ id: e.id, reimbursed: true })}>{t('books.reimbursed_mark', locale)}</Button></span>
-                          <strong>{fmtMoney(e.amount)} {e.currency}</strong>
+                          <strong>{fmtFee(e.amount, e.currency)}</strong>
                         </li>
                       {/each}
                     </ul>
@@ -1326,12 +1338,12 @@
               </section>
             {/if}
             <ul class="mny__expenses" role="list">
-              {#each expenses as expense (expense.id)}
+              {#each otherExpenses as expense (expense.id)}
                 <li>
                   <span class="mny__cell-date">{expense.incurred_on ? dayLabel(expense.incurred_on) : DASH}</span>
                   <span class="mny__expense-description"><b>{expense.description}</b>{#if expense.counterparty}<span class="mny__expense-counter">{' · '}{expense.counterparty}</span>{/if}{#if expense.paid_by_person_id}<span class="mny__expense-counter">{' · '}{t('books.paid_by_named', locale, { name: expense.paid_by_name ?? t('books.owed_someone', locale) })}{#if expense.reimbursed}{' · '}{expense.reimbursed_on ? t('books.reimbursed_on', locale, { date: dayLabel(expense.reimbursed_on) }) : t('books.reimbursed', locale)}{/if}</span>{/if}</span>
                   <span class="mny__expense-category">{categoryLabel(expense.category, locale)}</span>
-                  <strong>− {fmtMoney(expense.amount)} {expense.currency}</strong>
+                  <strong>− {fmtFee(expense.amount, expense.currency)}</strong>
                 </li>
               {/each}
             </ul>
@@ -1400,7 +1412,7 @@
       <Input label={t('books.payment_condition', locale)} bind:value={iPaymentCondition} placeholder={t('books.ph_condition', locale)} />
       <button type="submit" hidden aria-hidden="true"></button>
     </form>
-    <p class="mny__inv-total-preview">{t('books.total_label', locale)} <strong>{fmtMoney(invTotal)} {invBolo.fee_currency ?? 'EUR'}</strong></p>
+    <p class="mny__inv-total-preview">{t('books.total_label', locale)} <strong>{fmtFee(invTotal, invBolo.fee_currency)}</strong></p>
   {/if}
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (invOpen = false)}>{t('create.cancel', locale)}</Button>
@@ -1536,9 +1548,8 @@
     .book td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
     .book .book__collect { padding-inline-start: var(--space-m); }
     .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .book__row { scroll-margin-block: var(--space-xl); }
+    .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
     .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
-    .book__row[data-overdue] .book__date { color: var(--danger); }
     .book__date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
     .book__fns, .book__city, .book__faint { color: var(--text-faint); }
     .book__toggle { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); font-weight: 500; cursor: pointer; text-align: start; }
@@ -1618,6 +1629,9 @@
       .book__collect { grid-column: 2; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
       .book__status, .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
+      /* What is still owed (with taxes) stands where the fee was, when there is any (M6). */
+      .book__row.has-owed .book__num:nth-of-type(5) { display: none; }
+      .book__row.has-owed .book__owed { display: block; grid-column: 2; grid-row: 1; }
       .book__group, .book__sheet { display: block; }
       .book__group th, .book__sheet td { display: block; }
       .sheet { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }

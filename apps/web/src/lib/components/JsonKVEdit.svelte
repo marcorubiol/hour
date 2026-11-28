@@ -65,8 +65,11 @@
   let errorKey = $state<string | null>(null);
   let errorText = $state('');
 
+  /** The fixed logistics keys (`$lib/ahora` LOGISTICS_KEYS) are stored in English: said in the session's language (neon M7). */
+  const FIXED: Record<string, string> = { hotel: 'ahora.hotel', accommodation: 'ahora.hotel', parking: 'ahora.parking', load_access: 'ahora.load_access' };
   function label(key: string): string {
-    return key.replace(/_/g, ' ');
+    const fixed = FIXED[key.trim().toLowerCase().replace(/\s+/g, '_')];
+    return fixed ? t(fixed, locale) : key.replace(/_/g, ' ');
   }
 
   async function write(next: KVObject, key: string): Promise<boolean> {

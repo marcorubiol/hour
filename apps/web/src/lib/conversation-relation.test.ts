@@ -3,6 +3,7 @@ import {
   DORMANT_DAYS,
   RELATIONS,
   countBolos,
+  lastEventAt,
   countConversationsByBolo,
   hasAnswered,
   notNowInForce,
@@ -31,6 +32,13 @@ function row(over: Partial<RelationInput> = {}): RelationInput {
 const daysAgo = (n: number) => new Date(NOW.getTime() - n * 86_400_000).toISOString();
 const inbound = (n: number) => ({ direction: 'inbound' as const, occurred_at: daysAgo(n) });
 const outbound = (n: number) => ({ direction: 'outbound' as const, occurred_at: daysAgo(n) });
+
+describe('lastEventAt: la hora de la fila es la de la burbuja', () => {
+  it('el último evento, aunque se apuntara después; el sello solo sin eventos', () => {
+    expect(lastEventAt(row({ last: inbound(1), last_contacted_at: daysAgo(0) }))).toBe(daysAgo(1));
+    expect(lastEventAt(row({ last_contacted_at: daysAgo(2) }))).toBe(daysAgo(2));
+  });
+});
 
 describe('relationOf: cada estado', () => {
   it('nunca contactada: ningún evento con dirección ni sello', () => {

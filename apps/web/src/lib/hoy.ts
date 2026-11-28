@@ -308,20 +308,13 @@ export function visibleComingTiles(
   return [...head.slice(0, Math.max(0, limit - 1)), urgentTile];
 }
 
-/** Travel words whose title already says it is a trip/return — never prefix «to » / «a » in front of them. */
-const TRAVEL_WORD_PREFIX = /^(?:viatge|viaje|tornada|vuelta|ida|anada|travel|trip|return|aller|retour|voyage)\b/i;
-
 /**
- * The title of a thing inside a «Coming up» tile: its city (else its name),
- * or «to <destination>» for a trip — without awkwardly prepending «to» to a
- * title that already begins with a travel/return word («to Viatge / Gota»).
+ * The title of a thing inside a «Coming up» tile: its city (else its name).
+ * A trip is already named by its ends («Barcelona → Zaragoza», ADR-257); one
+ * that only knows where it goes reads «to Donostia».
  */
 export function comingPlace(sl: { lead: string | null; name: string; city: string | null }, toWord: string): string {
-  if (!sl.lead) return sl.city || sl.name;
-  const trimmed = sl.name.trim();
-  const alreadyPrefixed = trimmed.toLocaleLowerCase().startsWith(`${toWord.toLocaleLowerCase()} `);
-  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed)) return trimmed;
-  return `${toWord} ${trimmed}`;
+  return sl.lead ? `${toWord} ${sl.name}` : sl.city || sl.name;
 }
 
 /** The first thing after today, however far: what the hollow piece names (ADR-202 § 3). */
@@ -400,4 +393,29 @@ export function yourStop(
   const timed = dayMoments(p).filter((m) => Boolean(m.at));
   if (timed.length === 0) return null;
   return timed.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
+}
+
+/**
+ * WHO GOES, ONE SOURCE (ADR-256): who said «voy», and who is on the list
+ * without an answer, each person once, by name (unknown ids drop out).
+ */
+export function whoGoes(
+  p: Pick<PerformanceEvent, 'person_ids' | 'commitments'>,
+  names: ReadonlyMap<string, string>,
+): { said: string[]; open: string[] } {
+  const words = p.commitments ?? [];
+  const said = new Set(words.filter((c) => c.state === 'going').map((c) => c.person_id));
+  const answered = new Set(words.map((c) => c.person_id));
+  const open = new Set((p.person_ids ?? []).filter((id) => !answered.has(id)));
+  const say = (ids: Set<string>) => [...ids].flatMap((id) => names.get(id) ?? []);
+  return { said: say(said), open: say(open) };
+}
+
+/**
+ * WHERE «+» OF «TE ESPERA» WRITES (ADR-256): the first pick that is one of
+ * the spaces a task can go to (the one in scope, today's performance's, the
+ * last used), else the first space.
+ */
+export function composerSpace(spaces: readonly { id: string }[], picks: readonly (string | null | undefined)[]): string {
+  return picks.find((id): id is string => Boolean(id) && spaces.some((w) => w.id === id)) ?? spaces[0]?.id ?? '';
 }

@@ -603,7 +603,11 @@
         {t('thread.mail_hint_new', locale, { address: from.address })}
       {/if}
     {:else if target === 'team'}
-      {#if $audienceQuery.data}{audienceLine($audienceQuery.data, locale, voice())}{' · '}{/if}{t('thread.team_hint', locale)}
+      <!-- «Solo lo ves tú» contradecía «para el equipo» en la misma caja (revisión 28-11): sólo con más de un lector. -->
+      {#if $audienceQuery.data && $audienceQuery.data.count > 1}{audienceLine($audienceQuery.data, locale, voice())}{' · '}{/if}{t(
+        'thread.team_hint',
+        locale,
+      )}
     {:else}
       {futureDay ? t('conversations.not_future', locale) : t('thread.log_hint', locale, { mod })}
     {/if}

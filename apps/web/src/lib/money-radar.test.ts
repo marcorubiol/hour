@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	boloCredits,
 	boloMoney,
+	collectTarget,
 	contractDue,
 	contractState,
 	boloSeason,
@@ -112,6 +114,54 @@ describe('invoicesByBolo', () => {
 			invoice({ id: 'i', bolo: 'b', status: 'issued', issued_on: '2026-09-01' }),
 		]);
 		expect(map.get('b')!.map((i) => i.id)).toEqual(['i', 'd', 'c']);
+	});
+});
+
+describe('boloCredits (A2: the advance at signing belongs to the invoice)', () => {
+	const pay = (invoice_id: string, amount: number) => ({
+		id: `p-${invoice_id}`,
+		workspace_id: 'w',
+		invoice_id,
+		amount,
+		received_on: '2026-09-10',
+		method: 'transfer' as const,
+		reference: null,
+		notes: null,
+		created_at: '2026-09-10T10:00:00Z',
+	});
+
+	it('credits what the bolo collected outside its documents to its live one, draft or issued', () => {
+		const draft = invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512 });
+		expect(boloCredits([bolo({ id: 'z', collected: 1560 })], invoicesByBolo([draft])).get('d')).toBe(1560);
+		const issued = invoice({ id: 'i', bolo: 'z', total: 5512, payments: [pay('i', 1000)] });
+		expect(boloCredits([bolo({ id: 'z', collected: 2560 })], invoicesByBolo([issued])).get('i')).toBe(1560);
+	});
+
+	it('credits nothing when every payment went to a document, or there is no live one', () => {
+		const paid = invoice({ id: 'i', bolo: 'z', total: 1000, payments: [pay('i', 1000)] });
+		expect(boloCredits([bolo({ id: 'z', collected: 1000 })], invoicesByBolo([paid])).size).toBe(0);
+		const cancelled = invoice({ id: 'c', bolo: 'z', status: 'cancelled' });
+		expect(boloCredits([bolo({ id: 'z', collected: 500 })], invoicesByBolo([cancelled])).size).toBe(0);
+	});
+
+	it('the ledger and the invoice agree: the issued Zaragoza with its advance is not overdue for the full total', () => {
+		const inv = invoice({ id: 'i', bolo: 'z', total: 5512, expected_on: '2026-10-01' });
+		const m = boloMoney(bolo({ id: 'z', collected: 1560, fee_amount: 5200 }), ctx([inv]));
+		expect(m.owed).toBe(3952);
+		expect(m.aging?.paidAmount).toBe(1560);
+		const covered = boloMoney(bolo({ id: 'z', collected: 5512, fee_amount: 5200 }), ctx([inv]));
+		expect(covered.aging?.state).toBe('paid');
+		expect(covered.overdue).toBe(false);
+	});
+});
+
+describe('collectTarget (one base for «cobrado X / Y»)', () => {
+	it('measures against the live document, draft included, else the fee', () => {
+		const b = bolo({ id: 'z', fee_amount: 5200, collected: 1560 });
+		expect(collectTarget(boloMoney(b, ctx()))).toBe(5200);
+		const draft = invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512 });
+		expect(collectTarget(boloMoney(b, ctx([draft])))).toBe(5512);
+		expect(collectTarget(boloMoney(bolo({ id: 'n', fee_amount: null }), ctx()))).toBe(null);
 	});
 });
 
@@ -496,7 +546,17 @@ describe('expectedInflow', () => {
 			[bolo({ id: 'b', status: 'confirmed', first_performed_at: '2026-11-20', fee_amount: 1200 })],
 			ctx([invoice({ id: 'd', bolo: 'b', status: 'draft', total: 1272 })]),
 		);
-		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 1200 });
+		// The draft says how much will come in: its total, taxes included.
+		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 1272 });
+	});
+
+	it('a draft comes in at its total less the advance, on its expected day (B1, Zaragoza)', () => {
+		const [eur] = expectedInflow(
+			[bolo({ id: 'z', status: 'confirmed', first_performed_at: '2026-11-20', fee_amount: 5200, collected: 1560 })],
+			ctx([invoice({ id: 'd', bolo: 'z', status: 'draft', total: 5512, expected_on: '2026-12-30' })]),
+		);
+		expect(eur!.months[1]).toEqual({ month: '2026-11', expected: 0, contracted: 0 });
+		expect(eur!.months[2]).toEqual({ month: '2026-12', expected: 0, contracted: 3952 });
 	});
 
 	it('leaves out a currency with nothing coming in, and puts the biggest first', () => {

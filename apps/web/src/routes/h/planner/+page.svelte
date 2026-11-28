@@ -1242,6 +1242,7 @@
         // back to the slip's name — the engine's own documented fallback.
         venue_id: null,
         guest: boardGuestOf(p),
+        at: p.start_at ?? null,
         slip: performanceSlip(p, slipCtxPage),
       });
     }
@@ -1257,6 +1258,7 @@
         roster: null,
         commitments: d.commitments ?? null,
         venue_id: null,
+        at: d.all_day ? null : d.starts_at,
         slip: dateSlip(d, slipCtxPage),
       });
     }
@@ -1458,9 +1460,12 @@
   /** The three silences are three different facts (law 9), worded here. */
   function boardLaneTallyText(ta: LaneTally): string {
     if (ta.silence === 'dash') return '—';
-    if (ta.silence === 'no_dates') return t('planner.board_no_dates', locale);
     if (ta.silence === 'no_data_yet') return t('planner.board_no_data', locale);
-    return boardTallyCounts(ta.confirmed, ta.options, ta.notCast);
+    // It counts what it draws: two rehearsals are «2 fechas», never «sin fechas».
+    const others =
+      ta.others > 0 ? `${ta.others}\u00a0${t(ta.others === 1 ? 'planner.board_date_one' : 'planner.board_dates', locale)}` : '';
+    if (ta.silence === 'no_dates') return others || t('planner.board_no_dates', locale);
+    return [boardTallyCounts(ta.confirmed, ta.options, ta.notCast), others].filter(Boolean).join(' · ');
   }
   function boardGroupTallyText(g: {
     units: number;
@@ -1696,7 +1701,7 @@
         out.push({
           target: 'trip',
           id: d.id,
-          name: sl.origin ? `${sl.origin} → ${sl.name}` : sl.name,
+          name: sl.lead ? `${t('planner.slip_to', locale)} ${sl.name}` : sl.name,
           tz: clockOf(d.venue?.timezone, d.project?.workspace_id),
           from: d.starts_at,
           // Only a WRITTEN origin seeds the first stage: a deduced one is a
@@ -1708,7 +1713,7 @@
           // is OFFERED as the new stage's destination (Marco, 2026-10-10).
           suggestVenue: tonightsVenue(d.project?.id ?? null),
           href: peekHref({ kind: 'date', id: d.id }, page.url),
-          sub: sl.city ?? '',
+          sub: sl.subtitle ?? '',
           eyebrow: `${kindLabel(sl.kind)}${sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : ''}`,
           timed: !d.all_day,
           project: d.project ?? null,
@@ -1826,7 +1831,7 @@
         sub:
           o.target === 'performance'
             ? (dayState(sl) ?? '')
-            : [place, city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
+            : [place, o.target === 'trip' ? o.sub || null : city, dayState(sl)].filter((x, i, arr) => Boolean(x) && arr.indexOf(x) === i).join(' · '),
         // Never an empty dark band (ADR-248): with no venue or city written,
         // the name the slip goes by (the town, as the Agenda says it).
         band: o.target === 'performance' && p ? { place: venue ?? city ?? o.name ?? '', call: dayCall(p, o.tz) } : null,
@@ -3305,13 +3310,15 @@
     const shown = workspacesOnScreen('', pins.pins, ($workspacesQuery.data?.items ?? []) as NavWorkspace[], lineIndex, projectIndex);
     return shown.length > 0 && shown.every((w) => isGuestIn(w));
   });
+  // Off only when a feed SAID the table is missing (graceful absence). The
+  // Agenda and the Board read their own window, so the Month's feed is off
+  // there and its empty `data` is no evidence (finding 12: «No disponible»
+  // greyed out with a team on file).
   let canBlackout = $derived(
-    Boolean(
-      $availabilityQuery.data &&
-        !$availabilityQuery.data.absent &&
-        $teamQuery.data &&
-        !$teamQuery.data.absent,
-    ) && !onlyGuest,
+    !$availabilityQuery.data?.absent &&
+      !$agendaAvailabilityQuery.data?.absent &&
+      !$teamQuery.data?.absent &&
+      !onlyGuest,
   );
   let feedWorkspaces = $derived(spaceWriteWorkspaces($workspacesQuery.data?.items ?? []));
   // The space of an unavailability (the scope's one, or the only one) is

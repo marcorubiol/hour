@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chatLast, chatLine, chatWhen, chatWho } from './chat-row';
+import { chatLast, chatLine, chatNextStep, chatWhen, chatWho } from './chat-row';
 
 describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
   const now = new Date('2026-11-05T12:00:00Z');
@@ -85,6 +85,11 @@ describe('la fila de chat fuera de Conversaciones (mesa, punto 6)', () => {
     expect(chatLast({ person: null, last: null, relation: 'contacted' }, 'es').lead).toBeNull();
     expect(chatLast({ person: null, last: null, relation: 'never' }, 'es').last).toBe('Sin contactar');
   });
+  it('sin asunto (lo apuntado a mano), la fila dice la primera línea de lo dicho', () => {
+    const call = { direction: 'outbound' as const, occurred_at: '2026-11-27T10:00:00Z', kind: 'call', subject: null, snippet: 'Tornar a trucar dimarts' };
+    expect(chatLast({ person: null, last: call }, 'es')).toEqual({ lead: 'Llamada', last: 'Tornar a trucar dimarts' });
+    expect(chatLast({ person: null, last: { ...call, kind: 'email', subject: 'Fechas' } }, 'es').last).toBe('Fechas');
+  });
 });
 
 describe('la fila de chat (ADR-176)', () => {
@@ -111,5 +116,25 @@ describe('con quién es la fila (ADR-177 § 2 y § 3)', () => {
     expect(chatWho({ solo: true }, 'ca').words).toEqual(['per lliure']);
     // El tipo `solo` (115), aunque la lectura no traiga `solo`.
     expect(chatWho({ kind: 'solo', city: 'Reus' }, 'es')).toEqual({ shape: 'person', words: ['por libre', 'Reus'] });
+  });
+});
+
+describe('chatNextStep (H6, 28-11)', () => {
+  // Sábado 28 de noviembre de 2026, hora local.
+  const now = new Date(2026, 10, 28, 10, 0);
+  const row = (next_action_at: string | null, o: { not_now_at?: string } = {}) => ({
+    next_action_at,
+    not_now_at: o.not_now_at ?? null,
+    not_now_until: null,
+    last_in: null,
+  });
+  it('un paso por venir se dice con su día de la semana', () => {
+    expect(chatNextStep(row('2026-12-01'), now, 'es')).toBe('vuelve mar 1 dic');
+    expect(chatNextStep(row('2026-12-01T00:00:00Z'), now, 'ca')).toBe('torna dt 1 des');
+  });
+  it('vencido, sin paso o en «no esta vez», nada: lo dice el turno', () => {
+    expect(chatNextStep(row('2026-11-28'), now, 'es')).toBeNull();
+    expect(chatNextStep(row(null), now, 'es')).toBeNull();
+    expect(chatNextStep(row('2026-12-01', { not_now_at: now.toISOString() }), now, 'es')).toBeNull();
   });
 });

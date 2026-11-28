@@ -215,7 +215,7 @@
   /* The row is a sentence (Marco, 23-11-2026): who and what, around the name,
      which stays the link. Only the calls with words of their own; a task, a
      proposal or a calendar row is already its own sentence. */
-  const SAYS = new Set(['reply', 'followup', 'chase', 'check', 'revive', 'remind', 'decide', 'release', 'answer']);
+  const SAYS = new Set(['reply', 'wait', 'followup', 'chase', 'check', 'revive', 'remind', 'decide', 'release', 'answer']);
   function sayOf(i: DeskItem): { before: string; after: string } {
     if (i.isProposal || !i.verbKey || !SAYS.has(i.verbKey)) return { before: '', after: '' };
     const amount = i.amount != null ? money(i.amount, i.currency) : '';

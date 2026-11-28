@@ -11,8 +11,9 @@
  * even when it is not the card, so the day's main event is never lost.
  *
  * NOW AND NEXT ARE THE PULSE'S (ADR-146). The same rows (`pulseRows`, the
- * person axis included), the same segments: a moment lasts until the next
- * moment of ITS row, a stage until its arrival, a date until its end; the
+ * person axis included), the same segments: a moment lasts until the end
+ * somebody wrote («Dinar 15–16h»), else until the next moment of ITS row
+ * (ADR-256), a stage until its arrival, a date until its end; the
  * last moment of a sheet runs soft to midnight, a wrap or a curfew closes it.
  * Inside two things at once, the innermost wins (a rehearsal during the
  * load-in is what you are doing). And the headline rule is Ahora's: within
@@ -23,8 +24,9 @@
 import { wallClockToInstant } from './datetime';
 import { dayMoments, type DateEvent, type MomentKey, type PerformanceEvent } from './month-events';
 import { addDaysIso, dayKeyInTz } from './planner';
-import { pulseRef, pulseRows, timedStages, type PulseInputRows, type PulseRef } from './pulse';
+import { pulseRef, pulseRows, timedStages, type PulseInputRows, type PulseRef, type PulseWord } from './pulse';
 import type { TransportMode, TravelStageRow } from './travel-stage';
+import { peopleOf } from './people';
 
 /** What a point is, as vocabulary: the caller owns the words. */
 export type AgendaWhat =
@@ -96,6 +98,9 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
     const next = moments[i + 1];
     const from = Date.parse(m.at);
     const terminal = !next && m.key != null && TERMINAL.has(m.key);
+    // Its written end wins; between it and the next moment you are free.
+    const ends = m.ends ? Date.parse(m.ends) : NaN;
+    const written = Number.isFinite(ends) && ends > from;
     return {
       key: `p:${p.id}:${i}`,
       ref,
@@ -103,8 +108,8 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
       at: m.at,
       tz: ref.tz,
       from,
-      to: terminal ? from : next ? Date.parse(next.at) : Math.max(endOf(dayKeyInTz(m.at, zone), zone), from),
-      hard: Boolean(next) || terminal,
+      to: written ? ends : terminal ? from : next ? Date.parse(next.at) : Math.max(endOf(dayKeyInTz(m.at, zone), zone), from),
+      hard: written || Boolean(next) || terminal,
       main: i === own,
       own: i === own,
     };
@@ -172,6 +177,26 @@ export function agendaRows(points: readonly AgendaPoint[]): PulseRef[] {
   return out;
 }
 
+/**
+ * A TRIP THAT IS NOT YOURS (ADR-256): you said «no puedo», or its «voy» list
+ * names others and not you. It leaves your day; the card names it in one
+ * quiet line («También hoy»). A trip nobody answered stays: it may be yours.
+ */
+export function notYourTrip(d: DateEvent, me: string | null | undefined): boolean {
+  if (!me || (d.kind !== 'travel_day' && !d.stages?.length)) return false;
+  const said = d.commitments ?? [];
+  if (said.some((c) => c.person_id === me && c.state === 'not_going')) return true;
+  const going = peopleOf({ commitments: said }).personIds;
+  return going.length > 0 && !going.includes(me);
+}
+
+/** Today's trips that are not yours, for «También hoy». */
+export function theirTrips(input: PulseInputRows, day: string): DateEvent[] {
+  return pulseRows(input).flatMap((r) =>
+    r.of === 'date' && notYourTrip(r.row, input.me) && dateOnDay(r.row, day, pulseRef(r).tz || input.viewerTz) ? [r.row] : [],
+  );
+}
+
 /** Every point of one day, in time order (all-day rows first). */
 export function agendaPoints(input: PulseInputRows, day: string): AgendaPoint[] {
   const out: AgendaPoint[] = [];
@@ -179,7 +204,7 @@ export function agendaPoints(input: PulseInputRows, day: string): AgendaPoint[] 
     const ref = pulseRef(r);
     if (r.of === 'performance') {
       if (r.row.performed_at.slice(0, 10) === day) out.push(...performancePoints(r.row, ref, input.viewerTz));
-    } else if (dateOnDay(r.row, day, ref.tz || input.viewerTz)) {
+    } else if (!notYourTrip(r.row, input.me) && dateOnDay(r.row, day, ref.tz || input.viewerTz)) {
       out.push(...datePoints(r.row, ref, day, input.viewerTz));
     }
   }
@@ -258,4 +283,40 @@ export function dayAgenda(input: PulseInputRows, day: string, now: Date): DayAge
   });
 
   return { day, points, current, next, focus, headline, until, past };
+}
+
+/** A point's word in the pulse's vocabulary: the rail translates it as the card does. */
+export function agendaWord(w: AgendaWhat): PulseWord {
+  if (w.of === 'stage') return { of: 'stage', key: w.mode };
+  if (w.of === 'date') return { of: 'kind', key: w.kind, label: w.label };
+  return w.label || !w.key ? { of: 'moment', label: w.label ?? '' } : { of: 'step', key: w.key };
+}
+
+export interface AgendaNow {
+  /** What you are in. Null is the real answer «free», never «unknown». */
+  doing: { word: PulseWord; ref: PulseRef } | null;
+  /** When that ends, or, free, when the next thing of today starts. */
+  until: { at: string; tz: string | null } | null;
+  /** Inside a performance, its next moment («Prueba de sonido 17h»): what
+      comes next is that, not the whole performance with hours gone by. */
+  then: { word: PulseWord; at: string; tz: string | null; ref: PulseRef } | null;
+}
+
+/**
+ * NOW, ONCE (ADR-149, ADR-256): the rail asks today's agenda, so it and the
+ * card cannot say two things about what you are doing. A free moment
+ * («Dinar») is a moment; a written end is the end.
+ */
+export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
+  const t = now.getTime();
+  const a = dayAgenda(input, dayKeyInTz(now.toISOString(), input.viewerTz), now);
+  const c = a.current !== null ? a.points[a.current] : null;
+  const n = a.next !== null ? a.points[a.next] : null;
+  const untilAt = c ? a.until : n?.at ? new Date(n.from).toISOString() : null;
+  const inside = n?.at && n.what.of === 'moment' && a.points.some((p) => p.ref.id === n.ref.id && p.ref.of === n.ref.of && p.from <= t);
+  return {
+    doing: c ? { word: agendaWord(c.what), ref: c.ref } : null,
+    until: untilAt ? { at: untilAt, tz: c?.tz ?? n?.tz ?? null } : null,
+    then: inside && n?.at ? { word: agendaWord(n.what), at: n.at, tz: n.tz, ref: n.ref } : null,
+  };
 }
