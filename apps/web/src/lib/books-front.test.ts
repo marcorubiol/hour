@@ -163,3 +163,37 @@ describe('Ha quedado, a tour on its own page', () => {
 		expect(r.total[0]).toMatchObject({ collected: 2800, spent: 999, left: 1801 });
 	});
 });
+
+describe('Zaragoza: advance at signing, invoice of the total, the rest paid (review 1)', () => {
+	const pay = (id: string, amount: number) => ({
+		id: `p-${id}`, workspace_id: 'w', invoice_id: 'zi', amount, received_on: '2026-12-20', method: 'transfer' as const,
+		reference: null, notes: null, created_at: '2026-12-20T10:00:00Z',
+	});
+	const base = { id: 'zgz', status: 'done', fee_amount: 5200, first_performed_at: '2026-11-28T19:00:00Z', last_performed_at: '2026-11-29T19:00:00Z' };
+	const doc = invoice({ id: 'zi', bolo: 'zgz', status: 'issued', subtotal: 5200, total: 5512, issued_on: '2026-11-30' });
+	const step = (collected: number, docs: MoneyInvoiceItem[]) => {
+		const b = bolo({ ...base, collected });
+		const c: MoneyContext = { invoicesByBolo: invoicesByBolo(docs), termsByPayer: new Map(), modeOf: () => 'legal', today: new Date('2026-12-21T10:00:00Z') };
+		const m = boloMoney(b, c);
+		const r = moneyResult({ bolos: [b], moneyOf: (x) => boloMoney(x, c), expenses: [], incomes: [], lines: new Map(), projects: new Map(), season: null, today: TODAY });
+		return { m, left: r.total[0]!.left };
+	};
+	it('collected + pending stays the fee from the advance to the last payment', () => {
+		const advance = step(1560, [doc]);
+		expect(advance.m.owed).toBe(3952);
+		expect(advance.m.collectedBase).toBe(1560);
+		expect(advance.m.collectedBase + advance.m.pendingBase).toBe(5200);
+		const paid = step(1560 + 3952, [{ ...doc, status: 'paid', payments: [pay('rest', 3952)] }]);
+		expect(paid.m.owed).toBe(0);
+		expect(paid.m.collectedBase).toBe(5200);
+		expect(paid.m.pendingBase).toBe(0);
+		expect(paid.left).toBe(advance.left);
+	});
+	it('a two-bolo invoice is not counted whole in each bolo (review 8)', () => {
+		const two = invoice({ id: 'two', bolo: 'a', status: 'paid', subtotal: 2000, total: 2120, lines: [{ bolo_id: 'a' }, { bolo_id: 'b' }], payments: [{ ...pay('two', 2120), invoice_id: 'two' }] });
+		const c: MoneyContext = { invoicesByBolo: invoicesByBolo([two]), termsByPayer: new Map(), modeOf: () => 'legal', today: TODAY };
+		const a = boloMoney(bolo({ id: 'a', fee_amount: 1000 }), c);
+		const b2 = boloMoney(bolo({ id: 'b', fee_amount: 1000 }), c);
+		expect(a.collectedBase + b2.collectedBase).toBeLessThanOrEqual(2000);
+	});
+});
