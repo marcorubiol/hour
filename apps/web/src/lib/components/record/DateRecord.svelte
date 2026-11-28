@@ -128,6 +128,16 @@
 
   let stagesEl: HTMLElement | undefined = $state();
 
+  /* Who may write the trip's hotel (ADR-270, review of 28-11): the same
+     answer the running order reads (`can_edit` of its schedule). */
+  const editQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['schedule', 'date', id] as const,
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/date/${id}`, signal),
+    })),
+  );
+  let canEdit = $derived($editQuery.data?.can_edit === true);
+
   // ── Del bolo (ADR-245, fase 3 de «el viaje se ata a su bolo») ─────────
   // Los bolos se leen por la puerta de `read:money`: sin filas no hay nada que
   // ofrecer y la ficha calla (enmascarado y vacío se ven igual, como en el
@@ -433,7 +443,7 @@
             dateId={row.id}
             city={row.destination_city ?? row.city ?? null}
             country={row.country ?? null}
-            canEdit
+            {canEdit}
             {locale}
           />
         </section>
