@@ -128,6 +128,9 @@
     dayIsoEnd?: string | null;
     /** The hour in the venue's clock; null says «sin hora». */
     time: string | null;
+    /** The end of a range, said under the figure («llega 11h40»): a range in
+        the figure overflows the piece. */
+    timeEnd?: string | null;
     /** The show (the project's name). */
     show: string | null;
     /** The room and the city, `·` between them: each is a line. */
@@ -173,6 +176,7 @@
     dayIso,
     dayIsoEnd = null,
     time,
+    timeEnd = null,
     show,
     place,
     placeHref = null,
@@ -225,12 +229,14 @@
         {#if dateEdit}
           <span class="pass__date">{@render dateEdit()}</span>
           <span class="pass__time" class:pass__time--date={!time} data-testid={time ? 'pass-time' : 'pass-no-time'}>{time ?? day.big}</span>
+          {#if time && timeEnd}<span class="pass__until" data-testid="pass-time-end">{timeEnd}</span>{/if}
         {:else if time}
           <span class="pass__date">
             {#if onEditDate}<button type="button" class="pass__edit" aria-label={editDateLabel} onclick={onEditDate}>{dateLine}</button
               >{:else}{dateLine}{/if}
           </span>
           <span class="pass__time" data-testid="pass-time">{time}</span>
+          {#if timeEnd}<span class="pass__until" data-testid="pass-time-end">{timeEnd}</span>{/if}
         {:else}
           <span class="pass__date" class:pass__date--open={!timeOptional} data-testid={timeOptional ? undefined : 'pass-no-time'}
             >{day.month}{#if dayEnd} – {dayEnd.short}{/if}{#if !timeOptional} · {t('pass.no_time', locale)}{/if}</span
@@ -280,7 +286,8 @@
       <div class="pass__perf" aria-hidden="true"></div>
       <div class="stub" data-testid="pass-stub">
         <p class="stub__head">
-          <span class="stub__title">{t('pass.ready', locale)}</span>
+          <!-- «Falta» only when something is: a stub with every box done says it is ready. -->
+          <span class="stub__title">{t(boxes.every((b) => b.done) && lines.length === 0 ? 'pass.ready_done' : 'pass.ready', locale)}</span>
         </p>
         <ul class="stub__boxes" role="list">
           {#each boxes as b (b.id)}
@@ -361,7 +368,7 @@
             class="stub__reopen"
             disabled={c.busy}
             aria-label={t('pass.hand_reopen_aria', locale, { name: c.text })}
-            onclick={c.onReopen}>{c.text}{#if c.meta}<span class="stub__closed-meta"> ({c.meta})</span>{/if}</button
+            onclick={c.onReopen}>{c.text}{#if c.meta}<span class="stub__closed-meta">{' '}({c.meta})</span>{/if}</button
           >
         {/each}
       </p>
@@ -397,6 +404,7 @@
        that has them, the whole width on one that has fewer. */
     .pass {
       inline-size: min(100%, var(--pass-width));
+      container-type: inline-size;
     }
 
     /* THE FILLED PIECE (design-system rules 1 and 2): the one surface of the
@@ -489,13 +497,21 @@
     }
     .pass__time {
       font-family: var(--font-display);
-      font-size: var(--display-pass);
+      font-size: var(--display-pass-fit);
       line-height: 1;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
     .pass__time--date {
       font-size: var(--display-pass-day);
+    }
+    /* The end of a range, under the figure: the date's voice, in its ink. */
+    .pass__until {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing-loose);
+      text-transform: uppercase;
+      color: var(--surface-focus-ink);
     }
     .pass__where {
       display: grid;

@@ -9110,3 +9110,15 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/hoy-dia-de-bolo`.
+
+## [2026-11-28] ADR-257 · Un viaje se nombra por sus extremos y es una fila de su día en la Agenda (enmienda ADR-089 y ADR-211 § 1)
+
+**Contexto.** Revisión de usabilidad «planificador y viajes» (28-11-2026, `build/coordination/revision-usabilidad-2811/planificador-viajes.md`, hallazgos 1 y 6). Un viaje se nombraba por su título y los dibujos le ponían «a» delante y «desde» debajo: «a Zaragoza → Barcelona», «a Furgoneta amb l'escenografia / desde Barcelona». En la Agenda un viaje era una línea entre días: el de un día sin otra cosa salía sin fecha, encima del día siguiente, y la vuelta de las 23h iba antes que la función de las 20h.
+
+**Decisión.**
+1. **El nombre de un viaje son sus extremos.** «Barcelona → Zaragoza», del origen (el escrito, si no el que deduce la hoja) y el destino (el escrito, si no la `city` de una fila vieja). El título, si lo hay, va como segunda línea, más callada. Si solo se sabe adónde va, «a Zaragoza». Solo sin destino el título es el nombre. Lo decide `dateSlip` (`Slip.subtitle`), así que el Mes, el Tablero, el día abierto, la Agenda y Hoy dicen lo mismo; `Slip.origin` desaparece.
+2. **En la Agenda un viaje es una fila de su día**, colocada a su hora entre las demás cosas del día (`byClock`); un día con solo un viaje tiene su fila con su fecha. Desaparece la línea de tramo entre días (ADR-211 § 1).
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.

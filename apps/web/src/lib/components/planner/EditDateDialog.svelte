@@ -41,7 +41,7 @@
     TYPE_LABEL_KEYS,
     type DateTypeKey,
   } from '$lib/quick-add';
-  import { dayMonthYear, dualTime, instantToWallClock, wallClockToInstant, viewerTimeZone } from '$lib/datetime';
+  import { dayMonthYear, dualTime, instantToWallClock, keepSpan, wallClockToInstant, viewerTimeZone } from '$lib/datetime';
   import { appLocale, t, voiceFor } from '$lib/i18n';
   import { allLinesQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { boloOptions, boloPatch, type BoloLite } from '$lib/bolo-pick';
@@ -242,7 +242,22 @@
     dEndDay = d.ends_at ? d.ends_at.slice(0, 10) : '';
     dStartWall = instantToWallClock(d.starts_at, tz);
     dEndWall = d.ends_at ? instantToWallClock(d.ends_at, tz) : '';
+    startWas = { day: dDay, wall: dStartWall };
     confirmDelete = false;
+  }
+
+  /** The start as it was before this keystroke, so the end can ride with it. */
+  let startWas = { day: '', wall: '' };
+  /** Moving the start moves the end with it, keeping the length (finding 10). */
+  function startMoved(e: Event) {
+    const now = (e.currentTarget as HTMLInputElement).value;
+    if (dAllDay) {
+      if (dEndDay && startWas.day && now) dEndDay = keepSpan(startWas.day, now, dEndDay);
+      startWas.day = now;
+    } else {
+      if (dEndWall && startWas.wall && now) dEndWall = keepSpan(startWas.wall, now, dEndWall);
+      startWas.wall = now;
+    }
   }
 
   /** Keep the picked day when the all-day switch flips — as creation does. */
@@ -254,6 +269,7 @@
       if (dDay) dStartWall = `${dDay}T10:00`;
       dEndWall = '';
     }
+    startWas = { day: dDay, wall: dStartWall };
   }
 
   const savePatch = createMutation({
@@ -453,13 +469,14 @@
         />
 
         {#if dAllDay}
-          <Input label={tr('create.starts')} type="date" bind:value={dDay} required error={errStart} />
+          <Input label={tr('create.starts')} type="date" bind:value={dDay} oninput={startMoved} required error={errStart} />
           <Input label={tr('create.ends')} type="date" bind:value={dEndDay} error={errEnd} />
         {:else}
           <Input
             label={tr('create.starts')}
             type="datetime-local"
             bind:value={dStartWall}
+            oninput={startMoved}
             required
             error={errStart}
           />

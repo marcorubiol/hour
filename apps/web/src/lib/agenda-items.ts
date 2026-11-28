@@ -4,8 +4,8 @@
  * each day; it hands back the lines.
  *
  * ONLY DAYS WITH SOMETHING. No week bands, no month doors, no empty days: a
- * day gets a row when something is on it that is not a trip; a trip is a
- * LEG, a line between two days; a free run of three nights or more is one
+ * day gets a row when something is on it, a trip too (a row of its day at
+ * its hour, ADR-257); a free run of three nights or more is one
  * line at its first night (`gapWindows`, the Month's rule). The week is a
  * stronger rule above the first row of a new week, nothing more; the month
  * turn is its name. «Semana» is said nowhere.
@@ -17,32 +17,27 @@ export type AgendaItem =
   | { t: 'month'; key: string; day: string }
   /** «4 noches libres», at the first night of the run. */
   | { t: 'free'; key: string; day: string; nights: number }
-  /** A trip leaving on `day`, as a line between days. */
-  | { t: 'leg'; key: string; day: string; id: string }
   /** A day with something; `weekTurn` draws the rule of a new week above it. */
   | { t: 'day'; key: string; day: string; weekTurn: boolean };
 
 export interface AgendaInputs {
   /** Ordered ISO days across the span. */
   days: readonly string[];
-  /** Whether the day gets a row: something on it that is not a trip. */
+  /** Whether the day gets a row: something on it, a trip too. */
   kept: (day: string) => boolean;
-  /** The ids of the trips that leave on the day, in their order. */
-  legs: (day: string) => readonly string[];
   /** The free runs to name, from `gapWindows`. */
   gaps: readonly { from: string; nights: number }[];
 }
 
-export function agendaItems({ days, kept, legs, gaps }: AgendaInputs): AgendaItem[] {
+export function agendaItems({ days, kept, gaps }: AgendaInputs): AgendaItem[] {
   const gapAt = new Map(gaps.map((g) => [g.from, g.nights]));
   const out: AgendaItem[] = [];
   let month = '';
   let week = '';
   for (const day of days) {
     const nights = gapAt.get(day);
-    const trips = legs(day);
     const row = kept(day);
-    if (nights === undefined && trips.length === 0 && !row) continue;
+    if (nights === undefined && !row) continue;
     const mk = day.slice(0, 7);
     // The turn of the month is its name; it is already the strongest break,
     // so the week's rule is not drawn under it.
@@ -50,7 +45,6 @@ export function agendaItems({ days, kept, legs, gaps }: AgendaInputs): AgendaIte
     if (turned) out.push({ t: 'month', key: `m:${mk}`, day });
     month = mk;
     if (nights !== undefined) out.push({ t: 'free', key: `f:${day}`, day, nights });
-    for (const id of trips) out.push({ t: 'leg', key: `l:${id}`, day, id });
     if (row) {
       const wk = mondayOf(day);
       out.push({ t: 'day', key: `d:${day}`, day, weekTurn: week !== '' && wk !== week && !turned });
@@ -58,6 +52,16 @@ export function agendaItems({ days, kept, legs, gaps }: AgendaInputs): AgendaIte
     }
   }
   return out;
+}
+
+/**
+ * The order of a day's rows, a trip among them (ADR-257): timed first, by the
+ * wire clock (`HH:MM`, so `09:20` sorts above `20:00`), then the un-timed.
+ * The 23h return goes after the 20h show; the day reads forwards.
+ */
+export function byClock(a: { sort: string }, b: { sort: string }): number {
+  if (!a.sort !== !b.sort) return a.sort ? -1 : 1;
+  return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0;
 }
 
 /**

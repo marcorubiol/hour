@@ -144,6 +144,29 @@ export function stagePlace(city: string | null, place: string | null): string | 
   return place || city || null;
 }
 
+/**
+ * A stage as a list reads it: the main line is the cities (`Barcelona →
+ * Zaragoza`) and the stations go on the faint line; but when both ends are
+ * the SAME city the cities say nothing (`Barcelona → Barcelona`), so the
+ * places are the main line (`Poblenou (L4) → Estació de Sants`) and the faint
+ * line has no stations left to say. Null route when no end is named.
+ */
+export function stageLine(
+  s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,
+): { route: string | null; places: string | null } {
+  const sameCity = Boolean(s.from_city && s.to_city && s.from_city.trim().toLowerCase() === s.to_city.trim().toLowerCase());
+  const local = sameCity && Boolean(s.from_place || s.to_place);
+  const a = local ? s.from_place || s.from_city : s.from_city || s.from_place;
+  const b = local ? s.to_place || s.to_city : s.to_city || s.to_place;
+  const fp = !local && s.from_city ? s.from_place : null;
+  const tp = !local && s.to_city ? s.to_place : null;
+  return {
+    route: a || b ? `${a || '…'} → ${b || '…'}` : null,
+    // One station alone keeps its side of the arrow: `→ Teatre Romà`.
+    places: fp || tp ? [fp, tp].map((x) => x ?? '').join(' → ').trim() : null,
+  };
+}
+
 /** A stage's way, `from → to`, with whichever ends are named («» when none). */
 export function stageRoute(
   s: Pick<TravelStageRow, 'from_city' | 'from_place' | 'to_city' | 'to_place'>,

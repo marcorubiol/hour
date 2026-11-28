@@ -371,3 +371,18 @@ export function weekdayLabels(locale: string = appLocaleTag()): string[] {
       .toLowerCase(),
   );
 }
+
+/**
+ * THE END RIDES WITH THE START: moving a start from `was` to `now` moves
+ * `end` by the same amount, so the length is kept (`10:00–12:00` moved to
+ * 11:00 is `11:00–13:00`) and «ends before it starts» cannot happen by
+ * moving the start alone. Works on a form's own strings, a day
+ * (`YYYY-MM-DD`) or a wall clock (`YYYY-MM-DDTHH:MM`), never an instant;
+ * returns `end` untouched when any of the three does not read.
+ */
+export function keepSpan(was: string, now: string, end: string): string {
+  const ms = (s: string) => Date.parse(s.length === 10 ? `${s}T00:00Z` : `${s}Z`);
+  const [a, b, e] = [ms(was), ms(now), ms(end)];
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(e) || e < a) return end;
+  return new Date(b + (e - a)).toISOString().slice(0, end.length);
+}

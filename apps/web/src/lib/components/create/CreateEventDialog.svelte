@@ -42,6 +42,7 @@
   import Select from '../Select.svelte';
   import BlockDays from '../BlockDays.svelte';
   import { addToast } from '../Toast.svelte';
+  import { openPeek } from '$lib/peek.svelte';
   import { toastCreated } from '$lib/created';
   import { markFresh } from '$lib/fresh.svelte';
   import { dayKeyInTz } from '$lib/planner';
@@ -692,7 +693,13 @@
         locale,
         message: tr('create.added', { what: done.what, day: done.day }),
         undo: done.undo,
-        open: done.perf && onOpenPerformance ? () => onOpenPerformance(done.perf!) : undefined,
+        // A trip opens its vistazo too, to put its legs (finding 11).
+        open:
+          done.perf && onOpenPerformance
+            ? () => onOpenPerformance(done.perf!)
+            : draft.type === 'travel_day' && done.made.length === 1
+              ? () => openPeek({ kind: 'date', id: done.made[0] })
+              : undefined,
       });
       d = afterCreate(d);
       typed = false;

@@ -305,7 +305,7 @@
     {:else if far}
       <!-- Far away is still «the next thing»: one sentence (ADR-149). -->
       {@const sl = pulseSlip(far.ref, far.day, slipCtx)}
-      {@const farText = t('desk.next_far', locale, { day: localeDayMonthNear(far.day, today, locale), place: sl.city || sl.name })}
+      {@const farText = t('desk.next_far', locale, { day: localeDayMonthNear(far.day, today, locale), place: comingPlace(sl, t('planner.slip_to', locale)) })}
       <p class="empty-line">
         {#if farHref}<a class="empty-line__text coming__far" href={farHref}>{farText} →</a>{:else}<span class="empty-line__text">{farText}</span>{/if}
       </p>
