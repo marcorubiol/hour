@@ -48,7 +48,8 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
-  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
+  import { fetchJSON } from '$lib/api';
+  import { countdownParts, freshnessShown, hotelNights, hotelPlace, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -263,6 +264,34 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
+  /* A HOTEL OF SEVERAL NIGHTS STAYS (ADR-HOY, a bridge until the hotel is
+     data): with none on today's sheet, the project's last performance of the
+     week before lends its hotel while the nights it books last. */
+  const beforeQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['hotel-before', actionPerf?.project?.id ?? '', today] as const,
+      staleTime: 30 * 60_000,
+      enabled: Boolean(sheet && !lines.hotel && actionPerf?.project?.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: PerformanceEvent[] }>(
+          `/api/performances?status=any&from=${plusDays(today, -6)}&to=${plusDays(today, -1)}&project_ids=${actionPerf?.project?.id}&limit=20`,
+          signal,
+        ),
+    })),
+  );
+  let before = $derived(
+    ($beforeQuery.data?.items ?? []).filter((p) => p.status !== 'cancelled').sort((a, b) => b.performed_at.localeCompare(a.performed_at))[0] ?? null,
+  );
+  const beforeSheetQuery = createQuery(
+    toStore(() => ({ ...ahoraRoadsheetQuery(before?.id ?? '', before ? roleFor(before, workspaces) : 'full'), enabled: Boolean(before) })),
+  );
+  let hotel = $derived.by(() => {
+    if (lines.hotel || !before) return lines.hotel ?? null;
+    const lent = logisticsLines(($beforeSheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet?.logistics).hotel;
+    const nights = hotelNights(lent);
+    const gone = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${before.performed_at.slice(0, 10)}T00:00:00Z`)) / 86_400_000;
+    return lent && nights && gone < nights ? lent : null;
+  });
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
   const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
   /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-HOY): the trips of the day that are not yours. */
@@ -295,11 +324,11 @@
       ? [
           call ? { k: t('ahora.venue', locale), v: [call.name, t(`ahora.contact_${call.by}`, locale)].filter(Boolean).join(', ') } : null,
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
-          lines.hotel ? { k: t('ahora.hotel', locale), v: lines.hotel } : null,
+          hotel ? { k: t('ahora.hotel', locale), v: hotel, map: hotelPlace(hotel) } : null,
           going.said ? { k: t('ahora.going', locale), v: going.said } : null,
           going.open ? { k: t('ahora.unanswered', locale), v: going.open } : null,
           going.listed ? { k: t('ahora.on_list', locale), v: going.listed } : null,
-        ].filter((f): f is { k: string; v: string } => f !== null)
+        ].filter((f): f is { k: string; v: string; map?: string[] | null } => f !== null)
       : [],
   );
   /** Where «Mapa» goes; the link picks the app (ADR-206). */
@@ -506,7 +535,9 @@
 
       {#if facts.length > 0}
         <dl class="piece__facts" data-testid="desk-facts">
-          {#each facts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
+          {#each facts as f (f.k)}<dt>{f.k}</dt><dd
+              >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
+            >{/each}
         </dl>
       {/if}
 
@@ -811,6 +842,13 @@
   .piece__facts dd {
     margin: 0;
     min-inline-size: 0;
+  }
+  /* The hotel with an address opens the map (ADR-HOY): a link, so it says so. */
+  .piece__facts :global(.piece__factlink) {
+    position: relative;
+    z-index: 2;
+    text-decoration: underline;
+    text-decoration-color: var(--surface-focus-rule);
   }
   .piece__rowwhat {
     position: relative;

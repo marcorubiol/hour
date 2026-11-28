@@ -5,6 +5,8 @@
  */
 import { describe, expect, test } from 'vitest';
 import {
+  hotelNights,
+  hotelPlace,
   ahoraRoadsheetRole,
   countdownParts,
   freshnessShown,
@@ -110,5 +112,25 @@ describe('the road sheet Hoy\'s piece asks for (ADR-146 § 6)', () => {
     expect(ahoraRoadsheetRole('member')).toBe('full');
     expect(ahoraRoadsheetRole(null)).toBe('full');
     expect(ahoraRoadsheetRole('guest')).toBe('tech_manager');
+  });
+});
+
+describe('the hotel on the map, and its nights (ADR-HOY)', () => {
+  test('an address in the line becomes the map’s parts, the hotel’s name first', () => {
+    expect(hotelPlace('Hotel Sauce · Calle Espoz y Mina 33, Zaragoza · 4 habitacions · check-in 14h')).toEqual([
+      'Hotel Sauce',
+      'Calle Espoz y Mina 33, Zaragoza',
+    ]);
+    expect(hotelPlace('Carrer de la Pau 4, Girona')).toEqual(['Carrer de la Pau 4, Girona']);
+    expect(hotelPlace('Hotel Sauce · segona nit a càrrec nostre')).toBeNull();
+    expect(hotelPlace(null)).toBeNull();
+  });
+
+  test('the nights it books, when it says them', () => {
+    expect(hotelNights('Hotel Ingles · 3 nits · pagat')).toBe(3);
+    expect(hotelNights('tres noches, desayuno incluido')).toBe(3);
+    expect(hotelNights('Hôtel du Port, deux nuits')).toBe(2);
+    expect(hotelNights('Hotel Sauce · 1 night')).toBeNull();
+    expect(hotelNights('Hotel Sauce')).toBeNull();
   });
 });
