@@ -427,7 +427,12 @@
       ...(opt?.date_id ? { date_id: opt.date_id } : {}),
     });
     notePending = false;
-    if (ok) closeNoteWriter();
+    if (ok) {
+      // The note just written stays in sight (review 3): its day opens, it
+      // does not fold into «1 nota ›» as if it had not been kept.
+      stepsOpen.add(day);
+      closeNoteWriter();
+    }
   }
   function noteKeydown(e: KeyboardEvent, day: string) {
     if (e.key === 'Enter' && !e.shiftKey) {
