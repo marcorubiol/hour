@@ -1216,7 +1216,7 @@
                     {@const pill = collectLabel(b, m)}
                     {@const open = expandedId === b.id}
                     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-                    <tr class="book__row" class:is-open={open} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} data-overdue={m.overdue || undefined} onclick={(e) => rowClick(e, b)}>
+                    <tr class="book__row" class:is-open={open} class:has-owed={m.owed > 0} id={`bolo-${b.id}`} onclick={(e) => rowClick(e, b)}>
                       <td class="book__date">{b.first_performed_at ? dayLabel(b.first_performed_at) : t('books.no_date', locale)}{#if b.function_count > 1}<span class="book__fns">{` · ${t('books.fn_count', locale, { n: b.function_count })}`}</span>{/if}</td>
                       <td class="book__venue">
                         <button type="button" class="book__toggle" aria-expanded={open} aria-controls={`bolo-sheet-${b.id}`} onclick={() => toggleRow(b)}>
@@ -1547,7 +1547,6 @@
     .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
     .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
-    .book__row[data-overdue] .book__date { color: var(--danger); }
     .book__date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
     .book__fns, .book__city, .book__faint { color: var(--text-faint); }
     .book__toggle { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); font-weight: 500; cursor: pointer; text-align: start; }
