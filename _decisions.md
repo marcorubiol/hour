@@ -9156,3 +9156,35 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Cambios de datos.** Migraciones `20261128150000_stay.sql` (tabla `stay`, RLS por `read:performance`/`edit:performance`, textos migrados, `get_public_roadsheet` con `stays`) y `20261128151000_late_from_app.sql` (`roadsheet_late_notice.share_id` opcional y `reporter_id`, `late_state`, `report_late`, `roadsheet_late_notices` sin el aviso propio). API: `/api/stays`, `/api/stays/:id`, `/api/performances/:id/late`; la hoja lleva `stays`. `CACHE_SCHEMA` 46.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-hoy`; la tabla `stay` se puede dejar (los textos ya no vuelven a `logistics`).
+
+## [2026-11-28] ADR-276 · En gira: «Comer» dentro de Hour y la memoria de sitios de la compañía (G1 opción B, G2 opción A)
+
+**Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/decisiones-marco.md`, G1 y G2). Encontrar dónde comer cerca del hotel o sin salir de la autopista era salir de Hour; lo que la compañía sabe de cada ciudad vivía en la cabeza de alguien. Investigación de APIs: `build/coordination/repaso-construccion/research-factura-y-mapas.md` § 2. La clave de Google aún no existe.
+
+**Decisión.**
+1. **«Comer» es una hoja en Hoy (G1 B).** Un botón «Comer» en la tarjeta del día (también en la pieza vacía si hay hotel) abre «Dónde comer» con «En ruta» (el siguiente tramo en coche o taxi), «Cerca del teatro» (día de bolo) y «Cerca del hotel» (el de esta noche). Hasta cinco sitios: vuestros sitios de allí primero, luego los de Google con minutos a pie o minutos de desvío, «abierto a las 14h», la nota de Google y «vegetariano». «Con opción vegetariana» filtra.
+2. **Google desde el Worker, nunca desde el cliente.** Places API (New) Text Search: en ruta sobre la polilínea del tramo (`searchAlongRouteParameters`, con `routingSummaries` para el desvío); cerca, alrededor del punto de la dirección, con el paseo a pie. El horario se mira a la hora en que llegáis (no `openNow`), el vegetariano y «evitar» se filtran en el servidor. Atribución «Google Maps» al pie y cada sitio enlaza a su ficha.
+3. **Tocar «Apuntar» lo pone en el día.** Con tramo, «Parada: Casa Pepe» se añade a las notas del tramo (sin copiar la dirección: el nombre lo elige la persona y pasa a ser su texto); sin tramo, una nota privada del día (ADR-093), en la función si la hay. Un sitio de Google elegido deja una fila `visited` que, una hora después de comer y durante dos días, pregunta en Hoy «¿Os gustó Casa Pepe?»: «Sí, guardar» (favorito), «No, evitar», «Normal» (se olvida).
+4. **La memoria de sitios (G2 A, con el toque de Neon).** `company_place`: favorito, recomendado o evitar, con nota opcional, quién lo dijo (la persona de quien escribe) y atado a una sala, una ciudad o una ruta (sus dos ciudades). Guardar es un toque: el corazón en un sitio de «Comer» o la respuesta a «¿Os gustó?»; «+ Apuntar un sitio» (nombre, dirección, nota, qué es) queda para lo que no viene de Google. Vuelven solos: en Hoy, «Sitios: La Bodeguilla favorito · …» cuando la sala, la ciudad donde dormís, tocáis o llegáis, o la ruta del día coinciden; en la ficha de la función, «Vuestros sitios en Zaragoza».
+5. **Términos de Google.** De un sitio de Google se guarda solo el `place_id` y vuestra nota; el nombre y la dirección se piden frescos (Place Details) y el dispositivo no los guarda (`persist: false`). Ninguna fila guarda coordenadas; la geocodificación se cachea 7 días en el Worker (los términos permiten 30).
+6. **Sin clave, degrada bien.** «Comer» sigue mostrando y guardando vuestros sitios y abre la app de mapas elegida en Ajustes (ADR-206) buscando «restaurantes cerca de <dirección>», o la ruta (Google y Apple buscan en ella). Lo mismo si se acaba la cuota o Google falla.
+7. **No gastar.** Cuota por espacio y día en la base (`maps_take`: 150 rutas, 60 búsquedas, 200 detalles; los topes viven en SQL, no en quien llama), caché corta en el Worker (una búsqueda por sitio o tramo y franja de tres horas) y máscaras de campos mínimas. La clave, su restricción a las dos APIs, la cuota de Google y la alerta de presupuesto: `build/runbooks/google-maps.md`.
+
+**Cambios de datos.** Migración `20261128180000_company_place.sql`: tabla `company_place` (RLS `is_workspace_internal_member`, único por `place_id` y espacio salvo `visited`), tabla `maps_usage` sin acceso directo y RPC `maps_take`. API: `/api/company-places` (GET, POST), `/api/company-places/:id` (PATCH, DELETE), `/api/company-places/pick`, `/api/maps/eat`. Secreto `GOOGLE_MAPS_SERVER_KEY` (opcional). Sin cambio de `CACHE_SCHEMA` (nada de esto se guarda en el dispositivo).
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`; la tabla puede quedarse.
+
+## [2026-11-28] ADR-277 · «Sales a las 9h10 para llegar a las 11h40», con tráfico y con aviso (G3 opción A, con la nota de Marco y lo de Neon)
+
+**Contexto.** G3 de la revisión del 28-11: un viaje bien apuntado no decía cuándo salir ni cuánto se tarda con el tráfico de hoy. Marco: «y que tenga en cuenta el tráfico». Neon: una hora calculada días antes no avisa; un aviso activo sí.
+
+**Decisión.**
+1. **La línea en la tarjeta del día.** Para el siguiente tramo en coche o taxi de hoy (un tren o un autobús salen a su hora, haya tráfico o no) con sus dos puntas y hora de llegada: «Sales a las 7h30 para llegar a las 9h30» y, debajo, «con tráfico, 2 h 15 min» o «sin tráfico».
+2. **La llegada manda.** La hora apuntada de llegada (la carga no se mueve) es fija; lo que se calcula es la salida. Google no acepta hora de llegada para coche, así que el Worker pregunta salidas hacia atrás (Routes API `computeRoutes`, `TRAFFIC_AWARE`, `departureTime` del día y hora del tramo): llegada menos la duración apuntada, corrige con la de Google y repite; para con dos respuestas a menos de tres minutos o a la tercera llamada. La salida de Google se dice redondeada a los cinco minutos hacia abajo.
+3. **El tráfico del día, no el de cuando se apuntó.** La respuesta se guarda en la caché del Worker según lo cerca que esté la salida: 12 h si falta más de un día, 1 h el mismo día, 15 min en las tres horas antes; así la mañana del viaje se recalcula con el tráfico real. La tarjeta pregunta cada 15 minutos mientras está abierta.
+4. **El aviso (Neon).** En la media hora antes, «Sal en 20 min»; desde la hora, «Sal ya», en el ámbar de lo que tiene prisa (uno por pantalla). Se van cuando el tramo está en marcha (su salida apuntada, o diez minutos después de la de Google si es más tarde): Hour no sabe si ya habéis salido y no insiste. Dentro de la app; sin notificación del sistema.
+5. **Sin clave, sin cuota o si Google falla:** la salida apuntada, marcada «sin tráfico».
+
+**Cambios de datos.** Sin esquema propio (usa `maps_take` de ADR-276). API: `GET /api/maps/leave?stage=`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/repaso-gira`.
