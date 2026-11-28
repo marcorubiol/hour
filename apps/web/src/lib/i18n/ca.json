@@ -3700,6 +3700,7 @@
   "pass.no_time": "sense hora",
   "pass.until": "fins a {time}",
   "pass.ready": "Falta",
+  "pass.ready_done": "A punt",
   "pass.urgent_today": "La funció és avui",
   "pass.urgent_tomorrow": "La funció és demà",
   "pass.urgent_days": "La funció és d'aquí a {n} dies",

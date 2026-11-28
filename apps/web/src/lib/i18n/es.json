@@ -3700,6 +3700,7 @@
   "pass.no_time": "sin hora",
   "pass.until": "hasta {time}",
   "pass.ready": "Falta",
+  "pass.ready_done": "Listo",
   "pass.urgent_today": "La función es hoy",
   "pass.urgent_tomorrow": "La función es mañana",
   "pass.urgent_days": "La función es en {n} días",

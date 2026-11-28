@@ -286,7 +286,8 @@
       <div class="pass__perf" aria-hidden="true"></div>
       <div class="stub" data-testid="pass-stub">
         <p class="stub__head">
-          <span class="stub__title">{t('pass.ready', locale)}</span>
+          <!-- «Falta» only when something is: a stub with every box done says it is ready. -->
+          <span class="stub__title">{t(boxes.every((b) => b.done) && lines.length === 0 ? 'pass.ready_done' : 'pass.ready', locale)}</span>
         </p>
         <ul class="stub__boxes" role="list">
           {#each boxes as b (b.id)}
@@ -367,7 +368,7 @@
             class="stub__reopen"
             disabled={c.busy}
             aria-label={t('pass.hand_reopen_aria', locale, { name: c.text })}
-            onclick={c.onReopen}>{c.text}{#if c.meta}<span class="stub__closed-meta"> ({c.meta})</span>{/if}</button
+            onclick={c.onReopen}>{c.text}{#if c.meta}<span class="stub__closed-meta">{' '}({c.meta})</span>{/if}</button
           >
         {/each}
       </p>

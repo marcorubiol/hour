@@ -3700,6 +3700,7 @@
   "pass.no_time": "no start time",
   "pass.until": "until {time}",
   "pass.ready": "Still to do",
+  "pass.ready_done": "Ready",
   "pass.urgent_today": "The show is today",
   "pass.urgent_tomorrow": "The show is tomorrow",
   "pass.urgent_days": "The show is in {n} days",
