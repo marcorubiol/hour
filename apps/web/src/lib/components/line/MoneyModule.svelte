@@ -205,6 +205,7 @@
       !invoicesError &&
       !expensesError &&
       fees.length === 0 &&
+      result.length === 0 &&
       lineInvoices.length === 0 &&
       expenses.length === 0,
   );
@@ -231,6 +232,18 @@
   <EmptyLine text={t('desk.loading', locale)} busy />
 {:else}
 <div class="lmm">
+  <!-- Resultado (K3): a subtraction anyone can check. Above the fees, and
+       also for a tour with no fee yet (a creation with its grant and its
+       expenses, review B8): what is masked never reaches it, its feeds are
+       money-gated. -->
+  {#if result.length > 0}
+    <div class="lmm__result" data-testid="line-result">
+      {#each result as f (f.currency)}
+        <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtAmount(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
+        <ResultSum figures={f} />
+      {/each}
+    </div>
+  {/if}
   {#if feesError || fees.length > 0}
   <section class="lmm__section" aria-label={t('books.fees', locale)}>
     <p class="eyebrow eyebrow--sub lmm__sub">{t('books.fees', locale)}</p>
@@ -239,14 +252,6 @@
     {:else}
       {#if allFeesNull}
         <EmptyLine text={t('books.fees_hidden', locale)} />
-      {:else if result.length > 0}
-        <!-- Resultado (K3): a subtraction anyone can check. -->
-        <div class="lmm__result" data-testid="line-result">
-          {#each result as f (f.currency)}
-            <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtAmount(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
-            <ResultSum figures={f} />
-          {/each}
-        </div>
       {/if}
       <div class="table-wrap">
         <table>
