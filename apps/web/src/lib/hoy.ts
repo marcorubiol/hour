@@ -21,6 +21,7 @@ import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon, type Perfo
 import { agendaPoints, agendaRows, type AgendaPoint, type DayAgenda } from './day-agenda';
 import type { PulseInputRows, PulseNext } from './pulse';
 import type { DeskItem } from './desk-feed';
+import { boloMoney, type BoloMoney, type MoneyBolo, type MoneyContext } from './money';
 import { localeDayMonthNear, localeWeekdayLong, localeWeekdayShort } from './datetime';
 import { t, type Locale } from './i18n';
 
@@ -439,4 +440,23 @@ export const QUIET_TO = 8;
 export function workQuiet(now: Date, tz: string): boolean {
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
   return h >= QUIET_FROM || h < QUIET_TO;
+}
+
+/**
+ * «CERRAR EL BOLO» (G6, ADR-259): the day after its last performance, and
+ * for three days, a bolo still to invoice asks once in Hoy («Zaragoza
+ * terminado: ¿emitimos la factura…?»). What forgetting costs most is money.
+ * The latest one first; Hoy draws one.
+ */
+export const CLOSE_BOLO_DAYS = 3;
+export function bolosToClose(bolos: readonly MoneyBolo[], ctx: MoneyContext, today: string): { bolo: MoneyBolo; money: BoloMoney }[] {
+  const from = new Date(Date.parse(`${today}T00:00:00Z`) - CLOSE_BOLO_DAYS * 86_400_000).toISOString().slice(0, 10);
+  return bolos
+    .filter((b) => {
+      const last = b.last_performed_at?.slice(0, 10);
+      return Boolean(last && last >= from && last < today);
+    })
+    .map((bolo) => ({ bolo, money: boloMoney(bolo, ctx) }))
+    .filter((x) => x.money.toInvoice)
+    .sort((a, b) => (b.bolo.last_performed_at ?? '').localeCompare(a.bolo.last_performed_at ?? ''));
 }

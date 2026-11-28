@@ -37,8 +37,10 @@
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
+  import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
+  import { booksHref } from '$lib/bolo-pick';
   import { mobileReplyRows } from '$lib/mobile-replies';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -887,6 +889,37 @@
       nothingOwed: positions.every((p) => p.owed === 0),
     };
   });
+  /* «CERRAR EL BOLO» (G6, ADR-259): the day after, the latest bolo still to
+     invoice, with its expenses counted (one more read, only then). */
+  let closeBolo = $derived.by(() => {
+    if (!$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
+    const bolos = ($bolosQuery.data?.items ?? []).filter((b) => byProject(b.project?.id, b.project?.workspace_id));
+    const modeById = new Map(
+      workspaces.map((w) => [w.id, ((w as NavWorkspace & { invoicing_mode?: string }).invoicing_mode ?? 'legal') as InvoicingMode]),
+    );
+    return (
+      bolosToClose(
+        bolos,
+        {
+          invoicesByBolo: invoicesByBolo(invoices),
+          termsByPayer: observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)),
+          modeOf: (b) => modeById.get(b.project?.workspace_id ?? '') ?? 'legal',
+          today: clockNow,
+          seasonStarts: seasonStarts(),
+        },
+        today,
+      )[0] ?? null
+    );
+  });
+  const closeExpensesQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['expenses', 'bolo', closeBolo?.bolo.id ?? ''] as const,
+      enabled: Boolean(closeBolo),
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: unknown[] }>(`/api/expenses?bolo_ids=${closeBolo!.bolo.id}`, signal),
+    })),
+  );
   let seasonLabel = $derived(t('overview.season_of', locale, { season: currentSeason(clockNow, screenSeasonStart()).label }));
 
   // aria-busy: the containers the pins resolve against and the lists the
@@ -1214,6 +1247,17 @@
           {locale}
         />
       </div>
+      {#if closeBolo?.bolo.project && closeBolo.money.fee !== null}
+        <div class="desk__slot" data-slot="day">
+        <DeskCloseBolo
+          place={closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
+          amount={fmtCurrency(closeBolo.money.fee, closeBolo.money.currency, locale)}
+          expenses={$closeExpensesQuery.data ? $closeExpensesQuery.data.items.length : null}
+          href={booksHref(closeBolo.bolo.project.id, { boloId: closeBolo.bolo.id })}
+          {locale}
+        />
+        </div>
+      {/if}
       {#if besidePass}{@render sideBlocks()}{/if}
     </div>
     <div class="desk__col desk__col--read">

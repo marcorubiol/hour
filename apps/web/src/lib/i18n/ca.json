@@ -3972,5 +3972,9 @@
   "late.wa_moment": "Arribo tard a {moment} ({at}).",
   "late.wa_plain": "Arribo tard.",
   "pass.act_load": "Moll de càrrega",
-  "pass.line_hotel": "Hotel sense apuntar"
+  "pass.line_hotel": "Hotel sense apuntar",
+  "desk.close_bolo": "{place} acabat: emetem la factura de {amount} i revisem les {n} despeses?",
+  "desk.close_bolo_one": "{place} acabat: emetem la factura de {amount} i revisem la despesa?",
+  "desk.close_bolo_none": "{place} acabat: emetem la factura de {amount}?",
+  "desk.close_bolo_act": "Tancar el bolo"
 }

@@ -3972,5 +3972,9 @@
   "late.wa_moment": "Running late for {moment} ({at}).",
   "late.wa_plain": "Running late.",
   "pass.act_load": "Loading dock",
-  "pass.line_hotel": "No hotel yet"
+  "pass.line_hotel": "No hotel yet",
+  "desk.close_bolo": "{place} is done: shall we issue the {amount} invoice and check the {n} expenses?",
+  "desk.close_bolo_one": "{place} is done: shall we issue the {amount} invoice and check the expense?",
+  "desk.close_bolo_none": "{place} is done: shall we issue the {amount} invoice?",
+  "desk.close_bolo_act": "Close the gig"
 }
