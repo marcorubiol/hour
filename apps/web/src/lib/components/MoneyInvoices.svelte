@@ -83,6 +83,11 @@
     return Number(invoice.paid_amount) + creditOf(invoice);
   }
 
+  /** Paid in full: nothing left to chase or to note down (neon B3). */
+  function settled(invoice: MoneyInvoiceItem): boolean {
+    return invoice.status === 'paid' || (invoice.total > 0 && collectedOf(invoice) >= invoice.total);
+  }
+
   function payerName(invoice: MoneyInvoiceItem): string {
     return invoice.payer?.name ?? t('books.payer_fallback', locale);
   }
@@ -468,13 +473,15 @@
                   onblur={(event) => updateCondition(invoice, event)}
                 ></textarea>
               </Field>
-              <Button
-                size="xs"
-                variant="secondary"
-                disabled={!aging.expectedOn}
-                loading={$createFollowUp.isPending}
-                onclick={() => $createFollowUp.mutate(invoice)}
-              >{t('books.follow_up', locale)}</Button>
+              {#if !settled(invoice)}
+                <Button
+                  size="xs"
+                  variant="secondary"
+                  disabled={!aging.expectedOn}
+                  loading={$createFollowUp.isPending}
+                  onclick={() => $createFollowUp.mutate(invoice)}
+                >{t('books.follow_up', locale)}</Button>
+              {/if}
             </div>
 
             <div class="mny-inv__progress-head">
@@ -482,7 +489,7 @@
                 <span class="mny-inv__label">{t('books.collected_cap', locale)}</span>
                 {fmtMoney(collectedOf(invoice))} / {fmtFee(invoice.total, invoice.currency)}
               </span>
-              {#if invoice.status === 'issued' || invoice.status === 'paid'}
+              {#if invoice.status === 'issued' && !settled(invoice)}
                 <Button size="xs" variant="secondary" onclick={() => openPayment(invoice)}>
                   {t('books.record_payment', locale)}
                 </Button>
