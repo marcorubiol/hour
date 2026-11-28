@@ -63,6 +63,7 @@
     boloInScope,
     boloMoney,
     boloSeason,
+    boloCertainty,
     boloStatusLabel,
     boloStatusTone,
     collectTarget,
@@ -1502,11 +1503,11 @@
                           {#if b.venue_name}{b.venue_name}{#if b.city}<span class="book__city">{` · ${b.city}`}</span>{/if}{:else}{b.city || b.project?.name || DASH}{/if}
                         </button>
                       </td>
-                      <td class="book__status"><StateBadge label={boloStatusLabel(b.status, locale)} tone={boloStatusTone(b.status)} /></td>
+                      <td class="book__status"><StateBadge label={boloStatusLabel(boloCertainty(b.status), locale)} tone={boloStatusTone(boloCertainty(b.status))} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num"><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
+                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
                       <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__num book__owed">{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{fmtMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
                       <td class="book__collect">
                         {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
                         <!-- K7: what is owed is settled from the row, in two words. -->
@@ -1873,26 +1874,29 @@
       .book thead { display: none; }
       .book, .book tbody { display: block; }
       .book__row {
-        display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-s);
+        display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2xs) var(--space-s);
         /* A row of two lines in a hand needs the air a table row gets from
            its cells on a desk (Marco, 24-10: «todo apretado»). */
         padding-block: var(--space-s); border-block-end: var(--line-hairline) solid var(--border-color-light);
       }
       .book__row td { padding: 0; border: 0; }
-      .book__venue { grid-column: 1; grid-row: 1; min-inline-size: 0; }
-      .book__row .book__num:nth-of-type(5) { grid-column: 2; grid-row: 1; }
+      .book__venue { grid-column: 1 / 3; grid-row: 1; min-inline-size: 0; }
+      .book__row .book__num:nth-of-type(5) { grid-column: 3; grid-row: 1; }
       .book__date { grid-column: 1; grid-row: 2; }
+      /* In a hand the deal's certainty stays (review M2), and the amount says what it is. */
+      .book__row .book__status { display: block; grid-column: 2; grid-row: 2; justify-self: start; }
+      .book__row .book__num[data-label]::before { content: attr(data-label) "\00a0"; font-size: var(--text-xs); color: var(--text-muted); }
       /* With the phone scale (ADR-145 § 4) a row's amount went mono at 14 and
          outweighed the venue beside it. It reads in the body face, in
          tabular figures, at the row's size; the date stays mono at the label
          step (fase 2). */
       .book .book__num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
-      .book__collect { grid-column: 2; grid-row: 2; justify-self: end; }
+      .book__collect { grid-column: 3; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
-      .book__status, .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
+      .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }
       /* What is still owed (with taxes) stands where the fee was, when there is any (M6). */
       .book__row.has-owed .book__num:nth-of-type(5) { display: none; }
-      .book__row.has-owed .book__owed { display: block; grid-column: 2; grid-row: 1; }
+      .book__row.has-owed .book__owed { display: block; grid-column: 3; grid-row: 1; }
       .book__group { display: block; }
       .book__group th { display: block; }
       /* What is owed takes its own line, its two verbs at the end (K7). */

@@ -3964,5 +3964,6 @@
   "books.remind_due_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what}. Pouvez-vous nous dire quand elle sera réglée ?\n\nMerci.",
   "books.remind_due_rest_nodate": "Bonjour,\n\nJe vous écris au sujet de la facture {number}, de {total}, pour {what} : il reste {owed} à régler. Pouvez-vous nous dire quand ce sera réglé ?\n\nMerci.",
   "books.income_removed": "Recette de {amount} retirée",
-  "books.expense_removed": "Dépense retirée : {what}"
+  "books.expense_removed": "Dépense retirée : {what}",
+  "books.owed_short": "reste"
 }

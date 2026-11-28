@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	boloCertainty,
 	boloStatusTone,
 	fmtAmount,
 	invoiceTone,
@@ -702,5 +703,14 @@ describe('cents when there are any (review B7, M1)', () => {
 		expect(fmtAmount(300, 'EUR', 'es')).toBe('300 €');
 		expect(fmtAmount(4532.05, 'EUR', 'es')).toBe('4.532,05 €');
 		expect(fmtAmount(5379.999999, 'EUR', 'es')).toBe('5.380 €');
+	});
+});
+
+describe('the book\'s status is the deal\'s certainty (review M2)', () => {
+	it('«facturado» and «cobrado» read as done; the rest as they are', () => {
+		expect(boloCertainty('invoiced')).toBe('done');
+		expect(boloCertainty('paid')).toBe('done');
+		expect(boloCertainty('confirmed')).toBe('confirmed');
+		expect(boloCertainty('hold_1')).toBe('hold_1');
 	});
 });

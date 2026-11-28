@@ -482,6 +482,16 @@ export function invoiceTone(status: string): 'neutral' | 'faint' {
 }
 
 /**
+ * What a bolo's status says in the book (review M2): only how certain the deal
+ * is. «facturado» and «cobrado» are old words of the same column; billing and
+ * collecting live in their own columns (document, collect), so here they read
+ * «hecho».
+ */
+export function boloCertainty(status: string): string {
+	return status === 'invoiced' || status === 'paid' ? 'done' : status;
+}
+
+/**
  * A bolo's status → StateBadge tone on the money screens (Cuentas, a tour's
  * money, the bolo's sheet): the function's tones, but «facturado» in ink and
  * «cancelado» faint (S1, review B4). The Planner keeps its own.

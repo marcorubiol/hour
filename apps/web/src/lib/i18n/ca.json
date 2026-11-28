@@ -3964,5 +3964,6 @@
   "books.remind_due_nodate": "Hola:\n\nUs escric per la factura {number}, de {total}, de {what}. Ens podeu dir quan es pagarà?\n\nGràcies.",
   "books.remind_due_rest_nodate": "Hola:\n\nUs escric per la factura {number}, de {total}, de {what}: queda pendent {owed}. Ens podeu dir quan es pagarà?\n\nGràcies.",
   "books.income_removed": "Ingrés de {amount} tret",
-  "books.expense_removed": "Despesa treta: {what}"
+  "books.expense_removed": "Despesa treta: {what}",
+  "books.owed_short": "falta"
 }
