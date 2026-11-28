@@ -3666,6 +3666,8 @@
   "desk.shows_on_n": "{n} en marxa",
   "desk.cities_n": "{n} ciutats",
   "desk.left_today": "El que queda d'avui · {n}",
+  "desk.before_n": "{n} coses abans",
+  "desk.before_hide": "Amagar l’anterior",
   "desk.see_all_n": "veure-les totes ({n})",
   "desk.pill_calls_one": "trucada",
   "desk.pill_calls_many": "trucades",

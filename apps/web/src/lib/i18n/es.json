@@ -3666,6 +3666,8 @@
   "desk.shows_on_n": "{n} en marcha",
   "desk.cities_n": "{n} ciudades",
   "desk.left_today": "Lo que queda de hoy · {n}",
+  "desk.before_n": "{n} cosas antes",
+  "desk.before_hide": "Ocultar lo anterior",
   "desk.see_all_n": "ver las {n}",
   "desk.pill_calls_one": "llamada",
   "desk.pill_calls_many": "llamadas",

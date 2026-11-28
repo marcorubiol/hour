@@ -160,6 +160,10 @@
   let shows = $derived(agenda ? showsDay(agenda) : null);
   /** More than three (ADR-237): the piece counts the day, the rows are what is left. */
   let many = $derived(agenda ? manyDay(agenda, now) : null);
+  /** What of today has gone by: on a phone, one fold line (ADR-HOY). */
+  let pastN = $derived(agenda && !many ? agenda.past.filter(Boolean).length : 0);
+  let pastOpen = $state(false);
+  let pastFold = $derived(pastN > 1 && !pastOpen);
   let dayDoor = $derived(agenda && lensOn('planner') ? plannerDayHref('day', agenda.day) : null);
   /* THE HOUR AT THE SIZE OF THE THING (ADR-202 § 4, ADR-207): whose on the
      left (the project; without one, the venue, else the city), its hour on
@@ -506,7 +510,17 @@
         </p>
       {/if}
       {#if agenda.points.length > 1 && (!many || many.left.length > 0)}
-        <ol class="piece__day" class:piece__day--many={many} data-testid="desk-agenda">
+        <ol class="piece__day" class:piece__day--many={many} class:piece__day--folded={pastFold} data-testid="desk-agenda">
+          {#if pastN > 1}
+            <!-- On a phone what has gone by folds to one line (ADR-HOY), so the
+                 facts and Llamar/Mapa come up; on a desktop it never shows. -->
+            <li class="piece__row piece__row--past piece__before">
+              <span class="piece__h"></span>
+              <button type="button" class="piece__rowwhat piece__before-btn" aria-expanded={!pastFold} onclick={() => (pastOpen = !pastOpen)}
+                >{t(pastFold ? 'desk.before_n' : 'desk.before_hide', locale, { n: pastN })}</button
+              >
+            </li>
+          {/if}
           {#each agenda.points as p, i (p.key)}
             {#if !many || !agenda.past[i]}
             {@const href = rowHref(p)}
@@ -814,6 +828,26 @@
   }
   .piece__row--past {
     color: var(--surface-focus-faint);
+  }
+  .piece__before-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .piece__day--folded .piece__row--past:not(.piece__before) {
+    display: none;
+  }
+  @media (min-width: 48rem) {
+    .piece__day--folded .piece__row--past:not(.piece__before) {
+      display: grid;
+    }
+    .piece__before {
+      display: none;
+    }
   }
   .piece__row--on {
     font-weight: 600;
