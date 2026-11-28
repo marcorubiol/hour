@@ -168,6 +168,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       p_notes: input.notes ?? null,
       p_counterparty: input.counterparty ?? null,
       p_paid_by_person_id: input.paid_by_person_id ?? null,
+      p_receipt_url: input.receipt_url ?? null,
     });
     if (data.length === 0 || !data[0]) return json({ error: 'create_failed' }, 502);
     return json({ expense: data[0] }, 201);

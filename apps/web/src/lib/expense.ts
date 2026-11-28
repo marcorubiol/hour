@@ -15,12 +15,22 @@ import type { NavLine } from './nav';
 /** All categories in schema enum order (runtime mirror of the DB enum). */
 export const EXPENSE_CATEGORIES = Constants.public.Enums.expense_category;
 
+/**
+ * The big buttons of the quick expense (K6, ADR-262), in the order a tour
+ * spends: the car, the motorway, food, the hotel, a train or a plane. The
+ * rest of the vocabulary waits in the fold.
+ */
+export const QUICK_CATEGORIES = ['fuel', 'tolls', 'meals', 'lodging', 'travel'] as const satisfies readonly (typeof EXPENSE_CATEGORIES)[number][];
+
 /** A category in the session's language; an unknown value shows as itself. */
 export function categoryLabel(category: string, locale: Locale): string {
   const key = `books.cat_${category}`;
   const out = t(key, locale);
   return out === key ? category : out;
 }
+
+/** A ticket's path: a private receipt file of a space (`$lib/server/files`). */
+const RECEIPT_PATH = /^\/api\/files\/ws\/[0-9a-f-]{36}\/receipt\/[0-9a-f]{32}\.(jpg|png|pdf)$/;
 
 /** "YYYY-MM-DD that is a real calendar day" — same contract as conversation. */
 const realIsoDate = v.pipe(
@@ -55,6 +65,9 @@ export const ExpenseCreateSchema = v.object({
   // 79 (ADR-170): who advanced it, a person with a dossier in the space; none
   // = the company paid.
   paid_by_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+  // K6 (ADR-262): the ticket, a private file of the space (`/api/files`). The
+  // base checks it is of the expense's own space.
+  receipt_url: v.optional(v.nullable(v.pipe(v.string(), v.regex(RECEIPT_PATH)))),
 });
 
 /**
@@ -72,6 +85,7 @@ export const ExpensePatchSchema = v.object({
   incurred_on: v.optional(realIsoDate),
   paid_by_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   notes: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(500)))),
+  receipt_url: v.optional(v.nullable(v.pipe(v.string(), v.regex(RECEIPT_PATH)))),
 });
 
 export type ExpenseItem = Pick<
@@ -92,6 +106,8 @@ export type ExpenseItem = Pick<
   | 'paid_by_person_id'
   | 'reimbursed_on'
 > & {
+  /** The ticket (K6): a private file path, or a legacy link. */
+  receipt_url?: string | null;
   /** The name of who advanced it, from their dossier in the expense's space
       (`GET /api/expenses` adds it); null when nobody did or it is hidden. */
   paid_by_name?: string | null;

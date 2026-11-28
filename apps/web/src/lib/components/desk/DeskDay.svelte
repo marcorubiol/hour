@@ -47,6 +47,7 @@
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
+  import { useCreation } from '$lib/stores/creation.svelte';
   import { plusDays } from '$lib/set-aside';
   import { fetchJSON } from '$lib/api';
   import { countdownParts, freshnessShown, hotelNights, hotelPlace, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
@@ -259,6 +260,11 @@
   let actionSlip = $derived(actionPoint && agenda ? pulseSlip(actionPoint.ref, agenda.day, slipCtx) : null);
   /** A gig day: the day has a performance (its main event). */
   let gig = $derived(Boolean(agenda?.points.some((p) => p.main)));
+  /* K6 (ADR-262): «+ Gasto» on a gig day, for whoever has Cuentas. The quick
+     expense opens on today's bolo by itself (`expenseAnchors`): the
+     performance feed does not carry its bolo (the read:money frontier). */
+  const creation = useCreation();
+  let expenseOn = $derived(gig && lensOn('books'));
   // The road sheet the /h frame preloads for today and tomorrow (ADR-146 § 3): one cache, no new read.
   const sheetQuery = createQuery(
     toStore(() => ({
@@ -557,14 +563,17 @@
       {/if}
 
 
-      {#if boardHref || whoHref || acts}
-        <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref) && acts && !(call?.phone && map))}>
-          {#if boardHref || whoHref}
+      {#if boardHref || whoHref || expenseOn || acts}
+        <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref || expenseOn) && acts && !(call?.phone && map))}>
+          {#if boardHref || whoHref || expenseOn}
             <span class="piece__links">
               {#if boardHref}<a href={boardHref} data-testid="desk-next-board"
                   >{boardNew === 1 ? t('desk.next_board_one', locale) : t('desk.next_board', locale, { n: boardNew })} →</a
                 >{/if}
               {#if whoHref}<a href={whoHref}>{t('commitment.who_goes', locale)} →</a>{/if}
+              {#if expenseOn}<button type="button" data-testid="desk-add-expense" onclick={() => creation.openExpense()}
+                  >{t('today.add_expense', locale)}</button
+                >{/if}
             </span>
           {/if}
 
@@ -648,7 +657,7 @@
     cursor: pointer;
   }
   @media (hover: hover) and (pointer: fine) {
-    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, a.piece__rowwhat:hover, .piece__tomorrow a:hover, .piece__left-head a:hover)) {
+    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tomorrow a:hover, .piece__left-head a:hover)) {
       background: color-mix(in oklch, var(--surface-focus) 92%, var(--surface-focus-ink));
     }
   }
@@ -946,7 +955,8 @@
     margin-inline-start: calc(-1 * var(--space-xs));
     font-size: var(--text-s);
   }
-  .piece__links a {
+  .piece__links a,
+  .piece__links button {
     display: inline-flex;
     align-items: center;
     gap: var(--space-2xs);
@@ -958,13 +968,21 @@
       background var(--transition),
       color var(--transition);
   }
+  .piece__links button {
+    border: 0;
+    background: none;
+    font: inherit;
+    cursor: pointer;
+  }
   @media (hover: hover) and (pointer: fine) {
-    .piece__links a:hover {
+    .piece__links a:hover,
+    .piece__links button:hover {
       background: var(--surface-focus-act);
       color: var(--surface-focus-ink);
       text-decoration: none;
     }
-    .piece__links a:active {
+    .piece__links a:active,
+    .piece__links button:active {
       background: var(--surface-focus-act-hover);
     }
   }

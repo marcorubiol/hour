@@ -2181,11 +2181,17 @@ export type Database = {
           issuer_snapshot: Json | null
           notes: string | null
           number: string | null
+          operation_date: string | null
           payer_fiscal_identity_id: string | null
           payer_organization_id: string | null
           payer_snapshot: Json | null
           payment_condition: string | null
           project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
@@ -2208,11 +2214,17 @@ export type Database = {
           issuer_snapshot?: Json | null
           notes?: string | null
           number?: string | null
+          operation_date?: string | null
           payer_fiscal_identity_id?: string | null
           payer_organization_id?: string | null
           payer_snapshot?: Json | null
           payment_condition?: string | null
           project_id?: string | null
+          rectification_code?: string | null
+          rectification_mode?: string | null
+          rectification_reason?: string | null
+          rectification_subject?: string | null
+          rectifies_invoice_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
@@ -2235,11 +2247,17 @@ export type Database = {
           issuer_snapshot?: Json | null
           notes?: string | null
           number?: string | null
+          operation_date?: string | null
           payer_fiscal_identity_id?: string | null
           payer_organization_id?: string | null
           payer_snapshot?: Json | null
           payment_condition?: string | null
           project_id?: string | null
+          rectification_code?: string | null
+          rectification_mode?: string | null
+          rectification_reason?: string | null
+          rectification_subject?: string | null
+          rectifies_invoice_id?: string | null
           status?: Database["public"]["Enums"]["invoice_status"]
           subtotal?: number
           total?: number
@@ -2266,6 +2284,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_rectifies_invoice_id_fkey"
+            columns: ["rectifies_invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoice"
             referencedColumns: ["id"]
           },
           {
@@ -2389,6 +2414,90 @@ export type Database = {
           },
           {
             foreignKeyName: "invoice_number_series_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoice_record: {
+        Row: {
+          chain_key: string
+          created_at: string
+          generated_at: string
+          hash: string
+          hash_input: string
+          id: string
+          invoice_id: string
+          invoice_issued_on: string
+          invoice_number: string
+          invoice_type: string
+          issuer_fiscal_identity_id: string | null
+          issuer_tax_id: string
+          kind: string
+          previous_hash: string | null
+          previous_record_id: string | null
+          rectification_mode: string | null
+          seq: number
+          total: number
+          total_tax: number
+          workspace_id: string
+        }
+        Insert: {
+          chain_key: string
+          created_at?: string
+          generated_at: string
+          hash: string
+          hash_input: string
+          id?: string
+          invoice_id: string
+          invoice_issued_on: string
+          invoice_number: string
+          invoice_type: string
+          issuer_fiscal_identity_id?: string | null
+          issuer_tax_id: string
+          kind: string
+          previous_hash?: string | null
+          previous_record_id?: string | null
+          rectification_mode?: string | null
+          seq: number
+          total: number
+          total_tax: number
+          workspace_id: string
+        }
+        Update: {
+          chain_key?: string
+          created_at?: string
+          generated_at?: string
+          hash?: string
+          hash_input?: string
+          id?: string
+          invoice_id?: string
+          invoice_issued_on?: string
+          invoice_number?: string
+          invoice_type?: string
+          issuer_fiscal_identity_id?: string | null
+          issuer_tax_id?: string
+          kind?: string
+          previous_hash?: string | null
+          previous_record_id?: string | null
+          rectification_mode?: string | null
+          seq?: number
+          total?: number
+          total_tax?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoice_record_previous_record_id_fkey"
+            columns: ["previous_record_id"]
+            isOneToOne: false
+            referencedRelation: "invoice_record"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invoice_record_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspace"
@@ -6557,6 +6666,7 @@ export type Database = {
           p_line_id?: string
           p_notes?: string
           p_paid_by_person_id?: string
+          p_receipt_url?: string
         }
         Returns: {
           amount: number
@@ -6672,6 +6782,55 @@ export type Database = {
           payer_snapshot: Json | null
           payment_condition: string | null
           project_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          total: number
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoice"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_rectificativa: {
+        Args: {
+          p_code: string
+          p_invoice_id: string
+          p_mode: string
+          p_reason: string
+          p_subject: string
+          p_subtotal: number
+        }
+        Returns: {
+          country: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          custom_fields: Json
+          deleted_at: string | null
+          doc_type: string
+          due_on: string | null
+          expected_on: string | null
+          id: string
+          issued_on: string
+          issuer_fiscal_identity_id: string | null
+          issuer_snapshot: Json | null
+          notes: string | null
+          number: string | null
+          operation_date: string | null
+          payer_fiscal_identity_id: string | null
+          payer_organization_id: string | null
+          payer_snapshot: Json | null
+          payment_condition: string | null
+          project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
@@ -9058,6 +9217,48 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      set_invoice_tax_lines: {
+        Args: { p_invoice_id: string; p_tax_lines: Json }
+        Returns: {
+          country: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          custom_fields: Json
+          deleted_at: string | null
+          doc_type: string
+          due_on: string | null
+          expected_on: string | null
+          id: string
+          issued_on: string
+          issuer_fiscal_identity_id: string | null
+          issuer_snapshot: Json | null
+          notes: string | null
+          number: string | null
+          operation_date: string | null
+          payer_fiscal_identity_id: string | null
+          payer_organization_id: string | null
+          payer_snapshot: Json | null
+          payment_condition: string | null
+          project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          total: number
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoice"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_roadsheet_share_expiry: {
         Args: { p_last_day: string; p_share_id: string }
         Returns: {
@@ -9654,8 +9855,11 @@ export type Database = {
       date_status: "tentative" | "confirmed" | "cancelled" | "done"
       expense_category:
         | "travel"
+        | "fuel"
+        | "tolls"
         | "lodging"
         | "per_diem"
+        | "meals"
         | "freight"
         | "production"
         | "fees"
@@ -9938,8 +10142,11 @@ export const Constants = {
       date_status: ["tentative", "confirmed", "cancelled", "done"],
       expense_category: [
         "travel",
+        "fuel",
+        "tolls",
         "lodging",
         "per_diem",
+        "meals",
         "freight",
         "production",
         "fees",

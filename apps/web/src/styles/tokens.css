@@ -650,6 +650,11 @@
     /* The Verifactu QR of an issued invoice (ADR-261): between 30 and 40 mm on
        paper (Orden HAC/1177/2024), so a physical length, not a rem. */
     --invoice-qr-size: 32mm;
+    /* The quick expense from the phone (K6, ADR-262): the ticket's tile and
+       its thumbnail, and the big category buttons, all thumb-sized. */
+    --expense-photo-height: 5.5rem;
+    --expense-photo-thumb: 4rem;
+    --expense-cat-height: 3rem;
 
     --border-size: var(--line-hairline);
     --border-width: var(--border-size);
