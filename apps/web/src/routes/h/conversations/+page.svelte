@@ -1007,8 +1007,10 @@
     {/if}
   {:else if !shows('conversations', 'list', calm.on)}
     <!-- Calm (ADR-139 § 5): what is yours to answer, and the rest in one line that leaves calm. -->
+    <!-- All that is ours across the stages (Neon B4): the stage on screen would hide most of it. -->
     <ConversationTable
-      filters={{ ...filters, turno: 'nuestro', temp: undefined }}
+      filters={{ ...filters, etapa: undefined, turno: 'nuestro', temp: undefined }}
+      stages
       {personHref}
       {conversationHref}
       editable={canEdit}
