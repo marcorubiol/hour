@@ -9123,7 +9123,7 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/planificador-viajes`.
 
-## [2026-11-28] ADR-258 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
+## [2026-11-28] ADR-260 · El Planificador enseña lo que viene, un viaje tiene una forma y lo pendiente una cifra (enmienda ADR-090 P3, ADR-209, ADR-211 § 3, ADR-213 y ADR-256 § 2)
 
 **Contexto.** Revisión de usabilidad del 28-11 (`build/coordination/revision-usabilidad-2811/`, `planificador-viajes.md` y `marco-sistema.md`). Marco puntuó el Planificador con un 5 y eligió la opción A en S3, S12, P2, P3, P4, P6, P7 y P8.
 
