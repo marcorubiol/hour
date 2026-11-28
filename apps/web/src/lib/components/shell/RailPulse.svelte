@@ -43,6 +43,7 @@
   import { momentWordKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
   import { dayKeyInTz } from '$lib/planner';
   import { computePulse, type PulseWord } from '$lib/pulse';
+  import { agendaNow } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import Slip from '$lib/components/planner/Slip.svelte';
   import { railNextShows } from '$lib/calm';
@@ -82,17 +83,14 @@
       (pins.projectIds().length > 0 && scope.projects.length !== pins.projectIds().length),
   );
 
-  let pulse = $derived(
-    computePulse(
-      {
-        ...scopePulseInput({ performances: feeds.performances, dates: feeds.dates }, scope),
-        viewerTz,
-        axis: feeds.axis,
-        nextKeeps: (ref) => railNextShows(ref.family, calm.on),
-      },
-      now,
-    ),
-  );
+  let rows = $derived({
+    ...scopePulseInput({ performances: feeds.performances, dates: feeds.dates }, scope),
+    viewerTz,
+    axis: feeds.axis,
+  });
+  // NOW is today's agenda, the card's own (ADR-HOY): one answer, two places.
+  let nowIs = $derived(agendaNow(rows, now));
+  let pulse = $derived(computePulse({ ...rows, nextKeeps: (ref) => railNextShows(ref.family, calm.on) }, now));
 
   // Nothing has landed yet: draw the frame, claim nothing. «free» is a
   // statement about the day and an empty cache is not one.
@@ -111,6 +109,7 @@
     if (word.of === 'step') return t(momentWordKey(word.key), locale, undefined, voice);
     // A trip's stage says its mode (ADR-146): «tren» until it arrives.
     if (word.of === 'stage') return t(`planner.mode_${word.key}`, locale);
+    if (word.of === 'moment') return word.label;
     return word.label ?? kindLabel(word.key as SlipKind);
   }
 
@@ -120,10 +119,12 @@
     return hourMark(dualTime(iso, tz, viewerTz).primary);
   }
 
-  let doingLabel = $derived(pulse.now.doing ? wordLabel(pulse.now.doing.word, tradeFor(perfWorkspaceId(pulse.now.doing.ref.row))) : null);
-  let untilLabel = $derived(pulse.now.until ? hour(pulse.now.until.at, pulse.now.until.tz) : null);
+  let doingLabel = $derived(nowIs.doing ? wordLabel(nowIs.doing.word, tradeFor(perfWorkspaceId(nowIs.doing.ref.row))) : null);
+  let untilLabel = $derived(nowIs.until ? hour(nowIs.until.at, nowIs.until.tz) : null);
   /** Anything but a fact is a claim, and a claim is drawn as one. */
-  let nowGuess = $derived(pulse.now.doing ? pulse.now.doing.ref.attribution !== 'explicit' : false);
+  let nowGuess = $derived(nowIs.doing ? nowIs.doing.ref.attribution !== 'explicit' : false);
+  /** Inside a performance, NEXT is its next moment, never the sheet's hours gone by. */
+  let thenLabel = $derived(nowIs.then ? wordLabel(nowIs.then.word, tradeFor(perfWorkspaceId(nowIs.then.ref.row))) : null);
   let nextGuess = $derived(pulse.next ? pulse.next.ref.attribution !== 'explicit' : false);
 
   /** The one fact the slip cannot carry: a gig is ONE instant on the sheet
@@ -164,9 +165,14 @@
 
   <span class="pulse__k pulse__k--next">{t('pulse.next', locale)}</span>
   <div class="pulse__next">
-    {#if !settled || !nextSlip}
+    {#if !settled || (!nextSlip && !thenLabel)}
       <span class="pulse__dash">—</span>
-    {:else}
+    {:else if nowIs.then && thenLabel}
+      <span class="pulse__v">
+        <span class="pulse__doing" class:guess={nowIs.then.ref.attribution !== 'explicit'}>{thenLabel}</span>
+        <span class="pulse__note">{hour(nowIs.then.at, nowIs.then.tz)}</span>
+      </span>
+    {:else if nextSlip}
       <span class="pulse__slip">
         <Slip
           slip={nextSlip}

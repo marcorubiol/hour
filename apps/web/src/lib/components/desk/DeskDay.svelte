@@ -230,8 +230,19 @@
     const m = s.ahead?.at ? minutesTo(s.ahead.at, now) : 0;
     return m > 0 ? t(s.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: duration(m) }, showsVoice) : '';
   });
+  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-HOY): a
+     written end («Dinar 15–16h») leaves a gap, and the card says so. */
+  let free = $derived(agenda && agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null);
   let eye = $derived(
-    shows ? (shows.on ? t('ahora.title', locale) : cap(t('desk.next_today', locale))) : focus ? t(doing ? 'ahora.title' : 'desk.band_next', locale) : '',
+    shows
+      ? shows.on
+        ? t('ahora.title', locale)
+        : cap(t('desk.next_today', locale))
+      : free?.at
+        ? t('desk.free_until', locale, { time: hour(free.at, free.tz) })
+        : focus
+          ? t(doing ? 'ahora.title' : 'desk.band_next', locale)
+          : '',
   );
   /** The overline's monogram: the focus's project, or the one project of the day's shows. */
   let eyeProject = $derived(shows ? (shows.oneProject ? shows.shows[0].ref.row.project : null) : focus?.ref.row.project);

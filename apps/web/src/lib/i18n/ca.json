@@ -3644,6 +3644,7 @@
   "desk.piece_done": "Avui, res més a l’agenda",
   "desk.piece_next": "El següent: {next}",
   "desk.piece_left": "queden {dur}",
+  "desk.free_until": "Lliure fins a les {time}",
   "desk.dur_min": "{m} min",
   "desk.dur_h": "{h} h",
   "desk.dur_hm": "{h} h {m} min",

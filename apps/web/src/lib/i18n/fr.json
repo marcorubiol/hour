@@ -3644,6 +3644,7 @@
   "desk.piece_done": "Plus rien à l’agenda aujourd’hui",
   "desk.piece_next": "Ensuite : {next}",
   "desk.piece_left": "encore {dur}",
+  "desk.free_until": "Libre jusqu’à {time}",
   "desk.dur_min": "{m} min",
   "desk.dur_h": "{h} h",
   "desk.dur_hm": "{h} h {m} min",

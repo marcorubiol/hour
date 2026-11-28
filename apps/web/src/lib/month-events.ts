@@ -708,9 +708,10 @@ export function runSheetSteps(p: PerformanceEvent): RunSheetStep[] {
  * One moment of a day's running order, for the drawings that read it whole
  * (the day strip): one of the five steps (`key`) or a free moment somebody
  * named (`key: null`, `label: 'photo call'`). A legacy step renamed by hand
- * keeps its key and carries its label too.
+ * keeps its key and carries its label too. `ends` is the end somebody wrote
+ * («Dinar 15–16h»), null when the moment only runs until the next one.
  */
-export type DayMoment = { key: MomentKey | null; label: string | null; at: string };
+export type DayMoment = { key: MomentKey | null; label: string | null; at: string; ends: string | null };
 
 /**
  * The moments with a NAME in the vocabulary: the five, plus doors and curfew
@@ -751,8 +752,9 @@ export function dayMoments(e: PerformanceEvent | DateEvent): DayMoment[] {
       key: m.kind && MOMENT_KEYS.has(m.kind) ? (m.kind as MomentKey) : null,
       label: m.label,
       at: m.at,
+      ends: m.ends_at ?? null,
     }));
   }
   if (!('performed_at' in e)) return [];
-  return runSheetSteps(e).map((s) => ({ key: s.key, label: null, at: s.at }));
+  return runSheetSteps(e).map((s) => ({ key: s.key, label: null, at: s.at, ends: null }));
 }

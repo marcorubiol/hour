@@ -12,6 +12,7 @@
 
 import { describe, expect, it, test } from 'vitest';
 import { computePulse, performanceAttribution, upcoming } from './pulse';
+import { agendaNow } from './day-agenda';
 import { railNextShows } from './calm';
 import { buildPersonAttribution } from './people';
 import type { DateEvent, PerformanceEvent } from './month-events';
@@ -62,7 +63,8 @@ const SHEET = perf({
 });
 
 const at = (z: string) => new Date(`${DAY}T${z}Z`);
-const pulse = (input: Parameters<typeof computePulse>[0], now: Date) => computePulse(input, now);
+// NOW is today's agenda (ADR-HOY): the rail reads it beside the pulse's NEXT.
+const pulse = (input: Parameters<typeof computePulse>[0], now: Date) => ({ ...computePulse(input, now), now: agendaNow(input, now) });
 const sheetAt = (z: string) =>
   pulse({ performances: [SHEET], dates: [], viewerTz: TZ }, at(z));
 
@@ -374,9 +376,9 @@ describe('a trip is its stages, and the sheet knows doors and curfew (ADR-146)',
     expect(p.now.until?.at).toBe(`${DAY}T08:31:00.000Z`);
   });
 
-  test('after the arrival you are back on the travel day', () => {
+  test('after the arrival you are free, as the card says it (ADR-HOY)', () => {
     const p = pulse({ performances: [], dates: [trip], viewerTz: TZ }, at('09:00:00'));
-    expect(p.now.doing?.word).toEqual({ of: 'kind', key: 'travel_day', label: null });
+    expect(p.now.doing).toBeNull();
   });
 
   test('doors is a moment, curfew closes the sheet', () => {
