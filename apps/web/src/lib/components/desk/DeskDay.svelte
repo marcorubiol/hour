@@ -881,8 +881,14 @@
   .piece__facts :global(.piece__factlink) {
     position: relative;
     z-index: 2;
+    color: inherit;
     text-decoration: underline;
-    text-decoration-color: var(--surface-focus-rule);
+    text-decoration-color: var(--surface-focus-muted);
+    text-underline-offset: 0.2em;
+  }
+  .piece__facts :global(.piece__factlink:hover) {
+    color: inherit;
+    text-decoration-color: currentColor;
   }
   .piece__rowwhat {
     position: relative;
