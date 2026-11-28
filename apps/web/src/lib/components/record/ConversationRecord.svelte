@@ -1625,15 +1625,14 @@
       .chat__kindline {
         display: block;
       }
-      /* The facts stay one line, as in a chat's head: it slides sideways. */
+      /* The facts wrap onto a second line (H11, 28-11): sliding sideways hid
+         the bolo, the next step and «Dijo que sí» with no sign there was more. */
       .chat__facts {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        white-space: nowrap;
-        scrollbar-width: none;
+        column-gap: var(--space-m);
       }
       .chat__fact {
         flex-wrap: nowrap;
+        white-space: nowrap;
       }
       .chat__fact .fact-act {
         white-space: nowrap;
