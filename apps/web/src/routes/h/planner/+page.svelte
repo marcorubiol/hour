@@ -3310,13 +3310,15 @@
     const shown = workspacesOnScreen('', pins.pins, ($workspacesQuery.data?.items ?? []) as NavWorkspace[], lineIndex, projectIndex);
     return shown.length > 0 && shown.every((w) => isGuestIn(w));
   });
+  // Off only when a feed SAID the table is missing (graceful absence). The
+  // Agenda and the Board read their own window, so the Month's feed is off
+  // there and its empty `data` is no evidence (finding 12: «No disponible»
+  // greyed out with a team on file).
   let canBlackout = $derived(
-    Boolean(
-      $availabilityQuery.data &&
-        !$availabilityQuery.data.absent &&
-        $teamQuery.data &&
-        !$teamQuery.data.absent,
-    ) && !onlyGuest,
+    !$availabilityQuery.data?.absent &&
+      !$agendaAvailabilityQuery.data?.absent &&
+      !$teamQuery.data?.absent &&
+      !onlyGuest,
   );
   let feedWorkspaces = $derived(spaceWriteWorkspaces($workspacesQuery.data?.items ?? []));
   // The space of an unavailability (the scope's one, or the only one) is
