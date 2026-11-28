@@ -58,6 +58,7 @@
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { mutateJSON } from '$lib/api';
+  import { invalidateDateFeeds } from '$lib/date';
   import { t, type Locale } from '$lib/i18n';
   import { addToast } from '../Toast.svelte';
   import PlaceField from './PlaceField.svelte';
@@ -169,6 +170,10 @@
       // The pulse's feed embeds the stages (ADR-146): the rail, «Lo
       // siguiente» and Ahora read the new hour.
       void queryClient.invalidateQueries({ queryKey: ['pulse-dates'] });
+      // The trip takes its hours from its legs (P6): the Planner's feeds
+      // and the trip's pase read the new start and end.
+      invalidateDateFeeds(queryClient);
+      void queryClient.invalidateQueries({ queryKey: ['date', id] });
     },
     onError: () => {
       addToast({ tone: 'danger', message: t('planner.trip_save_error', locale) });
@@ -194,6 +199,8 @@
 
   // ── Adding: an hour, a mode, where it goes. ───────────────────────────
   let aClock = $state('');
+  /** The arrival, in the same row (P6): a train is typed once, whole. */
+  let aArrive = $state('');
   let aMode = $state<TransportMode>('train');
   let aFrom = $state('');
   let aTo = $state('');
@@ -233,7 +240,9 @@
       as none, and the stage goes at the end. */
   let clockHint = $derived.by(() => {
     const last = stages.at(-1);
-    return last?.arrive_at ? clockText(last.arrive_at, arriveZoneOf(last)) : '8h15';
+    if (last?.arrive_at) return clockText(last.arrive_at, arriveZoneOf(last));
+    if (last?.depart_at) return clockText(last.depart_at, departZoneOf(last));
+    return '8h15';
   });
 
   /** Where the new stage leaves from, following the hour being typed. */
@@ -245,28 +254,42 @@
   async function add(e: SubmitEvent) {
     e.preventDefault();
     if (pending) return;
-    const typed = aClock.trim();
+    // AN EMPTY HOUR TAKES THE CHAIN (P6): the stage leaves when the one
+    // before it arrives, the hour the field already proposes.
+    const typed = aClock.trim() || (stages.at(-1)?.arrive_at ? clockHint : '');
     const clock = typed ? parseClock(typed) : null;
-    aBad = typed !== '' && clock === null;
+    const arriveTyped = aArrive.trim();
+    const arriveClock = arriveTyped ? parseClock(arriveTyped) : null;
+    aBad = (typed !== '' && clock === null) || (arriveTyped !== '' && arriveClock === null);
     if (aBad) return;
     const fromTyped = aFrom.trim();
     const { chain, zones, depart_at } = placeNew(clock);
-    if (clock && !depart_at) {
+    const arrive_at = arriveClock
+      ? depart_at
+        ? endFor(depart_at, arriveClock, zones.arrive)
+        : instantFor(dayIso, arriveClock, zones.arrive, departures)
+      : null;
+    if ((clock && !depart_at) || (arriveClock && !arrive_at)) {
       aBad = true;
       return;
     }
+    /* A PLACE, NOT A CITY (P6): what is typed and not picked from the list
+       is a station, a hotel, a door («Sants», «Hotel Sauce»), and is kept
+       as the place; a town picked from the list is the city, with its
+       country and its clock. */
+    const toTyped = aTo.trim();
     const body: StageInput = {
       mode: aMode,
-      from_city: fromTyped || chain.city,
+      from_city: fromTyped ? (aFromPick ? fromTyped : null) : chain.city,
       from_country: fromTyped ? (aFromPick?.country ?? null) : chain.country,
-      from_place: fromTyped ? (aFromPick?.place ?? null) : chain.place,
-      to_city: aTo.trim() || null,
+      from_place: fromTyped ? (aFromPick ? (aFromPick.place ?? null) : fromTyped) : chain.place,
+      to_city: toTyped && aToPick ? toTyped : null,
       to_country: aToPick?.country ?? null,
-      to_place: aToPick?.place ?? null,
+      to_place: toTyped && !aToPick ? toTyped : (aToPick?.place ?? null),
       from_venue_id: fromTyped ? (aFromPick?.venueId ?? null) : chain.venueId,
       to_venue_id: aToPick?.venueId ?? null,
       depart_at,
-      arrive_at: null,
+      arrive_at,
       depart_tz: storedZone(zones.depart, tz),
       arrive_tz: storedZone(zones.arrive, tz),
       reference: null,
@@ -274,6 +297,7 @@
     };
     if (await write({ op: 'create', body })) {
       aClock = '';
+      aArrive = '';
       aFrom = '';
       aTo = '';
       aFromPick = null;
@@ -656,6 +680,17 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
+                disabled={pending}
+              />
+              <span class="hours__dash" aria-hidden="true">–</span>
+              <input
+                class="hours__in hours__in--clock"
+                aria-label={t('planner.trip_arrive', locale)}
+                aria-invalid={aBad}
+                placeholder={t('planner.trip_arrive_ph', locale)}
+                inputmode="numeric"
+                autocomplete="off"
+                bind:value={aArrive}
                 disabled={pending}
               />
             </span>

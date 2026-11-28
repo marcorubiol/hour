@@ -542,6 +542,7 @@
   "planner.trip_title": "trayecto",
   "planner.trip_depart": "Salida",
   "planner.trip_arrive": "Llegada",
+  "planner.trip_arrive_ph": "llega",
   "planner.trip_mode": "Transporte",
   "planner.trip_from": "Desde",
   "planner.trip_to": "Hasta",

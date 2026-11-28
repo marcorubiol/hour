@@ -507,6 +507,7 @@
   "planner.trip_title": "trajet",
   "planner.trip_depart": "Départ",
   "planner.trip_arrive": "Arrivée",
+  "planner.trip_arrive_ph": "arrivée",
   "planner.trip_mode": "Transport",
   "planner.trip_from": "De",
   "planner.trip_to": "À",

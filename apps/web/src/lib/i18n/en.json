@@ -542,6 +542,7 @@
   "planner.trip_title": "route",
   "planner.trip_depart": "Departs",
   "planner.trip_arrive": "Arrives",
+  "planner.trip_arrive_ph": "arrives",
   "planner.trip_mode": "Mode",
   "planner.trip_from": "From",
   "planner.trip_to": "To",
