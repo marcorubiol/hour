@@ -9244,9 +9244,14 @@ francesa; FACe con Facturae sigue igual).
    `CreditNote`). Las dos salen del mismo documento (`$lib/einvoice`) y validan contra sus XSD oficiales.
 7. **Verifactu, preparado sin enviar**: cada factura o rectificativa emitida escribe su **registro de alta** en
    `invoice_record`, en la misma transacción: solo se añade (nadie, ni el propietario de la base por SQL normal,
-   actualiza ni borra), encadenado por NIF emisor con la huella SHA-256 de la especificación de la AEAT (comprobada con
-   sus dos ejemplos). La factura emitida lleva arriba el **QR** de 32 mm con la URL de cotejo de la modalidad «No
-   VERI*FACTU» y sin la leyenda «VERI*FACTU», que solo puede llevar una factura cuyo registro se ha enviado.
+   actualiza ni borra), encadenado por **cuenta de Hour y NIF emisor** (`<cuenta>:<NIF>`, nunca por NIF solo: el NIF es
+   texto que escribe cualquiera, y la AEAT pide en un SIF de varios obligados registros separados por obligado) con la
+   huella SHA-256 de la especificación de la AEAT (comprobada con sus dos ejemplos). La fecha de expedición y el año de
+   la serie son los del reloj del espacio (Europe/Madrid), como la hora del registro. La factura emitida lleva arriba
+   el **QR** de 32 mm con la URL de cotejo de la modalidad **«No VERI*FACTU»** y sin la leyenda «VERI*FACTU», que solo
+   puede llevar una factura cuyo registro se ha enviado. Esa modalidad exige además **firmar cada registro (XAdES) y
+   llevar un registro de eventos**, y Hour no hace ninguna de las dos: hasta el 6-10-2028 es periodo de pruebas, y en
+   ningún sitio se dice que Hour «cumple Verifactu».
 
 **El camino de Verifactu.**
 - **Ahora (hecho)**: inalterabilidad, rectificativas, campos obligatorios, registro encadenado y QR. Es lo que hace que
@@ -9255,6 +9260,8 @@ francesa; FACe con Facturae sigue igual).
   compañía factura con Hour, Hour es productor de un SIF), los registros de anulación (hoy no hacen falta: no hay
   anulación de emitidas), y confirmar con la gestoría los campos del registro (CuotaTotal sin la retención e
   ImporteTotal = base + IVA, de memoria) y el tratamiento IVA de la venta a un teatro francés (art. 259 B CGI).
+- **Antes de 2028, si se elige la modalidad «No VERI*FACTU»** en vez de enviar: la firma XAdES de cada registro y el
+  registro de eventos. Con el envío (lo recomendado) no hacen falta.
 - **2027, con margen sobre el 6-10-2028**: el envío VERI*FACTU por un proveedor (Invopop, que con el mismo contrato
   cubre Facturae/FACe y deja Francia a una app; o Verifacti, más simple). Con el envío, el QR pasa a `ValidarQR` y la
   factura lleva la leyenda. Los registros ya guardados se envían tal cual.
@@ -9262,7 +9269,15 @@ francesa; FACe con Facturae sigue igual).
 **Pendiente.** «Emitir y mandar» no está: el envío por buzón no lleva adjuntos y Hour no genera el PDF en el servidor
 (haría falta un PDF de servidor o un enlace público a la factura). Los códigos DIR3 del órgano público (FACe los pide)
 no se guardan aún. Las reglas Schematron de EN 16931 no se han pasado sobre el UBL. Las facturas emitidas antes de hoy
-no tienen registro: la cadena de cada NIF empieza en la primera emitida después.
+no tienen registro: la cadena de cada NIF empieza en la primera emitida después. Dos identidades fiscales con el mismo
+NIF (la del espacio y la de la cuenta) numeran por separado (preexistente) y caerían en la misma cadena con números
+repetidos: antes de enviar, numerar por NIF.
+
+**Registros de prueba.** `test:rls` corre contra producción y emite facturas con el NIF ficticio `ESB99999999` en el
+espacio `playwright`: sus registros quedan en la cadena `<cuenta del E2E>:B99999999`, separada de cualquier compañía
+real por la cuenta. Son datos de prueba; se limpian solo a mano, como propietario de la base: `ALTER TABLE
+invoice_record DISABLE TRIGGER invoice_record_append_only; DELETE FROM invoice_record WHERE chain_key LIKE
+'%:B99999999'; ALTER TABLE invoice_record ENABLE TRIGGER invoice_record_append_only;`. Nunca otro NIF.
 
 ## [2026-11-28] ADR-272 · Un gasto desde el móvil: la foto del ticket, el importe y una categoría grande; los ficheros privados del espacio en R2
 
@@ -9283,4 +9298,7 @@ gira y no al bolo de hoy, sin categoría para la gasolina, y Hoy no tenía «+ G
    con `POST /api/files/ws/<espacio>/<uso>` y se leen con `GET /api/files/ws/…`, los dos solo para un miembro del
    espacio (lo comprueba la base con su sesión). La foto se reduce en el navegador antes de subir (`$lib/upload.ts`).
    Usos: `receipt` (el ticket, en `expense.receipt_url`, que un CHECK ata al espacio del gasto) y `ticket` (el billete
-   de un tramo, para el carril que lo use: añade su columna y guarda la ruta).
+   de un tramo, para el carril que lo use: añade su columna y guarda la ruta). Sube quien edita dinero en el espacio
+   (`can_edit_workspace_money`); un ticket lo lee quien lee el gasto que lo lleva (`read:money`) o quien lo subió; nunca
+   se guarda en caché; al borrar el gasto se borra el objeto de R2 si ningún otro gasto del espacio lleva la misma foto.
+   Una foto subida para un gasto que no llega a guardarse queda huérfana: un barrido de huérfanos, más adelante.

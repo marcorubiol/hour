@@ -306,6 +306,8 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
 
     // Issuing wrote its Verifactu record (20261128172000), whose hash is the
     // SHA-256 of the text it keeps, as `$lib/einvoice/verifactu` computes it.
+    // Test data: the fictitious NIF ESB99999999 in the E2E account's own chain;
+    // append-only, so it stays (to clean it by hand: ADR-271, «Registros de prueba»).
     const records = await pgGet<{ hash_input: string; hash: string; invoice_type: string; invoice_number: string }>(
       `invoice_record?invoice_id=eq.${facId}&select=hash_input,hash,invoice_type,invoice_number`,
       jwt,
@@ -330,9 +332,10 @@ describe.skipIf(!envReady())('money v3 — fiscal identity, invoicing mode, anch
     const recIssued = await pgRpc<InvoiceRow>('issue_invoice', jwt, { p_invoice_id: rect.data!.id });
     expect(recIssued.status, recIssued.error).toBe(200);
     expect(recIssued.data!.number).toMatch(/^REC \d{4}-\d{4}$/);
-    // A difference of nothing is not a rectificativa by difference.
+    // What stands is now 0 (the base subtracts the issued ones): «era 0» again
+    // is a difference of nothing, refused.
     const none = await pgRpc('create_rectificativa', jwt, {
-      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: 'x', p_subtotal: Number((facIssued.data as unknown as { subtotal: number }).subtotal),
+      p_invoice_id: facId, p_mode: 'difference', p_code: 'R1', p_subject: '16', p_reason: 'x', p_subtotal: 0,
     });
     expect(none.status).toBeGreaterThanOrEqual(400);
   });

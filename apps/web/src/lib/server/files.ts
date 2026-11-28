@@ -3,10 +3,12 @@
  * gasto y, después, el billete de un tramo de viaje. La otra mitad de
  * `media.ts`, que guarda lo público (el logo, la imagen de un correo).
  *
- * Privado: vive bajo `private/ws/<espacio>/<uso>/` y solo lo sirve
- * `GET /api/files/ws/…` a quien es miembro de ese espacio (lo comprueba la
- * base con la sesión de quien pide, por RLS). Nunca se cachea fuera del
- * navegador de quien lo mira.
+ * Privado: vive bajo `private/ws/<espacio>/<uso>/`. Sube quien edita dinero en
+ * el espacio. Lo sirve `GET /api/files/ws/…`: un ticket (`receipt`), a quien
+ * lee el gasto que lo lleva (RLS de `expense`: `read:money`) o a quien lo
+ * subió; un billete (`ticket`), a un miembro del espacio (el carril de tramos
+ * lo afinará con su fila). Nunca se guarda en caché. Al borrar el gasto, se
+ * borra el objeto (`deletePrivateFile`).
  *
  * El nombre es el hash del contenido (`<sha>.<ext>`): subir dos veces la
  * misma foto no duplica nada, y la ruta no dice nada del gasto ni del tramo.
@@ -63,18 +65,41 @@ async function sha(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return Array.from(new Uint8Array(digest).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-/** Guarda un fichero ya validado y devuelve su ruta de la app. */
+/** Guarda un fichero ya validado y devuelve su ruta de la app; recuerda quién lo subió. */
 export async function putPrivateFile(
   bucket: R2Bucket,
   workspaceId: string,
   use: FileUse,
   bytes: Uint8Array<ArrayBuffer>,
+  uploadedBy: string,
 ): Promise<string> {
   const file = sniffFile(bytes);
   if (!file) throw new Error('unsupported file');
   const path = `ws/${workspaceId.toLowerCase()}/${use}/${await sha(bytes)}.${file.ext}`;
-  await bucket.put(`private/${path}`, bytes, { httpMetadata: { contentType: file.mime } });
+  await bucket.put(`private/${path}`, bytes, {
+    httpMetadata: { contentType: file.mime },
+    customMetadata: { uploaded_by: uploadedBy },
+  });
   return `/api/files/${path}`;
+}
+
+/** La ruta de la app (`/api/files/ws/…`) de un fichero privado, como clave de R2; null si no lo es. */
+export function privateFileFromUrl(url: string | null | undefined): { key: string; workspaceId: string; use: FileUse } | null {
+  if (!url?.startsWith('/api/files/')) return null;
+  const path = url.slice('/api/files/'.length);
+  const hit = privateFileKey(path);
+  return hit ? { ...hit, use: path.split('/')[2] as FileUse } : null;
+}
+
+/** Borra el objeto; si falla, no rompe a quien llama (queda huérfano, nada más). */
+export async function deletePrivateFile(bucket: R2Bucket | undefined, url: string | null | undefined): Promise<void> {
+  const file = privateFileFromUrl(url);
+  if (!bucket || !file) return;
+  try {
+    await bucket.delete(file.key);
+  } catch {
+    // An orphan in R2 is not worth failing the delete of the expense.
+  }
 }
 
 /** El cuerpo de una subida, con el tope del uso, o por qué no vale. */
