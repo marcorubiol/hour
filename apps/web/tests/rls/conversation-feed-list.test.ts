@@ -83,6 +83,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
   /** C1/C2 (ADR-261/259): a body only the private one says, and the stage of three real bolos. */
   const SAID = `rider-${RUN}`;
   const stageOf: Record<string, string> = {};
+  let thanksId = '';
   const ORG = (label: string) => `ZZZ RLS List ${label} ${RUN}`;
 
   async function page(jwt: string, args: Record<string, unknown>): Promise<ListPage> {
@@ -186,6 +187,7 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
       ['BoloFirm', 'confirmed', [day(20)], 'bolo'],
       ['BoloPast', 'confirmed', [day(-400)], 'to_write'],
       ['BoloOption', 'hold_1', [], 'bolo'],
+      ['BoloThanks', 'confirmed', [day(-3)], 'bolo'],
     ] as const) {
       const id = await createConversation(label);
       const r = await pgRpc<{ bolo_id: string; performances: number }>('said_yes', admin, {
@@ -198,6 +200,11 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
       expect(r.status, r.error).toBe(200);
       bolos.push(one(r.data)!.bolo_id);
       stageOf[id] = stage;
+      // «Gràcies per la funció» after a deal done: no turn (`closesDeal`, the same rule in SQL and TS).
+      if (label === 'BoloThanks') {
+        thanksId = id;
+        await record(id, 'inbound', 1);
+      }
     }
   });
 
@@ -212,6 +219,10 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
     for (const [id, stage] of Object.entries(stageOf)) expect(byId.get(id), id).toBe(stage);
     const bolo = (await all(admin, { p_stage: 'bolo' })).map((r) => r.id);
     for (const [id, stage] of Object.entries(stageOf)) expect(bolo.includes(id), id).toBe(stage === 'bolo');
+  });
+
+  test('a thank-you after the deal is done is not ours to answer, in SQL as in TS (closesDeal)', async () => {
+    expect((await all(admin, { p_turn: 'nuestro' })).map((r) => r.id)).not.toContain(thanksId);
   });
 
   test('search reads what was said (ADR-268); the row says it without the quote or the greeting (ADR-262)', async () => {

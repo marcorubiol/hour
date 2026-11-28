@@ -281,6 +281,25 @@ BEGIN
              coalesce(ev.unread, 0) AS event_unread,
              th.id AS thread_id, th.last_message_at AS thread_last_at, coalesce(th.unread, 0) AS thread_unread,
              coalesce(bo.live, false) AS season_bolo,
+             -- Lo de fuera llegó con el trato ya hecho (`closesDeal`, ADR-261):
+             -- hecho, facturado, cobrado, o confirmado con sus funciones pasadas,
+             -- y el mensaje antes de su última función o hasta 30 días después.
+             -- Un «gracias» o «transferencia hecha» no da turno. Con la puerta
+             -- de `conversations_bolos`, como en TS.
+             (lt.direction = 'inbound' AND EXISTS (
+                SELECT 1
+                FROM public.bolo b
+                CROSS JOIN LATERAL (
+                  SELECT coalesce(max(pf.performed_at) FILTER (WHERE pf.status <> 'cancelled'), max(pf.performed_at)) AS last_day
+                  FROM public.performance pf
+                  WHERE pf.bolo_id = b.id AND pf.deleted_at IS NULL
+                ) fx
+                WHERE b.conversation_id = c.id AND b.workspace_id = c.workspace_id AND b.deleted_at IS NULL
+                  AND (b.status::text IN ('done', 'invoiced', 'paid')
+                       OR (b.status::text = 'confirmed' AND fx.last_day IS NOT NULL AND fx.last_day < current_date))
+                  AND (fx.last_day IS NULL OR lt.occurred_at::date - fx.last_day <= 30)
+                  AND public.has_permission(c.project_id, 'read:performance')
+                  AND public.has_permission(b.project_id, 'read:performance'))) IS TRUE AS closes_deal,
              -- «No esta vez» en vigor (`notNowInForce`): no ha llegado su día y no han vuelto a escribir.
              (c.not_now_at IS NOT NULL
               AND (c.not_now_until IS NULL OR c.not_now_until > current_date)
@@ -368,7 +387,7 @@ BEGIN
              -- vencido, fuera de «no esta vez».
              CASE
                WHEN r.not_now THEN NULL
-               WHEN r.last_direction = 'inbound'
+               WHEN r.last_direction = 'inbound' AND NOT r.closes_deal
                     AND (r.reply_settled_at IS NULL OR r.last_occurred_at > r.reply_settled_at) THEN 'reply'
                WHEN r.next_action_at IS NOT NULL AND r.next_action_at::date <= current_date THEN 'follow_up'
              END AS due_reason,
@@ -377,6 +396,7 @@ BEGIN
                WHEN r.last_direction IS NULL OR r.not_now THEN NULL
                WHEN r.last_direction = 'inbound'
                     AND r.reply_settled_at IS NOT NULL AND r.last_occurred_at <= r.reply_settled_at THEN NULL
+               WHEN r.last_direction = 'inbound' AND r.closes_deal THEN NULL
                WHEN r.last_direction = 'inbound' THEN 'ours'
                ELSE 'theirs'
              END AS turn_side,
