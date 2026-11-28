@@ -825,7 +825,18 @@
   });
   const closeHand = (thing: string, estado: ManualEstado | null) => $handMutation.mutate({ thing, estado });
 
-  const today = localDayISO();
+  /* The day follows the clock (review of 28-11): a record left open on the
+     eve turns into the gig mode at midnight without a reload. */
+  let dayTick = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (dayTick = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+  let today = $derived(localDayISO(dayTick));
+  /** A thing of the project's list that is the hotel («Reservar l'hotel»). */
+  function isHotelThing(name: string): boolean {
+    return /hotel|hostal|allotjament|alojamiento|hébergement|accommodation/i.test(name);
+  }
   let missingInput = $derived<PerformanceMissingInput | null>(
     perf && bundle
       ? {
@@ -925,14 +936,21 @@
     }));
     if (hand) {
       for (const m of manualReading.open) {
-        boxes.push({ id: m.id, label: m.name, done: false, urgent: isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
+        // The project's «Reservar l'hotel» is done once a stay holds the night (review of 28-11).
+        const byStay = sleepsHere && isHotelThing(m.name);
+        boxes.push({ id: m.id, label: m.name, done: byStay, urgent: !byStay && isUrgentThing(m.id, perfDay, today, preparation), rank: thingRank(preparation, m.id) });
       }
       for (const m of manualReading.closed) {
         if (m.state.estado === 'hecho') boxes.push({ id: m.id, label: m.name, done: true, rank: thingRank(preparation, m.id) });
       }
     }
     if (hotelAsked && !projectHotelThing) boxes.push({ id: 'hotel', label: t('ahora.hotel', locale), done: sleepsHere, rank: Number.MAX_SAFE_INTEGER });
-    return boxes.sort((x, y) => x.rank - y.rank).map(({ rank: _rank, ...b }) => b);
+    // ONE AMBER (review of 28-11): only the box of the stub's first line with hurry.
+    const amber = passLines.find((l) => l.urgent);
+    const amberBox = amber ? lineThing(amber.id) : null;
+    return boxes
+      .sort((x, y) => x.rank - y.rank)
+      .map(({ rank: _rank, ...b }) => ({ ...b, urgent: Boolean(b.urgent) && b.id === amberBox }));
   });
 
   /** «La función es en 2 días»: why a thing with hurry has it. */
@@ -964,9 +982,9 @@
     }
   }
   /** The project's own things still open: a box and the text that opens «Hecho» / «Aquí no hace falta». */
-  let handLines = $derived<PassLine[]>(
+  let handLines = $derived.by<PassLine[]>(() =>
     perf && perf.status === 'confirmed' && perf.performed_at.slice(0, 10) >= today
-      ? manualReading.open.map((m) => ({
+      ? manualReading.open.filter((m) => !(sleepsHere && isHotelThing(m.name))).map((m) => ({
           id: m.id,
           text: m.name,
           verbs: [],
@@ -1030,6 +1048,8 @@
               ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
               : [],
           )
+          // ONE AMBER per screen: the first thing with hurry keeps it, the rest are open and neutral.
+          .map((l, i, all) => (l.urgent && all.findIndex((x) => x.urgent) !== i ? { ...l, urgent: false, reason: undefined } : l))
       : [],
   );
 
@@ -1086,7 +1106,8 @@
     // links (the endpoint would answer 403), so it shows them only the preview.
     // While «Hoja de ruta sin compartir» offers it right above, once (neon M7).
     if (!missing.some((m) => m.kind === 'roadsheet_unshared')) {
-      out.push({ id: 'sheet', label: t('pass.share', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
+      // Whoever cannot edit only previews the sheet (M6): the button says so.
+      out.push({ id: 'sheet', label: t(canEdit ? 'pass.share' : 'pass.see_sheet', locale), onclick: () => (shareOpen = true), testid: 'pass-share' });
     }
     return out;
   });
@@ -1236,7 +1257,7 @@
       (sleepsHere || (dayIso !== '' && otherDayTrips(perfTrips, dayIso, dayOf, dayTz).length > 0)),
   );
   /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
-  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => /hotel|allotjament|alojamiento|hébergement/i.test(m.name)));
+  let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => isHotelThing(m.name)));
   function writeHotel() {
     const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
     add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -1360,7 +1381,7 @@
       slim
       {crumbs}
       {title}
-      tools={canInvite
+      tools={canInvite && !gigMode
         ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
         : []}
     />
@@ -1435,7 +1456,7 @@
       <p class="perf__bolo-head" data-testid="perf-bolo-head">
         <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
         {#if boloHead}
-          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text}</a>{:else}<span>{boloHead.text}</span>{/if}
+          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
         {/if}
         {#if withWhom}{boloHead ? ' · ' : ''}<a href={withWhom.href} data-testid="perf-bolo-with"
             >{boloHead ? t('perf.with', locale).toLocaleLowerCase() : t('perf.with', locale)} {withWhom.name} ›</a
@@ -2035,6 +2056,9 @@
       color: var(--text-muted);
     }
     .perf__bolo-head a {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
       padding-block: var(--space-xs);
       color: var(--text-color);
       text-decoration: none;
@@ -2180,6 +2204,7 @@
     .perf__hang-acts :global(.perf__hang-act) {
       display: inline-flex;
       align-items: center;
+      min-block-size: var(--touch-target);
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius);

@@ -3984,5 +3984,8 @@
   "late.sent_eta_more": "Arribes cap a les {time} o més.",
   "late.wa_eta_more": "Arribo tard: cap a les {time} o més a {moment} ({at}).",
   "late.line_app_eta": "{name} arriba cap a les {time}",
-  "late.line_app_eta_more": "{name} arriba cap a les {time} o més"
+  "late.line_app_eta_more": "{name} arriba cap a les {time} o més",
+  "pass.gig_open_one": "1 cosa per tancar",
+  "pass.gig_open_n": "{n} coses per tancar",
+  "pass.see_sheet": "Veure el full"
 }

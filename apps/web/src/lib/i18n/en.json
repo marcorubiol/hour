@@ -3984,5 +3984,8 @@
   "late.sent_eta_more": "You get there around {time} or later.",
   "late.wa_eta_more": "Running late: around {time} or later for {moment} ({at}).",
   "late.line_app_eta": "{name} gets there around {time}",
-  "late.line_app_eta_more": "{name} gets there around {time} or later"
+  "late.line_app_eta_more": "{name} gets there around {time} or later",
+  "pass.gig_open_one": "1 thing still open",
+  "pass.gig_open_n": "{n} things still open",
+  "pass.see_sheet": "See the sheet"
 }

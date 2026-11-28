@@ -3984,5 +3984,8 @@
   "late.sent_eta_more": "Tu arrives vers {time} ou plus.",
   "late.wa_eta_more": "J'arrive en retard : vers {time} ou plus pour {moment} ({at}).",
   "late.line_app_eta": "{name} arrive vers {time}",
-  "late.line_app_eta_more": "{name} arrive vers {time} ou plus"
+  "late.line_app_eta_more": "{name} arrive vers {time} ou plus",
+  "pass.gig_open_one": "1 chose à boucler",
+  "pass.gig_open_n": "{n} choses à boucler",
+  "pass.see_sheet": "Voir la feuille"
 }

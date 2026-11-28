@@ -1023,6 +1023,9 @@
   }
   /* The hotel with an address opens the map (ADR-256): a link, so it says so. */
   .piece__facts :global(.piece__factlink) {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: var(--touch-target);
     position: relative;
     z-index: 2;
     color: inherit;
