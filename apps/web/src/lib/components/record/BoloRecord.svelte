@@ -51,6 +51,7 @@
   import {
     boloMoney,
     boloStatusLabel,
+    boloStatusTone,
     collectTarget,
     contractState,
     fmtFee,
@@ -64,7 +65,7 @@
     type MoneyInvoiceItem,
   } from '$lib/money';
   import { categoryLabel, type ExpenseItem } from '$lib/expense';
-  import { performanceStatusLabel, performanceStatusTone } from '$lib/performance';
+  import { performanceStatusLabel } from '$lib/performance';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { boloMissing } from '$lib/record-missing';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
@@ -424,7 +425,7 @@
               href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
             >{:else}{e.place}{/if}{/if}</span
       >
-      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={performanceStatusTone(e.status)} />
+      <StateBadge label={performanceStatusLabel(e.status, locale)} tone={boloStatusTone(e.status)} />
     {:else if e.kind === 'invoice'}
       <span
         >{t(e.docType === 'proforma' ? 'bolo.ev_proforma' : 'bolo.ev_invoice', locale)}{#if e.number}<span class="bolo-record__faint"
@@ -459,7 +460,7 @@
   {:else}
     <RecordHead {crumbs} {title}>
       {#snippet facts()}
-        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={performanceStatusTone(bolo!.status)} /></span>
+        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={boloStatusTone(bolo!.status)} /></span>
         {#if payer}
           <span
             >{t('organization.payer', locale)}

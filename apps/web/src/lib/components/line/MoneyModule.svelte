@@ -27,6 +27,7 @@
   import {
     boloMoney,
     boloStatusLabel,
+    boloStatusTone,
     fmtCurrency,
     fmtFee,
     fmtMoney,
@@ -42,7 +43,6 @@
   import ResultSum from '$lib/components/ResultSum.svelte';
   import { categoryLabel, lineExpensesQuery } from '$lib/expense';
   import { appLocale, t } from '$lib/i18n';
-  import { performanceStatusTone } from '$lib/performance';
 
   interface Props {
     line: {
@@ -268,7 +268,7 @@
                 <td>
                   <StateBadge
                     label={boloStatusLabel(f.status, locale)}
-                    tone={performanceStatusTone(f.status)}
+                    tone={boloStatusTone(f.status)}
                   />
                 </td>
                 <td class="lmm__cell-muted">

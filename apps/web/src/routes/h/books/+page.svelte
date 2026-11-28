@@ -63,6 +63,7 @@
     boloMoney,
     boloSeason,
     boloStatusLabel,
+    boloStatusTone,
     collectTarget,
     esTaxLines,
     fmtFee,
@@ -95,7 +96,6 @@
   import { moneyAccessAnyQueryOptions, SCOPE_BOLOS_CAP as BOLOS_CAP, scopeBolosQueryOptions, scopeExpensesQueryOptions } from '$lib/bolo-queries';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { appLocale, LOCALE_TAG, t, tradeFor } from '$lib/i18n';
-  import { performanceStatusTone } from '$lib/performance';
   import { plannerDayHref } from '$lib/planner';
   import { lensOn } from '$lib/lenses.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -1489,7 +1489,7 @@
                           {#if b.venue_name}{b.venue_name}{#if b.city}<span class="book__city">{` · ${b.city}`}</span>{/if}{:else}{b.city || b.project?.name || DASH}{/if}
                         </button>
                       </td>
-                      <td class="book__status"><StateBadge label={boloStatusLabel(b.status, locale)} tone={performanceStatusTone(b.status)} /></td>
+                      <td class="book__status"><StateBadge label={boloStatusLabel(b.status, locale)} tone={boloStatusTone(b.status)} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
                       <td class="book__num"><button type="button" class="book__fee" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : fmtMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
                       <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{fmtMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>

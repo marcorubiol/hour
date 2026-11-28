@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attentionItems,
+	boloStatusTone,
+	invoiceTone,
 	baseRatio,
 	sharedTaxNote,
 	taxNote,
@@ -679,5 +681,16 @@ describe('K8: the business in base, the bank with its taxes', () => {
 		expect(m.collectedBase).toBe(1560);
 		expect(m.pendingBase).toBe(3640);
 		expect(baseRatio(null)).toBe(1);
+	});
+});
+
+describe('one amber per money screen, red only for a clash (review B4)', () => {
+	it('an issued invoice and an invoiced bolo read in ink; cancelled is faint, never red', () => {
+		expect(invoiceTone('issued')).toBe('neutral');
+		expect(invoiceTone('cancelled')).toBe('faint');
+		expect(boloStatusTone('invoiced')).toBe('neutral');
+		expect(boloStatusTone('cancelled')).toBe('faint');
+		expect(boloStatusTone('confirmed')).toBe('success');
+		for (const s of ['draft', 'issued', 'paid', 'cancelled']) expect(['warning', 'danger']).not.toContain(invoiceTone(s));
 	});
 });

@@ -12,6 +12,7 @@ import { localDayISO } from './datetime';
 import { DEFAULT_SEASON_START_MONTH, seasonStartFor, seasonYearOf, type SeasonStarts } from './season-year';
 import { appLocale, LOCALE_TAG, t, type Locale } from './i18n';
 import type { ResolvedScope } from './nav';
+import { performanceStatusTone, type StatusTone } from './performance';
 
 export type PaymentMethod = Enums<'payment_method'>;
 export const PAYMENT_METHODS = Constants.public.Enums.payment_method;
@@ -470,12 +471,25 @@ export function paymentMethodLabel(method: string, locale: Locale): string {
 	return wordOr(`books.method_${method}`, locale, method);
 }
 
-/** Invoice lifecycle → StateBadge tone. */
-export function invoiceTone(status: string): 'neutral' | 'warning' | 'faint' | 'danger' {
-	if (status === 'issued') return 'warning';
-	if (status === 'paid') return 'faint';
-	if (status === 'cancelled') return 'danger';
+/**
+ * Invoice lifecycle → StateBadge tone. In ink (S1, review B4): the amber of
+ * a money screen is what is late, said once, and red is a clash, never a
+ * document. Issued is the normal state of an invoice.
+ */
+export function invoiceTone(status: string): 'neutral' | 'faint' {
+	if (status === 'paid' || status === 'cancelled') return 'faint';
 	return 'neutral';
+}
+
+/**
+ * A bolo's status → StateBadge tone on the money screens (Cuentas, a tour's
+ * money, the bolo's sheet): the function's tones, but «facturado» in ink and
+ * «cancelado» faint (S1, review B4). The Planner keeps its own.
+ */
+export function boloStatusTone(status: string): StatusTone {
+	if (status === 'invoiced') return 'neutral';
+	if (status === 'cancelled') return 'faint';
+	return performanceStatusTone(status);
 }
 
 /**
