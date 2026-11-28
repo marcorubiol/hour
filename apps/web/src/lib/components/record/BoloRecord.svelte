@@ -519,8 +519,9 @@
           {#if canRecordPayment}<a class="link-arrow hit" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
           {#if canRemind}<a class="link-arrow hit" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
           {#if canInvoice}<a class="link-arrow hit" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
-          {#if canRecordPayment}<span class="bolo-record__faint">{t('bolo.record_payment_note', locale)}</span>{/if}
         </p>
+        <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
+        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note">{t('bolo.record_payment_note', locale)}</p>{/if}
       {/if}
       {#if conversationHref}
         <p class="bolo-record__more"><a class="link-arrow hit" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
@@ -583,9 +584,12 @@
     }
     /* The record's row: the mono label column (the day), then what it is,
        its figure at the end. */
+    /* The day, what it is, its figure: three columns, so a long line wraps in
+       its own column and never pushes the day or the amount to another line
+       (review M3). */
     .bolo-record__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
@@ -621,11 +625,15 @@
       list-style: none;
     }
     .bolo-history__row {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
+    }
+    .bolo-history__note {
+      margin: 0;
+      font-size: var(--text-xs);
     }
     .bolo-history__row.is-ahead {
       color: var(--text-muted);
