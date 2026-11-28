@@ -293,6 +293,9 @@
     --signal-urgent: var(--warning);
     --signal-urgent-strong: var(--warning-dark);
     --signal-urgent-wash: color-mix(in oklch, var(--warning) 7%, var(--bg));
+    /* An urgent chip that must hold its own on any ground (the piece's «Sal ya»). */
+    --signal-urgent-light: var(--tone-warning-bg);
+    --signal-urgent-ink: var(--tone-warning-fg);
     --signal-clash: var(--danger);
     --signal-clash-strong: var(--danger-dark);
     --signal-clash-wash: color-mix(in oklch, var(--danger) 10%, var(--bg));

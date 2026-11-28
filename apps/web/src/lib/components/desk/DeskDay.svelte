@@ -1441,8 +1441,8 @@
     align-items: center;
     padding-inline: var(--space-xs);
     border-radius: var(--radius-s);
-    background: var(--tone-warning-bg);
-    color: var(--tone-warning-fg);
+    background: var(--signal-urgent-light);
+    color: var(--signal-urgent-ink);
     font-weight: 600;
   }
   /* «Sitios», one per line, name and kind in one link (review B5). */
