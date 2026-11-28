@@ -28,7 +28,7 @@
     boloMoney,
     boloStatusLabel,
     boloStatusTone,
-    fmtCurrency,
+    fmtAmount,
     fmtFee,
     fmtMoney,
     invoicesByBolo,
@@ -243,7 +243,7 @@
         <!-- Resultado (K3): a subtraction anyone can check. -->
         <div class="lmm__result" data-testid="line-result">
           {#each result as f (f.currency)}
-            <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtCurrency(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
+            <p class="lmm__left"><span class="eyebrow eyebrow--sub">{t('books.res_title', locale)}</span> <span class="stat">{fmtAmount(f.left, f.currency)}</span> <span class="lmm__cell-muted">{t('books.res_line_note', locale)}</span></p>
             <ResultSum figures={f} />
           {/each}
         </div>

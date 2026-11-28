@@ -69,7 +69,6 @@
     esTaxLines,
     fmtFee,
     fmtAmount,
-    fmtCurrency,
     fmtMoney,
     invoicesByBolo as groupInvoicesByBolo,
     boloCredits,
@@ -410,7 +409,7 @@
   /** «2.544 €», and the other currencies after it in small. */
   function figure(rows: [string, number][]): { main: string; rest: string } {
     const [first, ...rest] = rows.length > 0 ? rows : [[currencies[0] ?? 'EUR', 0] as [string, number]];
-    return { main: fmtCurrency(first![1], first![0]), rest: rest.map(([c, n]) => fmtCurrency(n, c)).join(' · ') };
+    return { main: fmtAmount(first![1], first![0]), rest: rest.map(([c, n]) => fmtAmount(n, c)).join(' · ') };
   }
   function lastDayWords(row: ToInvoiceRow): string {
     const voice = tradeFor(row.bolo.project?.workspace_id);
@@ -1009,7 +1008,7 @@
       if (failed.length === 0) {
         addToast({
           tone: 'success',
-          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ') }),
+          message: t('books.debt_paid', locale, { name, amount: d.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ') }),
           action: undo,
         });
       } else {
@@ -1242,10 +1241,10 @@
         {#each scope.figures as f, i (f.currency)}
           <tr class="res__row" class:res__row--line={nested} data-scope={scope.kind}>
             <th scope="row">{#if i === 0}{#if nested}<a class="res__link hit" href={lineHref(scope.id)}>{scope.name}</a>{:else}{scope.name}{/if}{/if}</th>
-            <td class="res__num">{fmtCurrency(f.collected, f.currency)}</td>
-            <td class="res__num">{fmtCurrency(f.pending, f.currency)}</td>
-            <td class="res__num">{fmtCurrency(f.spent, f.currency)}</td>
-            <td class="res__num res__left">{fmtCurrency(f.left, f.currency)}</td>
+            <td class="res__num">{fmtAmount(f.collected, f.currency)}</td>
+            <td class="res__num">{fmtAmount(f.pending, f.currency)}</td>
+            <td class="res__num">{fmtAmount(f.spent, f.currency)}</td>
+            <td class="res__num res__left">{fmtAmount(f.left, f.currency)}</td>
           </tr>
         {/each}
       {/snippet}
@@ -1266,7 +1265,7 @@
           {#if !loading}
             <p class="card__sub">
               <!-- The one amber of the screen (S1): what is late. -->
-              {#if owedLate.length > 0}<span class="card__urgent">{t('books.card_owed_late', locale, { amount: owedLate.map(([c, n]) => fmtCurrency(n, c)).join(' · ') })}</span>{:else if owedList.length > 0}{t('books.fig_nothing_late', locale)}{/if}{#if position[0] && position[0].inflow30 > 0}{owedList.length > 0 ? ' · ' : ''}{t('books.card_inflow30', locale, { amount: fmtCurrency(position[0].inflow30, position[0].currency) })}{/if}
+              {#if owedLate.length > 0}<span class="card__urgent">{t('books.card_owed_late', locale, { amount: owedLate.map(([c, n]) => fmtAmount(n, c)).join(' · ') })}</span>{:else if owedList.length > 0}{t('books.fig_nothing_late', locale)}{/if}{#if position[0] && position[0].inflow30 > 0}{owedList.length > 0 ? ' · ' : ''}{t('books.card_inflow30', locale, { amount: fmtAmount(position[0].inflow30, position[0].currency) })}{/if}
             </p>
           {/if}
           {#if invoicesError}
@@ -1283,7 +1282,7 @@
                     <span class="card__who">{r.money.doc?.payer?.name ?? r.bolo.venue_name ?? r.bolo.project?.name ?? DASH}</span>
                     <span class="card__why">{[r.money.doc?.number, owedWhy(r.money)].filter(Boolean).join(' · ')}</span>
                   </button>
-                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__amt">{fmtAmount(r.amount, r.money.currency)}</span>
                   <span class="card__acts">
                     <Button size="xs" variant="secondary" onclick={() => openPay(r.bolo)}>{t('books.paid_it', locale)}</Button>
                     <Button size="xs" variant="quiet" onclick={() => openRemind(r.bolo)}>{t('books.remind', locale)}</Button>
@@ -1313,7 +1312,7 @@
                     <span class="card__who">{r.bolo.venue_name ?? r.bolo.city ?? r.bolo.project?.name ?? DASH}{#if r.bolo.city && r.bolo.venue_name}<span class="card__city">{` · ${r.bolo.city}`}</span>{/if}</span>
                     <span class="card__why">{lastDayWords(r)}</span>
                   </button>
-                  <span class="card__amt">{fmtCurrency(r.amount, r.money.currency)}</span>
+                  <span class="card__amt">{fmtAmount(r.amount, r.money.currency)}</span>
                   <span class="card__acts"><Button size="xs" variant="secondary" onclick={verb.run}>{verb.label}</Button></span>
                 </li>
               {/each}
@@ -1342,7 +1341,7 @@
                     <span class="card__who">{d.name ?? t('books.owed_someone', locale)}</span>
                     <span class="card__why">{t(d.advances.length === 1 ? 'books.card_debts_advances_one' : 'books.card_debts_advances_many', locale, { n: d.advances.length })}</span>
                   </button>
-                  <span class="card__amt">{d.totals.map(([c, n]) => fmtCurrency(n, c)).join(' · ')}</span>
+                  <span class="card__amt">{d.totals.map(([c, n]) => fmtAmount(n, c)).join(' · ')}</span>
                   <span class="card__acts"><Button size="xs" variant="secondary" loading={payingPerson === d.personId} disabled={payingPerson !== null} onclick={() => void payPerson(d)}>{t('books.debt_pay', locale)}</Button></span>
                 </li>
               {/each}
@@ -1388,7 +1387,7 @@
                   {#if item.bolo.city}<span class="att__ctx">{` · ${item.bolo.city}`}</span>{/if}
                   <span class="att__why">{attentionWhy(item)}</span>
                 </span>
-                <span class="att__amt">{#if item.amount !== null}{fmtCurrency(item.amount, item.currency)}{/if}</span>
+                <span class="att__amt">{#if item.amount !== null}{fmtAmount(item.amount, item.currency)}{/if}</span>
                 <Button size="xs" variant="secondary" onclick={() => act(item)}>{t(actionKey(item), locale)}</Button>
               </li>
             {/each}
