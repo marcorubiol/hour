@@ -159,6 +159,9 @@
       padding-block: var(--space-xs);
       border-block-end: var(--line-hairline) solid var(--border-color-light);
     }
+    .paud__row a {
+      color: var(--text-color);
+    }
     .paud__meta {
       color: var(--text-muted);
       font-size: var(--text-s);

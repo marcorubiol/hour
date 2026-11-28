@@ -3974,5 +3974,6 @@
   "contact_import.difusion_no_shows": "Cet espace n'a pas de spectacle : pour leur écrire, importe-les dans l'espace de la compagnie ou crée un spectacle ici.",
   "chat.today": "aujourd'hui",
   "chat.next_short": "→ {day}",
-  "chat.next_step_late": "Il fallait réécrire le {day}"
+  "chat.next_step_late": "Il fallait réécrire le {day}",
+  "thread.log_hint_touch": "Compte comme un contact."
 }

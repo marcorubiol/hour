@@ -1127,7 +1127,7 @@
             onpage={(p) => (listPage = p)}
             stages
             onexit={leavePicking}
-            counted
+            counted={!placed && !acrossStages}
             activeId={wide ? (shown?.id ?? null) : null}
             onopen={openTableRow}
             onchange={refreshLists}
@@ -1275,6 +1275,8 @@
           <Button size="s" variant="secondary" onclick={leavePicking}>{t('mailout.pick_done', locale)}</Button>
         </span>
         <div class="action-bar__acts" role="toolbar" aria-label={t('bulk.actions', locale)}>
+          <!-- From «Nuevo envío» the bar is the send alone (Neon M6): who, and «Escribir a N». -->
+          {#if !selectFromUrl}
           <Button size="s" variant="secondary" disabled={picked.length === 0 || bulkBusy} onclick={() => (notNowOpen = true)}
             >{t('conversations.relation_not_now', locale)}</Button
           >
@@ -1305,11 +1307,13 @@
           <Button size="s" variant="secondary" disabled={picked.length === 0 || bulkBusy} onclick={() => void bulk({ action: 'settle' })}
             >{t('overview.settle', locale)}</Button
           >
+          {/if}
           {#if invitationId}
             <Button size="s" disabled={picked.length === 0} loading={$addToInvitation.isPending} onclick={() => $addToInvitation.mutate()}>
               {t('mailout.invitation_add_n', locale, { n: picked.length })}
             </Button>
           {:else if canBulkSend(chip)}
+            {#if !selectFromUrl}
             <Button
               size="s"
               variant="secondary"
@@ -1319,6 +1323,7 @@
             >
               {t('mailout.invite_selection', locale, { n: picked.length })}
             </Button>
+            {/if}
             <Button
               size="s"
               disabled={picked.length === 0 || pickedProjects.length !== 1}

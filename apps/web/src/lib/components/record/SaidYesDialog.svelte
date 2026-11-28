@@ -102,7 +102,7 @@
   let formEl = $state<HTMLFormElement>();
 </script>
 
-<Dialog bind:open title={t('said_yes.title', locale)} size="s">
+<Dialog bind:open title={t('said_yes.title', locale)} size="m">
   <form class="yes" bind:this={formEl} onsubmit={save} data-testid="said-yes">
     <p class="yes__who">{[conv.organization?.name, conv.project?.name].filter(Boolean).join(' · ')}</p>
     <Segmented label={t('said_yes.status', locale)} options={statusOptions} bind:value={status} />

@@ -3974,5 +3974,6 @@
   "contact_import.difusion_no_shows": "Aquest espai no té espectacles: per escriure'ls, importa-les a l'espai de la companyia o crea-hi un espectacle.",
   "chat.today": "avui",
   "chat.next_short": "→ {day}",
-  "chat.next_step_late": "Tocava tornar a escriure el {day}"
+  "chat.next_step_late": "Tocava tornar a escriure el {day}",
+  "thread.log_hint_touch": "Compta com a contacte."
 }

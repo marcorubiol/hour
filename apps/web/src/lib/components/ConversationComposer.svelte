@@ -161,6 +161,8 @@
 
   /** ⌘ en un Mac, Ctrl en el resto: lo que el atajo de enviar dice. */
   const mod = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent) ? '⌘' : 'Ctrl';
+  /** A touch screen has no keyboard shortcut to tell (Neon M3). */
+  const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   /** «Abrir como correo»: de, para, asunto, insertar y firma a la vista. */
   let full = $state(saved?.full ?? false);
 
@@ -481,7 +483,7 @@
       <!-- Sin buzón, apuntar va primero (C6): es lo que se hace con una sala. -->
       <button
         type="button"
-        class="composer__target"
+        class="composer__target hit"
         aria-pressed={target === 'log'}
         data-testid="composer-to-log"
         onclick={() => focus('log')}><ThreadIcon name="note" /><span>{t('thread.log_open', locale)}</span></button
@@ -492,7 +494,7 @@
       {#each CHANNELS as ch (ch.id)}
         <button
           type="button"
-          class="composer__target"
+          class="composer__target hit"
           aria-pressed={target === ch.id}
           data-testid="composer-to-{ch.id}"
           onclick={() => focus(ch.id)}
@@ -504,7 +506,7 @@
     {#if !logFirst}<span class="composer__group">{t('thread.to_us', locale)}</span>{/if}
     <button
       type="button"
-      class="composer__target"
+      class="composer__target hit"
       class:composer__target--apart={logFirst}
       aria-pressed={target === 'team'}
       data-testid="composer-to-team"
@@ -630,7 +632,7 @@
         locale,
       )}
     {:else}
-      {futureDay ? t('conversations.not_future', locale) : t('thread.log_hint', locale, { mod })}
+      {futureDay ? t('conversations.not_future', locale) : touch ? t('thread.log_hint_touch', locale) : t('thread.log_hint', locale, { mod })}
       {#if logFirst && mailBlocked === 'no_mailbox'}{' · '}<a href={`/h/${workspaceSlug}/settings?section=mail`}
           >{t('thread.log_connect', locale)}</a
         >{/if}

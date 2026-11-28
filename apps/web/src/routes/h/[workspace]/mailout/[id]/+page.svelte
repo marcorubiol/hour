@@ -89,11 +89,18 @@
 
   /** The way back (tarea 132): space › project › Envíos › what this is, the
       record head every other page wears. The kind is the last crumb. */
-  function mailoutCrumbs(kind: string, ws?: { slug: string; name: string } | null, project?: { slug: string; name: string | null } | null): Crumb[] {
+  function mailoutCrumbs(
+    kind: string,
+    ws?: { slug: string; name: string } | null,
+    project?: { slug: string; name: string | null } | null,
+    isInvitation = false,
+  ): Crumb[] {
     const slug = ws?.slug ?? workspaceSlug;
     const out: Crumb[] = [spaceCrumb(ws?.name, slug)];
     if (project?.slug) out.push({ label: project.name ?? t('picker.kind_project', locale), href: `/h/${slug}/project/${project.slug}/` });
-    if (lensOn('conversations')) out.push({ label: t('envios.view', locale), href: '/h/conversations?view=envios' });
+    // An invitation lives in its show's «Público» (ADR-269), not in Envíos (Neon M5).
+    if (isInvitation && project?.slug) out.push({ label: t('project.audience', locale), href: `/h/${slug}/project/${project.slug}#publico` });
+    else if (lensOn('conversations')) out.push({ label: t('envios.view', locale), href: '/h/conversations?view=envios' });
     out.push({ label: kind });
     return out;
   }
@@ -670,7 +677,7 @@
 {:else}
   <section class="mo" data-testid="mailout">
     <RecordHead
-      crumbs={mailoutCrumbs(t(invitation ? 'mailout.invitation_title' : 'mailout.title', locale), d.workspace, d.project)}
+      crumbs={mailoutCrumbs(t(invitation ? 'mailout.invitation_title' : 'mailout.title', locale), d.workspace, d.project, invitation)}
       title={m.subject || t('mailout.untitled', locale)}
     >
       {#snippet facts()}
@@ -912,7 +919,7 @@
                 <span>{t('mailout.language', locale)}</span> {t(`mailout.lang_${currentLanguage}`, locale)}
               </p>
             {/if}
-            <p class="mail-preview__subject">{preview.subject || '—'}</p>
+            <p class="mail-preview__subject">{preview.subject || t('mailout.untitled', locale)}</p>
             {#if preview.missing.length}
               <p class="mo__warn" role="alert">
                 {t('mailout.missing', locale, { fields: preview.missing.map((f) => `{${f}}`).join(', ') })}
