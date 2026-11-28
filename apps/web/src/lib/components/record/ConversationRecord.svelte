@@ -494,6 +494,8 @@
     stepOpen = false;
   }
   let hasStep = $derived(Boolean(conv?.next_action_at || conv?.next_action_note));
+  /** A next step of ours still ahead (the list's right-hand day): it says what is pending. */
+  let nextAhead = $derived(Boolean(conv?.next_action_at && conv.next_action_at.slice(0, 10) > localDayISO(new Date())));
   let stepText = $derived(
     conv
       ? [conv.next_action_note, conv.next_action_at ? dayMonthYear(conv.next_action_at) : null].filter(Boolean).join(' · ')
@@ -662,7 +664,8 @@
             ? t('thread.turn_follow_up_waiting', locale, { day: dayMonth(turn.since), when: relativeContactDate(turn.waitingSince, locale) })
             : t('thread.turn_follow_up', locale, { day: dayMonth(turn.since) })}
         </span>
-      {:else if turn?.reason === 'theirs'}
+      {:else if turn?.reason === 'theirs' && !nextAhead}
+        <!-- With a day of ours to write again ahead, that day is what is pending, not their reply (Neon M2). -->
         <span class="chat__fact" data-testid="conversation-turn">
           {t('thread.turn_theirs', locale, { when: relativeContactDate(turn.since, locale) })}
         </span>
@@ -1631,12 +1634,12 @@
       .chat__facts {
         column-gap: var(--space-m);
       }
-      .chat__fact {
-        flex-wrap: nowrap;
-        white-space: nowrap;
-      }
+      /* A long next step wraps inside the screen (Neon B1: «Llamar a Xavier
+         para confirmar rider» pushed the page 64 px sideways). */
+      .chat__fact,
       .chat__fact .fact-act {
-        white-space: nowrap;
+        min-inline-size: 0;
+        overflow-wrap: anywhere;
       }
       .chat__title {
         font-size: var(--text-m);
