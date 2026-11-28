@@ -10,6 +10,8 @@
 --   5. Removing: hers yes, Pau's no; the file still used or not.
 --   6. The upload asks with the folder's space: another space's says no.
 --   7. Whose a ticket is when the person goes: production picks, a traveller hers.
+--   8. Merging Júlia into Pau moves her tickets: the same file as Pau's goes
+--      (his stays), another file stays as his; undoing gives hers back.
 -- Repeatable: it clears the two legs' tickets first (inside the transaction).
 BEGIN;
 DELETE FROM public.travel_ticket
@@ -111,6 +113,30 @@ BEGIN
   ASSERT v_failed, 'Anouk cannot remove Pau''s';
   SELECT * INTO v_rm FROM public.remove_travel_ticket(v_mine);
   ASSERT v_rm.file_url LIKE '%aaaa.pdf' AND NOT v_rm.still_used, 'hers removed, file free';
+END $$;
+
+-- 8. Merging people moves the tickets, and undoing gives them back.
+DO $$
+DECLARE
+  v_ws    uuid := '01a2227d-ee64-7d2c-b3b4-720222709430';
+  v_train uuid := '01a2227d-eed5-761b-ae28-dbb0a2f16113';
+  v_pau   uuid := 'cd07fb43-dc41-4af4-b57a-a346ddcdab3c';
+  v_julia uuid := '525e9980-ec66-4b35-acae-d07eb38b3276';
+  v_same  text := '/api/files/ws/01a2227d-ee64-7d2c-b3b4-720222709430/ticket/' || repeat('b', 32) || '.jpg';
+  v_hers  text := '/api/files/ws/01a2227d-ee64-7d2c-b3b4-720222709430/ticket/' || repeat('e', 32) || '.pdf';
+  v_merge jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+  -- Pau already has «b» (step 2). Júlia: the same «b» and her own «e».
+  PERFORM public.add_travel_ticket(v_train, v_same, v_julia);
+  PERFORM public.add_travel_ticket(v_train, v_hers, v_julia);
+  v_merge := public.merge_workspace_person(v_ws, v_pau, v_julia);
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE person_id = v_julia) = 0, 'nothing left on Júlia';
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE person_id = v_pau AND file_url = v_same) = 1, 'one «b» for Pau';
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE person_id = v_pau AND file_url = v_hers) = 1, 'her «e» is Pau''s';
+  PERFORM public.undo_person_merge((v_merge ->> 'merge_id')::uuid);
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE person_id = v_julia) = 2, 'undo: Júlia has both again';
+  ASSERT (SELECT count(*) FROM public.travel_ticket WHERE person_id = v_pau) = 1, 'undo: Pau has his «b» only';
   RAISE NOTICE 'travel_ticket: all checks passed';
 END $$;
 ROLLBACK;
