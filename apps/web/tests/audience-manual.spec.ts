@@ -121,8 +121,8 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
       const again = await api<{ outcome: string }>(page, 'POST', `/api/audience/${listA}/people`, { address: PERSON });
       expect(again.data.outcome).toBe('recent');
 
-      // ── 101 desde Envíos: «Apuntar» en la fila de la otra lista ──
-      await page.goto('/h/conversations?view=envios');
+      // ── 101 desde Público, en la ficha del espectáculo (ADR-266): «Apuntar» en la fila de la otra lista ──
+      await page.goto('/h/playwright/project/zzz-e2e-collab#publico');
       await waitForLoaded(page);
       const panel = page.getByTestId('audience-panel');
       await panel

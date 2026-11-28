@@ -9234,3 +9234,17 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Datos.** Migración `20261128130200`: `private.zone_key`, la tabla de referencia `private.place_zone` (sin datos de ningún espacio, fuera de PostgREST), el índice y `conversation_feed` con la misma firma. Sin `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit de C7; volver a correr la función de 20261128130100; `DROP INDEX public.conversation_event_body_trgm_idx; DROP TABLE private.place_zone; DROP FUNCTION private.zone_key(text)`.
+
+## [2026-11-28] ADR-266 · El público sale de Conversaciones: vive en su espectáculo, «Público» (enmienda ADR-176 § 2 y § 8, ADR-173 § 3)
+
+**Contexto.** Revisión de usabilidad «Conversaciones» (28-11-2026; lo vio Neon). «Envíos» mezclaba tres trabajos: escribir a programadores, la temporada y las listas del público con consentimiento (RGPD); «Invitar al público» creaba borradores vacíos sin aviso. Marco eligió la opción A (C9): una lente, un trabajo.
+
+**Decisión.**
+1. **Conversaciones queda para salas y programadores.** Envíos lista sólo la difusión (`tipo=difusion`), sin el filtro Todos · Difusión · Invitaciones ni las listas del público al lado; una línea dice dónde están. «Nuevo envío» abre directamente la selección (por etapa y zona, ADR-264). «Invitar a N» desde la selección sigue: invita a profesionales a una invitación, que vive en su espectáculo.
+2. **El público vive en la ficha del espectáculo, «Público»** (`#publico`, `ProjectAudience`): sus invitaciones (las del espectáculo y las de su espacio sin espectáculo, nacidas antes desde una lista) y las listas del público de su espacio (el mismo panel). «Invitar al público» crea la invitación ya con el espectáculo (`create_invitation` con `p_project_id`).
+3. **Las rutas antiguas redirigen**: `?etiqueta=audience`, `?view=audience` y `?view=envios&tipo=invitaciones` llevan a «Público» del espectáculo del ámbito, o del primero.
+4. **La barra de la temporada de Envíos habla en etapas** (ADR-258), no en relaciones: «Gira d'hivern 2026 · 9 Bolo» en vez de «9 Hablando» con ocho confirmados. Un tramo abre esa pestaña con su línea (`?etapa=…&linea=…`).
+
+**Sin cambios de datos.** El panel de la temporada trae además `stages` por línea (`CACHE_SCHEMA` ya sube con ADR-258 en esta rama).
+
+**Cómo se revierte.** Revertir el commit de C9.

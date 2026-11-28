@@ -214,7 +214,8 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
     const season = page.getByTestId('block-season');
     await expect(season).toBeVisible({ timeout: 30_000 });
     await season.locator('.season__item').first().click();
-    await expect(page).toHaveURL(/temporada=actual.*relacion=|relacion=.*temporada=actual/);
+    // The season bar speaks in stages (ADR-258): a segment opens that tab.
+    await expect(page).toHaveURL(/etapa=/);
     await expect(page).not.toHaveURL(/view=envios/);
     await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible({ timeout: 30_000 });
   });

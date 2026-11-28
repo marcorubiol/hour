@@ -46,8 +46,7 @@
   import ConversationTable from '$lib/components/ConversationTable.svelte';
   import MailoutsView from '$lib/components/MailoutsView.svelte';
   import { rememberConversationsList } from '$lib/conversations-return.svelte';
-  import { parseMailoutType, type MailoutType } from '$lib/mailout-list';
-  import { audienceListQueryOptions } from '$lib/audience-query';
+  import { parseMailoutType } from '$lib/mailout-list';
   import type { MailoutDetail } from '$lib/mailout';
   import Chip from '$lib/components/Chip.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -150,10 +149,22 @@
 
   // ── The two views (ADR-176): in the URL, so a link says which one it shows ──
   let envios = $derived(page.url.searchParams.get('view') === 'envios');
-  let mailoutType = $derived(parseMailoutType(page.url.searchParams.get('tipo')));
-  // A link to the old Público chip lands on Envíos, where the lists live now.
+  // The audience left Conversaciones (C9, ADR-266): its lists and invitations
+  // live in their show's record («Público»). An old link (the Público chip,
+  // Envíos › Invitaciones) lands there: the show of the scope, or the first.
+  let audienceLink = $derived(
+    isAudienceLink(page.url.searchParams) || (page.url.searchParams.get('view') === 'envios' && parseMailoutType(page.url.searchParams.get('tipo')) === 'invitaciones'),
+  );
+  let audienceHome = $derived.by(() => {
+    const p = scope.projects[0] ?? projectIndex[0];
+    const ws = p ? workspaceSlugById.get(p.workspaceId) : null;
+    const slug = p ? ($projectsQuery.data?.items ?? []).find((x) => x.id === p.id)?.slug : null;
+    return ws && slug ? `/h/${ws}/project/${slug}#publico` : null;
+  });
   $effect(() => {
-    if (isAudienceLink(page.url.searchParams)) untrack(() => void goto(viewHref('envios'), { replaceState: true, noScroll: true }));
+    if (!audienceLink || $projectsQuery.isPending || $workspacesQuery.isPending) return;
+    const to = audienceHome ?? viewHref('envios');
+    untrack(() => void goto(to, { replaceState: true, noScroll: true }));
   });
   /** A view's link: the scope stays, the other view's filters go. */
   function viewHref(view: 'conversations' | 'envios'): string {
@@ -168,10 +179,6 @@
   function conversationsHref(qs: string): string {
     const base = viewHref('conversations');
     return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
-  }
-  function mailoutTypeHref(type: MailoutType): string {
-    const base = viewHref('envios');
-    return type === 'todos' ? base : `${base}&tipo=${type}`;
   }
   // The vocabulary is names, not data; it is asked only by who reads conversations.
   const tagsQuery = createQuery(toStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
@@ -217,12 +224,6 @@
       : [...new Set([...scope.workspaceIds, ...scope.projects.map((p) => p.workspaceId), ...scope.lines.map((l) => l.workspaceId)])],
   );
   let tagNames = $derived($tagsQuery.data ? scopeTags($tagsQuery.data, scopeWorkspaceIds) : []);
-  // Who carries the audience of a space on screen sees its lists in Envíos (ADR-173 § 3, ADR-176).
-  const audienceQuery = createQuery(toStore(() => audienceListQueryOptions(scopeWorkspaceIds)));
-  let canAudience = $derived(Object.values($audienceQuery.data?.access ?? {}).some((a) => a.read));
-  let audienceEditable = $derived(
-    scopeWorkspaceIds.filter((w) => $audienceQuery.data?.access[w]?.edit),
-  );
   // The tag filter (ADR-176): a tag is a filter of the list, in «Filtrar ▾»; `team` is the Equipo chip.
   let tagFilter = $derived(chip === ALL || chip === TEAM ? null : chip);
   let tagOptions = $derived([
@@ -605,8 +606,9 @@
   });
 
   /** A season segment, in Envíos: Conversaciones with that relation in the season (and its line). */
-  async function filterSeasonRelation(relation: Relation, linea?: string) {
-    await goto(conversationsHref(`etiqueta=sales&temporada=actual&relacion=${relation}${linea ? `&linea=${linea}` : ''}`));
+  /** A stage of the season bar (ADR-258): that tab, with its line. */
+  async function filterSeasonStage(stage: Stage, linea?: string) {
+    await goto(conversationsHref(`etiqueta=sales&etapa=${STAGE_SLUG[stage]}${linea ? `&linea=${linea}` : ''}`));
     await showList();
   }
   /** A line's name in the season: that line, every relation (ADR-135). */
@@ -928,36 +930,8 @@
     },
   });
 
-  // «Nuevo envío» (ADR-176): difusión opens the selection under Difusión
-  // (a mailout is born with its recipients); an invitation is born empty in
-  // a space whose audience the caller edits (`create_invitation`).
-  const newInvitation = createMutation({
-    mutationFn: (workspaceId: string) =>
-      mutateJSON<{ id: string; workspace_slug: string }>('POST', '/api/mailout/invitation', { workspace_id: workspaceId }),
-    onSuccess: (r) => {
-      void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
-      if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
-    },
-    onError: (err) =>
-      addToast({
-        tone: 'danger',
-        title: t('mailout.not_created', locale),
-        message: err instanceof Error ? err.message : t('perf.unexpected', locale),
-      }),
-  });
-  let workspaceName = $derived(new Map(workspaces.map((w) => [w.id, w.name])));
-  let newMailoutItems = $derived([
-    ...(canEdit && !noAccess
-      ? [{ label: t('envios.new_outreach', locale), onclick: () => void goto(conversationsHref('etiqueta=sales&seleccionar=1')) }]
-      : []),
-    ...audienceEditable.map((w) => ({
-      label:
-        audienceEditable.length > 1
-          ? t('envios.new_invitation_in', locale, { space: workspaceName.get(w) ?? '' })
-          : t('envios.new_invitation', locale),
-      onclick: () => $newInvitation.mutate(w),
-    })),
-  ]);
+  /** «Nuevo envío» is outreach only (ADR-266): the selection opens, to pick by stage and zone. */
+  let canNewMailout = $derived(canEdit && !noAccess);
 </script>
 
 <svelte:head>
@@ -968,16 +942,12 @@
   <LensHeader help={envios ? undefined : listChip === 'equipo' ? 'team' : 'conversations'}>
     {#snippet title()}<LensTitle text={t('lens.conversations', locale)} />{/snippet}
     {#snippet tools()}
-      {#if envios && newMailoutItems.length > 0}
-        <Menu items={newMailoutItems} align="end" label={t('envios.new', locale)} triggerClass="btn--primary btn--s">
-          {#snippet trigger()}<span class="conversations__add-long">{t('envios.new', locale)}</span><span
-              class="conversations__caret conversations__add-long"
-              aria-hidden="true">▾</span
-            ><span
-              class="conversations__add-short"
-              aria-hidden="true">+</span
-            >{/snippet}
-        </Menu>
+      {#if envios && canNewMailout}
+        <Button size="s" onclick={() => void goto(conversationsHref('seleccionar=1'))} label={t('envios.new', locale)}
+          ><span class="conversations__add-long">{t('envios.new', locale)}</span><span class="conversations__add-short" aria-hidden="true"
+            >+</span
+          ></Button
+        >
       {:else if !envios && canEdit && !noAccess}
         {#if listChip !== 'equipo' && shows('conversations', 'list', calm.on)}
           <span class="conversations__pick-door">
@@ -1018,22 +988,19 @@
   {/if}
 
   {#if envios}
-    {#if !noAccess || canAudience}
+    {#if !noAccess}
       <MailoutsView
         filters={{ projectIds: filterIds.projectIds, workspaceIds: filterIds.workspaceIds, lineIds, enabled: !scopeUnresolved }}
         {scopeWorkspaceIds}
         {workspaces}
         {workspaceSlugById}
         {locale}
-        canRead={!noAccess}
-        {canAudience}
-        type={mailoutType}
-        typeHref={mailoutTypeHref}
+        canRead
         {conversationsHref}
-        onrelation={filterSeasonRelation}
+        onstage={filterSeasonStage}
         online={filterSeasonLine}
       />
-    {:else if $audienceQuery.isSuccess}
+    {:else}
       <p class="conversations__none">{t('envios.no_access', locale)}</p>
     {/if}
   {:else if !shows('conversations', 'list', calm.on)}

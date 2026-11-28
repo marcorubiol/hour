@@ -376,6 +376,8 @@ export interface SeasonLine {
   name: string | null;
   total: number;
   counts: RelationCounts;
+  /** Sus etapas (ADR-258): lo que la barra de la temporada dibuja. */
+  stages: StageCounts;
   answered: number;
   bolos: BoloCounts;
 }
@@ -399,6 +401,7 @@ export function seasonByLine(
       name: line_id === null ? null : (list.find((r) => r.line_name)?.line_name ?? null),
       total: list.length,
       counts: countByRelation(list, now),
+      stages: countStages(list, now, resolve(season)),
       answered: list.filter(hasAnswered).length,
       bolos: seasonBoloCounts(list, season),
     }))
@@ -635,6 +638,8 @@ export interface ConversationOverview {
     end: string;
     total: number;
     counts: RelationCounts;
+    /** Sus etapas (ADR-258). */
+    stages: StageCounts;
     /** Los bolos de la temporada, en opción y firmes (la puerta del Desk lee `option`). */
     bolos: BoloCounts;
     /** Las que han contestado algo: nos escribieron, o su estado lo implica. */
@@ -751,6 +756,7 @@ export function buildOverview(
       ...season,
       total: inSeasonRows.length,
       counts: countByRelation(inSeasonRows, now),
+      stages: countStages(inSeasonRows, now, perSpace),
       bolos: seasonBoloCounts(inSeasonRows, perSpace),
       answered: inSeasonRows.filter(hasAnswered).length,
       lines: seasonByLine(inSeasonRows, now, perSpace),
