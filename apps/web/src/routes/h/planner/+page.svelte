@@ -31,6 +31,7 @@
    * where it was when something is added (the notice says it, with undo).
    */
 
+  import { marksInform } from '$lib/utils/identity';
   import { undoableRemovals } from '$lib/undo-remove.svelte';
   import { docTitle } from '$lib/doc-title';
   import { bookingModeOf } from '$lib/booking-mode';
@@ -717,10 +718,16 @@
   // back while calm is on (the space's saved drawing, «back», the Day's ×) is
   // turned to the Agenda again, and remembered as the drawing to return to.
   let viewBeforeCalm: PlannerView | null = null;
+  // Only a switch folds the day: opening a day in calm (a tile of Hoy) keeps it.
+  let wasCalm = untrack(() => !shows('planner', 'views', calm.on));
   $effect(() => {
     const on = !shows('planner', 'views', calm.on);
     const v = view;
     untrack(() => {
+      // Turning calm on folds an open day too: its notes and steps are not the
+      // block of now (Neon B1).
+      if (on && !wasCalm) openDay = null;
+      wasCalm = on;
       if (on && (v === 'month' || v === 'board')) {
         viewBeforeCalm = v;
         openDay = null;
@@ -3805,7 +3812,7 @@
             <DayBox
               compact
               href={r.o.href}
-              project={r.o.project}
+              project={marksInform(dayBoxRows.map((x) => x.o.project?.id)) ? r.o.project : null}
               what={r.what}
               at={r.at}
               noHourWord={t('planner.no_hour', locale)}
@@ -3916,7 +3923,7 @@
         {#each dayBoxes as r (r.o.id)}
           <DayBox
             href={r.o.href}
-            project={r.o.project}
+            project={marksInform(dayBoxes.map((x) => x.o.project?.id)) ? r.o.project : null}
             what={r.what}
             at={r.at}
             noHourWord={t('planner.no_hour', locale)}
@@ -4161,8 +4168,10 @@
     inset-block-start: 0;
     z-index: auto;
   }
+  /* The screen's title is the serif italic, here too (S6, Neon M2); the year
+     beside it stays a datum, upright mono. */
   .cal__month {
-    font-style: normal;
+    font-style: italic;
   }
   .cal__yr {
     font-family: var(--font-mono);

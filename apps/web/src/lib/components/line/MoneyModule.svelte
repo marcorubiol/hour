@@ -365,7 +365,7 @@
         </table>
       </div>
       <p class="lmm__exp-total">
-        {t('books.total_label', locale)} {expenseTotals.map(([c, sum]) => `${fmtMoney(sum)} ${c}`).join(' · ')}
+        {t('books.total_label', locale)} {expenseTotals.map(([c, sum]) => fmtAmount(sum, c)).join(' · ')}
       </p>
     {/if}
   </section>

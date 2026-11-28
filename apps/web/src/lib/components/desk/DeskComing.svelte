@@ -27,6 +27,7 @@
    * decide keeps its tile with its «?» even when «Te espera» asks it too
    * (ADR-203 § 10). With nothing in two weeks, the sentence of always.
    */
+  import { marksInform } from '$lib/utils/identity';
   import { urgentClaim } from '$lib/signal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -155,6 +156,8 @@
       .filter(Boolean)
       .join(' · ');
   }
+  /** S7 (ADR-286): the tiles say whose only when what comes mixes projects. */
+  let tileMarks = $derived(marksInform(tiles.flatMap((x) => x.items.map((i) => i.ref.row.project?.id))));
   /** Does this tile say what is missing? */
   const amberOn = (tile: ComingTile) => dots && open.urgentDay === tile.day && tile.urgent !== null;
   /* ONE AMBER PER SCREEN (S1, ADR-284), AND SAID ONCE: the line under the
@@ -176,7 +179,7 @@
   {@const stop = stopOf(item)}
   <span class="tile__place">{placeOf(item, day)}</span>
   <small class="tile__meta"
-    >{#if item.ref.row.project}<IdentityMark
+    >{#if item.ref.row.project && tileMarks}<IdentityMark
         mini
         accent={accentVarFor(item.ref.row.project)}
         name={item.ref.row.project.name}
@@ -302,7 +305,7 @@
           {#if open.rest > 0}
             <p class="coming__line" data-testid="desk-coming-open">
               <span class="missing-dot missing-dot--s" aria-hidden="true"></span><span
-                >{restWords}{#if planner}{' · '}<a href="/h/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
+                >{restWords}{#if planner}{' · '}<a class="coming__see" href="/h/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
               >
             </p>
           {/if}
@@ -589,6 +592,12 @@
   .coming__line .missing-dot {
     vertical-align: 0.05em;
     margin-inline-end: var(--space-xs);
+  }
+  /* A word to press: on a finger it is a box, so its reach is 44 wide too (Neon B3). */
+  @media (pointer: coarse) {
+    .coming__see {
+      display: inline-block;
+    }
   }
   .coming__line--urgent {
     color: var(--missing-ink);

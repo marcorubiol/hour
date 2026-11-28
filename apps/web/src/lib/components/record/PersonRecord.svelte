@@ -8,6 +8,7 @@
    * this component.
    */
 
+  import { crewRoleWord } from '$lib/crew-role';
   import { undoableRemovals } from '$lib/undo-remove.svelte';
   import { docTitle } from '$lib/doc-title';
   import StateBadge from '$lib/components/StateBadge.svelte';
@@ -714,13 +715,13 @@
         <ul class="person__rows" role="list">
           {#each file.cast as c (c.id)}
             <li>
-              <span class="person__row-kind">{t('person.cast', locale)} · {c.role}</span>
+              <span class="person__row-kind">{t('person.cast', locale)} · {crewRoleWord(c.role, locale)}</span>
               <span class="person__row-main">{c.project?.name ?? '—'}</span>
             </li>
           {/each}
           {#each file.crew as c (c.id)}
             <li>
-              <span class="person__row-kind">{t('person.crew', locale)} · {c.role}</span>
+              <span class="person__row-kind">{t('person.crew', locale)} · {crewRoleWord(c.role, locale)}</span>
               <span class="person__row-main">
                 {c.performance?.venue_name ?? c.performance?.city ?? '—'}
               </span>

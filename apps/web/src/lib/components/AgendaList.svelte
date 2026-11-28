@@ -45,6 +45,7 @@
    * (steps, calls to make, my notes) is the old diary's, kept: on a phone the
    * day's steps fold into one line that opens.
    */
+  import { marksInform } from '$lib/utils/identity';
   import { urgentClaim } from '$lib/signal.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
@@ -313,6 +314,10 @@
     agendaItems({ days, kept, gaps }),
   );
   let keptDays = $derived(items.flatMap((i) => (i.t === 'day' ? [i.day] : [])));
+  /* S7 (ADR-286): the rows say whose only when the window mixes projects. */
+  let agendaMarks = $derived(
+    marksInform(keptDays.flatMap((d) => (byDay.rows.get(d) ?? []).map((r) => r.slip.project?.id))),
+  );
   /* ONE AMBER PER SCREEN (S1, ADR-284): the Agenda's one urgent word claims
      it, ranked by its day; if something more urgent holds it, ink. */
   let urgentDay = $derived(
@@ -668,7 +673,7 @@
               title={sl.title}
             >
               <span class="ag__mark"
-                >{#if sl.project}<IdentityMark
+                >{#if sl.project && agendaMarks}<IdentityMark
                     mini
                     accent={accentVarFor(sl.project)}
                     name={sl.project.name}

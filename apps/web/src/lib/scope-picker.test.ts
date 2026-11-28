@@ -43,6 +43,9 @@ describe('companySpaces', () => {
   it('a space with shows is a company even when the signup wrote it personal', () => {
     expect(companySpaces([me, cia], [vr]).map((w) => w.id)).toEqual(['cia']);
   });
+  it('a space you are a member of is a company even with no show in sight (Neon B4)', () => {
+    expect(companySpaces([ws('own', 'Anouk'), ws('cia', 'Cia Demo', 'personal', 'member')], []).map((w) => w.id)).toEqual(['cia']);
+  });
   it('a team space is a company without shows', () => {
     expect(companySpaces([ws('t', 'T', 'team')], []).map((w) => w.id)).toEqual(['t']);
   });
@@ -67,7 +70,7 @@ describe('pickerRows', () => {
     expect(rows.filter((r) => r.kind === 'space').map((r) => r.label)).toEqual(['cia demo', 'other co']);
   });
   it('only your own space says Personal; another space without shows says its name', () => {
-    const guest = ws('g', 'Repro', 'personal', 'member');
+    const guest = ws('g', 'Repro', 'personal', 'owner');
     const rows = pickerRows([me, guest, cia], [vr], []);
     expect(rows.filter((r) => r.kind === 'personal').map((r) => r.label)).toEqual(['', 'repro']);
   });

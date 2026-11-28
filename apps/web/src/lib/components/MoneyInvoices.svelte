@@ -562,7 +562,7 @@
                     {#if tax.kind === 'exempt'}
                       {t('books.exempt', locale)}{#if tax.exempt_reason} · {tax.exempt_reason}{/if}
                     {:else}
-                      {tax.kind === 'withhold' ? '−' : '+'} {fmtDocMoney(Math.abs(tax.amount))}
+                      {tax.kind === 'withhold' ? '−' : '+'} {fmtDocAmount(Math.abs(tax.amount), invoice.currency)}
                     {/if}
                   </dd>
                 </div>
@@ -669,7 +669,7 @@
     /* The age in ink (S1, review B4): the screen's one amber is «Me deben». */
     .mny-inv__age--approaching { color: var(--text-muted); }
     .mny-inv__age--past-expected { color: var(--text-color); font-weight: 500; }
-    .mny-inv__age--paid { color: var(--success); }
+    .mny-inv__age--paid { color: var(--signal-done); }
     .mny-inv__warn {
       color: var(--signal-urgent-strong);
       font-size: var(--text-xs);
@@ -745,7 +745,7 @@
     .mny-inv__progress > span {
       display: block;
       block-size: 100%;
-      background: var(--success);
+      background: var(--signal-done);
       border-radius: inherit;
     }
 

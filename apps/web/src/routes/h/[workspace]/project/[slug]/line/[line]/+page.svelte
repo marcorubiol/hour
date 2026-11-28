@@ -256,8 +256,8 @@
   });
 
   /* Line lifecycle → badge tone (open = alive, everything closed = faint). */
-  const LINE_STATUS_TONE: Record<string, 'success' | 'faint'> = {
-    open: 'success',
+  const LINE_STATUS_TONE: Record<string, 'neutral' | 'faint'> = {
+    open: 'neutral',
     closed: 'faint',
     archived: 'faint',
   };

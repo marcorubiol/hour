@@ -473,7 +473,7 @@
         .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
         .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
         .chat__details, .missing__act, .perf__other-trip-link, .taskrow__remove, .piece__rowwhat, .piece__before-btn,
-        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back) {
+        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .cal__bar-door, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
       position: relative;
     }
     /* A lens's link fragment draws its target with ::before: its ::after is
@@ -485,7 +485,7 @@
         .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
         .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,
         .taskrow__remove, .piece__rowwhat, .piece__before-btn, .shell__now, .perf-rows__link, .menu__item,
-        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back)::after,
+        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .cal__bar-door, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
     :where(.lenshead__frag, .lenshead__sub > a[href])::before {
       content: "";
       position: absolute;
@@ -1644,15 +1644,13 @@
     font-size: var(--text-s);
   }
 
-  .toast--info {
-    --toast-bg: var(--tone-info-bg);
-    --toast-color: var(--tone-info-fg);
-    --toast-accent: var(--tone-info-accent);
-  }
+  /* Done and said (S1, Neon M8): a notice that something worked is ink on
+     paper, not green; only a failure (danger) and a hurry (warning) colour. */
+  .toast--info,
   .toast--success {
-    --toast-bg: var(--tone-success-bg);
-    --toast-color: var(--tone-success-fg);
-    --toast-accent: var(--tone-success-accent);
+    --toast-bg: var(--bg-ultra-light);
+    --toast-color: var(--text-color);
+    --toast-accent: var(--border-color-dark);
   }
   .toast--warning {
     --toast-bg: var(--tone-warning-bg);
@@ -2813,7 +2811,9 @@
   .lenshead__act::before {
     content: '';
     position: absolute;
-    inset: min(0em, calc((1.75em - var(--touch-target)) / 2));
+    /* From the padding box, which a 1 px border would shave (Neon B3). */
+    inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+    inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
   }
   /* The title voice: the lens title, and a dialog's title one step down
      (ADR-139 p4) — one rule, so the two never drift. */

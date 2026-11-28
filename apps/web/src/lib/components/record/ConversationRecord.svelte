@@ -1120,6 +1120,13 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+    /* On a finger, the title's line is 44 px tall (Neon B3): its overflow
+       clips, and the link's reach must fit inside it. */
+    @media (pointer: coarse) {
+      .chat__title {
+        line-height: var(--touch-target);
+      }
+    }
     .chat__titlelink {
       color: inherit;
       text-decoration: none;

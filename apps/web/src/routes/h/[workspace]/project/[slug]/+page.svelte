@@ -87,12 +87,8 @@
     ($projectsQuery.isPending || $workspacesQuery.isPending) && !project,
   );
 
-  let statusTone = $derived.by<'success' | 'warning' | 'faint' | 'neutral'>(() => {
-    if (!project) return 'neutral';
-    if (project.status === 'active') return 'success';
-    if (project.status === 'draft') return 'warning';
-    return 'faint';
-  });
+  // In ink, as every status (S1): archived goes faint.
+  let statusTone = $derived.by<'faint' | 'neutral'>(() => (project && project.status === 'archived' ? 'faint' : 'neutral'));
 
   // Filter by resolved project id, not slug — slugs repeat across workspaces.
   let projectLines = $derived(

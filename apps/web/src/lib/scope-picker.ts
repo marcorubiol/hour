@@ -47,13 +47,17 @@ export interface PickerTrigger {
   all: boolean;
 }
 
-/** The spaces that are a company: a team, or one with shows. */
-export function companySpaces<W extends Pick<NavWorkspace, 'id' | 'kind'>>(
+/**
+ * The spaces that are a company: a team, one with shows, or one you are in
+ * but do not own (a member who sees no show yet is still in a company, not in
+ * their personal space; Neon B4).
+ */
+export function companySpaces<W extends Pick<NavWorkspace, 'id' | 'kind' | 'my_role'>>(
   workspaces: readonly W[],
   projects: readonly Pick<NavProject, 'workspaceId'>[],
 ): W[] {
   const withShows = new Set(projects.map((p) => p.workspaceId));
-  return workspaces.filter((w) => w.kind === 'team' || withShows.has(w.id));
+  return workspaces.filter((w) => w.kind === 'team' || withShows.has(w.id) || (!!w.my_role && w.my_role !== 'owner'));
 }
 
 const TOUR = 'tour';

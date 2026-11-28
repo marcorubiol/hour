@@ -1544,7 +1544,7 @@
       text-align: end;
     }
     .rcp__state[data-tone='ok'] {
-      color: var(--success-dark, var(--text-color));
+      color: var(--signal-done);
     }
     .rcp__state[data-tone='bad'] {
       color: var(--signal-error-strong);

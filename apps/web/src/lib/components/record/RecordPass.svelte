@@ -1049,7 +1049,9 @@
     .stub__check::after {
       content: '';
       position: absolute;
-      inset: min(0rem, calc((1.5rem - var(--touch-target)) / 2));
+      /* From the padding box, which a 1 px border would shave (Neon B3). */
+      inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
+      inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
     }
     .stub__verbs :global(.stub__verb),
     .stub__hand-more :global(.stub__verb),

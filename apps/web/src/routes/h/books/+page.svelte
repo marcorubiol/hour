@@ -667,11 +667,11 @@
   }
   // One amber per screen, and it is «Me deben»'s (S1): the book says late and
   // to invoice in words, in ink.
-  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'success' | 'neutral' | 'faint'; label: string } | null {
+  function collectLabel(b: MoneyBolo, m: BoloMoney): { tone: 'neutral' | 'faint'; label: string } | null {
     if (m.overdue) return { tone: 'neutral', label: t('books.pill_overdue', locale, { n: m.daysLate }) };
     if (m.invoiceWhy) return { tone: 'neutral', label: t('books.filter_to_invoice', locale).toLowerCase() };
     // A deal whose status already says «paid» needs no second «collected».
-    if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'success', label: t('books.collected', locale) };
+    if (m.collect === 'full') return b.status === 'paid' ? null : { tone: 'neutral', label: t('books.collected', locale) };
     // Owed and not late yet: when it is expected says more than «unpaid».
     const expected = m.owed > 0 && m.aging?.expectedOn ? shortDay(m.aging.expectedOn) : null;
     if (m.collect === 'partial') return { tone: 'faint', label: expected ? t('books.pill_partial_expected', locale, { date: expected }) : t('books.pill_partial', locale) };
@@ -696,7 +696,6 @@
   let expensesError = $derived($expensesQuery.isError);
   let currencies = $derived([...new Set(bolos.map((b) => b.fee_currency ?? 'EUR'))].sort());
   /** With more than one currency every amount carries its code: a column of numbers invites summing. */
-  let multiCurrency = $derived(currencies.length > 1);
   let capped = $derived(
     ($bolosQuery.data?.items.length ?? 0) >= BOLOS_CAP || ($invoicesQuery.data?.items.length ?? 0) >= INVOICES_CAP,
   );
@@ -1523,9 +1522,9 @@
                       </td>
                       <td class="book__status"><StateBadge label={boloStatusLabel(boloCertainty(b.status), locale)} tone={boloStatusTone(boloCertainty(b.status))} /></td>
                       <td class="book__doc">{#if m.doc}<span class="book__chip">{m.doc.number ?? invoiceStatusLabel(m.doc.status, locale)}</span>{:else}<span class="book__faint">{DASH}</span>{/if}</td>
-                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : bookMoney(Number(b.fee_amount))}</button>{#if multiCurrency && b.fee_amount !== null}<span class="book__cur">{m.currency}</span>{/if}</td>
-                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{bookMoney(m.collected)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
-                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{bookMoney(m.owed)}{#if multiCurrency}<span class="book__cur">{m.currency}</span>{/if}{/if}</td>
+                      <td class="book__num" data-label={t('books.fee', locale).toLowerCase()}><button type="button" class="book__fee hit" title={t('books.edit_fee', locale)} onclick={() => openFee(b)}>{b.fee_amount === null ? t('books.no_fee', locale) : bookMoney(Number(b.fee_amount), m.currency)}</button></td>
+                      <td class="book__num">{#if m.fee === null && !m.doc}<span class="book__faint">{DASH}</span>{:else}{bookMoney(m.collected, m.currency)}{/if}</td>
+                      <td class="book__num book__owed" data-label={t('books.owed_short', locale)}>{#if m.owed > 0}{bookMoney(m.owed, m.currency)}{/if}</td>
                       <td class="book__collect">
                         {#if pill}<StateBadge label={pill.label} tone={pill.tone} />{/if}
                         <!-- K7: what is owed is settled from the row, in two words. -->
@@ -1854,7 +1853,6 @@
     .book__city { font-weight: 400; }
     /* The document is named, not boxed: the row already has two badges' worth of chrome. */
     .book__chip { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
-    .book__cur { margin-inline-start: 0.5ch; font-size: var(--text-xs); color: var(--text-muted); letter-spacing: var(--tracking-s); }
     .book__fee { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); cursor: pointer; }
     .book__fee:hover { text-decoration: underline; }
     .book__group th { padding-block-start: var(--space-m); text-transform: none; letter-spacing: 0; }

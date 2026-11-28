@@ -31,7 +31,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 const rel = (f: string) => f.slice(SRC.length + 1);
-const files = walk(SRC).filter((f) => !f.endsWith('styles/tokens.css'));
+const files = walk(SRC).filter((f) => !f.endsWith('styles/tokens.css') && !rel(f).startsWith('lib/dev/'));
 
 /** Where the palette may still be named, and why. */
 const PALETTE_OK = new Map<string, string>([
@@ -52,7 +52,9 @@ const CLASH_PIECES = new Set([
   'routes/h/planner/+page.svelte',
 ]);
 
-const PALETTE = /var\(--(?:tone-)?(?:danger|warning)(?:-[a-z-]+)?\)/g;
+const PALETTE = /var\(--(?:tone-)?(?:danger|warning|success)(?:-[a-z-]+)?\)/g;
+/** A status prop in colour on a component («success», «warning», «info»): a status is ink (S1). */
+const TONE_PROP = /\btone=["'](success|warning|info)["']/g;
 const CLASH = /var\(--signal-clash(?:-[a-z]+)?\)/;
 
 describe('one colour, one meaning (S1)', () => {
@@ -62,6 +64,16 @@ describe('one colour, one meaning (S1)', () => {
       .flatMap((f) => {
         const text = readFileSync(f, 'utf8');
         return [...text.matchAll(PALETTE)].map((m) => `${rel(f)}:${text.slice(0, m.index).split('\n').length}  ${m[0]}`);
+      });
+    expect(offenders).toEqual([]);
+  });
+
+  test('no component gives a status a colour: tone="success|warning|info" is not written', () => {
+    const offenders = files
+      .filter((f) => f.endsWith('.svelte') && !rel(f).startsWith('lib/dev/'))
+      .flatMap((f) => {
+        const text = readFileSync(f, 'utf8');
+        return [...text.matchAll(TONE_PROP)].map((m) => `${rel(f)}:${text.slice(0, m.index).split('\n').length}  ${m[0]}`);
       });
     expect(offenders).toEqual([]);
   });

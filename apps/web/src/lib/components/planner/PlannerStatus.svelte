@@ -143,6 +143,17 @@
       .pstat__line :global(.cal__stat--soft) {
         white-space: nowrap;
       }
+      /* In calm the line is a sentence and its way back (Neon B2): it wraps,
+         whole, «ver todo →» in sight. No drawing words sit under it to jump. */
+      .pstat__line:has(:global(.cal__stat--soft)) {
+        flex-wrap: wrap;
+        overflow: visible;
+        mask-image: none;
+      }
+      .pstat__line:has(:global(.cal__stat--soft)) :global(.cal__stat--soft) {
+        white-space: normal;
+        flex: 1 1 100%;
+      }
     }
     .pstat__line :global(.cal__stat b) {
       font-family: var(--font-mono);

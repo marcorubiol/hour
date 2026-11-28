@@ -60,6 +60,11 @@ describe('one format per thing (S4)', () => {
         const after = text.slice(m.index! + m[0].length, m.index! + m[0].length + 40);
         if (!MACHINE.test(after)) offenders.push(`${name}:${line(m.index!)}  ${m[0]}`);
       }
+      // A bare number with a currency code glued after it («300 EUR»): money
+      // goes through formatMoney, with its sign (Neon B6).
+      for (const [i, l] of text.split('\n').entries()) {
+        if (/fmtMoney\(/.test(l) && /(currenc|\$\{c\}|\{c\}|\bEUR\b)/.test(l)) offenders.push(`${name}:${i + 1}  a number with a currency code after it`);
+      }
       for (const m of text.matchAll(NUMBER)) {
         const call = text.slice(m.index!, m.index! + 200);
         if (/currency/.test(call)) offenders.push(`${name}:${line(m.index!)}  a currency formatter`);

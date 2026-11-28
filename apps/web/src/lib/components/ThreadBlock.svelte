@@ -170,7 +170,7 @@
 <article class="thread thread--{look}" aria-labelledby={headingId} data-facet={thread.facet_key ?? 'general'}>
   {#snippet unread()}
     {#if thread.unread_count > 0}
-      <Badge tone="info" size="xs">{t(thread.unread_count === 1 ? 'threads.unread_one' : 'threads.unread', locale, { n: thread.unread_count })}</Badge>
+      <Badge tone="neutral" size="xs">{t(thread.unread_count === 1 ? 'threads.unread_one' : 'threads.unread', locale, { n: thread.unread_count })}</Badge>
     {/if}
   {/snippet}
   {#if look === 'group'}

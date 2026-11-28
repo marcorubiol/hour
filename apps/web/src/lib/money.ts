@@ -463,11 +463,19 @@ export function fmtAmount(amount: number, currency: string | null, locale: Local
 /**
  * A COLUMN OF MONEY (review m4): one precision for the whole column, so the
  * figures align. With a cent anywhere in it, every figure says two decimals;
- * without, none. The bare number: the column's head says the currency.
+ * without, none. Each figure carries its currency's sign (Neon B6).
  */
-export function moneyColumn(amounts: readonly (number | null | undefined)[], locale: Locale = appLocale()): (n: number) => string {
+export function moneyColumn(
+	amounts: readonly (number | null | undefined)[],
+	locale: Locale = appLocale(),
+): (n: number, currency?: string | null) => string {
 	const digits = amounts.some((n) => typeof n === 'number' && hasCents(n)) ? 2 : 0;
-	return (n) => numberFormat(locale, digits).format(n);
+	return (n, currency) => signed(n, (abs) => numberFormat(locale, digits, currency || 'EUR').format(abs));
+}
+
+/** One minus for money (Neon B6): «− 620,50 €», the sign and a space, never «-620,50 €». */
+function signed(n: number, fmt: (abs: number) => string): string {
+	return n < 0 && Math.abs(n) >= 0.005 ? `− ${fmt(Math.abs(n))}` : fmt(Math.abs(n) < 0.005 ? 0 : n);
 }
 
 /**
@@ -489,7 +497,7 @@ export function fmtDocAmount(amount: number, currency: string | null, locale: Lo
  * are any («148,35 €»). Grouped always, the currency's sign after.
  */
 export function formatMoney(amount: number, currency: string | null, locale: Locale = appLocale()): string {
-	return numberFormat(locale, hasCents(amount) ? 2 : 0, currency || 'EUR').format(amount);
+	return signed(amount, (abs) => numberFormat(locale, hasCents(abs) ? 2 : 0, currency || 'EUR').format(abs));
 }
 
 /** A dictionary word for `books.<prefix><value>`, or the raw value if none. */

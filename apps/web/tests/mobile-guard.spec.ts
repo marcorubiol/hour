@@ -60,7 +60,9 @@ async function phoneFaults(page: Page): Promise<string[]> {
       // is positioned, else its nearest positioned ancestor (a stretched link).
       let cb: Element | null = el;
       while (cb && cb !== document.body && getComputedStyle(cb).position === 'static') cb = cb.parentElement;
-      const box = (cb ?? el).getBoundingClientRect();
+      // The padding box (what absolute insets measure from), not the border box.
+      const holder = (cb ?? el) as HTMLElement;
+      const box = { width: holder.clientWidth || r.width, height: holder.clientHeight || r.height };
       for (const pseudo of ['::after', '::before']) {
         const s = getComputedStyle(el, pseudo);
         if (s.content === 'none' || s.content === 'normal' || s.position !== 'absolute') continue;

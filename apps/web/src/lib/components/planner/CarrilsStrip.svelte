@@ -729,6 +729,7 @@
                   <span class="board__slot">
                     <Slip
                       slip={p.event.slip}
+                      mark={axis !== 'scope'}
                       {kindLabel}
                       {stateLabel}
                       stateUrgent={stateUrgent(p.event.slip)}

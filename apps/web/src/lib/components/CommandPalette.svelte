@@ -1126,7 +1126,7 @@
     flex: none;
     font-family: var(--font-mono);
     font-size: var(--text-xs);
-    color: var(--success);
+    color: var(--signal-done);
   }
   .cmdk__aside {
     flex: none;

@@ -268,7 +268,11 @@ describe('a column of money aligns (review m4)', () => {
   it('a cent anywhere gives the whole column two decimals', async () => {
     const { moneyColumn } = await import('./money');
     const col = moneyColumn([1200, 148.35], 'es');
-    expect([col(1200), col(148.35)]).toEqual(['1.200,00', '148,35']);
-    expect(moneyColumn([1200, 300], 'es')(1200)).toBe('1.200');
+    expect([col(1200), col(148.35)].map((s) => s.replace(/\s/g, ' '))).toEqual(['1.200,00 €', '148,35 €']);
+    expect(moneyColumn([1200, 300], 'es')(1200).replace(/\s/g, ' ')).toBe('1.200 €');
+  });
+  it('one minus for money: the sign and a space (Neon B6)', async () => {
+    const { formatMoney } = await import('./money');
+    expect(formatMoney(-620.5, 'EUR', 'es').replace(/\s/g, ' ')).toBe('− 620,50 €');
   });
 });
