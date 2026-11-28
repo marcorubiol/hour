@@ -71,13 +71,12 @@ test.describe('smoke', () => {
     await expect(page.getByTestId('desk-next').or(page.getByTestId('desk-hollow')).first()).toBeVisible();
 
     // Project detail proves the read path: session survived, RLS let the
-    // conversations through, the count renders. Entities stay space-scoped.
+    // conversations through, the rows render. Entities stay space-scoped.
     await page.goto('/h/playwright/project/zzz-difusion/');
     await waitForLoaded(page);
-    // The count rides in the block's head: «Conversations · 12» (ADR-139 § 4).
-    const countLabel = page.locator('#rel-stub-title .block-head__n');
-    await expect(countLabel).toBeVisible();
-    await expect(countLabel).toHaveText(/^\d+$/);
+    // The block's head speaks in the pass's voice since #69 (BlockHead
+    // `display`): no figure beside the title, so the rows are the proof.
+    await expect(page.locator('#rel-stub-title')).toBeVisible();
     // The lens's chat row (ADR-141 § 1, mesa punto 6), one per conversation.
     expect(await page.getByTestId('project-conversations').getByTestId('project-conversation').count()).toBeGreaterThan(0);
 
