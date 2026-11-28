@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { waitingKind } from './hoy';
 import {
   buildDeskFeed,
   dayBucket,
@@ -124,6 +125,23 @@ describe('buildDeskFeed — fixed within-day order', () => {
     const b = feed.find((x) => x.sortKey === 3)!;
     expect(b.runs.map((r) => r.concern)).toEqual(['task', 'conversation']);
     expect(b.runs[1].items[0]).toMatchObject({ verbKey: 'reply', subject: 'Anna Prat' });
+  });
+
+  it('«te escribió» only when they did: our message last waits for them, out of «respuestas» (ADR-256)', () => {
+    const feed = buildDeskFeed(
+      {
+        conversations: [
+          conv('ours', { relation: 'talking', next_action_at: actionAt(3), last_turn: [{ direction: 'outbound' }] }),
+          conv('theirs', { relation: 'talking', next_action_at: actionAt(3), last_turn: [{ direction: 'inbound' }] }),
+        ],
+        tasks: [],
+      },
+      NOW,
+      'en',
+    );
+    const items = feed.find((x) => x.sortKey === 3)!.runs[0].items;
+    expect(items.map((i) => i.verbKey)).toEqual(['wait', 'reply']);
+    expect(waitingKind(items[0])).toBe('calls');
   });
 
   it('ADR-102: a conversation is titled by its organization, also without a person', () => {

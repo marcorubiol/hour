@@ -322,7 +322,8 @@
     .board__pick {
       display: grid;
       grid-auto-flow: column;
-      grid-auto-columns: minmax(0, 1fr);
+      /* A tab never shrinks under its 6rem: the row scrolls instead of overlapping. */
+      grid-auto-columns: minmax(6rem, 1fr);
       gap: var(--space-2xs);
       padding: var(--space-2xs);
       border-radius: var(--radius);

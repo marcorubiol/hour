@@ -38,7 +38,7 @@
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import { mobileReplyRows } from '$lib/mobile-replies';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
+  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, visibleComingTiles, waitingRowCount } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -98,7 +98,7 @@
   import { upcoming } from '$lib/pulse';
   import { splitWaiting } from '$lib/set-aside';
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
-  import { agendaDay, agendaPoints, dayAgenda } from '$lib/day-agenda';
+  import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { perfDayKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
   import { clashesInSeason, seasonWindow } from '$lib/season';
@@ -236,7 +236,7 @@
    * the line under the piece counts what of yours today stays out (§ 14,
    * ADR-203 § 8) from the difference, with no second read.
    */
-  let rawPulseInput = $derived({ performances: feeds.performances, dates: feeds.dates, viewerTz, axis: feeds.axis });
+  let rawPulseInput = $derived({ performances: feeds.performances, dates: feeds.dates, viewerTz, axis: feeds.axis, me: feeds.personId });
   let pulseInput = $derived(scopeUnresolved ? { ...rawPulseInput, performances: [], dates: [] } : scopePulseInput(rawPulseInput, scope));
   /**
    * The day as an agenda inside the piece, what is on now opened as its
@@ -282,6 +282,8 @@
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
+  /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
+  let alsoToday = $derived(theirTrips(pulseInput, today));
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -709,27 +711,8 @@
    * «Te han convocado» (ADR-235): the next two weeks' performances whose list
    * of who goes names you, and you have not said «voy» nor «no puedo».
    */
-  /* Today's call on the piece's own performance is answered in the piece
-     (Marco, 23-11-2026), so it leaves «Te espera». */
-  let pieceAsk = $derived.by(() => {
-    if (!me || !cardPerformanceId) return null;
-    const p = scopedPerfs.find((x) => x.id === cardPerformanceId);
-    return p &&
-      p.status !== 'cancelled' &&
-      perfDayKey(p) === today &&
-      (p.person_ids ?? []).includes(me) &&
-      !(p.commitments ?? []).some((c) => c.person_id === me)
-      ? p.id
-      : null;
-  });
-  async function answerPiece(state: 'going' | 'not_going') {
-    if (!pieceAsk || !me) return;
-    try {
-      await setCommitment(queryClient, 'performance', pieceAsk, me, state);
-    } catch (err) {
-      addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message: err instanceof ApiError ? err.message : t('perf.unexpected', locale) });
-    }
-  }
+  /* On the day of the performance it is no longer a question (ADR-256):
+     today's calls are not asked, here nor in the piece. */
   function convocations(): DeskConvocationInput[] {
     if (!me) return [];
     const until = plusDays(today, 14);
@@ -738,8 +721,7 @@
         const day = perfDayKey(p);
         return (
           p.status !== 'cancelled' &&
-          p.id !== pieceAsk &&
-          day >= today &&
+          day > today &&
           day <= until &&
           (p.person_ids ?? []).includes(me!) &&
           !(p.commitments ?? []).some((c) => c.person_id === me)
@@ -1013,10 +995,23 @@
   // welcome's place while it lives; never two cards at once.
   let startSpace = $derived(startTarget(spacesOnScreen));
 
+  /* Where «+» writes (ADR-256): the one space in scope, else today's
+     performance's, else the last one used, never the personal one by default. */
+  const LAST_SPACE = 'hour.composer.space';
+  let lastWsId = $state<string | null>(null);
+  $effect(() => {
+    try {
+      lastWsId = localStorage.getItem(LAST_SPACE);
+    } catch {
+      lastWsId = null;
+    }
+  });
+  let todayWsId = $derived.by(() => {
+    const p = scopedPerfs.find((x) => x.id === cardPerformanceId);
+    return p ? perfWorkspaceId(p) : null;
+  });
   let defaultWsId = $derived(
-    scope.workspaceIds.length === 1 && taskSpaces.some((w) => w.id === scope.workspaceIds[0])
-      ? scope.workspaceIds[0]
-      : (taskSpaces[0]?.id ?? ''),
+    composerSpace(taskSpaces, [scope.workspaceIds.length === 1 ? scope.workspaceIds[0] : null, todayWsId, lastWsId]),
   );
   let composerTarget = $derived.by<TaskTarget>(() => {
     const ws = taskSpaces.find((w) => w.id === defaultWsId) ?? taskSpaces[0];
@@ -1045,6 +1040,12 @@
     })),
   );
   function onTaskCreated(task: TaskItem) {
+    try {
+      if (task.workspace_id) localStorage.setItem(LAST_SPACE, task.workspace_id);
+    } catch {
+      /* a private window keeps no last space */
+    }
+    lastWsId = task.workspace_id ?? lastWsId;
     if (byProject(taskProjectId(task), task.workspace_id)) return;
     const space = workspaces.find((w) => w.id === task.workspace_id);
     addToast({
@@ -1179,8 +1180,7 @@
           boardNew={nextBoardNew}
           {slipCtx}
           {me}
-          ask={pieceAsk !== null}
-          onask={answerPiece}
+          also={alsoToday}
           {locale}
         />
       </div>

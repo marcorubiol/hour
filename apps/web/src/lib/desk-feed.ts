@@ -57,6 +57,8 @@ export interface DeskConvInput {
   /** ADR-102: who the conversation is with; it titles the item when present. */
   organization?: { name: string } | null;
   project: { id: string; slug: string; name: string } | null;
+  /** The last message with a direction (`TURN_EMBEDS`): ours means we wait for them. */
+  last_turn?: { direction: 'inbound' | 'outbound' }[] | null;
 }
 
 /** The invoice as Cuentas reads it: aging needs its payments and payer. */
@@ -481,7 +483,8 @@ export function buildDeskFeed(input: DeskFeedInput, now: Date, locale: Locale = 
         subject: convSubject(e, locale),
         projectName: e.project?.name ?? '—',
         projectId: e.project?.id ?? null,
-        verbKey: conversationVerbKey(e.relation, overdue),
+        // «Te escribió» only when they did (ADR-256): our message last is «Esperando a…».
+        verbKey: e.relation === 'talking' && e.last_turn?.[0]?.direction === 'outbound' ? 'wait' : conversationVerbKey(e.relation, overdue),
         overdue,
         conversationId: e.id,
         workspaceId: e.workspace_id ?? null,

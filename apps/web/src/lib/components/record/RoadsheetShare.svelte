@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { crewRoleWord } from '$lib/crew-role';
   /**
    * The sharing of a performance's road sheet (ADR-047, ADR-163, ADR-183):
    * one row per public role, one per person of the team. It lives in the pass
@@ -295,7 +296,7 @@
             <div class="rsh__row">
               <div class="rsh__who">
                 <span class="rsh__name">{m.name}</span>
-                {#if m.role}<span class="rsh__hint">{m.role}</span>{/if}
+                {#if m.role}<span class="rsh__hint">{crewRoleWord(m.role, locale)}</span>{/if}
               </div>
               {#if own}
                 <Button size="s" variant="secondary" onclick={() => copyShare(own.token)}>

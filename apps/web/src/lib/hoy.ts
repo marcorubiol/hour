@@ -320,7 +320,8 @@ export function comingPlace(sl: { lead: string | null; name: string; city: strin
   if (!sl.lead) return sl.city || sl.name;
   const trimmed = sl.name.trim();
   const alreadyPrefixed = trimmed.toLocaleLowerCase().startsWith(`${toWord.toLocaleLowerCase()} `);
-  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed)) return trimmed;
+  // A route («Zaragoza → Barcelona») already says where: no «a» in front of it.
+  if (!trimmed || alreadyPrefixed || TRAVEL_WORD_PREFIX.test(trimmed) || trimmed.includes('→')) return trimmed;
   return `${toWord} ${trimmed}`;
 }
 
@@ -400,4 +401,29 @@ export function yourStop(
   const timed = dayMoments(p).filter((m) => Boolean(m.at));
   if (timed.length === 0) return null;
   return timed.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
+}
+
+/**
+ * WHO GOES, ONE SOURCE (ADR-256): who said «voy», and who is on the list
+ * without an answer, each person once, by name (unknown ids drop out).
+ */
+export function whoGoes(
+  p: Pick<PerformanceEvent, 'person_ids' | 'commitments'>,
+  names: ReadonlyMap<string, string>,
+): { said: string[]; open: string[] } {
+  const words = p.commitments ?? [];
+  const said = new Set(words.filter((c) => c.state === 'going').map((c) => c.person_id));
+  const answered = new Set(words.map((c) => c.person_id));
+  const open = new Set((p.person_ids ?? []).filter((id) => !answered.has(id)));
+  const say = (ids: Set<string>) => [...ids].flatMap((id) => names.get(id) ?? []);
+  return { said: say(said), open: say(open) };
+}
+
+/**
+ * WHERE «+» OF «TE ESPERA» WRITES (ADR-256): the first pick that is one of
+ * the spaces a task can go to (the one in scope, today's performance's, the
+ * last used), else the first space.
+ */
+export function composerSpace(spaces: readonly { id: string }[], picks: readonly (string | null | undefined)[]): string {
+  return picks.find((id): id is string => Boolean(id) && spaces.some((w) => w.id === id)) ?? spaces[0]?.id ?? '';
 }

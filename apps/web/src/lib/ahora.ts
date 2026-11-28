@@ -152,6 +152,33 @@ export function logisticsLines(raw: Json | null | undefined): Partial<Record<Log
   return out;
 }
 
+/** A segment that reads as a street address: a street word first, or «Name 33, City». */
+const STREET = /^(c\/|c\.|calle|carrer|avda\.?|av\.?|avenida|avinguda|pl\.?|plaza|plaça|paseo|passeig|pg\.?|ronda|camino|camí|travessera|rue|avenue|boulevard|bd|place|quai|street|road)\s/i;
+const NUMBERED = /\d+\w?\s*,\s*\p{L}/u;
+
+/**
+ * THE HOTEL ON THE MAP (ADR-256, a bridge until the hotel is data): the
+ * parts «Mapa» asks for when the free text holds an address («Hotel Sauce ·
+ * Calle Espoz y Mina 33, Zaragoza · check-in 14h»), its name first; null
+ * when it does not, so a line with no address stays text.
+ */
+export function hotelPlace(text: string | null | undefined): string[] | null {
+  const parts = (text ?? '').split('·').map((x) => x.trim()).filter(Boolean);
+  const at = parts.findIndex((x) => STREET.test(x) || NUMBERED.test(x));
+  if (at < 0) return null;
+  return at > 0 ? [parts[0], parts[at]] : [parts[at]];
+}
+
+const NIGHT_WORDS: Record<string, number> = { dos: 2, two: 2, deux: 2, tres: 3, three: 3, trois: 3, quatre: 4, cuatro: 4, four: 4, cinc: 5, cinco: 5, five: 5, cinq: 5 };
+
+/** How many nights a hotel line books («3 nits», «tres noches», «2 nights»), null when it does not say. */
+export function hotelNights(text: string | null | undefined): number | null {
+  const m = fold(text ?? '').match(/(\d+|[a-z]+)\s+(nits|noches|nights|nuits)\b/);
+  if (!m) return null;
+  const n = /^\d+$/.test(m[1]) ? Number(m[1]) : NIGHT_WORDS[m[1]];
+  return n && n > 1 ? n : null;
+}
+
 // ── Freshness and the way back in ────────────────────────────────────────
 
 /** Older than this, Ahora says how old its data is. */

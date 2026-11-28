@@ -24,6 +24,7 @@
 
   import { flushSync, onMount, type Snippet } from 'svelte';
   import { DASH } from '$lib/glyphs';
+  import { crewRoleWord } from '$lib/crew-role';
   import Fold from '$lib/components/Fold.svelte';
   import JsonKV, { hasJsonContent } from '$lib/components/JsonKV.svelte';
   import RecordPass, { passToneVar, type PassAct } from './RecordPass.svelte';
@@ -397,7 +398,7 @@
           <ul class="ps__people" role="list" aria-label={t('perf.cast', locale)}>
             {#each sheet.cast as m, i (i)}
               <li>
-                <span class="ps__role">{m.role}</span>
+                <span class="ps__role">{crewRoleWord(m.role, locale)}</span>
                 <span class="ps__name">
                   {m.person?.full_name ?? DASH}
                   {#if m.replaces}
@@ -419,7 +420,7 @@
           <ul class="ps__people" role="list" aria-label={t('perf.crew', locale)}>
             {#each sheet.crew as m, i (i)}
               <li>
-                <span class="ps__role">{m.role}</span>
+                <span class="ps__role">{crewRoleWord(m.role, locale)}</span>
                 <span class="ps__name">
                   {m.person?.full_name ?? DASH}
                   {#if m.notes}<span class="ps__muted">{m.notes}</span>{/if}

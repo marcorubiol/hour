@@ -42,12 +42,14 @@
   import { dayKeyInTz, plannerDayHref, statusWord } from '$lib/planner';
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { stagePlace } from '$lib/travel-stage';
+  import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, yourStop } from '$lib/hoy';
+  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, whoGoes, yourStop } from '$lib/hoy';
   import { lensOn } from '$lib/lenses.svelte';
   import { plusDays } from '$lib/set-aside';
-  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
+  import { fetchJSON } from '$lib/api';
+  import { countdownParts, freshnessShown, hotelNights, hotelPlace, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -82,10 +84,8 @@
     workspaces: readonly NavWorkspace[];
     /** The viewer's person (`/api/me`): «tu hora» when the list names them (ADR-234). */
     me?: string | null;
-    /** The piece's performance calls you and you have not answered (ADR-234):
-        it is answered here, not in «Te espera» (Marco, 23-11-2026). */
-    ask?: boolean;
-    onask?: (state: 'going' | 'not_going') => void;
+    /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
+    also?: readonly DateEvent[];
     locale: Locale;
   }
 
@@ -106,8 +106,7 @@
     slipCtx,
     workspaces,
     me = null,
-    ask = false,
-    onask,
+    also = [],
     locale,
   }: Props = $props();
 
@@ -161,6 +160,10 @@
   let shows = $derived(agenda ? showsDay(agenda) : null);
   /** More than three (ADR-237): the piece counts the day, the rows are what is left. */
   let many = $derived(agenda ? manyDay(agenda, now) : null);
+  /** What of today has gone by: on a phone, one fold line (ADR-256). */
+  let pastN = $derived(agenda && !many ? agenda.past.filter(Boolean).length : 0);
+  let pastOpen = $state(false);
+  let pastFold = $derived(pastN > 1 && !pastOpen);
   let dayDoor = $derived(agenda && lensOn('planner') ? plannerDayHref('day', agenda.day) : null);
   /* THE HOUR AT THE SIZE OF THE THING (ADR-202 § 4, ADR-207): whose on the
      left (the project; without one, the venue, else the city), its hour on
@@ -230,8 +233,19 @@
     const m = s.ahead?.at ? minutesTo(s.ahead.at, now) : 0;
     return m > 0 ? t(s.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: duration(m) }, showsVoice) : '';
   });
+  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-256): a
+     written end («Dinar 15–16h») leaves a gap, and the card says so. */
+  let free = $derived(agenda && agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null);
   let eye = $derived(
-    shows ? (shows.on ? t('ahora.title', locale) : cap(t('desk.next_today', locale))) : focus ? t(doing ? 'ahora.title' : 'desk.band_next', locale) : '',
+    shows
+      ? shows.on
+        ? t('ahora.title', locale)
+        : cap(t('desk.next_today', locale))
+      : free?.at
+        ? t('desk.free_until', locale, { time: hour(free.at, free.tz) })
+        : focus
+          ? t(doing ? 'ahora.title' : 'desk.band_next', locale)
+          : '',
   );
   /** The overline's monogram: the focus's project, or the one project of the day's shows. */
   let eyeProject = $derived(shows ? (shows.oneProject ? shows.shows[0].ref.row.project : null) : focus?.ref.row.project);
@@ -254,26 +268,71 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
+  /* A HOTEL OF SEVERAL NIGHTS STAYS (ADR-256, a bridge until the hotel is
+     data): with none on today's sheet, the project's last performance of the
+     week before lends its hotel while the nights it books last. */
+  const beforeQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['hotel-before', actionPerf?.project?.id ?? '', today] as const,
+      staleTime: 30 * 60_000,
+      enabled: Boolean(sheet && !lines.hotel && actionPerf?.project?.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: PerformanceEvent[] }>(
+          `/api/performances?status=any&from=${plusDays(today, -6)}&to=${plusDays(today, -1)}&project_ids=${actionPerf?.project?.id}&limit=20`,
+          signal,
+        ),
+    })),
+  );
+  let before = $derived(
+    ($beforeQuery.data?.items ?? []).filter((p) => p.status !== 'cancelled').sort((a, b) => b.performed_at.localeCompare(a.performed_at))[0] ?? null,
+  );
+  const beforeSheetQuery = createQuery(
+    toStore(() => ({ ...ahoraRoadsheetQuery(before?.id ?? '', before ? roleFor(before, workspaces) : 'full'), enabled: Boolean(before) })),
+  );
+  let hotel = $derived.by(() => {
+    if (lines.hotel || !before) return lines.hotel ?? null;
+    const lent = logisticsLines(($beforeSheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet?.logistics).hotel;
+    const nights = hotelNights(lent);
+    const gone = (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${before.performed_at.slice(0, 10)}T00:00:00Z`)) / 86_400_000;
+    return lent && nights && gone < nights ? lent : null;
+  });
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
-  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig })));
-  // Being on the list is not going (Marco, 23-11): until somebody says «voy»,
-  // the names are «On the list», not «Going» — else the piece says you go and,
-  // two lines down, asks whether you are going (24-11-2026).
-  let going = $derived.by((): { said: boolean; names: string } => {
-    if (!gig || !actionPerf) return { said: false, names: '' };
+  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaces.map((w) => w.id), { enabled: gig || also.length > 0 })));
+  /** «También hoy: furgoneta (Bernat) · tren (4)» (ADR-256): the trips of the day that are not yours. */
+  let alsoLine = $derived.by(() => {
+    if (also.length === 0) return '';
     const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
-    const said = (actionPerf.commitments ?? []).filter((c) => c.state === 'going').map((c) => names.get(c.person_id)).filter(Boolean);
-    if (said.length > 0) return { said: true, names: said.join(' · ') };
-    return { said: false, names: [...(sheet?.crew ?? []), ...(sheet?.cast ?? [])].map((c) => c.person?.full_name).filter(Boolean).join(' · ') };
+    const list = also.map((d) => {
+      const leg = timedStages(d)[0];
+      const way = leg ? t(`planner.mode_${leg.mode}`, locale) : kindLabel('travel_day');
+      const going = peopleOf({ commitments: d.commitments }).personIds;
+      const who = going.length === 1 ? names.get(going[0])?.split(' ')[0] : going.length > 1 ? String(going.length) : null;
+      return who ? `${way} (${who})` : way;
+    });
+    return t('desk.also_today', locale, { list: list.join(' · ') });
+  });
+  /* WHO GOES, ONE SOURCE (ADR-256): «Confirmados» said «voy»; «Sin
+     contestar» is the list without an answer; each person once. Without a
+     list on file, the sheet's people are «En la lista». */
+  let going = $derived.by(() => {
+    const none = { said: '', open: '', listed: '' };
+    if (!gig || !actionPerf) return none;
+    const names = new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name]));
+    const who = whoGoes(actionPerf, names);
+    if (who.said.length > 0 || who.open.length > 0) return { ...none, said: who.said.join(' · '), open: who.open.join(' · ') };
+    const listed = new Set([...(sheet?.crew ?? []), ...(sheet?.cast ?? [])].map((c) => c.person?.full_name).filter(Boolean));
+    return { ...none, listed: [...listed].join(' · ') };
   });
   let facts = $derived(
     gig
       ? [
           call ? { k: t('ahora.venue', locale), v: [call.name, t(`ahora.contact_${call.by}`, locale)].filter(Boolean).join(', ') } : null,
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
-          lines.hotel ? { k: t('ahora.hotel', locale), v: lines.hotel } : null,
-          going.names ? { k: t(going.said ? 'ahora.going' : 'ahora.on_list', locale), v: going.names } : null,
-        ].filter((f): f is { k: string; v: string } => f !== null)
+          hotel ? { k: t('ahora.hotel', locale), v: hotel, map: hotelPlace(hotel) } : null,
+          going.said ? { k: t('ahora.going', locale), v: going.said } : null,
+          going.open ? { k: t('ahora.unanswered', locale), v: going.open } : null,
+          going.listed ? { k: t('ahora.on_list', locale), v: going.listed } : null,
+        ].filter((f): f is { k: string; v: string; map?: string[] | null } => f !== null)
       : [],
   );
   /** Where «Mapa» goes; the link picks the app (ADR-206). */
@@ -451,7 +510,17 @@
         </p>
       {/if}
       {#if agenda.points.length > 1 && (!many || many.left.length > 0)}
-        <ol class="piece__day" class:piece__day--many={many} data-testid="desk-agenda">
+        <ol class="piece__day" class:piece__day--many={many} class:piece__day--folded={pastFold} data-testid="desk-agenda">
+          {#if pastN > 1}
+            <!-- On a phone what has gone by folds to one line (ADR-256), so the
+                 facts and Llamar/Mapa come up; on a desktop it never shows. -->
+            <li class="piece__row piece__row--past piece__before">
+              <span class="piece__h"></span>
+              <button type="button" class="piece__rowwhat piece__before-btn" aria-expanded={!pastFold} onclick={() => (pastOpen = !pastOpen)}
+                >{t(pastFold ? 'desk.before_n' : 'desk.before_hide', locale, { n: pastN })}</button
+              >
+            </li>
+          {/if}
           {#each agenda.points as p, i (p.key)}
             {#if !many || !agenda.past[i]}
             {@const href = rowHref(p)}
@@ -476,26 +545,16 @@
         </ol>
       {/if}
 
+      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+
       {#if facts.length > 0}
         <dl class="piece__facts" data-testid="desk-facts">
-          {#each facts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
+          {#each facts as f (f.k)}<dt>{f.k}</dt><dd
+              >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
+            >{/each}
         </dl>
       {/if}
 
-      {#if ask && onask}
-        <!-- Today's call is answered in the piece it is about. The question
-             reads across the whole piece and the two answers sit under it,
-             half and half (24-11-2026, Marco: beside the buttons the sentence
-             was squeezed into a narrow column). No «To close · yours» over it:
-             the question says what it is. -->
-        <div class="piece__ask" data-testid="desk-day-ask">
-          <span class="piece__ask-q">{t('desk.day_ask_q', locale)}</span>
-          <span class="piece__acts piece__ask-acts">
-            <button type="button" class="piece__act" onclick={() => onask('not_going')}>{t('desk.no_puedo', locale)}</button>
-            <button type="button" class="piece__act" data-testid="desk-day-going" onclick={() => onask('going')}>{t('desk.voy', locale)}</button>
-          </span>
-        </div>
-      {/if}
 
       {#if boardHref || whoHref || acts}
         <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref) && acts && !(call?.phone && map))}>
@@ -515,7 +574,7 @@
               {#if call?.phone}<a class="piece__act" href={telHref(call.phone)} aria-label={t('ahora.call_aria', locale, { name: call.name })}
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
-                  >{t('ahora.call', locale)}</a
+                  >{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</a
                 >{/if}
               {#if map}<MapLink class="piece__act" parts={mapParts} changeIn="settings"
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
@@ -546,6 +605,7 @@
             >{:else if next.at}<span class="piece__left">{hour(next.at, next.ref.tz)}</span>{/if}
         </div>
       {/if}
+      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
     </div>
   {/if}
 
@@ -713,6 +773,9 @@
   .piece--hollow .piece__sub {
     color: var(--text-muted);
   }
+  .piece--hollow .piece__fresh {
+    color: var(--text-faint);
+  }
   .piece__left {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -766,6 +829,26 @@
   .piece__row--past {
     color: var(--surface-focus-faint);
   }
+  .piece__before-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+  .piece__day--folded .piece__row--past:not(.piece__before) {
+    display: none;
+  }
+  @media (min-width: 48rem) {
+    .piece__day--folded .piece__row--past:not(.piece__before) {
+      display: grid;
+    }
+    .piece__before {
+      display: none;
+    }
+  }
   .piece__row--on {
     font-weight: 600;
     background: color-mix(in oklch, var(--surface-focus-ink) 8%, transparent);
@@ -793,6 +876,13 @@
   .piece__facts dd {
     margin: 0;
     min-inline-size: 0;
+  }
+  /* The hotel with an address opens the map (ADR-256): a link, so it says so. */
+  .piece__facts :global(.piece__factlink) {
+    position: relative;
+    z-index: 2;
+    text-decoration: underline;
+    text-decoration-color: var(--surface-focus-rule);
   }
   .piece__rowwhat {
     position: relative;
@@ -896,23 +986,6 @@
     text-decoration: none;
     white-space: nowrap;
     transition: background var(--transition);
-  }
-  .piece__ask {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-s);
-    padding-block-start: var(--space-s);
-    border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
-  }
-  .piece__ask-q {
-    font-size: var(--text-m);
-  }
-  .piece__ask-acts :global(.piece__act) {
-    border: 0;
-    font-family: inherit;
-    cursor: pointer;
   }
   .piece__acts :global(.piece__act:hover) {
     background: var(--surface-focus-act-hover);
