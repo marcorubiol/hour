@@ -96,6 +96,8 @@ export interface TurnEvent {
   occurred_at: string;
   kind?: string | null;
   subject?: string | null;
+  /** Sin asunto (lo apuntado a mano), la primera línea de lo dicho; sólo la lista la trae. */
+  snippet?: string | null;
 }
 
 /** Lo que el dashboard lee de cada conversación del alcance. */

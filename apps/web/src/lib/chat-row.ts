@@ -84,8 +84,9 @@ export function chatLast(c: ChatSource, locale: Locale): { lead: string | null; 
   // Nada dicho aún: sin contactar lo dice; una contactada por sello dice su relación.
   if (!ev) return { lead: null, last: c.relation && c.relation !== 'never' ? relationLabel(c.relation, locale) : t('chat.never', locale) };
   const kind = ev.kind as ConversationEventKind | null | undefined;
-  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: ev.subject ?? null };
-  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: ev.subject ?? null };
+  const said = ev.subject || ev.snippet || null;
+  if (kind && kind !== 'email' && kind !== 'message') return { lead: eventKindLabel(kind, locale), last: said };
+  return { lead: ev.direction === 'outbound' ? t('threads.you', locale) : c.person, last: said };
 }
 
 /** Una palabra de la línea de contexto; `ink` la pone en tinta (lo que nos toca). */
