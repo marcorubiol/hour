@@ -45,6 +45,7 @@ import {
 } from './conversation-relation';
 import type { OrderKey } from './conversation-order';
 import { currentSeason, seasonStartFor, type Season, type SeasonStarts } from './season-year';
+import { emptyStageCounts, parseStage, stageOf, type Stage, type StageCounts } from './conversation-stage';
 
 export { daysSince, hasAnswered, lastActivity };
 
@@ -375,6 +376,8 @@ export interface SeasonLine {
   name: string | null;
   total: number;
   counts: RelationCounts;
+  /** Sus etapas (ADR-261): lo que la barra de la temporada dibuja. */
+  stages: StageCounts;
   answered: number;
   bolos: BoloCounts;
 }
@@ -398,6 +401,7 @@ export function seasonByLine(
       name: line_id === null ? null : (list.find((r) => r.line_name)?.line_name ?? null),
       total: list.length,
       counts: countByRelation(list, now),
+      stages: countStages(list, now, resolve(season)),
       answered: list.filter(hasAnswered).length,
       bolos: seasonBoloCounts(list, season),
     }))
@@ -450,6 +454,8 @@ export interface ListFilter {
    */
   zona?: string;
   clase?: OrgClass;
+  /** La etapa de la temporada (ADR-261): `?etapa=hablando`. */
+  etapa?: Stage;
 }
 
 /** Las clases de «Tipo»: los tipos de organización salvo «otra», y «por libre» (ADR-177 § 2). */
@@ -473,6 +479,7 @@ export function parseListFilter(params: URLSearchParams): ListFilter {
     ...mailoutFilter(params),
     zona: params.get('zona')?.trim().slice(0, ZONA_MAX) || undefined,
     clase: (ORG_CLASSES as readonly string[]).includes(params.get('clase') ?? '') ? (params.get('clase') as OrgClass) : undefined,
+    etapa: parseStage(params.get('etapa')),
   };
 }
 
@@ -489,7 +496,7 @@ function mailoutFilter(params: URLSearchParams): Pick<ListFilter, 'envio' | 'r'>
 }
 
 export function hasListFilter(f: ListFilter): boolean {
-  return Boolean(f.turno || f.temp || f.temporada || f.envio || f.relacion || f.linea || f.zona || f.clase);
+  return Boolean(f.turno || f.temp || f.temporada || f.envio || f.relacion || f.linea || f.zona || f.clase || f.etapa);
 }
 
 /**
@@ -506,6 +513,10 @@ export function applyListFilter<R extends OverviewInput>(
   let out = f.temporada ? seasonRows(rows, seasonFor(now, starts), lineIds) : [...rows];
   if (f.linea) out = lineRows(out, f.linea);
   if (f.relacion) out = out.filter((r) => relationOf(r, now) === f.relacion);
+  if (f.etapa) {
+    const of = seasonFor(now, starts);
+    out = out.filter((r) => stageOf(r, now, of(r.workspace_id).start) === f.etapa);
+  }
   if (f.turno === 'nuestro') out = sortDue(out.filter((r) => dueReason(r, now) !== null), now);
   if (f.turno === 'suyo') {
     out = out
@@ -627,6 +638,8 @@ export interface ConversationOverview {
     end: string;
     total: number;
     counts: RelationCounts;
+    /** Sus etapas (ADR-261). */
+    stages: StageCounts;
     /** Los bolos de la temporada, en opción y firmes (la puerta del Desk lee `option`). */
     bolos: BoloCounts;
     /** Las que han contestado algo: nos escribieron, o su estado lo implica. */
@@ -650,6 +663,22 @@ export interface ConversationOverview {
   cold: Block<ColdRow> & { round: number; stalled: number; picks: { id: string; project_id: string }[] };
   /** Abiertas sin ninguna fecha de contacto: fuera de todo bloque, contadas aparte. */
   undated: number;
+  /**
+   * La temporada en etapas (ADR-261): cuántas hay en cada una y cuántas de
+   * ellas nos tocan (el punto de la pestaña). Una conversación cuenta en una.
+   */
+  stages: StageCounts;
+}
+
+/** Cuántas hay en cada etapa y cuántas nos tocan. */
+export function countStages(rows: readonly OverviewInput[], now: Date, season: SeasonFor): StageCounts {
+  const out = emptyStageCounts();
+  for (const r of rows) {
+    const s = out[stageOf(r, now, season(r.workspace_id).start)];
+    s.count += 1;
+    if (dueReason(r, now) !== null) s.due += 1;
+  }
+  return out;
 }
 
 function dueRowOf(r: OverviewInput, now: Date): DueRow {
@@ -727,6 +756,7 @@ export function buildOverview(
       ...season,
       total: inSeasonRows.length,
       counts: countByRelation(inSeasonRows, now),
+      stages: countStages(inSeasonRows, now, perSpace),
       bolos: seasonBoloCounts(inSeasonRows, perSpace),
       answered: inSeasonRows.filter(hasAnswered).length,
       lines: seasonByLine(inSeasonRows, now, perSpace),
@@ -760,6 +790,7 @@ export function buildOverview(
       picks: cold.filter((r) => coolingOf(r, now)!.group === 'round').map((r) => ({ id: r.id, project_id: r.project_id })),
     },
     undated: rows.filter((r) => isUndated(r, now)).length,
+    stages: countStages(rows, now, perSpace),
   };
 }
 

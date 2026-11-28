@@ -785,7 +785,13 @@
   let canTask = $derived(taskWorkspaces(onScreen).length > 0);
   let canProject = $derived(spaceWriteWorkspaces(wsItems).length > 0);
   /** Where contacts can be imported (owner, admin, member), the scope's space first, else a team one (138; H4, 28-11). */
-  let importWorkspaceIds = $derived(importSpaces(spaceWriteWorkspaces(wsItems), createPresets.workspaceId));
+  let importWorkspaceIds = $derived(
+    importSpaces(
+      spaceWriteWorkspaces(wsItems),
+      createPresets.workspaceId,
+      new Set(($projectsQuery.data?.items ?? []).map((p) => p.workspace_id)),
+    ),
+  );
   let canLine = $derived(projectIndex.length > 0);
   function onCreate(c: PaletteCreate) {
     if (c.kind === 'task') creation.openTask({ title: c.title });

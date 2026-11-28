@@ -14,8 +14,9 @@
   import { toStore } from 'svelte/store';
   import { fetchJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
-  import { RELATIONS, relationLabel, type BoloCounts, type Relation } from '$lib/conversation-relation';
-  import { NO_LINE, type OverviewResponse, type RelationCounts, type SeasonLine } from '$lib/conversation-overview';
+  import type { BoloCounts } from '$lib/conversation-relation';
+  import { STAGES, type Stage, type StageCounts } from '$lib/conversation-stage';
+  import { NO_LINE, type OverviewResponse, type SeasonLine } from '$lib/conversation-overview';
   import { SALES } from '$lib/conversation-tags';
 
   interface Props {
@@ -24,12 +25,13 @@
     /** «Ver las N en Conversaciones»: la lista de la temporada. */
     allHref: string;
     /** Pulsar un tramo: esa relación en la temporada (y su línea). */
-    onrelation: (relation: Relation, linea?: string) => void;
+    /** A stage of the bar (ADR-261): Conversaciones on that stage, and its line. */
+    onstage: (stage: Stage, linea?: string) => void;
     /** Pulsar el nombre de una línea: esa línea en la temporada. */
     online: (linea: string) => void;
   }
 
-  let { filters, locale, allHref, onrelation, online }: Props = $props();
+  let { filters, locale, allHref, onstage, online }: Props = $props();
 
   function params(f: Props['filters']): string {
     const p = new URLSearchParams();
@@ -52,11 +54,13 @@
   );
   let season = $derived($query.data?.season ?? null);
 
-  function present(counts: RelationCounts): Relation[] {
-    return RELATIONS.filter((s) => counts[s] > 0);
+  // The season in stages (ADR-261): the same five words as the lens's tabs.
+  function present(counts: StageCounts | undefined): Stage[] {
+    return counts ? STAGES.filter((s) => counts[s].count > 0) : [];
   }
-  function countsAria(counts: RelationCounts): string {
-    return present(counts).map((s) => `${counts[s]} ${relationLabel(s, locale)}`).join(', ');
+  const stageWord = (s: Stage) => t(`stage.${s}`, locale);
+  function countsAria(counts: StageCounts | undefined): string {
+    return present(counts).map((s) => `${counts![s].count} ${stageWord(s)}`).join(', ');
   }
   function bolosLine(b: BoloCounts, key: 'overview.season_bolos' | 'overview.line_bolos'): string {
     return b.option + b.firm > 0 ? t(key, locale, { option: b.option, firm: b.firm }) : '';
@@ -69,7 +73,7 @@
   }
 </script>
 
-{#snippet seasonBar(counts: RelationCounts, aria: string, linea?: string)}
+{#snippet seasonBar(counts: StageCounts, aria: string, linea?: string)}
   <!-- A drawing for the pointer; the legend below is the control for the
        keyboard and the screen reader (móvil #7): one stop per relation. -->
   <div class="season__bar" role="img" aria-label={aria}>
@@ -77,20 +81,20 @@
       <button
         type="button"
         class="season__seg"
-        data-relation={s}
-        style:flex-grow={counts[s]}
-        title={`${relationLabel(s, locale)} · ${counts[s]}`}
+        data-stage={s}
+        style:flex-grow={counts[s].count}
+        title={`${stageWord(s)} · ${counts[s].count}`}
         tabindex="-1"
         aria-hidden="true"
-        onclick={() => onrelation(s, linea)}
+        onclick={() => onstage(s, linea)}
       ></button>
     {/each}
   </div>
   <div class="season__legend">
     {#each present(counts) as s (s)}
-      <button type="button" class="season__item hit" onclick={() => onrelation(s, linea)}>
-        <span class="season__n">{counts[s]}</span>
-        <span class="season__k" data-relation={s}>{relationLabel(s, locale)}</span>
+      <button type="button" class="season__item hit" onclick={() => onstage(s, linea)}>
+        <span class="season__n">{counts[s].count}</span>
+        <span class="season__k" data-stage={s}>{stageWord(s)}</span>
       </button>
     {/each}
   </div>
@@ -113,7 +117,7 @@
     </div>
     <!-- The colours' key, once for every bar: what each tone is. -->
     <p class="season__key" aria-hidden="true">
-      {#each present(season.counts) as s (s)}<span><i data-relation={s}></i>{relationLabel(s, locale)}</span>{/each}
+      {#each present(season.stages) as s (s)}<span><i data-stage={s}></i>{stageWord(s)}</span>{/each}
     </p>
     {#if season.lines.length > 0}
       <!-- One bar per line, «sin línea» last and never hidden (ADR-135). -->
@@ -133,13 +137,13 @@
                   .join(' · ')}</span
               >
             </div>
-            {@render seasonBar(l.counts, `${lineName(l)}: ${countsAria(l.counts)}`, lineKey(l))}
+            {@render seasonBar(l.stages, `${lineName(l)}: ${countsAria(l.stages)}`, lineKey(l))}
           </li>
         {/each}
       </ol>
     {:else}
       <div class="season__line">
-        {@render seasonBar(season.counts, countsAria(season.counts))}
+        {@render seasonBar(season.stages, countsAria(season.stages))}
       </div>
     {/if}
     <a class="season__all" href={allHref}>{t('envios.season_all', locale, { n: season.total })}</a>

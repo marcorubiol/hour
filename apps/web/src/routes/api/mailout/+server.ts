@@ -1,6 +1,8 @@
 /**
- * POST /api/mailout { project_id, conversation_ids } → { id, workspace_slug }:
- * «Escribir a N» desde Conversations (plan § 10). Crea el borrador con el
+ * POST /api/mailout { project_id, conversation_ids } → { id, workspace_slug, left_out }:
+ * «Escribir a N» desde Conversations (plan § 10). Nunca a una sala con un bolo
+ * firme de esta temporada ni en «no esta vez» (C8, ADR-267, `mailoutPickOut`):
+ * se quitan antes y `left_out` dice cuántas y por qué. Crea el borrador con el
  * primer dominio verificado del espacio (si hay) y le pone los destinatarios;
  * todo con el JWT de quien escribe (`edit:conversation` en el proyecto). Las
  * conversaciones de otro proyecto, borradas o privadas ajenas: 404.
@@ -17,6 +19,8 @@ import { jsonNoStore } from '$lib/server/http';
 import { MAILOUT_PG_CODES, readBody } from '$lib/server/mailout/route';
 import { MailoutCreateSchema, type MailoutItem } from '$lib/mailout';
 import type { MailoutEnv } from '$lib/server/mailout';
+import { mailoutLeftOut } from '$lib/server/mailout-pick';
+import { currentSeason, normalizeStartMonth } from '$lib/season-year';
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   if (!platform?.env) return jsonNoStore({ error: 'platform_unavailable' }, 500);
@@ -26,11 +30,17 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const body = await readBody(request, MailoutCreateSchema);
   if (body instanceof Response) return body;
   try {
-    const project = await pgGet<{ workspace_id: string; workspace: { slug: string } | null }>(env, 'project', jwt, {
-      search: { select: 'workspace_id,workspace:workspace_id(slug)', id: `eq.${body.project_id}` },
+    const project = await pgGet<{ workspace_id: string; workspace: { slug: string; season_start_month: number | null } | null }>(env, 'project', jwt, {
+      search: { select: 'workspace_id,workspace:workspace_id(slug,season_start_month)', id: `eq.${body.project_id}` },
     });
     const p = project.data[0];
     if (!p?.workspace) return jsonNoStore({ error: 'not_found' }, 404);
+    // Who is left out (ADR-267): a firm bolo of this season, or «no esta vez».
+    const now = new Date();
+    const seasonStart = currentSeason(now, normalizeStartMonth(p.workspace.season_start_month)).start;
+    const { out, counts: leftOut } = await mailoutLeftOut(env, jwt, body.conversation_ids, now, seasonStart);
+    const conversationIds = body.conversation_ids.filter((id) => !out.has(id));
+    if (conversationIds.length === 0) return jsonNoStore({ error: 'nobody_left', left_out: leftOut }, 409);
     const domains = await pgGet<{ id: string }>(env, 'mail_domain', jwt, {
       // El de la difusión: el del público (ADR-173 § 5) no sirve a un envío.
       search: {
@@ -48,8 +58,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     });
     const m = created.data[0];
     if (!m) return jsonNoStore({ error: 'not_found' }, 404);
-    await pgPostRpc(env, 'set_mailout_recipients', jwt, { p_id: m.id, p_conversation_ids: body.conversation_ids });
-    return jsonNoStore({ id: m.id, workspace_slug: p.workspace.slug }, 201);
+    await pgPostRpc(env, 'set_mailout_recipients', jwt, { p_id: m.id, p_conversation_ids: conversationIds });
+    return jsonNoStore({ id: m.id, workspace_slug: p.workspace.slug, left_out: leftOut }, 201);
   } catch (err) {
     return pgErrorResponse(err, { route: 'POST /api/mailout', requestId: locals.requestId }, { codes: MAILOUT_PG_CODES });
   }

@@ -21,7 +21,7 @@ import { loadDetail, mailoutRoute, pgMessage } from '$lib/server/mailout/route';
 import { runMailoutQueue } from '$lib/server/mailout/queue';
 import { mailoutMissing, MailoutNotConfiguredError } from '$lib/server/mailout';
 import { notConfigured } from '$lib/server/mailout/http';
-import { composeMailout } from '$lib/mailout-compose';
+import { composeMailout, unknownFields } from '$lib/mailout-compose';
 import { recipientState, type MailoutItem } from '$lib/mailout';
 
 const QUEUE_REFUSALS: [RegExp, string][] = [
@@ -64,6 +64,9 @@ export const POST: RequestHandler = (event) =>
         return recipientState(r, false) === 'ready' && c && composeMailout(draft, c, '').missing.length > 0;
       }).length + d.audience_preview.filter((c) => composeMailout(draft, c, '').missing.length > 0).length;
     if (missing) return jsonNoStore({ error: 'missing_fields', count: missing }, 409);
+    // A field that does not exist would go out as it is (C8, ADR-267): the server refuses it too.
+    const unknown = unknownFields(draft.subject, draft.body);
+    if (unknown.length) return jsonNoStore({ error: 'unknown_fields', fields: unknown }, 409);
 
     let queued: MailoutItem | undefined;
     try {
