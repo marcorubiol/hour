@@ -313,7 +313,12 @@ export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
   const c = a.current !== null ? a.points[a.current] : null;
   const n = a.next !== null ? a.points[a.next] : null;
   const untilAt = c ? a.until : n?.at ? new Date(n.from).toISOString() : null;
-  const inside = n?.at && n.what.of === 'moment' && a.points.some((p) => p.ref.id === n.ref.id && p.ref.of === n.ref.of && p.from <= t);
+  // NEXT inside the day (ADR-270, review of 28-11): the next moment of the
+  // performance you are in, and also the next leg of your trip («tren
+  // 10h20»), not tomorrow while a leg of today is still ahead.
+  const inside = Boolean(
+    n?.at && (n.what.of === 'stage' || (n.what.of === 'moment' && a.points.some((p) => p.ref.id === n.ref.id && p.ref.of === n.ref.of && p.from <= t))),
+  );
   return {
     doing: c ? { word: agendaWord(c.what), ref: c.ref } : null,
     until: untilAt ? { at: untilAt, tz: c?.tz ?? n?.tz ?? null } : null,

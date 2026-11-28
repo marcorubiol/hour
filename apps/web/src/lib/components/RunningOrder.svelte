@@ -1072,9 +1072,7 @@
       text-decoration: underline;
       text-underline-offset: 3px;
     }
-    .ro--stops .ro__extra[data-stop='night'] .hours__body::before {
-      border-color: var(--missing-ink);
-    }
+    /* The night is a stop like the others (ADR-270): amber is the stub's, once, for what is missing. */
 
     /* The card that asks for the show's hour, and «Rellenar el día». */
     .ro__ask {

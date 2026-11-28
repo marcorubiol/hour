@@ -38,6 +38,8 @@ test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
   });
 
   test('what is open in «Coming up» is not drawn in calm (ADR-227)', async ({ page }) => {
+    // In the day: at night it is quiet anyway (ADR-270), and the skip below would hide that.
+    await page.clock.setFixedTime(new Date(`${new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' })}T10:00:00Z`));
     await open(page, '/h/today', false);
     const lines = page.getByTestId('desk-coming-open').or(page.getByTestId('desk-coming-urgent'));
     test.skip((await lines.count()) === 0, 'nothing open in the next two weeks');

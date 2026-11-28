@@ -215,3 +215,16 @@ describe('suggestBoloForTrip (ADR-245)', () => {
     );
   });
 });
+
+describe('boloCollect (S9)', async () => {
+  const { boloCollect } = await import('./bolo-pick');
+  test('nothing to say without a fee or before the deal is closed', () => {
+    expect(boloCollect({ fee_amount: null, collected: 0, status: 'confirmed' })).toBe('none');
+    expect(boloCollect({ fee_amount: 5512, collected: 0, status: 'hold' })).toBe('none');
+  });
+  test('unpaid, in part, all', () => {
+    expect(boloCollect({ fee_amount: 5512, collected: 0, status: 'confirmed' })).toBe('unpaid');
+    expect(boloCollect({ fee_amount: 5512, collected: 2000, status: 'confirmed' })).toBe('partial');
+    expect(boloCollect({ fee_amount: 5512, collected: 5512, status: 'done' })).toBe('full');
+  });
+});

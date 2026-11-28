@@ -224,3 +224,14 @@ export function suggestBoloForTrip(
   }
   return best && !tie ? best.id : null;
 }
+
+/**
+ * HOW MUCH OF A BOLO CAME IN (S9, ADR-270), for the «Bolo» line of the
+ * performance: nothing to say without a fee or before it is contracted;
+ * else unpaid, in part, or all of it.
+ */
+export function boloCollect(b: { fee_amount: number | null; collected: number; status: string }): 'none' | 'unpaid' | 'partial' | 'full' {
+  if (b.fee_amount === null || b.fee_amount <= 0 || !(b.status === 'confirmed' || b.status === 'done')) return 'none';
+  if (b.collected <= 0) return 'unpaid';
+  return b.collected >= b.fee_amount ? 'full' : 'partial';
+}
