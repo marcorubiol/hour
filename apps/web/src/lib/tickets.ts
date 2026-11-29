@@ -14,6 +14,7 @@
  */
 
 import type { TravelTicket } from './travel-stage';
+import type { TravelStop } from './travel-stop';
 
 /** The same leg in two reads: its mode and its two hours. */
 export function legKey(s: { mode: string; depart_at: string | null; arrive_at: string | null }): string {
@@ -175,8 +176,8 @@ export function visibleTickets(trips: readonly Pick<PocketTrip, 'stages'>[]): Se
  */
 export function hangTickets<L extends { mode: string; depart_at: string | null; arrive_at: string | null }>(
   legs: readonly L[],
-  rows: readonly { id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[] }[],
-): (L & { id?: string; tickets?: TravelTicket[] })[] {
+  rows: readonly { id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[]; stops?: TravelStop[] }[],
+): (L & { id?: string; tickets?: TravelTicket[]; stops?: TravelStop[] })[] {
   const count = new Map<string, number>();
   const byKey = new Map<string, (typeof rows)[number]>();
   for (const r of rows) {
@@ -189,6 +190,6 @@ export function hangTickets<L extends { mode: string; depart_at: string | null; 
   return legs.map((l) => {
     const k = legKey(l);
     const hit = byKey.get(k);
-    return hit && count.get(k) === 1 && legCount.get(k) === 1 ? { ...l, id: hit.id, tickets: hit.tickets } : l;
+    return hit && count.get(k) === 1 && legCount.get(k) === 1 ? { ...l, id: hit.id, tickets: hit.tickets, ...(hit.stops ? { stops: hit.stops } : {}) } : l;
   });
 }

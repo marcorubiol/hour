@@ -5125,11 +5125,14 @@ export type Database = {
           created_by: string | null
           date_id: string | null
           day: string | null
-          google_place_id: string | null
           id: string
+          lat: number | null
+          lng: number | null
           name: string | null
           note: string | null
           performance_id: string | null
+          place_provider: string | null
+          place_ref: string | null
           project_id: string | null
           stage_id: string | null
           workspace_id: string
@@ -5142,11 +5145,14 @@ export type Database = {
           created_by?: string | null
           date_id?: string | null
           day?: string | null
-          google_place_id?: string | null
           id?: string
+          lat?: number | null
+          lng?: number | null
           name?: string | null
           note?: string | null
           performance_id?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
           project_id?: string | null
           stage_id?: string | null
           workspace_id?: string
@@ -5159,11 +5165,14 @@ export type Database = {
           created_by?: string | null
           date_id?: string | null
           day?: string | null
-          google_place_id?: string | null
           id?: string
+          lat?: number | null
+          lng?: number | null
           name?: string | null
           note?: string | null
           performance_id?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
           project_id?: string | null
           stage_id?: string | null
           workspace_id?: string

@@ -1,20 +1,21 @@
 /**
- * POST /api/company-places/pick — a place tapped in «Comer» (G1, ADR-276):
- * it becomes a stop of the trip, or a note of the day without one, and a
- * `visited` row that asks «¿Os gustó?» after the meal (G2).
+ * POST /api/company-places/pick — a place tapped in «Comer» (G1, ADR-276)
+ * becomes a STOP (ADR-293): its own row, with a neutral place reference
+ * (`place_provider` + `place_ref`: Google's place_id, an OSM id…) or the name
+ * and address the person wrote, who put it, and an optional note and hour.
+ * Once eaten, a Google place leaves a `visited` row that asks «¿Os gustó?» (G2).
  *
- * Body: `{ workspace_id, name, label, google_place_id?, stage_id?, day,
- * performance_id?, visit_at, city?, venue_id?, route_from?, route_to? }`.
+ * Body: `{ workspace_id, place_provider?, place_ref?, name?, address?, lat?,
+ * lng?, note?, at?, stage_id?, day, performance_id?, visit_at, city?,
+ * venue_id?, route_from?, route_to? }`. Of a Google place only the id is kept
+ * (its terms): the RPC drops a name, address or point sent with it; an OSM
+ * place keeps them (ODbL).
  *
- * One transaction (`pick_company_place`): with a leg of THIS space, the
- * line «Parada: Casa Pepe» is appended to its notes once (never a rewrite of
- * the leg, so a concurrent edit is kept); without, a private note of the
- * day (ADR-093), on the performance when there is one. A Google place not
- * yet the company's leaves a `visited` row with only its `place_id`.
- * Writing the name in the leg's note is Marco's call (28-11): it is the note
- * the person writes by choosing; the address is not copied.
+ * One transaction (`pick_company_place`): on the leg when the person edits
+ * the trip or goes on it; else on the day's performance when they go to it
+ * or edit it; else on their own day, private.
  *
- * → `{ stop: 'leg' | 'note' }`.
+ * → `{ stop: 'leg' | 'day' | 'mine', stop_id }`.
  */
 
 import type { RequestHandler } from './$types';
@@ -23,26 +24,36 @@ import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
-import { GOOGLE_ID } from '$lib/company-place';
+import type { StopWhere } from '$lib/travel-stop';
 
 const uuid = v.pipe(v.string(), v.uuid());
+/** A provider's id: Google's place_id, OSM's «node/123» (never a path up: `..`). */
+const PLACE_REF = /^[A-Za-z0-9_:/.-]+$/;
 const opt = (max: number) => v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max))));
 
-const BodySchema = v.object({
-  workspace_id: uuid,
-  name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(200), v.regex(/^[^\n]*$/)),
-  /** «Parada» / «Comer», in the person's language. */
-  label: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(40)),
-  google_place_id: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(300), v.regex(GOOGLE_ID)))),
-  stage_id: v.optional(v.nullable(uuid)),
-  performance_id: v.optional(v.nullable(uuid)),
-  day: v.pipe(v.string(), v.isoDate()),
-  visit_at: v.pipe(v.string(), v.isoTimestamp()),
-  city: opt(120),
-  venue_id: v.optional(v.nullable(uuid)),
-  route_from: opt(120),
-  route_to: opt(120),
-});
+const BodySchema = v.pipe(
+  v.object({
+    workspace_id: uuid,
+    place_provider: v.optional(v.nullable(v.pipe(v.string(), v.toLowerCase(), v.regex(/^[a-z][a-z0-9_-]{0,31}$/)))),
+    place_ref: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(300), v.regex(PLACE_REF), v.check((r) => !r.includes('..'))))),
+    lat: v.optional(v.nullable(v.pipe(v.number(), v.minValue(-90), v.maxValue(90)))),
+    lng: v.optional(v.nullable(v.pipe(v.number(), v.minValue(-180), v.maxValue(180)))),
+    name: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(200), v.regex(/^[^\n]*$/)))),
+    address: opt(300),
+    note: opt(500),
+    at: v.optional(v.nullable(v.pipe(v.string(), v.isoTimestamp()))),
+    stage_id: v.optional(v.nullable(uuid)),
+    performance_id: v.optional(v.nullable(uuid)),
+    day: v.pipe(v.string(), v.isoDate()),
+    visit_at: v.pipe(v.string(), v.isoTimestamp()),
+    city: opt(120),
+    venue_id: v.optional(v.nullable(uuid)),
+    route_from: opt(120),
+    route_to: opt(120),
+  }),
+  v.check((b) => Boolean(b.place_ref || b.name), 'a stop needs a place or a name'),
+  v.check((b) => !b.place_ref === !b.place_provider, 'a place reference needs its provider'),
+);
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
@@ -61,12 +72,18 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const b = parsed.output;
 
   try {
-    const { data } = await pgPostRpc<{ stop: 'leg' | 'note' }>(env, 'pick_company_place', jwt, {
+    const { data } = await pgPostRpc<{ stop: StopWhere; stop_id: string }>(env, 'pick_company_place', jwt, {
       p_workspace_id: b.workspace_id,
-      p_line: `${b.label}: ${b.name}`,
       p_day: b.day,
       p_visit_at: b.visit_at,
-      p_google_place_id: b.google_place_id ?? null,
+      p_place_provider: b.place_provider ?? null,
+      p_place_ref: b.place_ref ?? null,
+      p_name: b.name ?? null,
+      p_address: b.address ?? null,
+      p_lat: b.lat ?? null,
+      p_lng: b.lng ?? null,
+      p_note: b.note || null,
+      p_at: b.at ?? null,
       p_stage_id: b.stage_id ?? null,
       p_performance_id: b.performance_id ?? null,
       p_city: b.city ?? null,
@@ -74,7 +91,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       p_route_from: b.route_from ?? null,
       p_route_to: b.route_to ?? null,
     });
-    return json({ stop: data[0]?.stop ?? null }, 201);
+    const r = data[0];
+    return json({ stop: r?.stop ?? null, stop_id: r?.stop_id ?? null }, 201);
   } catch (err) {
     return pgErrorResponse(
       err,

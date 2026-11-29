@@ -14,6 +14,7 @@
 import * as v from 'valibot';
 import { Constants, type Enums, type Tables } from './db-types';
 import { realIsoInstant } from './datetime';
+import { STOP_SELECT, type TravelStop } from './travel-stop';
 
 export type TransportMode = Enums<'transport_mode'>;
 
@@ -55,13 +56,15 @@ export type TravelStageRow = Pick<
 > & {
   /** Its tickets (ADR-291), when the read embeds them (`STAGE_SELECT` does). */
   tickets?: TravelTicket[];
+  /** Its stops (ADR-293), when the read embeds them (`STAGE_SELECT` does). */
+  stops?: TravelStop[];
 };
 
 /** The tickets of a stage, embedded (ADR-291): RLS leaves the ones the viewer may not read out. */
 export const TICKET_SELECT = 'id,person_id,file_url,created_by';
 
 export const STAGE_SELECT =
-  `id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,reference,notes,tickets:travel_ticket(${TICKET_SELECT})`;
+  `id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,reference,notes,tickets:travel_ticket(${TICKET_SELECT}),stops:travel_stop(${STOP_SELECT})`;
 
 const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 

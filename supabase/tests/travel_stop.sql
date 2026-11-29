@@ -5,7 +5,9 @@
 -- reads no project: the test gives her a read membership of Vol Ras inside
 -- the transaction.
 --   1. Marco (edits the trip) apunta a Google place on the van: a leg stop with
---      only the place_id (the name he sends is dropped), his person as who.
+--      only the provider and its id (the name, address and point he sends are
+--      dropped: Google's terms), his person as who. A Google row with a name
+--      is refused by the table itself.
 --   2. Twice the same place on the same leg: one stop; a note fills an empty one.
 --   3. Anouk goes on the train: her stop is on the leg. Not on the van: it
 --      falls to zaragoza-1 (she goes to it), and without a performance to
@@ -14,7 +16,8 @@
 --      only its owner.
 --   5. The note: Anouk changes hers, not Marco's; Marco (edits) any.
 --   6. Removing: Anouk hers, not Marco's; Marco any; a private one only its owner.
---   7. Without Google, the name and address the person wrote are kept.
+--   7. Without a provider, the name and address the person wrote are kept; an
+--      OpenStreetMap place keeps its id, name, address and point.
 BEGIN;
 DELETE FROM public.travel_stop WHERE workspace_id = '01a2227d-ee64-7d2c-b3b4-720222709430';
 INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at)
@@ -38,25 +41,46 @@ DECLARE
 BEGIN
   -- ── Marco (owner: edits the trip, goes on nothing) ──
   PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
-  v_r := public.pick_company_place(v_ws, current_date, now(), p_google_place_id => 'ChIJcasaPepe', p_name => 'Casa Pepe',
-                                   p_address => 'Calle 1', p_stage_id => v_van);
+  v_r := public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'google', p_place_ref => 'ChIJcasaPepe',
+                                   p_name => 'Casa Pepe', p_address => 'Calle 1', p_lat => 41.6, p_lng => -0.9, p_stage_id => v_van);
   ASSERT v_r->>'stop' = 'leg', '1. Marco puts it on the van: ' || v_r::text;
   SELECT * INTO v_s FROM public.travel_stop WHERE id = (v_r->>'stop_id')::uuid;
-  ASSERT v_s.google_place_id = 'ChIJcasaPepe' AND v_s.name IS NULL AND v_s.address IS NULL, '1. only the place_id is kept';
+  ASSERT v_s.place_provider = 'google' AND v_s.place_ref = 'ChIJcasaPepe' AND v_s.name IS NULL AND v_s.address IS NULL AND v_s.lat IS NULL,
+    '1. of Google only the id is kept';
+  v_failed := false;
+  BEGIN
+    UPDATE public.travel_stop SET name = 'Casa Pepe' WHERE id = v_s.id;
+  EXCEPTION WHEN check_violation THEN v_failed := true;
+  END;
+  ASSERT v_failed, '1. a Google stop never keeps a name';
   ASSERT v_s.added_by = v_marco AND v_s.stage_id = v_van AND v_s.date_id IS NOT NULL AND v_s.project_id IS NOT NULL, '1. who and where';
   INSERT INTO ids VALUES ('marco_van', v_s.id);
   -- 2. Twice: one stop; the note fills it.
-  v_r := public.pick_company_place(v_ws, current_date, now(), p_google_place_id => 'ChIJcasaPepe', p_note => 'Pedir mesa fuera', p_stage_id => v_van);
+  v_r := public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'google', p_place_ref => 'ChIJcasaPepe', p_note => 'Pedir mesa fuera', p_stage_id => v_van);
   ASSERT (v_r->>'stop_id')::uuid = v_s.id, '2. the same stop';
   ASSERT (SELECT count(*) FROM public.travel_stop WHERE stage_id = v_van) = 1, '2. one stop on the van';
   ASSERT (SELECT note FROM public.travel_stop WHERE id = v_s.id) = 'Pedir mesa fuera', '2. the note fills the empty one';
   -- A Google id that is a path is refused.
   v_failed := false;
   BEGIN
-    PERFORM public.pick_company_place(v_ws, current_date, now(), p_google_place_id => '../x', p_stage_id => v_van);
+    PERFORM public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'osm', p_place_ref => 'node/../x', p_stage_id => v_van);
   EXCEPTION WHEN check_violation THEN v_failed := true;
   END;
   ASSERT v_failed, 'a place id with a path is refused';
+  -- A reference without its provider: refused.
+  v_failed := false;
+  BEGIN
+    PERFORM public.pick_company_place(v_ws, current_date, now(), p_place_ref => 'node/1', p_stage_id => v_van);
+  EXCEPTION WHEN invalid_parameter_value THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'a reference needs its provider';
+  -- 7. OpenStreetMap: its id, name, address and point stay (ODbL).
+  v_r := public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'OSM', p_place_ref => 'node/2417385',
+                                   p_name => 'El Ventorrillo', p_address => 'Carretera N-II', p_lat => 41.52, p_lng => 0.35, p_stage_id => v_van);
+  SELECT * INTO v_s FROM public.travel_stop WHERE id = (v_r->>'stop_id')::uuid;
+  ASSERT v_s.place_provider = 'osm' AND v_s.place_ref = 'node/2417385' AND v_s.name = 'El Ventorrillo' AND v_s.lat = 41.52 AND v_s.lng = 0.35,
+    '7. OSM keeps its words and point';
+  DELETE FROM public.travel_stop WHERE id = v_s.id;
   -- Nothing to name: refused.
   v_failed := false;
   BEGIN
@@ -78,7 +102,7 @@ BEGIN
   ASSERT v_r->>'stop' = 'leg', '3. Anouk goes on the train: on the leg';
   SELECT * INTO v_s FROM public.travel_stop WHERE id = (v_r->>'stop_id')::uuid;
   -- 7. Without Google: her name and address.
-  ASSERT v_s.name = 'Bar Ñ' AND v_s.address = 'Plaza 2' AND v_s.google_place_id IS NULL AND v_s.added_by = v_anouk, '7. her words';
+  ASSERT v_s.name = 'Bar Ñ' AND v_s.address = 'Plaza 2' AND v_s.place_ref IS NULL AND v_s.added_by = v_anouk, '7. her words';
   INSERT INTO ids VALUES ('anouk_train', v_s.id);
   v_r := public.pick_company_place(v_ws, current_date, now(), p_name => 'La Bodeguilla', p_stage_id => v_van, p_performance_id => v_zgz);
   ASSERT v_r->>'stop' = 'day', '3. not on the van: on zaragoza-1, where she goes: ' || v_r::text;
