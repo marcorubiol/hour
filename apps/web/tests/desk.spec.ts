@@ -365,10 +365,16 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await expect(page.locator('section.changed')).toHaveCount(0);
     await expect(page.locator('section.season')).toHaveCount(0);
     expect(order).toEqual([...order].sort((a, b) => a - b));
-    // «Coming up» on a phone: a 2×2, three day tiles at most and the Planner card (ADR-205, ADR-250).
+    // «Coming up» on a phone: a strip of ten days at most that slides, the
+    // Planner door its last card and a small «Planner →» in the head (ADR-298).
     const tiles = page.getByTestId('desk-tile');
-    expect(await tiles.count()).toBeLessThanOrEqual(3);
-    if ((await tiles.count()) > 0) await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/h/planner');
+    expect(await tiles.count()).toBeLessThanOrEqual(10);
+    if ((await tiles.count()) > 0) {
+      await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/h/planner');
+      await expect(page.getByTestId('desk-coming-head-planner')).toBeVisible();
+      const strip = await page.getByTestId('desk-coming').evaluate((el) => [getComputedStyle(el).overflowX, getComputedStyle(el).scrollSnapType]);
+      expect(strip).toEqual(['auto', 'x mandatory']);
+    }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
