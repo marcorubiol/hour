@@ -1,7 +1,9 @@
 /**
  * GEOAPIFY: OPENSTREETMAP'S PLACES (ADR-294), the default search. The only
- * file that reads `GEOAPIFY_API_KEY` (a Wrangler secret, never public; sent
- * in the `x-api-key` header, never in a URL a log could keep).
+ * file that reads `GEOAPIFY_API_KEY` (a Wrangler secret, never public).
+ * Geoapify documents the `x-api-key` header for its POST and the `apiKey`
+ * parameter for its GETs: each goes the documented way, and no error line
+ * of Hour's carries a URL.
  *
  * - Near a point: `GET /v2/places`, `catering.restaurant` in a circle,
  *   nearest first (`bias=proximity`). 1 credit per 20 results.
@@ -14,8 +16,8 @@
  * OpenStreetMap's (ODbL): «© OpenStreetMap contributors» goes under the
  * list, and «Powered by Geoapify» while on the free plan.
  *
- * Shapes: apidocs.geoapify.com (Places API OpenAPI, Geocoding API), read
- * 29-11-2026; the tests answer with them (`fixtures/geoapify.ts`).
+ * Shapes: apidocs.geoapify.com (Places API and its OpenAPI; Forward
+ * Geocoding with `format=json`: `{ results: [{ lat, lon, formatted }], query }`), read 29-11-2026; the tests answer with them (`fixtures/geoapify.ts`).
  */
 
 import { parseOpeningHours } from '$lib/maps/opening-hours';
@@ -129,6 +131,7 @@ export function geoapifySearch(key: string): SearchProvider {
         bias: `proximity:${ll}`,
         limit: '20',
         lang: q.lang,
+        apiKey: key,
       });
       return geoapifyHits(await getJSON<GeoapifyAnswer>(call, 'geoapify places', `${GEOAPIFY_PLACES_URL}?${search}`, { headers }));
     },
@@ -152,7 +155,7 @@ export function geoapifySearch(key: string): SearchProvider {
     },
     async geocode(call: MapsCall, q: { address: string; lang: string }): Promise<Point | null> {
       await ticket(call, 'geocode');
-      const search = new URLSearchParams({ text: q.address, limit: '1', lang: q.lang, format: 'json' });
+      const search = new URLSearchParams({ text: q.address, limit: '1', lang: q.lang, format: 'json', apiKey: key });
       const data = await getJSON<{ results?: Array<{ lat?: number; lon?: number }> }>(call, 'geoapify geocode', `${GEOAPIFY_GEOCODE_URL}?${search}`, { headers });
       const r = data.results?.[0];
       return typeof r?.lat === 'number' && typeof r.lon === 'number' ? { lat: r.lat, lng: r.lon } : null;

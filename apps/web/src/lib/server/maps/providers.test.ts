@@ -112,7 +112,7 @@ describe('Geoapify (OpenStreetMap places)', () => {
     expect(first.periods?.length).toBe(14);
   });
 
-  it('near: the EU endpoint, the key in a header, restaurants in a circle, nearest first', async () => {
+  it('near: the EU endpoint, restaurants in a circle, nearest first', async () => {
     const { setup, calls } = osm(defaultAnswer);
     await eatFor(setup, { near: 'hotel', where: 'Calle Espoz y Mina 33, Zaragoza', atMs: Date.parse('2026-11-28T13:00:00Z'), tz: 'Europe/Madrid', veg: false, lang: 'es', avoid: new Set(), favorite: new Set() }, NOW);
     const [geo, near] = calls;
@@ -122,8 +122,10 @@ describe('Geoapify (OpenStreetMap places)', () => {
     expect(params(near).get('categories')).toBe('catering.restaurant');
     expect(params(near).get('filter')).toBe('circle:-0.8773,41.6519,1500');
     expect(params(near).get('bias')).toBe('proximity:-0.8773,41.6519');
-    expect(header(near, 'x-api-key')).toBe('geo-key');
-    expect(near.url).not.toContain('geo-key');
+    // GETs take the documented `apiKey`; the corridor POST, the documented header.
+    expect(params(near).get('apiKey')).toBe('geo-key');
+    expect(params(geo).get('apiKey')).toBe('geo-key');
+    expect(params(geo).get('format')).toBe('json');
   });
 });
 
