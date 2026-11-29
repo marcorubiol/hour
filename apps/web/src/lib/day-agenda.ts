@@ -27,6 +27,7 @@ import { addDaysIso, dayKeyInTz } from './planner';
 import { pulseRef, pulseRows, timedStages, type PulseInputRows, type PulseRef, type PulseWord } from './pulse';
 import type { TransportMode, TravelStageRow } from './travel-stage';
 import { peopleOf } from './people';
+import { legsWithEta, needsHour } from './departure';
 
 /** What a point is, as vocabulary: the caller owns the words. */
 export type AgendaWhat =
@@ -51,6 +52,9 @@ export interface AgendaPoint {
   main: boolean;
   /** Its performance's own hour, one point per performance (ADR-207). */
   own: boolean;
+  /** A trip still without its hour (ADR-297): «sin hora», never what you are
+      doing nor what comes next, until somebody says when it leaves. */
+  pending?: boolean;
 }
 
 export interface DayAgenda {
@@ -116,14 +120,20 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
   });
 }
 
+/** The screen's minute clock lags a tap: a real departure counts as begun a minute early. */
+const TAP_LAG_MS = 60_000;
+
 function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string): AgendaPoint[] {
   const zone = ref.tz || viewerTz;
-  const stages = timedStages(d);
+  // The first leg set here has the trip's estimate for an arrival (ADR-297).
+  const stages = timedStages({ stages: legsWithEta(d) });
+  const gone = d.departed_at ? Date.parse(d.departed_at) - TAP_LAG_MS : NaN;
   if (stages.length > 0) {
     return stages
       .filter((s) => dayKeyInTz(s.depart_at!, s.depart_tz ?? zone) === day)
       .map((s, i) => {
-        const from = Date.parse(s.depart_at!);
+        // «Salimos ahora»: under way from the tap, never «en 1 min».
+        const from = Number.isFinite(gone) && s.depart_at === d.departed_at ? Math.min(Date.parse(s.depart_at!), gone) : Date.parse(s.depart_at!);
         const nextDepart = stages[stages.indexOf(s) + 1]?.depart_at;
         const arrive = s.arrive_at ? Date.parse(s.arrive_at) : NaN;
         const to = Number.isFinite(arrive) ? arrive : nextDepart ? Date.parse(nextDepart) : endOf(day, zone);
@@ -143,9 +153,12 @@ function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string):
   }
   const what: AgendaWhat = { of: 'date', kind: d.kind, label: d.label ?? null };
   if (d.all_day) {
-    return [{ key: `d:${d.id}`, ref, what, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: false, own: false }];
+    // A trip without its hour is not «todo el día»: it waits for one, and the
+    // day's headline goes on to what has an hour (ADR-297).
+    const pending = d.kind === 'travel_day' && needsHour(d, zone);
+    return [{ key: `d:${d.id}`, ref, what, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: false, own: false, ...(pending ? { pending } : {}) }];
   }
-  const from = Date.parse(d.starts_at);
+  const from = Number.isFinite(gone) ? Math.min(Date.parse(d.starts_at), gone) : Date.parse(d.starts_at);
   const to = d.ends_at ? Date.parse(d.ends_at) : endOf(dayKeyInTz(d.starts_at, zone), zone);
   return [{ key: `d:${d.id}`, ref, what, at: d.starts_at, tz: ref.tz, from, to: Math.max(to, from), hard: Boolean(d.ends_at), main: false, own: false }];
 }
@@ -241,13 +254,19 @@ export function dayAgenda(input: PulseInputRows, day: string, now: Date): DayAge
   // all there is.
   let current: number | null = null;
   points.forEach((p, i) => {
-    if (p.from <= t && t < p.to && (current === null || p.from >= points[current].from)) current = i;
+    if (!p.pending && p.from <= t && t < p.to && (current === null || p.from >= points[current].from)) current = i;
   });
   // NEXT: the first point still ahead. Hoy only asks this of today
   // (`agendaDay`, ADR-153), where an all-day row has already begun and is
   // what you are in; on any other day an all-day row would count too.
-  const nextIdx = points.findIndex((p) => p.from > t);
+  const nextIdx = points.findIndex((p) => !p.pending && p.from > t);
   const next = nextIdx >= 0 ? nextIdx : null;
+  // A day with only a trip still without its hour: that trip is the card
+  // (the question is asked there), with no hour of its own to count to.
+  if (current === null && next === null) {
+    const waiting = points.findIndex((p) => p.pending && p.to > t);
+    if (waiting >= 0) current = waiting;
+  }
 
   // The end of a sheet (wrap, curfew) closes what you are in; it never takes
   // the card from it («Función · hasta las 22h», not «Fin en 60 min»).
@@ -276,7 +295,7 @@ export function dayAgenda(input: PulseInputRows, day: string, now: Date): DayAge
 
   // Gone by: over, or a soft end overtaken by something that started after it.
   const past = points.map((p, i) => {
-    if (i === current) return false;
+    if (i === current || p.pending) return false;
     if (p.to <= t) return true;
     if (p.from > t || p.hard) return false;
     return points.some((q) => q.from > p.from && q.from <= t);

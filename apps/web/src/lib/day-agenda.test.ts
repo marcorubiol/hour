@@ -354,3 +354,40 @@ describe('the rail’s NEXT is the next leg of your trip (ADR-270)', () => {
     expect(now.then).toMatchObject({ word: { of: 'stage' }, at: iso('09:12') });
   });
 });
+
+describe('a trip still without its hour, and one just gone (ADR-297)', () => {
+  const van = date({
+    id: 'd-van',
+    kind: 'travel_day',
+    all_day: true,
+    starts_at: `${DAY}T00:00:00Z`,
+    ends_at: null,
+    project: { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as DateEvent['project'],
+    stages: [{ ...train.stages![0]!, id: 's-van', mode: 'car', depart_at: null, arrive_at: null }] as DateEvent['stages'],
+  });
+  test('it is neither what you are doing nor what comes next: the show is', () => {
+    const a = dayAgenda({ performances: [show], dates: [van], viewerTz: TZ }, DAY, at('07:00'));
+    const p = a.points.find((x) => x.ref.id === 'd-van')!;
+    expect(p.pending).toBe(true);
+    expect(a.current).toBeNull();
+    expect(word(a, a.focus)).toBe('load_in');
+  });
+  test('alone in the day, it is the card (the question lives there)', () => {
+    const a = dayAgenda({ performances: [], dates: [van], viewerTz: TZ }, DAY, at('07:00'));
+    expect(a.focus).not.toBeNull();
+    expect(a.until).toBeNull();
+  });
+  test('gone: under way at once, and only until its estimated arrival', () => {
+    const gone = {
+      ...van,
+      all_day: false,
+      starts_at: iso('07:00'),
+      departed_at: iso('07:00'),
+      arrive_eta: iso('10:30'),
+      stages: [{ ...van.stages![0]!, depart_at: iso('07:00') }] as DateEvent['stages'],
+    };
+    const a = dayAgenda({ performances: [show], dates: [gone], viewerTz: TZ }, DAY, new Date(at('07:00').getTime() - 30_000));
+    expect(word(a, a.current)).toBe('car');
+    expect(a.until).toBe(iso('10:30'));
+  });
+});

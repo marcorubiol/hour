@@ -46,6 +46,7 @@
   import RecordState from '$lib/components/RecordState.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
+  import TripDeparture from '$lib/components/TripDeparture.svelte';
   import StayBlock from '$lib/components/StayBlock.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
@@ -426,6 +427,10 @@
     {#if isTrip}
       <!-- What defines a trip, its stages: before only in the Day. -->
       <section class="date-record__section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
+        <!-- ADR-297: «¿A qué hora salís?» in one touch, before the legs. -->
+        {#if $stages.isSuccess}<div class="date-record__dep">
+            <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} act />
+          </div>{/if}
         <TravelStages
           {id}
           dayIso={info?.first ?? row.starts_at.slice(0, 10)}

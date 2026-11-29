@@ -17,9 +17,19 @@
 
 const CAPABILITY_PATH = /(\/(?:roadsheet|calendar|c|u)\/)[0-9a-f]{16,}/gi;
 const SENSITIVE_QUERY = /([?&](?:token|apikey|sentry_key)=)[^&#\s]+/gi;
+/* WHERE SOMEONE IS (ADR-297): a maps provider's request carries the phone's
+   point in its path or query. Its query goes whole, and any «lat,lng» pair
+   left anywhere becomes «[point]». */
+const MAPS_QUERY = /(https?:\/\/(?:api\.geoapify\.com|api\.tomtom\.com|[a-z]+\.googleapis\.com)[^?#\s]*)[?#][^\s]*/gi;
+const POINT = /-?\d{1,3}\.\d{3,}\s*(?:,|%2C|:)\s*-?\d{1,3}\.\d{3,}/gi;
+
+/** A coordinate pair out of any text (a provider's error, a log line). */
+export function scrubPoints(text: string): string {
+  return text.replace(POINT, '[point]');
+}
 
 function scrubUrl(url: string): string {
-  return url.replace(CAPABILITY_PATH, '$1[token]').replace(SENSITIVE_QUERY, '$1[redacted]');
+  return scrubPoints(url.replace(CAPABILITY_PATH, '$1[token]').replace(SENSITIVE_QUERY, '$1[redacted]').replace(MAPS_QUERY, '$1'));
 }
 
 interface UrlBearingEvent {
@@ -43,6 +53,8 @@ export function scrubSentryEvent<T extends UrlBearingEvent>(event: T): T {
     if (typeof crumb.data?.from === 'string') crumb.data.from = scrubUrl(crumb.data.from);
     if (typeof crumb.message === 'string') crumb.message = scrubUrl(crumb.message);
   }
+  const ex = (event as { exception?: { values?: Array<{ value?: string }> } }).exception;
+  for (const v of ex?.values ?? []) if (typeof v.value === 'string') v.value = scrubPoints(v.value);
   return event;
 }
 

@@ -15,8 +15,10 @@
  */
 
 import { mapsHref, type MapsApp } from './ahora';
+import { metres } from './maps/geo';
 
-export type EatNear = 'hotel' | 'venue' | 'route';
+/** `here`: around where the phone is now (ADR-297), sent only for that search. */
+export type EatNear = 'here' | 'hotel' | 'venue' | 'route';
 
 /** One period of Google's `regularOpeningHours` (day 0 = Sunday). */
 export interface OpeningPoint {
@@ -141,6 +143,8 @@ export interface PickOptions {
   tz?: string | null;
   /** Vegetarian means «says so» (Google, whose field is well filled). */
   strictVeg?: boolean;
+  /** Where the phone is (ADR-297): the list goes by the real distance from it. */
+  from?: { lat: number; lng: number } | null;
 }
 
 /**
@@ -179,6 +183,25 @@ export function pickEat(places: readonly PlaceHit[], o: PickOptions): EatPlace[]
       at: new Date(at).toISOString(),
     });
   }
+  // From where you are (ADR-297): nearest first, whatever else; a place
+  // without a point (Google's) goes after the ones measured.
+  // Near where you are: your own first, then (vegetarian asked) what says so,
+  // what is known open, then the real distance (a place without a point,
+  // Google's, by its minutes on foot). On the road the detour still rules.
+  if (o.from && o.near === 'here') {
+    const from = o.from;
+    const far = (p: EatPlace) => (p.point ? metres(from, p.point) : (p.minutes ?? 999) * 80);
+    return out
+      .sort(
+        (a, b) =>
+          Number(fav.has(placeKey(b))) - Number(fav.has(placeKey(a))) ||
+          (o.veg ? Number(b.veg === true) - Number(a.veg === true) : 0) ||
+          Number(b.open === true) - Number(a.open === true) ||
+          far(a) - far(b) ||
+          (b.rating ?? 0) - (a.rating ?? 0),
+      )
+      .slice(0, o.limit ?? 5);
+  }
   return out
     .sort(
       (a, b) =>
@@ -215,6 +238,20 @@ export function mealTarget(nowMs: number, tz: string): { meal: 'lunch' | 'dinner
 export function eatSearchHref(word: string, near: readonly (string | null | undefined)[], app: MapsApp): string | null {
   const where = near.filter((p): p is string => Boolean(p && p.trim())).join(', ');
   return where ? mapsHref([`${word} ${where}`], app) : null;
+}
+
+/**
+ * Around a point (ADR-297, «Cerca de aquí»): each app's own way of «search
+ * this word near there», not the coordinates typed into the search box
+ * (Apple's `sll`, Google's `@lat,lng`, Waze's `ll`).
+ */
+export function eatNearPointHref(word: string, p: { lat: number; lng: number } | null, app: MapsApp): string | null {
+  if (!p) return null;
+  const w = encodeURIComponent(word);
+  const ll = `${p.lat},${p.lng}`;
+  if (app === 'google') return `https://www.google.com/maps/search/${w}/@${ll},15z`;
+  if (app === 'waze') return `https://waze.com/ul?q=${w}&ll=${encodeURIComponent(ll)}`;
+  return `https://maps.apple.com/?q=${w}&sll=${encodeURIComponent(ll)}`;
 }
 
 /**

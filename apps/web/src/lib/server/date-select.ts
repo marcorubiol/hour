@@ -17,6 +17,8 @@ export const DATE_SELECT = [
   'line_id,travel_direction',
   // ADR-089 — a trip's two ends. The card reads origin → destination.
   'origin_city,destination_city',
+  // ADR-297: the real departure and the estimated arrival («Salís a las 9h · llegáis hacia las 12h40»).
+  'departed_at,arrive_eta',
   // ADR-084 §1 — the multi-day block's grouping key. The planner joins
   // consecutive rows of one series into a band; NULL = a standalone date.
   'series_id',

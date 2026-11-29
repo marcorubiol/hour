@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eatRouteHref, eatSearchHref, mealTarget, openAt, placeMapsUri } from './eat';
+import { eatNearPointHref, eatRouteHref, eatSearchHref, mealTarget, openAt, placeMapsUri } from './eat';
 
 const point = (day: number, hour: number, minute = 0) => ({ day, hour, minute });
 
@@ -65,5 +65,15 @@ describe('eat (G1)', () => {
 
   it('a place by its id opens in Google Maps', () => {
     expect(placeMapsUri('ChIJ1', 'Casa Pepe')).toBe('https://www.google.com/maps/search/?api=1&query=Casa%20Pepe&query_place_id=ChIJ1');
+  });
+});
+
+describe('eatNearPointHref (ADR-297, «Cerca de aquí»)', () => {
+  const p = { lat: 41.4455, lng: 2.1945 };
+  it('each app its own «near there»', () => {
+    expect(eatNearPointHref('restaurantes', p, 'apple')).toBe('https://maps.apple.com/?q=restaurantes&sll=41.4455%2C2.1945');
+    expect(eatNearPointHref('restaurantes', p, 'google')).toBe('https://www.google.com/maps/search/restaurantes/@41.4455,2.1945,15z');
+    expect(eatNearPointHref('restaurantes', p, 'waze')).toBe('https://waze.com/ul?q=restaurantes&ll=41.4455%2C2.1945');
+    expect(eatNearPointHref('restaurantes', null, 'apple')).toBeNull();
   });
 });

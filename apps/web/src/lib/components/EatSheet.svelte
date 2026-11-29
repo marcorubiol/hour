@@ -67,12 +67,14 @@
   import { mapsPref } from '$lib/maps-app.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
-  import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
+  import { eatNearPointHref, eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
   import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
   import { stopFor, stopWho, type StopWhere, type TravelStop } from '$lib/travel-stop';
   import { refreshStops } from '$lib/travel-stop-feed';
+  import { here as phone } from '$lib/here.svelte';
+  import { sanePoint } from '$lib/departure';
 
   interface Props {
     open?: boolean;
@@ -111,10 +113,27 @@
   }: Props = $props();
 
   const queryClient = useQueryClient();
-  const NAME_KEY: Record<EatNear, string> = { hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
+  const NAME_KEY: Record<EatNear, string> = { here: 'eat.near_here', hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
 
+  /* WHERE YOU ARE (ADR-297), with the one yes about the location: «Cerca de
+     aquí» goes first and «En ruta» searches the rest of the road from you.
+     The position lives in memory for the search and is sent only with it;
+     without a yes (or a fix) the sheet is as before, with one line to turn it on. */
+  let fix = $derived(phone.on ? sanePoint(phone.fix) : null);
+  $effect(() => {
+    if (open && phone.on) void phone.locate();
+  });
+  let all_targets = $derived<readonly EatTarget[]>(phone.on ? [{ near: 'here' }, ...targets] : targets);
   let chosen = $state<EatNear | null>(null);
-  let target = $derived(targets.find((x) => x.near === chosen) ?? targets[0]);
+  /* «Cerca de aquí» opens first only with a position: without one the sheet starts where it always did. */
+  let target = $derived(all_targets.find((x) => x.near === chosen) ?? (fix ? all_targets[0] : (targets[0] ?? all_targets[0])));
+  /** On the road now: the leg has left and not arrived (its hour, or «Salimos ahora»). */
+  const underWay = (x: EatTarget | undefined) => {
+    const leaves = x?.stage?.depart_at ? Date.parse(x.stage.depart_at) : NaN;
+    return Number.isFinite(leaves) && leaves <= now.getTime();
+  };
+  /** The point sent with this search: `here` always, `route` only on the way. */
+  let sentPoint = $derived(target?.near === 'here' || (target?.near === 'route' && underWay(target)) ? fix : null);
   let veg = $state(false);
 
   const hour = (iso: string) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
@@ -126,6 +145,7 @@
   let atIso = $derived(new Date(meal.atMs).toISOString());
   let lead = $derived.by(() => {
     if (!target) return '';
+    if (target.near === 'route' && target.stage && sentPoint && target.stage.to) return t('eat.from_here', locale, { to: target.stage.to });
     if (target.near === 'route' && target.stage) {
       const route = [target.stage.from, target.stage.to].filter(Boolean).join(' → ');
       return target.stage.depart_at ? t('eat.route_line', locale, { route, time: hour(target.stage.depart_at) }) : route;
@@ -138,9 +158,11 @@
   const ctxOf = (x: EatTarget | undefined): PlaceContext =>
     !x
       ? {}
-      : x.near === 'route'
-        ? { routes: x.stage ? [{ from: x.stage.from_city, to: x.stage.to_city }] : [], cities: x.stage?.to_city ? [x.stage.to_city] : [] }
-        : { venueIds: x.venueId ? [x.venueId] : [], cities: x.city ? [x.city] : [] };
+      : x.near === 'here'
+        ? { cities: targets.flatMap((y) => [y.city ?? null, y.stage?.to_city ?? null]).filter((c): c is string => Boolean(c)) }
+        : x.near === 'route'
+          ? { routes: x.stage ? [{ from: x.stage.from_city, to: x.stage.to_city }] : [], cities: x.stage?.to_city ? [x.stage.to_city] : [] }
+          : { venueIds: x.venueId ? [x.venueId] : [], cities: x.city ? [x.city] : [] };
   /** One read for every tab: the places of all of today's targets. */
   let allCtx = $derived.by((): PlaceContext => {
     const parts = targets.map(ctxOf);
@@ -148,15 +170,29 @@
   });
   const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaceIds, locale, allCtx, open)));
   let all = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
-  let here = $derived(placesFor(all, ctxOf(target)));
+  /* «Cerca de aquí» knows where you are, not which city that is: the company's
+     places of the day's other cities (300 km away) would mislead, so it shows
+     only what the search found around you (review B7). */
+  let here = $derived(target?.near === 'here' ? [] : placesFor(all, ctxOf(target)));
+  /** «Cerca de aquí» chosen, no position yet (or none to be had): one message, nothing else. */
+  let waitingFix = $derived(target?.near === 'here' && !fix);
   let avoid = $derived(here.filter((p) => p.kind === 'avoid'));
 
   // ── The search provider, through the Worker (G1, ADR-294) ──────────────
   type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string; attribution?: Array<{ text: string; href: string | null }> };
   const eatQuery = createQuery(
     toStore(() => ({
-      queryKey: ['maps-eat', workspaceId, target?.near ?? '', target?.near === 'route' ? (target.stage?.id ?? '') : whereText(target), veg, target?.near === 'route' ? '' : atIso.slice(0, 13)] as const,
-      enabled: open && Boolean(target) && (target?.near !== 'route' || Boolean(target.stage)),
+      queryKey: [
+        'maps-eat',
+        workspaceId,
+        target?.near ?? '',
+        target?.near === 'route' ? (target.stage?.id ?? '') : whereText(target),
+        veg,
+        target?.near === 'route' ? '' : atIso.slice(0, 13),
+        // Where you are, to the ~100 m: a new search only when you have moved.
+        sentPoint ? `${sentPoint.lat.toFixed(3)},${sentPoint.lng.toFixed(3)}` : '',
+      ] as const,
+      enabled: open && Boolean(target) && (target?.near !== 'route' || Boolean(target.stage)) && (target?.near !== 'here' || Boolean(fix)),
       staleTime: 10 * 60_000,
       retry: false,
       meta: { persist: false },
@@ -170,11 +206,13 @@
           veg,
           lang: locale,
           tz,
+          point: sentPoint,
         })) ?? { configured: false },
     })),
   );
   let answer = $derived($eatQuery.data as EatAnswer | undefined);
-  let searching = $derived($eatQuery.isPending && open);
+  // Loading, not merely pending: «Cerca de aquí» waits for a fix without a skeleton.
+  let searching = $derived($eatQuery.isLoading && open);
   /* The names Google gave stay for the session (review B3): a hearted place
      keeps its name when the fresh read cannot answer. Another provider's
      name is kept with the place itself. */
@@ -204,8 +242,10 @@
     if (!x) return undefined;
     if (x.near === 'route')
       return (app: Parameters<typeof eatRouteHref>[2]) =>
-        eatRouteHref(x.stage?.from_addr ?? x.stage?.from ?? null, x.stage?.to_addr ?? x.stage?.to ?? null, app);
+        // On the way, from where you are (review M3), never from where it started.
+        eatRouteHref(sentPoint ? `${sentPoint.lat},${sentPoint.lng}` : (x.stage?.from_addr ?? x.stage?.from ?? null), x.stage?.to_addr ?? x.stage?.to ?? null, app);
     const word = t('eat.search_word', locale);
+    if (x.near === 'here') return (app: Parameters<typeof eatRouteHref>[2]) => eatNearPointHref(t('eat.search_plain', locale), fix, app);
     return (app: Parameters<typeof eatRouteHref>[2]) => eatSearchHref(word, x.where ?? [], app);
   });
   let mapWord = $derived(
@@ -538,15 +578,27 @@
         <button type="button" class="eat__btn" onclick={() => void undoRemove()}>{t('eat.undo', locale)}</button>
       </p>
     {/if}
-    {#if targets.length > 1}
+    {#if all_targets.length > 1}
       <Segmented
         ariaLabel={t('eat.where_aria', locale)}
-        options={targets.map((x) => ({ value: x.near, label: t(NAME_KEY[x.near], locale) }))}
+        options={all_targets.map((x) => ({ value: x.near, label: t(NAME_KEY[x.near], locale) }))}
         value={target?.near}
         onchange={(v) => (chosen = v)}
         optionTestid={(v) => `eat-near-${v}`}
       />
     {/if}
+    {#if phone.denied}
+      <!-- The browser refused: say where to turn it on, instead of a tap that fails in silence (review M2). -->
+      <p class="eat__empty" data-testid="eat-denied">{t('eat.denied', locale)}</p>
+    {:else if !phone.on && phone.api}
+      <!-- ADR-297: the one yes, asked by the person here (a tap is the request). -->
+      <button type="button" class="eat__locate" data-testid="eat-locate" onclick={() => void phone.allow().then((f) => f && (chosen = 'here'))}
+        >{t('eat.locate_line', locale)}</button
+      >
+    {:else if target?.near === 'here' && !fix}
+      <p class="eat__empty" data-testid="eat-no-fix">{phone.busy ? t('eat.locating', locale) : t('eat.no_fix', locale)}</p>
+    {/if}
+    {#if !waitingFix}
     <div class="eat__head">
       <span class="eat__lead">{lead}</span>
       {#if !offline}
@@ -639,6 +691,7 @@
       </section>
     {:else if answer?.configured}
       <p class="eat__empty">{t('eat.unavailable', locale)}</p>
+    {/if}
     {/if}
 
     {#if mapBuild && !adding}
@@ -885,6 +938,30 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--space-s);
+    }
+    /* «Activa la ubicación para buscar cerca de ti» (ADR-297): one line that asks when tapped. */
+    .eat__locate {
+      justify-self: start;
+      min-block-size: var(--touch-target);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: var(--text-s);
+      text-decoration: underline;
+      text-underline-offset: var(--link-underline-offset);
+      cursor: pointer;
+    }
+    /* Four places to look on a phone: one row of tabs at a field's height, scrolling if it must (review B8). */
+    .eat :global(.seg) {
+      flex-wrap: nowrap;
+      max-inline-size: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .eat :global(.seg__opt) {
+      min-block-size: var(--field-size);
     }
     .eat__empty {
       margin: 0;
