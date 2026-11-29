@@ -71,7 +71,7 @@
   import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
-  import type { StopWhere } from '$lib/travel-stop';
+  import { stopFor, stopWho, type StopWhere, type TravelStop } from '$lib/travel-stop';
   import { refreshStops } from '$lib/travel-stop-feed';
 
   interface Props {
@@ -82,6 +82,11 @@
     workspaceIds: readonly string[];
     day: string;
     performanceId?: string | null;
+    /** Today's stops, and where each hangs: what is already put, from the data (Neon B3). */
+    stops?: ReadonlyArray<TravelStop & { where: StopWhere }>;
+    /** Person id → full name, and the viewer's person: «la puso Anouk». */
+    names?: ReadonlyMap<string, string>;
+    me?: string | null;
     /** The places' clock (the venue's, else the viewer's). */
     tz: string;
     viewerTz: string;
@@ -89,7 +94,21 @@
     locale: Locale;
   }
 
-  let { open = $bindable(false), targets, workspaceId, workspaceIds, day, performanceId = null, tz, viewerTz, now, locale }: Props = $props();
+  let {
+    open = $bindable(false),
+    targets,
+    workspaceId,
+    workspaceIds,
+    day,
+    performanceId = null,
+    stops = [],
+    names = new Map(),
+    me = null,
+    tz,
+    viewerTz,
+    now,
+    locale,
+  }: Props = $props();
 
   const queryClient = useQueryClient();
   const NAME_KEY: Record<EatNear, string> = { hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
@@ -212,6 +231,14 @@
   /** The note under a picked row: what is typed, and whether it is kept. */
   let notes = $state<Record<string, { text: string; saved: boolean; busy: boolean }>>({});
   let busy = $state<string | null>(null);
+  /* Each opening starts from the data, not from what the last one remembered
+     (Neon B3): a stop taken off in Hoy can be put again. */
+  $effect(() => {
+    if (open) {
+      picked = {};
+      notes = {};
+    }
+  });
 
   function refreshPlaces() {
     void queryClient.invalidateQueries({ queryKey: ['company-places'] });
@@ -273,7 +300,7 @@
     return { ref: provider && id ? { provider, id } : null, name, address: p.address };
   };
 
-  async function pick(key: string, place: Pickable, at: string) {
+  async function pick(key: string, place: Pickable, at: string, offerNote = true) {
     if (!target || busy) return;
     busy = key;
     errorShown = false;
@@ -290,15 +317,20 @@
         stage_id: target.near === 'route' ? (target.stage?.id ?? null) : null,
         performance_id: performanceId,
         day,
-        // The hour it is planned for: the meal, near; on the road, unknown.
-        at: target.near === 'route' ? null : at,
+        // No hour of its own (Neon M7): the running order does not say which
+        // moment is the meal, and a guessed «13h30» next to «15h Dinar» misleads.
+        at: null,
         visit_at: at,
         ...b,
       });
       if (r?.stop && r.stop_id) {
         picked = { ...picked, [key]: { where: r.stop, id: r.stop_id } };
         // Already someone else's stop there: its note is theirs, no field (review 2).
-        if (r.can_note) notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
+        if (r.can_note && offerNote) {
+          notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
+          // The field in view, above the sheet's foot (Neon M3); no keyboard forced.
+          requestAnimationFrame(() => document.querySelector(`[data-note-for="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' }));
+        }
       }
       refreshPlaces();
       refreshStops(queryClient);
@@ -399,8 +431,13 @@
     fKind = 'favorite';
   }
 
+  /** «Guardar y apuntar» (Neon M1): the place you wrote, kept and put on the day in one go, with its one note. */
+  let andPick = $state(false);
+
   async function savePlace(event: SubmitEvent) {
     event.preventDefault();
+    const thenPick = andPick && !editing && fKind !== 'avoid';
+    const words = { name: fName.trim(), address: fAddress.trim() || null };
     if (!target || (!editing?.google_place_id && !fName.trim()) || saving) return;
     saving = true;
     errorShown = false;
@@ -421,10 +458,15 @@
       }
       closeForm();
       refreshPlaces();
+      if (thenPick) {
+        saving = false;
+        await pick(`own:${words.name.toLocaleLowerCase()}`, { ref: null, ...words }, atIso, false);
+      }
     } catch {
       failed();
     } finally {
       saving = false;
+      andPick = false;
     }
   }
 
@@ -449,8 +491,12 @@
 </script>
 
 {#snippet act(key: string, place: Pickable, at: string)}
-  {#if picked[key]}
-    <span class="eat__done" data-testid="eat-picked">{t(ADDED[picked[key].where], locale)}</span>
+  {@const had = stopFor(stops, place)}
+  {#if had || picked[key]}
+    {@const who = had ? stopWho(had, names, me) : null}
+    <span class="eat__done" data-testid="eat-picked"
+      >{t(ADDED[had?.where ?? picked[key]!.where], locale)}{#if who}{' · '}{t('stops.by', locale, { name: who })}{/if}</span
+    >
   {:else}
     <button
       type="button"
@@ -469,7 +515,7 @@
     {#if notes[key].saved}
       <p class="eat__note-done" data-testid="eat-note-saved">{t('eat.note_saved', locale)} · {notes[key].text}</p>
     {:else}
-      <form class="eat__note" onsubmit={(e) => void saveNote(e, key)} data-testid="eat-note">
+      <form class="eat__note" onsubmit={(e) => void saveNote(e, key)} data-testid="eat-note" data-note-for={key}>
         <input
           bind:value={notes[key].text}
           maxlength="500"
@@ -483,7 +529,7 @@
   {/if}
 {/snippet}
 
-<Dialog bind:open size="s" title={t('eat.title', locale)} onclose={closeForm}>
+<Dialog bind:open size="m" title={t('eat.title', locale)} onclose={closeForm}>
   <div class="eat" data-testid="eat-sheet">
     {#if errorShown}<p class="eat__error" role="alert" data-testid="eat-error">{t('eat.error', locale)}</p>{/if}
     {#if removed}
@@ -606,7 +652,7 @@
       <ul class="eat__avoid" role="list" data-testid="eat-avoid">
         {#each avoid as p (p.id)}
           <li>
-            <span><span class="eat__kind" data-kind="avoid">{t('places.kind_avoid', locale)}</span> · {ourName(p)}{#if p.note}{' · '}{p.note}{/if}</span>
+            <span><span class="eat__kind" data-kind="avoid">{saidLine(p)}</span> · {ourName(p)}{#if p.note}{' · '}{p.note}{/if}</span>
             <button type="button" class="eat__btn" disabled={busy !== null} onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
           </li>
         {/each}
@@ -633,7 +679,14 @@
           {/if}
           <span class="eat__form-gap"></span>
           <Button variant="quiet" onclick={closeForm}>{t('eat.cancel', locale)}</Button>
-          <Button variant="primary" type="submit" loading={saving} disabled={!editing?.google_place_id && !fName.trim()}>{t('eat.place_save', locale)}</Button>
+          {#if !editing && fKind !== 'avoid'}
+            <Button variant="secondary" type="submit" disabled={saving || !fName.trim()} onclick={() => (andPick = false)}>{t('eat.place_save', locale)}</Button>
+            <Button variant="primary" type="submit" loading={saving} disabled={!fName.trim()} onclick={() => (andPick = true)}
+              >{t('eat.place_save_pick', locale)}</Button
+            >
+          {:else}
+            <Button variant="primary" type="submit" loading={saving} disabled={!editing?.google_place_id && !fName.trim()}>{t('eat.place_save', locale)}</Button>
+          {/if}
         </div>
       </form>
     {:else}
@@ -683,9 +736,11 @@
       padding: 0;
       list-style: none;
     }
+    /* The name and its words across the sheet, the actions under them, on a
+       phone and on a desk (Neon M3): never a name squeezed beside three buttons. */
     .eat__row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
       gap: var(--space-xs) var(--space-s);
       padding-block: var(--space-s);

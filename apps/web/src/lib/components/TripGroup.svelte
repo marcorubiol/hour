@@ -141,8 +141,9 @@
       font-size: var(--text-xs);
       color: var(--leg-faint, var(--text-faint));
     }
+    /* A stop belongs to its leg: air below it before the next one (Neon M2). */
     .tgroup__stops {
-      margin-block-start: var(--space-2xs);
+      margin-block: var(--space-2xs) var(--space-s);
     }
     .tgroup__route {
       margin: 0;

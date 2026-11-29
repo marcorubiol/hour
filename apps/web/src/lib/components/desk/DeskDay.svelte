@@ -650,6 +650,11 @@
   /* THE DAY'S STOPS WITHOUT A LEG (ADR-293): today's show's and your own. */
   const dayStopsQ = createQuery(toStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: today }, settled)));
   let todayStops = $derived(dayStops($dayStopsQ.data?.items ?? [], [gig ? actionPerf?.id : null]));
+  /** What «Comer» shows as already put, from the data (Neon B3): the legs' stops and the day's. */
+  let eatStops = $derived([
+    ...dayLegs.flatMap((l) => (l.stops ?? []).map((s) => ({ ...s, where: 'leg' as const }))),
+    ...todayStops.map((s) => ({ ...s, where: s.performance_id ? ('day' as const) : ('mine' as const) })),
+  ]);
   /* THEY COME BACK ON THEIR OWN (G2): the places of today's venue, of the
      cities you sleep in, play or arrive at, and of today's roads. The read
      asks only for these (and my visits to ask about). */
@@ -740,7 +745,10 @@
               >{:else}<MapLink class="piece__factlink" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} fallback="google" changeIn="settings"
                 >{label}</MapLink
               >{/if}
-            <span class="piece__placekind" data-kind={p.kind}>{t(`places.kind_${p.kind}`, locale).toLocaleLowerCase()}</span>
+            <span class="piece__placekind" data-kind={p.kind}>{t(`places.kind_${p.kind}`, locale).toLocaleLowerCase()}</span
+            >{#if p.said?.full_name}<span class="piece__placewho" data-testid="desk-place-who">{p.said.full_name.trim().split(/\s+/)[0]}</span>{/if}
+            <!-- Who said it and why (Neon B2): an «evitar» without its reason helps nobody. -->
+            {#if p.note}<span class="piece__placenote" data-testid="desk-place-note">{p.note}</span>{/if}
           </li>
         {/each}
         {#if placesHere.some(fromOsm)}<li class="piece__placecredit">{t('stops.osm_credit', locale)}</li>{/if}
@@ -888,7 +896,17 @@
       {#if todayStops.length > 0}
         <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
         <div class="piece__tickets piece__tickets--lead" data-testid="desk-day-stops">
-          <TripStops stops={todayStops} workspaceId={eatSpace} names={teamNames} {me} edits={producesIn(eatSpace)} tz={actionPoint?.tz ?? viewerTz} {viewerTz} {locale} />
+          <TripStops
+            stops={todayStops}
+            workspaceId={eatSpace}
+            names={teamNames}
+            {me}
+            edits={producesIn(eatSpace)}
+            tz={actionPoint?.tz ?? viewerTz}
+            {viewerTz}
+            city={gig ? (sheet?.venue?.city ?? actionPerf?.city ?? null) : (stay.tonight?.city ?? null)}
+            {locale}
+          />
         </div>
       {/if}
       {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
@@ -1028,6 +1046,9 @@
       workspaceIds={workspaces.map((w) => w.id)}
       day={today}
       performanceId={gig ? (actionPerf?.id ?? null) : null}
+      stops={eatStops}
+      names={teamNames}
+      {me}
       tz={actionPoint?.tz ?? road?.tz ?? viewerTz}
       {viewerTz}
       {now}
@@ -1543,6 +1564,17 @@
     min-block-size: 0;
     font-size: var(--text-2xs);
     color: var(--surface-focus-faint);
+  }
+  .piece__placewho {
+    color: var(--surface-focus-faint);
+  }
+  .piece__placewho::before {
+    content: '· ';
+  }
+  .piece__placenote {
+    flex-basis: 100%;
+    font-size: var(--text-xs);
+    color: var(--surface-focus-muted);
   }
   .piece__placekind[data-kind='avoid'] {
     color: var(--surface-focus-muted);
