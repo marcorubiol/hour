@@ -55,13 +55,15 @@ BEGIN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
   -- Por espacio y mes (UTC). Una compañía de gira hace unas 40 búsquedas y
-  -- 60 rutas al mes (ADR-294); los topes son ese uso por cinco, para que un
-  -- mes de mucha gira no se quede sin, y un abuso no pase de unos euros.
-  -- Rutas: «cuándo salgo» (2 o 3 llamadas la primera vez, 1 por refresco) y
-  -- la ruta de «Comer en ruta»; sitios: búsquedas de «Comer»; geocode: dónde
-  -- está una dirección (en caché 7 días); detalles: nombres frescos de sitios
-  -- de Google (caché de 30 min).
-  v_limit := CASE p_kind WHEN 'route' THEN 600 WHEN 'places' THEN 250 WHEN 'geocode' THEN 300 WHEN 'details' THEN 1500 END;
+  -- 60 rutas al mes (ADR-294); los topes son ese uso por cinco (rutas algo
+  -- más: TomTom no deja guardar su respuesta para otro usuario, así que
+  -- cada miembro que mira Hoy pregunta), para que un mes de mucha gira no se
+  -- quede sin, y un abuso no pase de 0,40 EUR por espacio y mes en TomTom.
+  -- Rutas: «Sales a las…» (una llamada con TomTom, 2 o 3 con Google) y la
+  -- ruta de «Comer en ruta»; sitios: búsquedas de «Comer»; geocode: dónde
+  -- está una dirección (en caché 7 días con OpenStreetMap); detalles: nombres
+  -- frescos de sitios de Google (caché de 30 min).
+  v_limit := CASE p_kind WHEN 'route' THEN 400 WHEN 'places' THEN 200 WHEN 'geocode' THEN 300 WHEN 'details' THEN 1000 END;
   IF v_limit IS NULL THEN
     RAISE EXCEPTION 'unknown kind' USING ERRCODE = '22023';
   END IF;
