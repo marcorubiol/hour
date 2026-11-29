@@ -12,7 +12,7 @@
  *   - `maps_usage` is not readable; `maps_take` is the service role's only:
  *     neither anon nor a member can call it (they would spend the quota);
  *   - `pick_company_place` refuses a leg that is not there (42501) and a
- *     line with a line break (22023).
+ *     stop with neither a place nor a name (22023; ADR-293, `travel-stop.test.ts`).
  *   - a place cannot hang from a leg of another space (trigger, 23514): the
  *     leg id below is random, so it is «not of this space» as well.
  *
@@ -104,13 +104,13 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
     expect(r.status).toBeGreaterThanOrEqual(400);
   });
 
-  test('pick refuses a leg that is not there and a line with a break', async () => {
+  test('pick refuses a leg that is not there and a stop with nothing to name it (ADR-293)', async () => {
     const day = new Date().toISOString().slice(0, 10);
     const at = new Date().toISOString();
-    const leg = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz', p_day: day, p_visit_at: at, p_stage_id: crypto.randomUUID() });
+    const leg = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_name: 'Zzz', p_day: day, p_visit_at: at, p_stage_id: crypto.randomUUID() });
     expect(leg.status).toBe(403);
-    const line = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz\nOtra', p_day: day, p_visit_at: at });
-    expect(line.status).toBe(400);
+    const empty = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_name: '  ', p_day: day, p_visit_at: at });
+    expect(empty.status).toBe(400);
   });
 
   test('a place cannot hang from a leg of another space', async () => {

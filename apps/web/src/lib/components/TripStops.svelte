@@ -106,8 +106,8 @@
         <li class="stop" data-testid="trip-stop">
           <span class="stop__line"
             ><span class="stop__k">{t('eat.stop_label', locale)}:</span> <span class="stop__name">{name}</span
-            >{#if s.at}<span class="stop__meta"> · {hour(s.at)}</span>{/if}{#if who}<span class="stop__meta" data-testid="stop-who"
-                > · {t('stops.by', locale, { name: who })}</span
+            >{#if s.at}<span class="stop__meta">{' · '}{hour(s.at)}</span>{/if}{#if who}<span class="stop__meta" data-testid="stop-who"
+                >{' · '}{t('stops.by', locale, { name: who })}</span
               >{/if}</span
           >
           <span class="stop__acts">
@@ -147,13 +147,16 @@
       font-size: var(--text-s);
       color: var(--stop-ink, var(--text-color));
     }
+    /* The words first; «Mapa» and «Quitar» beside them, or under them when
+       the line is long (a phone): never a name broken to make room. */
     .stop {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       column-gap: var(--space-s);
     }
     .stop__line {
+      flex: 1 1 auto;
       min-inline-size: 0;
       overflow-wrap: anywhere;
     }
@@ -165,12 +168,13 @@
       font-weight: 500;
     }
     .stop__note {
-      grid-column: 1 / -1;
+      flex-basis: 100%;
       color: var(--stop-faint, var(--text-muted));
       overflow-wrap: anywhere;
     }
     .stop__acts {
       display: inline-flex;
+      margin-inline-start: auto;
       align-items: center;
       gap: var(--space-xs);
     }
