@@ -94,7 +94,8 @@ test.describe('Calm — a composition, not a grey (ADR-139 § 5)', () => {
     await expect(page.getByRole('group', { name: /view/i }).getByRole('button')).toHaveCount(0);
     const meta = page.locator('.cal__meta--window, .pstat__line');
     await expect(meta).not.toContainText('calm · confirmed only');
-    await expect(meta).toContainText(/confirmed/);
+    // The Agenda is a window that grows: «Confirmed only; the options wait outside calm».
+    await expect(meta).toContainText(/confirmed/i);
     // The «·» between stats sits on the button's wrapper: not in its name.
     await meta.getByRole('button', { name: /^see all/ }).click();
     await expect(page.getByRole('button', { name: 'Calm', exact: true }).locator('visible=true')).toHaveAttribute('aria-pressed', 'false');

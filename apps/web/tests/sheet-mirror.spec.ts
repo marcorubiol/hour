@@ -184,8 +184,15 @@ test.describe('sheet mirror', () => {
       const waits = page.locator('section.waits');
       const seeAll = waits.getByRole('button', { name: /^See all by day/ });
       const deskRow = waits.getByTestId('desk-chat').filter({ hasText: SALA });
-      await expect(deskRow.or(seeAll).first()).toBeVisible({ timeout: 15_000 });
-      if ((await deskRow.count()) === 0) await seeAll.click();
+      // From 22h to 8h the block folds to its words, with no rows (H5, ADR-270 § 3):
+      // a word opens its rows in place.
+      const words = waits.getByTestId('desk-pills').getByRole('button');
+      await expect(deskRow.or(seeAll).or(words).first()).toBeVisible({ timeout: 15_000 });
+      if ((await deskRow.count()) === 0 && (await seeAll.count()) > 0) await seeAll.click();
+      for (let i = 0; (await deskRow.count()) === 0 && i < (await words.count()); i++) {
+        if ((await words.nth(i).getAttribute('aria-pressed')) !== 'true') await words.nth(i).click();
+        await deskRow.first().waitFor({ timeout: 3_000 }).catch(() => {});
+      }
       await expect(deskRow.first()).toContainText(NOTE);
       await expect(deskRow.first().getByRole('link', { name: SALA, exact: true })).toHaveAttribute('href', href);
     } finally {
