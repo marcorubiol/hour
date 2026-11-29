@@ -4289,5 +4289,8 @@
   "books.fiscal_notice_admin": "C'est l'administration de la compagnie qui les complète.",
   "books.fiscal_sheet_title": "Données fiscales de ta compagnie",
   "help.card.books_fiscal": "Pour facturer, d'abord les données fiscales de ta compagnie : nom, numéro fiscal et adresse. Comptes les demande en haut tant qu'elles manquent.",
-  "issue.missing_fields": "Il manque : {fields}."
+  "issue.missing_fields": "Il manque : {fields}.",
+  "issue.need_payer_money": "Il manque les données de {payer} : c'est qui tient les comptes qui les complète",
+  "issue.payer_money_only": "C'est qui tient les comptes de la compagnie qui le complète.",
+  "issue.issuer_load_error": "Impossible de lire les données de ta compagnie."
 }

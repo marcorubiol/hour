@@ -98,7 +98,7 @@
   /** What a draft lacks in one word, and the verb that completes it in «Emitir» (ADR-295). */
   function needOf(invoice: MoneyInvoiceItem): { what: string | null; verb: string } {
     const issuer = issuerOf(invoice.workspace_id);
-    const keys = draftNeedKeys(draftNeed(invoice, issuer) ?? 'ready', issuer?.canEdit ?? false);
+    const keys = draftNeedKeys(draftNeed(invoice, issuer) ?? 'ready', issuer);
     return { what: keys.what ? t(keys.what, locale, { payer: payerName(invoice) }) : null, verb: t(keys.verb, locale) };
   }
 

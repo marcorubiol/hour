@@ -147,6 +147,8 @@
       addToast({ tone: 'success', message: t('fiscal.saved', locale) });
       void queryClient.invalidateQueries({ queryKey: [...queryKey] });
       void queryClient.invalidateQueries({ queryKey: ['proforma'] });
+      // «Emitir» reads the document fresh: it must not say a party lacks data just saved (ADR-295).
+      void queryClient.invalidateQueries({ queryKey: ['invoice-doc'] });
       void queryClient.invalidateQueries({ queryKey: ['money-payers'] });
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
       onsaved?.(!incomplete);

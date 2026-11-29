@@ -4289,5 +4289,8 @@
   "books.fiscal_notice_admin": "Whoever runs the company fills them in.",
   "books.fiscal_sheet_title": "Your company's tax details",
   "help.card.books_fiscal": "To invoice, first your company's tax details: name, tax ID and address. Books asks for them at the top while they are missing.",
-  "issue.missing_fields": "Missing: {fields}."
+  "issue.missing_fields": "Missing: {fields}.",
+  "issue.need_payer_money": "{payer}'s details are missing: whoever keeps the books fills them in",
+  "issue.payer_money_only": "Whoever keeps the company's books fills this in.",
+  "issue.issuer_load_error": "Your company's details could not be read."
 }

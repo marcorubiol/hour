@@ -20,7 +20,8 @@ describe('issuerReadiness', () => {
     expect(issuerReadiness(null)).toBeNull();
   });
   it('none on file is not ready (Marco, 29-11)', () => {
-    expect(issuerReadiness({ fiscal: null, can_edit: true, hidden: false })).toEqual({ ready: false, canEdit: true });
+    expect(issuerReadiness({ fiscal: null, can_edit: true, hidden: false })).toEqual({ ready: false, canEdit: true, canEditClients: true });
+    expect(issuerReadiness({ fiscal: null, can_edit: false, can_edit_clients: true })?.canEditClients).toBe(true);
   });
   it('a record without a required field is not ready', () => {
     expect(issuerReadiness({ fiscal: { ...FULL, tax_id: ' ' }, can_edit: false })?.ready).toBe(false);
@@ -34,8 +35,8 @@ describe('issuerReadiness', () => {
 describe('draftNeed', () => {
   const payer = { id: 'o1', slug: 'o', name: 'Teatre', fiscal_identity_id: null as string | null };
   const draft = { status: 'draft', doc_type: 'factura' as const, payer_fiscal_identity_id: 'pf', payer: { ...payer, fiscal_identity_id: 'pf' } };
-  const ok = { ready: true, canEdit: true };
-  const missing = { ready: false, canEdit: true };
+  const ok = { ready: true, canEdit: true, canEditClients: true };
+  const missing = { ready: false, canEdit: true, canEditClients: true };
 
   it('says nothing of what is no draft', () => {
     expect(draftNeed({ ...draft, status: 'issued' }, missing)).toBeNull();
@@ -62,11 +63,17 @@ describe('draftNeed', () => {
 
 describe('draftNeedKeys', () => {
   it('one word for what is missing and the verb that fixes it', () => {
-    expect(draftNeedKeys('issuer', true)).toEqual({ what: 'issue.need_issuer', verb: 'issue.act_complete' });
-    expect(draftNeedKeys('issuer', false)).toEqual({ what: 'issue.need_issuer_admin', verb: 'issue.act_see' });
-    expect(draftNeedKeys('no_payer', true)).toEqual({ what: 'issue.need_no_payer', verb: 'issue.act_choose' });
-    expect(draftNeedKeys('payer', true)).toEqual({ what: 'issue.need_payer', verb: 'issue.act_complete' });
-    expect(draftNeedKeys('ready', true)).toEqual({ what: null, verb: 'issue.verb' });
+    const all = { canEdit: true, canEditClients: true };
+    const none = { canEdit: false, canEditClients: false };
+    expect(draftNeedKeys('issuer', all)).toEqual({ what: 'issue.need_issuer', verb: 'issue.act_complete' });
+    expect(draftNeedKeys('issuer', none)).toEqual({ what: 'issue.need_issuer_admin', verb: 'issue.act_see' });
+    expect(draftNeedKeys('no_payer', all)).toEqual({ what: 'issue.need_no_payer', verb: 'issue.act_choose' });
+    expect(draftNeedKeys('payer', all)).toEqual({ what: 'issue.need_payer', verb: 'issue.act_complete' });
+    expect(draftNeedKeys('ready', all)).toEqual({ what: null, verb: 'issue.verb' });
+  });
+  it('a client someone else completes: who, and «Ver» (review m1)', () => {
+    expect(draftNeedKeys('payer', { canEdit: false, canEditClients: false })).toEqual({ what: 'issue.need_payer_money', verb: 'issue.act_see' });
+    expect(draftNeedKeys('payer', null)).toEqual({ what: 'issue.need_payer', verb: 'issue.act_complete' });
   });
 });
 
@@ -78,9 +85,9 @@ describe('issuerNotices', () => {
   ];
   it('the legal spaces whose company data is missing; amber when something waits to be invoiced', () => {
     const readiness = new Map([
-      ['a', { ready: false, canEdit: true }],
-      ['b', { ready: false, canEdit: true }],
-      ['c', { ready: false, canEdit: false }],
+      ['a', { ready: false, canEdit: true, canEditClients: true }],
+      ['b', { ready: false, canEdit: true, canEditClients: true }],
+      ['c', { ready: false, canEdit: false, canEditClients: false }],
     ]);
     expect(issuerNotices(spaces, readiness, new Set(['a']))).toEqual([
       { id: 'a', name: 'Cia Demo', canEdit: true, urgent: true },
@@ -88,6 +95,6 @@ describe('issuerNotices', () => {
     ]);
   });
   it('nothing while unread or complete', () => {
-    expect(issuerNotices(spaces, new Map([['a', null], ['c', { ready: true, canEdit: true }]]), new Set(['a']))).toEqual([]);
+    expect(issuerNotices(spaces, new Map([['a', null], ['c', { ready: true, canEdit: true, canEditClients: true }]]), new Set(['a']))).toEqual([]);
   });
 });

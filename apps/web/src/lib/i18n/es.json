@@ -4289,5 +4289,8 @@
   "books.fiscal_notice_admin": "Los completa quien administra la compañía.",
   "books.fiscal_sheet_title": "Datos fiscales de tu compañía",
   "help.card.books_fiscal": "Para facturar, primero los datos fiscales de tu compañía: nombre, NIF y dirección. Cuentas te lo pide arriba mientras falten.",
-  "issue.missing_fields": "Falta: {fields}."
+  "issue.missing_fields": "Falta: {fields}.",
+  "issue.need_payer_money": "Faltan datos de {payer}: los completa quien lleva las cuentas",
+  "issue.payer_money_only": "Lo completa quien lleva las cuentas de la compañía.",
+  "issue.issuer_load_error": "No se han podido leer los datos de tu compañía."
 }

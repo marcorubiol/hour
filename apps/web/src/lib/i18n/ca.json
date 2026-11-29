@@ -4289,5 +4289,8 @@
   "books.fiscal_notice_admin": "Les completa qui administra la companyia.",
   "books.fiscal_sheet_title": "Dades fiscals de la teva companyia",
   "help.card.books_fiscal": "Per facturar, primer les dades fiscals de la teva companyia: nom, NIF i adreça. Comptes t'ho demana a dalt mentre faltin.",
-  "issue.missing_fields": "Falta: {fields}."
+  "issue.missing_fields": "Falta: {fields}.",
+  "issue.need_payer_money": "Falten dades de {payer}: les completa qui porta els comptes",
+  "issue.payer_money_only": "Ho completa qui porta els comptes de la companyia.",
+  "issue.issuer_load_error": "No s'han pogut llegir les dades de la teva companyia."
 }

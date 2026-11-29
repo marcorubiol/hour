@@ -301,7 +301,7 @@
   let draftWords = $derived.by(() => {
     if (!draft) return null;
     const issuer = issuerReadiness($issuerQuery.data);
-    const keys = draftNeedKeys(draftNeed(draft, issuer) ?? 'ready', issuer?.canEdit ?? false);
+    const keys = draftNeedKeys(draftNeed(draft, issuer) ?? 'ready', issuer);
     return {
       what: keys.what ? t(keys.what, locale, { payer: draft.payer?.name ?? '' }) : null,
       verb: t(keys.verb, locale),

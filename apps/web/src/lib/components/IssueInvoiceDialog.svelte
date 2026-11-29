@@ -60,6 +60,9 @@
       return {
         queryKey: ['invoice-doc', id] as const,
         enabled: open && !!invoiceId,
+        // A look before an act with no way back: read fresh on opening (review M1).
+        staleTime: 0,
+        refetchOnMount: 'always' as const,
         queryFn: ({ signal }: { signal: AbortSignal }) =>
           fetchJSON<{ document: ProformaDocument }>(`/api/invoices/${encodeURIComponent(id)}/document`, signal),
       };
@@ -79,8 +82,9 @@
   let wsId = $derived(doc?.workspace_id ?? null);
   const issuerQuery = createQuery(toStore(() => ({ ...workspaceFiscalQueryOptions(wsId), enabled: open && !!wsId })));
   let issuerCanEdit = $derived(issuerReadiness($issuerQuery.data)?.canEdit ?? false);
-  /** The client waits for the company, unless the company is someone else's to complete. */
-  let payerTurn = $derived(!issuerMissing || ($issuerQuery.isSuccess && !issuerCanEdit));
+  let clientsCanEdit = $derived(issuerReadiness($issuerQuery.data)?.canEditClients ?? true);
+  /** The client waits for the company, unless the company is someone else's to complete (or unreadable). */
+  let payerTurn = $derived(!issuerMissing || $issuerQuery.isError || ($issuerQuery.isSuccess && !issuerCanEdit));
 
   // Who pays, picked here when the draft has nobody.
   let noPayer = $derived(!!doc && doc.payer.state === 'none' && !doc.payer_organization_id);
@@ -232,6 +236,11 @@
                   />
                 {:else if $issuerQuery.isSuccess}
                   <p class="issue__who">{t('issue.issuer_admin_only', locale)}</p>
+                {:else if $issuerQuery.isError}
+                  <p class="issue__who" role="alert">
+                    {t('issue.issuer_load_error', locale)}
+                    <Button size="xs" variant="secondary" onclick={() => void $issuerQuery.refetch()}>{t('ui.retry', locale)}</Button>
+                  </p>
                 {/if}
               {/if}
             </li>
@@ -264,7 +273,9 @@
                 {/if}
               {:else if payerMissing}
                 <p>{t('issue.missing_fields', locale, { fields: fieldsText(blockers.payer) })}</p>
-                {#if doc.payer_organization_id && !substitution}
+                {#if $issuerQuery.isSuccess && !clientsCanEdit}
+                  <p class="issue__who">{t('issue.payer_money_only', locale)}</p>
+                {:else if doc.payer_organization_id && !substitution}
                   <FiscalIdentity
                     endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
                     queryKey={['organization-fiscal', doc.payer_organization_id]}

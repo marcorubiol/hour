@@ -437,7 +437,7 @@
   function needOf(doc: MoneyInvoiceItem) {
     const issuer = issuerOf(doc.workspace_id);
     const need = draftNeed(doc, issuer) ?? 'ready';
-    const keys = draftNeedKeys(need, issuer?.canEdit ?? false);
+    const keys = draftNeedKeys(need, issuer);
     return { need, what: keys.what ? t(keys.what, locale, { payer: doc.payer?.name ?? '' }) : null, verb: t(keys.verb, locale) };
   }
   function lastDayWords(row: ToInvoiceRow): string {
@@ -990,6 +990,8 @@
         // A draft is discarded with the same DELETE the row's «Descartar» uses.
         undo: id
           ? async () => {
+              // «Emitir» open on it closes: there is nothing left to issue (review m3).
+              if (issueId === id) issueOpen = false;
               await mutateJSON('DELETE', `/api/invoices/${id}`);
               await queryClient.invalidateQueries({ queryKey: ['invoices'] });
             }

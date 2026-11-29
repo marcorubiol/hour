@@ -42,9 +42,12 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
   if (!UUID_RE.test(params.id)) return jsonNoStore({ error: 'invalid_id' }, 400);
 
   try {
-    const [ws, admin] = await Promise.all([
+    const [ws, admin, money] = await Promise.all([
       readWorkspace(env, jwt, params.id),
       pgPostRpc<boolean>(env, 'is_workspace_admin', jwt, { ws_id: params.id }),
+      // Who may complete a client's fiscal data (`/api/organizations/:id/fiscal`):
+      // «Emitir» and the draft rows say who can when it is not you (ADR-295).
+      pgPostRpc<boolean>(env, 'can_edit_workspace_money', jwt, { p_workspace_id: params.id }),
     ]);
     if (!ws) return jsonNoStore({ error: 'not_found' }, 404);
 
@@ -71,6 +74,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
       source,
       hidden: Boolean(pointer) && !fiscal,
       can_edit: admin.data[0] === true,
+      can_edit_clients: money.data[0] === true,
     };
     return jsonNoStore(body);
   } catch (err) {
