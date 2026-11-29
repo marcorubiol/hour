@@ -6,11 +6,13 @@
    *
    * Each option is a real link to its app, so the map opens inside the same
    * tap (iOS blocks an `open()` that comes after a wait); the click also
-   * saves the choice and closes the sheet. One line says it is remembered
-   * and where it changes: Settings in the app, «Cambiar» on a road sheet.
+   * saves the choice (unless «Recordar» is switched off) and closes the sheet.
+   * The switch is on by default; its line says where the choice changes later:
+   * Settings in the app, «Cambiar» on a road sheet.
    */
   import Button from './Button.svelte';
   import Dialog from './Dialog.svelte';
+  import Switch from './Switch.svelte';
   import { MAPS_APPS, MAPS_APP_NAME, mapsHref, type MapsApp } from '$lib/ahora';
   import { setMapsApp } from '$lib/maps-app.svelte';
   import { appLocale, t } from '$lib/i18n';
@@ -30,8 +32,11 @@
 
   const locale = appLocale();
 
+  /** On by default: switched off, the map opens and nothing is saved (Marco, 30-11). */
+  let remember = $state(true);
+
   function pick(app: MapsApp) {
-    setMapsApp(app);
+    if (remember) setMapsApp(app);
     open = false;
   }
 </script>
@@ -52,9 +57,20 @@
       </li>
     {/each}
   </ul>
-  <p class="maps-choose__hint">
-    {changeIn === 'settings' ? t('maps.choose_hint_settings', locale) : t('maps.choose_hint_here', locale)}
-  </p>
+  <div class="maps-choose__remember">
+    <div class="maps-choose__remember-text">
+      <span>{t('maps.choose_remember', locale)}</span>
+      <span class="maps-choose__hint">
+        {changeIn === 'settings' ? t('maps.choose_hint_settings', locale) : t('maps.choose_hint_here', locale)}
+      </span>
+    </div>
+    <Switch
+      checked={remember}
+      label={t('maps.choose_remember', locale)}
+      testid="maps-choose-remember"
+      onchange={(next) => (remember = next)}
+    />
+  </div>
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (open = false)}>{t('maps.cancel', locale)}</Button>
   {/snippet}
@@ -91,8 +107,22 @@
     }
   }
 
+  .maps-choose__remember {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-m);
+    margin-block-start: var(--space-s);
+  }
+
+  .maps-choose__remember-text {
+    display: grid;
+    gap: var(--space-2xs);
+    min-inline-size: 0;
+    color: var(--heading-color);
+  }
+
   .maps-choose__hint {
-    margin-block: var(--space-s) 0;
     font-size: var(--text-s);
     color: var(--text-muted);
   }
