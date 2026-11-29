@@ -9781,3 +9781,11 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 **Pendiente (riesgo previo, no de este cambio).** La serie de facturas es por identidad fiscal (`next_invoice_number`) pero la unicidad del número es por espacio (`invoice_number_unique_per_scope_uidx`): un espacio que cambia de emisor (p. ej. guardar sobre los datos que venían de la cuenta crea uno propio) vuelve a FAC 0001 y choca con lo ya emitido; emitir falla con 23505.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/emitir-sin-salir`.
+
+## [2026-11-29] ADR-296 · La puerta del Planificador en «Lo que viene» es la última fila entera de la rejilla
+
+**Contexto.** ADR-250 puso la tarjeta «Planificador →» en la última celda de la rejilla de días (2×2 en el móvil, 3×2 en el escritorio) y ADR-254 la hizo translúcida. Al lado del último día se leía como un día más, y con cinco días ocupaba una columna de tres. Marco (29-11, en producción): «La palabra Planner debería ocupar todo el espacio que tiene de izquierda a derecha».
+
+**Decisión.** La puerta ocupa la última fila entera de la rejilla (`grid-column: 1 / -1`), en el móvil y en el escritorio, con cualquier número de días. Conserva el papel translúcido, la tinta tenue y el hover de ADR-254; su altura es la de su texto con el relleno de una tarjeta (44 px de alcance en el móvil). Si la última fila de días queda incompleta, el hueco se queda: la puerta no se mete en él.
+
+**Cómo se revierte.** Quitar `.coming__cell--door` de `DeskComing.svelte`.
