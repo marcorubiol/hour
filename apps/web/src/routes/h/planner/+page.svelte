@@ -3348,7 +3348,8 @@
   /** A door without a day proposes the view's (`defaultCreateDay`). */
   function viewCreateDay(): string {
     if (view === 'day') return defaultCreateDay(todayIso, { selected: selectedDay });
-    if (view === 'month') return defaultCreateDay(todayIso, { shown: { from: monthFirst, to: monthLast } });
+    // The open day is the day the frame's «+» means (ADR-299): the cell has no «+» of its own.
+    if (view === 'month') return defaultCreateDay(todayIso, { selected: openDay, shown: { from: monthFirst, to: monthLast } });
     return defaultCreateDay(todayIso, { shown: view === 'agenda' ? agendaShownDays() : boardShownDays() });
   }
   /** The agenda's days on screen: the rows (or shut chapters) between the
@@ -4007,7 +4008,6 @@
       moreAbsentLabel={(n) => t('planner.bar_more_absent', locale, { n })}
       locale={localeTag}
       dateKindLabel={kindLabel}
-      createLabel={(iso) => t('planner.new_on', locale, { day: dayMonthLong(iso, localeTag) })}
       openDayLabel={(iso) => t('planner.open_day', locale, { day: spokenDay(iso) })}
       stateLabel={(status) => {
         const key = statusFootKey(status);

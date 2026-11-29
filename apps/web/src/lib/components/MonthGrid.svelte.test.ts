@@ -1,18 +1,15 @@
 /**
  * Crear desde la celda del Mes (ADR-139, después). Cada gesto llega a la
- * MISMA puerta, `onDayCreate(iso)`, con el día de la celda: el «+» (que se
- * llama «Añadir el 14 de noviembre»), el doble clic en el hueco libre, la
- * pulsación larga con el dedo, y el foco del teclado lleva el día que `N`
- * abrirá. Un clic suelto en el hueco sigue sin abrir nada, y un día que no es
- * de esta hoja no es una puerta.
+ * MISMA puerta, `onDayCreate(iso)`, con el día de la celda: el doble clic en
+ * el hueco libre, la pulsación larga con el dedo, y el foco del teclado lleva
+ * el día que `N` abrirá. La celda no lleva «+» (ADR-299): un clic suelto en
+ * cualquier sitio de ella abre el día, nunca el alta.
  */
 import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import MonthGrid from './MonthGrid.svelte';
 import { focusedDay, LONG_PRESS_MS } from '$lib/cell-create';
-import { dayMonthLong } from '$lib/datetime';
-import { t } from '$lib/i18n';
 import { monthSpanWeeks } from '$lib/planner';
 
 const DAY = '2026-11-14';
@@ -31,7 +28,6 @@ function mount(over: Record<string, unknown> = {}) {
       locale: 'es-ES',
       onDayCreate,
       onDayOpen,
-      createLabel: (iso: string) => t('planner.new_on', 'es', { day: dayMonthLong(iso, 'es-ES') }),
       openDayLabel: (iso: string) => `Abrir ${iso}`,
       ...over,
     },
@@ -43,14 +39,42 @@ function mount(over: Record<string, unknown> = {}) {
 }
 
 describe('MonthGrid — crear en el día de la celda', () => {
-  it('the «+» says its day in words and opens the quick add on it', async () => {
-    const { getByRole, onDayCreate } = mount();
-    const plus = getByRole('button', { name: 'Añadir el 14 de noviembre' });
-    await fireEvent.click(plus);
-    expect(onDayCreate).toHaveBeenCalledExactlyOnceWith(DAY);
+  it('no «+» in the cell; a click anywhere in it opens the day (ADR-299)', async () => {
+    const { container, cellOf, headOf, onDayCreate, onDayOpen } = mount();
+    expect(container.querySelector('.cal__new')).toBeNull();
+    await fireEvent.click(cellOf(DAY));
+    expect(onDayOpen).toHaveBeenLastCalledWith(DAY);
+    await fireEvent.click(headOf('2026-11-20'));
+    expect(onDayOpen).toHaveBeenLastCalledWith('2026-11-20');
+    expect(onDayCreate).not.toHaveBeenCalled();
+    // One focusable control a day: the number.
+    expect(headOf(DAY).querySelectorAll('button')).toHaveLength(1);
   });
 
-  it('a double click on the free space creates on that day; a single one does nothing', async () => {
+  it('a card in the cell keeps its own door; the day does not open under it', async () => {
+    const dates = [
+      {
+        id: 'd1',
+        kind: 'rehearsal',
+        status: 'confirmed',
+        title: 'Ensayo',
+        starts_at: `${DAY}T10:00:00Z`,
+        ends_at: `${DAY}T11:00:00Z`,
+        all_day: false,
+        venue_name: null,
+        city: null,
+        project: null,
+        venue: null,
+      },
+    ];
+    const onDateOpen = vi.fn();
+    const { cellOf, onDayOpen } = mount({ dates, onDateOpen });
+    const slip = cellOf(DAY).querySelector<HTMLElement>('.slip')!;
+    await fireEvent.click(slip.querySelector('button, a') ?? slip);
+    expect(onDayOpen).not.toHaveBeenCalled();
+  });
+
+  it('a double click on the free space creates on that day; a single one does not', async () => {
     const { cellOf, headOf, onDayCreate } = mount();
     await fireEvent.click(cellOf(DAY));
     expect(onDayCreate).not.toHaveBeenCalled();
@@ -91,9 +115,6 @@ describe('MonthGrid — crear en el día de la celda', () => {
 
   it('the keyboard: a focused day carries the day `N` opens', () => {
     const { headOf } = mount();
-    const plus = headOf(DAY).querySelector<HTMLButtonElement>('.cal__new')!;
-    plus.focus();
-    expect(focusedDay(document.activeElement)).toBe(DAY);
     headOf(DAY).querySelector<HTMLButtonElement>('button.cal__day-num')!.focus();
     expect(focusedDay(document.activeElement)).toBe(DAY);
   });
@@ -135,7 +156,7 @@ describe('MonthGrid — crear en el día de la celda', () => {
     expect(onDayCreate).not.toHaveBeenCalled();
   });
 
-  it('without a door there is no gesture: no «+», and a double click does nothing', async () => {
+  it('without a door there is no gesture: a double click does nothing', async () => {
     const { container, cellOf } = mount({ onDayCreate: undefined });
     expect(container.querySelector('.cal__new')).toBeNull();
     await fireEvent.dblClick(cellOf(DAY));
