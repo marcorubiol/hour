@@ -1839,6 +1839,7 @@ export type Database = {
       date: {
         Row: {
           all_day: boolean
+          arrive_eta: string | null
           bolo_id: string | null
           city: string | null
           country: string | null
@@ -1846,6 +1847,8 @@ export type Database = {
           created_by: string | null
           custom_fields: Json
           deleted_at: string | null
+          departed_at: string | null
+          departed_by: string | null
           destination_city: string | null
           destination_country: string | null
           ends_at: string | null
@@ -1870,6 +1873,7 @@ export type Database = {
         }
         Insert: {
           all_day?: boolean
+          arrive_eta?: string | null
           bolo_id?: string | null
           city?: string | null
           country?: string | null
@@ -1877,6 +1881,8 @@ export type Database = {
           created_by?: string | null
           custom_fields?: Json
           deleted_at?: string | null
+          departed_at?: string | null
+          departed_by?: string | null
           destination_city?: string | null
           destination_country?: string | null
           ends_at?: string | null
@@ -1901,6 +1907,7 @@ export type Database = {
         }
         Update: {
           all_day?: boolean
+          arrive_eta?: string | null
           bolo_id?: string | null
           city?: string | null
           country?: string | null
@@ -1908,6 +1915,8 @@ export type Database = {
           created_by?: string | null
           custom_fields?: Json
           deleted_at?: string | null
+          departed_at?: string | null
+          departed_by?: string | null
           destination_city?: string | null
           destination_country?: string | null
           ends_at?: string | null
@@ -9622,6 +9631,17 @@ export type Database = {
         Args: { p_stage_id: string }
         Returns: string
       }
+      trip_departure: {
+        Args: {
+          p_at: string
+          p_date_id: string
+          p_eta?: string
+          p_real?: boolean
+        }
+        Returns: Json
+      }
+      trip_departure_rights: { Args: { p_date_id: string }; Returns: Json }
+      trip_departure_undo: { Args: { p_date_id: string }; Returns: Json }
       update_my_calendar_feed: {
         Args: { p_alarm_mode: string }
         Returns: Database["public"]["Tables"]["user_calendar_feed"]["Row"]
