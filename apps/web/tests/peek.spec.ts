@@ -272,4 +272,39 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/\/h\/today\?/);
   });
+
+  test('closed while it still loads: nothing left half-done, the focus back on what was touched', async ({ page }) => {
+    // The audit of 29-11: closing a performance's sheet before its record
+    // arrived threw «reading 'ws'» (the record read its props once more with
+    // the sheet already closed) and left the focus on <body>.
+    test.setTimeout(60_000);
+    await readOnly(page);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    const link = page.locator('main a[href*="/performance/"]').first();
+    if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
+    // The record answers late, and answers while the sheet is closing.
+    await page.route('**/api/performances/**', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      await new Promise((r) => setTimeout(r, 600));
+      await route.continue();
+    });
+    for (const close of ['Escape', 'back'] as const) {
+      await link.click();
+      await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(400);
+      if (close === 'Escape') await page.keyboard.press('Escape');
+      else await page.goBack();
+      await expect(page.getByTestId('peek')).toBeHidden();
+      await page.waitForTimeout(800);
+      const focusBack = await link.evaluate(
+        (a) => !!document.activeElement && document.activeElement !== document.body &&
+          (document.activeElement === a || document.activeElement === a.closest('[data-peek-from]')),
+      );
+      expect(focusBack, `the focus goes back to what was touched (${close})`).toBe(true);
+    }
+    expect(errors).toEqual([]);
+  });
 });
