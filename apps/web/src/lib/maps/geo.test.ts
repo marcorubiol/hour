@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { decodePolyline, detourMinutes, metres, offLine, pointAlong, shareNearest, walkMinutes } from './geo';
+
+describe('geo', () => {
+  it('measures a known distance (Barcelona to Zaragoza, about 256 km in a line)', () => {
+    const d = metres({ lat: 41.3874, lng: 2.1686 }, { lat: 41.6488, lng: -0.8891 });
+    expect(Math.round(d / 1000)).toBe(256);
+  });
+
+  it('turns metres into minutes on foot and of detour', () => {
+    expect(walkMinutes(0)).toBe(1);
+    expect(walkMinutes(400)).toBe(7); // 520 m of street at 80 m a minute
+    expect(detourMinutes(0)).toBe(0);
+    expect(detourMinutes(2000)).toBe(8);
+  });
+
+  it("decodes Google's documented example polyline", () => {
+    // developers.google.com/maps/documentation/utilities/polylinealgorithm
+    const pts = decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+    expect(pts).toEqual([
+      { lat: 38.5, lng: -120.2 },
+      { lat: 40.7, lng: -120.95 },
+      { lat: 43.252, lng: -126.453 },
+    ]);
+  });
+
+  it('finds the point along a line and the share nearest a place', () => {
+    const line = [
+      { lat: 0, lng: 0 },
+      { lat: 0, lng: 1 },
+      { lat: 0, lng: 2 },
+    ];
+    const mid = pointAlong(line, 0.5)!;
+    expect(mid.lat).toBeCloseTo(0, 6);
+    expect(mid.lng).toBeCloseTo(1, 6);
+    expect(pointAlong(line, 0.25)!.lng).toBeCloseTo(0.5, 6);
+    expect(pointAlong([], 0.5)).toBeNull();
+    expect(shareNearest(line, { lat: 0.01, lng: 2 })).toBeCloseTo(1, 6);
+    expect(Math.round(offLine(line, { lat: 0.01, lng: 1 }))).toBe(1112);
+  });
+});

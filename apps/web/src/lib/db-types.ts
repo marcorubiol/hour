@@ -1311,6 +1311,8 @@ export type Database = {
           kind: string
           name: string | null
           note: string | null
+          place_provider: string | null
+          place_ref: string | null
           route_from: string | null
           route_to: string | null
           said_by: string | null
@@ -1332,6 +1334,8 @@ export type Database = {
           kind: string
           name?: string | null
           note?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
           route_from?: string | null
           route_to?: string | null
           said_by?: string | null
@@ -1353,6 +1357,8 @@ export type Database = {
           kind?: string
           name?: string | null
           note?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
           route_from?: string | null
           route_to?: string | null
           said_by?: string | null
