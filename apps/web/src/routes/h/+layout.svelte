@@ -876,7 +876,7 @@
          search, account, rail and scope stood before the first day. Unseen
          until focused. -->
     <a class="shell__skip" href="#main">{t('shell.skip_to_main', locale)}</a>
-    <header class="shell__top" data-peek-through>
+    <header class="shell__top">
       <!-- THE WORDMARK IS GONE FROM THE BAR (Marco, 2026-07-31). A product
            tells you its name on the way in — the login and the invitation
            still carry it — and after that it is the one thing on screen that

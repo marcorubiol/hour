@@ -1539,25 +1539,40 @@
     --dialog-max-width: 48rem;
   }
 
-  /* A SHEET OVER THE VISTAZO (ADR-216): opened from inside the panel on the
-     right, the paper takes that same column, under the top bar, the lens
-     still in sight on its left. A desktop only: on a phone it is the sheet
-     from below, as every dialog. */
-  @media (min-width: 48rem) {
-    .dialog--side {
-      margin-block: var(--header-height) 0;
-      margin-inline: auto 0;
-      block-size: calc(100dvh - var(--header-height));
-      max-block-size: calc(100dvh - var(--header-height));
-      inline-size: min(100%, var(--peek-inline));
-    }
-    .dialog--side .dialog__panel {
-      inline-size: 100%;
-      block-size: 100%;
-      max-block-size: none;
-      border-block: 0;
-      border-inline-end: 0;
-      border-radius: 0;
+  /* LA FICHA CRECE (ADR-300): lo tocado se convierte en la hoja con View
+     Transitions (`openPeek(t, { from })`, $lib/peek.svelte). El grupo recorta
+     y las dos imágenes se quedan arriba a la izquierda sin deformarse: el
+     texto de la tarjeta no se estira, la hoja aparece debajo. La raíz (el
+     velo, la lente) se funde a la vez, solo mientras crece: el cambio de
+     tema la quiere sin fundido (tokens.css). Mientras la hoja está abierta,
+     lo tocado se ha levantado: no se dibuja dos veces. */
+  ::view-transition-group(ficha) {
+    animation-duration: var(--morph-duration);
+    animation-timing-function: var(--ease-snappy);
+    overflow: clip;
+    border-radius: var(--sheet-radius);
+  }
+  ::view-transition-old(ficha),
+  ::view-transition-new(ficha) {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: none;
+    object-position: top left;
+    animation-duration: var(--morph-duration);
+  }
+  :root[data-morphing]::view-transition-old(root),
+  :root[data-morphing]::view-transition-new(root) {
+    animation: revert;
+    animation-duration: var(--morph-duration);
+  }
+  [data-peek-lifted] {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(ficha),
+    ::view-transition-old(ficha),
+    ::view-transition-new(ficha) {
+      animation: none;
     }
   }
 
@@ -2424,7 +2439,7 @@
   }
   /* «‹ Back» on a phone (ADR-248): its own line, first, at the reading size;
      hidden on a wider screen (the rail and the top bar are there) and inside
-     a vistazo (its bar has the same word). */
+     the sheet (its head has the × and the way back, ADR-300). */
   .record-head__back {
     display: none;
   }

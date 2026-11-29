@@ -5,16 +5,21 @@ const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 /**
- * E2E — the vistazo (ADR-139 p1 A), READ ONLY: every POST, PATCH, PUT and
- * DELETE to `/api/` is refused before it leaves the browser, so this file can
- * run against production and change nothing. It pins the frame, not a record:
+ * E2E — the sheet (ADR-300, over ADR-139 p1 A), READ ONLY: every POST, PATCH,
+ * PUT and DELETE to `/api/` is refused before it leaves the browser, so this
+ * file can run against production and change nothing. It pins the frame, not
+ * a record:
  *
- *   - a link from a lens opens the record in the panel, and the lens stays
- *     (same path, its own query intact);
+ *   - a link from a lens opens the record in the sheet (a centred dialog on a
+ *     desktop), and the lens stays (same path, its own query intact);
  *   - the address says what is open, so a reload (a shared link) opens it;
  *   - Esc closes it and Back after that opens it again;
- *   - «Open in full» lands on the page;
- *   - a date, which has no page, opens in the panel too.
+ *   - «Open in full» lands on the page (a desktop);
+ *   - a date, which has no page, opens in the sheet too;
+ *   - another record opened from inside replaces the first, with one way back
+ *     by name, and closing goes back to the lens in one gesture;
+ *   - on a phone the sheet rises from below to half the screen, and a
+ *     performance opens there too (no longer its page).
  *
  * Conversations is the exception since ADR-176: at ≥ 75rem a row opens its
  * conversation in the pane beside the list (`?abierta=`), narrower its page;
@@ -33,7 +38,7 @@ async function readOnly(page: Page) {
   });
 }
 
-test.describe('the vistazo (ADR-139 p1)', () => {
+test.describe('the sheet (ADR-300)', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
   test('a performance opens over the lens, by address, and closes back to it', async ({ page }) => {
@@ -138,7 +143,7 @@ test.describe('the vistazo (ADR-139 p1)', () => {
     await expect(page.locator('main h1')).toBeVisible();
   });
 
-  test('a date has no page, and opens in the panel from the Planner', async ({ page }) => {
+  test('a date has no page, and opens in the sheet from the Planner', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
@@ -157,18 +162,60 @@ test.describe('the vistazo (ADR-139 p1)', () => {
     await expect(peek.getByTestId('peek-full')).toHaveCount(0);
     await expect(page).toHaveURL(/peek=date%2F[0-9a-f-]{36}/);
 
+    // A centred dialog on a desktop, with the head that says where you are.
+    const sheet = page.getByTestId('peek-sheet');
+    const box = await sheet.boundingBox();
+    expect(box!.x).toBeGreaterThan(0);
+    await expect(peek.getByTestId('peek-where')).toBeVisible();
+    // The focus is on the record's title, not lost on the page.
+    await expect(peek.locator('h1').first()).toBeFocused({ timeout: 15_000 });
+
     // A click on the veil closes it, like Esc.
     await page.mouse.click(5, 300);
     await expect(peek).toBeHidden();
     await expect(page).toHaveURL(/view=agenda/);
   });
 
-  test('on a phone the panel is the whole screen', async ({ page }) => {
+  test('another record from inside replaces the first: one way back by name, one gesture to the lens', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.setViewportSize({ width: 390, height: 844 });
     await readOnly(page);
-    // On a phone what has a page opens its page (ADR-248 § 2); a date has none,
-    // so it opens in the panel, the whole screen.
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    const slip = page.locator('main button.slip').first();
+    if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
+    await slip.click();
+    const peek = page.getByTestId('peek');
+    await expect(peek.getByTestId('date-record')).toBeVisible({ timeout: 15_000 });
+    // A date of a performance links to it («see the performance»).
+    const inner = peek.locator('a[href*="/performance/"]').first();
+    if ((await inner.count()) === 0) test.skip(true, 'no date linked to a performance in the fixture space');
+    await inner.click();
+    await expect(page).toHaveURL(/peek=performance/);
+    await expect(peek.getByTestId('peek-back')).toBeVisible();
+    await expect(peek.getByTestId('peek-back')).toHaveText(/^‹ /);
+
+    // The system's Back steps one: to the date, with no way back on top.
+    await page.goBack();
+    await expect(page).toHaveURL(/peek=date/);
+    await expect(peek.getByTestId('peek-back')).toHaveCount(0);
+
+    // Forward again, and × goes all the way back to the lens.
+    await page.goForward();
+    await expect(peek.getByTestId('peek-back')).toBeVisible();
+    await peek.getByTestId('peek-close').click();
+    await expect(peek).toBeHidden();
+    await expect(page).not.toHaveURL(/peek=/);
+    await expect(page).toHaveURL(/view=agenda/);
+  });
+});
+
+test.describe('the sheet on a phone (ADR-300)', () => {
+  test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test('a date rises to half the screen; × and the system Back close it', async ({ page }) => {
+    test.setTimeout(60_000);
+    await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // On a phone the Agenda draws a date as its row's button (no page, so no link).
@@ -177,20 +224,50 @@ test.describe('the vistazo (ADR-139 p1)', () => {
     await slip.click();
     const peek = page.getByTestId('peek');
     await expect(peek).toBeVisible({ timeout: 15_000 });
-    const box = await peek.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(389);
+    // Half height: the lens is still there above it, veiled.
+    const sheet = page.getByTestId('peek-sheet');
+    await expect
+      .poll(async () => (await sheet.boundingBox())?.y ?? 0, { timeout: 5_000 })
+      .toBeGreaterThan(844 * 0.3);
+    expect((await sheet.boundingBox())!.width).toBeGreaterThanOrEqual(389);
+    // The × names where it goes back to, never the bare word «Close» (mobile-guard).
+    await expect(peek.getByTestId('peek-close')).toHaveAccessibleName(/^Close and go back to /);
+    await peek.getByTestId('peek-close').click();
+    await expect(peek).toBeHidden();
+    await expect(page).not.toHaveURL(/peek=/);
+
+    await slip.click();
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await page.goBack();
+    await expect(peek).toBeHidden();
+    await expect(page).toHaveURL(/view=agenda/);
   });
 
-  test('on a phone a performance opens its page, not the panel (ADR-248 § 2)', async ({ page }) => {
+  test('a performance opens in the sheet too, not its page (ADR-300)', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.setViewportSize({ width: 390, height: 844 });
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     const link = page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
-    await page.waitForURL(/\/performance\//, { timeout: 15_000 });
-    await expect(page.getByTestId('peek')).toBeHidden();
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/h\/planner\?.*peek=performance/);
+    // The sheet is the record on a phone: no second door to its page.
+    await expect(peek.getByTestId('peek-full')).toHaveCount(0);
+  });
+
+  test('an address with a performance in it opens the sheet, not the page', async ({ page }) => {
+    test.setTimeout(60_000);
+    await readOnly(page);
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    const href = await page.locator('main a[href*="/performance/"]').first().getAttribute('href').catch(() => null);
+    const m = href ? /\/h\/([^/]+)\/performance\/([^/?#]+)/.exec(href) : null;
+    if (!m) test.skip(true, 'no performance ahead in the fixture space');
+    await page.goto(`/h/today?scope=s:playwright&peek=performance/${m![1]}/${m![2]}`);
+    await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/h\/today\?/);
   });
 });

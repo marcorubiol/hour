@@ -4690,6 +4690,10 @@ solo dan un número que abre el Día.
 
 ## [2026-10-19] ADR-139 · El segundo nivel con el lenguaje del primero, y calma como foco
 
+> **Superseded by ADR-300 (2026-11-29), solo en p1.** El vistazo ya no es un panel lateral: es una hoja desde abajo
+> en el móvil y un diálogo centrado en el escritorio, con dos niveles y sin pilas. Conversaciones conserva su segundo
+> panel (ADR-176). El resto sigue.
+
 **Contexto.** Marco (chat 19-10): el primer nivel es bonito; al entrar un nivel se vuelve feo y difícil, añadir un
 evento se ve feo y calma no calma. Quiere que usar Hour sea fácil, cómodo y limpio, que lo importante se vea
 enseguida y que den ganas de seguir. Cuatro revisiones (ojos nuevos, lenguaje visual, flujos, calma y densidad) y una
@@ -8225,6 +8229,10 @@ Encargo: `build/coordination/ficha-pase/brief.md`, «No es un show».
 no cambia.
 
 ## [2026-11-18] ADR-216 · El pase en el vistazo de escritorio (fase 5 del pase)
+
+> **Superseded by ADR-300 (2026-11-29), en § 1 y § 3.** No hay columna de la derecha: el pase se pinta en la hoja
+> (un diálogo centrado en el escritorio) y `Dialog` pierde `placing="side"`; «Hablar» y «Compartir» se abren
+> centrados también desde la hoja. § 2 (la columna de hora de las paradas) sigue.
 Encargo: `build/coordination/ficha-pase/brief.md`, «Escritorio»; lámina «La ficha en escritorio» del lienzo.
 
 1. **La misma columna, sin copia.** El vistazo de la derecha (`Peek`, ADR-139 p1) ya dibuja `PerformanceRecord` y
@@ -8382,6 +8390,9 @@ listas guardadas se quedan en `custom_fields` sin efecto). Fase 3: revertir el c
 Fase 4: revertir el commit; sin esquema.
 
 ## [2026-11-19] ADR-223 · Una regla para navegar: tocas una cosa, se abre su pase; tocas una fecha, se abre el día
+
+> **Superseded by ADR-300 (2026-11-29), en el dónde.** El pase se abre en la hoja (no «a pantalla entera en el
+> móvil») y crece desde lo tocado; al cerrar se vuelve siempre a la lente de un gesto. La regla sigue.
 
 **Contexto.** Marco no sabía cuándo un toque abre el Día del Planificador y cuándo la ficha. En Hoy convivían tres respuestas: la tarjeta del móvil iba siempre al Día, el renglón del escritorio a la ficha y la pieza no se tocaba; ensayos y viajes iban al Día aunque tienen ficha (`?peek=date/<id>`).
 
@@ -9003,6 +9014,11 @@ Se borran `DayPiece` y los textos `planner.day_open`, `planner.day_set_hour` y `
 **Cómo se revierte.** Revertir el commit.
 
 ## [2026-11-24] ADR-248 · La app en el móvil, con la calidad de Hoy (enmienda ADR-223, ADR-139 p1, ADR-176 y ADR-202 § 6)
+
+> **Superseded by ADR-300 (2026-11-29), en § 2 y § 3.** La función se abre en la hoja también en el móvil (una
+> dirección con `?peek=performance/…` ya no se reescribe a la página); conversación, persona, organización y sala
+> siguen yendo a su página. La salida de la hoja es el ×, que dice adónde vuelve, deslizar abajo, el velo, Esc y el
+> atrás del sistema; «‹ Back» sigue en las páginas de registro. El resto sigue.
 
 **Contexto.** Marco usa Hour a diario en el iPhone y, tras varios intentos, seguían fallando detalles. Repaso a 390 px con su sesión (24-11): al tocar un día de «Coming up» con una sola cosa se abría el vistazo de la función (tarjeta oscura con «Open in full · Close»), no el Día nuevo de ADR-247; «cerrar» decía tres cosas (el botón del vistazo, lo que falta y lo hecho); la pieza de Hoy decía «Going: Marco» y a la vez preguntaba «¿vas?» con la frase estrecha junto a los botones; Safari ampliaba el login; la tercera tarjeta de «Coming up» salía cortada; Conversaciones y Cuentas hablaban otro idioma (filas sin caja, «Contacted» en cada fila, pastillas, «Set fee» a todo el ancho nueve veces, «–» sueltos). Plan aprobado por Marco el 24-11 («hazlo todo»).
 
@@ -9835,3 +9851,58 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 2. **Fuera el «+» de la celda.** Para añadir en un día: el «+» del día abierto, el «+» del marco (que en el Mes toma el día abierto como su día; sin día abierto, el de siempre, `defaultCreateDay`), `n` con el foco en el día, y el doble clic o la pulsación larga en el hueco.
 
 **Cómo se revierte.** Devolver el botón `.cal__new` y su CSS a `MonthGrid.svelte`, quitar `cellClick` de las dos mitades de la celda y el `selected: openDay` de `viewCreateDay`.
+
+## [2026-11-29] ADR-300 · La ficha es una hoja: crece desde lo tocado, dos niveles, sin pilas (enmienda ADR-139 p1, ADR-216, ADR-223 y ADR-248 § 2 y § 3)
+
+**Contexto.** Marco, usando producción en el móvil de gira (29-11): al abrir algo «enseguida estás muy hondo y no sabes
+dónde estás». La función abría su página, el viaje un vistazo a pantalla entera que tapaba la barra, el bolo otro
+encima, y cada «‹ Back» retrocedía uno sin decir adónde. Propuesta y prototipo en
+`build/coordination/ficha-diseno/` (fuera de git); Marco probó el prototipo y eligió la opción A, la hoja. Esta
+entrada es el carril 1 de su plan: la superficie. El contenido de cada ficha (la ficha del día, la cabeza oscura,
+editar en la fila) es de los carriles siguientes.
+
+**Decisión.**
+1. **Dos niveles.** Nivel 1 es la lente (Hoy, Planificador, Conversaciones, Cuentas). Nivel 2 es la ficha de una
+   cosa, siempre en la misma superficie: en el móvil, una hoja que sube desde abajo con dos alturas, media (64 % de la
+   pantalla, la lente se ve arriba velada) y casi entera (deja ver `--sheet-top` de la lente: nunca la tapa del
+   todo); en el escritorio, un diálogo centrado de 40 rem como mucho. Se abre a media altura. Sustituye al vistazo
+   lateral y al vistazo a pantalla entera. Conversaciones conserva su segundo panel (ADR-176).
+2. **Cerrar vuelve siempre a la lente de un gesto:** el × (que dice adónde, «Cerrar y volver a Hoy»; nunca la palabra
+   sola), deslizar abajo, tocar el velo, Esc y el atrás del sistema. El atrás da un paso; los demás, todos.
+3. **Sin pilas.** Abrir otra cosa desde dentro de la hoja sustituye su contenido (entra de lado) y arriba aparece una
+   sola pastilla con el nombre de lo anterior («‹ Girona → Zaragoza»), que vuelve a ello. Una tercera sustituye a la
+   segunda: tope 2. La dirección sigue diciendo lo abierto (`?peek=`, ruta superficial): abrir empuja una entrada,
+   la segunda otra (`peekDepth`, `peekBack` en `page.state`), y cerrar hace `history.go(-profundidad)`. Una hoja que
+   llegó con la dirección se quita reescribiéndola, también si desde ella se abrió otra.
+4. **La hoja nace de lo tocado.** `openPeek(target, { from })`: con View Transitions, el elemento tocado lleva el
+   nombre temporal `ficha` antes y la hoja después (nunca dos a la vez); crece hasta ella sin deformar el texto
+   (`object-fit: none`, arriba a la izquierda) mientras la lente se funde con el velo. Mientras la hoja está abierta,
+   lo tocado se levanta (`data-peek-lifted`: no se dibuja dos veces) y al cerrar la hoja vuelve a él, con el foco. Un
+   enlace interceptado por `PeekHost` crece desde su `[data-peek-from]` más cercano o desde sí mismo. Sin soporte, la
+   hoja sube con `transform`; con `prefers-reduced-motion`, aparece y se va sin animar.
+5. **Gestos en el móvil:** la cabeza y el asa se arrastran siempre; en el cuerpo, a media altura subir abre entera
+   antes de desplazar el contenido, y arriba del todo bajar baja la hoja. Al soltar decide la velocidad (más de
+   0,6 px/ms sube o baja un escalón) y si no el escalón más cercano; por debajo de la media cierra. El velo sigue al
+   dedo. La regla es pura y tiene test (`$lib/sheet`).
+6. **La función se abre en la hoja también en el móvil** (fin de ADR-248 § 2 para ella), y una dirección con
+   `?peek=performance/…` ya no se reescribe a su página. Lo que necesita la pantalla entera (conversación, persona,
+   organización, sala) sigue yendo a su página en el móvil (`opensInSheet`). En el móvil la hoja no lleva «Abrir
+   completa» (la página queda para enlaces compartidos y la caché sin red); el bolo conserva «Abrir en Cuentas», que
+   es cambiar de lente.
+7. **La cabeza dice dónde estás:** la lente y la clase de cosa («Hoy · función») hasta que la ficha diga algo mejor
+   con `setPeekWhere("Hoy · sáb 30 nov · día 3 de 5")`; en la segunda ficha, la pastilla. El foco va al título de la
+   ficha al abrir (si aún no ha llegado, la hoja lo espera) y vuelve a lo tocado al cerrar.
+8. **Técnica:** `<dialog>` modal a pantalla entera con `overflow: clip` (con `hidden`, el foco inicial lo desplaza),
+   velo propio en vez de `::backdrop` (para que siga al dedo), hoja en `svh`, arrastre con pointer events en la cabeza
+   y touch events no pasivos en el cuerpo. Tokens nuevos `--sheet-*` y `--morph-duration`; fuera `--peek-inline`, la
+   columna lateral de `Dialog` (`placing="side"`, ADR-216 § 3) y el paso del clic a la barra de arriba
+   (`data-peek-through`, ADR-140): el velo del diálogo centrado tapa también la barra y un toque en él solo cierra.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA` (no cambia nada de lo que guarda la caché del
+dispositivo). Los E2E del marco (`peek.spec.ts`) se reescriben para la hoja.
+
+**Sin probar.** El arrastre en Safari de iPhone (la revisión de WebKit de la caché local está incompleta): es lo
+primero que hay que mirar en el teléfono antes de cerrar el carril.
+
+**Cómo se revierte.** Revertir el PR: vuelven el panel lateral, la pantalla entera del móvil y la página de la función
+en el móvil.

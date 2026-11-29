@@ -2747,6 +2747,8 @@
   "qa.line_hint": "You can type the kind, the day, the time and the place, like “rehearsal thu 10-14 Mercat”: they go to the chips. In quotes, it is all title.",
   "peek.label": "Peek: {kind}",
   "peek.close": "Close",
+  "peek.where": "{lens} · {kind}",
+  "peek.close_to": "Close and go back to {lens}",
   "peek.open_full": "Open in full",
   "peek.open_books": "Open in Books",
   "peek.kind_date": "date",

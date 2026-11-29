@@ -876,10 +876,22 @@
        body: a focused field scrolls clear of it. */
     --dialog-foot-room: calc(2 * var(--field-size) + var(--space-xs) + var(--space-s) + var(--dialog-padding));
 
-    /* The vistazo (ADR-139 p1): the dialog's paper as a panel on the right,
-       over a lens that must stay legible, so its veil is lighter. */
-    --peek-inline: 36rem;
+    /* La hoja (ADR-300): la ficha de una cosa sobre la lente, que se sigue
+       leyendo debajo, así que su velo es más ligero que el de un diálogo.
+       En el móvil sube desde abajo con dos alturas (media, `SHEET_MEDIUM`
+       en $lib/sheet, y casi entera, que deja ver `--sheet-top` de la lente);
+       en el escritorio es un diálogo centrado. */
     --peek-backdrop: color-mix(in srgb, var(--black) 16%, transparent);
+    --sheet-top: var(--lensbar-height);
+    --sheet-radius: var(--radius-xl);
+    --sheet-grab: 2.25rem;            /* the band at the top the finger takes */
+    --sheet-grip-inline: 2.5rem;      /* the handle drawn in it */
+    --sheet-grip-block: 0.3rem;
+    --sheet-close: max(var(--control-size-m), var(--touch-target)); /* the × and the way back */
+    --sheet-inline: 40rem;            /* the desktop dialog */
+    --sheet-block: 54rem;
+    --sheet-slide: 12%;               /* another record comes in from the side */
+    --morph-duration: 0.42s;          /* what was touched grows into the sheet */
 
     /* Conversaciones como lista de chats (ADR-176): el monograma de la fila,
        la cifra de sin leer, y el ancho de la lista cuando la conversación
@@ -1387,5 +1399,6 @@
     --transition-duration: 0s;
     --duration-fast: 0s;
     --duration-slow: 0s;
+    --morph-duration: 0s;
   }
 }

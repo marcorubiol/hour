@@ -1,9 +1,11 @@
 <script lang="ts">
   /**
-   * PeekHost: where the vistazo lives (ADR-139 p1 A), mounted once in the
-   * shell. It draws what the address bar has open (`?peek=`, `$lib/peek`)
-   * in the one frame (`Peek`), with the record its page draws, and it
-   * catches the links that should open a peek instead of leaving the lens.
+   * PeekHost: where the sheet lives (ADR-300, over ADR-139 p1 A), mounted
+   * once in the shell. It draws what the address bar has open (`?peek=`,
+   * `$lib/peek`) in the one frame (`Peek`), with the record its page draws,
+   * and it catches the links that should open a peek instead of leaving the
+   * lens. A link opens the sheet growing from what was touched: the card or
+   * row around the link (`[data-peek-from]`, else the link itself).
    *
    * THE LINKS STAY LINKS. Every lens already points at a performance, a
    * conversation or a person with a plain `<a href>` to its page, so the
@@ -22,8 +24,8 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { usePins } from '$lib/stores/pins.svelte';
-  import { fullHref, peekFromLink, peekOpensFrom, formatPeek, type PeekTarget } from '$lib/peek';
-  import { closePeek, currentPeek, openPeek } from '$lib/peek.svelte';
+  import { fullHref, peekFromLink, peekOpensFrom, formatPeek, opensInSheet, type PeekTarget } from '$lib/peek';
+  import { backInPeek, closePeek, currentPeek, openPeek, peekBack, peekClosed, peekSheet } from '$lib/peek.svelte';
   import { appLocale, t } from '$lib/i18n';
   import Peek from './Peek.svelte';
   import { lazy } from '$lib/lazy.svelte';
@@ -50,11 +52,11 @@
   $effect(() => {
     if (target) void records[target.kind].load();
   });
-  // An address that arrives with a peek of a thing with a page (a link
-  // pasted from a desktop, an old bookmark): on a phone that thing opens its
-  // page, as a tap would (ADR-248).
+  // An address that arrives with a peek of what needs the whole screen (a
+  // conversation pasted from a desktop): on a phone that thing opens its
+  // page, as a tap would (ADR-248 § 2). A performance stays in the sheet.
   $effect(() => {
-    if (!target || !phone.current || target.kind === 'date' || target.kind === 'bolo') return;
+    if (!target || !phone.current || opensInSheet(target)) return;
     const href = fullHref(target);
     if (href) void goto(href, { replaceState: true });
   });
@@ -80,8 +82,44 @@
   }
 
   let label = $derived(target ? t('peek.label', locale, { kind: t(KIND_WORD[target.kind], locale) }) : '');
+
+  // The lens under the sheet: the × says where it goes back to, and the head
+  // says where you are, until the record says it better (`setPeekWhere`).
+  const LENS_WORD: Record<string, string> = {
+    today: 'lens.desk',
+    planner: 'lens.planner',
+    conversations: 'lens.conversations',
+    books: 'lens.money',
+  };
+  let lens = $derived.by(() => {
+    const m = /^\/h\/(today|planner|conversations|books)\/?$/.exec(page.url.pathname);
+    return m ? t(LENS_WORD[m[1]!]!, locale) : null;
+  });
+  let closeLabel = $derived(lens ? t('peek.close_to', locale, { lens }) : t('peek.close', locale));
+  let where = $derived.by(() => {
+    if (!target) return '';
+    if (peekSheet.where && peekSheet.where.key === key) return peekSheet.where.text;
+    const kind = t(KIND_WORD[target.kind], locale);
+    return lens ? t('peek.where', locale, { lens, kind }) : kind;
+  });
+  let back = $derived(target ? peekBack() : null);
+  let depth = $derived(back ? 2 : 1);
+
+  // Closed by any road (the system's Back too): what was touched is back in
+  // its place, with the focus.
+  let wasOpen = false;
+  $effect(() => {
+    const isOpen = Boolean(target);
+    if (wasOpen && !isOpen) peekClosed();
+    wasOpen = isOpen;
+  });
+
   let full = $derived.by(() => {
     if (!target) return null;
+    // On a phone the sheet is the record: its page stays for shared links
+    // and the offline cache, not as a second door (ADR-300). A bolo's home
+    // is another lens, and that door stays.
+    if (phone.current && target.kind !== 'bolo') return null;
     // Over Cuentas a bolo is already at home (K7): no «Abrir en Cuentas».
     if (target.kind === 'bolo' && page.url.pathname.replace(/\/$/, '') === '/h/books') return null;
     const here = target.kind === 'bolo' ? { pins: pins.pins, workspaceSlug: spaceOfProject(target.projectId) } : undefined;
@@ -102,7 +140,7 @@
     const next = peekFromLink(new URL(el.href, here), here);
     if (!next || !peekOpensFrom(next, here.pathname, Boolean(el.closest('.peek')), phone.current)) return;
     event.preventDefault();
-    openPeek(next);
+    openPeek(next, { from: el.closest('[data-peek-from]') ?? el });
   }
 
   onMount(() => {
@@ -111,7 +149,19 @@
   });
 </script>
 
-<Peek open={Boolean(target)} {label} {full} phone={phone.current} contentKey={key} onclose={closePeek}>
+<Peek
+  open={Boolean(target)}
+  {label}
+  {where}
+  {back}
+  {closeLabel}
+  {full}
+  {depth}
+  phone={phone.current}
+  contentKey={key}
+  onclose={(opts) => void closePeek(opts)}
+  onback={backInPeek}
+>
   {#key key}
     {#if target?.kind === 'date' && records.date.component}
       <records.date.component id={target.id} />
