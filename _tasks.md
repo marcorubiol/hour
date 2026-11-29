@@ -63,8 +63,8 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 184 La gira en Hoy: una tira de días con «día 3 de 5» y «Volver a hoy» (carril 3 de la propuesta). Después de 182.
 - [ ] 185 Probar en un iPhone real la hoja (gestos en Safari), la isla de pulgar (los dos toques dentro de la cápsula, el campo
   encima del teclado) y el bolsillo sin conexión (G5) en modo avión.
-- [ ] 191 Restos de pasadas RLS en `playwright` (27 funciones `zzz-rls-list-*`, sus conversaciones «ZZZ RLS List…», fechas
-  «E2E Date… edited»): borrar con OK de Marco; mantienen rojo `desk:137`. La causa está corregida en #108.
+- [x] 191 Restos de pasadas RLS en `playwright`: borrado lógico el 30-11 con OK de Marco (27 funciones, 27 conversaciones,
+  6 fechas; ids en `build/coordination/limpieza-playwright-2911.md`, fuera de git). `desk:137` en verde.
 - [ ] 186 «Waiting for you» / «Te espera»: a Marco le cuesta entenderlo; revisarlo con Conversaciones.
 - [ ] 187 Selector de compañía (compañías, espectáculos, líneas): le desconcierta un poco; mirarlo.
 - [ ] 188 Estética general de Cuentas: no le gusta; una pasada propia.
