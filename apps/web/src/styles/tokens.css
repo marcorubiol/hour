@@ -937,6 +937,15 @@
        installed (viewport-fit=cover makes env() real), added, not maxed. */
     --lensbar-pad: var(--space-xs);
     --lensbar-foot: calc(var(--lensbar-pad) + env(safe-area-inset-bottom));
+    /* The whole bar of sections, from its top edge to the glass. */
+    --lensbar-block: calc(var(--lensbar-pad) + var(--lensbar-height) + var(--lensbar-foot));
+    /* THE THUMB'S ISLAND (ADR-305): on a phone, over the sections, the field
+       with what you see inside it and the «+». Its row is the finger's reach;
+       the capsule and the «+» are drawn at --control-size-m inside it, what
+       you see at --control-size-s. No rule over it: a short fade
+       (--isle-fade) that keeps no room and only quiets what scrolls under. */
+    --isle-row: max(var(--control-size-m), var(--touch-target));
+    --isle-fade: var(--space-m);
     /* Hoy apart (Marco, 20-10): the portada is not a fourth lens, so a
        hairline stands between it and the three, with this air on each side,
        on a desktop and in the phone's bar alike. */
@@ -1034,12 +1043,13 @@
   /* theme: `<html data-theme="presenter" data-mode="dark">`.        */
 
   /* On a phone the sections are a bar at the foot of every /h page
-     (LensSwitcher): the page, its toasts and its sticky bars give it room.
+     (LensSwitcher), and the thumb's island sits on it (ADR-305): the page,
+     its toasts and its sticky bars give both room.
      An open conversation is a chat at full screen, without the bar
      (punto 110): its page carries `data-chat-open` and the bar steps out. */
   @media (max-width: 47.999rem) {
     :root:has(.lensswitch-wrap):not(:has([data-chat-open])) {
-      --shell-foot: calc(var(--lensbar-pad) + var(--lensbar-height) + var(--line-hairline) + var(--lensbar-foot));
+      --shell-foot: calc(var(--isle-row) + var(--lensbar-block));
     }
   }
 

@@ -29,7 +29,7 @@
    */
 
   import { createQuery } from '@tanstack/svelte-query';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { ownedStore } from '$lib/owned-store.svelte';
   import {
@@ -65,6 +65,8 @@
   import { organizationCreateQueryOptions } from '$lib/directory-create';
   import { paletteFindRows, paletteSearchQueryOptions, paletteSearchTerm } from '$lib/palette-search';
   import { enterAct, rowAct, rowAside, type PaletteMode } from '$lib/palette-mode';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { MOBILE_QUERY } from '$lib/breakpoints';
 
   // El mismo par que usa el Planner: el locale detectado y su etiqueta BCP-47.
   const locale = appLocale();
@@ -725,14 +727,41 @@
     else openRow(r);
   }
 
+  // ON A PHONE, THE ISLAND'S CAPSULE OPENS (ADR-305): the palette sits at
+  // the foot, its field where the island was and over the keyboard when it
+  // is up, results above it and a × where the «+» was. Safari on iPhone does
+  // not move what is fixed when the keyboard opens: the visual viewport says
+  // how much of the screen it took.
+  const phone = new MediaQuery(MOBILE_QUERY, false);
+  let keyboard = $state(0);
+  $effect(() => {
+    const vv = typeof window === 'undefined' ? null : window.visualViewport;
+    if (!open || !phone.current || !vv) return;
+    const measure = () => {
+      keyboard = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    };
+    measure();
+    vv.addEventListener('resize', measure);
+    vv.addEventListener('scroll', measure);
+    return () => {
+      vv.removeEventListener('resize', measure);
+      vv.removeEventListener('scroll', measure);
+      keyboard = 0;
+    };
+  });
+  let panelEl: HTMLDivElement | undefined = $state();
+
   // Reset + pre-stage the active scope whenever the palette opens.
+  // «Añadir» on a phone brings no keyboard until the field is touched: what
+  // this screen makes is three taps away, not behind the keys.
   $effect(() => {
     if (open) {
       query = '';
       drill = null;
       staged = [...initialTokens];
       cur = 0;
-      tick().then(() => inputEl?.focus());
+      const typeFirst = !(untrack(() => phone.current) && untrack(() => mode) === 'add');
+      tick().then(() => (typeFirst ? inputEl : panelEl)?.focus());
     }
   });
 
@@ -806,8 +835,9 @@
 </script>
 
 {#if open}
-  <div class="cmdk__scrim" role="presentation" onmousedown={() => (open = false)}>
+  <div class="cmdk__scrim" role="presentation" style:--keyboard="{keyboard}px" onmousedown={() => (open = false)}>
     <div
+      bind:this={panelEl}
       class="cmdk"
       role="dialog"
       aria-modal="true"
@@ -823,6 +853,7 @@
         <p class="cmdk__head">{t('palette.add_head', locale)}</p>
       {/if}
       <div class="cmdk__search">
+        <span class="cmdk__field">
         <svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
           <circle cx="6.2" cy="6.2" r="4.2" />
           <path d="M9.4 9.4 12 12" />
@@ -840,6 +871,17 @@
           onkeydown={onInputKey}
         />
         <span class="cmdk__esc keys">{t('palette.esc', locale)}</span>
+        </span>
+        <!-- A phone's way out, where the island's «+» was (ADR-305). -->
+        <button
+          type="button"
+          class="cmdk__close hit"
+          aria-label={t('palette.close_aria', locale, {
+            what: t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale),
+          })}
+          onclick={() => (open = false)}
+          ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" /></svg></button
+        >
       </div>
 
       <div class="cmdk__list" role="listbox" aria-label={t('palette.results', locale)}>
@@ -1051,6 +1093,13 @@
   .cmdk__search input::placeholder {
     font-size: var(--text-s);
     color: color-mix(in oklch, var(--text-faint) 55%, transparent);
+  }
+  /* The field's own cell: nothing of its own beside a phone (below). */
+  .cmdk__field {
+    display: contents;
+  }
+  .cmdk__close {
+    display: none;
   }
   .cmdk__esc {
     flex: none;
@@ -1319,5 +1368,110 @@
   .cmdk__foot-new button:hover {
     color: var(--text-color);
     border-color: var(--text-muted);
+  }
+
+  /* ON A PHONE, AT THE FOOT (ADR-305): the island's capsule opens into the
+     field. The panel rests on the keyboard when it is up, else where the
+     island was (over the bar of sections); the field is its last row, a
+     capsule with the × beside it at the island's measures, and the results
+     read upward from it. The keyboard hints go: there are no keys. */
+  @media (max-width: 47.999rem) {
+    .cmdk__scrim {
+      align-items: flex-end;
+      padding: 0;
+      padding-block-end: max(var(--keyboard), var(--lensbar-block));
+    }
+    .cmdk {
+      display: flex;
+      flex-direction: column;
+      inline-size: 100%;
+      max-block-size: calc(100dvh - var(--keyboard) - var(--sheet-top));
+      border-inline: 0;
+      border-block-end: 0;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+    .cmdk__list {
+      order: 1;
+      flex: 1 1 auto;
+      min-block-size: 0;
+      max-block-size: none;
+    }
+    .cmdk__staged {
+      order: 2;
+    }
+    .cmdk__foot {
+      order: 3;
+    }
+    .cmdk__foot > .keys {
+      display: none;
+    }
+    .cmdk__search {
+      order: 4;
+      gap: var(--space-s);
+      block-size: var(--isle-row);
+      box-sizing: content-box;
+      padding-block: var(--space-xs);
+      padding-inline: var(--space-l);
+      border-block-end: 0;
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .cmdk__field {
+      display: flex;
+      flex: 1 1 auto;
+      align-items: center;
+      gap: var(--space-s);
+      min-inline-size: 0;
+      block-size: var(--control-size-m);
+      padding-inline: var(--space-m);
+      border: var(--line-hairline) solid var(--text-muted);
+      border-radius: var(--radius-circle);
+      background: var(--bg);
+    }
+    /* A field on a touch screen is never under 16 px (Safari zooms in). */
+    .cmdk__search input,
+    .cmdk__search input::placeholder {
+      font-size: var(--text-field-min);
+    }
+    .cmdk__esc {
+      display: none;
+    }
+    .cmdk__close {
+      position: relative;
+      flex: none;
+      display: inline-grid;
+      place-items: center;
+      inline-size: var(--control-size-m);
+      block-size: var(--control-size-m);
+      padding: 0;
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-circle);
+      background: var(--bg);
+      color: var(--heading-color);
+      cursor: pointer;
+    }
+    .cmdk__close svg {
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: var(--mark-stroke);
+      stroke-linecap: round;
+    }
+    .cmdk__close:focus-visible {
+      outline: var(--focus-width) solid var(--focus-color);
+      outline-offset: var(--focus-offset);
+    }
+  }
+  @media (max-width: 47.999rem) and (prefers-reduced-motion: no-preference) {
+    .cmdk {
+      animation: cmdk-rise var(--morph-duration) var(--ease-snappy);
+    }
+  }
+  @keyframes cmdk-rise {
+    from {
+      transform: translateY(var(--sheet-slide));
+      opacity: 0;
+    }
   }
 </style>

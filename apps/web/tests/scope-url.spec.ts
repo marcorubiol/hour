@@ -23,10 +23,12 @@ const FIXTURE_SPACE_TOKEN = 's:playwright';
 const FIXTURE_PROJECT_TOKEN = 'p:019f21d2-7482-77e6-9ad9-27d881cff305';
 
 // What you see is the selector at the top of the frame (S10, ADR-281):
-// «<company> · All ▾», named «What you see: … Change». Scoped, it carries
+// «<company> · All ▾», named «What you see: … Change»; on a phone the chip in
+// the thumb's island, which carries you too, «What you see and your account:
+// … Change» (ADR-305). Scoped, it carries
 // `data-scoped`. The field beside it only searches; the saved scopes and the
 // recents are the palette's first rows with nothing typed (ADR-203 § 6).
-const picker = (page: Page) => page.getByRole('button', { name: /^What you see: / });
+const picker = (page: Page) => page.getByRole('button', { name: /^What you see(?: and your account)?: / });
 const scopedPill = (page: Page) => page.locator('.pick[data-scoped]');
 const everythingPill = (page: Page) => page.locator('.pick:not([data-scoped])');
 const searchField = (page: Page) => page.locator('.field__open');
@@ -215,11 +217,12 @@ for (const width of [1440, 390] as const) {
       const pick = picker(page);
       await expect(scopedPill(page)).toBeVisible();
       await expect(pick).toHaveAttribute('aria-expanded', 'false');
-      // In the frame's bar, never in the lens's title row.
-      await expect(page.locator('.shell__top .pick')).toHaveCount(1);
+      // In the frame (the bar; on a phone the thumb's island), never in the lens's title row.
+      await expect(page.locator(phone ? '.shell__isle .pick' : '.shell__top .pick')).toHaveCount(1);
       await expect(page.locator('.lenshead__titlerow .pick')).toHaveCount(0);
-      // A finger's height on a phone.
-      if (phone) expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      // A finger's reach on a phone: the drawn chip is 32 px, the reach the
+      // island's row (ADR-287, `.hit`; the guard measures it).
+      if (phone) await expect(pick).toHaveClass(/\bhit\b/);
 
       await pick.click();
       await expect(pick).toHaveAttribute('aria-expanded', 'true');

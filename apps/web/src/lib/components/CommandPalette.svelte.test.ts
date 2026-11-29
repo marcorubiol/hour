@@ -46,7 +46,15 @@ function mount(open = true) {
 }
 
 describe('CommandPalette: la búsqueda', () => {
+  // A desk, not a phone: the palette asks (ADR-305: on a phone it opens at the foot).
+  const realMatch = window.matchMedia;
   beforeEach(() => {
+    window.matchMedia = ((q: string) => ({
+      matches: false,
+      media: q,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof window.matchMedia;
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -56,6 +64,7 @@ describe('CommandPalette: la búsqueda', () => {
     );
   });
   afterEach(() => {
+    window.matchMedia = realMatch;
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });

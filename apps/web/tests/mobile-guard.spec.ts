@@ -73,7 +73,8 @@ async function phoneFaults(page: Page): Promise<string[]> {
       }
       return { w, h };
     };
-    for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary')) {
+    // The thumb's island (ADR-305) lives outside `main`, and is touched most.
+    for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary, .shell__isle button')) {
       if (!visible(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 2 || r.height <= 2) continue;
