@@ -68,6 +68,7 @@
   import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
   import { keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { normPlace } from '$lib/places';
 
   interface Props {
     open?: boolean;
@@ -169,7 +170,10 @@
       return p.kind !== 'avoid' && !(k && shown.has(k));
     });
   });
-  let found = $derived(searched.slice(0, Math.max(2, 5 - ours.length)));
+  /* A place you wrote by hand that the search also brought (same name): once,
+     as yours, with your note. */
+  let oursByName = $derived(new Set(ours.filter((p) => !keptKey(p) && p.name).map((p) => normPlace(p.name!))));
+  let found = $derived(searched.filter((p) => !oursByName.has(normPlace(p.name))).slice(0, Math.max(2, 5 - ours.length)));
   /** The search cannot answer here: no provider, no quota, an error. The app's map can. */
   let offline = $derived(Boolean(answer && (!answer.configured || answer.places == null)) || $eatQuery.isError);
 
@@ -464,7 +468,7 @@
               <div class="eat__acts">
                 {@render act(p.id, name, pickOfKept(p), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
                 {#if p.display?.maps_uri}<a class="eat__btn" href={p.display.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
-                  >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
+                  >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} fallback="google" changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
                 <button type="button" class="eat__btn" disabled={busy !== null} data-testid="eat-edit" onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
               </div>
             </li>
