@@ -6,9 +6,9 @@
    * or ten tiles at most (`$lib/hoy` comingTiles, ADR-205). THE PLANNER CARD
    * (ADR-250): on a phone and on a wide desktop the grid ends in a card of
    * the same family that opens the Planner. Since 29-11 it is the grid's
-   * whole last row, left to right, whatever the number of days (Marco: «la
-   * palabra Planner debería ocupar todo el espacio»): one cell beside the
-   * last day read as one more day. It replaces the «Planner →» of the
+   * whole last row (Marco: «la palabra Planner debería ocupar todo el
+   * espacio»), and it fills what a half-empty last row of days leaves free
+   * beside the last day (#98), on the phone's two columns too. It replaces the «Planner →» of the
    * block's head. Between the two (one column, ten tiles), «Planner →» stays
    * a low quiet row at the foot.
    *
@@ -736,6 +736,11 @@
     }
     .tile__falta {
       grid-column: 1 / -1;
+    }
+    /* The door beside a lone last day, the rest of that row (as on the
+       desktop grid, Marco 29-11); after a full row, a row of its own. */
+    .coming__cell--door[data-r2='1'] {
+      grid-column: span 1;
     }
     /* The Planner card (ADR-250): the grid's last row, like the tiles. */
     .tile.tile--end {
