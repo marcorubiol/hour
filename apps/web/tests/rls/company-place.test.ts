@@ -1,6 +1,7 @@
 /**
  * RLS (repaso 28-11, ADR-276): the company's places (`company_place`, G2) and
- * the Google Maps quota (`maps_take`), `20261128180000_company_place`.
+ * the maps quota (`maps_take`), `20261128180000_company_place`; any
+ * provider's place and the monthly quota, `20261129110000_maps_providers` (ADR-294).
  *
  * Fixes:
  *   - a member of the space writes, reads, patches and deletes a place; who
@@ -17,7 +18,7 @@
  *     leg id below is random, so it is «not of this space» as well.
  *
  * In `playwright`: what it creates it deletes. Each `maps_take` spends one
- * ticket of today's quota of the space (150/60/200): harmless.
+ * ticket of this month's quota of the space (400/200/300/1000): harmless.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -89,6 +90,23 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
     expect((await del(id, null)).rows.length).toBe(0);
     expect((await del(id)).rows.length).toBe(1);
     made.shift();
+  });
+
+  test('a place of any provider (ADR-294): one per provider and id; of Google only the id', async () => {
+    type Row = { id: string; place_provider: string | null; place_ref: string | null; google_place_id: string | null; name: string | null };
+    const ref = `node/${Date.now()}`;
+    const a = await pgPost<Row>('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_provider: 'osm', place_ref: ref, name: 'Zzz OSM', address: 'Zzz 1' });
+    expect(a.status).toBe(201);
+    made.push(a.rows[0]!.id);
+    expect(a.rows[0]).toMatchObject({ place_provider: 'osm', place_ref: ref, name: 'Zzz OSM', google_place_id: null });
+    expect((await pgPost('company_place', jwt, { workspace_id: workspaceId, kind: 'avoid', place_provider: 'osm', place_ref: ref })).status).toBe(409);
+    // An id needs its provider (23514).
+    expect((await pgPost('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_ref: `node/${RUN.length}` })).status).toBe(400);
+    // Google through the neutral pair: the id is mirrored, the name dropped (its terms).
+    const g = await pgPost<Row>('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_provider: 'google', place_ref: `zzz-g-${RUN}`, name: 'Not kept' });
+    expect(g.status).toBe(201);
+    made.push(g.rows[0]!.id);
+    expect(g.rows[0]).toMatchObject({ google_place_id: `zzz-g-${RUN}`, name: null });
   });
 
   test('anon reads no place and writes none, nor the quota', async () => {
