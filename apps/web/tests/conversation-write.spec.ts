@@ -336,10 +336,14 @@ test.describe('conversation write, on its page', () => {
 
     await page.getByTestId('composer-to-log').click();
     const form = page.getByTestId('contact-log');
-    await expect(form.getByRole('button', { name: 'Call', pressed: true })).toBeVisible();
-    await expect(form.getByRole('button', { name: 'Me', pressed: true })).toBeVisible();
-    await expect(form.getByRole('button', { name: 'Now', pressed: true })).toBeVisible();
-    await page.getByRole('textbox', { name: 'What was said…' }).fill(mark);
+    // Without a mailbox, «Log» opens on an email of theirs (C6, ADR-264): the call
+    // is picked, and who started says it with the verb.
+    await form.getByRole('button', { name: 'Call', exact: true }).click();
+    await form.getByRole('button', { name: 'I called', exact: true }).click();
+    await expect(form.getByRole('button', { name: 'Call', exact: true, pressed: true })).toBeVisible();
+    await expect(form.getByRole('button', { name: 'I called', exact: true, pressed: true })).toBeVisible();
+    await expect(form.getByRole('button', { name: 'Now', exact: true, pressed: true })).toBeVisible();
+    await page.getByRole('textbox', { name: /^What (was said|you said or what they said)…$/ }).fill(mark);
 
     const posted = page.waitForResponse(
       (r) =>

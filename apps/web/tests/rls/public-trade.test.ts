@@ -77,7 +77,8 @@ describe.skipIf(!envReady())('RLS: public road sheet says the trade (143)', () =
     const b = one<Record<string, unknown>>(pub.data)!;
     expect(b.trade).toBe(trade);
     expect(['stage', 'music']).toContain(b.trade);
-    // Lo que una hoja de papel devolvía antes (20261106100000), más `trade`.
+    // Lo que una hoja de papel devolvía antes (20261106100000), más `trade` y,
+    // desde 20261128150000 (ADR-270), `stays`.
     expect(Object.keys(b).sort()).toEqual(
       [
         'assets',
@@ -89,6 +90,7 @@ describe.skipIf(!envReady())('RLS: public road sheet says the trade (143)', () =
         'performance',
         'project',
         'role',
+        'stays',
         'trade',
         'travel',
         'venue',

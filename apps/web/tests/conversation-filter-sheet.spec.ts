@@ -47,18 +47,19 @@ test.describe('Difusión on a phone', () => {
     const open = main.locator('button.conversations__filter-open');
     await expect(open).toBeVisible();
     await expect(open).toHaveAccessibleName('Filter');
-    await expect(main.getByLabel('Relation', { exact: true })).toBeHidden();
+    await expect(main.getByLabel('Type', { exact: true })).toBeHidden();
 
     await open.click();
     const sheet = page.getByRole('dialog', { name: 'Filter' });
     await expect(sheet).toBeVisible();
     await expect(open).toHaveAttribute('aria-expanded', 'true');
-    // The first field (the Tag, with two tags or more; else the Relation) takes the focus;
+    // The first field (the Tag, with two tags or more; the Line; else the Area) takes the focus;
     // the page behind is out of reach (a modal dialog).
-    await expect(sheet.locator('select').first()).toBeFocused();
+    await expect(sheet.locator('select, input').first()).toBeFocused();
 
-    await sheet.getByLabel('Relation', { exact: true }).selectOption('talking');
-    await expect(page).toHaveURL(/relacion=talking/);
+    // The relation left the sheet for the stages (ADR-261 § 2); the Type stays.
+    await sheet.getByLabel('Type', { exact: true }).selectOption('festival');
+    await expect(page).toHaveURL(/clase=festival/);
     await expect(sheet).toBeVisible();
 
     await page.keyboard.press('Escape');
@@ -67,7 +68,7 @@ test.describe('Difusión on a phone', () => {
     await expect(open).toHaveAccessibleName('Filter, 1 on');
 
     await main.locator('.conversations__active').getByRole('button', { name: /^Remove «/ }).click();
-    await expect(page).not.toHaveURL(/relacion=/);
+    await expect(page).not.toHaveURL(/clase=/);
     await expect(open).toHaveAccessibleName('Filter');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -104,7 +105,7 @@ test.describe('Difusión on a phone', () => {
     await waitForLoaded(page);
 
     const main = page.getByRole('main');
-    await expect(main.getByLabel('Relation', { exact: true })).toBeHidden();
+    await expect(main.getByLabel('Type', { exact: true })).toBeHidden();
     await expect(main.getByLabel('Order', { exact: true })).toBeHidden();
     const open = main.locator('button.conversations__filter-open');
     // The tag of the address is one filter on.
@@ -112,7 +113,7 @@ test.describe('Difusión on a phone', () => {
     await open.click();
     const sheet = page.getByRole('dialog', { name: 'Filter' });
     await expect(sheet.getByLabel('Tag', { exact: true })).toHaveValue('sales');
-    await expect(sheet.getByLabel('Relation', { exact: true })).toBeVisible();
+    await expect(sheet.getByLabel('Type', { exact: true })).toBeVisible();
     await expect(sheet.getByLabel('Order', { exact: true })).toBeVisible();
   });
 });

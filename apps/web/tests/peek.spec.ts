@@ -167,15 +167,30 @@ test.describe('the vistazo (ADR-139 p1)', () => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await readOnly(page);
-    // From the Planner: a conversation row never peeks (ADR-176), a performance does.
+    // On a phone what has a page opens its page (ADR-248 § 2); a date has none,
+    // so it opens in the panel, the whole screen.
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    // On a phone the Agenda draws a date as its row's button (no page, so no link).
+    const slip = page.locator('main button.slip, main [data-testid="agenda-row"] button.ag__what').first();
+    if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
+    await slip.click();
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    const box = await peek.boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(389);
+  });
+
+  test('on a phone a performance opens its page, not the panel (ADR-248 § 2)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     const link = page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
-    const peek = page.getByTestId('peek');
-    await expect(peek).toBeVisible({ timeout: 15_000 });
-    const box = await peek.boundingBox();
-    expect(box?.width).toBeGreaterThanOrEqual(389);
+    await page.waitForURL(/\/performance\//, { timeout: 15_000 });
+    await expect(page.getByTestId('peek')).toBeHidden();
   });
 });

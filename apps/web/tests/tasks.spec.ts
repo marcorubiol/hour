@@ -76,6 +76,15 @@ test.describe('tasks — Desk feed + line module', () => {
     page,
   }) => {
     test.setTimeout(120_000);
+    // From 22h to 8h Hoy folds «Waiting for you» to its words and has no «See
+    // all by day» (H5, ADR-270 § 3), so the page's clock is set back to 21h30.
+    const h = new Date().getHours();
+    if (h < 8 || h >= 22) {
+      const evening = new Date();
+      if (h < 8) evening.setDate(evening.getDate() - 1);
+      evening.setHours(21, 30, 0, 0);
+      await page.clock.install({ time: evening });
+    }
     await openApp(page);
     const wsId = await playwrightWsId(page);
     expect(wsId, 'playwright workspace reachable').not.toBeNull();
@@ -83,7 +92,8 @@ test.describe('tasks — Desk feed + line module', () => {
 
     // The composer waits behind «+» (ADR-117, ADR-148; «+ Add» on a desktop). The scoped URL makes
     // the fixture workspace its explicit default: assert that before writing.
-    await page.getByRole('button', { name: /^(New task|Add)$/ }).click();
+    // The frame's own «+» (S5, ADR-282) is outside main: the Desk's is the one in the page.
+    await page.getByRole('main').getByRole('button', { name: /^(New task|Add)$/ }).click();
     const title = page.getByRole('textbox', { name: /new task/i });
     const composer = page.locator('form').filter({ has: title });
     await title.fill(TASK_FREE);
