@@ -309,15 +309,10 @@
   });
   // `act=invoice` on a draft opens «Emitir» in Cuentas.
   let issueHref = $derived(booksHref(projectId, { boloId: id, act: 'invoice', here }));
+  // Never hidden for lack of data (Marco, 29-11): without a fee it is still
+  // here, and Cuentas asks for the fee first and then opens the invoice.
   let canInvoice = $derived(
-    lensOn('books') &&
-      !!bolo &&
-      !!money &&
-      !money.doc &&
-      money.contracted &&
-      money.fee !== null &&
-      money.fee > 0 &&
-      (space?.invoicing_mode ?? 'legal') !== 'off',
+    lensOn('books') && !!bolo && !!money && !money.doc && money.contracted && (space?.invoicing_mode ?? 'legal') !== 'off',
   );
   let conversationHref = $derived(
     bolo?.conversation_id && workspaceSlug ? `/h/${workspaceSlug}/conversation/${bolo.conversation_id}` : null,

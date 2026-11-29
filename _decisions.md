@@ -9906,3 +9906,39 @@ primero que hay que mirar en el teléfono antes de cerrar el carril.
 
 **Cómo se revierte.** Revertir el PR: vuelven el panel lateral, la pantalla entera del móvil y la página de la función
 en el móvil.
+
+## [2026-11-29] ADR-301 · Cuentas: un solo aviso de datos fiscales, que se puede quitar; los verbos de fila son palabras (enmienda ADR-295 § 1 y ADR-259 § 9)
+
+**Contexto.** Marco (29-11, producción, móvil a 390 px, Cuentas con «Todo»): dos avisos ámbar seguidos, uno por
+espacio («…demo's tax details are missing · Complete now» y el de testing). Quiere uno solo que diga todo lo que
+falta y una sola acción. No todo el mundo factura con Hour: el aviso tiene que poder quitarse sin que lo que falta
+desaparezca. Regla general suya: ocultar botones es mala idea. Y «Ha pagado» en las filas de «Me deben» y «Debo»
+le parece enorme.
+
+**Decisión.**
+1. **Un aviso para todos los espacios** que facturan en serio y no tienen sus datos fiscales: «Para emitir facturas
+   faltan los datos fiscales de demo y testing (NIF y ciudad)». Con un solo espacio, «…de tu compañía: NIF y
+   ciudad». Los campos se dicen cuando faltan algunos; si no hay ninguno (sin ficha), no se enumeran los cinco.
+   Sigue siendo el ámbar de la pantalla si algo de alguno espera factura (ADR-284). **Una acción**, «Completar
+   ahora»: abre la hoja del primer espacio que puedes completar y, al guardarla completa, pasa al siguiente en la
+   misma hoja (`IssuerFiscalDialog` gana `oncomplete`). Si no puedes completar ninguno, el aviso dice quién lo hace.
+2. **«Ahora no» lo quita**, por persona y por espacio, en su fila de `help_seen` (`/api/me/help`, clave
+   `event:fiscal_<id sin guiones>`): sin migración, vale en todos sus dispositivos y vuelve con «Volver a ver las
+   ayudas». Un espacio nuevo sin datos sí vuelve a salir. Al quitarlo, un aviso dice dónde sigue: cada borrador dice
+   lo que le falta y «Emitir» lo completa (ADR-295 § 2 y § 3), y Ajustes › Espacio.
+3. **Ningún verbo de facturar se esconde por falta de datos.** En la ficha del bolo, «Hacer factura» ya no
+   desaparece sin caché: lleva a Cuentas, que pide primero el caché («Para facturar, primero el caché») y al guardarlo
+   abre la factura. Los demás de Cuentas ya se veían siempre (repasados: portada, «Pide atención», libro,
+   Documentos, «Emitir»).
+4. **Los verbos de fila son palabras, no cajas:** «Ha pagado», «Recordar», «Hacer factura», «Emitir», «Completar» y
+   «Pagado» en las tarjetas, en «Pide atención» y en el libro. Sin borde ni fondo ni relleno lateral (la palabra se
+   alinea con el importe); el principal en tinta y subrayado fino, el segundo en gris. El alcance de 44 px sigue
+   siendo el `::after` invisible de `base.css` (ADR-287), medido a 390 px. Todo por tokens.
+
+**De paso.** La regla del móvil que pone el verbo de «Pide atención» en su columna apuntaba a `.btn`, una clase que
+`Button` no lleva; ahora a `[class*="btn--"]`.
+
+**Cambios de datos.** Ninguno: ni esquema ni caché del dispositivo (`IssuerReadiness.missing` se deriva de la misma
+respuesta).
+
+**Cómo se revierte.** Revertir el PR de la rama `claude/cuentas-aviso`.
