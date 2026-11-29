@@ -167,14 +167,18 @@ test.describe('the sheet (ADR-300)', () => {
     const sheet = page.getByTestId('peek-sheet');
     const box = await sheet.boundingBox();
     expect(box!.x).toBeGreaterThan(0);
-    await expect(peek.getByTestId('peek-where')).toBeVisible();
+    // It says the day of what was touched: «Planner · Tue 1 Dec».
+    await expect(peek.getByTestId('peek-where')).toHaveText(/^Planner · \S+ \d{1,2} \S+$/);
+    // What was touched grew into the sheet: it is lifted while the sheet is open.
+    await expect(page.locator('[data-peek-lifted]')).toHaveCount(1);
     // The focus is on the record's title, not lost on the page.
     await expect(peek.locator('h1').first()).toBeFocused({ timeout: 15_000 });
 
-    // A click on the veil closes it, like Esc.
+    // A click on the veil closes it, like Esc, and the sheet goes back to it.
     await page.mouse.click(5, 300);
     await expect(peek).toBeHidden();
     await expect(page).toHaveURL(/view=agenda/);
+    await expect(page.locator('[data-peek-lifted]')).toHaveCount(0);
   });
 
   test('another record from inside replaces the first: one way back by name, one gesture to the lens', async ({ page }) => {

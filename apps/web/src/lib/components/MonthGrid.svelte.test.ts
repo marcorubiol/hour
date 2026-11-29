@@ -72,6 +72,8 @@ describe('MonthGrid — crear en el día de la celda', () => {
     const slip = cellOf(DAY).querySelector<HTMLElement>('.slip')!;
     await fireEvent.click(slip.querySelector('button, a') ?? slip);
     expect(onDayOpen).not.toHaveBeenCalled();
+    // The date opens growing from its slip (ADR-300).
+    expect(onDateOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: dates[0]!.kind }), slip);
   });
 
   it('a double click on the free space creates on that day; a single one does not', async () => {

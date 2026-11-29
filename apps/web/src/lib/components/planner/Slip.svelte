@@ -72,7 +72,8 @@
      * (`<button class="ag3me">`). Without this a date drawn on the month is
      * inert, and the only way to change a rehearsal's hour disappears.
      */
-    onOpen?: () => void;
+    /** With the slip itself: the sheet grows from it (ADR-300). */
+    onOpen?: (el: HTMLElement) => void;
     /**
      * THE CLASH, drawn on exactly the two slips it is between.
      *
@@ -324,7 +325,7 @@
     style={slip.project ? `--c: ${accentVarFor(slip.project)}` : undefined}
     title={slip.title}
     bind:this={el}
-    onclick={onOpen}>{@render body()}</button
+    onclick={(e) => onOpen?.(e.currentTarget)}>{@render body()}</button
   >
 {:else}
   <span

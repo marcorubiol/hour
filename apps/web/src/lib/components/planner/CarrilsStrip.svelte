@@ -130,7 +130,7 @@
     /** The head's red '!' — the page opens the decision at that day. */
     onClashDay: (iso: string) => void;
     /** A date slip has no page of its own; its edit dialog opens here. */
-    onDateOpen?: (dateId: string) => void;
+    onDateOpen?: (dateId: string, from?: Element) => void;
     /* THE GROUP HAS NO MARK. A space is an address, not a subject — its
        name runs down the rail, and identity belongs to the projects in the
        rows (see IdentityMark's «one mark, two levels»). The `groupMark`
@@ -737,7 +737,7 @@
                       clash={m ? m.clash : 'none'}
                       clashPeople={m?.people ?? false}
                       onOpen={onDateOpen && p.event.kind !== 'perf'
-                        ? () => onDateOpen(p.event.id)
+                        ? (el) => onDateOpen(p.event.id, el)
                         : undefined}
                     />
                   </span>

@@ -101,7 +101,7 @@
         (and `N` on a focused day) reports its ISO date. No «+» (ADR-299). */
     onDayCreate?: (isoDate: string) => void;
     /** When given, date chips open — the page owns the edit dialog. */
-    onDateOpen?: (d: DateEvent) => void;
+    onDateOpen?: (d: DateEvent, from?: Element) => void;
     /**
      * The day NUMBER is a door to that day's own drawing.
      *
@@ -720,7 +720,8 @@
     hours: SlipVM['time'][];
     /** Hay fila ese día. Un hueco en medio de la tanda es un día sin nada. */
     filled: boolean;
-    open: (() => void) | null;
+    /** With the door pressed: the sheet grows from it (ADR-300). */
+    open: ((from: Element) => void) | null;
     href: string | null;
   };
   type WeekSeries = {
@@ -750,7 +751,7 @@
         funciones, la hora que el slip resuelva. */
     at: string;
     time: SlipVM['time'];
-    open: (() => void) | null;
+    open: ((from: Element) => void) | null;
     href: string | null;
   };
 
@@ -775,7 +776,7 @@
             iso: day.iso,
             at: d.starts_at,
             time: sl.time,
-            open: onDateOpen ? () => onDateOpen?.(d) : null,
+            open: onDateOpen ? (from) => onDateOpen?.(d, from) : null,
             href: null,
           },
           sl,
@@ -1350,14 +1351,15 @@
               <span class="cal__bar-doors" style="grid-template-columns: repeat({s.cells.length}, minmax(0, 1fr))">
                 {#each s.cells as c (c.iso)}
                   {#if c.filled && c.href}
-                    <a class="cal__bar-door" href={c.href} aria-label="{s.label} · {c.iso}" title="{s.title} · {c.iso}"></a>
+                    <a class="cal__bar-door" href={c.href} data-peek-day={c.iso} aria-label="{s.label} · {c.iso}" title="{s.title} · {c.iso}"></a>
                   {:else if c.filled && c.open}
                     <button
                       type="button"
                       class="cal__bar-door"
+                      data-peek-day={c.iso}
                       aria-label="{s.label} · {c.iso}"
                       title="{s.title} · {c.iso}"
-                      onclick={c.open}
+                      onclick={(e) => c.open?.(e.currentTarget)}
                     ></button>
                   {:else}
                     <span></span>
@@ -1455,7 +1457,7 @@
             clashPeople={cf.people[ei]}
             absent={showAbsences && Boolean(absenceHitIds?.has(entry.slip.id))}
             onMarkOpen={openMark}
-            onOpen={entry.dateRow && onDateOpen ? () => onDateOpen?.(entry.dateRow!) : undefined}
+            onOpen={entry.dateRow && onDateOpen ? (el) => onDateOpen?.(entry.dateRow!, el) : undefined}
           />
         {/each}
         {#if overflow > 0}
@@ -1487,12 +1489,13 @@
       <div
         class="cal__pick cal__pick--open"
         data-testid="month-pick"
+        data-peek-day={iso}
         transition:slide|global={PICK_UNFOLD}
       >
         {@render dayBody(iso)}
       </div>
       {:else}
-      <div class="cal__pick" data-testid="month-pick" transition:slide|global={PICK_UNFOLD}>
+      <div class="cal__pick" data-testid="month-pick" data-peek-day={iso} transition:slide|global={PICK_UNFOLD}>
         <h3 class="cal__pick-h">
           {localeWeekdayShort(iso, locale)} {Number(iso.slice(8, 10))} {localeMonthShort(iso, locale)}
           {#if onDayOpen}
@@ -1510,7 +1513,7 @@
             kindLabel={(k, voice) => dateKindLabel(k, voice)}
             stateLabel={slipState}
             stateUrgent={isUrgentHold(entry.slip)}
-            onOpen={entry.dateRow && onDateOpen ? () => onDateOpen?.(entry.dateRow!) : undefined}
+            onOpen={entry.dateRow && onDateOpen ? (el) => onDateOpen?.(entry.dateRow!, el) : undefined}
           />
         {/each}
       </div>

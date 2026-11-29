@@ -117,7 +117,7 @@
   import { ORDERED_DATE_KINDS, type RunningOrderTarget } from '$lib/running-order';
   import Dialog from '$lib/components/Dialog.svelte';
   import FeedDialog from '$lib/components/planner/FeedDialog.svelte';
-  import { currentPeek, openPeek } from '$lib/peek.svelte';
+  import { currentPeek, openPeek, peekBack, peekSheet, setPeekWhere } from '$lib/peek.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { startQueryOptions } from '$lib/first-day-query';
@@ -178,7 +178,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
-  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
+  import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
   import { peekHref } from '$lib/peek';
   import {
     holdDeadlineLabel,
@@ -1583,9 +1583,9 @@
   }
   /** A date slip has no page of its own — its vistazo opens here,
       exactly as it does from the month and the agenda. */
-  function openBoardDate(dateId: string) {
+  function openBoardDate(dateId: string, from?: Element) {
     const d = shownDates.find((x) => x.id === dateId);
-    if (d) openDate(d);
+    if (d) openDate(d, from);
   }
   /** Connector gesture — open the band scrolled to that card (§7). */
   async function jumpToDecisionCard(pairId: string) {
@@ -3386,9 +3386,30 @@
   // While the vistazo is open it owns the keyboard, like a dialog.
   let peekOpen = $derived(currentPeek() !== null);
 
-  function openDate(d: DateEvent) {
-    openPeek({ kind: 'date', id: spanSourceId(d.id) });
+  function openDate(d: DateEvent, from?: Element) {
+    openPeek({ kind: 'date', id: spanSourceId(d.id) }, { from: from?.closest('[data-peek-from]') ?? from });
   }
+
+  // THE SHEET SAYS WHICH DAY IT CAME FROM (ADR-300): «Planificador · mar 1
+  // dic». The day is the one of what was touched (its door, its cell, its
+  // agenda day, the day opened in place); in the Day view, the day on screen.
+  // Only the first ficha: one opened from inside the sheet is not of this day.
+  function dayOfTouched(el: HTMLElement): string | null {
+    return (
+      el.closest<HTMLElement>('[data-peek-day]')?.dataset.peekDay ??
+      el.closest<HTMLElement>('[data-day]')?.dataset.day ??
+      (view === 'day' ? selectedDay : null)
+    );
+  }
+  $effect(() => {
+    const from = peekSheet.from;
+    if (!currentPeek() || !from || peekBack()) return;
+    const iso = dayOfTouched(from);
+    if (!iso) return;
+    setPeekWhere(
+      `${t('lens.planner', locale)} · ${localeWeekdayShort(iso, localeTag)} ${Number(iso.slice(8, 10))} ${localeMonthShort(iso, localeTag)}`,
+    );
+  });
 
   // ── Unavailability (ADR-078 §4/§5) is a type of the quick add; it can be
   // written only while the availability and team feeds answer (contract
