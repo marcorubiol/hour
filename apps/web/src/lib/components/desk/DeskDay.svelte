@@ -50,7 +50,7 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { floorFive, leaveAlert, leaveRefresh, leaveWritten, legEnd, nextRoadLeg, type Leave } from '$lib/leave';
-  import { askLiked, placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
+  import { askLiked, placeHref, placeName, placesFor, type CompanyPlace, fromOsm } from '$lib/company-place';
   import TripStops from '$lib/components/TripStops.svelte';
   import { dayStops } from '$lib/travel-stop';
   import { dayStopsQuery } from '$lib/travel-stop-feed';
@@ -737,10 +737,13 @@
           <li>
             {#if p.kind === 'avoid'}<span>{label}</span
               >{:else if p.google_place_id}<a class="piece__factlink" href={placeHref(p, mapsPref.app ?? 'apple')} target="_blank" rel="noopener noreferrer">{label}</a
-              >{:else}<MapLink class="piece__factlink" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} changeIn="settings">{label}</MapLink>{/if}
+              >{:else}<MapLink class="piece__factlink" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} fallback="google" changeIn="settings"
+                >{label}</MapLink
+              >{/if}
             <span class="piece__placekind" data-kind={p.kind}>{t(`places.kind_${p.kind}`, locale).toLocaleLowerCase()}</span>
           </li>
         {/each}
+        {#if placesHere.some(fromOsm)}<li class="piece__placecredit">{t('stops.osm_credit', locale)}</li>{/if}
       </ul>
     </dd>
   {/if}
@@ -1534,6 +1537,11 @@
     min-block-size: var(--touch-target);
   }
   .piece__placekind {
+    color: var(--surface-focus-faint);
+  }
+  .piece__places li.piece__placecredit {
+    min-block-size: 0;
+    font-size: var(--text-2xs);
     color: var(--surface-focus-faint);
   }
   .piece__placekind[data-kind='avoid'] {

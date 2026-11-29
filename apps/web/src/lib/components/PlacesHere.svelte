@@ -16,7 +16,7 @@
   import { toStore } from 'svelte/store';
   import BlockHead from './BlockHead.svelte';
   import { t, type Locale } from '$lib/i18n';
-  import { placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
+  import { fromOsm, placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { mapsPref } from '$lib/maps-app.svelte';
   import { seenNames } from '$lib/place-names.svelte';
@@ -53,11 +53,12 @@
           <!-- No map to a place to avoid (review M3); yours open in the app this device prefers (M2). -->
           {#if p.kind !== 'avoid'}
             {#if p.google_place_id}<a class="places__map" href={placeHref(p, mapsPref.app ?? 'apple')} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
-              >{:else}<MapLink class="places__map" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
+              >{:else}<MapLink class="places__map" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} fallback="google" changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
           {/if}
         </li>
       {/each}
     </ul>
+    {#if here.some(fromOsm)}<p class="places__attr">{t('stops.osm_credit', locale)}</p>{/if}
   </section>
 {/if}
 
@@ -88,6 +89,11 @@
     .places__name {
       font-weight: 500;
       color: var(--heading-color);
+    }
+    .places__attr {
+      margin: 0;
+      font-size: var(--text-2xs);
+      color: var(--text-faint);
     }
     .places__said {
       grid-column: 1;

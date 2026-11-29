@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, keptKeys, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
+import { askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, fromOsm, keptKeys, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
 
 const WS = '00000000-0000-4000-8000-000000000001';
 const VENUE = '00000000-0000-4000-8000-0000000000aa';
@@ -67,6 +67,13 @@ describe('company places (G2)', () => {
     ];
     expect([...keptKeys(all, ['avoid'])]).toEqual(['google:g1']);
     expect([...keptKeys(all, ['favorite', 'recommended'])]).toEqual(['google:g2', 'geoapify:51abc']);
+  });
+
+  it("OpenStreetMap's data asks for its credit, through any of its providers", () => {
+    expect(fromOsm({ place_provider: 'osm' })).toBe(true);
+    expect(fromOsm({ place_provider: 'geoapify' })).toBe(true);
+    expect(fromOsm({ place_provider: 'google' })).toBe(false);
+    expect(fromOsm({ place_provider: null })).toBe(false);
   });
 
   it('a place from a provider needs its id, and an id its provider', () => {

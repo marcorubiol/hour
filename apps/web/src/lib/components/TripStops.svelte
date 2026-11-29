@@ -18,6 +18,7 @@
    * Inline, it takes the host's ink: `--stop-ink` and `--stop-faint` (a dark
    * piece passes its own).
    */
+  import { fromOsm } from '$lib/company-place';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { SvelteSet } from 'svelte/reactivity';
@@ -56,7 +57,7 @@
   const shownOf = (s: TravelStop) => (needsLookup(s) ? (display[placeKey(s.place_provider!, s.place_ref!)] ?? null) : null);
   const nameOf = (s: TravelStop) => stopName(s, shownOf(s), seenNames.map) ?? t('stops.saved_place', locale);
   const hour = (iso: string) => hourMark(dualTime(iso, tz || viewerTz, viewerTz).primary).replace(/^0(\d)/, '$1');
-  let osm = $derived((stops ?? []).some((s) => s.place_provider === 'osm'));
+  let osm = $derived((stops ?? []).some(fromOsm));
 
   // ── Taking one off, with «Deshacer» ───────────────────────────────────
   const UNDO_MS = 6000;

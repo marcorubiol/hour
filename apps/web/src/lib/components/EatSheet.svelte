@@ -68,7 +68,7 @@
   import { dualTime, hourMark } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
-  import { keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
+  import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
   import type { StopWhere } from '$lib/travel-stop';
@@ -533,6 +533,7 @@
             </li>
           {/each}
         </ul>
+        {#if ours.some(fromOsm) && !(found.length && answer?.attribution?.length)}<p class="eat__attr">{t('stops.osm_credit', locale)}</p>{/if}
       </section>
     {/if}
 

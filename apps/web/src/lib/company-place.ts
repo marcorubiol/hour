@@ -163,6 +163,10 @@ export function askLiked<P extends Pick<CompanyPlace, 'kind' | 'visit_at' | 'cre
     .sort((a, b) => Date.parse(b.visit_at!) - Date.parse(a.visit_at!));
 }
 
+/** OpenStreetMap's data, through whichever provider: ODbL asks for its credit wherever it shows (ADR-294). */
+export const OSM_PROVIDERS: ReadonlySet<string> = new Set(['osm', 'geoapify']);
+export const fromOsm = (p: { place_provider?: string | null }) => Boolean(p.place_provider && OSM_PROVIDERS.has(p.place_provider));
+
 /** A kept place's key across providers («google:ChIJ…», «geoapify:51…»), or null for one you wrote. */
 export function keptKey(p: Pick<CompanyPlace, 'google_place_id'> & Partial<Pick<CompanyPlace, 'place_provider' | 'place_ref'>>): string | null {
   if (p.place_provider && p.place_ref) return `${p.place_provider}:${p.place_ref}`;
