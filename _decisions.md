@@ -9722,3 +9722,25 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 **Cambios de datos.** Sin esquema. Cache Storage `hour-pocket` en el dispositivo; `CACHE_SCHEMA` sube en ADR-291.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/repaso-bolsillo`; el bolsillo de cada móvil se vacía al cerrar sesión.
+
+## [2026-11-29] ADR-294 · Mapas con proveedores: OpenStreetMap (Geoapify) para buscar, TomTom para la salida con tráfico, Google opcional
+
+**Contexto.** «Comer» (G1) y «Sales a las…» (G3) se construyeron sobre Google Places y Routes (ADR-276, ADR-277) con una clave que nunca se llegó a poner. Hour quiere ser mundial: a 10.000 compañías, Google costaría unos 22.000 USD al mes (2,2 USD por compañía). Marco (29-11): «alternativas … que a lo mejor no sea en Google, OpenStreetMap o algo así, para la búsqueda interna, y después nosotros ya abrimos en Google». Investigación con fuentes y fechas: `build/coordination/repaso-construccion/research-mapas-osm.md`.
+
+**Decisión.**
+1. **Una interfaz de proveedor en el Worker** (`$lib/server/maps/`): `SearchProvider` (sitios cerca de un punto, en un corredor de ruta, y dónde está una dirección) y `RouteProvider` (tiempo de un coche para una salida, con tráfico, y la ruta). La configuración elige: secretos `GEOAPIFY_API_KEY`, `TOMTOM_API_KEY`, `GOOGLE_MAPS_SERVER_KEY`, y `MAPS_SEARCH_PROVIDER` / `MAPS_ROUTE_PROVIDER` para forzar uno (sin ellas, el primero con clave: Geoapify y TomTom antes que Google). Ninguna clave llega al cliente. Sin ninguna, lo de antes: «Comer» abre la app de mapas y «Sales a las…» dice la hora escrita «sin tráfico».
+2. **Buscar: Geoapify (OpenStreetMap)**, endpoint UE. Cerca: `catering.restaurant` en un círculo de 1,5 km. En ruta: el filtro de corredor (`polyline`, 2 km a cada lado) sobre el tramo de carretera que se recorre a la hora de comer (±15 % del camino; a mitad si la comida no cae en el viaje). Lo que OpenStreetMap no mide lo estima Hour: minutos a pie (línea por 1,3 a 80 m/min) y desvío (ida y vuelta a 40 km/h).
+3. **Cuándo salir: TomTom con `arriveAt`**: una llamada por tramo (Google necesita dos o tres). Un proveedor sin tráfico no se usa para «Sales a las…»: no mejora la hora que escribió la compañía.
+4. **Abrir un sitio: un enlace**, sin API ni coste. Google Maps por defecto (nombre y dirección), o la app elegida en «Abrir mapas con»; los sitios encontrados y los propios abren directos, sin el selector, cuando no hay elección (`MapLink fallback`).
+5. **Horario y vegetariano de OpenStreetMap.** Hour lee la parte común de `opening_hours` (días, franjas, medianoche, `24/7`); lo demás es «sin horario», nunca una suposición. Como `diet:vegetarian` casi no está (2,6 % en España), el interruptor quita solo lo que dice que no y pone primero lo que dice que sí; con Google sigue siendo estricto.
+6. **Un sitio guardado de cualquier proveedor**: `company_place` gana `place_provider` + `place_ref` (como `travel_stop` de ADR-293). OpenStreetMap se guarda como `osm` + `node/123` (sobrevive a un cambio de proveedor OSM) con nombre y dirección (ODbL, con atribución); de Google, solo el id. `google_place_id` se queda y un trigger lo mantiene a la par.
+7. **Gasto**: cuota **mensual** por espacio (no diaria), en SQL: 400 rutas, 200 búsquedas, 300 geocodificaciones, 1.000 detalles (Google). Caché del Worker: sitios de OpenStreetMap 24 h, direcciones 7 días, Google como antes (30 min), **TomTom nada** (su cláusula 11.4 prohíbe servir una respuesta a otro usuario).
+8. **Atribución visible** bajo la lista: «© OpenStreetMap contributors» y «Powered by Geoapify» (o «Google Maps»), la que mande el proveedor.
+
+**Costes** (40 búsquedas y 60 rutas por compañía y mes): 100 compañías, 0 EUR; 1.000, ~110 EUR (~0,11 por compañía); 10.000, ~830 EUR (~0,08 por compañía). Peor caso con los topes: 0,40 EUR por espacio y mes en TomTom. Autoalojar (Photon + Valhalla de Europa, ~149 a 259 EUR al mes, sin tráfico) solo compensa pasadas las 10.000 compañías y solo para buscar; la interfaz ya lo permite.
+
+**Lo que se pierde frente a Google**: valoraciones (las suple la memoria de sitios de la compañía, que va primero), horarios fiables (OpenStreetMap: 14,9 % de los restaurantes de España con `opening_hours`) y el filtro vegetariano estricto.
+
+**Cambios de datos.** Migración `20261129110000_maps_providers.sql`: `maps_usage.day` → `month` (lo diario se suma en su mes), tipo `geocode`, `maps_take` con topes mensuales (misma firma); `company_place.place_provider`, `place_ref`, CHECK y único por `(espacio, proveedor, ref)`; `private.company_place_fill` mantiene `google_place_id` y la referencia neutra a la par y quita nombre y dirección de un sitio de Google. Runbook: `build/runbooks/maps-providers.md`.
+
+**Cómo se revierte.** Quitar `GEOAPIFY_API_KEY` y `TOMTOM_API_KEY` vuelve al modo sin clave (o a Google si su clave está). El código: revertir los commits de la rama `claude/repaso-mapas-osm`; las columnas nuevas pueden quedarse.
