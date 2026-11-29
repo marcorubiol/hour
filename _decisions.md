@@ -9854,6 +9854,9 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 
 ## [2026-11-29] ADR-300 · La ficha es una hoja: crece desde lo tocado, dos niveles, sin pilas (enmienda ADR-139 p1, ADR-216, ADR-223 y ADR-248 § 2 y § 3)
 
+> **Superseded by ADR-302 (2026-11-29), en las alturas de § 1 y los gestos de § 5.** La hoja del móvil tiene una sola
+> altura, la casi entera, y se abre ahí; arrastrarla abajo solo cierra o vuelve a su sitio.
+
 **Contexto.** Marco, usando producción en el móvil de gira (29-11): al abrir algo «enseguida estás muy hondo y no sabes
 dónde estás». La función abría su página, el viaje un vistazo a pantalla entera que tapaba la barra, el bolo otro
 encima, y cada «‹ Back» retrocedía uno sin decir adónde. Propuesta y prototipo en
@@ -9942,3 +9945,21 @@ le parece enorme.
 respuesta).
 
 **Cómo se revierte.** Revertir el PR de la rama `claude/cuentas-aviso`.
+
+## [2026-11-29] ADR-302 · La hoja del móvil tiene una sola altura (enmienda ADR-300 § 1 y § 5)
+
+**Contexto.** Marco, 29-11, tras probar ADR-300: dos alturas son más código y más gestos que se pisan en Safari de
+iPhone (subir el cuerpo a media altura abría la hoja en vez de desplazar el contenido, y al soltar había que decidir
+entre tres sitios).
+
+**Decisión.**
+1. **Una sola altura, la casi entera:** deja a la vista `--sheet-top` de la lente para orientarse. La hoja se abre
+   directamente ahí (subiendo desde abajo, o creciendo desde lo tocado como antes). Fuera la media (`SHEET_MEDIUM`).
+2. **Gestos:** la cabeza y el asa se arrastran hacia abajo; en el cuerpo, deslizar hacia abajo con el contenido
+   arriba del todo hace lo mismo; si no, el contenido se desplaza con normalidad. Al soltar, cierra con un golpe
+   hacia abajo (más de 0,6 px/ms) o si ha bajado más de un cuarto de la hoja; si no, vuelve a su sitio
+   (`sheetCloses` en `$lib/sheet`). Fuera los escalones, decidir por velocidad entre subir o bajar un escalón y
+   «a media altura, subir abre entera».
+3. Sin cambios en el velo, el ×, Esc, el atrás del sistema, la pastilla ni el diálogo centrado del escritorio.
+
+**Cómo se revierte.** Revertir el PR: vuelven las dos alturas de ADR-300.
