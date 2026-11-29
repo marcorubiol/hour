@@ -1,6 +1,6 @@
 # Hour: estado del proyecto
 
-> Foto del estado actual, verificada el 2026-10-10. La historia (reconciliaciones fechadas, runtimes y pases
+> Foto del estado actual, verificada el 2026-10-10 (producción, el 2026-11-29). La historia (reconciliaciones fechadas, runtimes y pases
 > anteriores, el inventario de producto de julio a septiembre) está en `_notes/context-history.md`.
 > Si otro fichero contradice esta foto sobre el presente, gana esta foto; si contradice una decisión estable, mirar
 > `_decisions.md`. Producción es lo que dice `/health/live`, no esta foto: comprobarlo antes de actuar.
@@ -33,13 +33,14 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
 ## Producción (verificado 2026-11-29)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`17e39300`**, `dirty:false`, builtAt
-  2026-11-29T02:46Z. Deploys del 28 y 29-11 con los PR 81 a 90: el repaso de usabilidad entero (Hoy, viajes y Planificador,
-  Conversaciones por etapas, Cuentas en cuatro preguntas, factura con rectificativas, Facturae, UBL y Verifactu preparado,
-  en gira, el marco y el sistema, billetes y bolsillo sin conexión; ADR-254 a 292). `CACHE_SCHEMA` 49. Lo entregado, en
-  `CHANGELOG.md`.
-- Última suite completa (29-11, contra `17e39300`): RLS 669/678 (los 9 rojos en `audience` y `public-trade`, por revisar);
-  E2E 195 verdes, 16 rojos y 18 saltados, por revisar (`--timeout=90000`). La anterior completa, del 19-11, en
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`b739f3a2`**, `dirty:false`, builtAt
+  2026-11-29T20:09Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
+  del 29-11 (PR 91 a 105, ADR-293 a 304): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
+  «Lo que viene» en tira, el Mes que abre el día entero, la ficha como hoja (una altura), Cuentas con un solo aviso,
+  la cabecera del móvil y los cinco fallos de la auditoría de pantalla. `CACHE_SCHEMA` 52. Lo entregado, en `CHANGELOG.md`.
+- Última suite: RLS contra `563ef7a1` (29-11 tarde) 682 verdes, 2 rojos y 8 saltados por espera de Supabase; los tres
+  ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E: el último completo, contra
+  `17e39300` (195 verdes, 16 rojos, 18 saltados); pendiente contra lo desplegado. La anterior completa, del 19-11, en
   `_notes/context-history.md`.
 - Despliegue: `pnpm --filter web run deploy` (no `pnpm deploy` desde la raíz). Exige árbol limpio.
   La integración Git de Workers Builds en `hour-web` está desconectada (Marco, 2026-11-18): fallaba en cada push
@@ -47,7 +48,7 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
   la puerta es el CI de GitHub (`web` y `collab`).
 - Supabase `hour-phase0` · ref `lqlyorlccnniybezugme` · `eu-central-1`. Plan Free con keepalive diario
   (`keepalive.yml`); Pro antes de la beta (`_tasks.md § 9`). Si falla tras días sin uso: `dig <ref>.supabase.co`.
-- **Última migración aplicada: `20261128200000`** (29-11). Del repaso, en este orden: `20261128140000` (Cuentas; backup
+- **Última migración aplicada: `20261129140000`** (29-11, comprobado con la lista de migraciones de la base). Tras el repaso: `20261129100000` (parada), `110000` (mapas), `120000` (salida del viaje), `140000` (guarda NULL de paradas y billetes). Del repaso, en este orden: `20261128140000` (Cuentas; backup
   46173361847, apply 46183693157), `20261128130000` a `130400` (Conversaciones; backup 46185570220, apply 46186048646),
   `20261128150000` y `151000` (Hoy; backup 46189251804, apply 46190208952), `20261128180000` (gira; backup 46191459217, apply
   46191846306), `20261128170000` a `173000` (factura; backup 46192190995, apply 46192522892), `20261128200000` (concepto de

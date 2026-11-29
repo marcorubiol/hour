@@ -50,6 +50,26 @@ y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las eleccione
     de `WhoGoes` al saltar de una función a otra y el modo `inspect` de `production-migrate.yml`, que pregunta por una columna
     que ya no existe («readiness») y falla.
 
+## Validación en uso del 2026-11-29 (Marco en producción, móvil; lo entregado en `CHANGELOG.md`)
+
+Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abierto:
+
+- [ ] 182 La ficha por dentro (Marco, 29-11): una ficha, dos tamaños; plegada = qué y cuándo, lo que toca ahora y dónde;
+  abierta = qué y cuándo, ahora, dónde, quién, detalle, lo que falta y dinero, todo editable en su fila. Hablarlo con Marco
+  antes de construir (carril 2 de `build/coordination/ficha-diseno/propuesta.md`: Hoy abre la ficha del día). Incluye la marca
+  de la hora actual en la escaleta y el resaltado de toda la tarjeta al pasar el ratón, que no le gustan.
+- [ ] 183 Elegir qué enseña la tarjeta plegada: un estándar por compañía («el hotel nunca») y ajuste por bolo, desde un modo
+  de edición de la propia tarjeta (patrón de ADR-221). Pide guardar el estándar: probablemente migración.
+- [ ] 184 La gira en Hoy: una tira de días con «día 3 de 5» y «Volver a hoy» (carril 3 de la propuesta). Después de 182.
+- [ ] 185 En construcción: la isla de pulgar del móvil (cápsula «Buscar» con la ficha «Todo ▾» dentro, «+» aparte, degradado
+  al llegar abajo, la cuenta en el menú de «Todo», «+» propio en la hoja); y el Planificador que abre la hoja desde lo tocado.
+- [ ] 186 «Waiting for you» / «Te espera»: a Marco le cuesta entenderlo; revisarlo con Conversaciones.
+- [ ] 187 Selector de compañía (compañías, espectáculos, líneas): le desconcierta un poco; mirarlo.
+- [ ] 188 Estética general de Cuentas: no le gusta; una pasada propia.
+- [ ] 189 Mirar lo fácil que es añadir información (Marco, «más tarde»).
+- [ ] 190 Día de demo en `testing` (usuario `marco@zerosense.studio`): gira de Toulouse el 29 y 30-11; borrar con
+  `build/coordination/seed-demo-2911/undo.sql` cuando no haga falta.
+
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 
 Análisis de producto y 40 propuestas, validadas enteras. Orden: tanda 1 (130 a 132, en producción desde `7c100d13`, ver CHANGELOG), tanda 2 (133 a 136, en producción desde `ebf4feda`, ver CHANGELOG), tanda 3 (137 a 139,
