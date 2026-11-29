@@ -7,6 +7,7 @@ import {
   parsePeek,
   peekFromLink,
   peekHref,
+  opensInSheet,
   peekOpensFrom,
   samePeek,
   withPeek,
@@ -181,10 +182,21 @@ describe('peekOpensFrom', () => {
     expect(peekOpensFrom(perf, '/h/muk-cia/project/sirena', true)).toBe(true);
   });
 
-  it('on a phone, a thing with a page opens its page; a date and a bolo still peek (ADR-248)', () => {
-    expect(peekOpensFrom(perf, '/h/today', false, true)).toBe(false);
-    expect(peekOpensFrom(perf, '/h/today', true, true)).toBe(false);
+  it('on a phone, a performance, a date and a bolo open in the sheet (ADR-300)', () => {
+    expect(peekOpensFrom(perf, '/h/today', false, true)).toBe(true);
+    expect(peekOpensFrom(perf, '/h/today', true, true)).toBe(true);
     expect(peekOpensFrom(date, '/h/today', false, true)).toBe(true);
     expect(peekOpensFrom(bolo, '/h/planner', false, true)).toBe(true);
+    // From a record's page a performance link is still a page.
+    expect(peekOpensFrom(perf, '/h/muk-cia/project/sirena', false, true)).toBe(false);
+  });
+
+  it('on a phone, what needs the whole screen opens its page (ADR-248 § 2)', () => {
+    const conv: PeekTarget = { kind: 'conversation', ws: 'w', slug: 's' };
+    const person: PeekTarget = { kind: 'person', ws: 'w', slug: 's' };
+    expect(peekOpensFrom(conv, '/h/today', false, true)).toBe(false);
+    expect(peekOpensFrom(person, '/h/today', true, true)).toBe(false);
+    expect(opensInSheet(conv)).toBe(false);
+    expect(opensInSheet(perf)).toBe(true);
   });
 });

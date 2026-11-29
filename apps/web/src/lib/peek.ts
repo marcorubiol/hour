@@ -153,19 +153,25 @@ export function peekFromLink(href: URL, here: URL): PeekTarget | null {
 }
 
 /**
+ * What opens in the sheet on a phone too (ADR-300): a date, a bolo and a
+ * performance, the things of a day. A conversation, a person, an
+ * organization or a room needs the whole screen: on a phone it is its page,
+ * a change of place the lens bar says (ADR-248 § 2 for those).
+ */
+export function opensInSheet(t: PeekTarget): boolean {
+  return t.kind === 'date' || t.kind === 'bolo' || t.kind === 'performance';
+}
+
+/**
  * Whether a click on a link to `t` opens the peek instead of the page.
  * From a lens, always: that is the point (you stay where you were). From
- * inside a peek, always: the panel follows the link. From a record's page,
+ * inside a peek, always: the sheet follows the link. From a record's page,
  * only what has no page of its own (a date, a bolo): a page links to pages.
- * On a phone, only those two: everything else opens its page.
+ * On a phone, only what lives in the sheet (`opensInSheet`).
  */
 export function peekOpensFrom(t: PeekTarget, herePath: string, insidePeek: boolean, phone = false): boolean {
   if (t.kind === 'date' || t.kind === 'bolo') return true;
-  // ON A PHONE A THING WITH A PAGE OPENS ITS PAGE (ADR-248). The vistazo there
-  // took the whole screen anyway, with «Open in full» and «Close» on top: a
-  // second way to see the same pase, and a «Close» that read as «closed». The
-  // page has the same record, and «‹ Back» returns where you were.
-  if (phone) return false;
+  if (phone && !opensInSheet(t)) return false;
   if (insidePeek) return true;
   return isLensPath(herePath);
 }

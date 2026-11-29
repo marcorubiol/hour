@@ -2747,6 +2747,8 @@
   "qa.line_hint": "Puedes escribir el tipo, el día, la hora y el lugar, como «ensayo jue 10-14 Mercat»: se reparten en las fichas. Entre comillas, todo es título.",
   "peek.label": "Vistazo: {kind}",
   "peek.close": "Cerrar",
+  "peek.where": "{lens} · {kind}",
+  "peek.close_to": "Cerrar y volver a {lens}",
   "peek.open_full": "Abrir completa",
   "peek.open_books": "Abrir en Cuentas",
   "peek.kind_date": "fecha",

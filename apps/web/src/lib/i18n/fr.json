@@ -2747,6 +2747,8 @@
   "qa.line_hint": "Vous pouvez écrire le type, le jour, l’heure et le lieu, comme « répétition jeu 10-14 Mercat » : ils vont dans les fiches. Entre guillemets, tout est titre.",
   "peek.label": "Aperçu : {kind}",
   "peek.close": "Fermer",
+  "peek.where": "{lens} · {kind}",
+  "peek.close_to": "Fermer et revenir à {lens}",
   "peek.open_full": "Ouvrir en entier",
   "peek.open_books": "Ouvrir dans Comptes",
   "peek.kind_date": "date",

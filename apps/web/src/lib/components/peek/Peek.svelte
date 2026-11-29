@@ -1,79 +1,208 @@
 <script lang="ts">
   /**
-   * Peek: the one frame of the vistazo (ADR-139 p1 A). A panel on the right
-   * over the lens, the dialog's paper at a third of the screen; on a phone,
-   * the whole screen. It holds a record (the same component its page draws)
-   * and says only two things of its own: «abrir completa», where the whole
-   * thing lives, and «cerrar».
+   * Peek: la hoja (ADR-300, sobre ADR-139 p1 A). La ficha de una cosa,
+   * siempre en la misma superficie: en el móvil, una hoja que sube desde
+   * abajo con dos alturas (media y casi entera) y se cierra deslizándola;
+   * en el escritorio, un diálogo centrado. Fuera de Conversaciones, que
+   * conserva su segundo panel (ADR-176).
    *
-   *   | lens, still there        | Abrir completa   Cerrar |
-   *   |                          | space › project › Ensayo |
-   *   |                          | Ensayo con luces         |
-   *   |                          | jue 14 nov · 10h–14h     |
-   *   |                          | FALTA  …                 |
+   *   ┌ lente, velada ─────────────────────┐
+   *   │                                    │
+   *   ╞══════════ ─── ═════════════════════╡  ← asa
+   *   │ HOY · FUNCIÓN        Abrir      ×   │  ← cabeza: dónde estás, o «‹ sáb 30 · Zaragoza»
+   *   │ (la ficha: la de siempre)           │  ← cuerpo, con su scroll
    *
-   * A native modal <dialog>: the browser traps focus inside it, makes the
-   * lens inert and gives focus back on close. Esc and a click on the veil
-   * close it through `onclose` (the address bar is the truth: the host owns
-   * what is open). A dialog opened from inside (editar) keeps its own Esc.
+   * Un <dialog> modal a pantalla entera: el navegador atrapa el foco, deja
+   * la lente inerte y trae Esc. El velo es propio (no `::backdrop`) para
+   * que siga al dedo, y la hoja se mueve con `transform` en `svh` (la barra
+   * de Safari no la hace saltar). Cerrar (×, velo, Esc, deslizar abajo) pasa
+   * por `onclose`: la dirección es la verdad y el anfitrión decide qué hay
+   * abierto. El atrás del sistema llega como `popstate` y la cierra igual.
+   *
+   * Gestos en el móvil: la cabeza y el asa se arrastran siempre. En el
+   * cuerpo, a media altura subir abre entera antes de desplazar el
+   * contenido, y arriba del todo bajar baja la hoja. Al soltar decide
+   * `$lib/sheet`.
    */
   import type { Snippet } from 'svelte';
   import { tick } from 'svelte';
-  import { appLocale, t } from '$lib/i18n';
+  import { peekSheet, type ClosePeekOptions } from '$lib/peek.svelte';
+  import { SHEET_SLOP, dragY, settleSheet, sheetMediumY, sheetStopY, veilFor } from '$lib/sheet';
 
   interface Props {
     open: boolean;
-    /** The panel's accessible name: what kind of thing is open. */
+    /** El nombre accesible de la hoja: qué clase de cosa hay abierta. */
     label: string;
-    /** «Abrir completa»: the page of the thing, when it has one. */
+    /** La cabeza: dónde estás y qué es («Hoy · función»). */
+    where: string;
+    /** La pastilla de vuelta, en la segunda ficha: el nombre de la primera. */
+    back?: string | null;
+    /** El × dice adónde vuelve («Cerrar y volver a Hoy»). */
+    closeLabel: string;
+    /** «Abrir completa»: la página de la cosa, cuando la tiene. */
     full?: { href: string; label: string } | null;
-    /** What is open: when it changes (the panel followed a link) it starts at the top. */
+    /** Lo abierto: cuando cambia (la hoja siguió un enlace) empieza arriba y entra de lado. */
     contentKey?: string;
-    /** A phone: the panel is the whole screen, so its way out is «‹ Back» at
-        the top left, as on every page, not «Close» (ADR-248). */
+    /** La segunda ficha entra de la derecha; volver a la primera, de la izquierda. */
+    depth?: number;
+    /** El móvil: la hoja desde abajo con sus gestos. */
     phone?: boolean;
-    onclose: () => void;
+    onclose: (opts?: ClosePeekOptions) => void;
+    onback?: () => void;
     children: Snippet;
   }
 
-  let { open, label, full = null, contentKey = '', phone = false, onclose, children }: Props = $props();
+  let {
+    open,
+    label,
+    where,
+    back = null,
+    closeLabel,
+    full = null,
+    contentKey = '',
+    depth = 1,
+    phone = false,
+    onclose,
+    onback,
+    children,
+  }: Props = $props();
 
-  const locale = appLocale();
   let dialogEl: HTMLDialogElement | undefined = $state();
-  let panelEl: HTMLDivElement | undefined = $state();
+  let sheetEl: HTMLDivElement | undefined = $state();
+  let bodyEl: HTMLDivElement | undefined = $state();
+
+  /** Cuánto ha bajado la hoja desde «entera», en px; null en el escritorio. */
+  let y = $state<number | null>(null);
+  /** La hoja va a su escalón con transición (no mientras sigue al dedo). */
+  let settling = $state(false);
+  let height = 0;
+  let medium = 0;
+  let veil = $derived(phone && y !== null && height > 0 ? veilFor(y, height, medium) : 1);
+
+  function reducedMotion(): boolean {
+    return matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  function measure() {
+    if (!sheetEl) return;
+    height = sheetEl.offsetHeight;
+    medium = sheetMediumY(height, innerHeight);
+  }
+
+  /** La hoja entra a media altura: subiendo desde abajo, o ya ahí si ha crecido desde lo tocado. */
+  function place() {
+    if (!phone) {
+      y = null;
+      return;
+    }
+    measure();
+    if (peekSheet.morphing || reducedMotion()) {
+      settling = false;
+      y = medium;
+      return;
+    }
+    settling = false;
+    y = height;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        settling = true;
+        y = medium;
+      }),
+    );
+  }
 
   $effect(() => {
     if (!dialogEl) return;
     if (open && !dialogEl.open) {
+      closing = false;
+      slide = null;
       dialogEl.showModal();
-      // The panel itself takes focus, not its first link: Esc works at
-      // once, and a reader hears the panel's name before its contents.
-      void tick().then(() => panelEl?.focus());
+      place();
+      void tick().then(focusTitle);
     } else if (!open && dialogEl.open) {
       dialogEl.close();
+      y = null;
     }
   });
 
-  /** One close per close: a second Esc before the address has moved would
-      go back one page too many. Re-armed whenever what is open changes. */
-  let closing = false;
-  function requestClose() {
-    if (closing) return;
-    closing = true;
-    onclose();
-  }
-
-  // Following a link inside the panel: the new record starts at its top,
-  // and the focus (which was on the link, now gone) comes back to the panel.
+  // El móvil y el escritorio se cruzan (girar una tableta): la hoja se recoloca.
   $effect(() => {
-    void contentKey;
-    void open;
-    closing = false;
-    panelEl?.scrollTo({ top: 0 });
-    if (open && panelEl && !panelEl.contains(document.activeElement)) panelEl.focus();
+    void phone;
+    if (dialogEl?.open) place();
   });
 
-  // The lens under the panel keeps its scroll: only the page stops moving.
+  $effect(() => {
+    if (!open || !phone) return;
+    const onResize = () => {
+      const wasFull = y !== null && y < 1;
+      measure();
+      settling = false;
+      y = wasFull ? 0 : medium;
+    };
+    addEventListener('resize', onResize);
+    return () => removeEventListener('resize', onResize);
+  });
+
+  /** Un cierre por cierre: un segundo Esc antes de que la dirección se mueva
+      retrocedería una página de más. Se rearma al abrir y al cambiar lo abierto. */
+  let closing = false;
+  function requestClose(opts?: ClosePeekOptions) {
+    if (closing) return;
+    closing = true;
+    onclose(opts);
+  }
+
+  /* EL FOCO AL TÍTULO. La ficha llega en perezoso: si su h1 aún no está, la
+     hoja toma el foco y se lo pasa al título en cuanto aparece (si nadie lo
+     ha movido). Esc funciona desde el primer momento. */
+  let watching: MutationObserver | null = null;
+  function focusTitle() {
+    watching?.disconnect();
+    watching = null;
+    if (!bodyEl || !open) return;
+    const h1 = bodyEl.querySelector<HTMLElement>('h1');
+    if (h1) {
+      if (!h1.hasAttribute('tabindex')) h1.tabIndex = -1;
+      h1.focus({ preventScroll: true });
+      return;
+    }
+    bodyEl.focus({ preventScroll: true });
+    const body = bodyEl;
+    watching = new MutationObserver(() => {
+      if (document.activeElement !== body) {
+        watching?.disconnect();
+        watching = null;
+        return;
+      }
+      if (body.querySelector('h1')) focusTitle();
+    });
+    watching.observe(body, { childList: true, subtree: true });
+    setTimeout(() => {
+      watching?.disconnect();
+      watching = null;
+    }, 5000);
+  }
+
+  /* SUSTITUIR SIN APILAR. Otra ficha en la misma hoja: arriba del todo, de
+     lado (la segunda desde la derecha, volver desde la izquierda) y con el
+     foco en su título. */
+  let slide = $state<'in' | 'back' | null>(null);
+  let lastKey = '';
+  let lastDepth = 1;
+  $effect(() => {
+    const key = contentKey;
+    const d = depth;
+    if (open && lastKey && key !== lastKey) {
+      slide = d < lastDepth ? 'back' : 'in';
+      closing = false;
+      bodyEl?.scrollTo({ top: 0 });
+      void tick().then(focusTitle);
+    }
+    lastKey = open ? key : '';
+    lastDepth = d;
+  });
+
+  // La lente bajo la hoja conserva su scroll: solo la página deja de moverse.
   $effect(() => {
     if (!open || typeof document === 'undefined') return;
     const prev = document.documentElement.style.overflow;
@@ -83,32 +212,104 @@
     };
   });
 
-  /* Esc is the browser's close request, which goes to the topmost modal
-     only: a dialog opened from inside (editar) takes its own, and a menu
-     that handles Esc on its keydown stops it before it gets here. It still
-     arrives with the focus lost on <body>, which a keydown here would not. */
+  /* Esc es la petición de cierre del navegador, que va al modal de arriba:
+     un diálogo abierto desde dentro (el lápiz) se queda la suya. */
   function handleCancel(event: Event) {
-    // The host closes, through the address; the frame follows `open`.
     event.preventDefault();
     requestClose();
   }
 
-  /** Closed by the browser without asking (a repeated close request). */
+  /** Cerrado por el navegador sin preguntar (una petición de cierre repetida). */
   function handleClose() {
-    if (open) requestClose();
+    if (open) requestClose({ morph: false });
   }
 
-  /* A click outside the panel closes it. Over the shell's top bar, which
-     the veil leaves clear on a desktop (ADR-140), it also does what it
-     says: the modal made the bar inert, so once the panel is closed the
-     click is handed to the control under it (a section, the search). */
-  function handleClick(event: MouseEvent) {
-    if (event.target !== dialogEl || !dialogEl) return;
-    dialogEl.close();
-    requestClose();
-    const under = document.elementFromPoint(event.clientX, event.clientY);
-    if (under?.closest('[data-peek-through]')) under.closest<HTMLElement>('a, button')?.click();
+  /* ── ARRASTRAR (móvil) ── */
+  let drag: { y0: number; start: number; lastY: number; lastT: number; v: number; moved: boolean } | null = null;
+
+  function startDrag(clientY: number) {
+    measure();
+    const now = performance.now();
+    drag = { y0: clientY, start: y ?? medium, lastY: clientY, lastT: now, v: 0, moved: false };
+    settling = false;
   }
+
+  function moveDrag(clientY: number) {
+    if (!drag) return;
+    const now = performance.now();
+    drag.v = (clientY - drag.lastY) / Math.max(1, now - drag.lastT);
+    drag.lastY = clientY;
+    drag.lastT = now;
+    const dy = clientY - drag.y0;
+    if (Math.abs(dy) > SHEET_SLOP / 2) drag.moved = true;
+    y = dragY(drag.start, dy);
+  }
+
+  function endDrag() {
+    if (!drag) return;
+    const { v, moved } = drag;
+    drag = null;
+    if (!moved || y === null) return;
+    const stop = settleSheet(y, v, height, medium);
+    const instant = reducedMotion();
+    settling = !instant;
+    y = sheetStopY(stop, height, medium);
+    if (stop !== 'closed') return;
+    // Baja hasta fuera y después cierra: ya ha vuelto a la lente con el dedo.
+    if (instant || !sheetEl) requestClose({ morph: false });
+    else {
+      const el = sheetEl;
+      const done = () => {
+        el.removeEventListener('transitionend', done);
+        requestClose({ morph: false });
+      };
+      el.addEventListener('transitionend', done);
+      setTimeout(done, 600);
+    }
+  }
+
+  function onHeadDown(event: PointerEvent) {
+    if (!phone || event.button !== 0) return;
+    if (event.target instanceof Element && event.target.closest('button, a, input, textarea, select')) return;
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    startDrag(event.clientY);
+  }
+  function onHeadMove(event: PointerEvent) {
+    if (drag) moveDrag(event.clientY);
+  }
+
+  // El cuerpo: touch events no pasivos (para poder quitarle el gesto al scroll).
+  $effect(() => {
+    const body = bodyEl;
+    if (!body || !phone) return;
+    let t0 = 0;
+    const onStart = (e: TouchEvent) => {
+      t0 = e.touches[0]?.clientY ?? 0;
+    };
+    const onMove = (e: TouchEvent) => {
+      const cy = e.touches[0]?.clientY;
+      if (cy === undefined || y === null) return;
+      if (!drag) {
+        const dy = cy - t0;
+        const expand = dy < -SHEET_SLOP && y > 1;
+        const pull = dy > SHEET_SLOP && body.scrollTop <= 0;
+        if (!expand && !pull) return;
+        startDrag(cy);
+      }
+      e.preventDefault();
+      moveDrag(cy);
+    };
+    body.addEventListener('touchstart', onStart, { passive: true });
+    body.addEventListener('touchmove', onMove, { passive: false });
+    body.addEventListener('touchend', endDrag);
+    body.addEventListener('touchcancel', endDrag);
+    return () => {
+      body.removeEventListener('touchstart', onStart);
+      body.removeEventListener('touchmove', onMove);
+      body.removeEventListener('touchend', endDrag);
+      body.removeEventListener('touchcancel', endDrag);
+    };
+  });
 </script>
 
 <dialog
@@ -118,115 +319,282 @@
   data-testid="peek"
   oncancel={handleCancel}
   onclose={handleClose}
-  onclick={handleClick}
 >
-  <div class="peek__panel" bind:this={panelEl} tabindex="-1">
-    <div class="peek__bar" class:peek__bar--phone={phone}>
-      {#if phone}
-        <button type="button" class="peek__back" aria-keyshortcuts="Escape" data-testid="peek-back" onclick={requestClose}
-          >{t('ui.back', locale)}</button
-        >
+  <!-- El velo es un sitio, no un control: el × y Esc son el camino para teclado. -->
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div
+    class="peek__veil"
+    class:peek__veil--settling={settling}
+    style:opacity={veil}
+    data-testid="peek-veil"
+    onclick={() => requestClose()}
+  ></div>
+  <div
+    class="peek__sheet"
+    class:peek__sheet--settling={settling}
+    style:--peek-y={y === null ? null : `${y}px`}
+    bind:this={sheetEl}
+    data-testid="peek-sheet"
+  >
+    <div
+      class="peek__grab"
+      aria-hidden="true"
+      onpointerdown={onHeadDown}
+      onpointermove={onHeadMove}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+    >
+      <span class="peek__grip"></span>
+    </div>
+    <div
+      class="peek__head"
+      role="presentation"
+      onpointerdown={onHeadDown}
+      onpointermove={onHeadMove}
+      onpointerup={endDrag}
+      onpointercancel={endDrag}
+    >
+      {#if back}
+        <button type="button" class="peek__back" data-testid="peek-back" onclick={onback}>‹ {back}</button>
+      {:else}
+        <span class="peek__where" data-testid="peek-where">{where}</span>
       {/if}
-      {#if full}
-        <a class="block-head__act" href={full.href} data-peek="off" data-testid="peek-full">{full.label}</a>
-      {/if}
-      {#if !phone}
-        <button type="button" class="block-head__act" aria-keyshortcuts="Escape" onclick={requestClose}
-          >{t('peek.close', locale)}</button
+      <span class="peek__tools">
+        {#if full}
+          <a class="block-head__act" href={full.href} data-peek="off" data-testid="peek-full">{full.label}</a>
+        {/if}
+        <button
+          type="button"
+          class="peek__x"
+          aria-label={closeLabel}
+          aria-keyshortcuts="Escape"
+          data-testid="peek-close"
+          onclick={() => requestClose()}><span aria-hidden="true">×</span></button
         >
+      </span>
+    </div>
+    <div class="peek__body" bind:this={bodyEl} tabindex="-1">
+      {#if open}
+        {#key contentKey}
+          <div class="peek__content" data-slide={slide}>{@render children()}</div>
+        {/key}
       {/if}
     </div>
-    {#if open}{@render children()}{/if}
   </div>
 </dialog>
 
 <style>
   @layer components {
-    /* The element is the full-height column on the right; its paper is
-       the panel. Margins push it to the inline end, in both directions. */
+    /* El elemento es la pantalla entera; la hoja y el velo van dentro.
+       `overflow: clip` (no `hidden`): el foco inicial no puede desplazarlo. */
     .peek {
+      position: fixed;
+      inset: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      max-inline-size: none;
+      max-block-size: none;
       margin: 0;
-      margin-inline-start: auto;
       padding: 0;
       border: 0;
-      inline-size: min(100%, var(--peek-inline));
-      max-inline-size: 100%;
-      block-size: 100dvh;
-      max-block-size: 100dvh;
       background: transparent;
       color: inherit;
-      overflow: visible;
+      overflow: clip;
+      overscroll-behavior: contain;
     }
     .peek::backdrop {
+      background: transparent;
+    }
+    .peek__veil {
+      position: absolute;
+      inset: 0;
       background: var(--peek-backdrop);
     }
-    /* A desktop: the panel starts under the top bar, and the veil leaves the
-       bar out (the rail and the page dim, the bar does not): the sections
-       never leave the screen (ADR-140). */
-    @media (min-width: 48rem) {
-      .peek {
-        margin-block-start: var(--header-height);
-        block-size: calc(100dvh - var(--header-height));
-        max-block-size: calc(100dvh - var(--header-height));
-      }
-      /* Two sheets of the same veil: the rail's column, and the page under
-         the bar. The bar's band stays clear but still catches the click
-         (see handleClick). */
-      .peek::backdrop {
-        background:
-          linear-gradient(var(--peek-backdrop), var(--peek-backdrop)) 0 0 / var(--rail-width) 100% no-repeat,
-          linear-gradient(var(--peek-backdrop), var(--peek-backdrop)) var(--rail-width) var(--header-height) / 100% 100%
-            no-repeat;
-      }
+    .peek__veil--settling {
+      transition: opacity var(--morph-duration) var(--ease-snappy);
     }
-    .peek__panel {
+
+    /* El móvil: la hoja desde abajo. Mide la pantalla menos la franja de la
+       lente y baja con `transform` hasta su escalón (Peek la coloca). */
+    .peek__sheet {
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      block-size: calc(100svh - var(--sheet-top));
       display: flex;
       flex-direction: column;
-      gap: var(--space-m);
-      block-size: 100%;
-      overflow-y: auto;
-      overscroll-behavior: contain;
-      padding: var(--space-m) var(--space-l) var(--space-xxl);
       background: var(--dialog-paper);
       color: var(--text-color);
-      border-inline-start: var(--border-size) solid var(--dialog-edge);
-      box-shadow: var(--box-shadow-3);
+      border-start-start-radius: var(--sheet-radius);
+      border-start-end-radius: var(--sheet-radius);
+      box-shadow: var(--box-shadow-4);
+      transform: translateY(var(--peek-y, 100%));
+      overflow: clip;
     }
-    .peek__panel:focus {
-      outline: none;
+    .peek__sheet--settling {
+      transition: transform var(--morph-duration) var(--ease-snappy);
     }
-    /* Its own two words, at the top right, out of the record's way, in the
-       voice of a block's action (base.css `.block-head__act`), both alike. */
-    .peek__bar {
+    :global(:root[data-morph='in']) .peek__sheet,
+    :global(:root[data-morph='out']) .peek__sheet {
+      view-transition-name: ficha;
+    }
+
+    .peek__grab {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline: 0;
+      z-index: 1;
+      block-size: var(--sheet-grab);
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      cursor: grab;
+    }
+    .peek__grip {
+      inline-size: var(--sheet-grip-inline);
+      block-size: var(--sheet-grip-block);
+      border-radius: var(--radius-circle);
+      background: var(--border-color-dark);
+    }
+
+    /* La cabeza: dónde estás (o la pastilla de vuelta), a la izquierda; la
+       página entera y el ×, a la derecha. Fuera del scroll: siempre a la vista. */
+    .peek__head {
+      position: relative;
+      z-index: 2;
       display: flex;
-      justify-content: flex-end;
       align-items: center;
-      gap: var(--space-m);
-    }
-    .peek__bar--phone {
       justify-content: space-between;
+      gap: var(--space-s);
+      padding: var(--sheet-grab) var(--space-m) var(--space-xs);
+      margin-block-start: calc(var(--space-s) * -1);
+      touch-action: none;
     }
-    /* «‹ Back», the one way out on a phone: the same words and place as on
-       every record's page (RecordHead). */
+    .peek__where {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
     .peek__back {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--touch-target);
-      padding: 0;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-block-size: var(--sheet-close);
+      padding: 0 var(--space-s);
       border: 0;
-      background: none;
+      border-radius: var(--radius);
+      background: var(--bg-box);
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-m);
       cursor: pointer;
     }
-    @media (max-width: 47.999rem) {
-      .peek {
-        inline-size: 100%;
+    .peek__back:hover {
+      background: var(--bg-box-hover);
+    }
+    .peek__tools {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      flex: none;
+    }
+    .peek__x {
+      display: inline-grid;
+      place-items: center;
+      inline-size: var(--sheet-close);
+      block-size: var(--sheet-close);
+      padding: 0;
+      border: 0;
+      border-radius: var(--radius-circle);
+      background: var(--bg-box);
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-xl);
+      line-height: 1;
+      cursor: pointer;
+    }
+    .peek__x:hover {
+      background: var(--bg-box-hover);
+    }
+
+    .peek__body {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      padding: var(--space-xs) var(--space-l) max(var(--space-xxl), env(safe-area-inset-bottom));
+    }
+    .peek__body:focus {
+      outline: none;
+    }
+    .peek__body :global(h1[tabindex='-1']:focus) {
+      outline: none;
+    }
+    .peek__content {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+    }
+    .peek__content[data-slide='in'] {
+      animation: peek-slide-in var(--duration-slow) var(--ease-snappy);
+    }
+    .peek__content[data-slide='back'] {
+      animation: peek-slide-back var(--duration-slow) var(--ease-snappy);
+    }
+    @keyframes peek-slide-in {
+      from {
+        transform: translateX(var(--sheet-slide));
+        opacity: 0;
       }
-      .peek__panel {
-        border-inline-start: 0;
-        padding-block-end: max(var(--space-xxl), env(safe-area-inset-bottom));
+    }
+    @keyframes peek-slide-back {
+      from {
+        transform: translateX(calc(var(--sheet-slide) * -1));
+        opacity: 0;
+      }
+    }
+
+    /* El escritorio: un diálogo centrado, la misma cabeza y el mismo cuerpo. */
+    @media (min-width: 48rem) {
+      .peek[open] {
+        display: grid;
+        place-items: center;
+      }
+      .peek__sheet {
+        position: relative;
+        inset: auto;
+        inline-size: min(var(--sheet-inline), 100% - var(--dialog-gutter) * 2);
+        block-size: auto;
+        max-block-size: min(var(--sheet-block), 100dvh - var(--dialog-gutter) * 2);
+        border-radius: var(--sheet-radius);
+        border: var(--border-size) solid var(--dialog-edge);
+        transform: none;
+      }
+      .peek__grab {
+        display: none;
+      }
+      .peek__head {
+        margin-block-start: 0;
+        padding-block-start: var(--space-s);
+        touch-action: auto;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .peek__sheet--settling,
+      .peek__veil--settling {
+        transition: none;
+      }
+      .peek__content[data-slide] {
+        animation: none;
       }
     }
   }

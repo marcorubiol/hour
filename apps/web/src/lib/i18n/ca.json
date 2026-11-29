@@ -2747,6 +2747,8 @@
   "qa.line_hint": "Pots escriure el tipus, el dia, l’hora i el lloc, com «assaig dj 10-14 Mercat»: es reparteixen a les fitxes. Entre cometes, tot és títol.",
   "peek.label": "Cop d’ull: {kind}",
   "peek.close": "Tanca",
+  "peek.where": "{lens} · {kind}",
+  "peek.close_to": "Tanca i torna a {lens}",
   "peek.open_full": "Obre sencera",
   "peek.open_books": "Obre a Comptes",
   "peek.kind_date": "data",

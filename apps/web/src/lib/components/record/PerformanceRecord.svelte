@@ -1975,7 +1975,7 @@
 <!-- «Hablar» (ADR-214; ADR-106): el tablón del bolo como hoja, sin salir de
      la ficha. En el teléfono, el diálogo ya es una hoja desde abajo. -->
 {#if perf}
-  <Dialog bind:open={talkOpen} title={t('pass.talk_title', locale)} size="l" placing={inPeek ? 'side' : 'center'}>
+  <Dialog bind:open={talkOpen} title={t('pass.talk_title', locale)} size="l">
     {#if talkOpen}
       <BoloBoard
         performanceId={perf.id}
@@ -2001,7 +2001,6 @@
     bind:open={shareOpen}
     title={t('pass.share_title', locale)}
     size={sharePreviewing ? 'm' : 's'}
-    placing={inPeek ? 'side' : 'center'}
     onclose={() => ((shareView = false), (shareRole = 'full'))}
   >
     {#if shareOpen}

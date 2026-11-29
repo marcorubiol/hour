@@ -1,31 +1,77 @@
 /**
- * The vistazo's navigation (ADR-139 p1 A): open, follow, close. The pure
- * vocabulary is `$lib/peek`.
+ * La hoja: abrir, sustituir, cerrar (ADR-300, sobre ADR-139 p1 A). El
+ * vocabulario puro es `$lib/peek`; dónde se queda la hoja al soltarla,
+ * `$lib/sheet`; el marco, `components/peek/Peek.svelte`.
  *
- * Opening pushes a shallow entry (no load runs, the lens underneath keeps
- * its state and its scroll) whose `page.state.peekDepth` counts how many
- * peeks deep we are. Closing goes back that many entries, so Esc returns to
- * exactly where you were, and Back after a peek that followed a link steps
- * to the previous peek, like any page. A peek that came in with the address
- * (a pasted link, a reload) has no entries under it: closing rewrites the
- * address without it.
+ * DOS NIVELES. Nivel 1 es la lente; nivel 2, la ficha de una cosa en la
+ * hoja. Abrir desde la lente empuja una entrada superficial (no corre
+ * ningún load, la lente conserva su estado y su scroll) y `page.state`
+ * cuenta cuántas lleva (`peekDepth`). Abrir otra cosa desde dentro de la
+ * hoja empuja una más con el nombre de la anterior (`peekBack`, la pastilla
+ * «‹ …»); una tercera SUSTITUYE a la segunda, nunca apila (tope 2). Cerrar
+ * (×, velo, Esc, deslizar) vuelve siempre a la lente de un gesto:
+ * `history.go(-profundidad)`. El atrás del sistema da un paso: de la segunda
+ * a la primera, de la primera a la lente.
  *
- * Shallow routing never moves `page.url` (see tests/scope-url.spec.ts), so
- * the truth is `location.href`, read again whenever `page.state` or
- * `page.url` changes.
+ * Una hoja que llegó con la dirección (un enlace pegado, una recarga) no
+ * tiene entradas debajo: cerrar reescribe la dirección sin ella, también
+ * cuando desde ella se abrió otra.
+ *
+ * LA HOJA NACE DE LO TOCADO. `openPeek(t, { from })` con el elemento que se
+ * tocó (una tarjeta, una fila) lo hace crecer hasta la hoja con View
+ * Transitions: el nombre `ficha` lo lleva el elemento antes y la hoja
+ * después, nunca los dos a la vez; mientras la hoja está abierta el
+ * elemento se «levanta» (`data-peek-lifted`, no se dibuja dos veces) y al
+ * cerrar la hoja vuelve a él. Sin soporte, o sin `from`, la hoja sube con su
+ * `transform`; con movimiento reducido, aparece.
+ *
+ * La ruta superficial nunca mueve `page.url` (tests/scope-url.spec.ts): la
+ * verdad es `location.href`, que se relee cuando cambia `page.state` o
+ * `page.url`.
  */
 
 import { goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
+import { tick } from 'svelte';
 import { MOBILE_QUERY } from './breakpoints';
-import { PEEK_PARAM, fullHref, parsePeek, samePeek, withPeek, type PeekTarget } from './peek';
+import { PEEK_PARAM, formatPeek, fullHref, opensInSheet, parsePeek, samePeek, withPeek, type PeekTarget } from './peek';
 
-type PeekState = App.PageState & { peekDepth?: number };
+/** Nunca más de dos fichas en la historia de la hoja: la tercera sustituye a la segunda. */
+export const PEEK_MAX_DEPTH = 2;
+/** El nombre temporal del elemento compartido: lo tocado antes, la hoja después. */
+const MORPH = 'ficha';
+const LIFTED = 'data-peek-lifted';
+
+type PeekState = App.PageState & { peekDepth?: number; peekBack?: string };
 
 function depthOf(state: unknown): number {
   const d = (state as PeekState | undefined)?.peekDepth;
   return typeof d === 'number' && d > 0 ? d : 0;
 }
+
+export interface OpenPeekOptions {
+  /** Lo que se tocó: crece hasta la hoja y la hoja vuelve a él al cerrar. */
+  from?: Element | null;
+  /** Desde dentro de la hoja, el nombre de la pastilla de vuelta («sáb 30 · Zaragoza»).
+      Sin él, el título de lo que había. */
+  back?: string;
+}
+
+export interface ClosePeekOptions {
+  /** false: sin volver a lo tocado (la hoja ya bajó deslizando). */
+  morph?: boolean;
+}
+
+/**
+ * Lo que la hoja sabe de sí misma, compartido entre la navegación y el
+ * marco: de dónde nació, si está creciendo, y lo que su cabeza dice
+ * (`setPeekWhere`).
+ */
+export const peekSheet = $state<{
+  from: HTMLElement | null;
+  morphing: boolean;
+  where: { key: string; text: string } | null;
+}>({ from: null, morphing: false, where: null });
 
 /** What the address bar has open now (reactive inside `$derived`). */
 export function currentPeek(): PeekTarget | null {
@@ -35,9 +81,77 @@ export function currentPeek(): PeekTarget | null {
   return parsePeek(new URL(location.href).searchParams.get(PEEK_PARAM));
 }
 
-export function openPeek(t: PeekTarget): void {
-  // On a phone a thing with a page opens its page (ADR-248, `peekOpensFrom`).
-  if (t.kind !== 'date' && t.kind !== 'bolo' && typeof matchMedia === 'function' && matchMedia(MOBILE_QUERY).matches) {
+/** El nombre de la pastilla de vuelta, si la hoja está en su segunda ficha. */
+export function peekBack(): string | null {
+  const s = page.state as PeekState;
+  return depthOf(s) > 0 && typeof s.peekBack === 'string' && s.peekBack ? s.peekBack : null;
+}
+
+/**
+ * Lo que la cabeza de la hoja dice que es esto y dónde está («Hoy · sáb 30
+ * nov · día 3 de 5»). Lo pone la ficha abierta; vale mientras sea ella la
+ * abierta. Sin él, la cabeza dice la lente y la clase de cosa.
+ */
+export function setPeekWhere(text: string | null): void {
+  const t = currentPeek();
+  peekSheet.where = t && text ? { key: formatPeek(t), text } : null;
+}
+
+function phone(): boolean {
+  return typeof matchMedia === 'function' && matchMedia(MOBILE_QUERY).matches;
+}
+
+function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+/** El título de la ficha que hay en la hoja: el nombre por defecto de la pastilla. */
+function sheetTitle(): string | undefined {
+  const h = document.querySelector('[data-testid="peek"] h1');
+  const text = h?.textContent?.replace(/\s+/g, ' ').trim();
+  return text || undefined;
+}
+
+type Transitioning = Document & {
+  startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> };
+};
+
+function canMorph(el: HTMLElement | null): el is HTMLElement {
+  return (
+    !!el &&
+    el.isConnected &&
+    !peekSheet.morphing &&
+    typeof (document as Transitioning).startViewTransition === 'function' &&
+    !reducedMotion()
+  );
+}
+
+function unlift(): void {
+  peekSheet.from?.removeAttribute(LIFTED);
+}
+
+/**
+ * Lo tocado se devuelve a su sitio y vuelve a ser suyo el foco cuando la
+ * hoja se ha cerrado por cualquier camino (también el atrás del sistema).
+ */
+export function peekClosed(): void {
+  const from = peekSheet.from;
+  unlift();
+  peekSheet.from = null;
+  peekSheet.where = null;
+  if (from?.isConnected && (document.activeElement === document.body || !document.activeElement)) {
+    from.focus({ preventScroll: true });
+  }
+}
+
+/**
+ * Abre `t` en la hoja. Desde la lente, crece desde `from`; desde dentro de
+ * la hoja, sustituye lo que hay (con la pastilla de vuelta, tope 2). En el
+ * móvil, lo que necesita la pantalla entera (una conversación, una
+ * persona) abre su página.
+ */
+export function openPeek(t: PeekTarget, opts: OpenPeekOptions = {}): void {
+  if (!opensInSheet(t) && phone()) {
     const href = fullHref(t);
     if (href) {
       void goto(href);
@@ -45,17 +159,118 @@ export function openPeek(t: PeekTarget): void {
     }
   }
   const here = new URL(location.href);
-  if (samePeek(parsePeek(here.searchParams.get(PEEK_PARAM)), t)) return;
-  pushState(withPeek(here, t), { ...page.state, peekDepth: depthOf(page.state) + 1 });
-}
-
-export function closePeek(): void {
+  const current = parsePeek(here.searchParams.get(PEEK_PARAM));
+  if (samePeek(current, t)) return;
   const depth = depthOf(page.state);
-  if (depth > 0) {
-    history.go(-depth);
+  const next = withPeek(here, t);
+
+  if (current) {
+    // Dentro de la hoja: la ficha nueva sustituye a la que hay.
+    if (depth >= PEEK_MAX_DEPTH) replaceState(next, { ...page.state });
+    else pushState(next, { ...page.state, peekDepth: depth + 1, peekBack: opts.back ?? sheetTitle() });
     return;
   }
+
+  const from = opts.from instanceof HTMLElement ? opts.from : null;
+  peekSheet.from = from;
+  const push = () => pushState(next, { ...page.state, peekDepth: depth + 1, peekBack: undefined });
+  if (!canMorph(from)) {
+    push();
+    return;
+  }
+  void morph(async () => {
+    from.style.viewTransitionName = '';
+    from.setAttribute(LIFTED, '');
+    push();
+    await tick();
+    document.documentElement.dataset.morph = 'in';
+  }, () => {
+    from.style.viewTransitionName = '';
+  }, () => {
+    from.style.viewTransitionName = MORPH;
+  });
+}
+
+/** Cierra la hoja entera y vuelve a la lente, a lo tocado si sigue ahí. */
+export async function closePeek(opts: ClosePeekOptions = {}): Promise<void> {
   const here = new URL(location.href);
   if (!here.searchParams.has(PEEK_PARAM)) return;
-  replaceState(withPeek(here, null), { ...page.state, peekDepth: 0 });
+  const depth = depthOf(page.state);
+  const from = opts.morph === false ? null : peekSheet.from;
+  if (!canMorph(from)) {
+    unlift();
+    await leave(here, depth);
+    return;
+  }
+  await morph(async () => {
+    delete document.documentElement.dataset.morph;
+    unlift();
+    await leave(here, depth);
+    await tick();
+    from.style.viewTransitionName = MORPH;
+  }, () => {
+    from.style.viewTransitionName = '';
+    if (document.activeElement === document.body) from.focus({ preventScroll: true });
+  }, () => {
+    document.documentElement.dataset.morph = 'out';
+  });
+}
+
+/** Un paso atrás dentro de la hoja: de la segunda ficha a la primera (la pastilla). */
+export function backInPeek(): void {
+  if (depthOf(page.state) > 0) history.back();
+}
+
+/**
+ * Sale de la hoja: atrás tantas entradas como empujó y, si debajo quedaba
+ * una hoja llegada con la dirección, la quita también.
+ */
+function leave(here: URL, depth: number): Promise<void> {
+  if (depth === 0) {
+    replaceState(withPeek(here, null), { ...page.state, peekDepth: 0, peekBack: undefined });
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      removeEventListener('popstate', onPop);
+      // Después del router, que también escucha `popstate`.
+      setTimeout(() => {
+        const now = new URL(location.href);
+        if (now.searchParams.has(PEEK_PARAM)) replaceState(withPeek(now, null), { ...page.state, peekDepth: 0 });
+        resolve();
+      }, 0);
+    };
+    const onPop = () => finish();
+    addEventListener('popstate', onPop);
+    history.go(-depth);
+    // Si el navegador no avisa (no debería), no dejamos la transición colgada.
+    setTimeout(finish, 1000);
+  });
+}
+
+/**
+ * Una View Transition con su nombre temporal: `before` pone el nombre en el
+ * lado viejo, `update` cambia el DOM y lo pone en el nuevo, `after` limpia.
+ * La raíz (el velo, el resto de la hoja) se funde a la vez
+ * (`:root[data-morphing]`, base.css); `data-morph="in|out"` dice qué lado
+ * de la hoja lleva el nombre.
+ */
+async function morph(update: () => Promise<void>, after: () => void, before: () => void): Promise<void> {
+  peekSheet.morphing = true;
+  document.documentElement.dataset.morphing = '';
+  before();
+  try {
+    const vt = (document as Transitioning).startViewTransition!(update);
+    await vt.finished;
+  } catch {
+    // Una transición saltada (otra encima, o la pestaña oculta) ya aplicó el cambio.
+  } finally {
+    delete document.documentElement.dataset.morph;
+    delete document.documentElement.dataset.morphing;
+    peekSheet.morphing = false;
+    after();
+  }
 }
