@@ -15,7 +15,12 @@
  * the trip or goes on it; else on the day's performance when they go to it
  * or edit it; else on their own day, private.
  *
- * → `{ stop: 'leg' | 'day' | 'mine', stop_id }`.
+ * A body of the client before ADR-293 (`google_place_id`, `label`, the name)
+ * is read as the Google place it was: the id only, never the name.
+ *
+ * → `{ stop: 'leg' | 'day' | 'mine', stop_id, can_note }`: `can_note` is
+ * false when the place was already someone else's stop there (its note is
+ * theirs to write).
  */
 
 import type { RequestHandler } from './$types';
@@ -50,7 +55,15 @@ const BodySchema = v.pipe(
     venue_id: v.optional(v.nullable(uuid)),
     route_from: opt(120),
     route_to: opt(120),
+    /** The client before ADR-293 (a tab left open): its Google id, and the label of its text line. */
+    google_place_id: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(300), v.regex(/^[A-Za-z0-9_-]+$/)))),
+    label: v.optional(v.unknown()),
   }),
+  // The old client's Google place (review 3): the id under its provider, never
+  // its name as the person's words (Google's terms).
+  v.transform(({ google_place_id, label: _label, ...b }) =>
+    google_place_id && !b.place_ref ? { ...b, place_provider: 'google', place_ref: google_place_id, name: null, address: null, lat: null, lng: null } : b,
+  ),
   v.check((b) => Boolean(b.place_ref || b.name), 'a stop needs a place or a name'),
   v.check((b) => !b.place_ref === !b.place_provider, 'a place reference needs its provider'),
 );
@@ -72,7 +85,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const b = parsed.output;
 
   try {
-    const { data } = await pgPostRpc<{ stop: StopWhere; stop_id: string }>(env, 'pick_company_place', jwt, {
+    const { data } = await pgPostRpc<{ stop: StopWhere; stop_id: string; can_note: boolean }>(env, 'pick_company_place', jwt, {
       p_workspace_id: b.workspace_id,
       p_day: b.day,
       p_visit_at: b.visit_at,
@@ -92,7 +105,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       p_route_to: b.route_to ?? null,
     });
     const r = data[0];
-    return json({ stop: r?.stop ?? null, stop_id: r?.stop_id ?? null }, 201);
+    return json({ stop: r?.stop ?? null, stop_id: r?.stop_id ?? null, can_note: r?.can_note === true }, 201);
   } catch (err) {
     return pgErrorResponse(
       err,

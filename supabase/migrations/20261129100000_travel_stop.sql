@@ -236,7 +236,8 @@ BEGIN
             CASE WHEN v_kind = 'day' THEN v_perf.id END,
             p_day, v_prov, v_ref, v_name, v_address, v_lat, v_lng, v_note, p_at, v_me, auth.uid())
     RETURNING * INTO v_stop;
-  ELSIF v_note IS NOT NULL AND v_stop.note IS NULL THEN
+  -- Ya era parada: la nota solo la llena quien puede cambiarla (no la de otro).
+  ELSIF v_note IS NOT NULL AND v_stop.note IS NULL AND private.may_change_travel_stop(v_stop) THEN
     UPDATE public.travel_stop SET note = v_note WHERE id = v_stop.id RETURNING * INTO v_stop;
   END IF;
 
@@ -253,7 +254,9 @@ BEGIN
     RETURNING id INTO v_place;
   END IF;
 
-  RETURN jsonb_build_object('stop', v_kind, 'stop_id', v_stop.id, 'place_id', v_place);
+  -- `can_note`: la pantalla ofrece el campo de nota solo si la sesión puede escribirla.
+  RETURN jsonb_build_object('stop', v_kind, 'stop_id', v_stop.id, 'place_id', v_place,
+                            'can_note', private.may_change_travel_stop(v_stop));
 END;
 $$;
 
@@ -304,28 +307,30 @@ GRANT EXECUTE ON FUNCTION public.set_travel_stop_note(uuid, text) TO authenticat
 GRANT EXECUTE ON FUNCTION public.remove_travel_stop(uuid) TO authenticated;
 
 -- ── Las líneas «Parada: X» que ya había ────────────────────────────────
--- Cada una pasa a ser una parada del tramo, sin quién (no se sabe) ni
--- proveedor (la línea solo llevaba el nombre), y sale de la nota. Las palabras son las
--- de `eat.stop_label` en los cuatro idiomas.
-WITH lines AS (
-  SELECT s.id AS stage_id, s.workspace_id, s.project_id, s.date_id,
-         btrim(substring(btrim(l) FROM '^[^:]+:\s*(.+)$')) AS name
-  FROM public.travel_stage s, unnest(string_to_array(s.notes, E'\n')) AS l
-  WHERE s.notes ~ '(^|\n)\s*(Parada|Stop|Arrêt)\s*:'
-    AND btrim(l) ~ '^(Parada|Stop|Arrêt)\s*:\s*\S'
-)
+-- Cada línea que empieza por «Parada:» (lo que escribía la app; «Stop:» o
+-- «Arrêt:» pueden ser texto libre y se quedan) pasa a ser una parada del
+-- tramo, sin quién (no se sabe) ni proveedor (la línea solo llevaba el
+-- nombre), y sale de la nota. Una línea con un nombre de más de 200
+-- caracteres no es una parada de la app: se queda en la nota, entera.
+CREATE TEMP TABLE travel_stop_lines ON COMMIT DROP AS
+SELECT s.id AS stage_id, s.workspace_id, s.project_id, s.date_id, u.i,
+       btrim(substring(btrim(u.l, E' \t\r') FROM '^Parada\s*:\s*(.+)$'), E' \t\r') AS name
+FROM public.travel_stage s, unnest(string_to_array(s.notes, E'\n')) WITH ORDINALITY AS u(l, i)
+WHERE s.notes ~ 'Parada\s*:';
+DELETE FROM travel_stop_lines WHERE name IS NULL OR name = '' OR char_length(name) > 200;
+
 INSERT INTO public.travel_stop (workspace_id, project_id, date_id, stage_id, name, created_by)
-SELECT DISTINCT ON (stage_id, lower(left(name, 200))) workspace_id, project_id, date_id, stage_id, left(name, 200), NULL
-FROM lines
-WHERE name IS NOT NULL AND name <> '';
+SELECT DISTINCT ON (stage_id, lower(name)) workspace_id, project_id, date_id, stage_id, name, NULL
+FROM travel_stop_lines
+ORDER BY stage_id, lower(name), i;
 
 UPDATE public.travel_stage s
 SET notes = nullif(btrim(array_to_string(ARRAY(
-      SELECT l FROM unnest(string_to_array(s.notes, E'\n')) WITH ORDINALITY AS u(l, i)
-      WHERE NOT btrim(l) ~ '^(Parada|Stop|Arrêt)\s*:\s*\S'
-      ORDER BY i
-    ), E'\n'), E' \n'), '')
-WHERE s.notes ~ '(^|\n)\s*(Parada|Stop|Arrêt)\s*:\s*\S';
+      SELECT u.l FROM unnest(string_to_array(s.notes, E'\n')) WITH ORDINALITY AS u(l, i)
+      WHERE NOT EXISTS (SELECT 1 FROM travel_stop_lines t WHERE t.stage_id = s.id AND t.i = u.i)
+      ORDER BY u.i
+    ), E'\n'), E' \n\r'), '')
+WHERE s.id IN (SELECT stage_id FROM travel_stop_lines);
 
 
 -- ── La fusión de personas mueve quién puso la parada (ADR-293) ────────────

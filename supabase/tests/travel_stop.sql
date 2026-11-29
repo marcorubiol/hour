@@ -106,6 +106,19 @@ BEGIN
   -- 7. Without Google: her name and address.
   ASSERT v_s.name = 'Bar Ñ' AND v_s.address = 'Plaza 2' AND v_s.place_ref IS NULL AND v_s.added_by = v_anouk, '7. her words';
   INSERT INTO ids VALUES ('anouk_train', v_s.id);
+  -- 2b. A stop Marco put on the train: Anouk picking the same place gets the
+  -- same stop, her note is not written on his, and the answer says so.
+  PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+  v_r := public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'google', p_place_ref => 'ChIJtrainMarco', p_stage_id => v_train);
+  ASSERT (v_r->>'can_note')::boolean, '2b. Marco may note his own';
+  INSERT INTO ids VALUES ('marco_train', (v_r->>'stop_id')::uuid);
+  PERFORM set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+  v_r := public.pick_company_place(v_ws, current_date, now(), p_place_provider => 'google', p_place_ref => 'ChIJtrainMarco',
+                                   p_note => 'nota de Anouk', p_stage_id => v_train);
+  ASSERT (v_r->>'stop_id')::uuid = (SELECT v FROM ids WHERE k = 'marco_train'), '2b. the same stop';
+  ASSERT NOT (v_r->>'can_note')::boolean, '2b. she may not note his';
+  ASSERT (SELECT note FROM public.travel_stop WHERE id = (SELECT v FROM ids WHERE k = 'marco_train')) IS NULL, '2b. his note untouched';
+  DELETE FROM public.travel_stop WHERE id = (SELECT v FROM ids WHERE k = 'marco_train');
   v_r := public.pick_company_place(v_ws, current_date, now(), p_name => 'La Bodeguilla', p_stage_id => v_van, p_performance_id => v_zgz);
   ASSERT v_r->>'stop' = 'day', '3. not on the van: on zaragoza-1, where she goes: ' || v_r::text;
   ASSERT (SELECT performance_id FROM public.travel_stop WHERE id = (v_r->>'stop_id')::uuid) = v_zgz, '3. tied to the performance';

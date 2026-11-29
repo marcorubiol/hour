@@ -255,7 +255,7 @@
     errorShown = false;
     try {
       const b = routeOk(binding(target));
-      const r = await mutateJSON<{ stop: StopWhere; stop_id: string }>('POST', '/api/company-places/pick', {
+      const r = await mutateJSON<{ stop: StopWhere; stop_id: string; can_note?: boolean }>('POST', '/api/company-places/pick', {
         workspace_id: workspaceId,
         place_provider: place.ref?.provider ?? null,
         place_ref: place.ref?.id ?? null,
@@ -272,7 +272,8 @@
       });
       if (r?.stop && r.stop_id) {
         picked = { ...picked, [key]: { where: r.stop, id: r.stop_id } };
-        notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
+        // Already someone else's stop there: its note is theirs, no field (review 2).
+        if (r.can_note) notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
       }
       refreshPlaces();
       refreshStops(queryClient);
