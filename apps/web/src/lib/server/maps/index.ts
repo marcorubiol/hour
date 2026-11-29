@@ -58,7 +58,9 @@ export function mapsSetup(env: unknown, call: MapsCall): MapsSetup | null {
   const route = routeProvider(env);
   if (!search && !route) return null;
   const locators: Locator[] = [...(search ? [search] : []), ...(route && 'geocode' in route ? [route as RouteProvider & Locator] : [])];
-  return { search, route, locators, call };
+  // A Worker's fetch must not be called as a method of another object.
+  const fetchFn = call.fetch;
+  return { search, route, locators, call: { ...call, fetch: ((input, init) => fetchFn(input, init)) as typeof fetch } };
 }
 
 /** Is any provider configured? (Without one, «Comer» opens the map app.) */
