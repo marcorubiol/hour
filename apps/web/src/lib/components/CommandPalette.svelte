@@ -583,6 +583,7 @@
     mode !== 'add' &&
       !!query.trim() &&
       !finding &&
+      !$findQuery.isError &&
       !$teamQuery.isLoading &&
       groups.every((g) => g.key === 'create' || g.rows.length === 0),
   );

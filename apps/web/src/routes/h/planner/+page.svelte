@@ -787,7 +787,7 @@
   // not loading, so an unresolved selection reads as empty, not stuck.
   let loading = $derived(
     view === 'agenda' || view === 'board'
-      ? $agendaPerfQuery.isLoading || $agendaDatesQuery.isLoading
+      ? $agendaPerfQuery.isLoading || $agendaDatesQuery.isLoading || $agendaAvailabilityQuery.isLoading
       : $perfQuery.isLoading || $datesQuery.isLoading,
   );
   // aria-busy: wider than `loading` on purpose. Every feed the current view

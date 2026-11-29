@@ -9995,3 +9995,13 @@ paleta.
 **Cómo se revierte.** Devolver `AccountMenu` a `.shell__calm` (antes `.shell__right`) y `--shell-field-size` del móvil a
 `max(var(--control-size-m), var(--touch-target))`; quitar el tono `paper`, los contratos de `CalmMark`, el estilo del
 día de la semana y el `figures__sep`.
+
+## [2026-11-29] ADR-304 · Las opciones de una consulta mueren con su componente: `ownedStore` en vez de `toStore` (supersede ADR-041 en el puente de opciones)
+
+**Contexto.** La auditoría de pantalla del 29-11 vio diez avisos `derived_inert` de Svelte al salir de Hoy. Causa, verificada contra Svelte 5.56.6 y svelte-query 5.90.2: `createQuery` se suscribe al store de opciones y nunca se da de baja, y el `effect_root` de `toStore` se cuelga del componente pero al destruirlo solo se suelta, no se destruye. Así el puente seguía leyendo deriveds de un componente muerto. La fuga está en todas las pantallas; en Hoy se nota porque lo que lee cambia al navegar. ADR-041 había elegido `toStore` frente al puente writable + `$effect` hecho a mano.
+
+**Decisión.** Las opciones reactivas de una consulta pasan por `ownedStore` (`$lib`), un store cuyo `$effect.pre` vive y muere con su componente. Misma firma que `toStore`; se aplica en los 193 usos y una guarda impide volver a importar `toStore`. Solo se puede llamar al montar un componente (o dentro de una función que se llama al montar), como ya ocurría en todos los usos. `notifyOnChangeProps: 'all'` no se toca. En SSR el valor se calcula al crear el store, como antes.
+
+**Revisión.** Revisión independiente (29-11): sin hallazgos que bloqueen; los dos menores (la Agenda que no esperaba la disponibilidad para nombrar huecos y la búsqueda que decía «Sin resultados» cuando fallaba) se arreglaron en el mismo PR.
+
+**Cómo se revierte.** Revertir el commit de `ownedStore` y quitar la guarda; vuelven los avisos, no un fallo visible.
