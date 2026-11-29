@@ -108,7 +108,7 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
-    /** Tomorrow's trips still without their hour: «Mañana» asks it at night (ADR-296). */
+    /** Tomorrow's trips still without their hour: «Mañana» asks it at night (ADR-297). */
     tomorrowTrips?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
@@ -216,7 +216,7 @@
   let at = $derived.by(() => {
     if (!focus) return '';
     if (doing && agenda?.until) return `→ ${hour(agenda.until, focus.tz)}`;
-    // A trip still without its hour says so, never «todo el día» (ADR-296).
+    // A trip still without its hour says so, never «todo el día» (ADR-297).
     return focus.at ? hour(focus.at, focus.tz) : t(focus.pending ? 'departure.no_hour' : 'planner.all_day', locale);
   });
   /* The second line: what and where, and how long (the countdown, or what is left). */
@@ -560,7 +560,7 @@
     online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
   );
 
-  // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-296) ──────────────────
+  // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-297) ──────────────────
   /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),
      each once, with their clock. */
   let dayTrips = $derived.by(() => {
@@ -659,7 +659,7 @@
     if (stay.tonight) out.push({ near: 'hotel', where: stayMapParts(stay.tonight), city: stay.tonight.city });
     return out;
   });
-  /** «Comer» also with only «Cerca de aquí» (the yes to the location, ADR-296). */
+  /** «Comer» also with only «Cerca de aquí» (the yes to the location, ADR-297). */
   let eatOn = $derived(eatTargets.length > 0 || here.on);
   let acts = $derived(Boolean(call?.phone || map || stayMap || eatOn));
   let actsN = $derived([call?.phone, map, stayMap, eatOn].filter(Boolean).length);
@@ -1131,7 +1131,7 @@
   .piece--door {
     cursor: pointer;
   }
-  /* «¿A qué hora salís?» on the dark card, also inside «Mañana» (ADR-296): its ink, rule and act. */
+  /* «¿A qué hora salís?» on the dark card, also inside «Mañana» (ADR-297): its ink, rule and act. */
   .piece:not(.piece--hollow) {
     --tdep-ink: var(--surface-focus-ink);
     --tdep-faint: var(--surface-focus-muted);

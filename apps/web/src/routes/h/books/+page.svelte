@@ -24,7 +24,7 @@
    */
 
   import { docTitle } from '$lib/doc-title';
-  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createMutation, createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import BlockHead from '$lib/components/BlockHead.svelte';
@@ -36,6 +36,9 @@
   import Chip from '$lib/components/Chip.svelte';
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
   import IssueInvoiceDialog from '$lib/components/IssueInvoiceDialog.svelte';
+  import IssuerFiscalDialog from '$lib/components/IssuerFiscalDialog.svelte';
+  import { draftNeed, draftNeedKeys, issuerNotices, issuerReadiness, workspaceFiscalQueryOptions, type IssuerReadiness } from '$lib/issue-readiness';
+  import { spaceName } from '$lib/utils/identity';
   import ResultSum from '$lib/components/ResultSum.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
   import LensTitle from '$lib/components/LensTitle.svelte';
@@ -126,7 +129,7 @@
     type QuarterData,
   } from '$lib/quarter-export';
 
-  type WorkspaceLite = { id: string; slug: string; invoicing_mode: InvoicingMode | null };
+  type WorkspaceLite = { id: string; slug: string; name: string; invoicing_mode: InvoicingMode | null };
 
   const pins = usePins();
   const locale = appLocale();
@@ -252,6 +255,25 @@
     ),
   );
   let payers = $derived($payersQuery.data?.items ?? []);
+
+  // The company's fiscal data, per space that has bolos here and bills
+  // legally (ADR-295): Cuentas says it is missing before anyone tries to
+  // issue, and every draft says what it lacks.
+  let billingSpaces = $derived.by(() => {
+    const withBolos = new Set(bolos.map((b) => b.project?.workspace_id).filter((id): id is string => !!id));
+    return ($workspacesQuery.data?.items ?? [])
+      .filter((w) => withBolos.has(w.id) && (w.invoicing_mode ?? 'legal') === 'legal')
+      .map((w) => ({ id: w.id, name: spaceName(w.name), mode: 'legal' as const }));
+  });
+  const issuerQueries = createQueries({
+    queries: toStore(() => billingSpaces.map((w) => workspaceFiscalQueryOptions(w.id))),
+  });
+  let issuerById = $derived(
+    new Map<string, IssuerReadiness | null>(billingSpaces.map((w, i) => [w.id, issuerReadiness($issuerQueries[i]?.data)])),
+  );
+  function issuerOf(workspaceId: string | null | undefined): IssuerReadiness | null {
+    return issuerById.get(workspaceId ?? '') ?? null;
+  }
 
   function boloMode(b: MoneyBolo): InvoicingMode {
     return workspaceModeById.get(b.project?.workspace_id ?? '') ?? 'legal';
@@ -411,8 +433,16 @@
     const [first, ...rest] = rows.length > 0 ? rows : [[currencies[0] ?? 'EUR', 0] as [string, number]];
     return { main: fmtAmount(first![1], first![0]), rest: rest.map(([c, n]) => fmtAmount(n, c)).join(' · ') };
   }
+  /** What a draft lacks, in one word, and the verb that fixes it (ADR-295). */
+  function needOf(doc: MoneyInvoiceItem) {
+    const issuer = issuerOf(doc.workspace_id);
+    const need = draftNeed(doc, issuer) ?? 'ready';
+    const keys = draftNeedKeys(need, issuer);
+    return { need, what: keys.what ? t(keys.what, locale, { payer: doc.payer?.name ?? '' }) : null, verb: t(keys.verb, locale) };
+  }
   function lastDayWords(row: ToInvoiceRow): string {
     const voice = tradeFor(row.bolo.project?.workspace_id);
+    if (row.why === 'draft' && row.money.doc?.status === 'draft') return needOf(row.money.doc).what ?? t('books.card_inv_draft', locale);
     const tax = row.money.doc && row.money.doc.doc_type === 'factura' && payerFiscalState(row.money.doc) !== 'ready';
     if (row.why === 'draft') return t(tax ? 'books.card_inv_draft_fiscal' : 'books.card_inv_draft', locale);
     if (!row.lastDay) return t('books.card_inv_nodate', locale, undefined, voice);
@@ -427,7 +457,7 @@
    */
   function invoiceAct(row: ToInvoiceRow): { label: string; run: () => void } {
     const doc = row.money.doc;
-    if (doc?.status === 'draft') return { label: t('issue.verb', locale), run: () => openIssueSheet(doc.id) };
+    if (doc?.status === 'draft') return { label: needOf(doc).verb, run: () => openIssueSheet(doc.id) };
     if (doc) return { label: t('books.card_inv_open_draft', locale), run: () => void showDocument(doc.id) };
     const mode = boloMode(row.bolo);
     return { label: t(mode === 'interno' ? 'books.create_proforma' : 'books.att_act_invoice', locale), run: () => openInvoice(row.bolo) };
@@ -542,6 +572,8 @@
     else if (item.kind === 'no_fee') openFee(item.bolo);
     // The contract is marked in the bolo's record, in its vistazo (ADR-163).
     else if (item.kind === 'contract') openPeek({ kind: 'bolo', projectId: item.bolo.project_id, id: item.bolo.id });
+    // A draft, whatever it lacks: «Emitir», which completes it in place (ADR-295).
+    else if ((item.kind === 'draft' || item.kind === 'fiscal') && item.doc?.status === 'draft') openIssueSheet(item.doc.id);
     else if (item.doc) void showDocument(item.doc.id);
   }
 
@@ -619,6 +651,22 @@
     issueId = id;
     issueOpen = true;
   }
+  // The company's fiscal data, from the notice on top: a sheet over Cuentas.
+  let issuerSheetOpen = $state(false);
+  let issuerSheetId = $state<string | null>(null);
+  let issuerSheetName = $state<string | null>(null);
+  function openIssuerSheet(id: string, name: string) {
+    issuerSheetId = id;
+    issuerSheetName = name;
+    issuerSheetOpen = true;
+  }
+  let issuerNoticeList = $derived(
+    issuerNotices(
+      billingSpaces,
+      issuerById,
+      new Set(invoiceList.map((r) => r.bolo.project?.workspace_id).filter((id): id is string => !!id)),
+    ),
+  );
   async function showDocument(invoiceId: string) {
     calm.set(false);
     tab = 'documents';
@@ -933,12 +981,17 @@
       invBolo = null;
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
       const id = (invoice as { id?: string } | null)?.id;
+      // Straight on to «Emitir» (ADR-295): the draft as it will go out, and
+      // what it still lacks, completed there.
+      if (id) openIssueSheet(id);
       toastCreated({
         locale,
         message: t(invDocType === 'proforma' ? 'books.draft_proforma_created' : 'books.draft_invoice_created', locale),
         // A draft is discarded with the same DELETE the row's «Descartar» uses.
         undo: id
           ? async () => {
+              // «Emitir» open on it closes: there is nothing left to issue (review m3).
+              if (issueId === id) issueOpen = false;
               await mutateJSON('DELETE', `/api/invoices/${id}`);
               await queryClient.invalidateQueries({ queryKey: ['invoices'] });
             }
@@ -1126,7 +1179,11 @@
     const url = page.url;
     if (!$bolosQuery.isSuccess) return;
     const hash = url.hash;
-    const kind = url.searchParams.get('act');
+    // From the address bar, not `page.url`: after the `replaceState` below,
+    // `page.url` keeps the verb, and the next shallow navigation (the vistazo
+    // opening or closing) would run it again, reopening «Emitir» on an
+    // invoice just issued (ADR-295).
+    const kind = new URL(location.href).searchParams.get('act');
     if (!hash.startsWith('#bolo-')) {
       lastHash = hash;
       return;
@@ -1243,13 +1300,27 @@
     <FirstVisitCard
       section="books"
       steps={['books-figs', 'books-att', 'books-ledger']}
-      note={$lensesAdminQuery.data ? t('help.card.books_admin', locale) : null}
+      note={[t('help.card.books_fiscal', locale), $lensesAdminQuery.data ? t('help.card.books_admin', locale) : null]}
     />
   {/if}
 
   {#if noAccess}
     <p class="empty-line" data-testid="money-no-access">{t('books.no_access', locale)}</p>
   {:else}
+
+    <!-- Before anyone tries to issue (ADR-295): the company's fiscal data
+         missing, said on top, with the way to complete it here. Amber while
+         something waits to be invoiced; else in ink. -->
+    {#each issuerNoticeList as n (n.id)}
+      <section class="fiscal-notice" class:fiscal-notice--urgent={n.urgent} data-testid="books-fiscal-notice" aria-live="polite">
+        <p class="fiscal-notice__text">
+          {issuerNoticeList.length > 1 ? t('books.fiscal_notice_named', locale, { space: n.name }) : t('books.fiscal_notice', locale)}{#if !n.canEdit}<span class="fiscal-notice__who">{` ${t('books.fiscal_notice_admin', locale)}`}</span>{/if}
+        </p>
+        {#if n.canEdit}
+          <Button size="xs" onclick={() => openIssuerSheet(n.id, n.name)}>{t('books.fiscal_notice_act', locale)}</Button>
+        {/if}
+      </section>
+    {/each}
 
     {#if bolosError}
       {@render failed('books.err_bolos', () => $bolosQuery.refetch())}
@@ -1328,7 +1399,7 @@
                 <li class="card__row" data-why={r.why}>
                   <button type="button" class="card__what hit" onclick={() => openBolo(r.bolo)}>
                     <span class="card__who">{r.bolo.venue_name ?? r.bolo.city ?? r.bolo.project?.name ?? DASH}{#if r.bolo.city && r.bolo.venue_name}<span class="card__city">{` · ${r.bolo.city}`}</span>{/if}</span>
-                    <span class="card__why">{lastDayWords(r)}</span>
+                    <span class="card__why" class:card__need={r.money.doc?.status === 'draft' && !!needOf(r.money.doc).what}>{lastDayWords(r)}</span>
                   </button>
                   <span class="card__amt">{fmtAmount(r.amount, r.money.currency)}</span>
                   <span class="card__acts"><Button size="xs" variant="secondary" onclick={verb.run}>{verb.label}</Button></span>
@@ -1545,7 +1616,7 @@
           {#if invoicesError}
             {@render failed('books.err_invoices', () => $invoicesQuery.refetch())}
           {:else}
-            <MoneyInvoices {invoices} {payers} {credits} focusId={focusInvoiceId} />
+            <MoneyInvoices {invoices} {payers} {credits} {issuerOf} focusId={focusInvoiceId} />
           {/if}
         {:else if tab === 'income'}
           <!-- Otros ingresos (K4): no bolo's, counted in collected and in what is left. -->
@@ -1647,6 +1718,7 @@
 </Dialog>
 
 <IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
+<IssuerFiscalDialog bind:open={issuerSheetOpen} workspaceId={issuerSheetId} spaceName={issuerNoticeList.length > 1 ? issuerSheetName : null} />
 
 <Dialog bind:open={payOpen} title={t('books.paid_it', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>
@@ -1780,6 +1852,14 @@
     .card__note, .card__sub { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
     /* The one amber of the screen (S1): what is late and asks for a hand. */
     .card__urgent { color: var(--signal-urgent-strong); }
+    /* The company's fiscal data missing (ADR-295): one line on top, its verb beside it. */
+    .fiscal-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-m); padding: var(--space-s) var(--space-m); border-inline-start: var(--line-bar) solid var(--text-color); border-radius: var(--radius-m); background: var(--bg-ultra-light); }
+    .fiscal-notice--urgent { border-inline-start-color: var(--signal-urgent); }
+    .fiscal-notice--urgent .fiscal-notice__text { color: var(--signal-urgent-strong); }
+    .fiscal-notice__text { margin: 0; font-size: var(--text-s); font-weight: 500; }
+    /* What a draft lacks (ADR-295): in ink, never a faint aside. */
+    .card__why.card__need { color: var(--text-color); font-weight: 500; }
+    .fiscal-notice__who { font-weight: 400; color: var(--text-muted); }
     .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
     .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
     /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */

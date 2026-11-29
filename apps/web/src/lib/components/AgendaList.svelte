@@ -239,7 +239,7 @@
   const DAY_FOLD = { duration: calmMotion ? 0 : 160 };
 
   const viewerTz = viewerTimeZone();
-  /* ADR-296: a trip of the coming week still «todo el día» asks its hour
+  /* ADR-297: a trip of the coming week still «todo el día» asks its hour
      under its row, in one touch; further away it waits (a season of chips
      would be noise). */
   let agendaNow = $state(new Date());
@@ -841,7 +841,7 @@
 
   {#if endLabel}
     <p class="ag__end">
-      {endLabel}{#if endBeyond}{' · '}<button type="button" class="ag__beyond" onclick={endBeyond.onGo}
+      {endLabel}{#if endBeyond}{' · '}<button type="button" class="ag__beyond hit" onclick={endBeyond.onGo}
           >{endBeyond.label} ›</button
         >{/if}
     </p>

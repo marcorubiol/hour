@@ -34,9 +34,12 @@
   interface Props {
     doc: ProformaDocument;
     locale: Locale;
+    /** The way to Ajustes beside a gap of the company's data. Off inside «Emitir»,
+        which completes it in place (ADR-295). */
+    fixLink?: boolean;
   }
 
-  let { doc, locale }: Props = $props();
+  let { doc, locale, fixLink = true }: Props = $props();
   const tag = $derived(LOCALE_TAG[locale]);
 
   function money(n: number): string {
@@ -128,7 +131,7 @@
   <div class="inv-sheet__parties">
     {#each [['issuer', doc.issuer], ['payer', doc.payer]] as const as [role, party] (role)}
       {@const hole = gap(party, role)}
-      {@const fix = role === 'issuer' ? issuerFixHref(doc) : null}
+      {@const fix = role === 'issuer' && fixLink ? issuerFixHref(doc) : null}
       {@const vat = partyVatId(doc, role)}
       {@const printed = lines(party, vat)}
       <div class="inv-sheet__party">

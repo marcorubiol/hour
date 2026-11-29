@@ -328,11 +328,12 @@ test.describe('Cuentas', () => {
     let dialog = page.locator('dialog[open]');
     await dialog.getByLabel('Amount').fill('1234.56');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(fee).toHaveText('1,234.56', { timeout: 10_000 });
+    // Money says its currency (one format, ADR-288: «€1,234.56» in English).
+    await expect(fee).toHaveText('€1,234.56', { timeout: 10_000 });
 
     await page.reload();
     await waitForLoaded(page);
-    await expect(fee).toHaveText('1,234.56', { timeout: 10_000 });
+    await expect(fee).toHaveText('€1,234.56', { timeout: 10_000 });
 
     await fee.click();
     dialog = page.locator('dialog[open]');

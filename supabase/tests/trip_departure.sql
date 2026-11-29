@@ -1,4 +1,4 @@
--- Local check of 20261129120000_trip_departure (ADR-296). Run with env/q.sh -f;
+-- Local check of 20261129120000_trip_departure (ADR-297). Run with env/q.sh -f;
 -- it rolls back. Needs the Cia Demo seed. It makes its own trip today
 -- (Barcelona → Zaragoza, «todo el día», one car leg without hour, tied to
 -- zaragoza-2 and its bolo) and another without legs. In the seed Anouk is a

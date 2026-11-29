@@ -1,5 +1,5 @@
 /**
- * WHERE THE PHONE IS, ONLY WHILE HOUR IS OPEN (ADR-296). One question for
+ * WHERE THE PHONE IS, ONLY WHILE HOUR IS OPEN (ADR-297). One question for
  * everything (the departure and «Comer»), asked once and explained; the
  * answer is kept on this device (`hour.location`), the positions never are:
  * each one lives in memory for the comparison and «Cerca de aquí», and goes.

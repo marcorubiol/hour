@@ -96,7 +96,7 @@
   const viewerTz = viewerTimeZone();
   let by = $derived(author || t('threads.someone', locale));
   /** Una nota que cita una entrada del hilo la lleva en su primera línea, «> …» (ADR-185). */
-  /* «Salimos a las 9h05…» (ADR-296) is written in Spanish, like «Llego tarde»: it is said again in the reader's language. */
+  /* «Salimos a las 9h05…» (ADR-297) is written in Spanish, like «Llego tarde»: it is said again in the reader's language. */
   let quoted = $derived(look === 'note' ? splitCite(m.body) : { cite: null, text: departLineText(m.body, (k, v) => t(k, locale, v)) });
   let when = $derived(stamp ?? messageWhen(m.created_at, locale, viewerTz));
 

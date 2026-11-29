@@ -1,5 +1,5 @@
 /**
- * ADR-296: «Cerca de aquí», «En ruta» from where you are, and the road's
+ * ADR-297: «Cerca de aquí», «En ruta» from where you are, and the road's
  * time for «llegáis hacia las 12h40», with simulated providers.
  */
 import { describe, expect, it } from 'vitest';
@@ -121,7 +121,7 @@ describe('«En ruta» from where you are', () => {
   });
 });
 
-describe('the road time for the estimate (ADR-296)', () => {
+describe('the road time for the estimate (ADR-297)', () => {
   it('a road leg: the provider time with traffic; a departure gone is asked as now', async () => {
     const { d, routes } = setup({ seconds: 3 * 3600 + 40 * 60 });
     const got = await tripSecondsFor(d, leg, NOW - 3_600_000, NOW);

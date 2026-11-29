@@ -4,11 +4,13 @@
    * strip of day tiles. The big number, the weekday and the month beside it,
    * one tile per day with something, two things a tile and «+N»; two weeks
    * or ten tiles at most (`$lib/hoy` comingTiles, ADR-205). THE PLANNER CARD
-   * (ADR-250): on a phone (2×2) and on a wide desktop (3×2) the grid's last
-   * cell is a card of the same family, white with its line, that opens the
-   * Planner; three day tiles and the card, five and the card. It replaces the
-   * «Planner →» of the block's head. Between the two (one column, ten tiles),
-   * «Planner →» stays a low quiet row at the foot.
+   * (ADR-250): on a phone and on a wide desktop the grid ends in a card of
+   * the same family that opens the Planner. Since 29-11 it is the grid's
+   * whole last row, left to right, whatever the number of days (Marco: «la
+   * palabra Planner debería ocupar todo el espacio»): one cell beside the
+   * last day read as one more day. It replaces the «Planner →» of the
+   * block's head. Between the two (one column, ten tiles), «Planner →» stays
+   * a low quiet row at the foot.
    *
    * THE PLACE LEADS (ADR-227): each thing is titled by where it happens
    * («Donostia», «a Donostia» on a trip); the kind and the hour go under it,
@@ -286,7 +288,7 @@
           {/if}
         {/each}
         {#if planner}
-          <li class="coming__cell">
+          <li class="coming__cell coming__cell--door">
             <a class="tile tile--end" class:tile--door={wide} href="/h/planner" data-testid="desk-tile-planner"
               >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
             >
@@ -356,6 +358,10 @@
   .coming__cell {
     display: grid;
     min-inline-size: 0;
+  }
+  /* The Planner's door is the grid's whole last row (29-11). */
+  .coming__cell--door {
+    grid-column: 1 / -1;
   }
   /* THE TILE (design-system rule 2, the middle height): raised paper, a
      fine line, a large radius. */
@@ -652,7 +658,7 @@
       min-block-size: var(--touch-target);
     }
   }
-  /* THE PLANNER CARD (ADR-250): the grid's last cell, a tile of the same
+  /* THE PLANNER CARD (ADR-250): the grid's last row, a tile of the same
      shape (its fine line, its radius), the word in the middle. On a wide
      desktop here; on a phone, in its block below. No amber, no count. It is a
      door, not a day (ADR-254): translucent paper and quiet ink, so the eye
@@ -710,7 +716,7 @@
     .tile__falta {
       grid-column: 1 / -1;
     }
-    /* The Planner card (ADR-250): the 2×2's fourth cell, like the tiles. */
+    /* The Planner card (ADR-250): the grid's last row, like the tiles. */
     .tile.tile--end {
       display: flex;
       align-items: center;

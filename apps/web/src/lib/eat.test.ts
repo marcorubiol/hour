@@ -68,7 +68,7 @@ describe('eat (G1)', () => {
   });
 });
 
-describe('eatNearPointHref (ADR-296, «Cerca de aquí»)', () => {
+describe('eatNearPointHref (ADR-297, «Cerca de aquí»)', () => {
   const p = { lat: 41.4455, lng: 2.1945 };
   it('each app its own «near there»', () => {
     expect(eatNearPointHref('restaurantes', p, 'apple')).toBe('https://maps.apple.com/?q=restaurantes&sll=41.4455%2C2.1945');

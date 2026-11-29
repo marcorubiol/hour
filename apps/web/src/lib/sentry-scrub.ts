@@ -17,7 +17,7 @@
 
 const CAPABILITY_PATH = /(\/(?:roadsheet|calendar|c|u)\/)[0-9a-f]{16,}/gi;
 const SENSITIVE_QUERY = /([?&](?:token|apikey|sentry_key)=)[^&#\s]+/gi;
-/* WHERE SOMEONE IS (ADR-296): a maps provider's request carries the phone's
+/* WHERE SOMEONE IS (ADR-297): a maps provider's request carries the phone's
    point in its path or query. Its query goes whole, and any «lat,lng» pair
    left anywhere becomes «[point]». */
 const MAPS_QUERY = /(https?:\/\/(?:api\.geoapify\.com|api\.tomtom\.com|[a-z]+\.googleapis\.com)[^?#\s]*)[?#][^\s]*/gi;

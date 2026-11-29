@@ -292,7 +292,7 @@
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
-  /** «Mañana» at night (ADR-296): tomorrow's trips of yours still without their hour. */
+  /** «Mañana» at night (ADR-297): tomorrow's trips of yours still without their hour. */
   let tomorrowTrips = $derived(
     feeds.dates.filter(
       (d) => byProject(d.project?.id, d.project?.workspace_id) && !notYourTrip(d, me) && needsHour(d, d.venue?.timezone || viewerTz) && tripDay(d, d.venue?.timezone || viewerTz) === plusDays(today, 1),

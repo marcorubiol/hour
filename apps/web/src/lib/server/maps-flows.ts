@@ -14,7 +14,7 @@ import { detourMinutes, metres, offLine, shareNearest, walkMinutes } from '$lib/
 import type { TravelStageRow } from '$lib/travel-stage';
 import { scrubPoints } from '$lib/sentry-scrub';
 
-/** A provider's failure, said without what it was asked (its text may repeat the point; ADR-296). */
+/** A provider's failure, said without what it was asked (its text may repeat the point; ADR-297). */
 const failWord = (err: unknown) => scrubPoints(err instanceof Error ? err.message : String(err)).slice(0, 120);
 
 export type StageForMaps = Pick<
@@ -55,7 +55,7 @@ async function locate(setup: MapsSetup, forId: string, address: string, lang: st
 
 /**
  * One route through a provider, locating the ends first when it needs
- * points. `from`: the phone's position (ADR-296), used as it is: never
+ * points. `from`: the phone's position (ADR-297), used as it is: never
  * located, never kept; Google reads it as «lat,lng».
  */
 async function routeOnce(
@@ -73,7 +73,7 @@ async function routeOnce(
 export const pointText = (p: Point) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
 
 /**
- * ADR-296: how long a road leg takes leaving at `departMs` (seconds), with
+ * ADR-297: how long a road leg takes leaving at `departMs` (seconds), with
  * traffic when the provider has it: «llegáis hacia las 12h40». Null without
  * a provider, without both ends, or when it fails (the caller falls back to
  * the leg's written duration). A departure already gone is asked as now.
@@ -101,7 +101,7 @@ export async function tripSecondsFor(
   }
 }
 
-/** Where an address is (ADR-296: the trip's starting points), through the week's cache; null without a locator. */
+/** Where an address is (ADR-297: the trip's starting points), through the week's cache; null without a locator. */
 export async function whereIs(setup: MapsSetup | null, address: string, lang = 'es'): Promise<Point | null> {
   if (!setup) return null;
   try {
@@ -182,7 +182,7 @@ export interface EatQuery {
   /** `placeKey`s. */
   avoid: ReadonlySet<string>;
   favorite: ReadonlySet<string>;
-  /** Where the phone is (ADR-296): the search's centre for `here`, the road's start for `route`. Never kept. */
+  /** Where the phone is (ADR-297): the search's centre for `here`, the road's start for `route`. Never kept. */
   point?: Point | null;
 }
 
@@ -242,7 +242,7 @@ export async function eatFor(setup: MapsSetup | null, q: EatQuery, nowMs: number
     if (q.near === 'route') {
       const s = q.stage;
       const ends = s ? stageEnds(s) : { origin: null, destination: null };
-      // On the way (ADR-296): the rest of the road, from where you are now.
+      // On the way (ADR-297): the rest of the road, from where you are now.
       const from = q.point ?? null;
       const origin = from ? pointText(from) : ends.origin;
       const destination = ends.destination;
@@ -265,7 +265,7 @@ export async function eatFor(setup: MapsSetup | null, q: EatQuery, nowMs: number
       return { places: pickEat(measure(found, { line: road.line, routeSec: road.seconds }), { ...pick, near: 'route', atMs: departMs, from }) };
     }
     if (q.near === 'here') {
-      // Around the phone (ADR-296): nothing to locate, nothing cached by the
+      // Around the phone (ADR-297): nothing to locate, nothing cached by the
       // position (a key per spot would keep where people were); by the real
       // distance from it.
       const point = q.point;

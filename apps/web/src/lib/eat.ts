@@ -17,7 +17,7 @@
 import { mapsHref, type MapsApp } from './ahora';
 import { metres } from './maps/geo';
 
-/** `here`: around where the phone is now (ADR-296), sent only for that search. */
+/** `here`: around where the phone is now (ADR-297), sent only for that search. */
 export type EatNear = 'here' | 'hotel' | 'venue' | 'route';
 
 /** One period of Google's `regularOpeningHours` (day 0 = Sunday). */
@@ -143,7 +143,7 @@ export interface PickOptions {
   tz?: string | null;
   /** Vegetarian means «says so» (Google, whose field is well filled). */
   strictVeg?: boolean;
-  /** Where the phone is (ADR-296): the list goes by the real distance from it. */
+  /** Where the phone is (ADR-297): the list goes by the real distance from it. */
   from?: { lat: number; lng: number } | null;
 }
 
@@ -183,7 +183,7 @@ export function pickEat(places: readonly PlaceHit[], o: PickOptions): EatPlace[]
       at: new Date(at).toISOString(),
     });
   }
-  // From where you are (ADR-296): nearest first, whatever else; a place
+  // From where you are (ADR-297): nearest first, whatever else; a place
   // without a point (Google's) goes after the ones measured.
   // Near where you are: your own first, then (vegetarian asked) what says so,
   // what is known open, then the real distance (a place without a point,
@@ -241,7 +241,7 @@ export function eatSearchHref(word: string, near: readonly (string | null | unde
 }
 
 /**
- * Around a point (ADR-296, «Cerca de aquí»): each app's own way of «search
+ * Around a point (ADR-297, «Cerca de aquí»): each app's own way of «search
  * this word near there», not the coordinates typed into the search box
  * (Apple's `sll`, Google's `@lat,lng`, Waze's `ll`).
  */

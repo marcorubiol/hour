@@ -43,7 +43,7 @@ describe('capability tokens in URLs never reach an event', () => {
   });
 });
 
-describe('the phone point never reaches Sentry (ADR-296)', () => {
+describe('the phone point never reaches Sentry (ADR-297)', () => {
   test('drops a maps provider query and any lat,lng pair', () => {
     const e = scrubSentryEvent({
       breadcrumbs: [

@@ -115,7 +115,7 @@
   const queryClient = useQueryClient();
   const NAME_KEY: Record<EatNear, string> = { here: 'eat.near_here', hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
 
-  /* WHERE YOU ARE (ADR-296), with the one yes about the location: «Cerca de
+  /* WHERE YOU ARE (ADR-297), with the one yes about the location: «Cerca de
      aquí» goes first and «En ruta» searches the rest of the road from you.
      The position lives in memory for the search and is sent only with it;
      without a yes (or a fix) the sheet is as before, with one line to turn it on. */
@@ -591,7 +591,7 @@
       <!-- The browser refused: say where to turn it on, instead of a tap that fails in silence (review M2). -->
       <p class="eat__empty" data-testid="eat-denied">{t('eat.denied', locale)}</p>
     {:else if !phone.on && phone.api}
-      <!-- ADR-296: the one yes, asked by the person here (a tap is the request). -->
+      <!-- ADR-297: the one yes, asked by the person here (a tap is the request). -->
       <button type="button" class="eat__locate" data-testid="eat-locate" onclick={() => void phone.allow().then((f) => f && (chosen = 'here'))}
         >{t('eat.locate_line', locale)}</button
       >
@@ -939,7 +939,7 @@
       justify-content: space-between;
       gap: var(--space-s);
     }
-    /* «Activa la ubicación para buscar cerca de ti» (ADR-296): one line that asks when tapped. */
+    /* «Activa la ubicación para buscar cerca de ti» (ADR-297): one line that asks when tapped. */
     .eat__locate {
       justify-self: start;
       min-block-size: var(--touch-target);

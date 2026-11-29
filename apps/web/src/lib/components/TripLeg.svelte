@@ -20,7 +20,7 @@
   type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
     depart_tz?: string | null;
     arrive_tz?: string | null;
-    /** The arrival is the trip's estimate, not a written hour (ADR-296): «llega hacia las 12h40». */
+    /** The arrival is the trip's estimate, not a written hour (ADR-297): «llega hacia las 12h40». */
     arrive_estimated?: boolean;
   };
 

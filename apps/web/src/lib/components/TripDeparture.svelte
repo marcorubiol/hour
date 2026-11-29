@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-296).
+   * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-297).
    *
    *   ¿A qué hora salís hacia Zaragoza?   [8h] [9h] [10h] [Otra]
    *   Salís a las 9h · llegáis hacia las 12h40          Deshacer
@@ -214,7 +214,7 @@
     if (at) void save(at, false);
   }
 
-  // ── Noticing it (only with the person's yes; ADR-296) ─────────────────
+  // ── Noticing it (only with the person's yes; ADR-297) ─────────────────
   let seems = $state<{ atMs: number } | null>(null);
   const noKey = $derived(`hour.depart.no.${trip.id}.${day}`);
   function saidNo(): boolean {

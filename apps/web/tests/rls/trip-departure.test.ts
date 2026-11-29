@@ -1,5 +1,5 @@
 /**
- * RLS (repaso 29-11, ADR-296): «¿A qué hora salís?» y «Salimos ahora»,
+ * RLS (repaso 29-11, ADR-297): «¿A qué hora salís?» y «Salimos ahora»,
  * `20261129120000_trip_departure`.
  *
  * Fixes (in `playwright`, project `zzz-e2e-collab`; the goer-who-does-not-edit
@@ -25,7 +25,7 @@ const one = <T>(data: T | T[] | null): T | undefined => (Array.isArray(data) ? d
 
 type Trip = { id: string; all_day: boolean; starts_at: string; ends_at: string | null; departed_at: string | null; arrive_eta: string | null };
 
-describe.skipIf(!envReady())('RLS: trip departure (ADR-296)', () => {
+describe.skipIf(!envReady())('RLS: trip departure (ADR-297)', () => {
   let jwt: string;
   let projectId: string;
   let tripId: string;

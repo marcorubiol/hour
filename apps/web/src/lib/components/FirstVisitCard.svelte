@@ -26,14 +26,15 @@
     steps?: readonly string[];
     /** Antes del recorrido: lleva la página a donde están los bloques (la Temporada del Planificador). */
     onbeforetour?: () => void | Promise<void>;
-    /** Una línea más, ya traducida, para quien la necesita (en Cuentas, quien administra). */
-    note?: string | null;
+    /** Una línea más (o varias), ya traducida, para quien la necesita (en Cuentas: los datos fiscales, y quien administra). */
+    note?: string | readonly (string | null)[] | null;
   }
   let { section, steps = [], onbeforetour, note = null }: Props = $props();
 
   const locale = appLocale();
   const id = $props.id();
   let key = $derived(cardKey(section));
+  let notes = $derived((Array.isArray(note) ? note : [note]).filter((line): line is string => !!line));
   let visible = $derived(cardVisible(help, key));
   let terms = $derived(SECTION_CONCEPTS[section].map(conceptKeys));
 
@@ -80,7 +81,7 @@
   <aside class="welcome" aria-labelledby={`${id}-h`} data-testid="first-visit-card" data-section={section}>
     <h2 class="welcome__title" id={`${id}-h`} tabindex="-1" bind:this={headEl}>{t(`help.card.${section}`, locale)}</h2>
     <p class="welcome__body">{t(`help.card.${section}_body`, locale)}</p>
-    {#if note}<p class="welcome__body">{note}</p>{/if}
+    {#each notes as line (line)}<p class="welcome__body">{line}</p>{/each}
     {#if terms.length > 0}
       <details class="welcome__terms" open={help.reopened === key} data-testid="help-terms">
         <summary>{t('help.terms', locale)}</summary>

@@ -596,11 +596,11 @@
     <span class="chat__kind chat__kind--{where}" role="group" aria-label={t('chat.kind_ask', locale, { name: conv!.organization!.name })} data-testid={where === 'line' ? 'conversation-kind-ask' : undefined}>
       <span class="chat__kind-q">{q}</span>
       {#each ASKED_KINDS as k (k)}
-        <button type="button" class="chat__kind-act" disabled={$setKind.isPending} onclick={() => $setKind.mutate(k)}
+        <button type="button" class="chat__kind-act hit" disabled={$setKind.isPending} onclick={() => $setKind.mutate(k)}
           >{t(`organization.kind_${k}`, locale)}</button
         >
       {/each}
-      <button type="button" class="chat__kind-later" onclick={() => (kindHiddenFor = conv!.id)}>{t('chat.kind_later', locale)}</button>
+      <button type="button" class="chat__kind-later hit" onclick={() => (kindHiddenFor = conv!.id)}>{t('chat.kind_later', locale)}</button>
     </span>
   {/snippet}
 

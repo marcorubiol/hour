@@ -1,4 +1,4 @@
--- «¿A qué hora salís?» y «Salimos ahora» (repaso 29-11, ADR-296).
+-- «¿A qué hora salís?» y «Salimos ahora» (repaso 29-11, ADR-297).
 --
 -- Marco, de gira: «Mi viaje sale como "todo el día", pero no es verdad: lo
 -- único que no había decidido es a qué hora salimos.» Un toque pone la hora
@@ -25,8 +25,8 @@ ALTER TABLE public.date
   ADD COLUMN departed_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
   ADD COLUMN arrive_eta  timestamptz;
 
-COMMENT ON COLUMN public.date.departed_at IS 'ADR-296: la salida real del viaje («Salimos ahora»), null sin salir.';
-COMMENT ON COLUMN public.date.arrive_eta IS 'ADR-296: llegada estimada del primer tramo al poner la salida; una estimación, no una hora escrita.';
+COMMENT ON COLUMN public.date.departed_at IS 'ADR-297: la salida real del viaje («Salimos ahora»), null sin salir.';
+COMMENT ON COLUMN public.date.arrive_eta IS 'ADR-297: llegada estimada del primer tramo al poner la salida; una estimación, no una hora escrita.';
 
 CREATE TABLE private.trip_departure_undo (
   date_id    uuid PRIMARY KEY REFERENCES public.date(id) ON DELETE CASCADE,

@@ -108,7 +108,7 @@ export type DateEvent = {
       where `city` is the destination and the origin is deduced. */
   origin_city?: string | null;
   destination_city?: string | null;
-  /** ADR-296: a trip's real departure («Salimos ahora»), and its first leg's estimated arrival. */
+  /** ADR-297: a trip's real departure («Salimos ahora»), and its first leg's estimated arrival. */
   departed_at?: string | null;
   arrive_eta?: string | null;
   label?: string | null;

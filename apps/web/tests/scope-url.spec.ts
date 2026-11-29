@@ -203,32 +203,36 @@ for (const [lens, token] of [
 // Personal, «Show only…»); Esc closes it and the focus comes back; All clears
 // the scope and the URL.
 for (const width of [1440, 390] as const) {
-  test(`the selector opens its menu and gives the focus back (${width})`, async ({ page }) => {
-    const height = width > 400 ? 900 : 844;
-    await page.setViewportSize({ width, height });
-    await page.goto(`/h/planner?scope=${FIXTURE_SPACE_TOKEN},${FIXTURE_PROJECT_TOKEN}`);
-    await waitForLoaded(page);
+  test.describe(() => {
+    // The phone is a touch screen: the 44 px floor is the coarse pointer's (tokens.css).
+    const phone = width < 400;
+    test.use({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone });
 
-    const pick = picker(page);
-    await expect(scopedPill(page)).toBeVisible();
-    await expect(pick).toHaveAttribute('aria-expanded', 'false');
-    // In the frame's bar, never in the lens's title row.
-    await expect(page.locator('.shell__top .pick')).toHaveCount(1);
-    await expect(page.locator('.lenshead__titlerow .pick')).toHaveCount(0);
-    // A finger's height on a phone.
-    if (width < 400) expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    test(`the selector opens its menu and gives the focus back (${width})`, async ({ page }) => {
+      await page.goto(`/h/planner?scope=${FIXTURE_SPACE_TOKEN},${FIXTURE_PROJECT_TOKEN}`);
+      await waitForLoaded(page);
 
-    await pick.click();
-    await expect(pick).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByRole('menuitem', { name: /^All/ })).toBeVisible();
-    await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(pick).toHaveAttribute('aria-expanded', 'false');
-    await expect(pick).toBeFocused();
+      const pick = picker(page);
+      await expect(scopedPill(page)).toBeVisible();
+      await expect(pick).toHaveAttribute('aria-expanded', 'false');
+      // In the frame's bar, never in the lens's title row.
+      await expect(page.locator('.shell__top .pick')).toHaveCount(1);
+      await expect(page.locator('.lenshead__titlerow .pick')).toHaveCount(0);
+      // A finger's height on a phone.
+      if (phone) expect((await pick.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
-    await clearScope(page);
-    await expect(everythingPill(page)).toBeVisible();
-    await expect(page).not.toHaveURL(/scope=/);
+      await pick.click();
+      await expect(pick).toHaveAttribute('aria-expanded', 'true');
+      await expect(page.getByRole('menuitem', { name: /^All/ })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(pick).toHaveAttribute('aria-expanded', 'false');
+      await expect(pick).toBeFocused();
+
+      await clearScope(page);
+      await expect(everythingPill(page)).toBeVisible();
+      await expect(page).not.toHaveURL(/scope=/);
+    });
   });
 }
 

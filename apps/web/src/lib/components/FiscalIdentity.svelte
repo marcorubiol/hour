@@ -53,7 +53,10 @@
     required?: readonly FiscalField[];
     /** Inside another sheet with its own «Cancelar»: no second one here. */
     embedded?: boolean;
-    onsaved?: () => void;
+    /** Inside a sheet or a step that already names it: no head of its own. */
+    headless?: boolean;
+    /** After a save; `complete` when no field of `required` is left empty. */
+    onsaved?: (complete: boolean) => void;
     /** The head's rank where it sits: a block of the page (2) or inside one (3). */
     level?: 2 | 3;
     /** Always draw the head, with the empty line under it, as a block among
@@ -76,6 +79,7 @@
     openAlways = false,
     required = [],
     embedded = false,
+    headless = false,
     onsaved,
     level = 3,
     headed = false,
@@ -138,13 +142,16 @@
       }),
     onSuccess: () => {
       // Still a required field empty: the form stays where it is (M5).
-      editing = required.some((k) => !(draft[k] ?? '').trim());
+      const incomplete = required.some((k) => !(draft[k] ?? '').trim());
+      editing = incomplete;
       addToast({ tone: 'success', message: t('fiscal.saved', locale) });
       void queryClient.invalidateQueries({ queryKey: [...queryKey] });
       void queryClient.invalidateQueries({ queryKey: ['proforma'] });
+      // «Emitir» reads the document fresh: it must not say a party lacks data just saved (ADR-295).
+      void queryClient.invalidateQueries({ queryKey: ['invoice-doc'] });
       void queryClient.invalidateQueries({ queryKey: ['money-payers'] });
       void queryClient.invalidateQueries({ queryKey: ['invoices'] });
-      onsaved?.();
+      onsaved?.(!incomplete);
     },
     onError: (err) => {
       // A refused country is said under its field, in words (B8).
@@ -192,7 +199,9 @@
 
 {#if visible}
   <section class={['org-fiscal', className]} {id} aria-label={heading}>
-    {#if !editing && !fiscal && !headed}
+    {#if headless}
+      <!-- The sheet or the step around it names the block. -->
+    {:else if !editing && !fiscal && !headed}
       <!-- Nothing on file: the block is one line, with its way in. -->
       <EmptyLine label={heading} text={t(data?.hidden ? 'proforma.party_hidden' : 'fiscal.none', locale)}>
         {#if data?.can_edit}

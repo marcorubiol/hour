@@ -67,6 +67,8 @@ export interface FiscalBlockResponse {
 export interface WorkspaceFiscalResponse extends FiscalBlockResponse {
 	fiscal: (IssuerFiscal & { id: string }) | null;
 	source: 'workspace' | 'account' | null;
+	/** May complete a client's fiscal data in this space (`can_edit_workspace_money`, ADR-295). */
+	can_edit_clients?: boolean;
 }
 
 /**

@@ -3,7 +3,7 @@
  * near the venue, or along a road leg.
  *
  * Body: `{ workspace_id, near: 'here'|'hotel'|'venue'|'route', where?, stage_id?,
- * at?, veg?, lang?, point? }`. `point` (ADR-296): where the phone is, with the
+ * at?, veg?, lang?, point? }`. `point` (ADR-297): where the phone is, with the
  * person's leave; `here` searches around it, `route` from it to the leg's end
  * (the rest of the road). Checked to be numbers on the planet, rounded to
  * ~10 m, never kept nor used as a cache key. `where` is the hotel's or venue's address; `stage_id`

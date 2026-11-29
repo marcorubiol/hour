@@ -355,7 +355,7 @@ describe('the rail’s NEXT is the next leg of your trip (ADR-270)', () => {
   });
 });
 
-describe('a trip still without its hour, and one just gone (ADR-296)', () => {
+describe('a trip still without its hour, and one just gone (ADR-297)', () => {
   const van = date({
     id: 'd-van',
     kind: 'travel_day',

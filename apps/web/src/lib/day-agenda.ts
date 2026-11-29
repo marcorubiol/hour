@@ -52,7 +52,7 @@ export interface AgendaPoint {
   main: boolean;
   /** Its performance's own hour, one point per performance (ADR-207). */
   own: boolean;
-  /** A trip still without its hour (ADR-296): «sin hora», never what you are
+  /** A trip still without its hour (ADR-297): «sin hora», never what you are
       doing nor what comes next, until somebody says when it leaves. */
   pending?: boolean;
 }
@@ -125,7 +125,7 @@ const TAP_LAG_MS = 60_000;
 
 function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string): AgendaPoint[] {
   const zone = ref.tz || viewerTz;
-  // The first leg set here has the trip's estimate for an arrival (ADR-296).
+  // The first leg set here has the trip's estimate for an arrival (ADR-297).
   const stages = timedStages({ stages: legsWithEta(d) });
   const gone = d.departed_at ? Date.parse(d.departed_at) - TAP_LAG_MS : NaN;
   if (stages.length > 0) {
@@ -154,7 +154,7 @@ function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string):
   const what: AgendaWhat = { of: 'date', kind: d.kind, label: d.label ?? null };
   if (d.all_day) {
     // A trip without its hour is not «todo el día»: it waits for one, and the
-    // day's headline goes on to what has an hour (ADR-296).
+    // day's headline goes on to what has an hour (ADR-297).
     const pending = d.kind === 'travel_day' && needsHour(d, zone);
     return [{ key: `d:${d.id}`, ref, what, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: false, own: false, ...(pending ? { pending } : {}) }];
   }

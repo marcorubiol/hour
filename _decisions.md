@@ -9763,7 +9763,34 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 
 **Cómo se revierte.** Quitar `GEOAPIFY_API_KEY` y `TOMTOM_API_KEY` vuelve al modo sin clave (o a Google si su clave está). El código: revertir los commits de la rama `claude/repaso-mapas-osm`; las columnas nuevas pueden quedarse.
 
-## [2026-11-29] ADR-296 · «¿A qué hora salís?» de un toque, «Salimos ahora» y notar que habéis salido (enmienda ADR-260 § 5, ADR-276 § 1 y ADR-277 § 4)
+## [2026-11-29] ADR-295 · Facturar sin salir: los datos fiscales de la compañía se piden antes y se completan en el sitio
+
+**Contexto.** Marco (29-11): «No soy capaz de hacer una emisión de factura» y «en ningún sitio me dice que me falta completar esto». Su compañía no tenía datos fiscales (`workspace.fiscal_identity_id` nulo) ni ningún cliente. Cuentas no lo decía; la fila del borrador decía en gris «borrador listo · faltan datos fiscales» con un «Emitir» que abría un diálogo bloqueado, y la compañía solo se completaba con «Completar en Ajustes», que saca de la pantalla. Para alguien con TDAH, salir a Ajustes y volver es donde se pierde.
+
+**Decisión.**
+1. **Aviso arriba en Cuentas** mientras falten los datos fiscales de la compañía de un espacio que factura en serio (`invoicing_mode = legal`) y tiene bolos: «Para emitir facturas faltan los datos fiscales de tu compañía · Completar ahora». Es el ámbar de la pantalla si hay algo por facturar; si no, en tinta. «Completar ahora» abre el formulario en una hoja sobre Cuentas (`IssuerFiscalDialog`), mismo endpoint y clave de caché que Ajustes › Espacio (ADR-168): crea la identidad fiscal del espacio si no hay y la enlaza.
+2. **Cada borrador dice qué le falta en una palabra y su botón lo resuelve**, en la portada («Tengo que facturar»), en Documentos y en la ficha del bolo: «Faltan datos de tu compañía · Completar», «Sin cliente · Elegir», «Faltan datos de <cliente> · Completar»; completo, «Emitir». El orden es el de emitir: primero la compañía, después el cliente (`$lib/issue-readiness`). Todos abren «Emitir».
+3. **«Emitir» lo completa todo en el sitio, en pasos.** 1 Tu compañía (formulario para quien administra el espacio; para el resto, «Lo completa quien administra la compañía», sin enlace inútil), 2 El cliente (elegir quién paga si no hay, y su formulario), con un solo ámbar para lo que falta. El paso 2 espera al 1 salvo que la compañía no sea tuya de completar. Al guardar, el diálogo se recarga, baja al paso siguiente y «Emitir y descargar PDF» se activa en cuanto no falta nada («Todo listo: ya se puede emitir»). Un cliente con datos en su ficha que el borrador aún no lleva se toma al abrir. La hoja del papel ya no ofrece «Completar en Ajustes».
+4. **«Hacer factura» crea el borrador y abre «Emitir» directamente.**
+5. **La ayuda de primera vez de Cuentas** lleva una línea: para facturar, primero los datos fiscales de tu compañía.
+
+**Cambios de datos.** Ninguno en la base. El documento de factura (`/api/invoices/:id/document`) lleva `workspace_id`, así que `CACHE_SCHEMA` sube a 51.
+
+**De paso.** Cuentas leía `?act=` de `page.url`, que tras `replaceState` conserva el verbo: cada navegación superficial (abrir o cerrar el vistazo) lo volvía a ejecutar, y ahora reabría «Emitir» sobre la factura recién emitida. Se lee de `location.href`.
+
+**Pendiente (riesgo previo, no de este cambio).** La serie de facturas es por identidad fiscal (`next_invoice_number`) pero la unicidad del número es por espacio (`invoice_number_unique_per_scope_uidx`): un espacio que cambia de emisor (p. ej. guardar sobre los datos que venían de la cuenta crea uno propio) vuelve a FAC 0001 y choca con lo ya emitido; emitir falla con 23505.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/emitir-sin-salir`.
+
+## [2026-11-29] ADR-296 · La puerta del Planificador en «Lo que viene» es la última fila entera de la rejilla
+
+**Contexto.** ADR-250 puso la tarjeta «Planificador →» en la última celda de la rejilla de días (2×2 en el móvil, 3×2 en el escritorio) y ADR-254 la hizo translúcida. Al lado del último día se leía como un día más, y con cinco días ocupaba una columna de tres. Marco (29-11, en producción): «La palabra Planner debería ocupar todo el espacio que tiene de izquierda a derecha».
+
+**Decisión.** La puerta ocupa la última fila entera de la rejilla (`grid-column: 1 / -1`), en el móvil y en el escritorio, con cualquier número de días. Conserva el papel translúcido, la tinta tenue y el hover de ADR-254; su altura es la de su texto con el relleno de una tarjeta (44 px de alcance en el móvil). Si la última fila de días queda incompleta, el hueco se queda: la puerta no se mete en él.
+
+**Cómo se revierte.** Quitar `.coming__cell--door` de `DeskComing.svelte`.
+
+## [2026-11-29] ADR-297 · «¿A qué hora salís?» de un toque, «Salimos ahora» y notar que habéis salido (enmienda ADR-260 § 5, ADR-276 § 1 y ADR-277 § 4)
 
 **Contexto.** Marco, de gira (29-11): «Mi viaje sale como "todo el día", pero no es verdad: lo único que no había decidido es a qué hora salimos. Ayer decidí que hoy salíamos a las nueve. Esto debería ser muy rápido de poner. Y si hoy tengo un viaje, que de alguna manera pudiera decir "salgo ahora", o que lo detecte.» Y después: «cuando digo comer en ruta o comer por aquí, me tiene que detectar dónde estoy, eso es seguro». Usuarios con TDAH: un toque, sin formularios.
 

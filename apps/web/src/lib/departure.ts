@@ -1,5 +1,5 @@
 /**
- * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-296).
+ * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-297).
  *
  * Marco, de gira: «Mi viaje sale como "todo el día", pero no es verdad: lo
  * único que no había decidido es a qué hora salimos.» A trip without its
@@ -264,7 +264,7 @@ export function watchesDeparture(t: TripLike, tz: string, nowMs: number, consent
 }
 
 /**
- * THE FIRST LEG WITH ITS ESTIMATED ARRIVAL (ADR-296): a leg whose hour was
+ * THE FIRST LEG WITH ITS ESTIMATED ARRIVAL (ADR-297): a leg whose hour was
  * set here has no written arrival; the trip's estimate stands in for it
  * (`arrive_estimated`), so the day does not stretch the drive to midnight,
  * «Sales a las…» and «Comer en ruta» find it, and the row says «hacia».

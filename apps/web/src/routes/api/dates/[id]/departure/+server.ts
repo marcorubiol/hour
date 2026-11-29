@@ -1,6 +1,6 @@
 /**
  * /api/dates/:id/departure: «¿A qué hora salís?» and «Salimos ahora»
- * (repaso 29-11, ADR-296).
+ * (repaso 29-11, ADR-297).
  *
  * GET[?route=1&origins=1] → `{ rights, hours, arrive_by, trip_sec, origins }`:
  *   - `rights` `{ edit, go, tz, day, today, undo }` (`trip_departure_rights`):
