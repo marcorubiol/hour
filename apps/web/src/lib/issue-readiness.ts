@@ -12,7 +12,7 @@
 import { fetchJSON } from '$lib/api';
 import type { WorkspaceFiscalResponse } from '$lib/fiscal';
 import { payerFiscalState, type MoneyInvoiceItem } from '$lib/money';
-import { missingFields } from '$lib/proforma';
+import { missingFields, type FiscalPrint } from '$lib/proforma';
 
 /** Where the space's issuer stands for this reader. */
 export interface IssuerReadiness {
@@ -22,6 +22,8 @@ export interface IssuerReadiness {
   canEdit: boolean;
   /** May complete a client's fiscal data (edits the space's money). */
   canEditClients: boolean;
+  /** The required fields it lacks, when readable (all of them with no record). */
+  missing: (keyof FiscalPrint)[];
 }
 
 /** The space's issuer, read once and shared (Ajustes › Espacio reads the same key). */
@@ -40,8 +42,8 @@ export function issuerReadiness(
   res: Pick<WorkspaceFiscalResponse, 'fiscal' | 'can_edit' | 'hidden' | 'can_edit_clients'> | null | undefined,
 ): IssuerReadiness | null {
   if (!res) return null;
-  const ready = Boolean(res.hidden) || (!!res.fiscal && missingFields({ fiscal: res.fiscal }).length === 0);
-  return { ready, canEdit: res.can_edit, canEditClients: res.can_edit_clients ?? res.can_edit };
+  const missing = res.hidden ? [] : missingFields({ fiscal: res.fiscal ?? null });
+  return { ready: missing.length === 0, canEdit: res.can_edit, canEditClients: res.can_edit_clients ?? res.can_edit, missing };
 }
 
 export type DraftNeed = 'issuer' | 'no_payer' | 'payer' | 'ready';
@@ -85,22 +87,45 @@ export function draftNeedKeys(need: DraftNeed, issuer: Pick<IssuerReadiness, 'ca
   }
 }
 
+/** One space whose company data is missing, for the notice on top of Cuentas. */
+export interface IssuerNotice {
+  id: string;
+  name: string;
+  canEdit: boolean;
+  /** Something of it waits to be invoiced. */
+  urgent: boolean;
+  missing: (keyof FiscalPrint)[];
+}
+
 /**
  * The spaces whose company data is missing and that bill legally, for the
- * notice at the top of Cuentas. `urgent` when one of them has something to
- * invoice: then it is the screen's amber, else it is said in ink.
+ * one notice at the top of Cuentas. `urgent` when one of them has something
+ * to invoice: then it is the screen's amber, else it is said in ink. A space
+ * this reader set aside («Ahora no», `dismissed`) stays out: its drafts still
+ * say what they lack.
  */
 export function issuerNotices(
   spaces: readonly { id: string; name: string; mode: 'off' | 'interno' | 'legal' }[],
   readiness: ReadonlyMap<string, IssuerReadiness | null>,
   toInvoice: ReadonlySet<string>,
-): { id: string; name: string; canEdit: boolean; urgent: boolean }[] {
-  const out: { id: string; name: string; canEdit: boolean; urgent: boolean }[] = [];
+  dismissed: (workspaceId: string) => boolean = () => false,
+): IssuerNotice[] {
+  const out: IssuerNotice[] = [];
   for (const s of spaces) {
-    if (s.mode !== 'legal') continue;
+    if (s.mode !== 'legal' || dismissed(s.id)) continue;
     const r = readiness.get(s.id);
     if (!r || r.ready) continue;
-    out.push({ id: s.id, name: s.name, canEdit: r.canEdit, urgent: toInvoice.has(s.id) });
+    out.push({ id: s.id, name: s.name, canEdit: r.canEdit, urgent: toInvoice.has(s.id), missing: r.missing });
   }
   return out;
+}
+
+/**
+ * Where «Ahora no» on the notice is kept: the reader's own `help_seen` row
+ * (`/api/me/help`), one key per space, so it holds on every device and comes
+ * back with «Volver a ver las ayudas». A uuid without its dashes fits the
+ * key's shape.
+ */
+export function issuerNoticeKey(workspaceId: string): string {
+  return `event:fiscal_${workspaceId.replace(/-/g, '').toLowerCase()}`;
 }

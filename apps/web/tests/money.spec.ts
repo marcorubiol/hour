@@ -134,6 +134,36 @@ test.describe('Cuentas', () => {
     }
   });
 
+  test('the company tax details missing: ONE notice for every space, and «Not now» sets it aside', async ({ page }) => {
+    test.setTimeout(90_000);
+    // Writes nothing real: every space reads as without tax details, and what
+    // the person has seen is answered and recorded here, not in the base.
+    await page.route('**/api/workspaces/*/fiscal', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { fiscal: null, source: null, can_edit: true, can_edit_clients: true, hidden: false } })
+        : route.continue(),
+    );
+    const marked: string[] = [];
+    await page.route('**/api/me/help', async (route) => {
+      const req = route.request();
+      if (req.method() === 'POST') marked.push((req.postDataJSON() as { key: string }).key);
+      await route.fulfill({ json: { seen: {} } });
+    });
+    await page.goto('/h/books');
+    await waitForLoaded(page);
+    await ownBolo(page, RADAR, 1000);
+    await page.reload();
+    await waitForLoaded(page);
+
+    const notice = page.getByTestId('books-fiscal-notice');
+    await expect(notice).toHaveCount(1, { timeout: 15_000 });
+    await expect(notice.getByRole('button', { name: 'Complete now' })).toBeVisible();
+    await notice.getByRole('button', { name: 'Not now' }).click();
+    await expect(notice).toHaveCount(0);
+    expect(marked.length).toBeGreaterThan(0);
+    for (const key of marked) expect(key).toMatch(/^event:fiscal_[0-9a-f]{32}$/);
+  });
+
   test('the bolo is its history: what happened above the line of today, what is coming below', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto('/h/books');

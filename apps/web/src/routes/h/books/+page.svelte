@@ -37,15 +37,16 @@
   import MoneyInvoices from '$lib/components/MoneyInvoices.svelte';
   import IssueInvoiceDialog from '$lib/components/IssueInvoiceDialog.svelte';
   import IssuerFiscalDialog from '$lib/components/IssuerFiscalDialog.svelte';
-  import { draftNeed, draftNeedKeys, issuerNotices, issuerReadiness, workspaceFiscalQueryOptions, type IssuerReadiness } from '$lib/issue-readiness';
+  import { draftNeed, draftNeedKeys, issuerNoticeKey, issuerNotices, issuerReadiness, workspaceFiscalQueryOptions, type IssuerNotice, type IssuerReadiness } from '$lib/issue-readiness';
   import { spaceName } from '$lib/utils/identity';
+  import { REQUIRED_FISCAL } from '$lib/proforma';
   import ResultSum from '$lib/components/ResultSum.svelte';
   import LensHeader from '$lib/components/LensHeader.svelte';
   import LensTitle from '$lib/components/LensTitle.svelte';
   import FirstVisitCard from '$lib/components/FirstVisitCard.svelte';
   import FirstTimeNote from '$lib/components/FirstTimeNote.svelte';
-  import { cardKey, cardVisible } from '$lib/help';
-  import { help } from '$lib/help-seen.svelte';
+  import { cardKey, cardVisible, hasSeen } from '$lib/help';
+  import { ensureHelp, help, markHelpSeen } from '$lib/help-seen.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import Input from '$lib/components/Input.svelte';
   import Textarea from '$lib/components/Textarea.svelte';
@@ -655,18 +656,52 @@
   let issuerSheetOpen = $state(false);
   let issuerSheetId = $state<string | null>(null);
   let issuerSheetName = $state<string | null>(null);
-  function openIssuerSheet(id: string, name: string) {
-    issuerSheetId = id;
-    issuerSheetName = name;
+  function openIssuerSheet(n: Pick<IssuerNotice, 'id' | 'name'>) {
+    issuerSheetId = n.id;
+    issuerSheetName = n.name;
     issuerSheetOpen = true;
   }
+  // ONE notice for every space that lacks them (Marco, 29-11: two ambers in a
+  // row with «Todo»). «Ahora no» sets them aside for this person, kept in
+  // their `help_seen` row; each draft still says what it lacks and «Emitir»
+  // completes it, so nothing is lost by not shouting it on top.
+  void ensureHelp();
   let issuerNoticeList = $derived(
-    issuerNotices(
-      billingSpaces,
-      issuerById,
-      new Set(invoiceList.map((r) => r.bolo.project?.workspace_id).filter((id): id is string => !!id)),
-    ),
+    help.settled || help.ready
+      ? issuerNotices(
+          billingSpaces,
+          issuerById,
+          new Set(invoiceList.map((r) => r.bolo.project?.workspace_id).filter((id): id is string => !!id)),
+          (id) => hasSeen(help.seen, issuerNoticeKey(id)),
+        )
+      : [],
   );
+  let issuerToEdit = $derived(issuerNoticeList.filter((n) => n.canEdit));
+  let issuerNoticeText = $derived.by(() => {
+    const list = issuerNoticeList;
+    if (list.length === 0) return '';
+    const fields = (n: IssuerNotice) =>
+      // All five missing is «none on file»: the sheet asks for them; naming five is noise.
+      n.missing.length > 0 && n.missing.length < REQUIRED_FISCAL.length
+        ? new Intl.ListFormat(LOCALE_TAG[locale], { type: 'conjunction' }).format(n.missing.map((f) => t(`proforma.field_${f}`, locale)))
+        : '';
+    if (list.length === 1) {
+      const what = fields(list[0]);
+      return what ? t('books.fiscal_notice_fields', locale, { fields: what }) : t('books.fiscal_notice', locale);
+    }
+    const spaces = list.map((n) => (fields(n) ? `${n.name} (${fields(n)})` : n.name));
+    return t('books.fiscal_notice_named', locale, { space: new Intl.ListFormat(LOCALE_TAG[locale], { type: 'conjunction' }).format(spaces) });
+  });
+  /** Saved complete: on to the next space that lacks them, or close. */
+  function nextIssuer() {
+    const next = issuerToEdit.find((n) => n.id !== issuerSheetId);
+    if (next) openIssuerSheet(next);
+    else issuerSheetOpen = false;
+  }
+  function dismissIssuerNotice() {
+    for (const n of issuerNoticeList) markHelpSeen(issuerNoticeKey(n.id));
+    addToast({ tone: 'info', message: t('books.fiscal_notice_hidden', locale), duration: 8000 });
+  }
   async function showDocument(invoiceId: string) {
     calm.set(false);
     tab = 'documents';
@@ -758,7 +793,15 @@
   let feeEditing = $state<MoneyBolo | null>(null);
   let fAmount = $state('');
   let fCurrency = $state('EUR');
+  /** «Hacer factura» on a bolo without its fee: the fee first, then the invoice. */
+  let feeThenInvoice = $state(false);
+  function invoiceOrFee(b: MoneyBolo) {
+    if (b.fee_amount !== null && Number(b.fee_amount) > 0) return openInvoice(b);
+    openFee(b);
+    feeThenInvoice = true;
+  }
   function openFee(b: MoneyBolo) {
+    feeThenInvoice = false;
     feeEditing = b;
     fAmount = b.fee_amount === null ? '' : String(b.fee_amount);
     fCurrency = b.fee_currency ?? 'EUR';
@@ -773,10 +816,13 @@
       if (!body?.bolo) throw new Error(t('books.unexpected_response', locale));
       return body.bolo;
     },
-    onSuccess: () => {
+    onSuccess: async (_bolo, input) => {
+      const next = feeThenInvoice && input.fee_amount !== null && input.fee_amount > 0 ? feeEditing : null;
       feeOpen = false;
       feeEditing = null;
-      void queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
+      feeThenInvoice = false;
+      await queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
+      if (next) openInvoice(bolos.find((b) => b.id === next.id) ?? { ...next, fee_amount: input.fee_amount, fee_currency: input.fee_currency });
     },
     onError: (err) => addToast({ tone: 'danger', title: t('books.fee_not_saved', locale), message: t('books.try_again', locale, { error: err instanceof Error ? err.message : t('perf.unexpected', locale) }) }),
   });
@@ -1221,7 +1267,7 @@
       if (!actFits(want.kind, moneyOf(target))) return void openBolo(target);
       if (want.kind === 'pay') openPay(target);
       else if (want.kind === 'remind') openRemind(target);
-      else openInvoice(target);
+      else invoiceOrFee(target);
       return;
     }
     const item = attention.find((a) => a.bolo.id === want.id && a.kind === want.kind);
@@ -1311,16 +1357,19 @@
     <!-- Before anyone tries to issue (ADR-295): the company's fiscal data
          missing, said on top, with the way to complete it here. Amber while
          something waits to be invoiced; else in ink. -->
-    {#each issuerNoticeList as n (n.id)}
-      <section class="fiscal-notice" class:fiscal-notice--urgent={n.urgent} data-testid="books-fiscal-notice" aria-live="polite">
+    {#if issuerNoticeList.length > 0}
+      <section class="fiscal-notice" class:fiscal-notice--urgent={issuerNoticeList.some((n) => n.urgent)} data-testid="books-fiscal-notice" aria-live="polite">
         <p class="fiscal-notice__text">
-          {issuerNoticeList.length > 1 ? t('books.fiscal_notice_named', locale, { space: n.name }) : t('books.fiscal_notice', locale)}{#if !n.canEdit}<span class="fiscal-notice__who">{` ${t('books.fiscal_notice_admin', locale)}`}</span>{/if}
+          {issuerNoticeText}{#if issuerToEdit.length === 0}<span class="fiscal-notice__who">{` ${t('books.fiscal_notice_admin', locale)}`}</span>{/if}
         </p>
-        {#if n.canEdit}
-          <Button size="xs" onclick={() => openIssuerSheet(n.id, n.name)}>{t('books.fiscal_notice_act', locale)}</Button>
-        {/if}
+        <span class="fiscal-notice__acts">
+          <Button size="xs" variant="quiet" onclick={dismissIssuerNotice}>{t('books.fiscal_notice_dismiss', locale)}</Button>
+          {#if issuerToEdit.length > 0}
+            <Button size="xs" onclick={() => openIssuerSheet(issuerToEdit[0])}>{t('books.fiscal_notice_act', locale)}</Button>
+          {/if}
+        </span>
       </section>
-    {/each}
+    {/if}
 
     {#if bolosError}
       {@render failed('books.err_bolos', () => $bolosQuery.refetch())}
@@ -1702,10 +1751,11 @@
   {/if}
 </section>
 
-<Dialog bind:open={feeOpen} title={t('books.fee', locale)} size="s" onclose={() => (feeEditing = null)}>
+<Dialog bind:open={feeOpen} title={t('books.fee', locale)} size="s" onclose={() => { feeEditing = null; feeThenInvoice = false; }}>
   {#if feeEditing}
     <p class="mny__dialog-who">{[feeEditing.project?.name, [feeEditing.venue_name, feeEditing.city].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}</p>
   {/if}
+  {#if feeThenInvoice}<p class="mny__dialog-who" data-testid="fee-before-invoice">{t('books.fee_before_invoice', locale)}</p>{/if}
   <form class="mny__fee-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); saveFee(); }}>
     <Input id="fee-amount" label={t('books.amount', locale)} type="number" step="0.01" bind:value={fAmount} placeholder={t('books.ph_fee_clear', locale)} error={formErrors.of('fee-amount')} />
     <Input label={t('books.currency', locale)} bind:value={fCurrency} placeholder="EUR" />
@@ -1718,7 +1768,7 @@
 </Dialog>
 
 <IssueInvoiceDialog bind:open={issueOpen} invoiceId={issueId} />
-<IssuerFiscalDialog bind:open={issuerSheetOpen} workspaceId={issuerSheetId} spaceName={issuerNoticeList.length > 1 ? issuerSheetName : null} />
+<IssuerFiscalDialog bind:open={issuerSheetOpen} workspaceId={issuerSheetId} spaceName={billingSpaces.length > 1 ? issuerSheetName : null} oncomplete={nextIssuer} />
 
 <Dialog bind:open={payOpen} title={t('books.paid_it', locale)} size="s" description={payBolo ? `${[payBolo.venue_name, payBolo.city].filter(Boolean).join(', ')}` : ''} onclose={() => (payBolo = null)}>
   <form class="mny__pay-form" novalidate oninput={formErrors.onedit} onsubmit={(e) => { e.preventDefault(); submitPay(); }}>
@@ -1860,6 +1910,7 @@
     /* What a draft lacks (ADR-295): in ink, never a faint aside. */
     .card__why.card__need { color: var(--text-color); font-weight: 500; }
     .fiscal-notice__who { font-weight: 400; color: var(--text-muted); }
+    .fiscal-notice__acts { display: inline-flex; align-items: center; gap: var(--space-xs); margin-inline-start: auto; }
     .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
     .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
     /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */
@@ -1871,7 +1922,29 @@
     .card__city { font-weight: 400; color: var(--text-muted); }
     .card__why { font-size: var(--text-xs); color: var(--text-muted); }
     .card__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
-    .card__acts { display: inline-flex; gap: var(--space-2xs); justify-content: flex-end; }
+    .card__acts { display: inline-flex; gap: var(--space-s); justify-content: flex-end; }
+    /* A row's verb is a word, not a box (Marco, 29-11: «Ha pagado» was huge
+       in a hand). Drawn small, the same in every row of Cuentas; the 44 px
+       reach stays, the invisible ::after of base.css (ADR-287); no side
+       padding, so the word lines up with the amount above it. The row's
+       main verb in ink and underlined, the second one a muted word. */
+    :is(.card__acts, .book__acts, .att__row) :global([class*="btn--"]) {
+      --btn-padding-block: var(--space-2xs);
+      --btn-padding-inline: 0;
+      --btn-background: transparent;
+      --btn-background-hover: transparent;
+      --btn-border-color: transparent;
+      --btn-border-color-hover: transparent;
+    }
+    :is(.card__acts, .book__acts, .att__row) :global(.btn--secondary) {
+      --btn-text-color: var(--text-color);
+      --btn-text-color-hover: var(--heading-color);
+      --btn-text-decoration: underline;
+      --btn-text-decoration-hover: underline;
+      text-decoration-thickness: var(--line-hairline);
+      text-decoration-color: var(--border-color-dark);
+      text-underline-offset: 0.2em;
+    }
     .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
     .card__more:hover { color: var(--text-color); }
     .card__sum { margin-block-start: var(--space-s); }
@@ -1919,7 +1992,7 @@
     .book th { text-align: start; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); padding: var(--space-2xs) var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); }
     .book td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
     .book .book__collect { padding-inline-start: var(--space-m); white-space: nowrap; }
-    .book__acts { display: inline-flex; gap: var(--space-2xs); margin-inline-start: var(--space-xs); vertical-align: middle; }
+    .book__acts { display: inline-flex; gap: var(--space-s); margin-inline-start: var(--space-xs); vertical-align: middle; }
     .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
     .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
     .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
@@ -1981,7 +2054,7 @@
       /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
       .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
       .card__what, .att__what { grid-row: span 2; }
-      .card__acts, .att__row :global(.btn) { grid-column: 2; justify-self: end; }
+      .card__acts, .att__row :global([class*="btn--"]) { grid-column: 2; justify-self: end; }
       /* The five filters wrap to a second line rather than run off the edge cut (tarea 131). */
       .book thead { display: none; }
       .book, .book tbody { display: block; }

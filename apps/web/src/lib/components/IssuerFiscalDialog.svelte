@@ -19,15 +19,19 @@
     workspaceId: string | null;
     /** The space's name, when the screen shows more than one. */
     spaceName?: string | null;
+    /** Saved complete. Without it the sheet closes; Cuentas passes it to go
+        on to the next space that lacks them, in the same sheet. */
+    oncomplete?: () => void;
   }
 
-  let { open = $bindable(false), workspaceId, spaceName = null }: Props = $props();
+  let { open = $bindable(false), workspaceId, spaceName = null, oncomplete }: Props = $props();
   const locale = appLocale();
   let options = $derived(workspaceFiscalQueryOptions(workspaceId));
 </script>
 
 <Dialog bind:open title={t('books.fiscal_sheet_title', locale)} description={spaceName ?? undefined}>
   {#if open && workspaceId}
+    {#key workspaceId}
     <FiscalIdentity
       endpoint={`/api/workspaces/${workspaceId}/fiscal`}
       queryKey={options.queryKey}
@@ -39,9 +43,12 @@
       embedded
       headless
       onsaved={(complete) => {
-        if (complete) open = false;
+        if (!complete) return;
+        if (oncomplete) oncomplete();
+        else open = false;
       }}
     />
+    {/key}
   {/if}
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (open = false)}>{t('create.cancel', locale)}</Button>

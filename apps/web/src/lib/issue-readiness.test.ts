@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftNeed, draftNeedKeys, issuerNotices, issuerReadiness } from './issue-readiness';
+import { draftNeed, draftNeedKeys, issuerNoticeKey, issuerNotices, issuerReadiness } from './issue-readiness';
 
 const FULL = {
   id: 'fi-1',
@@ -20,11 +20,16 @@ describe('issuerReadiness', () => {
     expect(issuerReadiness(null)).toBeNull();
   });
   it('none on file is not ready (Marco, 29-11)', () => {
-    expect(issuerReadiness({ fiscal: null, can_edit: true, hidden: false })).toEqual({ ready: false, canEdit: true, canEditClients: true });
+    expect(issuerReadiness({ fiscal: null, can_edit: true, hidden: false })).toEqual({
+      ready: false,
+      canEdit: true,
+      canEditClients: true,
+      missing: ['legal_name', 'tax_id', 'address_line_1', 'postal_code', 'city'],
+    });
     expect(issuerReadiness({ fiscal: null, can_edit: false, can_edit_clients: true })?.canEditClients).toBe(true);
   });
   it('a record without a required field is not ready', () => {
-    expect(issuerReadiness({ fiscal: { ...FULL, tax_id: ' ' }, can_edit: false })?.ready).toBe(false);
+    expect(issuerReadiness({ fiscal: { ...FULL, tax_id: ' ' }, can_edit: false })).toMatchObject({ ready: false, missing: ['tax_id'] });
   });
   it('complete, or set up and hidden from this reader, is ready', () => {
     expect(issuerReadiness({ fiscal: FULL, can_edit: true })?.ready).toBe(true);
@@ -35,8 +40,8 @@ describe('issuerReadiness', () => {
 describe('draftNeed', () => {
   const payer = { id: 'o1', slug: 'o', name: 'Teatre', fiscal_identity_id: null as string | null };
   const draft = { status: 'draft', doc_type: 'factura' as const, payer_fiscal_identity_id: 'pf', payer: { ...payer, fiscal_identity_id: 'pf' } };
-  const ok = { ready: true, canEdit: true, canEditClients: true };
-  const missing = { ready: false, canEdit: true, canEditClients: true };
+  const ok = { ready: true, canEdit: true, canEditClients: true, missing: [] };
+  const missing = { ready: false, canEdit: true, canEditClients: true, missing: ['tax_id' as const] };
 
   it('says nothing of what is no draft', () => {
     expect(draftNeed({ ...draft, status: 'issued' }, missing)).toBeNull();
@@ -83,18 +88,31 @@ describe('issuerNotices', () => {
     { id: 'b', name: 'Interna', mode: 'interno' as const },
     { id: 'c', name: 'Otra', mode: 'legal' as const },
   ];
-  it('the legal spaces whose company data is missing; amber when something waits to be invoiced', () => {
-    const readiness = new Map([
-      ['a', { ready: false, canEdit: true, canEditClients: true }],
-      ['b', { ready: false, canEdit: true, canEditClients: true }],
-      ['c', { ready: false, canEdit: false, canEditClients: false }],
-    ]);
+  const readiness = new Map([
+    ['a', { ready: false, canEdit: true, canEditClients: true, missing: ['tax_id' as const] }],
+    ['b', { ready: false, canEdit: true, canEditClients: true, missing: ['tax_id' as const] }],
+    ['c', { ready: false, canEdit: false, canEditClients: false, missing: ['tax_id' as const, 'city' as const] }],
+  ]);
+  it('the legal spaces whose company data is missing, with what; amber when something waits to be invoiced', () => {
     expect(issuerNotices(spaces, readiness, new Set(['a']))).toEqual([
-      { id: 'a', name: 'Cia Demo', canEdit: true, urgent: true },
-      { id: 'c', name: 'Otra', canEdit: false, urgent: false },
+      { id: 'a', name: 'Cia Demo', canEdit: true, urgent: true, missing: ['tax_id'] },
+      { id: 'c', name: 'Otra', canEdit: false, urgent: false, missing: ['tax_id', 'city'] },
     ]);
   });
   it('nothing while unread or complete', () => {
-    expect(issuerNotices(spaces, new Map([['a', null], ['c', { ready: true, canEdit: true, canEditClients: true }]]), new Set(['a']))).toEqual([]);
+    expect(
+      issuerNotices(spaces, new Map([['a', null], ['c', { ready: true, canEdit: true, canEditClients: true, missing: [] }]]), new Set(['a'])),
+    ).toEqual([]);
+  });
+  it('a space set aside with «Ahora no» stays out; the others still show', () => {
+    expect(issuerNotices(spaces, readiness, new Set(), (id) => id === 'a').map((n) => n.id)).toEqual(['c']);
+  });
+});
+
+describe('issuerNoticeKey', () => {
+  it('fits the help key shape, one per space', () => {
+    const key = issuerNoticeKey('950352B3-1234-4abc-9def-0123456789ab');
+    expect(key).toBe('event:fiscal_950352b312344abc9def0123456789ab');
+    expect(key).toMatch(/^(card|event):[a-z][a-z0-9_]{0,47}$/);
   });
 });
