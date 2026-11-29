@@ -8,9 +8,9 @@
    * The top bar is the field · the sections (LensSwitcher, ADR-140, against
    * the right edge since the 20-10 amendment). The account menu and the
    * presence live at the foot of the rail. On a phone there is no rail: the
-   * bar is two rows (ADR-203 § 1), the clock with the date, calm and the
-   * account, then the field the whole width; the sections go to a bar at the
-   * foot. The clock is the way home: Hoy (ADR-137, /h redirects).
+   * bar is two rows (ADR-203 § 1; ADR-303), the clock with the date and
+   * calm, then you, what you see, the field and the «+»; the sections go to
+   * a bar at the foot. The clock is the way home: Hoy (ADR-137, /h redirects).
    *
    * Settings stays a "mode" of the shell: when inside /settings a slim
    * <SettingsNav> aside returns, so the settings surface is unaffected.
@@ -895,6 +895,23 @@
            the bar on the left, the field beside it. On a phone they are the
            bar's second row, the field an icon (ADR-231). -->
       <div class="shell__lead">
+        <!-- YOU, ON A PHONE (ADR-303): at the head of the second row, before
+             what you see: who you are, then where. Beside calm it read as a
+             second calm; beside the rail it is the rail's (the `me` snippet
+             below). Presence is a dot on the monogram here, the figure inside
+             the menu (ADR-204); the rail's foot keeps the words. -->
+        <span class="shell__me">
+          <AccountMenu
+            {workspaceSlug}
+            {menuWorkspaceSlug}
+            {inSettings}
+            {rememberWorkingScope}
+            align="start"
+            size="s"
+            tone="paper"
+            presence={networkPresence?.count ?? null}
+          />
+        </span>
         <span class="shell__pick">
           <ScopePicker
             door={scopeDoorValue}
@@ -911,7 +928,7 @@
              opens «Añadir» with what this screen makes first; `n` too. -->
         <button
           type="button"
-          class="shell__add"
+          class="shell__add hit"
           aria-label={t('shell.add_aria', locale)}
           aria-keyshortcuts="N"
           title="{t('shell.add_aria', locale)} (N)"
@@ -927,20 +944,11 @@
         <LensSwitcher />
       </div>
 
-      <!-- Calm and you, in the top bar only on a phone: beside the rail they
-           live in it (the clock's calm, the `me` snippet below). Never both
-           on screen. -->
-      <div class="shell__right">
+      <!-- Calm, in the top bar only on a phone, alone beside the clock it
+           blanks (ADR-208): beside the rail it lives in it. Never both on
+           screen. -->
+      <div class="shell__calm">
         <CalmMark />
-        <!-- Presence is a dot on the monogram here, the figure inside the
-             menu (ADR-204); the rail's foot keeps the words. -->
-        <AccountMenu
-          {workspaceSlug}
-          {menuWorkspaceSlug}
-          {inSettings}
-          {rememberWorkingScope}
-          presence={networkPresence?.count ?? null}
-        />
       </div>
     </header>
 
@@ -1231,17 +1239,16 @@
     backdrop-filter: none;
   }
 
-  /* The clock and you: a phone's only (see the media query below). */
+  /* The clock, calm and you: a phone's only (see the media query below). */
   .shell__now,
-  .shell__right {
+  .shell__calm,
+  .shell__me {
     display: none;
   }
-  .shell__right {
-    grid-area: me;
+  .shell__calm {
+    grid-area: calm;
     justify-self: end;
     align-items: center;
-    gap: var(--space-s);
-    min-inline-size: 0;
   }
   .shell__lenses {
     grid-area: lenses;
@@ -1354,8 +1361,15 @@
     /* The gutter stays the desktop's --space-l, fluid down to 20px: the
        phone's own 14px (--space-m) left the page pressed against the glass
        while its controls were 44px slabs (Marco, 24-10). */
+    /* ONE SCALE (ADR-303): every control of the bar is drawn at the icon
+       control's size, the face, the selector, calm, the lupa and the «+»
+       alike; the finger's 44px is the reach each one grows past its box
+       (ADR-287), and the second row's gap leaves room for it. */
     .shell {
-      --shell-field-size: max(var(--control-size-m), var(--touch-target));
+      --shell-field-size: var(--control-size-s);
+      --calm-size: var(--shell-field-size);
+      --calm-radius: var(--radius-circle);
+      --calm-pad: var(--space-m);
       --header-height: calc(var(--display-clock) + var(--shell-field-size) + 3 * var(--space-s));
       grid-template-columns: minmax(0, 1fr);
     }
@@ -1367,7 +1381,7 @@
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: var(--display-clock) var(--shell-field-size);
       grid-template-areas:
-        'now me'
+        'now calm'
         'lead lead';
       gap: var(--space-s);
     }
@@ -1381,8 +1395,12 @@
       color: inherit;
       text-decoration: none;
     }
-    .shell__right {
+    .shell__calm,
+    .shell__me {
       display: inline-flex;
+    }
+    .shell__lead {
+      gap: max(var(--space-s), calc(var(--touch-target) - var(--shell-field-size)));
     }
     /* The sections are fixed to the foot of the screen (LensSwitcher): no
        cell of their own in the bar. */
@@ -1419,8 +1437,19 @@
     white-space: nowrap;
     color: var(--text-faint);
   }
+  /* THE DAY HAS A VOICE (ADR-303): the weekday in the clock's own face, so
+     hour and day read as one piece (rule 5), upright (a slant is a doubt,
+     rule 18); the day and month stay in the margin's voice under it. */
+  .shell__date {
+    gap: var(--space-2xs);
+  }
   .shell__date b {
-    font-weight: 500;
+    font-family: var(--font-display);
+    font-size: var(--text-l);
+    font-weight: 400;
+    letter-spacing: normal;
+    line-height: 1;
+    text-transform: none;
     color: var(--heading-color);
   }
 </style>

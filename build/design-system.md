@@ -60,6 +60,8 @@ aunque también esté en lo que viene.
 El reloj del marco es la cifra en letra display más grande fuera de la pieza llena. Hora y fecha son una pieza: la
 cifra grande y, al lado, el día y la fecha en dos líneas. Sin la palabra «Hoy». Tocar el reloj lleva a Hoy y no abre
 nada.
+El día de la semana va en la letra del reloj, recta (la cursiva es duda, regla 18), y el día y el mes debajo en la voz
+del margen; los dos puntos de la hora, un paso más tenues que las cifras (ADR-303).
 - **Por qué:** la app se llama Hour. Y para quien se dispersa, saber qué hora es sin buscarla es la primera ancla.
 - **Decisión:** 146 (2), y en la cuarta tanda (a) «la pieza de hora y fecha sin la palabra Today vale»; reloj sin ▾
   ni hoja, DECIDIDO 13-11 noche.
@@ -159,7 +161,8 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 
 El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
 busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
-para combinar (una persona, dos espectáculos). En el móvil es la segunda fila de la barra, con la lupa y el «+».
+para combinar (una persona, dos espectáculos). En el móvil es la segunda fila de la barra, con la lupa y el «+»; tu
+monograma la abre, lejos de calma, que queda sola al lado del reloj (ADR-303).
 Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
 - **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
 - **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11).
@@ -237,7 +240,8 @@ su carga ni su prueba.
 ### 21. En el móvil todo se toca: 44 px. DECIDIDO (S11, ADR-287)
 
 Con `pointer: coarse` cada control alcanza 44 × 44 px; la caja dibujada no crece, crece un alcance invisible
-(`::after`, `--touch-target`). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
+(`::after`, `--touch-target`). En la barra del móvil todo lo dibujado mide lo mismo (`--control-size-s`): tu monograma
+(un aro sobre papel, como la lupa), el selector, calma, la lupa y el «+» (ADR-303). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
 grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lentes, las fichas y los vistazos a 390 px.
 
 ### 22. Un formato por cosa: fecha, hora y dinero. DECIDIDO (S4, ADR-288)

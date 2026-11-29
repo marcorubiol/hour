@@ -9963,3 +9963,35 @@ entre tres sitios).
 3. Sin cambios en el velo, el ×, Esc, el atrás del sistema, la pastilla ni el diálogo centrado del escritorio.
 
 **Cómo se revierte.** Revertir el PR: vuelven las dos alturas de ADR-300.
+
+## [2026-11-29] ADR-303 · La cabecera del móvil: el ahora arriba, tú delante de lo que ves, una sola escala (enmienda ADR-281 § 4, ADR-282 § 1 y ADR-287)
+
+**Contexto.** Marco, mirando producción en el móvil (29-11): el avatar «MR» al lado de Calma se le hacía rarísimo; el
+avatar (un disco gris relleno) pesaba más que la lupa, el «+» (44 px relleno) mucho más que todo; y la zona del reloj
+y la fecha, «bastante tristona». El pie le convence. Tres variantes en `build/coordination/cabecera-2911/` (fuera de
+git): 1, el ahora y calma arriba y tú delante del selector; 2, tú en la esquina y calma con los controles, con una
+raya del día; 3, tú dentro del selector, en una píldora partida.
+
+**Decisión** (la 1, solo móvil salvo el punto 4):
+1. **Fila de arriba, el ahora:** el reloj con la fecha y Calma sola a la derecha. Calma apaga el reloj (ADR-208): es su
+   sitio. **Fila de abajo, tú y lo que ves:** tu monograma la abre, luego el selector, la lupa y el «+». Quién eres y
+   dónde estás, juntos; el menú de la cuenta no cambia y su punto de presencia tampoco.
+2. **Una escala:** en la barra del móvil todo lo dibujado mide `--control-size-s` (32 px): el monograma, el selector,
+   Calma, la lupa y el «+». El alcance de 44 px es el invisible de ADR-287 (`.hit` en el selector y el «+»), y la
+   separación de la segunda fila le deja sitio sin solaparse. Todo con el mismo dibujo: aro fino sobre papel alzado
+   (tono nuevo del avatar, `paper`); el «+» sigue siendo el único relleno. Calma pasa a píldora por contrato
+   (`--calm-size`, `--calm-radius`, `--calm-pad`); en el raíl conserva su caja.
+3. **El día con voz:** el día de la semana en la letra del reloj (Newsreader), recta y en minúscula del idioma, y el día
+   y el mes debajo en la mono del margen. Recta porque la cursiva dice duda (regla 18).
+4. **Los dos puntos del reloj, un paso más tenues** (`ClockFigures`). Toca también el reloj del raíl de escritorio: es
+   la misma pieza y debe leerse igual.
+
+**Descartado.** La raya del día de la 2: se lee como una barra de carga. La píldora partida de la 3: dos botones en una
+forma, no se sabe qué abre cada mitad.
+
+**Qué no cambia.** El pie de secciones, el escritorio (salvo el punto 4), el menú de la cuenta, el selector y la
+paleta.
+
+**Cómo se revierte.** Devolver `AccountMenu` a `.shell__calm` (antes `.shell__right`) y `--shell-field-size` del móvil a
+`max(var(--control-size-m), var(--touch-target))`; quitar el tono `paper`, los contratos de `CalmMark`, el estilo del
+día de la semana y el `figures__sep`.

@@ -10,7 +10,10 @@
     | 'info'
     | 'success'
     | 'warning'
-    | 'danger';
+    | 'danger'
+    /** A ring of the frame's raised paper with muted initials: the face
+        that sits among the phone bar's controls (ADR-303). */
+    | 'paper';
 
   interface Props {
     src?: string;

@@ -33,6 +33,10 @@
         name and a line in the menu. The rail does not pass it: its foot
         keeps the words (ADR-193 § 2). */
     presence?: number | null;
+    /** The trigger's face: the rail's small grey monogram by default; the
+        phone's bar passes its controls' size and paper (ADR-303). */
+    size?: 'xs' | 's';
+    tone?: 'neutral' | 'paper';
   }
 
   let {
@@ -43,6 +47,8 @@
     direction = 'down',
     align = 'end',
     presence = null,
+    size = 'xs',
+    tone = 'neutral',
   }: Props = $props();
 
   const locale = appLocale();
@@ -99,7 +105,7 @@
   triggerAttrs={{ 'data-help-return': '' }}
 >
   {#snippet trigger()}
-    <Avatar size="xs" name={userDisplayName || userEmail || workspaceSlug} signal={someoneElse} />
+    <Avatar {size} {tone} name={userDisplayName || userEmail || workspaceSlug} signal={someoneElse} />
   {/snippet}
   {#snippet children({ close })}
     <li role="presentation" class="menu-header">
