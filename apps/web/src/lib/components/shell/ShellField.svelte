@@ -107,6 +107,8 @@
   .field__kbd {
     flex: none;
   }
+  /* On a phone the field is its lupa: a circle of the bar's one size, on
+     the same raised paper as the selector beside it (ADR-303). */
   @media (max-width: 47.999rem) {
     .field__kbd {
       display: none;
@@ -117,7 +119,6 @@
       block-size: var(--control-size-s);
       padding: 0;
       gap: 0;
-      background: none;
       color: var(--text-muted);
     }
     /* The finger's target grows past the drawn circle, never the circle. */

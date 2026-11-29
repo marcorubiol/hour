@@ -6,6 +6,9 @@
    * on. Its behaviour does not change. One home for it: the phone's top bar
    * and the desktop rail both draw this. The `c` key toggles it too (the /h
    * layout).
+   * Its box is a contract (ADR-303): the frame that draws it says its height
+   * and shape (`--calm-size`, `--calm-radius`, `--calm-pad`); the rail keeps
+   * the defaults, the phone's bar makes it a pill of its controls' height.
    */
   import { appLocale, t } from '$lib/i18n';
   import { useCalm } from '$lib/stores/calm.svelte';
@@ -24,10 +27,10 @@
     display: inline-grid;
     place-items: center;
     flex: none;
-    block-size: var(--control-size-s);
-    padding: 0 var(--space-s);
+    block-size: var(--calm-size, var(--control-size-s));
+    padding: 0 var(--calm-pad, var(--space-s));
     border: var(--line-hairline) solid var(--border-color-dark);
-    border-radius: var(--radius);
+    border-radius: var(--calm-radius, var(--radius));
     background: none;
     color: var(--text-muted);
     font-size: var(--text-s);

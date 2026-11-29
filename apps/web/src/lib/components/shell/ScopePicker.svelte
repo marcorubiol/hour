@@ -49,7 +49,7 @@
 <Menu
   align="start"
   label={t('scope.picker_aria', locale, { scope: name })}
-  triggerClass="pick"
+  triggerClass="pick hit"
   triggerAttrs={{ title: name, 'data-scoped': pins.pins.length > 0 ? '' : undefined }}
 >
   {#snippet trigger()}
@@ -121,7 +121,9 @@
 
 <style>
   /* THE TRIGGER. The company in the margin's ink, what you see in ink, and a
-     caret: a control in the body's face, the same height as the field. */
+     caret: a control in the body's face, the same height as the field. On a
+     phone that height is the bar's one control size and `.hit` gives the
+     finger its 44px (ADR-303). */
   :global(.pick) {
     display: inline-flex;
     align-items: center;

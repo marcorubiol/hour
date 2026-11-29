@@ -13,7 +13,8 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  *     lenses, on every view of the Planner, on a record and on Settings. It
  *     cannot move under the cursor because no page draws it;
  *   - you (the account menu) live at the foot of the rail beside it, and in
- *     the top bar only on a phone, where there is no rail (ADR-202 § 10);
+ *     the top bar only on a phone, where there is no rail (ADR-202 § 10):
+ *     at the head of its second row, never beside calm (ADR-303);
  *   - off a lens it marks the lens you came from, and says so to a reader,
  *     without claiming to be the page;
  *   - on a phone (390) it is a bar at the foot of the screen, and the end of
@@ -129,7 +130,16 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await waitForLoaded(page);
     await expect(account()).toHaveCount(1);
     await expect(page.locator('header').getByRole('button', { name: 'Open account menu' })).toBeVisible();
-    expect((await account().boundingBox())!.y).toBeLessThan(60);
+    // The second row's head (ADR-303): under the clock and calm, left of
+    // what you see, and drawn at the bar's one size, like the lupa.
+    const meBox = (await account().boundingBox())!;
+    const calmBox = (await page.locator('header .calmmark').boundingBox())!;
+    const pickBox = (await page.locator('header .pick').boundingBox())!;
+    const glassBox = (await page.locator('header .field').boundingBox())!;
+    expect(meBox.y, 'below calm').toBeGreaterThanOrEqual(calmBox.y + calmBox.height);
+    expect(meBox.x + meBox.width, 'before what you see').toBeLessThanOrEqual(pickBox.x);
+    expect(meBox.height).toBeCloseTo(glassBox.height, 0);
+    expect(pickBox.height).toBeCloseTo(glassBox.height, 0);
     // No rail on a phone: the clock goes to Hoy and opens nothing (ADR-202 § 10).
     await expect(page.locator('#shell-rail')).toBeHidden();
     const clock = page.locator('.shell__now');

@@ -1415,6 +1415,13 @@
     --avatar-bg: var(--tone-danger-bg);
     --avatar-color: var(--tone-danger-fg);
   }
+  /* The frame's paper (ADR-303): drawn like the controls beside it, a
+     hairline ring on raised paper, so a face never weighs more than a lupa. */
+  .avatar--paper {
+    --avatar-bg: var(--bg-ultra-light);
+    --avatar-color: var(--text-muted);
+    border: var(--line-hairline) solid var(--border-color-dark);
+  }
 
   /* The avatar's signal (ADR-204): a dot on its lower edge, ringed in the
      colour behind it so it reads as cut out of the circle. The ring follows
