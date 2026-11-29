@@ -18,6 +18,8 @@
 --   6. Removing: Anouk hers, not Marco's; Marco any; a private one only its owner.
 --   8. Merging Júlia into Pau moves who put her stops (`added_by`); undoing
 --      gives them back.
+--   9. A login without a person that reads the trip changes and removes
+--      nothing of someone else's (the NULL of 20261129140000).
 --   7. Without a provider, the name and address the person wrote are kept; an
 --      OpenStreetMap place keeps its id, name, address and point.
 BEGIN;
@@ -180,6 +182,30 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
   END;
   ASSERT v_failed, '6. not Anouk''s private one';
+END $$;
+-- 9. A login without a person (`my_person_id()` NULL) that reads the trip and
+--    does not edit it changes and removes nothing of someone else's: before
+--    20261129140000 the NULL comparison with `added_by` let it through.
+RESET ROLE;
+UPDATE public.user_profile SET person_id = NULL WHERE user_id = '25757e7d-723e-49df-9994-c4918219547b';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+DO $$
+DECLARE v_failed boolean;
+BEGIN
+  ASSERT EXISTS (SELECT 1 FROM public.travel_stop WHERE id = (SELECT v FROM ids WHERE k = 'marco_van')), '9. she reads the van';
+  v_failed := false;
+  BEGIN
+    PERFORM public.set_travel_stop_note((SELECT v FROM ids WHERE k = 'marco_van'), 'x');
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, '9. without a person, not Marco''s note';
+  v_failed := false;
+  BEGIN
+    PERFORM public.remove_travel_stop((SELECT v FROM ids WHERE k = 'marco_van'));
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, '9. without a person, not Marco''s stop';
 END $$;
 RESET ROLE;
 DO $$ BEGIN
