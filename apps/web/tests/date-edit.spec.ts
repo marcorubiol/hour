@@ -254,8 +254,11 @@ test.describe('date edit path (task 15)', () => {
     // `main` again, and for a sharper reason than above: this one carries
     // `.first()`, so a pulse slip would not have failed — it would have been
     // CLICKED, and the pulse's slip is a link to the day, not the dialog.
-    // A trip is a leg between two days now (ADR-211), and the leg opens it.
-    await diary.getByTestId('agenda-leg').filter({ hasText: 'Testville' }).first().click();
+    // A trip was a leg between two days (ADR-211); since the review of 28-11
+    // (#81, ADR-257: one TripLeg everywhere) the agenda draws it as a row like
+    // any date, named by its ends («to Testville») with the title beneath, and
+    // its words open it. Found by the title, which is this run's alone.
+    await row.click();
     const back = await editFromPeek(page);
     await back.getByRole('radio', { name: 'Rehearsal', exact: true }).check();
     await back.getByRole('button', { name: 'Save changes' }).click();
