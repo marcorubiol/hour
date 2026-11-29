@@ -563,12 +563,27 @@ test.describe('the diary', () => {
    * about THIS workspace (its future is empty, or ends within reach of the
    * tail); a diary whose plan runs on past the reach never prints it, and
    * this would then fail loudly by name instead of guessing.
+   *
+   * THE TAIL MAY BE OUT OF REACH. The look-ahead runs on its own only while
+   * its sentinel is within 800 px of the window, and that is a fact about
+   * how much the space holds, not about the law: on 29-11 the RLS suite had
+   * left 24 rows behind in `playwright` (its bolos went, their performances
+   * stayed), the diary grew past the reach and this waited forever for a
+   * look-ahead nobody asked for. So the tail is brought into reach, as a
+   * reader scrolling down would, and once it has answered the diary goes back
+   * to the top, instantly (`html` scrolls smooth), and is left at rest.
    */
   async function lookAheadAnswered(page: Page) {
-    await expect(
-      page.locator('.ag > .ag__end:last-child'),
-      'the look-ahead never answered',
-    ).toBeAttached({ timeout: 0 });
+    const end = page.locator('.ag > .ag__end:last-child');
+    await expect(async () => {
+      if ((await end.count()) > 0) return;
+      await page.evaluate(() =>
+        document.querySelector('.ag__sentinel')?.scrollIntoView({ block: 'end', behavior: 'instant' }),
+      );
+      await expect(end).toBeAttached({ timeout: 2_000 });
+    }, 'the look-ahead never answered').toPass({ timeout: 0 });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   }
 
   test('IT OPENS AT TODAY AND GROWS ONE MONTH PER GESTURE — never runs away', async ({ page }) => {

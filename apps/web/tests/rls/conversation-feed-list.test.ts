@@ -209,6 +209,19 @@ describe.skipIf(!envReady())('RLS: la lista desde conversation_feed (plan de la 
   });
 
   afterAll(async () => {
+    // `said_yes` made the bolos AND their performances, and `delete_bolo`
+    // takes only the bolo: every run left its performances alive in
+    // `playwright` (24 by 29-11), and the diary's E2E grew past its reach.
+    // So the performances go first, by this run's mark in their slug
+    // (`zzz-rls-list-<label>-<RUN>-<day>`): `bolo_id` is not in the column
+    // grant of `performance`, so PostgREST cannot filter by it.
+    const perfs = await pgGet<{ id: string }>(
+      'performance',
+      admin,
+      new URLSearchParams({ select: 'id', slug: `like.zzz-rls-list-*-${RUN}-*`, deleted_at: 'is.null' }),
+    );
+    expect(perfs.status).toBe(200);
+    for (const p of perfs.rows) await pgRpc('delete_performance', admin, { p_performance_id: p.id });
     for (const id of bolos) await pgRpc('delete_bolo', admin, { p_bolo_id: id });
     for (const id of created) await pgRpc('delete_conversation', admin, { p_conversation_id: id });
   });
