@@ -164,8 +164,8 @@
     onPlanEnds?: () => void;
     endLabel?: string;
     endBeyond?: { label: string; onGo: () => void };
-    /** A date's row opens the page's edit dialog. */
-    onDateOpen?: (d: DateEvent) => void;
+    /** A date's row opens its sheet, growing from the row (ADR-300). */
+    onDateOpen?: (d: DateEvent, from?: Element) => void;
   }
 
   const L = appLocale();
@@ -685,12 +685,13 @@
             {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
             {@const sub = under(row)}
             {@const cast = row.kind === 'perf' ? (castOf?.(row.perf) ?? null) : null}
-            {@const open = row.kind === 'date' && onDateOpen ? () => onDateOpen?.(row.date) : undefined}
+            {@const open = row.kind === 'date' && onDateOpen ? (e: MouseEvent) => onDateOpen?.(row.date, e.currentTarget as Element) : undefined}
             <div
               class="ag__it"
               class:ag__it--held={held(sl)}
               class:ag__it--gone={sl.cert === 'released'}
               data-family={sl.cert}
+              data-peek-from
               data-testid="agenda-row"
               title={sl.title}
             >

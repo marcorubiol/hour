@@ -119,11 +119,20 @@ describe('MonthGrid — lo que dura es una barra', () => {
 
   it('each day of the run is its own door, and the picked day lists its row', async () => {
     const opened: string[] = [];
-    const { container } = mount({ onDateOpen: (d: DateEvent) => opened.push(d.id) });
+    let grewFrom: Element | undefined;
+    const { container } = mount({
+      onDateOpen: (d: DateEvent, from?: Element) => {
+        opened.push(d.id);
+        grewFrom = from;
+      },
+    });
     const doors = container.querySelectorAll<HTMLButtonElement>('.cal__run .cal__bar-door');
     expect(doors).toHaveLength(3);
     await fireEvent.click(doors[2]);
     expect(opened).toEqual(['r3']);
+    // The sheet grows from the door pressed, and the door says its day (ADR-300).
+    expect(grewFrom).toBe(doors[2]);
+    expect(doors[2].dataset.peekDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('a tour is a bar with «gira» and its place; the deduction stays in the title', () => {
