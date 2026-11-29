@@ -20,7 +20,10 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  *     by name, and closing goes back to the lens in one gesture;
  *   - on a phone the sheet rises from below to almost the top (one height,
  *     ADR-302: a strip of the lens stays in sight), and a performance opens
- *     there too (no longer its page).
+ *     there too (no longer its page);
+ *   - the sheet covers the frame's «+», so its head carries its own (ADR-305):
+ *     «Add» over the sheet, «Here» what that thing's page makes, and Esc
+ *     closes «Add» without closing the sheet.
  *
  * Conversations is the exception since ADR-176: at ≥ 75rem a row opens its
  * conversation in the pane beside the list (`?abierta=`), narrower its page;
@@ -258,6 +261,36 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await expect(page).toHaveURL(/\/h\/planner\?.*peek=performance/);
     // The sheet is the record on a phone: no second door to its page.
     await expect(peek.getByTestId('peek-full')).toHaveCount(0);
+  });
+
+  test('the sheet has its own «+»: «Add» over it, with what the performance makes (ADR-305)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await readOnly(page);
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    const link = page.locator('main a[href*="/performance/"]').first();
+    if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
+    await link.click();
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    const plus = peek.getByTestId('peek-add');
+    await expect(plus).toHaveAccessibleName('Add here');
+    // Beside the ×, at its size.
+    const [plusBox, xBox] = await Promise.all([plus.boundingBox(), peek.getByTestId('peek-close').boundingBox()]);
+    expect(plusBox!.x + plusBox!.width).toBeLessThanOrEqual(xBox!.x);
+    expect(plusBox!.height).toBeCloseTo(xBox!.height, 0);
+
+    await plus.click();
+    const add = page.getByRole('dialog', { name: 'Add' });
+    await expect(add).toBeVisible();
+    // «Here» is the performance's: a travel day first, not the Planner's date.
+    await expect(add.locator('.cmdk__group').first()).toHaveText('Here');
+    await expect(add.getByRole('option').first()).toContainText(/travel/i);
+    // On top of the sheet, and Esc closes «Add» alone.
+    await add.getByRole('option').first().hover();
+    await page.keyboard.press('Escape');
+    await expect(add).toBeHidden();
+    await expect(peek).toBeVisible();
   });
 
   test('an address with a performance in it opens the sheet, not the page', async ({ page }) => {

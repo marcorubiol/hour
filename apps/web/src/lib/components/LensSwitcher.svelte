@@ -164,7 +164,9 @@
      choice (--line), never a fill, which crowded its neighbours (Marco,
      24-10).
      The bar keeps its own air above and under the row (--lensbar-pad), and
-     the home indicator's inset is added under that, never folded into it. */
+     the home indicator's inset is added under that, never folded into it.
+     No rule on top: the thumb's island sits on the bar (ADR-305) and the
+     two are one foot, the island's fade the only edge. */
   @media (max-width: 47.999rem) {
     /* An open conversation is a chat at full screen (punto 110): the bar
        steps out, and the conversation's own head leads back to the list. */
@@ -182,7 +184,6 @@
       padding-block: var(--lensbar-pad) var(--lensbar-foot);
       padding-inline: max(var(--space-2xs), env(safe-area-inset-left)) max(var(--space-2xs), env(safe-area-inset-right));
       background: var(--bg);
-      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
     .lensswitch {
       display: contents;

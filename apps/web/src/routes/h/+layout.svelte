@@ -8,9 +8,10 @@
    * The top bar is the field · the sections (LensSwitcher, ADR-140, against
    * the right edge since the 20-10 amendment). The account menu and the
    * presence live at the foot of the rail. On a phone there is no rail: the
-   * bar is two rows (ADR-203 § 1; ADR-303), the clock with the date and
-   * calm, then you, what you see, the field and the «+»; the sections go to
-   * a bar at the foot. The clock is the way home: Hoy (ADR-137, /h redirects).
+   * bar is one row, the clock with the date and calm (ADR-303); what you see
+   * (with you in its menu), the field and the «+» are the thumb's island over
+   * the bar of sections at the foot (ADR-305). The clock is the way home: Hoy
+   * (ADR-137, /h redirects).
    *
    * Settings stays a "mode" of the shell: when inside /settings a slim
    * <SettingsNav> aside returns, so the settings surface is unaffected.
@@ -35,6 +36,7 @@
   import PresenceBadge from '$lib/components/PresenceBadge.svelte';
   import BrandMark from '$lib/components/BrandMark.svelte';
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
+  import AccountItems from '$lib/components/shell/AccountItems.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
   import ScopePicker from '$lib/components/shell/ScopePicker.svelte';
   import { companySpaces, defaultCreateSpace } from '$lib/scope-picker';
@@ -177,7 +179,7 @@
   const pins = providePins();
   const scopes = provideScopes();
   const creation = provideCreation();
-  // Calm lives in the shell (its mark sits by the clock, or by the account on a phone); each lens consumes it.
+  // Calm lives in the shell (its mark sits by the clock); each lens consumes it.
   const calm = provideCalm();
   let calmRestored = $state(false);
   let calmSeen: boolean | null = null;
@@ -674,9 +676,16 @@
     paletteMode = 'filter';
     paletteOpen = true;
   }
-  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir». */
-  function openPaletteCreate() {
+  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir».
+      The sheet's own «+» (ADR-305) passes what it has open: «Aquí» is then
+      what that thing's page makes, not the lens's under it. */
+  let paletteHere = $state<{ path: string; search: string } | null>(null);
+  $effect(() => {
+    if (!paletteOpen) paletteHere = null;
+  });
+  function openPaletteCreate(here: { path: string; search: string } | null = null) {
     paletteSeed = [];
+    paletteHere = here;
     paletteMode = 'add';
     paletteOpen = true;
   }
@@ -858,6 +867,21 @@
   provideScopeDoor(scopeDoorValue);
 </script>
 
+<!-- ADD FROM ONE PLACE (S5, ADR-282): the app's one filled button. It opens
+     «Añadir» with what this screen makes first; `n` too. In the bar beside
+     the field on a desktop, alone at the end of the island on a phone. -->
+{#snippet addButton()}
+  <button
+    type="button"
+    class="shell__add hit"
+    aria-label={t('shell.add_aria', locale)}
+    aria-keyshortcuts="N"
+    title="{t('shell.add_aria', locale)} (N)"
+    onclick={() => openPaletteCreate()}
+    ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg></button
+  >
+{/snippet}
+
 <!-- Tab close / hard navigation away: the working combo registers before
      the page dies (remember() persists synchronously to localStorage). -->
 <svelte:window onpagehide={() => rememberWorkingScope()} onkeydown={onPaletteKey} />
@@ -892,50 +916,25 @@
       </a>
 
       <!-- WHAT YOU SEE, THEN SEARCH (S10, ADR-281): «cia demo · Todo ▾» opens
-           the bar on the left, the field beside it. On a phone they are the
-           bar's second row, the field an icon (ADR-231). -->
-      <div class="shell__lead">
-        <!-- YOU, ON A PHONE (ADR-303): at the head of the second row, before
-             what you see: who you are, then where. Beside calm it read as a
-             second calm; beside the rail it is the rail's (the `me` snippet
-             below). Presence is a dot on the monogram here, the figure inside
-             the menu (ADR-204); the rail's foot keeps the words. -->
-        <span class="shell__me">
-          <AccountMenu
-            {workspaceSlug}
-            {menuWorkspaceSlug}
-            {inSettings}
-            {rememberWorkingScope}
-            align="start"
-            size="s"
-            tone="paper"
-            presence={networkPresence?.count ?? null}
-          />
-        </span>
-        <span class="shell__pick">
-          <ScopePicker
-            door={scopeDoorValue}
-            workspaces={wsItems}
-            projects={projectIndex}
-            lines={lineIndex}
-            onpick={onApplyScope}
-          />
-        </span>
-        <div class="shell__search">
-          <ShellField onopen={openPaletteFresh} />
+           the bar on the left, the field beside it, then the «+». On a phone
+           the three leave the bar for the thumb's island (below, ADR-305). -->
+      {#if !phone.current}
+        <div class="shell__lead">
+          <span class="shell__pick">
+            <ScopePicker
+              door={scopeDoorValue}
+              workspaces={wsItems}
+              projects={projectIndex}
+              lines={lineIndex}
+              onpick={onApplyScope}
+            />
+          </span>
+          <div class="shell__search">
+            <ShellField onopen={openPaletteFresh} />
+          </div>
+          {@render addButton()}
         </div>
-        <!-- ADD FROM ONE PLACE (S5, ADR-282): the app's one filled button. It
-             opens «Añadir» with what this screen makes first; `n` too. -->
-        <button
-          type="button"
-          class="shell__add hit"
-          aria-label={t('shell.add_aria', locale)}
-          aria-keyshortcuts="N"
-          title="{t('shell.add_aria', locale)} (N)"
-          onclick={openPaletteCreate}
-          ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg></button
-        >
-      </div>
+      {/if}
 
       <!-- The sections (ADR-140), against the right edge of the page since
            the 20-10 amendment. On a phone the same nav leaves the bar and is
@@ -995,17 +994,50 @@
         {:else if children}{@render children()}{/if}
         <!-- ADR-139 p1: the vistazo, over whatever is routed. Inside the
              content so it wears the same voice (calm included). -->
-        <PeekHost />
+        <PeekHost onadd={openPaletteCreate} />
       </div>
     </main>
+
+    <!-- THE THUMB'S ISLAND (ADR-305), a phone's only: over the sections, two
+         pieces. The search capsule, its word and, inside it, what you see,
+         whose menu carries you too (the account left the bar); and the «+»,
+         alone. After `main`, so the skip link and the content come first. -->
+    {#if phone.current}
+      <div class="shell__isle" role="group" aria-label={t('shell.isle_aria', locale)}>
+        <ShellField onopen={openPaletteFresh} label={t('shell.search', locale)}>
+          {#snippet lead()}
+            <ScopePicker
+              door={scopeDoorValue}
+              workspaces={wsItems}
+              projects={projectIndex}
+              lines={lineIndex}
+              onpick={onApplyScope}
+              presence={networkPresence?.count ?? null}
+            >
+              {#snippet account({ close })}
+                <AccountItems
+                  {workspaceSlug}
+                  {menuWorkspaceSlug}
+                  {inSettings}
+                  {rememberWorkingScope}
+                  presence={networkPresence?.count ?? null}
+                  {close}
+                />
+              {/snippet}
+            </ScopePicker>
+          {/snippet}
+        </ShellField>
+        {@render addButton()}
+      </div>
+    {/if}
   </div>
 
   {#if palette.component}
     <palette.component
       bind:open={paletteOpen}
       mode={paletteMode}
-      herePath={page.url.pathname}
-      hereSearch={page.url.search}
+      herePath={paletteHere?.path ?? page.url.pathname}
+      hereSearch={paletteHere?.search ?? page.url.search}
       initialTokens={paletteSeed}
       {onApplyScope}
       {onPickAction}
@@ -1239,10 +1271,9 @@
     backdrop-filter: none;
   }
 
-  /* The clock, calm and you: a phone's only (see the media query below). */
+  /* The clock and calm: a phone's only (see the media query below). */
   .shell__now,
-  .shell__calm,
-  .shell__me {
+  .shell__calm {
     display: none;
   }
   .shell__calm {
@@ -1353,24 +1384,22 @@
   }
 
   @media (max-width: 47.999rem) {
-    /* One column, and no rail: on a phone the frame is this bar and the
-       sections at the foot (ADR-202 § 10, the sheet that hung from the clock
-       is gone). The bar is two rows (ADR-203 § 1): the clock with the date,
-       calm and you; then the field the whole width. Its height is true by
-       construction, so every sticky offset that reads it stays true. */
+    /* One column, and no rail: on a phone the frame is this bar, the
+       thumb's island and the sections at the foot (ADR-202 § 10; ADR-305).
+       The bar is one row, the now: the clock with the date, and calm. Its
+       height is true by construction, so every sticky offset that reads it
+       stays true. */
     /* The gutter stays the desktop's --space-l, fluid down to 20px: the
        phone's own 14px (--space-m) left the page pressed against the glass
        while its controls were 44px slabs (Marco, 24-10). */
-    /* ONE SCALE (ADR-303): every control of the bar is drawn at the icon
-       control's size, the face, the selector, calm, the lupa and the «+»
-       alike; the finger's 44px is the reach each one grows past its box
-       (ADR-287), and the second row's gap leaves room for it. */
+    /* ONE SCALE (ADR-303): calm is drawn at the icon control's size; the
+       finger's 44px is the reach it grows past its box (ADR-287). */
     .shell {
       --shell-field-size: var(--control-size-s);
       --calm-size: var(--shell-field-size);
       --calm-radius: var(--radius-circle);
       --calm-pad: var(--space-m);
-      --header-height: calc(var(--display-clock) + var(--shell-field-size) + 3 * var(--space-s));
+      --header-height: calc(var(--display-clock) + 2 * var(--space-s));
       grid-template-columns: minmax(0, 1fr);
     }
     /* Installed to the home screen with viewport-fit=cover, the status
@@ -1379,10 +1408,8 @@
       padding-block: max(var(--space-s), env(safe-area-inset-top)) var(--space-s);
       grid-column: 1 / -1;
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-rows: var(--display-clock) var(--shell-field-size);
-      grid-template-areas:
-        'now calm'
-        'lead lead';
+      grid-template-rows: var(--display-clock);
+      grid-template-areas: 'now calm';
       gap: var(--space-s);
     }
     .shell__now {
@@ -1395,26 +1422,46 @@
       color: inherit;
       text-decoration: none;
     }
-    .shell__calm,
-    .shell__me {
+    .shell__calm {
       display: inline-flex;
-    }
-    .shell__lead {
-      gap: max(var(--space-s), calc(var(--touch-target) - var(--shell-field-size)));
     }
     /* The sections are fixed to the foot of the screen (LensSwitcher): no
        cell of their own in the bar. */
     .shell__lenses {
       display: contents;
     }
-    /* The second row: what you see takes the width, the field is its icon
-       (ShellField draws it) at the end. */
-    .shell__pick {
-      flex: 1 1 auto;
+
+    /* THE THUMB'S ISLAND (ADR-305): fixed on the bar of sections, one row
+       of the finger's reach, the capsule and the «+» drawn at
+       --control-size-m inside it. The paper is the page's, as the bar's:
+       no rule over it, a short fade above that keeps no room and only quiets
+       what scrolls under (the last line still clears it, --shell-foot). */
+    .shell__isle {
+      --shell-field-size: var(--control-size-m);
+      position: fixed;
+      inset-inline: 0;
+      inset-block-end: var(--lensbar-block);
+      z-index: var(--z-sticky);
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      block-size: var(--isle-row);
+      padding-inline: max(var(--shell-gutter), env(safe-area-inset-left)) max(var(--shell-gutter), env(safe-area-inset-right));
+      background: var(--bg);
     }
-    .shell__search {
-      flex: none;
-      margin-inline-start: auto;
+    .shell__isle::before {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 100%;
+      block-size: var(--isle-fade);
+      pointer-events: none;
+      background: linear-gradient(to top, var(--bg), transparent);
+    }
+    /* An open conversation is a chat at full screen (punto 110): the island
+       steps out with the sections. */
+    :global(:root:has([data-chat-open])) .shell__isle {
+      display: none;
     }
   }
   /* The time, the frame's largest display figure outside the filled piece

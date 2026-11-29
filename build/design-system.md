@@ -161,11 +161,17 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 
 El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
 busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
-para combinar (una persona, dos espectáculos). En el móvil es la segunda fila de la barra, con la lupa y el «+»; tu
-monograma la abre, lejos de calma, que queda sola al lado del reloj (ADR-303).
+para combinar (una persona, dos espectáculos).
+**En el móvil, la isla del pulgar (ADR-305):** arriba solo el reloj con la fecha y calma; abajo, sobre la barra de
+secciones, dos piezas. La cápsula es el campo, con su palabra («Buscar»), y lleva dentro, al principio, la ficha de qué
+ves: un objeto con fondo propio, la marca de la compañía (con el punto de presencia), lo que ves y su ▾. A la derecha,
+solo, el «+». Fila de 44 px (el alcance); la cápsula y el «+» dibujados a 40, la ficha a 32. Sin raya encima: un velo
+corto que no guarda sitio. La ficha abre hacia arriba y lleva tu cuenta encima de lo que eliges (el nombre, Ajustes, la
+ayuda, el tema, salir). Al buscar, la cápsula se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
 Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
 - **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
-- **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11).
+- **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11). La isla del
+  móvil, Marco, 29-11 (la «C refinada», ADR-305): sustituye a la segunda fila de la barra (ADR-303).
 
 ### 16. Lo que eliges arriba filtra todo; lo tuyo de fuera se cuenta; un aviso no se filtra. DECIDIDO
 
@@ -181,7 +187,8 @@ espacio de lo elegido; con «Todo», al de la compañía, nunca al personal vac�
 
 Un «+» relleno junto al campo (y `n`) abre «Añadir»: «Aquí» lo que crea la pantalla, debajo «Cualquier cosa». Es el
 único botón relleno fuera de un diálogo; los de cada lente llevan filete. Lo creado va a la compañía si no se elige
-otra cosa arriba, y se dice con un aviso con «Deshacer».
+otra cosa arriba, y se dice con un aviso con «Deshacer». La hoja tapa ese «+», así que su cabeza lleva el suyo, al
+lado del ×, con aro y sin relleno, que abre «Añadir» con el «Aquí» de lo abierto (ADR-305).
 
 ### 17. Un tema cambia tokens, nunca la estructura. PROPUESTO
 

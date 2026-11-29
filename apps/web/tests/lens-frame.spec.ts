@@ -12,13 +12,14 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  *     20-10 amendment): the same right edge, y and height on the four
  *     lenses, on every view of the Planner, on a record and on Settings. It
  *     cannot move under the cursor because no page draws it;
- *   - you (the account menu) live at the foot of the rail beside it, and in
- *     the top bar only on a phone, where there is no rail (ADR-202 § 10):
- *     at the head of its second row, never beside calm (ADR-303);
+ *   - you (the account menu) live at the foot of the rail beside it; on a
+ *     phone, where there is no rail, inside what-you-see's menu in the
+ *     thumb's island (ADR-305): the bar keeps only the clock and calm;
  *   - off a lens it marks the lens you came from, and says so to a reader,
  *     without claiming to be the page;
- *   - on a phone (390) it is a bar at the foot of the screen, and the end of
- *     the page scrolls clear of it.
+ *   - on a phone (390) it is a bar at the foot of the screen with the
+ *     thumb's island on it (ADR-305), and the end of the page scrolls clear
+ *     of both.
  *
  * Fixture: the `playwright` space (never `muk-cia`). A record that is not
  * there skips its own check, not the file.
@@ -106,7 +107,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     if (!record) test.info().annotations.push({ type: 'skip', description: 'no performance in the fixture space' });
   });
 
-  test('you live at the foot of the rail; on a phone, in the top bar', async ({ page }) => {
+  test('you live at the foot of the rail; on a phone, in the island\'s chip', async ({ page }) => {
     await readOnly(page);
     const account = () => page.getByRole('button', { name: 'Open account menu' });
 
@@ -124,28 +125,77 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await account().click();
     await expect(page.getByRole('menuitem', { name: 'All settings' })).toBeVisible();
     await page.keyboard.press('Escape');
+    // No island beside the rail: what you see, the field and the «+» are the bar's.
+    await expect(page.locator('.shell__isle')).toHaveCount(0);
+    await expect(page.locator('header .pick')).toBeVisible();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await waitForLoaded(page);
-    await expect(account()).toHaveCount(1);
-    await expect(page.locator('header').getByRole('button', { name: 'Open account menu' })).toBeVisible();
-    // The second row's head (ADR-303): under the clock and calm, left of
-    // what you see, and drawn at the bar's one size, like the lupa.
-    const meBox = (await account().boundingBox())!;
-    const calmBox = (await page.locator('header .calmmark').boundingBox())!;
-    const pickBox = (await page.locator('header .pick').boundingBox())!;
-    const glassBox = (await page.locator('header .field').boundingBox())!;
-    expect(meBox.y, 'below calm').toBeGreaterThanOrEqual(calmBox.y + calmBox.height);
-    expect(meBox.x + meBox.width, 'before what you see').toBeLessThanOrEqual(pickBox.x);
-    expect(meBox.height).toBeCloseTo(glassBox.height, 0);
-    expect(pickBox.height).toBeCloseTo(glassBox.height, 0);
+    // The bar is the now alone (ADR-305): the clock and calm, nothing else.
+    await expect(account()).toHaveCount(0);
+    await expect(page.locator('header .pick, header .field, header .shell__add')).toHaveCount(0);
+    // The island: two pieces over the sections, the capsule (with what you
+    // see inside it) and the «+», drawn at their sizes on one row.
+    const isle = page.getByRole('group', { name: 'Search and add' });
+    await expect(isle).toBeVisible();
+    const chip = isle.getByRole('button', { name: /^What you see and your account: / });
+    const field = isle.locator('.field');
+    const add = isle.getByRole('button', { name: 'Add', exact: true });
+    const [isleBox, chipBox, fieldBox, addBox, barBox] = await Promise.all([
+      isle.boundingBox(),
+      chip.boundingBox(),
+      field.boundingBox(),
+      add.boundingBox(),
+      sections(page).boundingBox(),
+    ]);
+    expect(isleBox!.y + isleBox!.height, 'on the sections').toBeCloseTo(barBox!.y, 0);
+    expect(chipBox!.x, 'the chip inside the capsule').toBeGreaterThan(fieldBox!.x);
+    expect(chipBox!.x + chipBox!.width).toBeLessThan(fieldBox!.x + fieldBox!.width);
+    expect(addBox!.x, 'the «+» alone, after the capsule').toBeGreaterThan(fieldBox!.x + fieldBox!.width);
+    expect(addBox!.height).toBeCloseTo(fieldBox!.height, 0);
+    expect(chipBox!.height).toBeLessThan(fieldBox!.height);
+    await expect(isle.locator('.field')).toContainText('Search');
+    // You are in the chip's menu, above what you see.
+    await chip.click();
+    const settings = page.getByRole('menuitem', { name: 'All settings' });
+    await expect(settings).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    const settingsBox = (await settings.boundingBox())!;
+    expect(settingsBox.y + settingsBox.height, 'the menu opens up').toBeLessThanOrEqual(chipBox!.y);
+    await page.keyboard.press('Escape');
     // No rail on a phone: the clock goes to Hoy and opens nothing (ADR-202 § 10).
     await expect(page.locator('#shell-rail')).toBeHidden();
     const clock = page.locator('.shell__now');
     await expect(clock).toHaveAccessibleName('Today');
     await expect(clock).toHaveAttribute('href', '/h/today');
     await expect(clock).not.toHaveAttribute('aria-expanded', /.*/);
+  });
+
+  test('on a phone, the field opens at the foot, the «+» turns into ×', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await readOnly(page);
+    await page.goto(`/h/today${SCOPE}`);
+    await waitForLoaded(page);
+    const isle = page.getByRole('group', { name: 'Search and add' });
+    await isle.locator('.field__open').click();
+    const palette = page.getByRole('dialog', { name: 'Search' });
+    await expect(palette).toBeVisible();
+    const input = palette.getByRole('textbox');
+    await expect(input).toBeFocused();
+    const close = palette.getByRole('button', { name: 'Close Search' });
+    const [inputBox, closeBox, paletteBox] = await Promise.all([input.boundingBox(), close.boundingBox(), palette.boundingBox()]);
+    expect(closeBox!.x, 'the × where the «+» was').toBeGreaterThan(inputBox!.x + inputBox!.width);
+    expect(inputBox!.y, 'the field is the panel\'s last row').toBeGreaterThan(paletteBox!.y + paletteBox!.height / 2);
+    await close.click();
+    await expect(palette).toBeHidden();
+
+    // «Añadir» brings no keyboard until the field is touched.
+    await isle.getByRole('button', { name: 'Add', exact: true }).click();
+    const add = page.getByRole('dialog', { name: 'Add' });
+    await expect(add).toBeVisible();
+    await expect(add.getByRole('textbox')).not.toBeFocused();
+    await expect(add.getByRole('button', { name: 'Close Add' })).toBeVisible();
   });
 
   test('off a lens, no lens is marked, and the way back is one click', async ({ page }) => {
@@ -195,7 +245,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
       );
       return Math.max(...drawn.map((e) => e.getBoundingClientRect().bottom));
     });
-    const top = (await bar.boundingBox())!.y;
-    expect(lastBottom, 'the last line of the page clears the bar').toBeLessThanOrEqual(top);
+    const top = (await page.getByRole('group', { name: 'Search and add' }).boundingBox())!.y;
+    expect(lastBottom, 'the last line of the page clears the island and the bar').toBeLessThanOrEqual(top);
   });
 });

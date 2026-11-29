@@ -10005,3 +10005,44 @@ día de la semana y el `figures__sep`.
 **Revisión.** Revisión independiente (29-11): sin hallazgos que bloqueen; los dos menores (la Agenda que no esperaba la disponibilidad para nombrar huecos y la búsqueda que decía «Sin resultados» cuando fallaba) se arreglaron en el mismo PR.
 
 **Cómo se revierte.** Revertir el commit de `ownedStore` y quitar la guarda; vuelven los avisos, no un fallo visible.
+
+## [2026-11-29] ADR-305 · La isla del pulgar: buscar y qué ves abajo, en una cápsula, y el «+» solo; la cuenta, en el menú de qué ves (enmienda ADR-303 § 1, ADR-281 § 4 y ADR-282 § 1)
+
+**Contexto.** Marco quiere la barra abajo. De las propuestas del 29-11 (`build/coordination/marco-abajo-2911/`, fuera
+de git) eligió la «C refinada» de Claude: la isla de Neon con dos piezas en vez de tres y la búsqueda con palabras,
+más el velo de Neon que funde el contenido con la isla al llegar abajo, sin raya encima.
+
+**Decisión** (solo móvil; el escritorio no cambia):
+1. **Arriba, el ahora y nada más:** el reloj con la fecha y Calma. Fuera la segunda fila de la barra (ADR-303 § 1).
+2. **Abajo, sobre la barra de secciones (que no cambia), dos piezas:** la cápsula, que es el campo de buscar con su
+   palabra («Buscar»), y dentro, al principio, la ficha de qué ves: un objeto con fondo propio (`--bg-light` sobre el
+   `--bg-ultra-light` del campo), la marca de la compañía en minúscula con el punto de presencia si hay alguien más, lo
+   que ves y su ▾. No es la píldora partida que descartó ADR-303: un campo y, dentro, una cosa con forma de cosa, el
+   «buscar en…» de cualquier buscador. Y el «+» relleno, solo a la derecha, sin sombra. Fila de `--isle-row` (44 px,
+   el alcance); la cápsula y el «+» dibujados a `--control-size-m`, la ficha a `--control-size-s` con `.hit`. Sin
+   raya encima: un velo de `--isle-fade` que no guarda sitio. `--shell-foot` suma la fila, así que los avisos, el
+   `scroll-padding` y las barras de acción suben solos y la última línea sale entera. La isla va después de `main`
+   como grupo con nombre («Buscar y añadir»); con una conversación a pantalla entera se va con la barra.
+3. **La cuenta sale de la barra y vive en el menú de la ficha**, que abre hacia arriba: encima tú (nombre, quién más
+   está, Ajustes, la ayuda de la pantalla, el tema y salir), debajo «Qué ves», junto al dedo. Las filas de la cuenta
+   son una pieza (`AccountItems`) que comparten este menú y el del raíl. La ficha se nombra «Qué ves y tu cuenta: …».
+4. **Al buscar, la cápsula se abre en campo al pie:** la paleta se apoya encima del teclado (con `visualViewport`,
+   porque Safari de iPhone no sube lo fijo) o, sin teclado, donde estaba la isla; el campo es su última fila, con un ×
+   donde estaba el «+» («Cerrar Buscar»), y los resultados se leen hacia arriba. «Añadir» no saca el teclado hasta
+   tocar el campo. Las pistas de teclado se van en el móvil.
+5. **La hoja lleva su propio «+»** (ADR-300/302), al lado del ×, con aro y sin relleno (el relleno es el del marco),
+   porque la hoja tapa el «+» del marco; vale también para el diálogo centrado del escritorio, cuyo velo tapa la
+   barra. Abre «Añadir» encima de la hoja con el «Aquí» de lo abierto: lo que haría el «+» del marco en la página de
+   esa cosa (`hereKinds`; en una función, viaje, nota y tarea). Una fecha, que no tiene página, toma el de la lente de
+   debajo. El contexto llega hasta ahí, igual que en el marco: lo creado no se cuelga solo de la función abierta.
+   Para abrir encima de la hoja, la paleta pasa a ser un `<dialog>` modal (la capa superior); Esc cierra «Añadir» y
+   deja la hoja.
+
+**Sin idioma en el menú.** La propuesta lo dibujaba, pero Hour no tiene hoy dónde cambiarlo; vuelve cuando exista.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Sin probar.** Dos alcances dentro de una forma (la ficha y el campo) hay que probarlos con el pulgar en un iPhone, y
+el campo encima del teclado en Safari. Si la ficha falla, la salida es sacarla de la cápsula, pegada a su izquierda.
+
+**Cómo se revierte.** Revertir el PR: vuelven la segunda fila de la barra de ADR-303 y la paleta arriba.

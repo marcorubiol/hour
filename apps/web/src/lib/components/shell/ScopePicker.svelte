@@ -9,7 +9,15 @@
    * The rows come from `$lib/scope-picker`. A combination it does not hold
    * (a person, two shows, built with «Ver solo…» in the palette) is said in
    * the trigger and checked at the top of the list.
+   *
+   * ON A PHONE, A CHIP INSIDE THE FIELD (ADR-305): the thumb's island passes
+   * `account`, and the selector becomes a thing of its own inside the search
+   * capsule, on its own paper: the company's mark (with the presence dot when
+   * someone else is on), what you see and its caret. Its menu opens upward
+   * and carries you on top (your name, Ajustes, help, theme, the way out);
+   * what you choose stays at the bottom, by the finger.
    */
+  import type { Snippet } from 'svelte';
   import Menu from '$lib/components/Menu.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -17,6 +25,7 @@
   import { pickPins, pickedRow, pickerRows, pickerTrigger, type PickerRow } from '$lib/scope-picker';
   import type { NavLine, NavProject, NavWorkspace } from '$lib/nav';
   import { appLocale, t } from '$lib/i18n';
+  import { markText, spaceName } from '$lib/utils/identity';
 
   interface Props {
     door: ScopeDoor;
@@ -25,9 +34,13 @@
     lines: NavLine[];
     /** Choosing a row: the layout sets the pins (and remembers the old ones). */
     onpick: (pins: string[]) => void;
+    /** The island's chip (phone): your rows, drawn above what you see. */
+    account?: Snippet<[{ close: (returnFocus?: boolean) => void }]>;
+    /** The network presence count, the chip's dot (ADR-204), with the island. */
+    presence?: number | null;
   }
 
-  let { door, workspaces, projects, lines, onpick }: Props = $props();
+  let { door, workspaces, projects, lines, onpick, account, presence = null }: Props = $props();
 
   const pins = usePins();
   const locale = appLocale();
@@ -39,6 +52,14 @@
   let what = $derived(head.all ? t('scope.all', locale) : head.what || t('scope.personal', locale));
   let name = $derived(head.company ? `${head.company} · ${what}` : what);
 
+  // The chip names what you see; the company is its mark, glyph first.
+  let mark = $derived(head.company ? spaceName(markText({ name: head.company })) : '');
+  let someoneElse = $derived(presence !== null && presence > 1);
+  let chipLabel = $derived(
+    t('scope.picker_account_aria', locale, { scope: name }) +
+      (someoneElse ? `, ${t('perf.presence_online_other', locale, { n: presence ?? 0 })}` : ''),
+  );
+
   function rowLabel(r: PickerRow): string {
     if (r.kind === 'all') return t('scope.all', locale);
     if (r.kind === 'personal' && !r.label) return t('scope.personal', locale);
@@ -48,17 +69,34 @@
 
 <Menu
   align="start"
-  label={t('scope.picker_aria', locale, { scope: name })}
-  triggerClass="pick hit"
-  triggerAttrs={{ title: name, 'data-scoped': pins.pins.length > 0 ? '' : undefined }}
+  direction={account ? 'up' : 'down'}
+  label={account ? chipLabel : t('scope.picker_aria', locale, { scope: name })}
+  triggerClass={account ? 'pick pick--chip hit' : 'pick hit'}
+  triggerAttrs={{
+    title: name,
+    'data-scoped': pins.pins.length > 0 ? '' : undefined,
+    'data-help-return': account ? '' : undefined,
+  }}
 >
   {#snippet trigger()}
-    {#if head.company}<span class="pick__co">{head.company}</span><span class="pick__dot" aria-hidden="true">·</span
+    {#if account}
+      {#if mark}<span class="pick__mark" class:avatar-signal={someoneElse}
+          ><span class="avatar avatar--xs avatar--paper pick__glyph" aria-hidden="true">{mark}</span>{#if someoneElse}<span
+              class="avatar-signal__dot"
+              aria-hidden="true"
+            ></span>{/if}</span
+        >{/if}
+    {:else if head.company}<span class="pick__co">{head.company}</span><span class="pick__dot" aria-hidden="true">·</span
       >{/if}<span class="pick__what">{what}</span><svg class="pick__caret" viewBox="0 0 10 10" aria-hidden="true"
       ><path d="M2 3.5 5 6.5 8 3.5" /></svg
     >
   {/snippet}
   {#snippet children({ close })}
+    {#if account}
+      {@render account({ close })}
+      <li role="separator" class="pick__sep"></li>
+      <li role="presentation" class="pick__group">{t('scope.group_what', locale)}</li>
+    {/if}
     {#if !picked}
       <li role="none">
         <button type="button" role="menuitem" class="menu__item pick__row pick__row--on" onclick={() => close()}>
@@ -176,6 +214,62 @@
     fill: none;
     stroke: var(--text-muted);
     stroke-width: var(--mark-stroke);
+  }
+
+  /* THE ISLAND'S CHIP (ADR-305): a thing inside the search capsule, not half
+     of a split pill. Its own paper (--bg-light on the field's
+     --bg-ultra-light), drawn at --control-size-s; `.hit` gives it the row's
+     44px. It never takes more than most of the capsule, so «Buscar» keeps
+     its word. */
+  :global(.pick.pick--chip) {
+    position: relative;
+    z-index: 1;
+    max-inline-size: 100%;
+    block-size: var(--control-size-s);
+    padding-inline: var(--space-2xs) var(--space-s);
+    border: 0;
+    background: var(--bg-light);
+    font-weight: 500;
+  }
+  :global(.pick.pick--chip[aria-expanded='true']) {
+    background: var(--heading-color);
+    color: var(--bg);
+  }
+  /* Open, the caret points where the menu went: up. */
+  :global(.pick.pick--chip[aria-expanded='true']) .pick__caret {
+    stroke: var(--bg);
+    transform: scaleY(-1);
+  }
+  /* The company's mark: its letters in lowercase (a space is an address,
+     `$lib/utils/identity`), in a ring of the field's paper. */
+  .pick__mark {
+    position: relative;
+    --avatar-signal-ring: var(--bg-light);
+    flex: none;
+    display: inline-grid;
+  }
+  /* The paper avatar's ring (ADR-303), with a space's letters: mono, as
+     they come (lowercase). */
+  .pick__glyph {
+    font-family: var(--font-mono);
+    letter-spacing: 0;
+  }
+  .pick__group {
+    padding-block: var(--space-xs) var(--space-2xs);
+    padding-inline: var(--space-s);
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: var(--mono-letter-spacing);
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+  /* Upward from the island, as wide as the field allows, and never past the
+     bar at the top. */
+  :global(.menu.menu--up:has(.pick__row)) {
+    inline-size: min(22rem, calc(100vw - 2 * var(--shell-gutter) - var(--control-size-m)));
+    max-block-size: calc(100dvh - var(--header-height) - var(--shell-foot) - var(--space-m));
+    color: var(--text-color);
+    white-space: normal;
   }
 
   /* THE LIST. Shows a step in from «Todo», their tours another. */
