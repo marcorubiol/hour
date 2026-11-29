@@ -29,6 +29,7 @@
   import { session } from '$lib/session.svelte';
   import { mayChangeStop, needsLookup, placeKey, stopHref, stopName, stopWho, type TravelStop } from '$lib/travel-stop';
   import { placeDisplayQuery, refreshStops } from '$lib/travel-stop-feed';
+  import { undoLater } from '$lib/undo-later';
 
   interface Props {
     stops?: readonly TravelStop[] | null;
@@ -58,29 +59,52 @@
   const hour = (iso: string) => hourMark(dualTime(iso, tz || viewerTz, viewerTz).primary).replace(/^0(\d)/, '$1');
   let osm = $derived((stops ?? []).some((s) => s.place_provider === 'osm'));
 
-  // ── Taking one off, with «Deshacer» ───────────────────────────────────
+  // ── Taking one off, with «Deshacer» (one timer per stop, cleared: Neon B1) ──
   const UNDO_MS = 6000;
   const leaving = new SvelteSet<string>();
-  const undone = new SvelteSet<string>();
   let failed = $state(false);
+  const later = undoLater(UNDO_MS, async (id) => {
+    try {
+      await mutateJSON('DELETE', `/api/travel-stops/${id}`);
+      refreshStops(queryClient);
+    } catch {
+      leaving.delete(id);
+      failed = true;
+    }
+  });
 
   function remove(s: TravelStop) {
     failed = false;
-    undone.delete(s.id);
     leaving.add(s.id);
-    setTimeout(async () => {
-      if (undone.has(s.id)) {
-        undone.delete(s.id);
-        return;
-      }
-      try {
-        await mutateJSON('DELETE', `/api/travel-stops/${s.id}`);
-        refreshStops(queryClient);
-      } catch {
-        leaving.delete(s.id);
-        failed = true;
-      }
-    }, UNDO_MS);
+    later.schedule(s.id);
+  }
+  function keep(s: TravelStop) {
+    later.undo(s.id);
+    leaving.delete(s.id);
+  }
+
+  // ── Its note, changed in place (Neon M6) ──────────────────────────────
+  let editing = $state<string | null>(null);
+  let draft = $state('');
+  let saving = $state(false);
+  function editNote(s: TravelStop) {
+    editing = s.id;
+    draft = s.note ?? '';
+  }
+  async function saveNote(e: SubmitEvent, s: TravelStop) {
+    e.preventDefault();
+    if (saving) return;
+    saving = true;
+    failed = false;
+    try {
+      await mutateJSON('PATCH', `/api/travel-stops/${s.id}`, { note: draft.trim() || null });
+      editing = null;
+      refreshStops(queryClient);
+    } catch {
+      failed = true;
+    } finally {
+      saving = false;
+    }
   }
 </script>
 
@@ -95,14 +119,12 @@
             type="button"
             class="stop__act hit"
             data-testid="stop-undo"
-            onclick={() => {
-              undone.add(s.id);
-              leaving.delete(s.id);
-            }}>{t('stops.undo', locale)}</button
+            onclick={() => keep(s)}>{t('stops.undo', locale)}</button
           >
         </li>
       {:else}
         {@const who = stopWho(s, names, me)}
+        {@const mine = mayChangeStop(s, { me, uid: session.user?.sub ?? null, edits })}
         <li class="stop" data-testid="trip-stop">
           <span class="stop__line"
             ><span class="stop__k">{t('eat.stop_label', locale)}:</span> <span class="stop__name">{name}</span
@@ -119,7 +141,14 @@
               ariaLabel={t('stops.map_aria', locale, { name })}
               testid="stop-map">{t('eat.map', locale)}</MapLink
             >
-            {#if mayChangeStop(s, { me, uid: session.user?.sub ?? null, edits })}<button
+            {#if mine && editing !== s.id && !s.note}<button
+                type="button"
+                class="stop__act hit"
+                aria-label={t('stops.note_edit_aria', locale, { name })}
+                data-testid="stop-note-add"
+                onclick={() => editNote(s)}>{t('stops.note_add', locale)}</button
+              >{/if}
+            {#if mine}<button
                 type="button"
                 class="stop__act hit"
                 aria-label={t('stops.remove_aria', locale, { name })}
@@ -127,7 +156,19 @@
                 onclick={() => remove(s)}>{t('stops.remove', locale)}</button
               >{/if}
           </span>
-          {#if s.note}<span class="stop__note" data-testid="stop-note">{s.note}</span>{/if}
+          {#if editing === s.id}
+            <form class="stop__edit" onsubmit={(e) => void saveNote(e, s)} data-testid="stop-note-form">
+              <!-- svelte-ignore a11y_autofocus -->
+              <input bind:value={draft} maxlength="500" aria-label={t('stops.note_edit_aria', locale, { name })} autofocus enterkeyhint="done" />
+              <button type="submit" class="stop__act hit" disabled={saving}>{t('stops.note_save', locale)}</button>
+              <button type="button" class="stop__act hit" onclick={() => (editing = null)}>{t('stops.note_cancel', locale)}</button>
+            </form>
+          {:else if s.note && mine}
+            <!-- The note is the way to change it: one touch on what you read. -->
+            <button type="button" class="stop__note stop__note--edit" aria-label={t('stops.note_edit_aria', locale, { name })} data-testid="stop-note" onclick={() => editNote(s)}
+              >{s.note}</button
+            >
+          {:else if s.note}<span class="stop__note" data-testid="stop-note">{s.note}</span>{/if}
         </li>
       {/if}
     {/each}
@@ -147,16 +188,22 @@
       font-size: var(--text-s);
       color: var(--stop-ink, var(--text-color));
     }
-    /* The words first; «Mapa» and «Quitar» beside them, or under them when
-       the line is long (a phone): never a name broken to make room. */
+    /* The words, the note under them, «Mapa» and «Quitar» beside both; on a
+       phone, under the note in their own row (Neon B5): never between the
+       name and its note. Each stop is a block, apart from the next. */
     .stop {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--space-s);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: 'line acts' 'note acts' 'edit edit';
+      align-items: start;
+      column-gap: var(--space-m);
+    }
+    .stop + .stop {
+      margin-block-start: var(--space-xs);
     }
     .stop__line {
-      flex: 1 1 auto;
+      grid-area: line;
+      align-self: center;
       min-inline-size: 0;
       overflow-wrap: anywhere;
     }
@@ -168,20 +215,51 @@
       font-weight: 500;
     }
     .stop__note {
-      flex-basis: 100%;
+      grid-area: note;
+      justify-self: start;
       color: var(--stop-faint, var(--text-muted));
       overflow-wrap: anywhere;
     }
+    .stop__note--edit {
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-align: start;
+      text-decoration: underline dotted;
+      text-decoration-color: var(--stop-faint, var(--border-color-dark));
+      cursor: text;
+    }
     .stop__acts {
+      grid-area: acts;
       display: inline-flex;
-      margin-inline-start: auto;
       align-items: center;
-      gap: var(--space-xs);
+      gap: var(--space-m);
+    }
+    .stop__edit {
+      grid-area: edit;
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+    }
+    .stop__edit input {
+      flex: 1;
+      min-inline-size: 0;
+      min-block-size: var(--field-size);
+      padding-inline: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+      color: var(--text-color);
+      font: inherit;
     }
     /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */
     .stops :global(.stop__act) {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
+      /* The box is its word; the 44 px reach is `.hit`'s, invisible (ADR-287).
+         `--space-m` between them: two reaches never overlap (Neon B5). */
       min-block-size: var(--touch-target);
       padding: 0;
       border: 0;
@@ -192,6 +270,15 @@
       text-decoration-color: var(--stop-faint, var(--border-color-dark));
       text-underline-offset: var(--link-underline-offset);
       cursor: pointer;
+    }
+    @media (max-width: 47.999rem) {
+      .stop {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: 'line' 'note' 'acts' 'edit';
+      }
+      .stop__acts {
+        justify-self: start;
+      }
     }
     .stop--gone {
       color: var(--stop-faint, var(--text-muted));
