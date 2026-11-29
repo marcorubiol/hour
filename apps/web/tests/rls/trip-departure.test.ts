@@ -8,7 +8,8 @@
  *   - who edits sets the planned hour of a trip today «todo el día»: it stops
  *     being all day, with the estimate; «Deshacer» brings it back, once;
  *   - «salimos ahora» by who edits: the real departure; a departure tomorrow
- *     or 13 h ago is refused; an arrival before the departure too;
+ *     or 13 h ago is refused; an arrival before the departure too; once it
+ *     left, a second one changes nothing (`already`, the first one stands);
  *   - the rights the screen reads; anon gets nothing and changes nothing;
  *   - a login of another space reads no rights and sets no hour;
  *   - the bookkeeping table is not reachable through the API.
@@ -78,16 +79,25 @@ describe.skipIf(!envReady())('RLS: trip departure (ADR-297)', () => {
     expect((await pgRpc('trip_departure_undo', jwt, { p_date_id: tripId })).status).toBe(400);
   });
 
-  test('«salimos ahora»: the real departure, only now or a little before', async () => {
+  test('«salimos ahora»: the real departure, only now or a little before; the first one stands', async () => {
+    // The window, on a trip that has not left yet.
     const now = new Date().toISOString();
-    expect((await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: now, p_real: true })).status).toBe(200);
-    expect((await read())?.departed_at).not.toBeNull();
     const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
     expect((await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: tomorrow, p_real: true })).status).toBe(400);
     const old = new Date(Date.now() - 13 * 3_600_000).toISOString();
     expect((await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: old, p_real: true })).status).toBe(400);
     const before = new Date(Date.now() - 3_600_000).toISOString();
     expect((await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: now, p_eta: before, p_real: true })).status).toBe(400);
+    expect((await read())?.departed_at).toBeNull();
+
+    expect((await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: now, p_real: true })).status).toBe(200);
+    const departed = (await read())?.departed_at;
+    expect(departed).not.toBeNull();
+    // Twice (another phone, the detection): nothing moves, it says so.
+    const again = await pgRpc<{ posted: boolean; already: boolean }>('trip_departure', jwt, { p_date_id: tripId, p_at: tomorrow, p_real: true });
+    expect(again.status).toBe(200);
+    expect(again.data).toMatchObject({ posted: false, already: true });
+    expect(Date.parse((await read())!.departed_at!)).toBe(Date.parse(departed!));
     expect((await pgRpc('trip_departure_undo', jwt, { p_date_id: tripId })).status).toBe(200);
   });
 
