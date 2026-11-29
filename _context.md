@@ -33,14 +33,15 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
 ## Producción (verificado 2026-11-29)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`b739f3a2`**, `dirty:false`, builtAt
-  2026-11-29T20:09Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
-  del 29-11 (PR 91 a 105, ADR-293 a 304): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`3876a463`**, `dirty:false`, builtAt
+  2026-11-29T22:58Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
+  del 29-11 (PR 91 a 108, ADR-293 a 305): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
   «Lo que viene» en tira, el Mes que abre el día entero, la ficha como hoja (una altura), Cuentas con un solo aviso,
-  la cabecera del móvil y los cinco fallos de la auditoría de pantalla. `CACHE_SCHEMA` 52. Lo entregado, en `CHANGELOG.md`.
+  la cabecera del móvil, la isla de pulgar, el Planificador que abre la hoja y los fallos de la auditoría y del E2E. `CACHE_SCHEMA` 52. Lo entregado, en `CHANGELOG.md`.
 - Última suite: RLS contra `563ef7a1` (29-11 tarde) 682 verdes, 2 rojos y 8 saltados por espera de Supabase; los tres
-  ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E: el último completo, contra
-  `17e39300` (195 verdes, 16 rojos, 18 saltados); pendiente contra lo desplegado. La anterior completa, del 19-11, en
+  ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E completo contra `7a31019b`
+  (29-11 noche, en dos tandas): 13 rojos de 250, resueltos en #108 (4 specs desfasados, 3 fallos de la app, 6 de red o
+  datos); tras desplegar `3876a463`, los tres arreglos en verde. Queda rojo `desk:137` por restos RLS en `playwright`. La anterior completa, del 19-11, en
   `_notes/context-history.md`.
 - Despliegue: `pnpm --filter web run deploy` (no `pnpm deploy` desde la raíz). Exige árbol limpio.
   La integración Git de Workers Builds en `hour-web` está desconectada (Marco, 2026-11-18): fallaba en cada push

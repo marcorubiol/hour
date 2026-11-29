@@ -61,8 +61,10 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 183 Elegir qué enseña la tarjeta plegada: un estándar por compañía («el hotel nunca») y ajuste por bolo, desde un modo
   de edición de la propia tarjeta (patrón de ADR-221). Pide guardar el estándar: probablemente migración.
 - [ ] 184 La gira en Hoy: una tira de días con «día 3 de 5» y «Volver a hoy» (carril 3 de la propuesta). Después de 182.
-- [ ] 185 En construcción: la isla de pulgar del móvil (cápsula «Buscar» con la ficha «Todo ▾» dentro, «+» aparte, degradado
-  al llegar abajo, la cuenta en el menú de «Todo», «+» propio en la hoja); y el Planificador que abre la hoja desde lo tocado.
+- [ ] 185 Probar en un iPhone real la hoja (gestos en Safari), la isla de pulgar (los dos toques dentro de la cápsula, el campo
+  encima del teclado) y el bolsillo sin conexión (G5) en modo avión.
+- [ ] 191 Restos de pasadas RLS en `playwright` (27 funciones `zzz-rls-list-*`, sus conversaciones «ZZZ RLS List…», fechas
+  «E2E Date… edited»): borrar con OK de Marco; mantienen rojo `desk:137`. La causa está corregida en #108.
 - [ ] 186 «Waiting for you» / «Te espera»: a Marco le cuesta entenderlo; revisarlo con Conversaciones.
 - [ ] 187 Selector de compañía (compañías, espectáculos, líneas): le desconcierta un poco; mirarlo.
 - [ ] 188 Estética general de Cuentas: no le gusta; una pasada propia.
