@@ -92,6 +92,8 @@
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
+  import TripStops from '$lib/components/TripStops.svelte';
+  import { dayStopsQuery } from '$lib/travel-stop-feed';
   import type { RoadsheetTrip } from '$lib/roadsheet';
   import { dayOf } from '$lib/running-order';
   import { hasJsonContent } from '$lib/components/JsonKV.svelte';
@@ -1135,6 +1137,10 @@
   let dayTz = $derived(perf?.venue?.timezone ?? workspaceTz ?? viewerTz);
   let dayIso = $derived(perf?.performed_at.slice(0, 10) ?? '');
 
+  /* THE SHOW'S STOPS (ADR-293): picked in «Comer» without a leg. */
+  const perfStopsQuery = createQuery(toStore(() => dayStopsQuery(perf ? [perf.workspace_id] : [], { performanceId: perf?.id ?? null })));
+  let perfStops = $derived($perfStopsQuery.data?.items ?? []);
+
   /* THE POCKET (G5, ADR-292): the day's page opens without a network from
      what the phone kept, and says so calmly; the pages of today and tomorrow
      say they are kept («Guardado para sin red»). Never kept and no network:
@@ -1620,6 +1626,11 @@
               }}
             />
           {/each}
+        </div>
+      {/if}
+      {#if perf && perfStops.length > 0}
+        <div class="perf__stops" data-testid="perf-stops">
+          <TripStops stops={perfStops} workspaceId={perf.workspace_id} names={teamNames} me={myPerson} edits={$editQuery.data?.can_edit === true} tz={dayTz} {viewerTz} city={perf.venue?.city ?? perf.city} {locale} />
         </div>
       {/if}
       <RunningOrder
@@ -2285,6 +2296,9 @@
     .perf__trips {
       display: grid;
       gap: var(--space-s);
+      margin-block-end: var(--space-m);
+    }
+    .perf__stops {
       margin-block-end: var(--space-m);
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */

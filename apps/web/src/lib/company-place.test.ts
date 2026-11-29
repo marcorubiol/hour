@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { stopsOf, askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, googleIds, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
+import { askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, googleIds, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
 
 const WS = '00000000-0000-4000-8000-000000000001';
 const VENUE = '00000000-0000-4000-8000-0000000000aa';
@@ -60,11 +60,6 @@ describe('company places (G2)', () => {
     const all = [place({ kind: 'avoid', google_place_id: 'g1' }), place({ kind: 'favorite', google_place_id: 'g2' }), place({ kind: 'favorite' })];
     expect([...googleIds(all, ['avoid'])]).toEqual(['g1']);
     expect([...googleIds(all, ['favorite', 'recommended'])]).toEqual(['g2']);
-  });
-
-  it('the stops written on a leg', () => {
-    expect(stopsOf('Bitllets a la carpeta\nParada: Casa Pepe\nStop: Bar')).toEqual(['Casa Pepe', 'Bar']);
-    expect(stopsOf(null)).toEqual([]);
   });
 
   it('a Google place without a fresh name takes the one seen this session', () => {
