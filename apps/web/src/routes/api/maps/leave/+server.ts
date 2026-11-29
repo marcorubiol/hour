@@ -2,14 +2,14 @@
  * GET /api/maps/leave?stage=<uuid>[&known=<s>] — «Sales a las 9h10 para llegar a las
  * 11h40» (G3, ADR-277) for a road leg.
  *
- * → `{ leave, degraded? }`. `leave.traffic` says whether the time is
- * Google's with traffic (`TRAFFIC_AWARE`, for that day and hour, asked again
- * the same morning: `leaveTtl`) or the leg's written duration. `degraded`:
- * `no_key` (no `GOOGLE_MAPS_SERVER_KEY`), `quota`, `error`, `past`,
+ * → `{ leave, degraded? }`. `leave.traffic` says whether the time is the
+ * route provider's with traffic (TomTom or Google, for that day and hour,
+ * asked again the same morning: `leaveTtl`; ADR-294) or the leg's written
+ * duration. `degraded`: `no_key` (no provider with traffic), `quota`, `error`, `past`,
  * `no_route`. `leave` is null for a leg that is not a car or a taxi, or
  * lacks an hour.
  *
- * `known`: Google's last answer for the leg, in seconds, from the screen; a
+ * `known`: the provider's last answer for the leg, in seconds, from the screen; a
  * refresh that agrees with it costs one Routes call.
  *
  * Auth: the session's JWT; the leg is read through RLS (not yours = 404).
@@ -21,7 +21,8 @@ import { extractAccessToken } from '$lib/auth';
 import type { SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore, json, jwtSubject, UUID_RE } from '$lib/server/http';
-import { mapsKey, quotaTaker, workerCache } from '$lib/server/google-maps';
+import { quotaTaker, workerCache } from '$lib/server/maps/call';
+import { mapsSetup } from '$lib/server/maps';
 import { leaveFor } from '$lib/server/maps-flows';
 import { readStage } from '$lib/server/maps-stage';
 
@@ -38,9 +39,9 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   try {
     const stage = await readStage(env, jwt, id);
     if (!stage) return json({ error: 'not_found' }, 404);
-    const key = mapsKey(platform.env);
-    const deps = key ? { key, fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), stage.workspace_id) } : null;
-    return jsonNoStore(await leaveFor(deps, stage, Date.now(), known));
+    const setup = mapsSetup(platform.env, { fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), stage.workspace_id) });
+    const lang = url.searchParams.get('lang');
+    return jsonNoStore(await leaveFor(setup, stage, Date.now(), known, lang && /^(es|ca|en|fr)$/.test(lang) ? lang : 'es'));
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/maps/leave', requestId: locals.requestId }, { passUpstream: [401, 403] });
   }

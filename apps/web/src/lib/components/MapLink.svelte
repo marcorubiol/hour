@@ -24,14 +24,20 @@
     ariaLabel?: string;
     /** Another link than a search for `parts` (a route, «restaurantes cerca de…»), per app. */
     build?: (app: MapsApp) => string | null;
+    /** The app when none is chosen yet, opened straight (no chooser): a place
+        found in «Comer» opens in Google Maps unless you picked another (ADR-294). */
+    fallback?: MapsApp;
     children: Snippet;
   }
 
-  let { parts, changeIn, class: cls, testid, ariaLabel, build, children }: Props = $props();
+  let { parts, changeIn, class: cls, testid, ariaLabel, build, fallback, children }: Props = $props();
 
   onMount(restoreMapsApp);
 
-  let href = $derived(build ? build(mapsPref.app ?? 'apple') : mapsHref(parts, mapsPref.app ?? 'apple'));
+  let app = $derived(mapsPref.app ?? fallback ?? 'apple');
+  let href = $derived(build ? build(app) : mapsHref(parts, app));
+  /** Asks which app on the first tap: only with neither a choice nor a fallback. */
+  let asks = $derived(!mapsPref.app && !fallback);
 
   type ChooserProps = { open?: boolean; parts: Props['parts']; changeIn: Props['changeIn']; current?: typeof mapsPref.app; build?: Props['build'] };
   let Chooser = $state<Component<ChooserProps, object, 'open'> | null>(null);
@@ -51,7 +57,7 @@
   }
 
   function onclick(event: MouseEvent) {
-    if (mapsPref.app) return;
+    if (!asks) return;
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (typeof HTMLDialogElement !== 'function') return;
     event.preventDefault();
@@ -66,11 +72,11 @@
     target="_blank"
     rel="noopener noreferrer"
     aria-label={ariaLabel}
-    aria-haspopup={mapsPref.app ? undefined : 'dialog'}
+    aria-haspopup={asks ? 'dialog' : undefined}
     data-testid={testid}
     {onclick}
-    onpointerenter={() => !mapsPref.app && void loadChooser()}
-    onfocus={() => !mapsPref.app && void loadChooser()}>{@render children()}</a
+    onpointerenter={() => asks && void loadChooser()}
+    onfocus={() => asks && void loadChooser()}>{@render children()}</a
   >
 {/if}
 

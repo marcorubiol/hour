@@ -37,14 +37,20 @@
    *   CERCA
    *   La Bodeguilla                          [Apuntar] [Mapa] [♥]
    *   4 min a pie · abierto a las 14h · 4,4 · vegetariano
-   *   …                                                 Google Maps
+   *   …                       © OpenStreetMap contributors · Geoapify
    *   + Apuntar un sitio
    *
-   * Tapping «Apuntar» makes it a stop of the trip (or a note of the day
-   * without one) and, once eaten, Hoy asks «¿Os gustó?». The heart keeps it
+   * Tapping «Apuntar» makes it a stop (ADR-293): on the leg, else on the
+   * day's show, else on your own day; with who put it, and a note in one more
+   * touch if you want one (a field under the row, never a form). Once eaten,
+   * Hoy asks «¿Os gustó?». The heart keeps it
    * as the company's favourite in one touch (Neon: nobody fills in forms).
    *
-   * Without Google's key (or its quota) the sheet still keeps your places and
+   * The search is the Worker's provider (OpenStreetMap through Geoapify, or
+   * Google; ADR-294); «Mapa» opens the place in the map app you chose, Google
+   * Maps when none, with a link that costs nothing.
+   *
+   * Without a provider (or its quota) the sheet still keeps your places and
    * opens the person's map app already searching «restaurantes» there, or
    * the route, where the app searches along it.
    */
@@ -61,9 +67,12 @@
   import { mapsPref } from '$lib/maps-app.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
-  import { eatRouteHref, eatSearchHref, mealTarget, type EatPlace } from '$lib/eat';
-  import { placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
+  import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
+  import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { normPlace } from '$lib/places';
+  import { stopFor, stopWho, type StopWhere, type TravelStop } from '$lib/travel-stop';
+  import { refreshStops } from '$lib/travel-stop-feed';
 
   interface Props {
     open?: boolean;
@@ -73,16 +82,33 @@
     workspaceIds: readonly string[];
     day: string;
     performanceId?: string | null;
+    /** Today's stops, and where each hangs: what is already put, from the data (Neon B3). */
+    stops?: ReadonlyArray<TravelStop & { where: StopWhere }>;
+    /** Person id → full name, and the viewer's person: «la puso Anouk». */
+    names?: ReadonlyMap<string, string>;
+    me?: string | null;
     /** The places' clock (the venue's, else the viewer's). */
     tz: string;
     viewerTz: string;
     now: Date;
-    /** Where «En tu nota» opens: the day in the Planner, where the private note is. */
-    noteHref?: string | null;
     locale: Locale;
   }
 
-  let { open = $bindable(false), targets, workspaceId, workspaceIds, day, performanceId = null, tz, viewerTz, now, noteHref = null, locale }: Props = $props();
+  let {
+    open = $bindable(false),
+    targets,
+    workspaceId,
+    workspaceIds,
+    day,
+    performanceId = null,
+    stops = [],
+    names = new Map(),
+    me = null,
+    tz,
+    viewerTz,
+    now,
+    locale,
+  }: Props = $props();
 
   const queryClient = useQueryClient();
   const NAME_KEY: Record<EatNear, string> = { hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
@@ -125,8 +151,8 @@
   let here = $derived(placesFor(all, ctxOf(target)));
   let avoid = $derived(here.filter((p) => p.kind === 'avoid'));
 
-  // ── Google, through the Worker (G1) ────────────────────────────────────
-  type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string };
+  // ── The search provider, through the Worker (G1, ADR-294) ──────────────
+  type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string; attribution?: Array<{ text: string; href: string | null }> };
   const eatQuery = createQuery(
     toStore(() => ({
       queryKey: ['maps-eat', workspaceId, target?.near ?? '', target?.near === 'route' ? (target.stage?.id ?? '') : whereText(target), veg, target?.near === 'route' ? '' : atIso.slice(0, 13)] as const,
@@ -150,19 +176,26 @@
   let answer = $derived($eatQuery.data as EatAnswer | undefined);
   let searching = $derived($eatQuery.isPending && open);
   /* The names Google gave stay for the session (review B3): a hearted place
-     keeps its name when the fresh read cannot answer. */
+     keeps its name when the fresh read cannot answer. Another provider's
+     name is kept with the place itself. */
   $effect(() => {
     if (answer?.places) rememberNames(answer.places);
   });
-  /** Google's results: a place you keep stays in its row with its heart filled (a toggle, review B3). */
-  let googleFound = $derived(answer?.places ?? []);
-  /** Yours that Google did not bring: first, with their own actions. */
+  /** The provider's results: a place you keep stays in its row with its heart filled (a toggle, review B3). */
+  let searched = $derived(answer?.places ?? []);
+  /** Yours that the search did not bring: first, with their own actions. */
   let ours = $derived.by(() => {
-    const shown = new Set(googleFound.map((p) => p.google_place_id));
-    return here.filter((p) => p.kind !== 'avoid' && !(p.google_place_id && shown.has(p.google_place_id)));
+    const shown = new Set(searched.map(placeKey));
+    return here.filter((p) => {
+      const k = keptKey(p);
+      return p.kind !== 'avoid' && !(k && shown.has(k));
+    });
   });
-  let found = $derived(googleFound.slice(0, Math.max(2, 5 - ours.length)));
-  /** Google cannot answer here: no key, no quota, an error. The app's map can. */
+  /* A place you wrote by hand that the search also brought (same name): once,
+     as yours, with your note. */
+  let oursByName = $derived(new Set(ours.filter((p) => !keptKey(p) && p.name).map((p) => normPlace(p.name!))));
+  let found = $derived(searched.filter((p) => !oursByName.has(normPlace(p.name))).slice(0, Math.max(2, 5 - ours.length)));
+  /** The search cannot answer here: no provider, no quota, an error. The app's map can. */
   let offline = $derived(Boolean(answer && (!answer.configured || answer.places == null)) || $eatQuery.isError);
 
   /** Without the key: the map app searching, or the route. */
@@ -193,8 +226,19 @@
       : { venue_id: x.near === 'venue' ? (x.venueId ?? null) : null, city: x.city ?? null, route_from: null, route_to: null };
   const routeOk = (b: ReturnType<typeof binding>) => (b.route_from && b.route_to ? b : { ...b, route_from: null, route_to: null });
 
-  let picked = $state<Record<string, 'leg' | 'note'>>({});
+  /** What «Apuntar» left, by row: where the stop went, and its id (for its note). */
+  let picked = $state<Record<string, { where: StopWhere; id: string }>>({});
+  /** The note under a picked row: what is typed, and whether it is kept. */
+  let notes = $state<Record<string, { text: string; saved: boolean; busy: boolean }>>({});
   let busy = $state<string | null>(null);
+  /* Each opening starts from the data, not from what the last one remembered
+     (Neon B3): a stop taken off in Hoy can be put again. */
+  $effect(() => {
+    if (open) {
+      picked = {};
+      notes = {};
+    }
+  });
 
   function refreshPlaces() {
     void queryClient.invalidateQueries({ queryKey: ['company-places'] });
@@ -215,6 +259,8 @@
       workspace_id: p.workspace_id,
       kind: p.kind,
       google_place_id: p.google_place_id,
+      place_provider: p.place_provider,
+      place_ref: p.place_ref,
       name: p.name,
       address: p.address,
       note: p.note,
@@ -241,26 +287,53 @@
     }
   }
 
-  async function pick(key: string, name: string, googleId: string | null, at: string) {
+  /**
+   * A place to pick: a provider's (its id; ADR-293) or your own words. Of
+   * Google only the id is kept; OpenStreetMap's name, address and point go
+   * with the stop (ODbL, ADR-294).
+   */
+  type Pickable = { ref: { provider: string; id: string } | null; name: string; address?: string | null; point?: { lat: number; lng: number } | null };
+  const pickOf = (p: EatPlace): Pickable => ({ ref: { provider: p.provider, id: p.ref }, name: p.name, address: p.address, point: p.point });
+  const pickOfKept = (p: CompanyPlace, name: string): Pickable => {
+    const provider = p.place_provider ?? (p.google_place_id ? 'google' : null);
+    const id = p.place_ref ?? p.google_place_id;
+    return { ref: provider && id ? { provider, id } : null, name, address: p.address };
+  };
+
+  async function pick(key: string, place: Pickable, at: string, offerNote = true) {
     if (!target || busy) return;
     busy = key;
     errorShown = false;
     try {
       const b = routeOk(binding(target));
-      const r = await mutateJSON<{ stop: 'leg' | 'note' }>('POST', '/api/company-places/pick', {
+      const r = await mutateJSON<{ stop: StopWhere; stop_id: string; can_note?: boolean }>('POST', '/api/company-places/pick', {
         workspace_id: workspaceId,
-        name,
-        label: t(target.stage ? 'eat.stop_label' : 'eat.note_label', locale),
-        google_place_id: googleId,
+        place_provider: place.ref?.provider ?? null,
+        place_ref: place.ref?.id ?? null,
+        // Of Google only the id is kept (the RPC drops the rest); your own words and OpenStreetMap's stay.
+        ...(place.ref?.provider === 'google'
+          ? { name: null, address: null }
+          : { name: place.name, address: place.address ?? null, lat: place.point?.lat ?? null, lng: place.point?.lng ?? null }),
         stage_id: target.near === 'route' ? (target.stage?.id ?? null) : null,
         performance_id: performanceId,
         day,
+        // No hour of its own (Neon M7): the running order does not say which
+        // moment is the meal, and a guessed «13h30» next to «15h Dinar» misleads.
+        at: null,
         visit_at: at,
         ...b,
       });
-      if (r) picked = { ...picked, [key]: r.stop };
+      if (r?.stop && r.stop_id) {
+        picked = { ...picked, [key]: { where: r.stop, id: r.stop_id } };
+        // Already someone else's stop there: its note is theirs, no field (review 2).
+        if (r.can_note && offerNote) {
+          notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
+          // The field in view, above the sheet's foot (Neon M3); no keyboard forced.
+          requestAnimationFrame(() => document.querySelector(`[data-note-for="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'nearest' }));
+        }
+      }
       refreshPlaces();
-      if (r?.stop === 'leg') void queryClient.invalidateQueries({ queryKey: ['pulse-dates'] });
+      refreshStops(queryClient);
     } catch {
       failed();
     } finally {
@@ -268,16 +341,45 @@
     }
   }
 
-  const keptRow = (id: string) => all.find((p) => p.google_place_id === id && p.kind !== 'visited');
+  /** The note of a stop just picked: one field, Enter or «Guardar». */
+  async function saveNote(event: SubmitEvent, key: string) {
+    event.preventDefault();
+    const n = notes[key];
+    const stop = picked[key];
+    if (!n || !stop || n.busy || !n.text.trim()) return;
+    notes = { ...notes, [key]: { ...n, busy: true } };
+    errorShown = false;
+    try {
+      await mutateJSON('PATCH', `/api/travel-stops/${stop.id}`, { note: n.text.trim() });
+      notes = { ...notes, [key]: { ...n, saved: true, busy: false } };
+      refreshStops(queryClient);
+    } catch {
+      notes = { ...notes, [key]: { ...n, busy: false } };
+      failed();
+    }
+  }
+
+  const ADDED: Record<StopWhere, string> = { leg: 'eat.added_leg', day: 'eat.added_day', mine: 'eat.added_mine' };
+
+  const keptRow = (p: EatPlace) => all.find((x) => keptKey(x) === placeKey(p) && x.kind !== 'visited');
 
   async function heart(p: EatPlace) {
     if (!target || busy) return;
-    busy = `h:${p.google_place_id}`;
+    busy = `h:${placeKey(p)}`;
     errorShown = false;
     try {
-      const had = keptRow(p.google_place_id);
+      const had = keptRow(p);
       if (had) await mutateJSON('DELETE', `/api/company-places/${had.id}`);
-      else await mutateJSON('POST', '/api/company-places', { workspace_id: workspaceId, kind: 'favorite', google_place_id: p.google_place_id, ...routeOk(binding(target)) });
+      else
+        await mutateJSON('POST', '/api/company-places', {
+          workspace_id: workspaceId,
+          kind: 'favorite',
+          place_provider: p.provider,
+          place_ref: p.ref,
+          // Of Google only the id (its terms); OpenStreetMap's name and address are ours to keep (ODbL).
+          ...(p.provider === 'google' ? {} : { name: p.name, address: p.address }),
+          ...routeOk(binding(target)),
+        });
       refreshPlaces();
     } catch {
       failed();
@@ -329,8 +431,13 @@
     fKind = 'favorite';
   }
 
+  /** «Guardar y apuntar» (Neon M1): the place you wrote, kept and put on the day in one go, with its one note. */
+  let andPick = $state(false);
+
   async function savePlace(event: SubmitEvent) {
     event.preventDefault();
+    const thenPick = andPick && !editing && fKind !== 'avoid';
+    const words = { name: fName.trim(), address: fAddress.trim() || null };
     if (!target || (!editing?.google_place_id && !fName.trim()) || saving) return;
     saving = true;
     errorShown = false;
@@ -351,10 +458,15 @@
       }
       closeForm();
       refreshPlaces();
+      if (thenPick) {
+        saving = false;
+        await pick(`own:${words.name.toLocaleLowerCase()}`, { ref: null, ...words }, atIso, false);
+      }
     } catch {
       failed();
     } finally {
       saving = false;
+      andPick = false;
     }
   }
 
@@ -378,23 +490,46 @@
   }
 </script>
 
-{#snippet act(key: string, name: string, googleId: string | null, at: string)}
-  {#if picked[key]}
-    {#if picked[key] === 'note' && noteHref}<a class="eat__done" href={noteHref} data-testid="eat-picked">{t('eat.added_note', locale)} ›</a
-      >{:else}<span class="eat__done" data-testid="eat-picked">{t(picked[key] === 'leg' ? 'eat.added_leg' : 'eat.added_note', locale)}</span>{/if}
+{#snippet act(key: string, place: Pickable, at: string)}
+  {@const had = stopFor(stops, place)}
+  {#if had || picked[key]}
+    {@const who = had ? stopWho(had, names, me) : null}
+    <span class="eat__done" data-testid="eat-picked"
+      >{t(ADDED[had?.where ?? picked[key]!.where], locale)}{#if who}{' · '}{t('stops.by', locale, { name: who })}{/if}</span
+    >
   {:else}
     <button
       type="button"
       class="eat__btn eat__btn--add"
       disabled={busy !== null}
-      aria-label={t('eat.add_aria', locale, { name })}
+      aria-label={t('eat.add_aria', locale, { name: place.name })}
       data-testid="eat-add"
-      onclick={() => void pick(key, name, googleId, at)}>{t('eat.add', locale)}</button
+      onclick={() => void pick(key, place, at)}>{t('eat.add', locale)}</button
     >
   {/if}
 {/snippet}
 
-<Dialog bind:open size="s" title={t('eat.title', locale)} onclose={closeForm}>
+<!-- The note of a stop just picked (ADR-293): one field under its row, optional. -->
+{#snippet noteField(key: string, name: string)}
+  {#if picked[key] && notes[key]}
+    {#if notes[key].saved}
+      <p class="eat__note-done" data-testid="eat-note-saved">{t('eat.note_saved', locale)} · {notes[key].text}</p>
+    {:else}
+      <form class="eat__note" onsubmit={(e) => void saveNote(e, key)} data-testid="eat-note" data-note-for={key}>
+        <input
+          bind:value={notes[key].text}
+          maxlength="500"
+          placeholder={t('eat.note_add', locale)}
+          aria-label={t('eat.note_aria', locale, { name })}
+          enterkeyhint="done"
+        />
+        {#if notes[key].text.trim()}<button type="submit" class="eat__btn" disabled={notes[key].busy}>{t('eat.note_save', locale)}</button>{/if}
+      </form>
+    {/if}
+  {/if}
+{/snippet}
+
+<Dialog bind:open size="m" title={t('eat.title', locale)} onclose={closeForm}>
   <div class="eat" data-testid="eat-sheet">
     {#if errorShown}<p class="eat__error" role="alert" data-testid="eat-error">{t('eat.error', locale)}</p>{/if}
     {#if removed}
@@ -435,14 +570,16 @@
                 <span class="eat__meta"><span class="eat__kind" data-kind={p.kind}>{saidLine(p)}</span>{#if p.note}{' · '}{p.note}{/if}</span>
               </div>
               <div class="eat__acts">
-                {@render act(p.id, name, p.google_place_id, target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
+                {@render act(p.id, pickOfKept(p, name), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
                 {#if p.display?.maps_uri}<a class="eat__btn" href={p.display.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
-                  >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
+                  >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} fallback="google" changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
                 <button type="button" class="eat__btn" disabled={busy !== null} data-testid="eat-edit" onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
               </div>
+              {@render noteField(p.id, name)}
             </li>
           {/each}
         </ul>
+        {#if ours.some(fromOsm) && !(found.length && answer?.attribution?.length)}<p class="eat__attr">{t('stops.osm_credit', locale)}</p>{/if}
       </section>
     {/if}
 
@@ -457,16 +594,19 @@
           <p class="eat__empty">{t('eat.none', locale)}</p>
         {:else}
           <ul class="eat__list" role="list">
-            {#each found as p (p.google_place_id)}
-              {@const kept = keptRow(p.google_place_id)}
+            {#each found as p (placeKey(p))}
+              {@const kept = keptRow(p)}
               <li class="eat__row" data-testid="eat-found">
                 <div class="eat__main">
                   <span class="eat__name">{p.name}</span>
                   <span class="eat__meta">{metaOf(p)}</span>
                 </div>
                 <div class="eat__acts">
-                  {@render act(p.google_place_id, p.name, p.google_place_id, p.at)}
-                  {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a>{/if}
+                  {@render act(placeKey(p), pickOf(p), p.at)}
+                  {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
+                    >{:else}<MapLink class="eat__btn" parts={[p.name, p.address]} build={(app) => placeAppHref(p, app)} fallback="google" changeIn="settings" testid="eat-map"
+                      >{t('eat.map', locale)}</MapLink
+                    >{/if}
                   <button
                     type="button"
                     class="eat__btn eat__heart"
@@ -485,10 +625,16 @@
                     ></button
                   >
                 </div>
+                {@render noteField(placeKey(p), p.name)}
               </li>
             {/each}
           </ul>
-          <p class="eat__attr">Google Maps</p>
+          {#if answer?.attribution?.length}
+            <p class="eat__attr" data-testid="eat-attr">
+              {#each answer.attribution as a, i (a.text)}{#if i > 0}{' · '}{/if}{#if a.href}<a href={a.href} target="_blank" rel="noopener noreferrer">{a.text}</a
+                  >{:else}{a.text}{/if}{/each}
+            </p>
+          {/if}
         {/if}
       </section>
     {:else if answer?.configured}
@@ -506,7 +652,7 @@
       <ul class="eat__avoid" role="list" data-testid="eat-avoid">
         {#each avoid as p (p.id)}
           <li>
-            <span><span class="eat__kind" data-kind="avoid">{t('places.kind_avoid', locale)}</span> · {ourName(p)}{#if p.note}{' · '}{p.note}{/if}</span>
+            <span><span class="eat__kind" data-kind="avoid">{saidLine(p)}</span> · {ourName(p)}{#if p.note}{' · '}{p.note}{/if}</span>
             <button type="button" class="eat__btn" disabled={busy !== null} onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
           </li>
         {/each}
@@ -533,7 +679,14 @@
           {/if}
           <span class="eat__form-gap"></span>
           <Button variant="quiet" onclick={closeForm}>{t('eat.cancel', locale)}</Button>
-          <Button variant="primary" type="submit" loading={saving} disabled={!editing?.google_place_id && !fName.trim()}>{t('eat.place_save', locale)}</Button>
+          {#if !editing && fKind !== 'avoid'}
+            <Button variant="secondary" type="submit" disabled={saving || !fName.trim()} onclick={() => (andPick = false)}>{t('eat.place_save', locale)}</Button>
+            <Button variant="primary" type="submit" loading={saving} disabled={!fName.trim()} onclick={() => (andPick = true)}
+              >{t('eat.place_save_pick', locale)}</Button
+            >
+          {:else}
+            <Button variant="primary" type="submit" loading={saving} disabled={!editing?.google_place_id && !fName.trim()}>{t('eat.place_save', locale)}</Button>
+          {/if}
         </div>
       </form>
     {:else}
@@ -583,9 +736,11 @@
       padding: 0;
       list-style: none;
     }
+    /* The name and its words across the sheet, the actions under them, on a
+       phone and on a desk (Neon M3): never a name squeezed beside three buttons. */
     .eat__row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1fr);
       align-items: center;
       gap: var(--space-xs) var(--space-s);
       padding-block: var(--space-s);
@@ -688,6 +843,30 @@
         border-color: var(--heading-color);
       }
     }
+    .eat__note {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: var(--space-xs);
+    }
+    .eat__note input {
+      flex: 1;
+      min-inline-size: 0;
+      min-block-size: var(--field-size);
+      padding-inline: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-m);
+    }
+    .eat__note-done {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
     .eat__done {
       font-size: var(--text-s);
       color: var(--text-muted);
@@ -717,6 +896,9 @@
       font-size: var(--text-2xs);
       color: var(--text-faint);
       text-align: end;
+    }
+    .eat__attr a {
+      color: inherit;
     }
     .eat :global(.eat__search) {
       display: flex;

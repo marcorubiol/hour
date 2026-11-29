@@ -1,5 +1,10 @@
 # Google Maps: la clave del servidor
 
+> Desde ADR-294 (29-11) Google es opcional: Hour busca con OpenStreetMap (Geoapify) y calcula la salida con TomTom,
+> mucho más baratos (`build/runbooks/maps-providers.md`). Esta clave solo hace falta para usar Google en su lugar
+> (`MAPS_SEARCH_PROVIDER=google`, `MAPS_ROUTE_PROVIDER=google`) o si es la única clave puesta. La cuota de Hour es
+> ahora por espacio y mes (`20261129110000_maps_providers.sql`), y el código vive en `apps/web/src/lib/server/maps/google.ts`.
+
 Para «Comer» (G1), los nombres frescos de los sitios guardados (G2) y «Sales a las…» con tráfico (G3), ADR-276 y
 ADR-277. Sin clave todo funciona en modo degradado: «Comer» abre la app de mapas buscando restaurantes (o la ruta),
 los sitios se guardan por nombre y la hora de salida se dice «sin tráfico». Poner la clave es lo único que falta.

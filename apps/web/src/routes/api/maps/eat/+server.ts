@@ -8,8 +8,10 @@
  * leg's departure); `tz` the places' zone, for «abierto a esa hora» across a
  * change of time.
  *
- * → `{ configured: false }` without `GOOGLE_MAPS_SERVER_KEY` (the sheet
- * opens the map app instead), or `{ configured: true, places, degraded? }`.
+ * → `{ configured: false }` without a search provider (ADR-294: the sheet
+ * opens the map app instead), or `{ configured: true, places, attribution,
+ * degraded? }`: `attribution` is the credit the provider's terms ask for
+ * («© OpenStreetMap contributors», «Google Maps»), drawn under the list.
  * Open at the hour of arrival and vegetarian are filtered here; a place
  * the company marked «evitar» never comes; its favourites go first.
  * The answer is not stored, only cached briefly per place and slot.
@@ -21,10 +23,11 @@ import { extractAccessToken } from '$lib/auth';
 import { pgGet, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json, jsonNoStore, jwtSubject } from '$lib/server/http';
-import { mapsKey, quotaTaker, workerCache } from '$lib/server/google-maps';
+import { quotaTaker, workerCache } from '$lib/server/maps/call';
+import { mapsSetup } from '$lib/server/maps';
 import { eatFor } from '$lib/server/maps-flows';
 import { readStage } from '$lib/server/maps-stage';
-import { googleIds, type CompanyPlace } from '$lib/company-place';
+import { keptKeys, type CompanyPlace } from '$lib/company-place';
 
 const BodySchema = v.object({
   workspace_id: v.pipe(v.string(), v.uuid()),
@@ -36,9 +39,6 @@ const BodySchema = v.object({
   lang: v.optional(v.picklist(['es', 'ca', 'en', 'fr']), 'es'),
   tz: v.optional(v.nullable(v.pipe(v.string(), v.maxLength(64), v.regex(/^[A-Za-z][A-Za-z0-9_+/-]*$/)))),
 });
-
-/** The word Places searches, in the person's language. */
-const WORD: Record<string, string> = { es: 'restaurante', ca: 'restaurant', en: 'restaurant', fr: 'restaurant' };
 
 export const POST: RequestHandler = async ({ request, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
@@ -56,20 +56,18 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   if (!parsed.success) return json({ error: 'invalid_body' }, 400);
   const q = parsed.output;
 
-  const key = mapsKey(platform.env);
-  if (!key) return jsonNoStore({ configured: false });
-
   try {
+    const setup = mapsSetup(platform.env, { fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), q.workspace_id) });
+    if (!setup?.search) return jsonNoStore({ configured: false });
     const stage = q.near === 'route' && q.stage_id ? await readStage(env, jwt, q.stage_id) : null;
     if (q.near === 'route' && (!stage || stage.workspace_id !== q.workspace_id)) return json({ error: 'not_found' }, 404);
     // The company's own: «evitar» never offered, favourites first (RLS: members only).
-    const { data: kept } = await pgGet<Pick<CompanyPlace, 'kind' | 'google_place_id'>>(env, 'company_place', jwt, {
-      search: new URLSearchParams({ select: 'kind,google_place_id', workspace_id: `eq.${q.workspace_id}`, google_place_id: 'not.is.null', limit: '1000' }),
+    const { data: kept } = await pgGet<Pick<CompanyPlace, 'kind' | 'google_place_id' | 'place_provider' | 'place_ref'>>(env, 'company_place', jwt, {
+      search: new URLSearchParams({ select: 'kind,google_place_id,place_provider,place_ref', workspace_id: `eq.${q.workspace_id}`, place_ref: 'not.is.null', limit: '1000' }),
     });
-    const deps = { key, fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), q.workspace_id) };
     const now = Date.now();
     const out = await eatFor(
-      deps,
+      setup,
       {
         near: q.near,
         where: q.where,
@@ -78,13 +76,12 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
         tz: q.tz ?? null,
         veg: q.veg,
         lang: q.lang,
-        word: WORD[q.lang],
-        avoid: googleIds(kept, ['avoid']),
-        favorite: googleIds(kept, ['favorite', 'recommended']),
+        avoid: keptKeys(kept, ['avoid']),
+        favorite: keptKeys(kept, ['favorite', 'recommended']),
       },
       now,
     );
-    return jsonNoStore({ configured: true, ...out });
+    return jsonNoStore({ configured: true, attribution: setup.search.attribution, ...out });
   } catch (err) {
     return pgErrorResponse(err, { route: 'POST /api/maps/eat', requestId: locals.requestId }, { passUpstream: [401, 403] });
   }

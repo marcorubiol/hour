@@ -19,6 +19,7 @@ import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 import { TICKET_SELECT, type TravelTicket } from '$lib/travel-stage';
 import { hangTickets } from '$lib/tickets';
+import { STOP_SELECT, type TravelStop } from '$lib/travel-stop';
 
 /**
  * THE TICKETS OF EACH LEG (G4, ADR-291). The RPC draws the legs as a sheet
@@ -33,11 +34,11 @@ async function withTickets(env: SupabaseEnv, jwt: string, trips: RoadsheetTrip[]
   const ids = trips.map((t) => t.id).join(',');
   try {
     const [stages, going] = await Promise.all([
-      pgGet<{ id: string; date_id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[] }>(
+      pgGet<{ id: string; date_id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[]; stops: TravelStop[] }>(
         env,
         'travel_stage',
         jwt,
-        { search: { select: `id,date_id,mode,depart_at,arrive_at,tickets:travel_ticket(${TICKET_SELECT})`, date_id: `in.(${ids})` } },
+        { search: { select: `id,date_id,mode,depart_at,arrive_at,tickets:travel_ticket(${TICKET_SELECT}),stops:travel_stop(${STOP_SELECT})`, date_id: `in.(${ids})` } },
       ),
       pgGet<{ date_id: string; person_id: string }>(env, 'commitment_person', jwt, {
         search: { select: 'date_id,person_id', date_id: `in.(${ids})`, state: 'eq.going' },

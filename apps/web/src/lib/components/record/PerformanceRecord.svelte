@@ -92,6 +92,8 @@
   import MapLink from '$lib/components/MapLink.svelte';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
+  import TripStops from '$lib/components/TripStops.svelte';
+  import { dayStopsQuery } from '$lib/travel-stop-feed';
   import type { RoadsheetTrip } from '$lib/roadsheet';
   import { dayOf } from '$lib/running-order';
   import { hasJsonContent } from '$lib/components/JsonKV.svelte';
@@ -1135,6 +1137,10 @@
   let dayTz = $derived(perf?.venue?.timezone ?? workspaceTz ?? viewerTz);
   let dayIso = $derived(perf?.performed_at.slice(0, 10) ?? '');
 
+  /* THE SHOW'S STOPS (ADR-293): picked in «Comer» without a leg. */
+  const perfStopsQuery = createQuery(toStore(() => dayStopsQuery(perf ? [perf.workspace_id] : [], { performanceId: perf?.id ?? null })));
+  let perfStops = $derived($perfStopsQuery.data?.items ?? []);
+
   /* THE POCKET (G5, ADR-292): the day's page opens without a network from
      what the phone kept, and says so calmly; the pages of today and tomorrow
      say they are kept («Guardado para sin red»). Never kept and no network:
@@ -1620,6 +1626,13 @@
               }}
             />
           {/each}
+        </div>
+      {/if}
+      {#if perf && perfStops.length > 0}
+        <div class="perf__stops" data-testid="perf-stops">
+          <!-- Its own head (Neon M2): the show's stops, not the last leg's. -->
+          <h3 class="perf__stops-head">{t('stops.day_head', locale)}</h3>
+          <TripStops stops={perfStops} workspaceId={perf.workspace_id} names={teamNames} me={myPerson} edits={$editQuery.data?.can_edit === true} tz={dayTz} {viewerTz} city={perf.venue?.city ?? perf.city} {locale} />
         </div>
       {/if}
       <RunningOrder
@@ -2286,6 +2299,22 @@
       display: grid;
       gap: var(--space-s);
       margin-block-end: var(--space-m);
+    }
+    .perf__stops {
+      display: grid;
+      gap: var(--space-2xs);
+      margin-block-end: var(--space-m);
+      padding-block-start: var(--space-s);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .perf__stops-head {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: 400;
+      letter-spacing: var(--tracking-xl);
+      text-transform: uppercase;
+      color: var(--text-faint);
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {

@@ -1,13 +1,16 @@
 /**
  * The two answers the endpoints give, apart from HTTP so the tests drive
- * them with simulated Google answers: «cuándo salgo» (`leaveFor`, G3) and
- * «dónde comemos» (`eatFor`, G1). Without deps (no key) both say so and the
- * caller degrades; a spent quota or a Google error degrades the same way.
+ * them with simulated provider answers: «cuándo salgo» (`leaveFor`, G3) and
+ * «dónde comemos» (`eatFor`, G1). Whoever the providers are (ADR-294): the
+ * setup says which (`mapsSetup`). Without one each says so and the caller
+ * degrades; a spent quota or a provider's error degrades the same way.
  */
 
-import { cached, computeRoute, GEO_TTL, geocode, MAPS_TTL, QuotaSpent, searchAlongRoute, searchNear, type MapsDeps, type SearchAnswer } from './google-maps';
+import { cached } from './maps/call';
+import { QuotaSpent, type Locator, type MapsSetup, type Point, type RouteHit, type RouteProvider, type SearchProvider } from './maps/types';
 import { iterateDeparture, leaveBucket, leaveTtl, leaveWritten, legEnd, writtenSeconds, type Leave } from '$lib/leave';
-import { pickEat, type EatNear, type EatPlace } from '$lib/eat';
+import { mealTarget, pickEat, type EatNear, type EatPlace, type PlaceHit } from '$lib/eat';
+import { detourMinutes, metres, offLine, shareNearest, walkMinutes } from '$lib/maps/geo';
 import type { TravelStageRow } from '$lib/travel-stage';
 
 export type StageForMaps = Pick<
@@ -28,19 +31,49 @@ export function stageEnds(s: StageForMaps): { origin: string | null; destination
 }
 
 /**
+ * WHO LOCATES AN ADDRESS FOR WHOM (review 2). Google's points only feed
+ * Google (its terms forbid using its content with another provider); any
+ * other takes a provider that is not Google, one whose points may be kept
+ * first (OpenStreetMap through Geoapify), then its own (TomTom).
+ */
+export function locatorFor(setup: MapsSetup, forId: string): Locator | null {
+  if (forId === 'google') return setup.locators.find((l) => l.id === 'google') ?? null;
+  const others = setup.locators.filter((l) => l.id !== 'google');
+  return others.find((l) => l.geoTtl > 0) ?? others[0] ?? null;
+}
+
+/** An address located, through the cache when the provider allows it: one paid call a week per address. */
+async function locate(setup: MapsSetup, forId: string, address: string, lang: string): Promise<Point | null> {
+  const geo = locatorFor(setup, forId);
+  if (!geo) return null;
+  return cached(setup.call.cache, ['geo', geo.id, address], geo.geoTtl, () => geo.geocode(setup.call, { address, lang }));
+}
+
+/** One route through a provider, locating the ends first when it needs points. */
+async function routeOnce(setup: MapsSetup, r: RouteProvider, q: { origin: string; destination: string; departMs: number; line?: boolean; lang: string }): Promise<RouteHit | null> {
+  if (!r.needsPoints) return r.route(setup.call, q);
+  const [from, to] = await Promise.all([locate(setup, r.id, q.origin, q.lang), locate(setup, r.id, q.destination, q.lang)]);
+  if (!from || !to) return null;
+  return r.route(setup.call, { ...q, from, to });
+}
+
+/**
  * G3: the departure for a road leg to arrive at its hour, with traffic. The
- * written leg is the answer whenever Google cannot be asked.
+ * written leg is the answer whenever no provider with traffic can be asked
+ * (a route without traffic is no better than the hours the company wrote).
  */
 export async function leaveFor(
-  deps: MapsDeps | null,
+  setup: MapsSetup | null,
   s: StageForMaps,
   nowMs: number,
-  /** Google's last answer for this leg (seconds), from the screen: a refresh
-      that agrees with it costs one call instead of two or three. */
+  /** The provider's last answer for this leg (seconds), from the screen: a
+      refresh that agrees with it costs one call instead of two or three. */
   known: number | null = null,
+  lang = 'es',
 ): Promise<{ leave: Leave | null; degraded?: Degraded }> {
   const written = leaveWritten(s);
-  if (!deps) return { leave: written, degraded: 'no_key' };
+  const provider = setup?.route;
+  if (!setup || !provider?.traffic) return { leave: written, degraded: 'no_key' };
   const arriveMs = s.arrive_at ? Date.parse(s.arrive_at) : NaN;
   if (!Number.isFinite(arriveMs) || arriveMs <= nowMs) return { leave: written, degraded: 'past' };
   const { origin, destination } = stageEnds(s);
@@ -48,13 +81,24 @@ export async function leaveFor(
   const writtenSec = writtenSeconds(s) ?? 3600;
   const guess = known ?? writtenSec;
   const departGuess = arriveMs - writtenSec * 1000;
+  // Once the written departure has passed the leg is under way: the screen no
+  // longer says when to leave, so nobody pays to ask (review 1; TomTom keeps
+  // no cache, so each member would ask every quarter of an hour).
+  const departWritten = s.depart_at ? Date.parse(s.depart_at) : departGuess;
+  if (departWritten <= nowMs) return { leave: written, degraded: 'past' };
   try {
     const got = await cached(
-      deps.cache,
-      ['leave', origin, destination, s.arrive_at, leaveBucket(departGuess, nowMs)],
-      leaveTtl(departGuess, nowMs),
+      setup.call.cache,
+      ['leave', provider.id, origin, destination, s.arrive_at, leaveBucket(departGuess, nowMs)],
+      Math.min(leaveTtl(departGuess, nowMs), provider.ttl),
       async () => {
-        const r = await iterateDeparture(arriveMs, nowMs, guess, async (departMs) => (await computeRoute(deps, { origin, destination, departMs }))?.seconds ?? null, 3, known !== null);
+        // From the arrival hour, when the provider can (one call).
+        if (provider.arriveBy) {
+          const [from, to] = await Promise.all([locate(setup, provider.id, origin, lang), locate(setup, provider.id, destination, lang)]);
+          const r = from && to ? await provider.arriveBy(setup.call, { from, to, arriveMs, lang }) : null;
+          return r ? { departMs: r.departMs, seconds: r.seconds, computed_at: new Date(nowMs).toISOString() } : null;
+        }
+        const r = await iterateDeparture(arriveMs, nowMs, guess, async (departMs) => (await routeOnce(setup, provider, { origin, destination, departMs, lang }))?.seconds ?? null, 3, known !== null);
         return r ? { departMs: r.departMs, seconds: r.seconds, computed_at: new Date(nowMs).toISOString() } : null;
       },
     );
@@ -80,44 +124,91 @@ export interface EatQuery {
   tz?: string | null;
   veg: boolean;
   lang: string;
-  word: string;
+  /** `placeKey`s. */
   avoid: ReadonlySet<string>;
   favorite: ReadonlySet<string>;
 }
 
-/** One search per place (or leg) and slot of three hours (kept at most `MAPS_TTL`). */
+/** One search per place (or leg) and slot of three hours (kept at most the provider's `ttl`). */
 const slot = (ms: number) => Math.floor(ms / (3 * 3_600_000));
 
+/** How far around the hotel or the venue (metres): a walk. */
+export const NEAR_RADIUS = 1500;
+
 /**
- * G1: five places to eat. Route: the leg's polyline (Routes, with traffic,
- * leaving at its hour or now), then Places along it. Near: the address's
- * point (cached up to 30 days), then Places around it with the walk.
+ * WHERE ON THE ROAD TO LOOK (0..1 of the way): where you are at the meal.
+ * Leaving inside a meal's window, early on; a meal that falls during the
+ * trip, at its hour; otherwise halfway, the natural stop.
  */
-export async function eatFor(deps: MapsDeps | null, q: EatQuery, nowMs: number): Promise<{ places: EatPlace[] | null; degraded?: Degraded }> {
-  if (!deps) return { places: null, degraded: 'no_key' };
+export function mealShare(departMs: number, routeSec: number, tz: string | null | undefined): number {
+  if (routeSec <= 0) return 0.5;
+  const m = mealTarget(departMs, tz || 'UTC');
+  if (m.now) return 0.15;
+  const share = (m.atMs - departMs) / (routeSec * 1000);
+  return share > 0 && share < 1 ? Math.min(0.9, Math.max(0.1, share)) : 0.5;
+}
+
+/** Fill what a provider did not measure, from the geometry (OpenStreetMap's places carry a point). */
+function measure(hits: PlaceHit[], near: { from: Point } | { line: Point[]; routeSec: number }): PlaceHit[] {
+  return hits.map((h) => {
+    if (!h.point) return h;
+    if ('from' in near) return h.minutes != null ? h : { ...h, minutes: walkMinutes(metres(near.from, h.point)) };
+    return {
+      ...h,
+      minutes: h.minutes ?? detourMinutes(offLine(near.line, h.point)),
+      toIt: h.toIt ?? Math.round(shareNearest(near.line, h.point) * near.routeSec),
+    };
+  });
+}
+
+/**
+ * The road «Comer en ruta» searches along: Google's own when Google searches
+ * (its along-route search takes only its polyline); else the route provider
+ * when it is not Google (Google's road may not feed another provider's
+ * search). None: the tab degrades as without a key (review 2).
+ */
+export function roadFor(setup: MapsSetup, search: SearchProvider): RouteProvider | null {
+  if (search.road) return search.road;
+  return setup.route && setup.route.id !== 'google' ? setup.route : null;
+}
+
+/**
+ * G1: five places to eat. Route: the road (the route provider, leaving at
+ * its hour or now), then the search provider at the meal's point along it.
+ * Near: the address's point (cached a week), then places around it.
+ */
+export async function eatFor(setup: MapsSetup | null, q: EatQuery, nowMs: number): Promise<{ places: EatPlace[] | null; degraded?: Degraded }> {
+  const search = setup?.search;
+  if (!setup || !search) return { places: null, degraded: 'no_key' };
+  const pick = { veg: q.veg, strictVeg: search.strictVeg, avoid: q.avoid, favorite: q.favorite, tz: q.tz };
   try {
     if (q.near === 'route') {
       const s = q.stage;
       const { origin, destination } = s ? stageEnds(s) : { origin: null, destination: null };
       if (!s || !origin || !destination) return { places: null, degraded: 'no_route' };
+      const roadBy = roadFor(setup, search);
+      if (!roadBy) return { places: null, degraded: 'no_key' };
       const departMs = Math.max(s.depart_at ? Date.parse(s.depart_at) : nowMs, nowMs + 60_000);
-      const route = await cached(deps.cache, ['eat-route', origin, destination, slot(departMs)], MAPS_TTL, () =>
-        computeRoute(deps, { origin, destination, departMs, polyline: true }),
+      const road = await cached(setup.call.cache, ['eat-route', roadBy.id, origin, destination, slot(departMs)], roadBy.ttl, () =>
+        routeOnce(setup, roadBy, { origin, destination, departMs, line: true, lang: q.lang }),
       );
-      if (!route?.polyline) return { places: null, degraded: 'error' };
-      const found = await cached<SearchAnswer>(deps.cache, ['eat-along', origin, destination, slot(departMs), q.lang], MAPS_TTL, () =>
-        searchAlongRoute(deps, { word: q.word, polyline: route.polyline!, lang: q.lang }),
+      if (!road?.line?.length) return { places: null, degraded: 'error' };
+      const share = mealShare(departMs, road.seconds, q.tz);
+      // The answer does not depend on the hour (open-at is filtered after the
+      // cache), only on the stretch searched: its share, to the twentieth (review 4).
+      const found = await cached<PlaceHit[]>(setup.call.cache, ['eat-along', search.id, origin, destination, Math.round(share * 20), q.lang, q.veg && search.vegFilter], search.ttl, () =>
+        search.along(setup.call, { line: road.line!, polyline: road.polyline ?? null, lang: q.lang, veg: q.veg, share, routeSec: road.seconds }),
       );
-      return { places: pickEat(found.places, found.routingSummaries, { near: 'route', atMs: departMs, routeSec: route.seconds, veg: q.veg, avoid: q.avoid, favorite: q.favorite, tz: q.tz }) };
+      return { places: pickEat(measure(found, { line: road.line, routeSec: road.seconds }), { ...pick, near: 'route', atMs: departMs }) };
     }
     const where = q.where?.trim();
     if (!where) return { places: null, degraded: 'no_route' };
-    const point = await cached(deps.cache, ['geo', where], GEO_TTL, () => geocode(deps, where, q.lang));
+    const point = await locate(setup, search.id, where, q.lang);
     if (!point) return { places: null, degraded: 'error' };
-    const found = await cached<SearchAnswer>(deps.cache, ['eat-near', where, slot(q.atMs), q.lang], MAPS_TTL, () =>
-      searchNear(deps, { word: q.word, lat: point.lat, lng: point.lng, lang: q.lang }),
+    const found = await cached<PlaceHit[]>(setup.call.cache, ['eat-near', search.id, where, q.lang, q.veg && search.vegFilter], search.ttl, () =>
+      search.near(setup.call, { point, lang: q.lang, radius: NEAR_RADIUS, veg: q.veg }),
     );
-    return { places: pickEat(found.places, found.routingSummaries, { near: q.near, atMs: q.atMs, veg: q.veg, avoid: q.avoid, favorite: q.favorite, tz: q.tz }) };
+    return { places: pickEat(measure(found, { from: point }), { ...pick, near: q.near, atMs: q.atMs }) };
   } catch (err) {
     if (!(err instanceof QuotaSpent)) console.warn('[maps] eat:', err);
     return { places: null, degraded: err instanceof QuotaSpent ? 'quota' : 'error' };

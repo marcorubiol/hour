@@ -61,13 +61,26 @@ declare global {
     MAIL_TOKEN_KEY?: string;
     SUPABASE_SERVICE_ROLE_KEY?: string;
     /**
-     * Google Maps (G1 «Comer», G3 «Sales a las…», ADR-276/277), secreto de
-     * Wrangler restringido a Routes API y Places API (New). Solo lo lee
-     * $lib/server/google-maps.ts; nunca llega al cliente. Sin él la app
-     * degrada: abre la app de mapas y dice la salida «sin tráfico».
-     * Runbook: build/runbooks/google-maps.md.
+     * Google Maps (G1 «Comer», G3 «Sales a las…», ADR-276/277), opcional
+     * desde ADR-294: secreto de Wrangler restringido a Routes API y Places
+     * API (New). Solo lo lee $lib/server/maps/google.ts; nunca llega al
+     * cliente. Runbook: build/runbooks/google-maps.md.
      */
     GOOGLE_MAPS_SERVER_KEY?: string;
+    /**
+     * Mapas con proveedores (ADR-294; runbook build/runbooks/maps-providers.md).
+     * Secretos de Wrangler, nunca en el cliente: Geoapify busca sitios de
+     * OpenStreetMap ($lib/server/maps/geoapify.ts) y TomTom da el tiempo
+     * con tráfico ($lib/server/maps/tomtom.ts). Sin ninguno, la app degrada:
+     * «Comer» abre la app de mapas y «Sales a las…» dice la hora escrita
+     * «sin tráfico».
+     */
+    GEOAPIFY_API_KEY?: string;
+    TOMTOM_API_KEY?: string;
+    /** `geoapify` | `google` | `none`; sin él, el primero con clave. */
+    MAPS_SEARCH_PROVIDER?: string;
+    /** `tomtom` | `google` | `none`; sin él, el primero con clave. */
+    MAPS_ROUTE_PROVIDER?: string;
   }
 
   /**

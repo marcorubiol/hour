@@ -12,6 +12,8 @@
   import Avatar from './Avatar.svelte';
   import TripLeg from './TripLeg.svelte';
   import TripTickets from './TripTickets.svelte';
+  import TripStops from './TripStops.svelte';
+  import type { TravelStop } from '$lib/travel-stop';
   import { legTakesTicket } from '$lib/tickets';
   import { t, type Locale } from '$lib/i18n';
   import { tripGroupHead, tripGroupName, type TravelStageRow, type TravelTicket } from '$lib/travel-stage';
@@ -22,6 +24,7 @@
     reference?: string | null;
     id?: string;
     tickets?: TravelTicket[];
+    stops?: TravelStop[];
   };
 
   /** The tickets' context (G4, ADR-291): who looks, and whether they may add. */
@@ -89,6 +92,9 @@
                 {locale}
               />
             </div>{/if}
+          {#if tickets && (leg.stops?.length ?? 0) > 0}<div class="tgroup__stops">
+              <TripStops stops={leg.stops} workspaceId={tickets.workspaceId} names={tickets.names} me={tickets.me} edits={tickets.production === true} {tz} {viewerTz} city={leg.to_city} {locale} />
+            </div>{/if}
         </li>{/each}
     </ol>
   {:else if route}
@@ -134,6 +140,10 @@
       display: block;
       font-size: var(--text-xs);
       color: var(--leg-faint, var(--text-faint));
+    }
+    /* A stop belongs to its leg: air below it before the next one (Neon M2). */
+    .tgroup__stops {
+      margin-block: var(--space-2xs) var(--space-s);
     }
     .tgroup__route {
       margin: 0;

@@ -1,6 +1,7 @@
 /**
  * RLS (repaso 28-11, ADR-276): the company's places (`company_place`, G2) and
- * the Google Maps quota (`maps_take`), `20261128180000_company_place`.
+ * the maps quota (`maps_take`), `20261128180000_company_place`; any
+ * provider's place and the monthly quota, `20261129110000_maps_providers` (ADR-294).
  *
  * Fixes:
  *   - a member of the space writes, reads, patches and deletes a place; who
@@ -12,12 +13,12 @@
  *   - `maps_usage` is not readable; `maps_take` is the service role's only:
  *     neither anon nor a member can call it (they would spend the quota);
  *   - `pick_company_place` refuses a leg that is not there (42501) and a
- *     line with a line break (22023).
+ *     stop with neither a place nor a name (22023; ADR-293, `travel-stop.test.ts`).
  *   - a place cannot hang from a leg of another space (trigger, 23514): the
  *     leg id below is random, so it is «not of this space» as well.
  *
  * In `playwright`: what it creates it deletes. Each `maps_take` spends one
- * ticket of today's quota of the space (150/60/200): harmless.
+ * ticket of this month's quota of the space (400/200/300/1000): harmless.
  */
 
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
@@ -91,6 +92,23 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
     made.shift();
   });
 
+  test('a place of any provider (ADR-294): one per provider and id; of Google only the id', async () => {
+    type Row = { id: string; place_provider: string | null; place_ref: string | null; google_place_id: string | null; name: string | null };
+    const ref = `node/${Date.now()}`;
+    const a = await pgPost<Row>('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_provider: 'osm', place_ref: ref, name: 'Zzz OSM', address: 'Zzz 1' });
+    expect(a.status).toBe(201);
+    made.push(a.rows[0]!.id);
+    expect(a.rows[0]).toMatchObject({ place_provider: 'osm', place_ref: ref, name: 'Zzz OSM', google_place_id: null });
+    expect((await pgPost('company_place', jwt, { workspace_id: workspaceId, kind: 'avoid', place_provider: 'osm', place_ref: ref })).status).toBe(409);
+    // An id needs its provider (23514).
+    expect((await pgPost('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_ref: `node/${RUN.length}` })).status).toBe(400);
+    // Google through the neutral pair: the id is mirrored, the name dropped (its terms).
+    const g = await pgPost<Row>('company_place', jwt, { workspace_id: workspaceId, kind: 'favorite', place_provider: 'google', place_ref: `zzz-g-${RUN}`, name: 'Not kept' });
+    expect(g.status).toBe(201);
+    made.push(g.rows[0]!.id);
+    expect(g.rows[0]).toMatchObject({ google_place_id: `zzz-g-${RUN}`, name: null });
+  });
+
   test('anon reads no place and writes none, nor the quota', async () => {
     expect((await pgGet('company_place', null, new URLSearchParams({ select: 'id', limit: '1' }))).rows.length).toBe(0);
     expect((await pgPost('company_place', null, { workspace_id: workspaceId, kind: 'favorite', name: 'Zzz' })).status).toBeGreaterThanOrEqual(400);
@@ -104,13 +122,13 @@ describe.skipIf(!envReady())('RLS: company places and the maps quota (ADR-276)',
     expect(r.status).toBeGreaterThanOrEqual(400);
   });
 
-  test('pick refuses a leg that is not there and a line with a break', async () => {
+  test('pick refuses a leg that is not there and a stop with nothing to name it (ADR-293)', async () => {
     const day = new Date().toISOString().slice(0, 10);
     const at = new Date().toISOString();
-    const leg = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz', p_day: day, p_visit_at: at, p_stage_id: crypto.randomUUID() });
+    const leg = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_name: 'Zzz', p_day: day, p_visit_at: at, p_stage_id: crypto.randomUUID() });
     expect(leg.status).toBe(403);
-    const line = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_line: 'Parada: Zzz\nOtra', p_day: day, p_visit_at: at });
-    expect(line.status).toBe(400);
+    const empty = await pgRpc('pick_company_place', jwt, { p_workspace_id: workspaceId, p_name: '  ', p_day: day, p_visit_at: at });
+    expect(empty.status).toBe(400);
   });
 
   test('a place cannot hang from a leg of another space', async () => {
