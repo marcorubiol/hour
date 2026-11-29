@@ -288,7 +288,7 @@
           {/if}
         {/each}
         {#if planner}
-          <li class="coming__cell coming__cell--door">
+          <li class="coming__cell coming__cell--door" data-r3={tiles.length % 3} data-r2={tiles.length % 2}>
             <a class="tile tile--end" class:tile--door={wide} href="/h/planner" data-testid="desk-tile-planner"
               >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
             >
@@ -359,9 +359,30 @@
     display: grid;
     min-inline-size: 0;
   }
-  /* The Planner's door is the grid's whole last row (29-11). */
+  /* The Planner's door fills what the last row of days leaves free: next to
+     one day, the rest of the row; after a full row, a row of its own
+     (Marco, 29-11). Three columns, then two, then one (the container steps). */
   .coming__cell--door {
     grid-column: 1 / -1;
+  }
+  .coming__strip--grid .coming__cell--door[data-r3='1'] {
+    grid-column: span 2;
+  }
+  .coming__strip--grid .coming__cell--door[data-r3='2'] {
+    grid-column: span 1;
+  }
+  @container coming (max-width: 34rem) {
+    .coming__strip--grid .coming__cell--door[data-r3] {
+      grid-column: 1 / -1;
+    }
+    .coming__strip--grid .coming__cell--door[data-r2='1'] {
+      grid-column: span 1;
+    }
+  }
+  @container coming (max-width: 20rem) {
+    .coming__strip--grid .coming__cell--door[data-r2] {
+      grid-column: 1 / -1;
+    }
   }
   /* THE TILE (design-system rule 2, the middle height): raised paper, a
      fine line, a large radius. */
