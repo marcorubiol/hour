@@ -175,3 +175,16 @@ export function peekOpensFrom(t: PeekTarget, herePath: string, insidePeek: boole
   if (insidePeek) return true;
   return isLensPath(herePath);
 }
+
+/**
+ * What takes the focus back when the sheet closes: what was touched, or, if
+ * that is the row it grew from (a `[data-peek-from]` box, not a control), the
+ * first control inside it. A `<div>` without `tabindex` ignores `.focus()`,
+ * and since the Agenda's rows became that box (#107) the system's Back left
+ * the focus on <body> (red on 29-11).
+ */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
+export function focusBackTarget(from: HTMLElement): HTMLElement {
+  if (from.matches(FOCUSABLE)) return from;
+  return from.querySelector<HTMLElement>(FOCUSABLE) ?? from;
+}

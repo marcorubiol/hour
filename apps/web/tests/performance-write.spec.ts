@@ -108,6 +108,12 @@ test.describe('performance write path', () => {
     await add.locator('button[type=submit]').click();
     await expect(order.locator('.hours__line')).toHaveCount(2, { timeout: 10_000 });
     await expect(order).toContainText('19h30');
+    // SINCE THE OFFLINE ORDER (P4, review of 28-11) a line is drawn before the
+    // doc has synced: it waits on this device («saved when you're back») and
+    // is written when the doc arrives. The reload below and the walk to the
+    // Planner used to leave before it did, and the rows never came (red on
+    // 29-11). So the round trip starts once nothing is waiting.
+    await expect(page.getByTestId('ro-queued')).toHaveCount(0, { timeout: 20_000 });
 
     // Reload — everything survived the round-trip.
     await page.reload();

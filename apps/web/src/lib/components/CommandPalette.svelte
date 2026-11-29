@@ -751,8 +751,18 @@
   });
   let panelEl: HTMLDivElement | undefined = $state();
   let layerEl: HTMLDialogElement | undefined = $state();
+  // Closed without going anywhere (Esc, the scrim), the focus goes back to
+  // what opened it, not to <body> (the audit of 29-11). A row that opens a
+  // record, a page or a dialog moves the focus there itself: only a focus
+  // left on nothing is given back. The opener is read HERE, before
+  // `showModal`: the dialog's focusing steps move the focus inside, and read
+  // after them the opener was the palette itself, so nothing came back.
+  let opener: HTMLElement | null = null;
   $effect(() => {
-    if (layerEl && !layerEl.open) layerEl.showModal();
+    if (!layerEl || layerEl.open) return;
+    const active = document.activeElement;
+    opener = active instanceof HTMLElement && active !== document.body && !layerEl.contains(active) ? active : null;
+    layerEl.showModal();
   });
 
   // Reset + pre-stage the active scope whenever the palette opens.
@@ -769,17 +779,8 @@
     }
   });
 
-  // Closed without going anywhere (Esc, the scrim), the focus goes back to
-  // what opened it, not to <body> (the audit of 29-11). A row that opens a
-  // record, a page or a dialog moves the focus there itself: only a focus
-  // left on nothing is given back.
-  let opener: HTMLElement | null = null;
   $effect(() => {
-    if (open) {
-      const active = document.activeElement;
-      opener = active instanceof HTMLElement && active !== document.body && !active.closest('.cmdk') ? active : null;
-      return;
-    }
+    if (open) return;
     const back = opener;
     opener = null;
     if (!back) return;

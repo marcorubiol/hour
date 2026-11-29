@@ -137,6 +137,12 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
   test('an AI proposal: «Add» keeps it as a task, «dismiss» removes it', async ({ page }) => {
     test.skip(!SB_URL || !SERVICE_KEY, 'Set PUBLIC_SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY.');
     test.setTimeout(90_000);
+    // At noon, like the test above: from 22h to 8h «Waiting for you» folds to
+    // its pills (ADR-270) and draws no row to «Add» or «dismiss». Red at 22h42
+    // on 29-11, green by day.
+    const noon = new Date();
+    noon.setHours(12, 0, 0, 0);
+    await page.clock.setFixedTime(noon);
     await page.goto(DESK);
     const wsId = await playwrightWsId(page);
     await sweep(page, wsId);

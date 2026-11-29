@@ -36,7 +36,8 @@ const searchDialog = (page: Page) => page.getByRole('dialog', { name: 'Search', 
 /** Back to everything: the selector's «All». */
 async function clearScope(page: Page) {
   await picker(page).click();
-  await page.getByRole('menuitem', { name: /^All/ }).first().click();
+  // Exactly «All»: on a phone the account's «All settings» sits above it in the same menu (ADR-305 § 3).
+  await page.getByRole('menuitem', { name: 'All', exact: true }).click();
 }
 
 test('Everything clears ?scope= from the URL after opening a scoped link', async ({ page }) => {
@@ -226,7 +227,10 @@ for (const width of [1440, 390] as const) {
 
       await pick.click();
       await expect(pick).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.getByRole('menuitem', { name: /^All/ })).toBeVisible();
+      // On a phone the account lives in this menu too (ADR-305 § 3), and its
+      // «All settings» also starts with «All»: the row is named exactly.
+      await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toBeVisible();
+      if (phone) await expect(page.getByRole('menuitem', { name: 'All settings' })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(pick).toHaveAttribute('aria-expanded', 'false');

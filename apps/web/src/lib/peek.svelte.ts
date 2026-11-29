@@ -34,7 +34,7 @@ import { goto, pushState, replaceState } from '$app/navigation';
 import { page } from '$app/state';
 import { tick } from 'svelte';
 import { MOBILE_QUERY } from './breakpoints';
-import { PEEK_PARAM, formatPeek, fullHref, opensInSheet, parsePeek, samePeek, withPeek, type PeekTarget } from './peek';
+import { PEEK_PARAM, focusBackTarget, formatPeek, fullHref, opensInSheet, parsePeek, samePeek, withPeek, type PeekTarget } from './peek';
 
 /** Nunca más de dos fichas en la historia de la hoja: la tercera sustituye a la segunda. */
 export const PEEK_MAX_DEPTH = 2;
@@ -139,9 +139,15 @@ export function peekClosed(): void {
   unlift();
   peekSheet.from = null;
   peekSheet.where = null;
-  if (from?.isConnected && (document.activeElement === document.body || !document.activeElement)) {
-    from.focus({ preventScroll: true });
-  }
+  if (!from) return;
+  // After the sheet's own <dialog> has closed (its effect runs in this same
+  // flush, and the focus was still inside it), and to a control: the row it
+  // grew from is a box that ignores `.focus()` (`focusBackTarget`).
+  setTimeout(() => {
+    if (from.isConnected && (document.activeElement === document.body || !document.activeElement)) {
+      focusBackTarget(from).focus({ preventScroll: true });
+    }
+  }, 0);
 }
 
 /**
@@ -191,8 +197,25 @@ export function openPeek(t: PeekTarget, opts: OpenPeekOptions = {}): void {
   });
 }
 
-/** Cierra la hoja entera y vuelve a la lente, a lo tocado si sigue ahí. */
-export async function closePeek(opts: ClosePeekOptions = {}): Promise<void> {
+/**
+ * Cierra la hoja entera y vuelve a la lente, a lo tocado si sigue ahí.
+ *
+ * UN CIERRE A LA VEZ. Salir es asíncrono (`history.go` y su `popstate`) y,
+ * mientras tanto, la dirección aún lleva `?peek=`: un segundo cierre en ese
+ * intervalo retrocedía otra vez. Al borrar una fecha desde su hoja, el efecto
+ * de la ficha («ya no existe, la hoja se va») se repetía con cada lectura y
+ * la pestaña acababa en la página anterior a la app, `about:blank` en el E2E
+ * (29-11). El segundo cierre espera al primero.
+ */
+let closing: Promise<void> | null = null;
+export function closePeek(opts: ClosePeekOptions = {}): Promise<void> {
+  closing ??= closeOnce(opts).finally(() => {
+    closing = null;
+  });
+  return closing;
+}
+
+async function closeOnce(opts: ClosePeekOptions): Promise<void> {
   const here = new URL(location.href);
   if (!here.searchParams.has(PEEK_PARAM)) return;
   const depth = depthOf(page.state);
@@ -210,7 +233,7 @@ export async function closePeek(opts: ClosePeekOptions = {}): Promise<void> {
     from.style.viewTransitionName = MORPH;
   }, () => {
     from.style.viewTransitionName = '';
-    if (document.activeElement === document.body) from.focus({ preventScroll: true });
+    if (document.activeElement === document.body) focusBackTarget(from).focus({ preventScroll: true });
   }, () => {
     document.documentElement.dataset.morph = 'out';
   });
