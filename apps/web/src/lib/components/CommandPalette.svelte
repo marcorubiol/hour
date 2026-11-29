@@ -573,6 +573,19 @@
     ).filter((g) => g.rows.length > 0);
   });
   let flatRows = $derived(groups.flatMap((g) => g.rows));
+  /**
+   * Typed, and nothing that exists answers: the search says so, even when
+   * the typed words can still be made («Crear» below). Not while it is still
+   * searching or the team still loading: that is not «nada» (the audit of
+   * 29-11: the title and «Crear» alone read as the search not working).
+   */
+  let nothingFound = $derived(
+    mode !== 'add' &&
+      !!query.trim() &&
+      !finding &&
+      !$teamQuery.isLoading &&
+      groups.every((g) => g.key === 'create' || g.rows.length === 0),
+  );
   let groupOffsets = $derived.by(() => {
     let acc = 0;
     return groups.map((g) => {
@@ -722,6 +735,26 @@
     }
   });
 
+  // Closed without going anywhere (Esc, the scrim), the focus goes back to
+  // what opened it, not to <body> (the audit of 29-11). A row that opens a
+  // record, a page or a dialog moves the focus there itself: only a focus
+  // left on nothing is given back.
+  let opener: HTMLElement | null = null;
+  $effect(() => {
+    if (open) {
+      const active = document.activeElement;
+      opener = active instanceof HTMLElement && active !== document.body && !active.closest('.cmdk') ? active : null;
+      return;
+    }
+    const back = opener;
+    opener = null;
+    if (!back) return;
+    void tick().then(() => {
+      const lost = !document.activeElement || document.activeElement === document.body;
+      if (lost && back.isConnected) back.focus({ preventScroll: true });
+    });
+  });
+
   // Escape closes. ⌘K itself lives in the shell (/h/+layout), which loads
   // this palette the first time it opens.
   $effect(() => {
@@ -826,8 +859,8 @@
         </p>
         {/if}
 
-        {#if flatRows.length === 0 && !groups.some((g) => g.note)}
-          <p class="cmdk__empty">{t('picker.no_match', locale)}</p>
+        {#if nothingFound || (flatRows.length === 0 && !groups.some((g) => g.note))}
+          <p class="cmdk__empty" role="status">{t('picker.no_match', locale)}</p>
         {/if}
 
         {#each groups as g, gIdx (`${g.key}:${g.header}`)}
