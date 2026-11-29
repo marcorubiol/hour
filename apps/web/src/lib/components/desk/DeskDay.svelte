@@ -44,6 +44,8 @@
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
+  import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import { firstLeg } from '$lib/departure';
   import TripTickets from '$lib/components/TripTickets.svelte';
   import { legTakesTicket } from '$lib/tickets';
   import { deviceCacheActive } from '$lib/offline/query-cache';
@@ -105,6 +107,8 @@
     me?: string | null;
     /** Today's trips that are not yours (`theirTrips`, ADR-256): one quiet line. */
     also?: readonly DateEvent[];
+    /** Tomorrow's trips still without their hour: «Mañana» asks it at night (ADR-296). */
+    tomorrowTrips?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
     /** Out: the card holds the screen's one amber («Sal ya», «Sal en 15 min»), so the page quiets the others. */
@@ -130,6 +134,7 @@
     workspaces,
     me = null,
     also = [],
+    tomorrowTrips = [],
     stays = [],
     hurry = $bindable(false),
     locale,
@@ -553,6 +558,22 @@
     online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
   );
 
+  // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-296) ──────────────────
+  /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),
+     each once, with their clock. */
+  let dayTrips = $derived.by(() => {
+    const out: { trip: DateEvent; tz: string }[] = [];
+    const seen = new Set<string>();
+    for (const p of agenda?.points ?? []) {
+      if (p.ref.of !== 'date') continue;
+      const row = p.ref.row as DateEvent;
+      if (row.kind !== 'travel_day' || seen.has(row.id)) continue;
+      seen.add(row.id);
+      out.push({ trip: row, tz: p.ref.tz || viewerTz });
+    }
+    return out;
+  });
+
   // ── «Sales a las 9h10 para llegar a las 11h40» (G3, ADR-277) ──────────
   /* Today's legs of your trips, with their clock; the next road leg (a car
      or a taxi) not yet arrived is the one the card answers for. */
@@ -795,6 +816,7 @@
           </li>
         {/each}
       </ol>
+      {#each tomorrowTrips as d (d.id)}<TripDeparture trip={d} tz={d.venue?.timezone || viewerTz} {viewerTz} {now} {locale} />{/each}
     </div>
   {/if}
 {/snippet}
@@ -844,6 +866,18 @@
           <span class="piece__leave-how" data-traffic={leave?.traffic ? 'yes' : 'no'}>{leaveHow}</span>
         </p>
       {/if}
+
+      {#each dayTrips as d (d.trip.id)}
+        <TripDeparture
+          trip={d.trip}
+          tz={d.tz}
+          {viewerTz}
+          {now}
+          {locale}
+          variant="piece"
+          said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
+        />
+      {/each}
 
       {#if many}
         <!-- More than three (ADR-237): only what is left of today, in lines;

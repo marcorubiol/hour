@@ -102,7 +102,8 @@
   import { upcoming } from '$lib/pulse';
   import { asideUntil, splitWaiting } from '$lib/set-aside';
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
-  import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
+  import { agendaDay, agendaPoints, dayAgenda, notYourTrip, theirTrips } from '$lib/day-agenda';
+  import { needsHour, tripDay } from '$lib/departure';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { perfDayKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
   import { clashesInSeason, seasonWindow } from '$lib/season';
@@ -291,6 +292,12 @@
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
+  /** «Mañana» at night (ADR-296): tomorrow's trips of yours still without their hour. */
+  let tomorrowTrips = $derived(
+    feeds.dates.filter(
+      (d) => byProject(d.project?.id, d.project?.workspace_id) && !notYourTrip(d, me) && needsHour(d, d.venue?.timezone || viewerTz) && tripDay(d, d.venue?.timezone || viewerTz) === plusDays(today, 1),
+    ),
+  );
   /* THE HOTEL AS DATA (H2, ADR-270): the stays that touch today or tomorrow
      in the spaces read, narrowed by the scope; a stay written from a trip
      that is not yours stays out with the trip. */
@@ -1237,6 +1244,7 @@
           {slipCtx}
           {me}
           also={alsoToday}
+          {tomorrowTrips}
           stays={hoyStays}
           bind:hurry
           {locale}

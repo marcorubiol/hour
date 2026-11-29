@@ -50,6 +50,8 @@
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
+  import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import { needsHour } from '$lib/departure';
   import { MediaQuery, SvelteSet } from 'svelte/reactivity';
   import { bookingModeOf } from '$lib/booking-mode';
   import {
@@ -68,7 +70,7 @@
     type PerformanceEvent,
     type Slip,
   } from '$lib/month-events';
-  import { dayKeyInTz, statusWord } from '$lib/planner';
+  import { addDaysIso, dayKeyInTz, statusWord } from '$lib/planner';
   import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
@@ -237,6 +239,13 @@
   const DAY_FOLD = { duration: calmMotion ? 0 : 160 };
 
   const viewerTz = viewerTimeZone();
+  /* ADR-296: a trip of the coming week still «todo el día» asks its hour
+     under its row, in one touch; further away it waits (a season of chips
+     would be noise). */
+  const agendaNow = new Date();
+  const weekEnd = addDaysIso(dayKeyInTz(agendaNow.toISOString(), viewerTz), 7);
+  const asksHour = (d: DateEvent, day: string) =>
+    d.kind === 'travel_day' && day >= dayKeyInTz(agendaNow.toISOString(), viewerTz) && day <= weekEnd && needsHour(d, d.venue?.timezone || viewerTz);
   const phone = new MediaQuery(MOBILE_QUERY, false);
 
   const workspacesQuery = createQuery(workspacesQueryOptions());
@@ -717,6 +726,9 @@
                 {/if}
               </span>
             </div>
+            {#if row.kind === 'date' && asksHour(row.date, day)}
+              <div class="ag__dep"><TripDeparture trip={row.date} tz={row.date.venue?.timezone || viewerTz} {viewerTz} now={agendaNow} locale={L} /></div>
+            {/if}
           {/each}
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
@@ -1024,6 +1036,12 @@
       grid-template-columns: calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto;
       column-gap: var(--space-s);
       align-items: baseline;
+    }
+    /* Under its trip, past the mark's column: the trip's own question. */
+    .ag__dep {
+      padding-inline-start: calc(var(--mark-mini) * 5 / 3 + var(--space-s));
+      padding-block: var(--space-2xs) var(--space-xs);
+      font-size: var(--text-s);
     }
     .ag__mark {
       display: flex;
