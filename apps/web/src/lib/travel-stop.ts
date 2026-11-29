@@ -120,3 +120,21 @@ export function dayStops<S extends TravelStop>(all: readonly S[], performanceIds
     .filter((s) => !s.performance_id || perfs.has(s.performance_id))
     .sort((a, b) => (a.at ?? '9').localeCompare(b.at ?? '9'));
 }
+
+/**
+ * IS THIS PLACE ALREADY A STOP TODAY? (Neon B3) «Comer» reads it from the
+ * stops themselves, not from what the sheet remembers: a stop taken off can
+ * be put again, and one put by someone else says so. A provider's place by
+ * its id; your own words by name, ignoring case and spaces.
+ */
+export function stopFor<S extends Pick<TravelStop, 'place_provider' | 'place_ref' | 'name'>>(
+  stops: readonly S[],
+  place: { ref: { provider: string; id: string } | null; name: string },
+): S | null {
+  const norm = (x: string | null | undefined) => (x ?? '').trim().toLocaleLowerCase();
+  return (
+    stops.find((s) =>
+      place.ref ? s.place_provider === place.ref.provider && s.place_ref === place.ref.id : !s.place_ref && norm(s.name) !== '' && norm(s.name) === norm(place.name),
+    ) ?? null
+  );
+}

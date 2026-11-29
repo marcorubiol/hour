@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { dayStops, mayChangeStop, needsLookup, placeKey, stopHref, stopName, stopWho, type TravelStop } from './travel-stop';
+import { dayStops, mayChangeStop, needsLookup, stopFor, placeKey, stopHref, stopName, stopWho, type TravelStop } from './travel-stop';
 
 const stop = (o: Partial<TravelStop> = {}): TravelStop => ({
   id: 's1',
@@ -90,5 +90,21 @@ describe('dayStops', () => {
     ];
     expect(dayStops(all, ['perf-1']).map((s) => s.id)).toEqual(['perf', 'late', 'nohour']);
     expect(dayStops(all, [null]).map((s) => s.id)).toEqual(['late', 'nohour']);
+  });
+});
+
+describe('stopFor (Neon B3)', () => {
+  const stops = [
+    stop({ id: 'g', place_provider: 'google', place_ref: 'ChIJ1' }),
+    stop({ id: 'own', name: ' Bar Ñ ' }),
+    stop({ id: 'osm', place_provider: 'osm', place_ref: 'node/1', name: 'Casa Pepe' }),
+  ];
+  test('a provider place by its id, your own words by name', () => {
+    expect(stopFor(stops, { ref: { provider: 'google', id: 'ChIJ1' }, name: 'Casa Pepe' })?.id).toBe('g');
+    expect(stopFor(stops, { ref: null, name: 'bar ñ' })?.id).toBe('own');
+    // A name never matches a provider's place, nor another provider's id.
+    expect(stopFor(stops, { ref: null, name: 'Casa Pepe' })).toBeNull();
+    expect(stopFor(stops, { ref: { provider: 'google', id: 'node/1' }, name: 'X' })).toBeNull();
+    expect(stopFor([], { ref: null, name: 'Bar Ñ' })).toBeNull();
   });
 });

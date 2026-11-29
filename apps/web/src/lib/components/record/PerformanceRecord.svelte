@@ -1630,6 +1630,8 @@
       {/if}
       {#if perf && perfStops.length > 0}
         <div class="perf__stops" data-testid="perf-stops">
+          <!-- Its own head (Neon M2): the show's stops, not the last leg's. -->
+          <h3 class="perf__stops-head">{t('stops.day_head', locale)}</h3>
           <TripStops stops={perfStops} workspaceId={perf.workspace_id} names={teamNames} me={myPerson} edits={$editQuery.data?.can_edit === true} tz={dayTz} {viewerTz} city={perf.venue?.city ?? perf.city} {locale} />
         </div>
       {/if}
@@ -2299,7 +2301,20 @@
       margin-block-end: var(--space-m);
     }
     .perf__stops {
+      display: grid;
+      gap: var(--space-2xs);
       margin-block-end: var(--space-m);
+      padding-block-start: var(--space-s);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .perf__stops-head {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: 400;
+      letter-spacing: var(--tracking-xl);
+      text-transform: uppercase;
+      color: var(--text-faint);
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {
