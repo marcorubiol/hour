@@ -20,6 +20,18 @@ export type TransportMode = Enums<'transport_mode'>;
 /** The nine modes, in the enum's order (ADR-089: basics, last mile, sea). */
 export const TRANSPORT_MODES: readonly TransportMode[] = Constants.public.Enums.transport_mode;
 
+/**
+ * A ticket hung from a leg (G4, ADR-291): the PDF or photo, whose it is
+ * (`person_id`, null for the whole group) and who put it there. Only the
+ * ones the viewer may read come (RLS of `travel_ticket`).
+ */
+export interface TravelTicket {
+  id: string;
+  person_id: string | null;
+  file_url: string;
+  created_by: string | null;
+}
+
 /** What the screen reads of a stage. The scope columns stay server-side. */
 export type TravelStageRow = Pick<
   Tables<'travel_stage'>,
@@ -40,10 +52,16 @@ export type TravelStageRow = Pick<
   | 'to_venue_id'
   | 'reference'
   | 'notes'
->;
+> & {
+  /** Its tickets (ADR-291), when the read embeds them (`STAGE_SELECT` does). */
+  tickets?: TravelTicket[];
+};
+
+/** The tickets of a stage, embedded (ADR-291): RLS leaves the ones the viewer may not read out. */
+export const TICKET_SELECT = 'id,person_id,file_url,created_by';
 
 export const STAGE_SELECT =
-  'id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,reference,notes';
+  `id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,reference,notes,tickets:travel_ticket(${TICKET_SELECT})`;
 
 const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 

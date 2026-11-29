@@ -17,6 +17,41 @@ import { isUuid } from '$lib/server/performance-bundle';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
+import { TICKET_SELECT, type TravelTicket } from '$lib/travel-stage';
+import { hangTickets } from '$lib/tickets';
+
+/**
+ * THE TICKETS OF EACH LEG (G4, ADR-291). The RPC draws the legs as a sheet
+ * does (no ids, nothing private); the tickets are read here, under the
+ * viewer's own RLS, and hung on the leg with the same mode and hours
+ * (`hangTickets`: a key two legs share hangs nothing). And who said «voy»,
+ * by id (`going_ids`): the sheet's `going` are names. Best effort: without
+ * them the trips still answer.
+ */
+async function withTickets(env: SupabaseEnv, jwt: string, trips: RoadsheetTrip[]): Promise<RoadsheetTrip[]> {
+  if (trips.length === 0) return trips;
+  const ids = trips.map((t) => t.id).join(',');
+  try {
+    const [stages, going] = await Promise.all([
+      pgGet<{ id: string; date_id: string; mode: string; depart_at: string | null; arrive_at: string | null; tickets: TravelTicket[] }>(
+        env,
+        'travel_stage',
+        jwt,
+        { search: { select: `id,date_id,mode,depart_at,arrive_at,tickets:travel_ticket(${TICKET_SELECT})`, date_id: `in.(${ids})` } },
+      ),
+      pgGet<{ date_id: string; person_id: string }>(env, 'commitment_person', jwt, {
+        search: { select: 'date_id,person_id', date_id: `in.(${ids})`, state: 'eq.going' },
+      }),
+    ]);
+    return trips.map((t) => ({
+      ...t,
+      stages: hangTickets(t.stages, stages.data.filter((s) => s.date_id === t.id)),
+      going_ids: [...new Set(going.data.filter((g) => g.date_id === t.id).map((g) => g.person_id))],
+    }));
+  } catch {
+    return trips;
+  }
+}
 
 export const GET: RequestHandler = async ({ request, params, url, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
@@ -54,7 +89,7 @@ export const GET: RequestHandler = async ({ request, params, url, platform, loca
     });
     const raw = Array.isArray(data) && data.length === 1 && Array.isArray(data[0]) ? data[0] : data;
     const items = Array.isArray(raw) ? (raw as RoadsheetTrip[]) : [];
-    return json({ items });
+    return json({ items: await withTickets(env, jwt, items) });
   } catch (err) {
     return pgErrorResponse(
       err,

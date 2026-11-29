@@ -3,12 +3,12 @@
  * gasto y, después, el billete de un tramo de viaje. La otra mitad de
  * `media.ts`, que guarda lo público (el logo, la imagen de un correo).
  *
- * Privado: vive bajo `private/ws/<espacio>/<uso>/`. Sube quien edita dinero en
- * el espacio. Lo sirve `GET /api/files/ws/…`: un ticket (`receipt`), a quien
+ * Privado: vive bajo `private/ws/<espacio>/<uso>/`. Un ticket lo sube quien
+ * edita dinero en el espacio; un billete, quien puede colgarlo del tramo. Lo sirve `GET /api/files/ws/…`: un ticket (`receipt`), a quien
  * lee el gasto que lo lleva (RLS de `expense`: `read:money`) o a quien lo
- * subió; un billete (`ticket`), a un miembro del espacio (el carril de tramos
- * lo afinará con su fila). Nunca se guarda en caché. Al borrar el gasto, se
- * borra el objeto (`deletePrivateFile`).
+ * subió; un billete (`ticket`), a quien lee el tramo que lo lleva (RLS de
+ * `travel_ticket`, ADR-291) o a quien lo subió. Nunca en la caché HTTP. Al
+ * borrar el gasto o quitar el billete, se borra el objeto (`deletePrivateFile`).
  *
  * El nombre es el hash del contenido (`<sha>.<ext>`): subir dos veces la
  * misma foto no duplica nada, y la ruta no dice nada del gasto ni del tramo.

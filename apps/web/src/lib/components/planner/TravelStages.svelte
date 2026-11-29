@@ -63,6 +63,9 @@
   import { addToast } from '../Toast.svelte';
   import PlaceField from './PlaceField.svelte';
   import TripLeg from '../TripLeg.svelte';
+  import TripTickets from '../TripTickets.svelte';
+  import { dayKeyInTz } from '$lib/planner';
+  import { meQueryOptions, teamQueryOptions } from '$lib/nav-queries';
   import { viewerTimeZone } from '$lib/datetime';
   import type { PickedPlace } from '$lib/places';
   import { clockText, endFor, instantFor, parseClock } from '$lib/running-order';
@@ -97,6 +100,8 @@
     name?: string | null;
     /** Draw the stages, write none (the Day shows; the trip's pase writes, ADR-233). */
     readonly?: boolean;
+    /** Who goes (person ids): who may hang their ticket, and whom production picks (G4). */
+    going?: readonly string[];
   }
 
   let {
@@ -110,6 +115,7 @@
     suggestVenue = null,
     name = null,
     readonly = false,
+    going = [],
   }: Props = $props();
 
   const queryClient = useQueryClient();
@@ -141,6 +147,15 @@
     ),
   ]);
   let canEdit = $derived(!readonly && ($feed.data?.can_edit ?? false));
+
+  /* THE TICKETS (G4, ADR-291): under each leg, whose each one is. Who goes
+     hangs theirs; whoever edits the trip, anyone's (and takes any off). */
+  const meQuery = createQuery(meQueryOptions());
+  let me = $derived($meQuery.data?.person_id ?? null);
+  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [])));
+  let names = $derived(new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name] as [string, string])));
+  let production = $derived($feed.data?.can_edit ?? false);
+  let ticketsAdd = $derived(!readonly && (production || Boolean(me && going.includes(me))));
 
   const modeWord = (m: string) => t(`planner.mode_${m}`, locale);
   const viewerTz = viewerTimeZone();
@@ -682,6 +697,23 @@
                 {#if g}<span class="hours__n">{g}</span>{/if}
               </span>
             </svelte:element>
+            {#if (s.tickets?.length ?? 0) > 0 || ticketsAdd}
+              <div class="ts__tickets">
+                <TripTickets
+                  stageId={s.id}
+                  tickets={s.tickets}
+                  {me}
+                  {names}
+                  {workspaceId}
+                  day={s.depart_at ? dayKeyInTz(s.depart_at, departZoneOf(s)) : dayIso}
+                  canAdd={ticketsAdd}
+                  {production}
+                  {going}
+                  removable={!readonly}
+                  {locale}
+                />
+              </div>
+            {/if}
           </li>
         {/if}
       {/each}
@@ -780,6 +812,11 @@
 
 <style>
   @layer components {
+    /* A leg's tickets (G4), under its words, in the moment's column. */
+    .ts__tickets {
+      grid-column: 2 / -1;
+      padding-block-end: var(--space-xs);
+    }
     /* The list (columns, rows, fields, verbs) is `styles/hours.css`, the
        running order's. Only the route is the trip's own.
        ONE MODE WIDTH, PASSED TO BOTH: the read row's mode word takes it

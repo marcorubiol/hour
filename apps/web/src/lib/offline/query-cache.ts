@@ -49,7 +49,7 @@ export const MAX_SECONDARY_ENTRIES = 150;
  * changes screens, styles or texts leaves it alone and the cache survives.
  * When in doubt, bump it: the cost is one slow open per device.
  */
-export const CACHE_SCHEMA = 48;
+export const CACHE_SCHEMA = 49;
 
 /** Query prefixes needed to paint Hoy immediately on open. Everything else
  *  lives in `query_entries` and hydrates right behind Hoy. */
@@ -157,6 +157,16 @@ let restoredThisOpen = false;
 /** Bumped on every wipe: a write or restore that started before it must not land after it. */
 let epoch = 0;
 
+/** The wipe counter: a write that started before a wipe must not land after it (the pocket uses it too). */
+export function cacheEpoch(): number {
+  return epoch;
+}
+
+/** Whether this open keeps its answers on the device (for the pocket's «guardado» mark, ADR-292). */
+export function deviceCacheActive(): boolean {
+  return store !== null;
+}
+
 /** The device store. Defaults to IndexedDB; the tests pass their own. */
 export function setQueryCacheStore(s: QueryCacheStore | null): void {
   store = s;
@@ -169,7 +179,7 @@ export function setQueryCacheStore(s: QueryCacheStore | null): void {
  * what this device remembers. `tests/device-cache.spec.ts` opts in.
  */
 export const E2E_OPT_IN_KEY = 'hour.e2e.device-cache';
-function automatedWithoutOptIn(): boolean {
+export function automatedWithoutOptIn(): boolean {
   if (typeof navigator === 'undefined' || !navigator.webdriver) return false;
   try {
     return localStorage.getItem(E2E_OPT_IN_KEY) !== 'on';
@@ -449,7 +459,7 @@ export async function writeQueryCache(client: QueryClient, user: SessionUser | n
 
 /**
  * Forget everything this device knows: the IndexedDB record, the in-memory
- * cache and the cached session user (it lives in the record). Logout, a
+ * cache, the pocket's files and the cached session user (it lives in the record). Logout, a
  * session the server refuses, and a login as someone else.
  */
 export async function wipeQueryCache(): Promise<void> {
@@ -460,6 +470,8 @@ export async function wipeQueryCache(): Promise<void> {
   bound?.clear();
   const s = await defaultStore().catch(() => null);
   await s?.clear().catch(() => {});
+  // The pocket's files (tickets, ADR-292) go with the answers: one owner.
+  if (typeof caches !== 'undefined') await import('$lib/pocket.svelte').then((m) => m.clearPocket()).catch(() => {});
 }
 
 /**
