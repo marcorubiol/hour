@@ -160,6 +160,7 @@ export async function loadInvoiceDocument(env: SupabaseEnv, jwt: string, id: str
     total: Number(inv.total),
     project: inv.project,
     workspace_slug: ws?.slug ?? null,
+    workspace_id: inv.workspace_id,
     payer_organization_id: inv.payer_organization_id,
     issuer: resolveParty({
       snapshot: inv.issuer_snapshot,
