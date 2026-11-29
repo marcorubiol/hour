@@ -46,6 +46,7 @@
   import TripLeg from '$lib/components/TripLeg.svelte';
   import TripDeparture from '$lib/components/TripDeparture.svelte';
   import { firstLeg } from '$lib/departure';
+  import { here } from '$lib/here.svelte';
   import TripTickets from '$lib/components/TripTickets.svelte';
   import { legTakesTicket } from '$lib/tickets';
   import { deviceCacheActive } from '$lib/offline/query-cache';
@@ -170,7 +171,7 @@
     const some = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => Boolean(x));
     if (w.of === 'stage') {
       // The places, not the cities (S3, `TripLeg`): «Poblenou → Sants».
-      return some([legRoute(w.stage), w.stage.arrive_at ? t('ahora.arrives', locale, { time: hour(w.stage.arrive_at, w.stage.arrive_tz ?? p.tz) }) : null]);
+      return some([legRoute(w.stage), w.stage.arrive_at ? t((w.stage as { arrive_estimated?: boolean }).arrive_estimated ? 'departure.arrives_about' : 'ahora.arrives', locale, { time: hour(w.stage.arrive_at, w.stage.arrive_tz ?? p.tz) }) : null]);
     }
     const sl = pulseSlip(p.ref, agenda?.day ?? today, slipCtx);
     const title = p.ref.of === 'date' ? (p.ref.row as DateEvent).title : null;
@@ -215,7 +216,8 @@
   let at = $derived.by(() => {
     if (!focus) return '';
     if (doing && agenda?.until) return `→ ${hour(agenda.until, focus.tz)}`;
-    return focus.at ? hour(focus.at, focus.tz) : t('planner.all_day', locale);
+    // A trip still without its hour says so, never «todo el día» (ADR-296).
+    return focus.at ? hour(focus.at, focus.tz) : t(focus.pending ? 'departure.no_hour' : 'planner.all_day', locale);
   });
   /* The second line: what and where, and how long (the countdown, or what is left). */
   let where = $derived(focus ? [...lead.sub, holdLabel(focus)].filter(Boolean).join(' · ') : '');
@@ -657,8 +659,10 @@
     if (stay.tonight) out.push({ near: 'hotel', where: stayMapParts(stay.tonight), city: stay.tonight.city });
     return out;
   });
-  let acts = $derived(Boolean(call?.phone || map || stayMap || eatTargets.length > 0));
-  let actsN = $derived([call?.phone, map, stayMap, eatTargets.length > 0].filter(Boolean).length);
+  /** «Comer» also with only «Cerca de aquí» (the yes to the location, ADR-296). */
+  let eatOn = $derived(eatTargets.length > 0 || here.on);
+  let acts = $derived(Boolean(call?.phone || map || stayMap || eatOn));
+  let actsN = $derived([call?.phone, map, stayMap, eatOn].filter(Boolean).length);
   let eatSpace = $derived((actionPerf ? perfWorkspaceId(actionPerf) : null) ?? stay.tonight?.workspace_id ?? road?.workspaceId ?? workspaces[0]?.id ?? '');
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
@@ -911,7 +915,7 @@
               class:piece__row--on={!shows && i === agenda.focus}
               data-testid={p.main ? 'desk-agenda-main' : undefined}
             >
-              <span class="piece__h">{p.at ? hour(p.at, p.tz) : t('planner.all_day', locale)}</span>
+              <span class="piece__h">{p.at ? hour(p.at, p.tz) : t(p.pending ? 'departure.no_hour' : 'planner.all_day', locale)}</span>
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
                 <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
                 {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
@@ -988,7 +992,7 @@
                     ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
                   >{t('stay.map', locale)}</MapLink
                 >{/if}
-              {#if eatTargets.length > 0}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+              {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                   >{t('eat.act', locale)}</button
@@ -1042,13 +1046,13 @@
           {@render placesRows()}
         </dl>
         {#if stayMap}
-          <nav class="piece__acts" class:piece__acts--single={eatTargets.length === 0} aria-label={t('ahora.actions', locale)}>
+          <nav class="piece__acts" class:piece__acts--single={!eatOn} aria-label={t('ahora.actions', locale)}>
             <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
               ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                 ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
               >{t('stay.map', locale)}</MapLink
             >
-            {#if eatTargets.length > 0}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+            {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
                 ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                   ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                 >{t('eat.act', locale)}</button
@@ -1072,7 +1076,7 @@
     </div>
   {/if}
 
-  {#if Eat && eatTargets.length > 0}
+  {#if Eat && eatOn}
     <Eat
       bind:open={eatOpen}
       targets={eatTargets}
@@ -1127,8 +1131,17 @@
   .piece--door {
     cursor: pointer;
   }
+  /* «¿A qué hora salís?» on the dark card, also inside «Mañana» (ADR-296): its ink, rule and act. */
+  .piece:not(.piece--hollow) {
+    --tdep-ink: var(--surface-focus-ink);
+    --tdep-faint: var(--surface-focus-muted);
+    --tdep-rule: var(--surface-focus-rule);
+    --tdep-act: var(--surface-focus-act);
+    --tdep-act-hover: var(--surface-focus-act-hover);
+    --tdep-scheme: dark;
+  }
   @media (hover: hover) and (pointer: fine) {
-    .piece--door:hover:not(:has(.piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tickets:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
+    .piece--door:hover:not(:has(:global(.tdep:hover), .piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tickets:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
       background: color-mix(in oklch, var(--surface-focus) 92%, var(--surface-focus-ink));
     }
   }

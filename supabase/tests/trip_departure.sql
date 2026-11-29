@@ -199,6 +199,14 @@ BEGIN
   PERFORM public.trip_departure_undo(v_multi);
   ASSERT (SELECT departed_at FROM public.date WHERE id = v_multi) IS NULL, '11. undone';
 
+  -- ── 14. Un tramo con llegada escrita que ya no cabe: toma la estimada ──
+  UPDATE public.travel_stage SET depart_at = v_nine - interval '2 hours', arrive_at = v_nine - interval '1 hour' WHERE id = v_leg2;
+  DELETE FROM private.trip_departure_undo WHERE date_id = v_t2;
+  UPDATE public.date SET departed_at = NULL WHERE id = v_t2;
+  PERFORM public.trip_departure(v_t2, v_nine, v_nine + interval '3 hours');
+  ASSERT (SELECT arrive_at FROM public.travel_stage WHERE id = v_leg2) = v_nine + interval '1 hour',
+    '14. keeps the written duration (1 h)';
+
   RAISE NOTICE 'trip_departure: all checks passed';
 END;
 $$;

@@ -4280,8 +4280,8 @@
   "departure.gone_eta": "Salisteis a las {time} · llegáis hacia las {eta}",
   "departure.now": "Salimos ahora",
   "departure.now_hint": "Apunta la salida y avisa a quien va",
-  "departure.saved_now": "Salís a las {time}. Avisado en el tablón del bolo.",
-  "departure.saved_now_quiet": "Apuntado: salís a las {time}.",
+  "departure.saved_now": "Salisteis a las {time}. Avisado en el tablón del bolo.",
+  "departure.saved_now_quiet": "Apuntado: salisteis a las {time}.",
   "departure.saved_plan": "Salís a las {time}.",
   "departure.saved_plan_eta": "Salís a las {time}, llegáis hacia las {eta}.",
   "departure.undo": "Deshacer",
@@ -4291,7 +4291,7 @@
   "departure.seems_yes": "Sí",
   "departure.seems_no": "No",
   "departure.loc_q": "¿Miramos si ya habéis salido?",
-  "departure.loc_why": "Solo con Hoy abierto, Hour compara dónde está el móvil con el punto de salida. No guarda ninguna posición ni mira en segundo plano. También busca dónde comer cerca de ti.",
+  "departure.loc_why": "Solo con Hoy abierto, sin guardar dónde estás ni mirar en segundo plano. También para comer cerca.",
   "departure.loc_yes": "Sí, usar la ubicación",
   "departure.loc_no": "No, gracias",
   "eat.near_here": "Cerca de aquí",
@@ -4302,5 +4302,11 @@
   "departure.board": "Salimos a las {time}",
   "departure.board_eta": "Salimos a las {time} · llegamos hacia las {eta}",
   "departure.already": "Ya salisteis a las {time}.",
-  "departure.changed": "No se puede deshacer: alguien lo ha cambiado después."
+  "departure.changed": "No se puede deshacer: alguien lo ha cambiado después.",
+  "departure.ask_to": "¿A qué hora salís hacia {to}?",
+  "departure.other_close": "Cerrar otra hora",
+  "departure.no_hour": "sin hora",
+  "departure.arrives_about": "llega hacia las {time}",
+  "eat.denied": "El navegador tiene bloqueada la ubicación para Hour: actívala en los ajustes del sitio.",
+  "eat.search_plain": "restaurantes"
 }

@@ -4280,8 +4280,8 @@
   "departure.gone_eta": "You left at {time} · arriving around {eta}",
   "departure.now": "We're leaving now",
   "departure.now_hint": "Notes the departure and tells who goes",
-  "departure.saved_now": "Leaving at {time}. Posted on the gig's board.",
-  "departure.saved_now_quiet": "Noted: leaving at {time}.",
+  "departure.saved_now": "You left at {time}. Posted on the gig's board.",
+  "departure.saved_now_quiet": "Noted: you left at {time}.",
   "departure.saved_plan": "You leave at {time}.",
   "departure.saved_plan_eta": "You leave at {time}, arriving around {eta}.",
   "departure.undo": "Undo",
@@ -4291,7 +4291,7 @@
   "departure.seems_yes": "Yes",
   "departure.seems_no": "No",
   "departure.loc_q": "Shall Hour notice when you've left?",
-  "departure.loc_why": "Only while Today is open, Hour compares where the phone is with the starting point. It keeps no position and never looks in the background. It also finds places to eat near you.",
+  "departure.loc_why": "Only while Today is open, never stored, never in the background. Also to eat nearby.",
   "departure.loc_yes": "Yes, use my location",
   "departure.loc_no": "No, thanks",
   "eat.near_here": "Near here",
@@ -4302,5 +4302,11 @@
   "departure.board": "We left at {time}",
   "departure.board_eta": "We left at {time} · arriving around {eta}",
   "departure.already": "You already left at {time}.",
-  "departure.changed": "Can't undo: someone changed it since."
+  "departure.changed": "Can't undo: someone changed it since.",
+  "departure.ask_to": "What time do you leave for {to}?",
+  "departure.other_close": "Close other time",
+  "departure.no_hour": "no time",
+  "departure.arrives_about": "arrives around {time}",
+  "eat.denied": "The browser blocks location for Hour: allow it in the site settings.",
+  "eat.search_plain": "restaurants"
 }

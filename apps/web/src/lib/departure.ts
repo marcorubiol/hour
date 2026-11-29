@@ -27,6 +27,7 @@ export interface TripLike {
   ends_at?: string | null;
   departed_at?: string | null;
   arrive_eta?: string | null;
+  destination_city?: string | null;
   stages?: ReadonlyArray<Leg> | null;
 }
 
@@ -243,9 +244,43 @@ export function detectDeparture(
   return { atMs: Math.min(at, nowMs), metres: Math.round(nearest) };
 }
 
-/** Is the trip one Hoy watches for? Its day, not gone, the person said yes to the location. */
+/** Without an hour, a departure is looked for in the morning: from 6h to 14h. */
+const WATCH_FROM_HOUR = 6;
+const WATCH_TO_HOUR = 14;
+
+/**
+ * IS THE TRIP ONE HOY WATCHES FOR? Its day, not gone, the person said yes
+ * to the location, and near its departure: from an hour before its hour to
+ * three after; without an hour, in the morning (6h to 14h). Never hours
+ * before (a phone at home at 6h25 with the van at 11h has not «left»).
+ */
 export function watchesDeparture(t: TripLike, tz: string, nowMs: number, consent: Consent): boolean {
-  return consent === 'yes' && t.kind === 'travel_day' && !t.departed_at && tripDay(t, tz) === dayKeyInTz(new Date(nowMs).toISOString(), tz);
+  if (consent !== 'yes' || t.kind !== 'travel_day' || t.departed_at) return false;
+  const day = tripDay(t, tz);
+  if (day !== dayKeyInTz(new Date(nowMs).toISOString(), tz)) return false;
+  const planned = plannedMs(t);
+  if (Number.isFinite(planned)) return nowMs >= planned - 3_600_000 && nowMs <= planned + 3 * 3_600_000;
+  return nowMs >= hourAt(day, WATCH_FROM_HOUR, tz) && nowMs <= hourAt(day, WATCH_TO_HOUR, tz);
+}
+
+/**
+ * THE FIRST LEG WITH ITS ESTIMATED ARRIVAL (ADR-296): a leg whose hour was
+ * set here has no written arrival; the trip's estimate stands in for it
+ * (`arrive_estimated`), so the day does not stretch the drive to midnight,
+ * «Sales a las…» and «Comer en ruta» find it, and the row says «hacia».
+ */
+export function legsWithEta<L extends Leg>(t: { arrive_eta?: string | null; stages?: ReadonlyArray<L> | null }): Array<L & { arrive_estimated?: boolean }> {
+  const legs = [...(t.stages ?? [])];
+  const first = firstLeg(legs);
+  if (!first || first.arrive_at || !t.arrive_eta || !first.depart_at || Date.parse(t.arrive_eta) <= Date.parse(first.depart_at)) return legs;
+  return legs.map((l) => (l === first ? { ...l, arrive_at: t.arrive_eta!, arrive_estimated: true } : l));
+}
+
+/** Where the trip goes, for «¿A qué hora salís hacia Zaragoza?»: its destination, else its last leg's. */
+export function tripTo(t: { destination_city?: string | null; stages?: ReadonlyArray<Leg & { to_city?: string | null }> | null }): string | null {
+  if (t.destination_city?.trim()) return t.destination_city.trim();
+  const legs = [...(t.stages ?? [])].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+  return legs.at(-1)?.to_city?.trim() || null;
 }
 
 // ── The one question about the location ────────────────────────────────

@@ -4280,8 +4280,8 @@
   "departure.gone_eta": "Vous êtes partis à {time} · arrivée vers {eta}",
   "departure.now": "On part maintenant",
   "departure.now_hint": "Note le départ et prévient ceux qui partent",
-  "departure.saved_now": "Départ à {time}. Annoncé sur le tableau de la date.",
-  "departure.saved_now_quiet": "Noté : départ à {time}.",
+  "departure.saved_now": "Partis à {time}. Annoncé sur le tableau de la date.",
+  "departure.saved_now_quiet": "Noté : partis à {time}.",
   "departure.saved_plan": "Vous partez à {time}.",
   "departure.saved_plan_eta": "Vous partez à {time}, arrivée vers {eta}.",
   "departure.undo": "Annuler",
@@ -4291,7 +4291,7 @@
   "departure.seems_yes": "Oui",
   "departure.seems_no": "Non",
   "departure.loc_q": "Hour peut-il voir quand vous êtes partis ?",
-  "departure.loc_why": "Seulement avec Aujourd'hui ouvert, Hour compare où est le téléphone avec le point de départ. Aucune position n'est gardée, rien en arrière-plan. Il trouve aussi où manger près de vous.",
+  "departure.loc_why": "Seulement avec Aujourd'hui ouvert, rien n'est gardé ni suivi en arrière-plan. Aussi pour manger près d'ici.",
   "departure.loc_yes": "Oui, utiliser la position",
   "departure.loc_no": "Non, merci",
   "eat.near_here": "Près d'ici",
@@ -4302,5 +4302,11 @@
   "departure.board": "Partis à {time}",
   "departure.board_eta": "Partis à {time} · arrivée vers {eta}",
   "departure.already": "Vous êtes déjà partis à {time}.",
-  "departure.changed": "Impossible d'annuler : quelqu'un l'a modifié depuis."
+  "departure.changed": "Impossible d'annuler : quelqu'un l'a modifié depuis.",
+  "departure.ask_to": "À quelle heure partez-vous pour {to} ?",
+  "departure.other_close": "Fermer l'autre heure",
+  "departure.no_hour": "sans heure",
+  "departure.arrives_about": "arrive vers {time}",
+  "eat.denied": "Le navigateur bloque la position pour Hour : autorisez-la dans les réglages du site.",
+  "eat.search_plain": "restaurants"
 }

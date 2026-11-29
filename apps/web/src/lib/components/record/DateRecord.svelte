@@ -429,7 +429,7 @@
       <section class="date-record__section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
         <!-- ADR-296: «¿A qué hora salís?» in one touch, before the legs. -->
         {#if $stages.isSuccess}<div class="date-record__dep">
-            <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} />
+            <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} act />
           </div>{/if}
         <TravelStages
           {id}

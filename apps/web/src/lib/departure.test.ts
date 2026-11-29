@@ -2,6 +2,8 @@ import { describe, expect, test } from 'vitest';
 import {
   consentFrom,
   departLineText,
+  legsWithEta,
+  tripTo,
   detectDeparture,
   mayAsk,
   nearStart,
@@ -176,6 +178,15 @@ describe('the one question about the location', () => {
     expect(mayAsk('unknown', { api: false, denied: false })).toBe(false);
     expect(mayAsk('unknown', { api: true, denied: true })).toBe(false);
   });
+  test('near its hour only: an hour before to three after; without one, in the morning', () => {
+    const t = { ...allDay, all_day: false, starts_at: iso('11:00'), stages: [leg(iso('11:00'))] };
+    expect(watchesDeparture(t, TZ, at('06:25'), 'yes')).toBe(false);
+    expect(watchesDeparture(t, TZ, at('10:05'), 'yes')).toBe(true);
+    expect(watchesDeparture(t, TZ, at('13:55'), 'yes')).toBe(true);
+    expect(watchesDeparture(t, TZ, at('14:05'), 'yes')).toBe(false);
+    expect(watchesDeparture(allDay, TZ, at('05:30'), 'yes')).toBe(false);
+    expect(watchesDeparture(allDay, TZ, at('15:00'), 'yes')).toBe(false);
+  });
   test('Hoy watches only the trip of today, not gone, with a yes', () => {
     expect(watchesDeparture(allDay, TZ, at('08:00'), 'yes')).toBe(true);
     expect(watchesDeparture(allDay, TZ, at('08:00'), 'unknown')).toBe(false);
@@ -201,5 +212,22 @@ describe('departLineText (the board line in the reader language)', () => {
   });
   test('any other message as it is', () => {
     expect(departLineText('Salimos a las nueve, ¿vale?', say)).toBe('Salimos a las nueve, ¿vale?');
+  });
+});
+
+describe('legsWithEta and tripTo', () => {
+  test('the first leg without arrival takes the estimate, marked', () => {
+    const legs = legsWithEta({ arrive_eta: iso('12:40'), stages: [leg(iso('09:00'))] });
+    expect(legs[0]).toMatchObject({ arrive_at: iso('12:40'), arrive_estimated: true });
+  });
+  test('a written arrival, or no estimate: as they are', () => {
+    const written = [leg(iso('09:00'), iso('12:00'))];
+    expect(legsWithEta({ arrive_eta: iso('12:40'), stages: written })[0]).toEqual(written[0]);
+    expect(legsWithEta({ arrive_eta: null, stages: [leg(iso('09:00'))] })[0]!.arrive_at).toBeNull();
+  });
+  test('where it goes: the destination, else the last leg', () => {
+    expect(tripTo({ destination_city: 'Zaragoza' })).toBe('Zaragoza');
+    expect(tripTo({ stages: [{ ...leg(null, null, 1), to_city: 'Lleida' }, { ...leg(null, null, 2), to_city: 'Zaragoza' }] })).toBe('Zaragoza');
+    expect(tripTo({})).toBeNull();
   });
 });

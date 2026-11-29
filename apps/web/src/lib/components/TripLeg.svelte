@@ -20,6 +20,8 @@
   type Leg = Pick<TravelStageRow, 'mode' | 'from_city' | 'from_place' | 'to_city' | 'to_place' | 'depart_at' | 'arrive_at'> & {
     depart_tz?: string | null;
     arrive_tz?: string | null;
+    /** The arrival is the trip's estimate, not a written hour (ADR-296): «llega hacia las 12h40». */
+    arrive_estimated?: boolean;
   };
 
   interface Props {
@@ -38,7 +40,9 @@
   const hour = (iso: string, zone: string | null | undefined) => hourMark(dualTime(iso, zone || tz, viewerTz).primary).replace(/^0(\d)/, '$1');
   let route = $derived(legRoute(leg));
   let departs = $derived(leg.depart_at ? hour(leg.depart_at, leg.depart_tz) : null);
-  let arrives = $derived(leg.arrive_at ? t('ahora.arrives', locale, { time: hour(leg.arrive_at, leg.arrive_tz) }) : null);
+  let arrives = $derived(
+    leg.arrive_at ? t(leg.arrive_estimated ? 'departure.arrives_about' : 'ahora.arrives', locale, { time: hour(leg.arrive_at, leg.arrive_tz) }) : null,
+  );
   /** «llega 7h +1»: it lands another day (review 5). */
   let later = $derived(arrivesDaysLater(leg, tz || viewerTz));
 </script>

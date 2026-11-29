@@ -67,7 +67,7 @@
   import { mapsPref } from '$lib/maps-app.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
-  import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
+  import { eatNearPointHref, eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
   import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
@@ -170,7 +170,12 @@
   });
   const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaceIds, locale, allCtx, open)));
   let all = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
-  let here = $derived(placesFor(all, ctxOf(target)));
+  /* «Cerca de aquí» knows where you are, not which city that is: the company's
+     places of the day's other cities (300 km away) would mislead, so it shows
+     only what the search found around you (review B7). */
+  let here = $derived(target?.near === 'here' ? [] : placesFor(all, ctxOf(target)));
+  /** «Cerca de aquí» chosen, no position yet (or none to be had): one message, nothing else. */
+  let waitingFix = $derived(target?.near === 'here' && !fix);
   let avoid = $derived(here.filter((p) => p.kind === 'avoid'));
 
   // ── The search provider, through the Worker (G1, ADR-294) ──────────────
@@ -237,9 +242,10 @@
     if (!x) return undefined;
     if (x.near === 'route')
       return (app: Parameters<typeof eatRouteHref>[2]) =>
-        eatRouteHref(x.stage?.from_addr ?? x.stage?.from ?? null, x.stage?.to_addr ?? x.stage?.to ?? null, app);
+        // On the way, from where you are (review M3), never from where it started.
+        eatRouteHref(sentPoint ? `${sentPoint.lat},${sentPoint.lng}` : (x.stage?.from_addr ?? x.stage?.from ?? null), x.stage?.to_addr ?? x.stage?.to ?? null, app);
     const word = t('eat.search_word', locale);
-    if (x.near === 'here') return (app: Parameters<typeof eatRouteHref>[2]) => eatSearchHref(word, fix ? [`${fix.lat},${fix.lng}`] : [], app);
+    if (x.near === 'here') return (app: Parameters<typeof eatRouteHref>[2]) => eatNearPointHref(t('eat.search_plain', locale), fix, app);
     return (app: Parameters<typeof eatRouteHref>[2]) => eatSearchHref(word, x.where ?? [], app);
   });
   let mapWord = $derived(
@@ -581,7 +587,10 @@
         optionTestid={(v) => `eat-near-${v}`}
       />
     {/if}
-    {#if !phone.on && phone.api}
+    {#if phone.denied}
+      <!-- The browser refused: say where to turn it on, instead of a tap that fails in silence (review M2). -->
+      <p class="eat__empty" data-testid="eat-denied">{t('eat.denied', locale)}</p>
+    {:else if !phone.on && phone.api}
       <!-- ADR-296: the one yes, asked by the person here (a tap is the request). -->
       <button type="button" class="eat__locate" data-testid="eat-locate" onclick={() => void phone.allow().then((f) => f && (chosen = 'here'))}
         >{t('eat.locate_line', locale)}</button
@@ -589,6 +598,7 @@
     {:else if target?.near === 'here' && !fix}
       <p class="eat__empty" data-testid="eat-no-fix">{phone.busy ? t('eat.locating', locale) : t('eat.no_fix', locale)}</p>
     {/if}
+    {#if !waitingFix}
     <div class="eat__head">
       <span class="eat__lead">{lead}</span>
       {#if !offline}
@@ -681,6 +691,7 @@
       </section>
     {:else if answer?.configured}
       <p class="eat__empty">{t('eat.unavailable', locale)}</p>
+    {/if}
     {/if}
 
     {#if mapBuild && !adding}
@@ -941,6 +952,16 @@
       text-decoration: underline;
       text-underline-offset: var(--link-underline-offset);
       cursor: pointer;
+    }
+    /* Four places to look on a phone: one row of tabs at a field's height, scrolling if it must (review B8). */
+    .eat :global(.seg) {
+      flex-wrap: nowrap;
+      max-inline-size: 100%;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .eat :global(.seg__opt) {
+      min-block-size: var(--field-size);
     }
     .eat__empty {
       margin: 0;

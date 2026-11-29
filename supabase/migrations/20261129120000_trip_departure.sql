@@ -233,12 +233,16 @@ BEGIN
   v_before := private.trip_departure_snapshot(v_date, v_leg);
 
   -- El primer tramo sale a esa hora. Su llegada escrita se queda (es la cita
-  -- del destino, ADR-277), salvo si ya no cabe: entonces conserva la duración.
+  -- del destino, ADR-277), salvo si ya no cabe: entonces conserva la duración,
+  -- o toma la llegada estimada.
   IF v_hours AND v_leg.id IS NOT NULL THEN
     v_arrive := v_leg.arrive_at;
     IF v_arrive IS NOT NULL AND v_arrive <= p_at THEN
       v_arrive := CASE WHEN v_leg.depart_at IS NOT NULL AND v_leg.arrive_at > v_leg.depart_at
-                       THEN p_at + (v_leg.arrive_at - v_leg.depart_at) ELSE NULL END;
+                       THEN p_at + (v_leg.arrive_at - v_leg.depart_at) ELSE p_eta END;
+      -- Sin duración escrita, la llegada estimada: un tramo que tenía llegada
+      -- solo se queda sin ella si no hay ni duración ni estimación (una llegada
+      -- anterior a la salida no cabe: CHECK de travel_stage).
     END IF;
     UPDATE public.travel_stage SET depart_at = p_at, arrive_at = v_arrive, updated_at = now() WHERE id = v_leg.id;
   END IF;

@@ -4280,8 +4280,8 @@
   "departure.gone_eta": "Vau sortir a les {time} · arribeu cap a les {eta}",
   "departure.now": "Sortim ara",
   "departure.now_hint": "Apunta la sortida i avisa qui hi va",
-  "departure.saved_now": "Sortiu a les {time}. Avisat al tauler del bolo.",
-  "departure.saved_now_quiet": "Apuntat: sortiu a les {time}.",
+  "departure.saved_now": "Vau sortir a les {time}. Avisat al tauler del bolo.",
+  "departure.saved_now_quiet": "Apuntat: vau sortir a les {time}.",
   "departure.saved_plan": "Sortiu a les {time}.",
   "departure.saved_plan_eta": "Sortiu a les {time}, arribeu cap a les {eta}.",
   "departure.undo": "Desfer",
@@ -4291,7 +4291,7 @@
   "departure.seems_yes": "Sí",
   "departure.seems_no": "No",
   "departure.loc_q": "Mirem si ja heu sortit?",
-  "departure.loc_why": "Només amb Avui obert, Hour compara on és el mòbil amb el punt de sortida. No desa cap posició ni mira en segon pla. També busca on menjar a prop teu.",
+  "departure.loc_why": "Només amb Avui obert, sense desar on ets ni mirar en segon pla. També per menjar a prop.",
   "departure.loc_yes": "Sí, fes servir la ubicació",
   "departure.loc_no": "No, gràcies",
   "eat.near_here": "A prop d'aquí",
@@ -4302,5 +4302,11 @@
   "departure.board": "Sortim a les {time}",
   "departure.board_eta": "Sortim a les {time} · arribem cap a les {eta}",
   "departure.already": "Ja vau sortir a les {time}.",
-  "departure.changed": "No es pot desfer: algú ho ha canviat després."
+  "departure.changed": "No es pot desfer: algú ho ha canviat després.",
+  "departure.ask_to": "A quina hora sortiu cap a {to}?",
+  "departure.other_close": "Tanca l'altra hora",
+  "departure.no_hour": "sense hora",
+  "departure.arrives_about": "arriba cap a les {time}",
+  "eat.denied": "El navegador té bloquejada la ubicació per a Hour: activa-la als ajustos del lloc.",
+  "eat.search_plain": "restaurants"
 }
