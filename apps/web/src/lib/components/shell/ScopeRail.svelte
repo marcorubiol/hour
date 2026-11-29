@@ -135,6 +135,9 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2xs);
+    /* The «i» reaches the row's whole height, Calma's: no dead band above
+       or below the ring (29-11). */
+    --hint-reach: var(--control-size-s);
   }
   /* Rule 5 (design-system.md): the clock is the largest display figure
      outside the filled piece, matching the mobile top bar in Newsreader. */
