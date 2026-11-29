@@ -13,7 +13,8 @@
  *   - the table is read-only: a direct insert or update is refused;
  *   - the note is changed and the stop removed only through their RPCs, by
  *     who put it; anon does neither and reads nothing;
- *   - a login of another space reads none and cannot pick into the space.
+ *   - a login of another space (without a person) reads none, cannot pick
+ *     into the space, and changes and removes none of ours.
  *
  * What it creates it removes.
  */
@@ -116,11 +117,17 @@ describe.skipIf(!envReady())('RLS: stops picked in «Comer» (ADR-293)', () => {
       ext = await login(e.email, e.password);
     });
 
-    test('reads none of ours, picks nothing into the space, removes nothing', async () => {
-      expect(await read(made[0]!, ext)).toBeNull();
+    // The external login has no person: `my_person_id()` is NULL, and before
+    // 20261129140000 a NULL permission let it change and remove our stops.
+    test('reads none of ours, picks nothing into the space, changes and removes nothing', async () => {
+      const id = made[0]!;
+      const before = await read(id);
+      expect(before).not.toBeNull();
+      expect(await read(id, ext)).toBeNull();
       expect((await pick(ext, { p_name: 'Zzz' })).status).toBeGreaterThanOrEqual(400);
-      expect((await pgRpc('remove_travel_stop', ext, { p_stop_id: made[0] })).status).toBeGreaterThanOrEqual(400);
-      expect((await pgRpc('set_travel_stop_note', ext, { p_stop_id: made[0], p_note: 'x' })).status).toBeGreaterThanOrEqual(400);
+      expect((await pgRpc('set_travel_stop_note', ext, { p_stop_id: id, p_note: 'x' })).status).toBeGreaterThanOrEqual(400);
+      expect((await pgRpc('remove_travel_stop', ext, { p_stop_id: id })).status).toBeGreaterThanOrEqual(400);
+      expect((await read(id))?.note).toBe(before?.note);
     });
   });
 });

@@ -7,7 +7,8 @@
 --   2. Production adds one for Pau and one for the whole group.
 --   3. A traveller sees every ticket of her trip; nobody outside sees them.
 --   4. Not on the van: no upload, no ticket.
---   5. Removing: hers yes, Pau's no; the file still used or not.
+--   5. Removing: hers yes, Pau's no (not even without a person); the file
+--      still used or not.
 --   6. The upload asks with the folder's space: another space's says no.
 --   7. Whose a ticket is when the person goes: production picks, a traveller hers.
 --   8. Merging Júlia into Pau moves her tickets: the same file as Pau's goes
@@ -114,6 +115,21 @@ BEGIN
   SELECT * INTO v_rm FROM public.remove_travel_ticket(v_mine);
   ASSERT v_rm.file_url LIKE '%aaaa.pdf' AND NOT v_rm.still_used, 'hers removed, file free';
 END $$;
+-- 5b. Without a person (`my_person_id()` NULL), reading the trip and not
+--     editing it, Pau's is still not hers: before 20261129140000 the NULL
+--     comparison with `person_id` let it through.
+UPDATE public.user_profile SET person_id = NULL WHERE user_id = '25757e7d-723e-49df-9994-c4918219547b';
+DO $$
+DECLARE v_failed boolean := false;
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"sub":"25757e7d-723e-49df-9994-c4918219547b","role":"authenticated"}', true);
+  BEGIN
+    PERFORM public.remove_travel_ticket((SELECT id FROM public.travel_ticket WHERE person_id = 'cd07fb43-dc41-4af4-b57a-a346ddcdab3c'));
+  EXCEPTION WHEN insufficient_privilege THEN v_failed := true;
+  END;
+  ASSERT v_failed, 'without a person, Anouk still cannot remove Pau''s';
+END $$;
+UPDATE public.user_profile SET person_id = 'b44a1538-3810-4d88-91b0-8a4c5ec4fa3e' WHERE user_id = '25757e7d-723e-49df-9994-c4918219547b';
 
 -- 8. Merging people moves the tickets, and undoing gives them back.
 DO $$
