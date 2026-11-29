@@ -750,6 +750,10 @@
     };
   });
   let panelEl: HTMLDivElement | undefined = $state();
+  let layerEl: HTMLDialogElement | undefined = $state();
+  $effect(() => {
+    if (layerEl && !layerEl.open) layerEl.showModal();
+  });
 
   // Reset + pre-stage the active scope whenever the palette opens.
   // «Añadir» on a phone brings no keyboard until the field is touched: what
@@ -786,10 +790,14 @@
   });
 
   // Escape closes. ⌘K itself lives in the shell (/h/+layout), which loads
-  // this palette the first time it opens.
+  // this palette the first time it opens. The key is spent here: over the
+  // sheet (ADR-305) the browser would otherwise pass the close request on to
+  // the sheet once this dialog has left.
   $effect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape' && open) open = false;
+      if (e.key !== 'Escape' || !open) return;
+      e.preventDefault();
+      open = false;
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -835,196 +843,209 @@
 </script>
 
 {#if open}
-  <div class="cmdk__scrim" role="presentation" style:--keyboard="{keyboard}px" onmousedown={() => (open = false)}>
-    <div
-      bind:this={panelEl}
-      class="cmdk"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
-      tabindex={-1}
-      onmousedown={(e) => e.stopPropagation()}
-    >
-      {#if mode === 'filter'}
-        <!-- The pill's door: what it does is narrow, and it says so first. -->
-        <p class="cmdk__head">{t('palette.filter_head', locale)}</p>
-      {:else if mode === 'add'}
-        <!-- The frame's «+» (S5): what it does is make, and it says so first. -->
-        <p class="cmdk__head">{t('palette.add_head', locale)}</p>
-      {/if}
-      <div class="cmdk__search">
-        <span class="cmdk__field">
-        <svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-          <circle cx="6.2" cy="6.2" r="4.2" />
-          <path d="M9.4 9.4 12 12" />
-        </svg>
-        <input
-          bind:this={inputEl}
-          bind:value={query}
-          type="text"
-          {placeholder}
-          aria-label={t(mode === 'filter' ? 'palette.filter_aria' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
-          oninput={() => {
-            drill = null;
-            cur = 0;
-          }}
-          onkeydown={onInputKey}
-        />
-        <span class="cmdk__esc keys">{t('palette.esc', locale)}</span>
-        </span>
-        <!-- A phone's way out, where the island's «+» was (ADR-305). -->
-        <button
-          type="button"
-          class="cmdk__close hit"
-          aria-label={t('palette.close_aria', locale, {
-            what: t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale),
-          })}
-          onclick={() => (open = false)}
-          ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" /></svg></button
-        >
-      </div>
-
-      <div class="cmdk__list" role="listbox" aria-label={t('palette.results', locale)}>
-        {#if mode !== 'add'}
-        <p class="cmdk__crumb">
-          {#each crumb as c, i (i)}
-            {#if i > 0}<span class="cmdk__crumb-sep" aria-hidden="true">›</span>{/if}
-            {#if c.here}
-              <span class:cmdk__crumb--space={c.space}>{c.label}</span>
-            {:else if c.up === ''}
-              <button type="button" class="cmdk__crumb-link" class:cmdk__crumb--space={c.space} onclick={goHome}>{c.label}</button>
-            {:else if c.up}
-              <button type="button" class="cmdk__crumb-link" class:cmdk__crumb--space={c.space} onclick={() => c.up && drillTo(c.up)}>{c.label}</button>
-            {:else}
-              <span class:cmdk__crumb--space={c.space}>{c.label}</span>
-            {/if}
-          {/each}
-        </p>
-        {/if}
-
-        {#if nothingFound || (flatRows.length === 0 && !groups.some((g) => g.note))}
-          <p class="cmdk__empty" role="status">{t('picker.no_match', locale)}</p>
-        {/if}
-
-        {#each groups as g, gIdx (`${g.key}:${g.header}`)}
-          <p class="cmdk__group">{g.header}</p>
-          {#if g.rows.length === 0 && g.note}
-            <p class="cmdk__note">{g.note}</p>
-          {/if}
-          {#each g.rows as r, i (r.token)}
-            {@const gi = groupOffsets[gIdx] + i}
-            {@const aside = rowAside(mode, !GOES.has(r.kind))}
-            <div class="cmdk__row" class:cmdk__row--on={gi === cur} class:cmdk__row--staged={mode === 'filter' && isStaged(r.token)}>
-              <!-- UN DÍA NO SE FIJA, SE ABRE. La fila principal apila un
-                   contenedor en el scope, y eso solo tiene sentido para algo
-                   que existe y filtra. Un día es un destino: su fila entera
-                   hace lo que hace el botón `open` de las demás, así que no
-                   hay dos gestos donde solo hay uno. -->
-              <button
-                type="button"
-                class="cmdk__main"
-                role="option"
-                aria-selected={gi === cur}
-                aria-current={r.current ? 'true' : undefined}
-                onmouseenter={() => (cur = gi)}
-                onclick={() => actRow(r)}
-              >
-                {#if r.kind === 'create'}
-                  <span class="cmdk__dayglyph" aria-hidden="true">+</span>
-                {:else if r.kind === 'scope'}
-                  <!-- A scope: the glyph of the first thing it scopes. -->
-                  {@const first = r.tokens?.[0] ?? ''}
-                  <ScopeGlyph kind={parsePin(first).kind} accent={accentFor(first)} lineKind={lineKindFor(first)} />
-                {:else if r.kind === 'day'}
-                  <!-- No es `ScopeGlyph`: eso dibuja SCOPES, y un día no lo es
-                       (ver `Kind`). Añadirle un caso sería estirar su
-                       significado para un solo llamador. -->
-                  <span class="cmdk__dayglyph" aria-hidden="true">◷</span>
-                {:else if r.kind === 'organization' || r.kind === 'conversation' || r.kind === 'venue' || r.kind === 'performance' || r.kind === 'bolo'}
-                  <span class="cmdk__dayglyph" aria-hidden="true">{FOUND_GLYPH[r.kind]}</span>
-                {:else}
-                  <ScopeGlyph kind={r.kind === 'contact' ? 'person' : r.kind} accent={r.kind === 'contact' ? 'var(--text-faint)' : accentFor(r.token)} lineKind={r.lineKind ?? ''} />
-                {/if}
-                {#if r.kind !== 'create' && r.kind !== 'scope'}
-                  <span class="cmdk__kind">{r.kind === 'line' ? lineKindLabel(r.lineKind ?? '', locale) : t(KIND_KEY[r.kind], locale, undefined, r.workspaceId ? tradeFor(r.workspaceId) : undefined)}</span>
-                {/if}
-                <span class="cmdk__name">
-                  {r.name}{#if r.kind === 'create' && r.path}<span class="cmdk__path">&nbsp;{r.path}</span>{:else if r.path}<span class="cmdk__path">{' · '}{r.path}</span>{/if}
-                </span>
-                {#if mode === 'filter' && isStaged(r.token)}<span class="cmdk__added">✓ {t('palette.added', locale)}</span>{/if}
-              </button>
-              {#if aside === 'open'}
-                <button type="button" class="cmdk__aside" onclick={() => openRow(r)}>
-                  {t('palette.open', locale)} <span aria-hidden="true">↗</span>
-                </button>
-              {:else if aside === 'narrow'}
-                <button
-                  type="button"
-                  class="cmdk__aside"
-                  aria-label={t('palette.narrow_aria', locale, { name: r.name })}
-                  onclick={() => narrow(r)}>{t('palette.narrow', locale)}</button
-                >
-              {/if}
-              {#if r.drill}
-                <button
-                  type="button"
-                  class="cmdk__chev"
-                  aria-label={t('palette.drill_into', locale, { name: r.name })}
-                  onclick={() => r.drill && drillTo(r.drill)}>›</button
-                >
-              {/if}
-            </div>
-          {/each}
-        {/each}
-      </div>
-
-      {#if mode === 'filter'}
-      <div class="cmdk__staged">
-        <span class="cmdk__staged-lead">{t('palette.building', locale)}</span>
-        {#if staged.length === 0}
-          <span class="cmdk__staged-all">{t('palette.everything_none', locale)}</span>
-        {:else}
-          {#each staged as tok (tok)}
-            <span class="cmdk__tok">
-              <ScopeGlyph kind={parsePin(tok).kind} accent={accentFor(tok)} lineKind={lineKindFor(tok)} />
-              <span class="cmdk__tok-label">{labelFor(tok)}</span>
-              <button type="button" class="cmdk__tok-x" aria-label={t('palette.unstage', locale, { name: labelFor(tok) })} onclick={() => toggleStage(tok)}>×</button>
-            </span>
-          {/each}
-        {/if}
-        <button type="button" class="cmdk__apply" onclick={apply}>
-          {staged.length === 0
-            ? t('palette.apply', locale)
-            : t(staged.length > 1 ? 'palette.apply_n_other' : 'palette.apply_n_one', locale, { n: staged.length })}
-        </button>
-      </div>
-      {/if}
-
-      <div class="cmdk__foot">
-        <span class="keys"><b>↑↓</b> {t('picker.hint_move', locale)}</span>
-        {#if mode !== 'add'}
-          <span class="keys"><b>→</b> {t('palette.hint_drill', locale)}</span>
-          <span class="keys"><b>←</b> {t('picker.hint_back', locale)}</span>
-        {/if}
+  <!-- A modal <dialog> in the top layer, so it also opens over the sheet
+       (ADR-305: the sheet's own «+»), which is a modal itself. Esc is the
+       browser's close request, and this one keeps it. -->
+  <dialog
+    bind:this={layerEl}
+    class="cmdk__layer"
+    aria-label={t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
+    oncancel={(e) => {
+      e.preventDefault();
+      open = false;
+    }}
+  >
+    <div class="cmdk__scrim" role="presentation" style:--keyboard="{keyboard}px" onmousedown={() => (open = false)}>
+      <!-- The press inside the panel is not the scrim's (which closes). -->
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <div
+        bind:this={panelEl}
+        class="cmdk"
+        role="group"
+        tabindex="-1"
+        onmousedown={(e) => e.stopPropagation()}
+      >
         {#if mode === 'filter'}
-          <span class="keys"><b>↵</b> {t('palette.hint_toggle', locale)}</span>
-          <span class="keys"><b>⌘↵</b> {t('palette.open', locale)}</span>
-          <span class="keys"><b>⇧↵</b> {t('palette.hint_apply', locale)}</span>
+          <!-- The pill's door: what it does is narrow, and it says so first. -->
+          <p class="cmdk__head">{t('palette.filter_head', locale)}</p>
         {:else if mode === 'add'}
-          <span class="keys"><b>↵</b> {t('palette.add_hint', locale)}</span>
-        {:else}
-          <span class="keys"><b>↵</b> {t('palette.open', locale)}</span>
-          <span class="keys"><b>⇧↵</b> {t('palette.narrow', locale)}</span>
+          <!-- The frame's «+» (S5): what it does is make, and it says so first. -->
+          <p class="cmdk__head">{t('palette.add_head', locale)}</p>
         {/if}
-        <span class="cmdk__foot-new">
-          {t('palette.new', locale)}
-          <button type="button" onclick={() => onPickAction('new-space')}>{t('picker.kind_space', locale)}</button>
-          {#if canProject}<button type="button" onclick={() => onPickAction('new-project')}>{t('picker.kind_project', locale)}</button>{/if}
-          {#if canLine}<button type="button" onclick={() => onPickAction('new-line')}>{t('picker.kind_line', locale)}</button>{/if}
-        </span>
+        <div class="cmdk__search">
+          <span class="cmdk__field">
+          <svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+            <circle cx="6.2" cy="6.2" r="4.2" />
+            <path d="M9.4 9.4 12 12" />
+          </svg>
+          <input
+            bind:this={inputEl}
+            bind:value={query}
+            type="text"
+            {placeholder}
+            aria-label={t(mode === 'filter' ? 'palette.filter_aria' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale)}
+            oninput={() => {
+              drill = null;
+              cur = 0;
+            }}
+            onkeydown={onInputKey}
+          />
+          <span class="cmdk__esc keys">{t('palette.esc', locale)}</span>
+          </span>
+          <!-- A phone's way out, where the island's «+» was (ADR-305). -->
+          <button
+            type="button"
+            class="cmdk__close hit"
+            aria-label={t('palette.close_aria', locale, {
+              what: t(mode === 'filter' ? 'palette.filter_head' : mode === 'add' ? 'palette.add_head' : 'palette.search_aria', locale),
+            })}
+            onclick={() => (open = false)}
+            ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M3.5 3.5l7 7M10.5 3.5l-7 7" /></svg></button
+          >
+        </div>
+
+        <div class="cmdk__list" role="listbox" aria-label={t('palette.results', locale)}>
+          {#if mode !== 'add'}
+          <p class="cmdk__crumb">
+            {#each crumb as c, i (i)}
+              {#if i > 0}<span class="cmdk__crumb-sep" aria-hidden="true">›</span>{/if}
+              {#if c.here}
+                <span class:cmdk__crumb--space={c.space}>{c.label}</span>
+              {:else if c.up === ''}
+                <button type="button" class="cmdk__crumb-link" class:cmdk__crumb--space={c.space} onclick={goHome}>{c.label}</button>
+              {:else if c.up}
+                <button type="button" class="cmdk__crumb-link" class:cmdk__crumb--space={c.space} onclick={() => c.up && drillTo(c.up)}>{c.label}</button>
+              {:else}
+                <span class:cmdk__crumb--space={c.space}>{c.label}</span>
+              {/if}
+            {/each}
+          </p>
+          {/if}
+
+          {#if nothingFound || (flatRows.length === 0 && !groups.some((g) => g.note))}
+            <p class="cmdk__empty" role="status">{t('picker.no_match', locale)}</p>
+          {/if}
+
+          {#each groups as g, gIdx (`${g.key}:${g.header}`)}
+            <p class="cmdk__group">{g.header}</p>
+            {#if g.rows.length === 0 && g.note}
+              <p class="cmdk__note">{g.note}</p>
+            {/if}
+            {#each g.rows as r, i (r.token)}
+              {@const gi = groupOffsets[gIdx] + i}
+              {@const aside = rowAside(mode, !GOES.has(r.kind))}
+              <div class="cmdk__row" class:cmdk__row--on={gi === cur} class:cmdk__row--staged={mode === 'filter' && isStaged(r.token)}>
+                <!-- UN DÍA NO SE FIJA, SE ABRE. La fila principal apila un
+                     contenedor en el scope, y eso solo tiene sentido para algo
+                     que existe y filtra. Un día es un destino: su fila entera
+                     hace lo que hace el botón `open` de las demás, así que no
+                     hay dos gestos donde solo hay uno. -->
+                <button
+                  type="button"
+                  class="cmdk__main"
+                  role="option"
+                  aria-selected={gi === cur}
+                  aria-current={r.current ? 'true' : undefined}
+                  onmouseenter={() => (cur = gi)}
+                  onclick={() => actRow(r)}
+                >
+                  {#if r.kind === 'create'}
+                    <span class="cmdk__dayglyph" aria-hidden="true">+</span>
+                  {:else if r.kind === 'scope'}
+                    <!-- A scope: the glyph of the first thing it scopes. -->
+                    {@const first = r.tokens?.[0] ?? ''}
+                    <ScopeGlyph kind={parsePin(first).kind} accent={accentFor(first)} lineKind={lineKindFor(first)} />
+                  {:else if r.kind === 'day'}
+                    <!-- No es `ScopeGlyph`: eso dibuja SCOPES, y un día no lo es
+                         (ver `Kind`). Añadirle un caso sería estirar su
+                         significado para un solo llamador. -->
+                    <span class="cmdk__dayglyph" aria-hidden="true">◷</span>
+                  {:else if r.kind === 'organization' || r.kind === 'conversation' || r.kind === 'venue' || r.kind === 'performance' || r.kind === 'bolo'}
+                    <span class="cmdk__dayglyph" aria-hidden="true">{FOUND_GLYPH[r.kind]}</span>
+                  {:else}
+                    <ScopeGlyph kind={r.kind === 'contact' ? 'person' : r.kind} accent={r.kind === 'contact' ? 'var(--text-faint)' : accentFor(r.token)} lineKind={r.lineKind ?? ''} />
+                  {/if}
+                  {#if r.kind !== 'create' && r.kind !== 'scope'}
+                    <span class="cmdk__kind">{r.kind === 'line' ? lineKindLabel(r.lineKind ?? '', locale) : t(KIND_KEY[r.kind], locale, undefined, r.workspaceId ? tradeFor(r.workspaceId) : undefined)}</span>
+                  {/if}
+                  <span class="cmdk__name">
+                    {r.name}{#if r.kind === 'create' && r.path}<span class="cmdk__path">&nbsp;{r.path}</span>{:else if r.path}<span class="cmdk__path">{' · '}{r.path}</span>{/if}
+                  </span>
+                  {#if mode === 'filter' && isStaged(r.token)}<span class="cmdk__added">✓ {t('palette.added', locale)}</span>{/if}
+                </button>
+                {#if aside === 'open'}
+                  <button type="button" class="cmdk__aside" onclick={() => openRow(r)}>
+                    {t('palette.open', locale)} <span aria-hidden="true">↗</span>
+                  </button>
+                {:else if aside === 'narrow'}
+                  <button
+                    type="button"
+                    class="cmdk__aside"
+                    aria-label={t('palette.narrow_aria', locale, { name: r.name })}
+                    onclick={() => narrow(r)}>{t('palette.narrow', locale)}</button
+                  >
+                {/if}
+                {#if r.drill}
+                  <button
+                    type="button"
+                    class="cmdk__chev"
+                    aria-label={t('palette.drill_into', locale, { name: r.name })}
+                    onclick={() => r.drill && drillTo(r.drill)}>›</button
+                  >
+                {/if}
+              </div>
+            {/each}
+          {/each}
+        </div>
+
+        {#if mode === 'filter'}
+        <div class="cmdk__staged">
+          <span class="cmdk__staged-lead">{t('palette.building', locale)}</span>
+          {#if staged.length === 0}
+            <span class="cmdk__staged-all">{t('palette.everything_none', locale)}</span>
+          {:else}
+            {#each staged as tok (tok)}
+              <span class="cmdk__tok">
+                <ScopeGlyph kind={parsePin(tok).kind} accent={accentFor(tok)} lineKind={lineKindFor(tok)} />
+                <span class="cmdk__tok-label">{labelFor(tok)}</span>
+                <button type="button" class="cmdk__tok-x" aria-label={t('palette.unstage', locale, { name: labelFor(tok) })} onclick={() => toggleStage(tok)}>×</button>
+              </span>
+            {/each}
+          {/if}
+          <button type="button" class="cmdk__apply" onclick={apply}>
+            {staged.length === 0
+              ? t('palette.apply', locale)
+              : t(staged.length > 1 ? 'palette.apply_n_other' : 'palette.apply_n_one', locale, { n: staged.length })}
+          </button>
+        </div>
+        {/if}
+
+        <div class="cmdk__foot">
+          <span class="keys"><b>↑↓</b> {t('picker.hint_move', locale)}</span>
+          {#if mode !== 'add'}
+            <span class="keys"><b>→</b> {t('palette.hint_drill', locale)}</span>
+            <span class="keys"><b>←</b> {t('picker.hint_back', locale)}</span>
+          {/if}
+          {#if mode === 'filter'}
+            <span class="keys"><b>↵</b> {t('palette.hint_toggle', locale)}</span>
+            <span class="keys"><b>⌘↵</b> {t('palette.open', locale)}</span>
+            <span class="keys"><b>⇧↵</b> {t('palette.hint_apply', locale)}</span>
+          {:else if mode === 'add'}
+            <span class="keys"><b>↵</b> {t('palette.add_hint', locale)}</span>
+          {:else}
+            <span class="keys"><b>↵</b> {t('palette.open', locale)}</span>
+            <span class="keys"><b>⇧↵</b> {t('palette.narrow', locale)}</span>
+          {/if}
+          <span class="cmdk__foot-new">
+            {t('palette.new', locale)}
+            <button type="button" onclick={() => onPickAction('new-space')}>{t('picker.kind_space', locale)}</button>
+            {#if canProject}<button type="button" onclick={() => onPickAction('new-project')}>{t('picker.kind_project', locale)}</button>{/if}
+            {#if canLine}<button type="button" onclick={() => onPickAction('new-line')}>{t('picker.kind_line', locale)}</button>{/if}
+          </span>
+        </div>
       </div>
     </div>
-  </div>
+  </dialog>
 {/if}
 
 <style>
@@ -1040,6 +1061,24 @@
     color: var(--text-faint);
   }
 
+  /* The top layer's box, and nothing of its own: the scrim draws. */
+  .cmdk__layer {
+    position: fixed;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-inline-size: none;
+    max-block-size: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+  .cmdk__layer::backdrop {
+    background: transparent;
+  }
   .cmdk__scrim {
     position: fixed;
     inset: 0;

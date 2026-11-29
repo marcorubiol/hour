@@ -676,9 +676,16 @@
     paletteMode = 'filter';
     paletteOpen = true;
   }
-  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir». */
-  function openPaletteCreate() {
+  /** The frame's «+» and the `n` key (S5, ADR-282): the palette as «Añadir».
+      The sheet's own «+» (ADR-305) passes what it has open: «Aquí» is then
+      what that thing's page makes, not the lens's under it. */
+  let paletteHere = $state<{ path: string; search: string } | null>(null);
+  $effect(() => {
+    if (!paletteOpen) paletteHere = null;
+  });
+  function openPaletteCreate(here: { path: string; search: string } | null = null) {
     paletteSeed = [];
+    paletteHere = here;
     paletteMode = 'add';
     paletteOpen = true;
   }
@@ -987,7 +994,7 @@
         {:else if children}{@render children()}{/if}
         <!-- ADR-139 p1: the vistazo, over whatever is routed. Inside the
              content so it wears the same voice (calm included). -->
-        <PeekHost />
+        <PeekHost onadd={openPaletteCreate} />
       </div>
     </main>
 
@@ -1029,8 +1036,8 @@
     <palette.component
       bind:open={paletteOpen}
       mode={paletteMode}
-      herePath={page.url.pathname}
-      hereSearch={page.url.search}
+      herePath={paletteHere?.path ?? page.url.pathname}
+      hereSearch={paletteHere?.search ?? page.url.search}
       initialTokens={paletteSeed}
       {onApplyScope}
       {onPickAction}

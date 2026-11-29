@@ -48,7 +48,13 @@ function mount(open = true) {
 describe('CommandPalette: la búsqueda', () => {
   // A desk, not a phone: the palette asks (ADR-305: on a phone it opens at the foot).
   const realMatch = window.matchMedia;
+  // jsdom has no top layer: the palette's <dialog> (ADR-305) just opens.
+  const proto = HTMLDialogElement.prototype as { showModal?: () => void };
+  const realShowModal = proto.showModal;
   beforeEach(() => {
+    proto.showModal = function (this: HTMLDialogElement) {
+      this.setAttribute('open', '');
+    };
     window.matchMedia = ((q: string) => ({
       matches: false,
       media: q,
@@ -65,6 +71,7 @@ describe('CommandPalette: la búsqueda', () => {
   });
   afterEach(() => {
     window.matchMedia = realMatch;
+    proto.showModal = realShowModal;
     vi.unstubAllGlobals();
     document.body.innerHTML = '';
   });

@@ -2750,6 +2750,7 @@
   "peek.close": "Fermer",
   "peek.where": "{lens} · {kind}",
   "peek.close_to": "Fermer et revenir à {lens}",
+  "peek.add_here": "Ajouter ici",
   "peek.open_full": "Ouvrir en entier",
   "peek.open_books": "Ouvrir dans Comptes",
   "peek.kind_date": "date",

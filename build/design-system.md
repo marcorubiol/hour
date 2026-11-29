@@ -187,7 +187,8 @@ espacio de lo elegido; con «Todo», al de la compañía, nunca al personal vac�
 
 Un «+» relleno junto al campo (y `n`) abre «Añadir»: «Aquí» lo que crea la pantalla, debajo «Cualquier cosa». Es el
 único botón relleno fuera de un diálogo; los de cada lente llevan filete. Lo creado va a la compañía si no se elige
-otra cosa arriba, y se dice con un aviso con «Deshacer».
+otra cosa arriba, y se dice con un aviso con «Deshacer». La hoja tapa ese «+», así que su cabeza lleva el suyo, al
+lado del ×, con aro y sin relleno, que abre «Añadir» con el «Aquí» de lo abierto (ADR-305).
 
 ### 17. Un tema cambia tokens, nunca la estructura. PROPUESTO
 

@@ -10030,6 +10030,13 @@ más el velo de Neon que funde el contenido con la isla al llegar abajo, sin ray
    porque Safari de iPhone no sube lo fijo) o, sin teclado, donde estaba la isla; el campo es su última fila, con un ×
    donde estaba el «+» («Cerrar Buscar»), y los resultados se leen hacia arriba. «Añadir» no saca el teclado hasta
    tocar el campo. Las pistas de teclado se van en el móvil.
+5. **La hoja lleva su propio «+»** (ADR-300/302), al lado del ×, con aro y sin relleno (el relleno es el del marco),
+   porque la hoja tapa el «+» del marco; vale también para el diálogo centrado del escritorio, cuyo velo tapa la
+   barra. Abre «Añadir» encima de la hoja con el «Aquí» de lo abierto: lo que haría el «+» del marco en la página de
+   esa cosa (`hereKinds`; en una función, viaje, nota y tarea). Una fecha, que no tiene página, toma el de la lente de
+   debajo. El contexto llega hasta ahí, igual que en el marco: lo creado no se cuelga solo de la función abierta.
+   Para abrir encima de la hoja, la paleta pasa a ser un `<dialog>` modal (la capa superior); Esc cierra «Añadir» y
+   deja la hoja.
 
 **Sin idioma en el menú.** La propuesta lo dibujaba, pero Hour no tiene hoy dónde cambiarlo; vuelve cuando exista.
 

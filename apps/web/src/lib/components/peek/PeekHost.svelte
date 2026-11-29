@@ -32,6 +32,9 @@
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY } from '$lib/breakpoints';
 
+  /** The frame's «Añadir», opened for what the sheet has open (ADR-305). */
+  let { onadd }: { onadd?: (here: { path: string; search: string }) => void } = $props();
+
   const locale = appLocale();
   const phone = new MediaQuery(MOBILE_QUERY, false);
 
@@ -135,6 +138,18 @@
     return { href, label: t(target.kind === 'bolo' ? 'peek.open_books' : 'peek.open_full', locale) };
   });
 
+  // THE SHEET'S OWN «+» (ADR-305): the sheet covers the frame's, so its head
+  // carries one that adds where you are, as the frame's «+» does on that
+  // thing's page: «Aquí» is what its page makes (`hereKinds`). A date has no
+  // page: the lens under it says.
+  let add = $derived.by(() => {
+    if (!target || !onadd) return null;
+    const href = fullHref(target);
+    const url = href ? new URL(href, 'http://h') : null;
+    const here = { path: url?.pathname ?? page.url.pathname, search: url?.search ?? page.url.search };
+    return { label: t('peek.add_here', locale), onadd: () => onadd(here) };
+  });
+
   /** A plain left click, on a link this page would otherwise follow. */
   function onBodyClick(event: MouseEvent) {
     if (event.defaultPrevented || event.button !== 0) return;
@@ -165,6 +180,7 @@
   {full}
   {depth}
   phone={phone.current}
+  {add}
   contentKey={key}
   onclose={(opts) => void closePeek(opts)}
   onback={backInPeek}

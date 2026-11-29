@@ -2750,6 +2750,7 @@
   "peek.close": "Tanca",
   "peek.where": "{lens} · {kind}",
   "peek.close_to": "Tanca i torna a {lens}",
+  "peek.add_here": "Afegir aquí",
   "peek.open_full": "Obre sencera",
   "peek.open_books": "Obre a Comptes",
   "peek.kind_date": "data",
