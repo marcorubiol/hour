@@ -36,7 +36,7 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { page } from '$app/state';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick, untrack } from 'svelte';
   import { ApiError, fetchJSON, mutateJSON, uploadBlob } from '$lib/api';
   import { shrinkImage } from '$lib/image-shrink';
@@ -107,7 +107,7 @@
   let id = $derived(page.params.id ?? '');
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout', id] as const,
       retry: retryLoad,
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<MailoutDetail>(`/api/mailout/${id}`, signal),
@@ -267,7 +267,7 @@
   const LINK_KINDS = ['dossier', 'video', 'tech_sheet', 'rider'];
   let lineId = $derived(m?.line_id ?? '');
   const materials = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['line-materials', lineId] as const,
       enabled: Boolean(lineId && editable),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

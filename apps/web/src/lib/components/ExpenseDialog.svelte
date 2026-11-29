@@ -17,7 +17,7 @@
    * created there (ADR-107), so the guard always finds the dossier.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { untrack } from 'svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
@@ -123,7 +123,7 @@
 
   // «Lo pagué yo»: my own dossier in the anchor's space (/api/me). Without one
   // (a login not linked to a person there), the choice is not offered.
-  const meQuery = createQuery(toStore(() => ({ ...meQueryOptions(), enabled: open })));
+  const meQuery = createQuery(ownedStore(() => ({ ...meQueryOptions(), enabled: open })));
   let myPersonId = $derived(
     $meQuery.data?.person_id && $meQuery.data.dossiers.some((d) => d.workspace_id === workspaceId) ? $meQuery.data.person_id : null,
   );
@@ -175,7 +175,7 @@
   }
 
   const teamQuery = createQuery(
-    toStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [], { enabled: open && Boolean(workspaceId) })),
+    ownedStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [], { enabled: open && Boolean(workspaceId) })),
   );
   let found = $state<PersonOption[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;

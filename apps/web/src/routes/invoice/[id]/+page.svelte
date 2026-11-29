@@ -15,7 +15,7 @@
   import { page } from '$app/state';
   import { tick } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -28,7 +28,7 @@
 
   let id = $derived(page.params.id ?? '');
 
-  const queryOptions = toStore(() => {
+  const queryOptions = ownedStore(() => {
     const k = id;
     return {
       queryKey: ['invoice-doc', k] as const,

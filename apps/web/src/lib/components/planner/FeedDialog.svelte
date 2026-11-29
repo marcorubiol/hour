@@ -6,7 +6,7 @@
    */
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import Badge from '$lib/components/Badge.svelte';
   import Button from '$lib/components/Button.svelte';
@@ -48,7 +48,7 @@
     workspaces.map((w) => ({ value: w.id, label: spaceName(w.name) })),
   );
 
-  const feedSharesOptions = toStore(() => {
+  const feedSharesOptions = ownedStore(() => {
     const ws = feedWs;
     return {
       queryKey: ['calendar-shares', ws] as const,

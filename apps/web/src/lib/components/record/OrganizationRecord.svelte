@@ -13,7 +13,7 @@
 
   import { docTitle } from '$lib/doc-title';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick } from 'svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
@@ -70,7 +70,7 @@
   let workspaceId = $derived(workspace?.id ?? '');
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['organization', workspaceId, slug] as const,
       enabled: Boolean(slug && workspaceId),
       // A 404 is the answer: no retries.
@@ -90,7 +90,7 @@
   // The fiscal block reads the same query (one request): «Falta» needs to
   // know whether there is any, and whether whoever looks may write it.
   const fiscalQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['organization-fiscal', org?.id ?? ''] as const,
       enabled: Boolean(org?.id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

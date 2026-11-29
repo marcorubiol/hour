@@ -22,7 +22,7 @@
    * por el almacén de altas, con los espacios en pantalla.
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { onDestroy, tick } from 'svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
@@ -78,7 +78,7 @@
     return () => clearTimeout(timer);
   });
   const targetsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['call-targets', term, workspaceIds] as const,
       enabled: open && workspaceIds.length > 0,
       staleTime: 30_000,

@@ -16,7 +16,7 @@
 
   import { undoableRemovals } from '$lib/undo-remove.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -47,7 +47,7 @@
   // `projectId` is a prop and can change under us, so the options are a store
   // (the house pattern — see the person file page): a plain object would pin
   // the key to whatever the first render saw.
-  const castOptions = toStore(() => {
+  const castOptions = ownedStore(() => {
     const id = projectId;
     return {
       queryKey: ['project-cast', id] as const,

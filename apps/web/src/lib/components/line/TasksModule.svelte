@@ -8,7 +8,7 @@
    */
 
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import TaskBoard from '$lib/components/TaskBoard.svelte';
   import TaskComposer from '$lib/components/TaskComposer.svelte';
   import LineModule from './LineModule.svelte';
@@ -33,7 +33,7 @@
 
   const locale = appLocale();
 
-  const tasksOptions = toStore(() => ({
+  const tasksOptions = ownedStore(() => ({
     queryKey: ['line-tasks', line.id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: TaskItem[] }>(

@@ -22,7 +22,7 @@
 <script lang="ts">
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError } from '$lib/api';
   import { setCommitment, type CommitmentTarget } from '$lib/commitments';
   import { t, type Locale } from '$lib/i18n';
@@ -69,7 +69,7 @@
   }: Props = $props();
 
   const queryClient = useQueryClient();
-  const teamQuery = createQuery(toStore(() => teamQueryOptions([workspaceId])));
+  const teamQuery = createQuery(ownedStore(() => teamQueryOptions([workspaceId])));
 
   /** The words as this sheet last saw them: the feed row is a snapshot the
       dialog holds, so a write updates the copy here instead of waiting for it. */

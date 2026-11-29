@@ -26,7 +26,7 @@
    *   28 nov → 30 nov · 2 noches · entrada 14h
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -54,7 +54,7 @@
   let { projectId, dayIso, performanceId = null, dateId = null, city = null, country = null, canEdit = false, compact = false, locale }: Props = $props();
 
   const queryClient = useQueryClient();
-  const query = createQuery(toStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
+  const query = createQuery(ownedStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
   let stays = $derived($query.data?.items ?? []);
 
   /** null closed, 'new' the add form, else the stay being edited. */

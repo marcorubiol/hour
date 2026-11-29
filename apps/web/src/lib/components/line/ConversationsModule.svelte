@@ -11,7 +11,7 @@
    */
 
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import ConversationTable from '$lib/components/ConversationTable.svelte';
@@ -47,7 +47,7 @@
   // Whether the line has any, for the one empty line. Under the
   // `conversations` prefix, so any write that refreshes the lists
   // (`refreshAfterWrite`) asks it again.
-  const countOptions = toStore(() => {
+  const countOptions = ownedStore(() => {
     const id = line.id;
     return {
       queryKey: ['conversations', 'line-any', id] as const,

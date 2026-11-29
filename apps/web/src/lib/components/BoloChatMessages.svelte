@@ -6,7 +6,7 @@
    * colocado, no ocupa sitio.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import ThreadIcon from '$lib/components/ThreadIcon.svelte';
   import { localeDayMonth, hourMark, timeInTz, viewerTimeZone } from '$lib/datetime';
@@ -25,7 +25,7 @@
   const FOLDED = 3;
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['bolo-chat', boloId] as const,
       staleTime: 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ items: BoloChatMessage[] }>(`/api/whatsapp/bolo/${boloId}`, signal),

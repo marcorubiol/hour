@@ -13,7 +13,7 @@
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import {
     RECEIVER_FISCAL_FIELDS,
@@ -92,7 +92,7 @@
   const queryClient = useQueryClient();
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey,
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<FiscalBlockResponse>(endpoint, signal),
     })),

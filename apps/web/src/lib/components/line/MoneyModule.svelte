@@ -17,7 +17,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import LineModule from './LineModule.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import ExpenseDialog from '$lib/components/ExpenseDialog.svelte';
   import Menu from '$lib/components/Menu.svelte';
@@ -110,7 +110,7 @@
   const locale = appLocale();
 
   // ── Fees ──────────────────────────────────────────────────────────────
-  const feesOptions = toStore(() => ({
+  const feesOptions = ownedStore(() => ({
     queryKey: ['line-money-fees', line.id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: FeeItem[] }>(
@@ -121,14 +121,14 @@
   const feesQuery = createQuery(feesOptions);
 
   let fees = $derived($feesQuery.data?.items ?? []);
-  // Declared BEFORE the invoices toStore below (TDZ rule).
+  // Declared BEFORE the invoices ownedStore below (TDZ rule).
   let feeIds = $derived(new Set(fees.map((f) => f.id)));
 
   /** True masked-or-unset across the board — totals would lie as 0.00. */
   let allFeesNull = $derived(fees.length > 0 && fees.every((f) => f.fee_amount === null));
 
   // ── Invoices (project-scoped fetch, line-filtered client-side) ────────
-  const invoicesOptions = toStore(() => ({
+  const invoicesOptions = ownedStore(() => ({
     queryKey: ['line-money-invoices', line.project_id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: InvoiceItem[] }>(
@@ -145,7 +145,7 @@
   );
 
   // ── Expenses: the line's and its bolos' (A3), once the bolos are known ──
-  const expensesOptions = toStore(() => {
+  const expensesOptions = ownedStore(() => {
     const q = lineExpensesQuery(line.id, feeIds);
     return {
       queryKey: ['line-expenses', ...q.key] as const,
@@ -162,7 +162,7 @@
   // ── What the tour left (K3, ADR-259): collected + to collect − spent ──
   // In base, without taxes (ADR-258), over the whole line, not a season. The
   // other income hung from the line (K4) counts in collected.
-  const incomesOptions = toStore(() => ({
+  const incomesOptions = ownedStore(() => ({
     queryKey: ['payments', 'other', [line.workspace_id]] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: OtherIncome[] }>(`/api/payments?other=1&limit=500&workspace_ids=${line.workspace_id}`, signal),

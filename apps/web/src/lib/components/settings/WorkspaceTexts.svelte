@@ -21,7 +21,7 @@
   import Textarea from '$lib/components/Textarea.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import {
@@ -38,7 +38,7 @@
 
   const locale = appLocale();
   const queryClient = useQueryClient();
-  const query = createQuery(toStore(() => workspaceTextsQueryOptions(workspaceId)));
+  const query = createQuery(ownedStore(() => workspaceTextsQueryOptions(workspaceId)));
 
   let items = $derived(sortTexts($query.data?.items ?? []));
   let canEdit = $derived($query.data?.can_edit ?? false);

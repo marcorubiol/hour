@@ -675,6 +675,26 @@ export interface ConversationOverview {
   stages: StageCounts;
 }
 
+/**
+ * La cifra de cada pestaña de etapa con el filtro de la lista puesto: la de
+ * la lista que se ve, o ninguna. Sin filtro, todas (`stages`); con «Esta
+ * temporada», las de la temporada (`season.stages`, lo mismo que dibuja la
+ * barra de Envíos), y con una línea, las de esa línea. Un filtro que el panel
+ * no reparte por etapa (la relación, te toca, la temperatura, un envío, la
+ * zona o el tipo, una línea fuera de la temporada) deja las pestañas sin
+ * cifra: una que no es la de la lista sería una afirmación falsa.
+ */
+export function stageFigures(
+  o: Pick<ConversationOverview, 'stages' | 'season'>,
+  f: ListFilter,
+): StageCounts | null {
+  if (f.relacion || f.turno || f.temp || f.envio || f.zona || f.clase) return null;
+  if (!f.temporada) return f.linea ? null : o.stages;
+  if (!f.linea) return o.season.stages;
+  // Con una sola línea (o ninguna) la temporada no se reparte y no se sabe cuál es.
+  return o.season.lines.find((l) => (l.line_id ?? NO_LINE) === f.linea)?.stages ?? null;
+}
+
 /** Cuántas hay en cada etapa y cuántas nos tocan. */
 export function countStages(rows: readonly OverviewInput[], now: Date, season: SeasonFor): StageCounts {
   const out = emptyStageCounts();

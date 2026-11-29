@@ -30,7 +30,7 @@
    * organization was deleted later still saves its other fields.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -69,7 +69,7 @@
   let vContacts = $state<ContactDraft[]>([]);
   let vOrganization = $state('');
 
-  const orgsQuery = createQuery(toStore(() => ({ ...organizationsQueryOptions(), enabled: open })));
+  const orgsQuery = createQuery(ownedStore(() => ({ ...organizationsQueryOptions(), enabled: open })));
   let orgOptions = $derived(
     ($orgsQuery.data?.items ?? [])
       .filter((o) => o.workspace_id === workspaceId)

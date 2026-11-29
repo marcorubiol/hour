@@ -30,7 +30,7 @@
    * until «Fusionar» (ADR-139 p7).
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON, ApiError } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -60,7 +60,7 @@
   const t = tHere();
 
   // The same list as the conversation's «Añadir» (one cache for the app).
-  const orgsQuery = createQuery(toStore(() => organizationsQueryOptions(open)));
+  const orgsQuery = createQuery(ownedStore(() => organizationsQueryOptions(open)));
   let names = $derived(
     ($orgsQuery.data?.items ?? [])
       .filter((o) => o.workspace_id === workspaceId && o.id !== organization.id)

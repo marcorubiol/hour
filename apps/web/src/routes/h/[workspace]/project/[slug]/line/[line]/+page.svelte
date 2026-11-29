@@ -27,7 +27,7 @@
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
   import { goto } from '$app/navigation';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { lineKindGlyph, lineKindLabel } from '$lib/utils/line-kind';
@@ -88,7 +88,7 @@
       : null,
   );
 
-  const linesOptions = toStore(() => {
+  const linesOptions = ownedStore(() => {
     const projectId = activeProject?.id ?? null;
     return {
       queryKey: ['lines', { project_id: projectId }] as const,
@@ -144,7 +144,7 @@
   // conversation's bolos, the same rule as the panel and Desk (`countBolos`).
   type EngRow = StepsDueRow & { bolos?: ConversationBolo[] };
   type EngStats = { total: number; byBolo: BoloCounts | null; items: EngRow[] };
-  const engStatsOptions = toStore(() => {
+  const engStatsOptions = ownedStore(() => {
     const id = activeLine?.id ?? null;
     return {
       queryKey: ['line-eng-stats', id] as const,
@@ -185,7 +185,7 @@
     city: string | null;
     venue: { name: string; city: string | null } | null;
   };
-  const perfStatsOptions = toStore(() => {
+  const perfStatsOptions = ownedStore(() => {
     const id = activeLine?.id ?? null;
     return {
       queryKey: ['line-performances', id] as const,
@@ -205,7 +205,7 @@
   // Team is only a reading too (tarea 135): with nobody in it, neither the
   // module nor its chip. Same read as the module's (`linePeopleQueryOptions`).
   const peopleQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...linePeopleQueryOptions(activeLine?.id ?? ''),
       enabled: activeLine !== null && kindStack.includes('team'),
     })),
@@ -224,7 +224,7 @@
   );
 
   type LineFee = { fee_amount: number | null; status: string };
-  const feeStatsOptions = toStore(() => {
+  const feeStatsOptions = ownedStore(() => {
     const id = activeLine?.id ?? null;
     return {
       queryKey: ['line-money-fees', id] as const,

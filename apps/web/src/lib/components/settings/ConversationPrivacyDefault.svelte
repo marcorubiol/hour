@@ -7,7 +7,7 @@
   import Segmented from '$lib/components/Segmented.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -25,7 +25,7 @@
   type Setting = { new_conversations_private: boolean; can_edit: boolean };
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-privacy', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

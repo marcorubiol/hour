@@ -15,7 +15,7 @@
    * ship later); the RPC leaves absent keys untouched, so it survives edits.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Textarea from './Textarea.svelte';
@@ -141,7 +141,7 @@
     aliasError = undefined;
   });
 
-  const pendingOptions = toStore(() => ({
+  const pendingOptions = ownedStore(() => ({
     queryKey: ['alias-requests', 'pending', workspace?.id] as const,
     enabled: open && !!workspace,
     queryFn: ({ signal }: { signal: AbortSignal }) =>

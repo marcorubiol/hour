@@ -325,8 +325,11 @@
         writingDay === day,
     );
   }
+  // A hole is a claim about every read (a trip, a rehearsal, a performance):
+  // while one is still on its way (slow, or retrying after a failure) the
+  // list names no hole, and says it is loading (the audit of 29-11).
   let items = $derived(
-    agendaItems({ days, kept, gaps }),
+    agendaItems({ days, kept, gaps: loading ? [] : gaps }),
   );
   let keptDays = $derived(items.flatMap((i) => (i.t === 'day' ? [i.day] : [])));
   /* S7 (ADR-286): the rows say whose only when the window mixes projects. */
@@ -622,6 +625,10 @@
     >
   {:else if noEarlierLabel}
     <p class="ag__end">{noEarlierLabel}</p>
+  {/if}
+
+  {#if loading}
+    <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 
   {#if items.length === 0 && !loading}

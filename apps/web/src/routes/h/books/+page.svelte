@@ -25,7 +25,7 @@
 
   import { docTitle } from '$lib/doc-title';
   import { createMutation, createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import CalmLine from '$lib/components/CalmLine.svelte';
@@ -193,8 +193,8 @@
   const INVOICES_CAP = 200;
   // The bolos feed comes whole (up to 500) and the season is cut here: por
   // cobrar and por facturar must see every season, the season figure only one.
-  const bolosOptions = toStore(() => scopeBolosQueryOptions(filterIds, !scopeUnresolved && !noAccess));
-  const invoicesOptions = toStore(() => {
+  const bolosOptions = ownedStore(() => scopeBolosQueryOptions(filterIds, !scopeUnresolved && !noAccess));
+  const invoicesOptions = ownedStore(() => {
     const k = { ...filterIds, unresolved: scopeUnresolved, gated: noAccess };
     return {
       queryKey: ['invoices', { p: k.projectIds, w: k.workspaceIds }] as const,
@@ -203,8 +203,8 @@
         fetchJSON<{ items: MoneyInvoiceItem[] }>(`/api/invoices?${feedParams(k, { limit: String(INVOICES_CAP) })}`, signal),
     };
   });
-  const expensesOptions = toStore(() => scopeExpensesQueryOptions(filterIds, !scopeUnresolved && !noAccess));
-  const payersOptions = toStore(() => {
+  const expensesOptions = ownedStore(() => scopeExpensesQueryOptions(filterIds, !scopeUnresolved && !noAccess));
+  const payersOptions = ownedStore(() => {
     const k = { ...filterIds, unresolved: scopeUnresolved, gated: noAccess };
     return {
       queryKey: ['money-payers', { p: k.projectIds, w: k.workspaceIds }] as const,
@@ -217,7 +217,7 @@
   // Other income (K4, ADR-259): what came in that is no bolo's nor invoice's,
   // hung from a project or a line. Read per space; the scope cuts it below.
   let allWorkspaceIds = $derived([...workspaceSlugById.keys()].sort());
-  const incomesOptions = toStore(() => {
+  const incomesOptions = ownedStore(() => {
     const ids = filterIds.workspaceIds.length > 0 ? filterIds.workspaceIds : allWorkspaceIds;
     return {
       queryKey: ['payments', 'other', ids] as const,
@@ -267,7 +267,7 @@
       .map((w) => ({ id: w.id, name: spaceName(w.name), mode: 'legal' as const }));
   });
   const issuerQueries = createQueries({
-    queries: toStore(() => billingSpaces.map((w) => workspaceFiscalQueryOptions(w.id))),
+    queries: ownedStore(() => billingSpaces.map((w) => workspaceFiscalQueryOptions(w.id))),
   });
   let issuerById = $derived(
     new Map<string, IssuerReadiness | null>(billingSpaces.map((w, i) => [w.id, issuerReadiness($issuerQueries[i]?.data)])),
@@ -494,7 +494,7 @@
   // The welcome card's extra line is for whoever can turn Books off (ADR-132):
   // an admin of one of these spaces. Asked only while the card is up.
   const lensesAdminQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const ids = [...workspaceSlugById.keys()].sort();
       return {
         queryKey: ['workspace-lenses-admin', ids] as const,

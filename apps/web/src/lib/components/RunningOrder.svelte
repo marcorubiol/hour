@@ -45,7 +45,7 @@
    */
   import { tick, untrack, type Snippet } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { loadAllLocales, LOCALES, type Locale, tHere } from '$lib/i18n';
   import { addToast } from './Toast.svelte';
@@ -146,7 +146,7 @@
   const queryKey = $derived(['schedule', target, id] as const);
 
   type Feed = { slots: ScheduleSlotRow[]; can_edit: boolean };
-  const feedStore = toStore(() => ({
+  const feedStore = ownedStore(() => ({
     queryKey,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<Feed>(`/api/schedule/${target}/${id}`, signal),

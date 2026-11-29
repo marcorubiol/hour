@@ -18,7 +18,7 @@
 
   import { docTitle } from '$lib/doc-title';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -64,7 +64,7 @@
   let canEdit = $derived(Boolean(workspace) && !isGuestIn(workspace));
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['venue', workspaceId, slug] as const,
       enabled: Boolean(slug && workspaceId),
       // A 404 is the answer: no retries.

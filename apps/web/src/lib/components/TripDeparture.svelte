@@ -22,7 +22,7 @@
    * never leaves it; only the hour the person confirms is sent.
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { addToast } from '$lib/components/Toast.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
@@ -75,7 +75,7 @@
   let onDay = $derived(tripDay(trip, tz) === dayKeyInTz(now.toISOString(), tz));
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['trip-departure', trip.id, piece ? 'piece' : 'compact', locale] as const,
       // Asked only when there is something to offer: an hour to set, the day of
       // the trip where «Salimos ahora» lives, or a departure that may still be undone.

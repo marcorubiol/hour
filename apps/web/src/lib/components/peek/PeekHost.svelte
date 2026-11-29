@@ -37,6 +37,13 @@
 
   let target = $derived(currentPeek());
   let key = $derived(target ? formatPeek(target) : '');
+  // What the record was opened with, kept after the sheet closes. A record's
+  // props are getters: closing makes `target` null BEFORE its branch is torn
+  // down, and a record still loading (a query that answers mid-close, a
+  // teardown) reads them once more. It reads the last thing it was, never null;
+  // whether a record is drawn at all still asks `target`.
+  let lastShown: PeekTarget | null = null;
+  let shown = $derived.by(() => (target ? (lastShown = target) : lastShown));
 
   // The records are each a page of their own, and Hoy paints without any:
   // each kind's code arrives the first time a peek of it opens ($lib/lazy).
@@ -163,20 +170,22 @@
   onback={backInPeek}
 >
   {#key key}
-    {#if target?.kind === 'date' && records.date.component}
-      <records.date.component id={target.id} />
-    {:else if target?.kind === 'bolo' && records.bolo.component}
-      <records.bolo.component projectId={target.projectId} id={target.id} />
-    {:else if target?.kind === 'performance' && records.performance.component}
-      <records.performance.component workspaceSlug={target.ws} slug={target.slug} inPeek />
-    {:else if target?.kind === 'conversation' && records.conversation.component}
-      <records.conversation.component workspaceSlug={target.ws} slug={target.slug} inPeek />
-    {:else if target?.kind === 'person' && records.person.component}
-      <records.person.component workspaceSlug={target.ws} slug={target.slug} inPeek />
-    {:else if target?.kind === 'organization' && records.organization.component}
-      <records.organization.component workspaceSlug={target.ws} slug={target.slug} inPeek />
-    {:else if target?.kind === 'venue' && records.venue.component}
-      <records.venue.component workspaceSlug={target.ws} slug={target.slug} inPeek />
+    {#if target}
+      {#if shown?.kind === 'date' && records.date.component}
+        <records.date.component id={shown.id} />
+      {:else if shown?.kind === 'bolo' && records.bolo.component}
+        <records.bolo.component projectId={shown.projectId} id={shown.id} />
+      {:else if shown?.kind === 'performance' && records.performance.component}
+        <records.performance.component workspaceSlug={shown.ws} slug={shown.slug} inPeek />
+      {:else if shown?.kind === 'conversation' && records.conversation.component}
+        <records.conversation.component workspaceSlug={shown.ws} slug={shown.slug} inPeek />
+      {:else if shown?.kind === 'person' && records.person.component}
+        <records.person.component workspaceSlug={shown.ws} slug={shown.slug} inPeek />
+      {:else if shown?.kind === 'organization' && records.organization.component}
+        <records.organization.component workspaceSlug={shown.ws} slug={shown.slug} inPeek />
+      {:else if shown?.kind === 'venue' && records.venue.component}
+        <records.venue.component workspaceSlug={shown.ws} slug={shown.slug} inPeek />
+      {/if}
     {/if}
   {/key}
 </Peek>

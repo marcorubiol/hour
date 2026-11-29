@@ -56,7 +56,7 @@
    * show, the new stage's destination OFFERS that show's venue on focus.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { mutateJSON } from '$lib/api';
   import { invalidateDateFeeds } from '$lib/date';
   import { t, type Locale } from '$lib/i18n';
@@ -123,7 +123,7 @@
   const queryKey = $derived(['travel-stages', id] as const);
 
   type Feed = StagesFeed;
-  const feedStore = toStore(() => stagesQuery(id));
+  const feedStore = ownedStore(() => stagesQuery(id));
   const feed = createQuery(feedStore);
 
   /** Every IANA name this browser knows: the edit form's list for a zone
@@ -153,7 +153,7 @@
      hangs theirs; whoever edits the trip, anyone's (and takes any off). */
   const meQuery = createQuery(meQueryOptions());
   let me = $derived($meQuery.data?.person_id ?? null);
-  const teamQuery = createQuery(toStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [])));
+  const teamQuery = createQuery(ownedStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [])));
   let names = $derived(new Map(($teamQuery.data?.items ?? []).map((m) => [m.person_id, m.full_name] as [string, string])));
   let production = $derived($feed.data?.can_edit ?? false);
   let ticketsAdd = $derived(!readonly && (production || Boolean(me && going.includes(me))));

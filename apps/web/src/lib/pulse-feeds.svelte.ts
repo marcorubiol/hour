@@ -11,7 +11,8 @@
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { page } from '$app/state';
-import { fromStore, toStore } from 'svelte/store';
+import { fromStore } from 'svelte/store';
+import { ownedStore } from '$lib/owned-store.svelte';
 import { fetchJSON } from '$lib/api';
 import { newestUnder } from '$lib/offline/query-cache';
 import { bookingModeOf } from '$lib/booking-mode';
@@ -62,7 +63,7 @@ export function createPulseFeeds(today: () => string) {
   // and widening that URL would make every surface pay for the axis.
   const perf = fromStore(
     createQuery(
-      toStore(() => ({
+      ownedStore(() => ({
         queryKey: ['pulse-performances', today()] as const,
         staleTime: 5 * 60_000,
         // A new day is a new key: the last answer shows until today's lands
@@ -80,7 +81,7 @@ export function createPulseFeeds(today: () => string) {
   );
   const dates = fromStore(
     createQuery(
-      toStore(() => ({
+      ownedStore(() => ({
         queryKey: ['pulse-dates', datesFrom()] as const,
         staleTime: 5 * 60_000,
         placeholderData: (prev: { items: DateEvent[] } | undefined) =>
@@ -96,7 +97,7 @@ export function createPulseFeeds(today: () => string) {
   );
   const team = fromStore(
     createQuery(
-      toStore(() =>
+      ownedStore(() =>
         teamQueryOptions(
           workspaces.map((w) => w.id),
           { enabled: Boolean(personId) },

@@ -105,8 +105,15 @@ test.describe('la temporada por línea (ADR-135)', () => {
     await expect(season).toBeVisible({ timeout: 30_000 });
     // Sin historial: nunca contactadas (la relación se deriva, ADR-138).
     const never = season.locator('[data-line="sin"] .season__item', { has: page.locator('[data-stage="to_write"]') });
+    const segment = Number(await never.locator('.season__n').textContent());
     await never.click();
     await expect(page).toHaveURL(/etapa=por-escribir.*linea=sin|linea=sin.*etapa=por-escribir/);
+    // The segment counts the season: the tab it lands on is that season's, with the same figure
+    // (the audit of 29-11: the tabs counted every season, 53 against the bar's 45).
+    await expect(page).toHaveURL(/temporada=actual/);
+    const tab = page.locator('.conversations__chip[data-chip="por-escribir"]');
+    await expect(tab).toHaveAttribute('aria-current', 'page');
+    await expect(tab.locator('.conversations__chip-n')).toHaveText(String(segment), { timeout: 30_000 });
     await page.getByRole('searchbox').fill('E2E Línea');
     await expect(page.locator('[data-testid="conversation-row"]', { hasText: NO_LINE })).toHaveCount(1, { timeout: 30_000 });
     await expect(page.locator('[data-testid="conversation-row"]', { hasText: IN_LINE })).toHaveCount(0);

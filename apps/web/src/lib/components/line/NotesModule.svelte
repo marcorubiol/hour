@@ -17,7 +17,7 @@
 
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { env } from '$env/dynamic/public';
   import YNotes from '$lib/components/YNotes.svelte';
   import LineModule from './LineModule.svelte';
@@ -62,7 +62,7 @@
     return (await res.json()) === true;
   }
 
-  const permOptions = toStore(() => {
+  const permOptions = ownedStore(() => {
     const projectId = line.project_id;
     return {
       queryKey: ['line-notes-perm', projectId] as const,

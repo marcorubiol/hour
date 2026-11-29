@@ -21,7 +21,7 @@
   import WorkspaceTexts from './WorkspaceTexts.svelte';
   import WorkspaceLogo from './WorkspaceLogo.svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { page } from '$app/state';
   import { fetchJSON } from '$lib/api';
   import { ISSUER_FISCAL_FIELDS, type WorkspaceFiscalResponse } from '$lib/fiscal';
@@ -35,7 +35,7 @@
   let fiscalKey = $derived(['workspace-fiscal', workspaceId ?? ''] as const);
   let fiscalEndpoint = $derived(`/api/workspaces/${workspaceId}/fiscal`);
   const fiscalQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: fiscalKey,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<WorkspaceFiscalResponse>(fiscalEndpoint, signal),

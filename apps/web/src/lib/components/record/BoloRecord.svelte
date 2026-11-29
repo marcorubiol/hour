@@ -34,7 +34,7 @@
    */
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { addToast } from '$lib/components/Toast.svelte';
   import Button from '$lib/components/Button.svelte';
@@ -92,7 +92,7 @@
   /** The reader's day: the line of today, and what is past and what is coming. */
   const today = localDayISO();
 
-  const bolosQuery = createQuery(toStore(() => ({ ...projectBolosQueryOptions(projectId), retry: retryLoad })));
+  const bolosQuery = createQuery(ownedStore(() => ({ ...projectBolosQueryOptions(projectId), retry: retryLoad })));
   // The project feed carries the whole MoneyBolo row; `BoloLite` is its pick.
   let bolo = $derived((($bolosQuery.data?.items ?? []) as unknown as MoneyBolo[]).find((b) => b.id === id) ?? null);
 
@@ -107,7 +107,7 @@
   // record links from the facts (ADR-159). The conversation's own read, the
   // one its record uses, so a bolo opened from there costs nothing.
   const convQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation', workspaceSlug, bolo?.conversation_id ?? ''] as const,
       enabled: Boolean(workspaceSlug && bolo?.conversation_id),
       retry: retryLoad,
@@ -121,7 +121,7 @@
   let payer = $derived($convQuery.data?.item.organization ?? null);
 
   const invoicesQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['invoices', 'project', projectId] as const,
       enabled: Boolean(bolo),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -129,7 +129,7 @@
     })),
   );
   const expensesQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['expenses', 'bolo', id] as const,
       enabled: Boolean(bolo),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -141,7 +141,7 @@
   // from this bolo (the link is money, read through its own gate).
   type PerfLite = { id: string; slug: string | null; performed_at: string; status: string; venue_name: string | null; city: string | null };
   const functionsQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const from = bolo?.first_performed_at?.slice(0, 10) ?? null;
       const to = bolo?.last_performed_at?.slice(0, 10) ?? from;
       return {
@@ -167,7 +167,7 @@
   let functions = $derived($functionsQuery.data ?? []);
 
   // Only an explicit «no» hides it (the RPC still gates the write).
-  const planAccessQuery = createQuery(toStore(() => ({ ...planAccessQueryOptions(projectId), enabled: Boolean(bolo) })));
+  const planAccessQuery = createQuery(ownedStore(() => ({ ...planAccessQueryOptions(projectId), enabled: Boolean(bolo) })));
   let canAddFunction = $derived(lensOn('planner') && $planAccessQuery.data?.edit !== false);
   // «+ función» opens the shell's one quick add (tarea 135), with the
   // project, this bolo (and so its room) and no line already said.
@@ -212,7 +212,7 @@
   // payment there when there is no issued document): the documents bring
   // their own.
   const boloPaymentsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['payments', 'bolo', id] as const,
       enabled: Boolean(bolo),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -296,7 +296,7 @@
   // Cuentas (ADR-295): the company's data first, then the client's.
   let draft = $derived(lensOn('books') && money?.doc?.status === 'draft' ? money.doc : null);
   const issuerQuery = createQuery(
-    toStore(() => ({ ...workspaceFiscalQueryOptions(bolo?.project?.workspace_id), enabled: Boolean(draft && bolo?.project?.workspace_id) })),
+    ownedStore(() => ({ ...workspaceFiscalQueryOptions(bolo?.project?.workspace_id), enabled: Boolean(draft && bolo?.project?.workspace_id) })),
   );
   let draftWords = $derived.by(() => {
     if (!draft) return null;

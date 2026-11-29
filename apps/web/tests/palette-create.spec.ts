@@ -82,4 +82,23 @@ test.describe('⌘K creates (ADR-139)', () => {
     await page.keyboard.press('n');
     await expect(page.getByRole('dialog', { name: 'Add' }).getByRole('option').first()).toContainText(/task/i);
   });
+
+  test('search: nothing found is said, and Esc gives the focus back to what opened it', async ({ page }) => {
+    // The audit of 29-11: a search with no match showed its title and «Create»
+    // alone, and Esc left the focus on <body>. Read only: nothing is created.
+    test.setTimeout(60_000);
+    await page.goto('/h/today?scope=s:playwright');
+    await waitForLoaded(page);
+    const opener = page.locator('.field__open');
+    await opener.focus();
+    await page.keyboard.press('Enter');
+    const palette = page.getByRole('dialog', { name: 'Search' });
+    await expect(palette).toBeVisible();
+    await palette.getByRole('textbox').fill('qqqxxyy');
+    await expect(palette.locator('.cmdk__empty')).toBeVisible({ timeout: 15_000 });
+    await expect(palette.getByRole('option', { name: /qqqxxyy/ }).first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(palette).toBeHidden();
+    await expect(opener).toBeFocused();
+  });
 });

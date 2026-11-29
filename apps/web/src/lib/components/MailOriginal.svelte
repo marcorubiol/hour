@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import {
@@ -29,7 +29,7 @@
   const locale = appLocale();
 
   const original = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mail-original', conversationId, eventId] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<MailOriginal>(originalUrl(conversationId, eventId), signal),

@@ -66,6 +66,31 @@ test.describe('the agenda (ADR-211)', () => {
     expect(await legs.first().innerText()).toMatch(/→|\s/);
   });
 
+  test('NOTHING CLAIMED BEFORE EVERY READ IS IN: no free nights while the dates are on their way, and a failure is said', async ({ page }) => {
+    // The audit of 29-11: with `/api/dates` slow or failing, the agenda said
+    // «19 noches libres» for ~7 s with the trip that fills them missing.
+    test.setTimeout(60_000);
+    let fail = true;
+    await page.route('**/api/dates**', async (route) => {
+      if (fail) return route.abort();
+      return route.continue();
+    });
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await expect(page.locator('.ag [role="status"]')).toBeVisible({ timeout: 15_000 });
+    for (let i = 0; i < 6; i++) {
+      await expect(page.getByTestId('agenda-free')).toHaveCount(0);
+      if (await page.locator('.cal__fail').isVisible()) break;
+      await page.waitForTimeout(1_000);
+    }
+    // The retries run out: the failure is said, with the way back.
+    await expect(page.locator('.cal__fail')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('agenda-free')).toHaveCount(0);
+    fail = false;
+    await page.locator('.cal__fail').getByRole('button').click();
+    await expect(page.locator('.cal__fail')).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator('.ag [role="status"]')).toHaveCount(0, { timeout: 15_000 });
+  });
+
   test('WHAT IS OPEN IS GREY, AMBER ONLY WITH HURRY, AND ONLY IN THE NEXT TWO WEEKS', async ({ page }) => {
     await agenda(page);
     const words = page.getByTestId('agenda-missing');

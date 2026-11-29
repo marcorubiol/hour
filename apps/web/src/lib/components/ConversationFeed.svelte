@@ -16,7 +16,7 @@
    */
 
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import ChatRow from '$lib/components/ChatRow.svelte';
   import ChatDone from '$lib/components/ChatDone.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -93,7 +93,7 @@
   });
 
   const feedQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       // One builder for key and URL ($lib/conversation-feed-query): the frame warms this read.
       ...conversationFeedQueryOptions(filters, { q, limit, tag }),
       enabled: filters.enabled,

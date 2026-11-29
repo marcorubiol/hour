@@ -21,7 +21,7 @@
   import Segmented from '$lib/components/Segmented.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { copyText } from '$lib/clipboard';
   import { dayMonthLong } from '$lib/datetime';
@@ -53,7 +53,7 @@
   const queryClient = useQueryClient();
   let queryKey = $derived(['bolo-access', boloId] as const);
   const accessQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey,
       enabled: Boolean(boloId),
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<BoloAccess>(`/api/bolos/${boloId}/access`, signal),

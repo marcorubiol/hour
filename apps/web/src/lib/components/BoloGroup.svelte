@@ -25,7 +25,7 @@
   import type { NavWorkspace } from '$lib/nav';
   import { conversationsListHref } from '$lib/conversations-return.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick } from 'svelte';
   import { fetchJSON } from '$lib/api';
   import { docTitle } from '$lib/doc-title';
@@ -70,7 +70,7 @@
   let queryKey = $derived(['bolo-board', performanceId] as const);
 
   const boardQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey,
       enabled: Boolean(performanceId),
       staleTime: 0,
@@ -84,7 +84,7 @@
 
   // Quién lo lee: la misma clave que la línea de audiencia del hilo.
   const audienceQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['thread-audience', 'bolo', board?.bolo?.id ?? '', facetId ?? ''] as const,
       enabled: Boolean(board?.bolo?.id && thread),
       staleTime: 5 * 60_000,

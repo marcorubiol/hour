@@ -7,11 +7,11 @@
  * multi-month agenda feeds. It MUST be called synchronously from the
  * page's component init so the query-client context resolves, and every
  * reactive input arrives as a GETTER — the option builders call them
- * inside `toStore`, so the queries keep tracking the page's `$state`/
+ * inside `ownedStore`, so the queries keep tracking the page's `$state`/
  * `$derived` across the module boundary.
  */
 import { createQuery, keepPreviousData, type QueryClient } from '@tanstack/svelte-query';
-import { toStore } from 'svelte/store';
+import { ownedStore } from '$lib/owned-store.svelte';
 import { fetchJSON } from '$lib/api';
 import { addDaysIso, addMonths, monthSpanWeeks, type PlannerView } from '$lib/planner';
 import { teamQueryOptions } from '$lib/nav-queries';
@@ -455,7 +455,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
   // Agenda has its own multi-month feed (below); don't double-fetch the grid
   // window while it is showing. THE MONTH GROWS AS YOU SCROLL (ADR-209): the
   // window it had stays on the paper while the wider one arrives.
-  const perfOptions = toStore(() => {
+  const perfOptions = ownedStore(() => {
     const k = feedKey;
     return {
       ...gridFeedOptions(k).performances,
@@ -463,7 +463,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
       placeholderData: keepPreviousData,
     };
   });
-  const datesOptions = toStore(() => {
+  const datesOptions = ownedStore(() => {
     const k = feedKey;
     return {
       ...gridFeedOptions(k).dates,
@@ -477,7 +477,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
   // render no blackouts, surface nothing. The `absent` marker is what
   // hides the blackout-creation entry points (no write UI over a missing
   // table).
-  const availabilityOptions = toStore(() => {
+  const availabilityOptions = ownedStore(() => {
     const k = feedKey;
     return {
       ...gridFeedOptions(k).availability,
@@ -487,14 +487,14 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
   // Team of every visible workspace — person names for clash cards and rail
   // labels, and the project pool the person axis infers from. One builder in
   // $lib/nav-queries, shared with the shell and the blackout dialog.
-  const teamOptions = toStore(() => teamQueryOptions(inputs.teamWorkspaceIds()));
+  const teamOptions = ownedStore(() => teamQueryOptions(inputs.teamWorkspaceIds()));
 
   // ── Decisions window (ADR-080 §4) — same scope filter as the month
   // feed; ?notice=1 opts into hold_notice_days (ADR-080 §2) and is what
   // exposes this fetch to a pre-migration DB — so it degrades to `absent`
   // (contract § Graceful absence: band + decision segments of the stats strip
   // simply stay off, zero errors surfaced). ─────────────────────────────
-  const decisionsPerfOptions = toStore(() => {
+  const decisionsPerfOptions = ownedStore(() => {
     const k = feedKey;
     return { ...decisionsFeedOptions(k, inputs.todayIso), enabled: !k.unresolved };
   });
@@ -512,21 +512,21 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
     unresolved: inputs.scopeUnresolved(),
     ...inputs.filterIds(),
   });
-  const agendaPerfOptions = toStore(() => {
+  const agendaPerfOptions = ownedStore(() => {
     const k = agendaFeedKey;
     return {
       ...agendaFeedOptions(k).performances,
       enabled: (inputs.view() === 'agenda' || inputs.view() === 'board') && !k.unresolved,
     };
   });
-  const agendaDatesOptions = toStore(() => {
+  const agendaDatesOptions = ownedStore(() => {
     const k = agendaFeedKey;
     return {
       ...agendaFeedOptions(k).dates,
       enabled: (inputs.view() === 'agenda' || inputs.view() === 'board') && !k.unresolved,
     };
   });
-  const agendaAvailabilityOptions = toStore(() => {
+  const agendaAvailabilityOptions = ownedStore(() => {
     const k = agendaFeedKey;
     return {
       ...agendaFeedOptions(k).availability,
@@ -540,7 +540,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
   // because a project fell out of scope reads as losing it. Graceful
   // absence (contract §6): a pre-migration DB 404s the feed — the margin
   // reads empty and the `absent` marker hides the writer.
-  const agendaNotesOptions = toStore(() => {
+  const agendaNotesOptions = ownedStore(() => {
     const k = agendaFeedKey;
     return {
       ...agendaFeedOptions(k).notes,
@@ -550,7 +550,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
 
   // The Day's post-its — one day, mine, same graceful absence as the
   // agenda's margin (a pre-migration DB hides the writer, never errors).
-  const dayNotesOptions = toStore(() => {
+  const dayNotesOptions = ownedStore(() => {
     const day = inputs.selectedDay();
     return {
       queryKey: ['planner-day-notes', day] as const,

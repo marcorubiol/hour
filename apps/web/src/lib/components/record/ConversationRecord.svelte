@@ -47,7 +47,7 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick } from 'svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
@@ -124,7 +124,7 @@
   type Conversation = ConversationItem & { private: boolean; can_edit: boolean; can_set_private: boolean };
 
   const convQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation', workspaceSlug, slug] as const,
       // A 404 is the answer (someone else's private one, or no Converses):
       // retrying only keeps «Loading…» on screen (`permisos.md` § 7).
@@ -143,7 +143,7 @@
   // Sus bolos (ADR-138 § 3): fecha y estado, sin dinero. Quien no tiene
   // `read:performance` en el proyecto recibe la lista vacía y no los ve.
   const bolosQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-bolos', conv?.id ?? ''] as const,
       enabled: Boolean(conv?.id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -175,7 +175,7 @@
 
   // ── Lo hablado con fuera ──
   const eventsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-events', conv?.id ?? ''] as const,
       enabled: Boolean(conv?.id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -218,7 +218,7 @@
   });
 
   const mailQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mail-accounts', conv?.workspace_id ?? ''] as const,
       enabled: Boolean(conv?.workspace_id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -232,7 +232,7 @@
   // ── El hilo del equipo, intercalado ──
   let teamKey = $derived(['conversation-thread', conv?.id ?? ''] as const);
   const teamQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: teamKey,
       enabled: Boolean(conv?.id),
       // Siempre viejo: volver a la pestaña recarga (refetchOnWindowFocus).

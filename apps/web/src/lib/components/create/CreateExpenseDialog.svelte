@@ -7,7 +7,7 @@
    * Money module) still mounts `ExpenseDialog` with that one anchor.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import ExpenseDialog from '$lib/components/ExpenseDialog.svelte';
   import { scopeBolosQueryOptions } from '$lib/bolo-queries';
   import { expenseAnchors } from '$lib/expense';
@@ -27,7 +27,7 @@
 
   const locale = appLocale();
   const bolosQuery = createQuery(
-    toStore(() => scopeBolosQueryOptions({ projectIds: scope.projectIds, workspaceIds: scope.workspaceIds }, open)),
+    ownedStore(() => scopeBolosQueryOptions({ projectIds: scope.projectIds, workspaceIds: scope.workspaceIds }, open)),
   );
   let bolos = $derived(($bolosQuery.data?.items ?? []).filter((b) => boloInScope(scope, b)));
   let lineById = $derived(new Map(lines.map((l) => [l.id, l])));

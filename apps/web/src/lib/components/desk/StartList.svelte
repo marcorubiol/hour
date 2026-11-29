@@ -17,7 +17,7 @@
    * al día», que mentiría mientras la lista vive.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { appLocale, t, tradeOf } from '$lib/i18n';
   import { spaceName } from '$lib/utils/identity';
   import type { NavWorkspace } from '$lib/nav';
@@ -60,7 +60,7 @@
   let sees = $derived(seesStart(workspace?.my_role));
   // Not asked by whoever hid it, nor by whoever cannot see it.
   let wanted = $derived(sees && help.ready && !Object.hasOwn(help.seen, START_HIDDEN_KEY));
-  const startQuery = createQuery(toStore(() => startQueryOptions(workspace?.id, wanted)));
+  const startQuery = createQuery(ownedStore(() => startQueryOptions(workspace?.id, wanted)));
 
   $effect(() => {
     holding = wanted && $startQuery.isPending;

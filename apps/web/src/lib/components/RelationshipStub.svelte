@@ -14,7 +14,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { appLocale, t } from '$lib/i18n';
   import { viewerTimeZone } from '$lib/datetime';
   import { conversationTitle, relationInputOf, type ConversationItem } from '$lib/conversation';
@@ -35,9 +35,9 @@
   const locale = appLocale();
   const tz = viewerTimeZone();
 
-  // By id, not slug: a slug repeats across spaces (ADR-024). `toStore`
+  // By id, not slug: a slug repeats across spaces (ADR-024). `ownedStore`
   // re-runs the query when navigation changes the project.
-  const query = createQuery(toStore(() => relationStubQueryOptions(projectId)));
+  const query = createQuery(ownedStore(() => relationStubQueryOptions(projectId)));
 
   let items = $derived($query.data?.items ?? []);
   let total = $derived($query.data?.total ?? 0);

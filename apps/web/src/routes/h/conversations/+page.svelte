@@ -52,10 +52,10 @@
   import Chip from '$lib/components/Chip.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import { tick, untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { STAGES, STAGE_SLUG, defaultStage, type Stage } from '$lib/conversation-stage';
   import { ZONE_NAMES } from '$lib/zones';
-  import { MAILOUT_PICKS, NO_LINE, ORG_CLASSES, ZONA_MAX, parseListFilter, type MailoutPick, type OverviewResponse } from '$lib/conversation-overview';
+  import { MAILOUT_PICKS, NO_LINE, ORG_CLASSES, ZONA_MAX, parseListFilter, stageFigures, type MailoutPick, type OverviewResponse } from '$lib/conversation-overview';
   import type { ConversationFeedView, FeedConversationView, FeedThreadRow } from '$lib/conversation-feed';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { lazy } from '$lib/lazy.svelte';
@@ -183,7 +183,7 @@
     return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
   }
   // The vocabulary is names, not data; it is asked only by who reads conversations.
-  const tagsQuery = createQuery(toStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
+  const tagsQuery = createQuery(ownedStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
 
   let workspaces = $derived<NavWorkspace[]>($workspacesQuery.data?.items ?? []);
   let workspaceSlugById = $derived(new Map(workspaces.map((w) => [w.id, w.slug])));
@@ -367,7 +367,7 @@
   let lineNameById = $derived(new Map(lineIndex.map((l) => [l.id, l.name])));
 
   const mailoutsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout-options', filterIds.projectIds, filterIds.workspaceIds] as const,
       enabled: !scopeUnresolved && !noAccess && canBulkSend(chip),
       queryFn: ({ signal }: { signal: AbortSignal }) => {
@@ -425,13 +425,21 @@
   //    is a quiet tab apart: they are not salas. ──
   type ListChip = 'stage' | 'equipo';
   let listChip = $derived<ListChip>(chip === TEAM ? 'equipo' : 'stage');
+  // The season (and a line of it) is a set the tabs can split: a tab taken
+  // from «Ver las 54» stays in those 54, and its figure says so (`stageFigures`).
+  let inSeasonTabs = $derived(Boolean(listFilter.temporada && !listFilter.relacion));
   let acrossStages = $derived(
-    q !== '' || Boolean(listFilter.turno || listFilter.temp || listFilter.envio || listFilter.temporada || listFilter.relacion),
+    q !== '' ||
+      Boolean(listFilter.turno || listFilter.temp || listFilter.envio || listFilter.relacion) ||
+      Boolean(listFilter.temporada && !listFilter.etapa),
   );
-  /** A tab's link: the scope, the tag, the area, the type and the order stay; the rest goes. */
+  /** A tab's link: the scope, the tag, the area, the type and the order stay, and the season with its line; the rest goes. */
   function stageHref(st: Stage | 'equipo'): string {
     const params = new URLSearchParams(page.url.searchParams);
-    for (const k of ['turno', 'temp', 'view', 'tipo', 'relacion', 'temporada', 'linea', 'envio', 'r', 'q', 'etapa']) params.delete(k);
+    const keep = st !== 'equipo' && inSeasonTabs ? ['temporada', 'linea'] : [];
+    for (const k of ['turno', 'temp', 'view', 'tipo', 'relacion', 'temporada', 'linea', 'envio', 'r', 'q', 'etapa']) {
+      if (!keep.includes(k)) params.delete(k);
+    }
     if (st === 'equipo') {
       for (const k of ['orden', 'zona', 'clase']) params.delete(k);
       params.set('etiqueta', TEAM);
@@ -446,7 +454,7 @@
   // The figures: the panel's read (one request, ADR-117) with the tag filter;
   // the team's, what is new in the bolos' threads (the Equipo tab's list).
   const countsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds, tagFilter ?? ALL] as const,
       enabled: !scopeUnresolved && !noAccess,
       queryFn: ({ signal }: { signal: AbortSignal }) => {
@@ -461,7 +469,7 @@
     })),
   );
   const teamQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...conversationFeedQueryOptions(filterIds, { tag: TEAM }),
       enabled: !scopeUnresolved,
     })),
@@ -470,6 +478,8 @@
   // figures would not be the list's, so the tabs go without a figure.
   let placed = $derived(Boolean(listFilter.zona || listFilter.clase));
   let stageCounts = $derived($countsQuery.data?.stages ?? null);
+  /** Each tab's figure: the list's under the filter on (`stageFigures`), or none; never one from a wider set. */
+  let tabFigures = $derived($countsQuery.data && !q ? stageFigures($countsQuery.data, listFilter) : null);
   /** The stage on screen: the one asked, else Hablando (or the first with something); none across stages. */
   let activeStage = $derived<Stage | null>(
     listChip === 'equipo' || acrossStages ? null : (listFilter.etapa ?? defaultStage(stageCounts)),
@@ -615,10 +625,9 @@
     if (to?.url.hash === '#lista') listHeading?.focus({ preventScroll: true });
   });
 
-  /** A season segment, in Envíos: Conversaciones with that relation in the season (and its line). */
-  /** A stage of the season bar (ADR-261): that tab, with its line. */
+  /** A stage of the season bar (ADR-261): that tab in the season, with its line: the bar's figure is the list's. */
   async function filterSeasonStage(stage: Stage, linea?: string) {
-    await goto(conversationsHref(`etiqueta=sales&etapa=${STAGE_SLUG[stage]}${linea ? `&linea=${linea}` : ''}`));
+    await goto(conversationsHref(`etiqueta=sales&temporada=actual&etapa=${STAGE_SLUG[stage]}${linea ? `&linea=${linea}` : ''}`));
     await showList();
   }
   /** A line's name in the season: that line, every relation (ADR-135). */
@@ -1036,8 +1045,8 @@
         <div class="conversations__chips">
           <nav class="listfilter conversations__chiprow" aria-label={t('stage.tabs_label', locale)}>
             {#each shownStages as st (st)}
-              {@const n = placed ? null : (stageCounts?.[st].count ?? null)}
-              {@const due = placed ? 0 : (stageCounts?.[st].due ?? 0)}
+              {@const n = tabFigures?.[st].count ?? null}
+              {@const due = tabFigures?.[st].due ?? 0}
               <a
                 class="listfilter__opt conversations__chip"
                 class:conversations__folded={st === 'not_now'}
