@@ -184,7 +184,8 @@ export function googleSearch(key: string): SearchProvider {
 /** A kept place's name, address and link, asked fresh (Place Details Pro). */
 export async function placeDetails(call: MapsCall, key: string, id: string, lang: string): Promise<{ name: string | null; address: string | null; maps_uri: string | null } | null> {
   await ticket(call, 'details');
-  const res = await call.fetch(`${PLACES_DETAILS_URL}${encodeURIComponent(id)}?languageCode=${encodeURIComponent(lang)}`, {
+  const fetchFn = call.fetch;
+  const res = await fetchFn(`${PLACES_DETAILS_URL}${encodeURIComponent(id)}?languageCode=${encodeURIComponent(lang)}`, {
     headers: { 'x-goog-api-key': key, 'x-goog-fieldmask': 'displayName,formattedAddress,googleMapsUri' },
   });
   if (!res.ok) return null;

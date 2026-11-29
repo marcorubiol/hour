@@ -76,7 +76,9 @@ export async function cached<T>(cache: Cache | null | undefined, parts: readonly
 
 /** A GET or POST that must answer 200 with JSON; anything else is an error worth a log line. */
 export async function getJSON<T>(call: { fetch: typeof fetch }, label: string, url: string, init?: RequestInit): Promise<T> {
-  const res = await call.fetch(url, init);
+  // Unbound on purpose: in a Worker, `obj.fetch(...)` throws «Illegal invocation».
+  const fetchFn = call.fetch;
+  const res = await fetchFn(url, init);
   if (!res.ok) throw new Error(`${label} ${res.status}: ${(await res.text()).slice(0, 300)}`);
   return (await res.json()) as T;
 }
