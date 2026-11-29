@@ -878,9 +878,9 @@
 
     /* La hoja (ADR-300): la ficha de una cosa sobre la lente, que se sigue
        leyendo debajo, así que su velo es más ligero que el de un diálogo.
-       En el móvil sube desde abajo con dos alturas (media, `SHEET_MEDIUM`
-       en $lib/sheet, y casi entera, que deja ver `--sheet-top` de la lente);
-       en el escritorio es un diálogo centrado. */
+       En el móvil sube desde abajo hasta casi arriba (deja ver `--sheet-top`
+       de la lente; una sola altura, ADR-302); en el escritorio es un diálogo
+       centrado. */
     --peek-backdrop: color-mix(in srgb, var(--black) 16%, transparent);
     --sheet-top: var(--lensbar-height);
     --sheet-radius: var(--radius-xl);

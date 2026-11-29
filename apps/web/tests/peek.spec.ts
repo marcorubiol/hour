@@ -18,8 +18,9 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  *   - a date, which has no page, opens in the sheet too;
  *   - another record opened from inside replaces the first, with one way back
  *     by name, and closing goes back to the lens in one gesture;
- *   - on a phone the sheet rises from below to half the screen, and a
- *     performance opens there too (no longer its page).
+ *   - on a phone the sheet rises from below to almost the top (one height,
+ *     ADR-302: a strip of the lens stays in sight), and a performance opens
+ *     there too (no longer its page).
  *
  * Conversations is the exception since ADR-176: at ≥ 75rem a row opens its
  * conversation in the pane beside the list (`?abierta=`), narrower its page;
@@ -213,7 +214,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test('a date rises to half the screen; × and the system Back close it', async ({ page }) => {
+  test('a date rises to almost the top; × and the system Back close it', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
@@ -224,11 +225,12 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await slip.click();
     const peek = page.getByTestId('peek');
     await expect(peek).toBeVisible({ timeout: 15_000 });
-    // Half height: the lens is still there above it, veiled.
+    // One height, almost the top: a strip of the lens is still there above it.
     const sheet = page.getByTestId('peek-sheet');
     await expect
       .poll(async () => (await sheet.boundingBox())?.y ?? 0, { timeout: 5_000 })
-      .toBeGreaterThan(844 * 0.3);
+      .toBeLessThan(844 * 0.15);
+    expect((await sheet.boundingBox())!.y).toBeGreaterThan(0);
     expect((await sheet.boundingBox())!.width).toBeGreaterThanOrEqual(389);
     // The × names where it goes back to, never the bare word «Close» (mobile-guard).
     await expect(peek.getByTestId('peek-close')).toHaveAccessibleName(/^Close and go back to /);

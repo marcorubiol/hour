@@ -2,7 +2,7 @@
   /**
    * Peek: la hoja (ADR-300, sobre ADR-139 p1 A). La ficha de una cosa,
    * siempre en la misma superficie: en el móvil, una hoja que sube desde
-   * abajo con dos alturas (media y casi entera) y se cierra deslizándola;
+   * abajo hasta casi arriba (una sola altura, ADR-302) y se cierra deslizándola;
    * en el escritorio, un diálogo centrado. Fuera de Conversaciones, que
    * conserva su segundo panel (ADR-176).
    *
@@ -19,15 +19,14 @@
    * por `onclose`: la dirección es la verdad y el anfitrión decide qué hay
    * abierto. El atrás del sistema llega como `popstate` y la cierra igual.
    *
-   * Gestos en el móvil: la cabeza y el asa se arrastran siempre. En el
-   * cuerpo, a media altura subir abre entera antes de desplazar el
-   * contenido, y arriba del todo bajar baja la hoja. Al soltar decide
-   * `$lib/sheet`.
+   * Gestos en el móvil: la cabeza y el asa se arrastran siempre; en el
+   * cuerpo, con el contenido arriba del todo, bajar baja la hoja. Al soltar,
+   * `$lib/sheet` decide si cierra o vuelve a su sitio.
    */
   import type { Snippet } from 'svelte';
   import { tick } from 'svelte';
   import { peekSheet, type ClosePeekOptions } from '$lib/peek.svelte';
-  import { SHEET_SLOP, dragY, settleSheet, sheetMediumY, sheetStopY, veilFor } from '$lib/sheet';
+  import { SHEET_SLOP, dragY, sheetCloses, veilFor } from '$lib/sheet';
 
   interface Props {
     open: boolean;
@@ -71,42 +70,38 @@
   let sheetEl: HTMLDivElement | undefined = $state();
   let bodyEl: HTMLDivElement | undefined = $state();
 
-  /** Cuánto ha bajado la hoja desde «entera», en px; null en el escritorio. */
+  /** Cuánto ha bajado la hoja desde su sitio, en px; null en el escritorio. */
   let y = $state<number | null>(null);
-  /** La hoja va a su escalón con transición (no mientras sigue al dedo). */
+  /** La hoja va a su sitio con transición (no mientras sigue al dedo). */
   let settling = $state(false);
   let height = 0;
-  let medium = 0;
-  let veil = $derived(phone && y !== null && height > 0 ? veilFor(y, height, medium) : 1);
+  let veil = $derived(phone && y !== null && height > 0 ? veilFor(y, height) : 1);
 
   function reducedMotion(): boolean {
     return matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
 
   function measure() {
-    if (!sheetEl) return;
-    height = sheetEl.offsetHeight;
-    medium = sheetMediumY(height, innerHeight);
+    if (sheetEl) height = sheetEl.offsetHeight;
   }
 
-  /** La hoja entra a media altura: subiendo desde abajo, o ya ahí si ha crecido desde lo tocado. */
+  /** La hoja entra en su sitio: subiendo desde abajo, o ya ahí si ha crecido desde lo tocado. */
   function place() {
+    settling = false;
     if (!phone) {
       y = null;
       return;
     }
     measure();
     if (peekSheet.morphing || reducedMotion()) {
-      settling = false;
-      y = medium;
+      y = 0;
       return;
     }
-    settling = false;
     y = height;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         settling = true;
-        y = medium;
+        y = 0;
       }),
     );
   }
@@ -129,18 +124,6 @@
   $effect(() => {
     void phone;
     if (dialogEl?.open) place();
-  });
-
-  $effect(() => {
-    if (!open || !phone) return;
-    const onResize = () => {
-      const wasFull = y !== null && y < 1;
-      measure();
-      settling = false;
-      y = wasFull ? 0 : medium;
-    };
-    addEventListener('resize', onResize);
-    return () => removeEventListener('resize', onResize);
   });
 
   /** Un cierre por cierre: un segundo Esc antes de que la dirección se mueva
@@ -225,12 +208,12 @@
   }
 
   /* ── ARRASTRAR (móvil) ── */
-  let drag: { y0: number; start: number; lastY: number; lastT: number; v: number; moved: boolean } | null = null;
+  let drag: { y0: number; lastY: number; lastT: number; v: number; moved: boolean } | null = null;
 
   function startDrag(clientY: number) {
     measure();
     const now = performance.now();
-    drag = { y0: clientY, start: y ?? medium, lastY: clientY, lastT: now, v: 0, moved: false };
+    drag = { y0: clientY, lastY: clientY, lastT: now, v: 0, moved: false };
     settling = false;
   }
 
@@ -242,7 +225,7 @@
     drag.lastT = now;
     const dy = clientY - drag.y0;
     if (Math.abs(dy) > SHEET_SLOP / 2) drag.moved = true;
-    y = dragY(drag.start, dy);
+    y = dragY(dy);
   }
 
   function endDrag() {
@@ -250,11 +233,11 @@
     const { v, moved } = drag;
     drag = null;
     if (!moved || y === null) return;
-    const stop = settleSheet(y, v, height, medium);
+    const closes = sheetCloses(y, v, height);
     const instant = reducedMotion();
     settling = !instant;
-    y = sheetStopY(stop, height, medium);
-    if (stop !== 'closed') return;
+    y = closes ? height : 0;
+    if (!closes) return;
     // Baja hasta fuera y después cierra: ya ha vuelto a la lente con el dedo.
     if (instant || !sheetEl) requestClose({ morph: false });
     else {
@@ -290,10 +273,7 @@
       const cy = e.touches[0]?.clientY;
       if (cy === undefined || y === null) return;
       if (!drag) {
-        const dy = cy - t0;
-        const expand = dy < -SHEET_SLOP && y > 1;
-        const pull = dy > SHEET_SLOP && body.scrollTop <= 0;
-        if (!expand && !pull) return;
+        if (cy - t0 <= SHEET_SLOP || body.scrollTop > 0) return;
         startDrag(cy);
       }
       e.preventDefault();
@@ -415,7 +395,7 @@
     }
 
     /* El móvil: la hoja desde abajo. Mide la pantalla menos la franja de la
-       lente y baja con `transform` hasta su escalón (Peek la coloca). */
+       lente y se mueve con `transform` (Peek la coloca). */
     .peek__sheet {
       position: absolute;
       inset-inline: 0;
