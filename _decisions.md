@@ -9825,3 +9825,13 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit; la rejilla del móvil de ADR-248 vuelve con él.
+
+## [2026-11-29] ADR-299 · En el Mes, la casilla entera abre el día y la celda no lleva «+» (enmienda ADR-139 «después» y ADR-251)
+
+**Contexto.** Marco (29-11, en producción, escritorio): en el Mes había que pulsar justo el número para abrir un día, cuando en el móvil vale toda la casilla; y al pasar el ratón por un día salía un «+» que despista, porque el «+» del marco (ADR-282, tecla `n`) ya añade.
+
+**Decisión.**
+1. **Un clic en el hueco libre de la casilla abre el día**, en todos los anchos (en el sitio, ADR-251). Lo que hay dentro con su propia puerta (una función, una fecha, un tramo, un monograma, la marca de choque, «+N más») la conserva. El número sigue siendo el único control enfocable del día (teclado y lector); la casilla es solo un blanco mayor para el puntero. El segundo clic de un doble clic no cierra el día: es del gesto de crear.
+2. **Fuera el «+» de la celda.** Para añadir en un día: el «+» del día abierto, el «+» del marco (que en el Mes toma el día abierto como su día; sin día abierto, el de siempre, `defaultCreateDay`), `n` con el foco en el día, y el doble clic o la pulsación larga en el hueco.
+
+**Cómo se revierte.** Devolver el botón `.cal__new` y su CSS a `MonthGrid.svelte`, quitar `cellClick` de las dos mitades de la celda y el `selected: openDay` de `viewCreateDay`.

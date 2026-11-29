@@ -1,13 +1,14 @@
 /**
  * Crear en el día que se señala (ADR-139, «después»: crear en la celda del
- * Mes). La celda no abre nada con un clic suelto (MonthGrid, «THE CELL IS NOT
- * A DOOR ANY MORE»): un clic perdido no puede proponer un bolo. Lo que sí
- * dice «aquí, este día» son tres gestos deliberados, y los tres acaban en la
- * MISMA puerta que el «+» de la celda (`onDayCreate(iso)` → `openCreate(iso)`
- * de la página), así que no hay una segunda alta:
+ * Mes). Un clic suelto en la celda abre el día, nunca el alta (ADR-299): un
+ * clic perdido no puede proponer un bolo. La celda ya no lleva «+»: el del
+ * marco toma el día abierto. Lo que sí dice «crear aquí, este día» son tres
+ * gestos deliberados, y los tres acaban en la MISMA puerta
+ * (`onDayCreate(iso)` → `openCreate(iso)` de la página), así que no hay una
+ * segunda alta:
  *
  * - el ratón: doble clic en el hueco libre de la celda;
- * - el dedo: una pulsación larga en ese hueco (el «+» no se ve sin hover);
+ * - el dedo: una pulsación larga en ese hueco;
  * - el teclado: `N` con el foco dentro de un día abre el alta en ESE día, en
  *   cualquier dibujo que marque sus días con `data-day` (Mes, Temporada,
  *   Agenda, Tablero). Sin un día enfocado, `N` sigue proponiendo el de la
@@ -76,7 +77,7 @@ function swallowLiftClick(): void {
 
 /**
  * A long press with a finger or a pen on the element's free space calls
- * `onPress`. A mouse never does (it has the double click and the «+»). It
+ * `onPress`. A mouse never does (it has the double click). It
  * dies on lift, on cancel and on a drift past `LONG_PRESS_SLOP`, so a scroll
  * through the month never creates; once it fires, the context menu that the
  * same press would open and the click its lift makes are swallowed.

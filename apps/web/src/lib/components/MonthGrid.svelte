@@ -26,7 +26,7 @@
   import type { Attachment } from 'svelte/attachments';
   import { isFreeSpace, longPress } from '$lib/cell-create';
   import { dayKeyInTz, monthUnderStrip } from '$lib/planner';
-  import { dayMonthLong, weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth } from '$lib/datetime';
+  import { weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth } from '$lib/datetime';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { accentVarFor } from '$lib/utils/accent';
   import { workspacesQueryOptions } from '$lib/nav-queries';
@@ -97,7 +97,8 @@
     workspaceSlug: string;
     /** Dims the grid while the page's feeds refetch. */
     loading?: boolean;
-    /** When given, each day shows a "+" that reports its ISO date. */
+    /** When given, a double click or a long press on a day's free space
+        (and `N` on a focused day) reports its ISO date. No «+» (ADR-299). */
     onDayCreate?: (isoDate: string) => void;
     /** When given, date chips open — the page owns the edit dialog. */
     onDateOpen?: (d: DateEvent) => void;
@@ -136,7 +137,6 @@
     locale?: string;
     /** i18n hooks — the page passes t()-backed fns; defaults follow the session language. */
     dateKindLabel?: (kind: string, voice?: Voice) => string;
-    createLabel?: (isoDate: string) => string;
     /** Qué dice el número del día, que ES la puerta al Día. Sin nombre, un
         número en una esquina no se lee como control ni lo anuncia un lector
         de pantalla. */
@@ -194,7 +194,6 @@
     moreAbsentLabel = (n: number) => t('planner.bar_more_absent', L, { n }),
     locale = appLocaleTag(),
     dateKindLabel = (kind: string) => kind.replace(/_/g, ' '),
-    createLabel = (iso: string) => t('planner.new_on', L, { day: dayMonthLong(iso, appLocaleTag()) }),
     openDayLabel = (iso: string) => t('planner.open_day', L, { day: formatDay(iso, { locale: appLocaleTag() }) }),
     stateLabel = (status: string) => {
       const key = statusFootKey(status);
@@ -1127,6 +1126,20 @@
       e.preventDefault();
     }
   }
+  /* THE WHOLE CELL OPENS THE DAY (ADR-299), at every width, as it already
+     did on a phone. Only a press on the free space: a card, a link, the
+     number's own button and the clash mark keep their own doors. The number
+     stays the one focusable control of the day (keyboard and reader); the
+     cell is just a wider target for the pointer. The second press of a
+     double click is the create gesture's, not a second toggle. */
+  function cellClick(e: MouseEvent, iso: string) {
+    if (e.detail > 1) return;
+    const t = e.target as HTMLElement;
+    if (t.closest('.cal__clashcard')) return;
+    const free = narrow ? !t.closest('button, a') : isFreeSpace(e.target, e.currentTarget as Element);
+    if (!free) return;
+    if (narrow || onDayOpen) openOrPick(iso);
+  }
   function cellPress(day: GridDay): Attachment<HTMLElement> | undefined {
     if (!onDayCreate) return undefined;
     const create = onDayCreate;
@@ -1180,10 +1193,15 @@
      The invitation is now ONE explicit control, in the cell's header, and it
      is the only thing a single click opens the dialog with. The deliberate
      gestures (a double click or a long press on the free space, `N` on a
-     focused day) reach the same door: none of them can happen by accident. -->
+     focused day) reach the same door: none of them can happen by accident.
+     ADR-299 (29-11): the single click on the cell now OPENS THE DAY, at every
+     width, which is harmless; and the cell's «+» left, since the frame has
+     one that takes the open day as its day. Creating still never fires from
+     a single stray click. -->
 <div
   class="cal__grid"
   class:cal__grid--loading={loading}
+  class:cal__grid--doors={Boolean(onDayOpen)}
   role="group"
   tabindex="-1"
   aria-label={label}
@@ -1249,6 +1267,7 @@
             onmousedown={(e) => keepSelection(e, day)}
             ondblclick={(e) => createHere(e, day)}
             {@attach cellPress(day)}
+            onclick={(e) => cellClick(e, day.iso)}
             role="presentation"
           >
             <span class="cal__day-head">
@@ -1275,16 +1294,9 @@
               {:else}
                 <span class="cal__day-num">{@render dayWord()}</span>
               {/if}
-              {#if onDayCreate}
-                <button
-                  type="button"
-                  class="cal__new"
-                  aria-label={createLabel(day.iso)}
-                  onclick={() => onDayCreate?.(day.iso)}>+</button
-                >
-              {:else}
-                <span></span>
-              {/if}
+              <!-- No «+» here (ADR-299): the frame's «+» adds, with the open
+                   day as its day; the cell itself opens the day. -->
+              <span></span>
               <!-- ONE MARK A DAY, AT MOST (tarea 165): its colour is the worst
                    of the day's clashes, and it opens all of them. Six red and
                    blue dots on one number said less than one. -->
@@ -1416,9 +1428,7 @@
         onmousedown={(e) => keepSelection(e, day)}
         ondblclick={(e) => createHere(e, day)}
         {@attach cellPress(day)}
-        onclick={(e) => {
-          if (narrow && !(e.target as HTMLElement).closest('button, a')) pick(day.iso);
-        }}
+        onclick={(e) => cellClick(e, day.iso)}
         role="presentation"
       >
         {#if gapByDay.get(day.iso)}
@@ -1851,57 +1861,6 @@
       overflow: hidden;
     }
 
-    /* ── THE INVITATION · one `+`, dead centre, only under the pointer ─
-       Three placings were tried before this one. Laid over the FOOT with a
-       `::after` it printed across the last card on a full day — an affordance
-       that covers the thing it is offered beside is worse than none, because
-       you can no longer read what is already there. In flow at the foot it
-       stopped overlapping but sat under the day's contents, which is not
-       where you point. At the header's right edge it queued behind the marks.
-
-       The number row is the one strip of a cell that is ALWAYS reserved and
-       never fills: a number, and at most two marks. The middle of it is empty
-       in every cell of every month, so that is where the `+` goes — and it is
-       a bare glyph, no box, because a chip in a header full of 9px marks
-       reads as a fourth kind of badge. */
-    .cal__new {
-      justify-self: center;
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-s);
-      line-height: 1;
-      /* THE LINE TOKEN, not an ink one — and it is a token, not a bespoke
-         mix. `--border-color-dark` is the neutral at 18% alpha: the value
-         this app uses for «a line you can just see», which is the whole
-         register of a glyph that only has to be findable. It is an OFFER
-         sitting in a row of FACTS (the date, the marks), so it must be the
-         quietest thing there even while it is the only one that moves. */
-      color: var(--border-color-dark);
-      cursor: pointer;
-      /* Unseen, NOT unreachable (móvil #2): `visibility: hidden` also took it
-         out of the keyboard, so `:focus-visible` below could never fire. */
-      opacity: 0;
-      transition: color var(--duration-fast);
-    }
-    .cal__num[data-hover] .cal__new,
-    .cal__num:focus-within .cal__new,
-    .cal__new:focus-visible {
-      opacity: 1;
-    }
-    /* A finger has no hover: an invisible target is a tripwire there. On
-       touch a day is made by a long press on its free space
-       (`$lib/cell-create`), or from the Day view or «+ date». */
-    @media (pointer: coarse) {
-      .cal__new {
-        display: none;
-      }
-    }
-    .cal__new:hover {
-      color: var(--text-color);
-    }
-
     .cal__more {
       align-self: flex-start;
       margin-block-start: var(--space-2xs);
@@ -2141,6 +2100,13 @@
         color var(--duration-fast),
         text-decoration-color var(--duration-fast);
     }
+    /* The whole cell is the door (ADR-299): pointing anywhere in it says
+       so on the number, the one thing that names the door. */
+    .cal__grid--doors .cal__num,
+    .cal__grid--doors .cal__day {
+      cursor: pointer;
+    }
+    .cal__num[data-hover] button.cal__day-num,
     button.cal__day-num:hover {
       color: var(--text-color);
       text-decoration-color: currentColor;
@@ -2169,8 +2135,6 @@
     .cal__day-head > :last-child {
       justify-self: end;
     }
-
-    /* Quiet add affordance — visible on cell hover (and on focus). */
 
     /* ══ ONE MARK, ONE MEANING ══════════════════════════════════════════
        There is something to DECIDE on this day. That is the whole message.
