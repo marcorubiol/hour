@@ -19,6 +19,7 @@
     type PaymentMethod,
   } from '$lib/money';
   import { dayLabel, localeDayMonth } from '$lib/datetime';
+  import { draftNeed, draftNeedKeys, type IssuerReadiness } from '$lib/issue-readiness';
   import { appLocale, t } from '$lib/i18n';
   import Button from './Button.svelte';
   import EmptyLine from './EmptyLine.svelte';
@@ -42,9 +43,11 @@
     focusId?: string | null;
     /** What each document carries from its bolo's advance (`boloCredits`, A2). */
     credits?: ReadonlyMap<string, number>;
+    /** The company's fiscal data per space (ADR-295): a draft says when it is what is missing. */
+    issuerOf?: (workspaceId: string) => IssuerReadiness | null;
   }
 
-  let { invoices, payers = [], focusId = null, credits = new Map() }: Props = $props();
+  let { invoices, payers = [], focusId = null, credits = new Map(), issuerOf = () => null }: Props = $props();
 
   const queryClient = useQueryClient();
   const today = new Date();
@@ -92,9 +95,11 @@
     return invoice.payer?.name ?? t('books.payer_fallback', locale);
   }
 
-  /** A factura draft that issue_invoice would refuse for want of payer data. */
-  function needsPayerFiscal(invoice: MoneyInvoiceItem): boolean {
-    return invoice.status === 'draft' && invoice.doc_type === 'factura' && payerFiscalState(invoice) !== 'ready';
+  /** What a draft lacks in one word, and the verb that completes it in «Emitir» (ADR-295). */
+  function needOf(invoice: MoneyInvoiceItem): { what: string | null; verb: string } {
+    const issuer = issuerOf(invoice.workspace_id);
+    const keys = draftNeedKeys(draftNeed(invoice, issuer) ?? 'ready', issuer?.canEdit ?? false);
+    return { what: keys.what ? t(keys.what, locale, { payer: payerName(invoice) }) : null, verb: t(keys.verb, locale) };
   }
 
   function payersFor(invoice: MoneyInvoiceItem): MoneyPayer[] {
@@ -353,7 +358,7 @@
           <span class="mny-inv__main">
             {payerName(invoice)}
             {#if invoice.project}<span class="mny-inv__muted">{' · '}{invoice.project.name}</span>{/if}
-            {#if needsPayerFiscal(invoice)}<span class="mny-inv__muted">{' · '}{t('books.payer_no_fiscal', locale)}</span>{/if}
+            {#if invoice.status === 'draft'}{@const need = needOf(invoice)}{#if need.what}<span class="mny-inv__need" data-testid="draft-need">{' · '}{need.what}</span>{/if}{/if}
           </span>
           <span class="mny-inv__age mny-inv__age--{aging.state}">{agingCopy(invoice)}</span>
           <span class="mny-inv__total">{fmtDocAmount(invoice.total, invoice.currency)}</span>
@@ -368,7 +373,7 @@
             </button>
             <StateBadge label={invoiceStatusLabel(invoice.status, locale)} tone={invoiceTone(invoice.status)} />
             {#if invoice.status === 'draft'}
-              <Button size="xs" onclick={() => openIssue(invoice.id)}>{t('issue.verb', locale)}</Button>
+              <Button size="xs" onclick={() => openIssue(invoice.id)}>{needOf(invoice).verb}</Button>
             {:else}
               <!-- ADR-162, ADR-271: the document, to print or save as PDF. -->
               <a class="btn--secondary btn--xs" href={`/invoice/${invoice.id}`} target="_blank" rel="noopener">{t('issue.pdf', locale)}</a>
@@ -660,6 +665,8 @@
     }
 
     .mny-inv__main { font-size: var(--text-s); }
+    /* What a draft lacks (ADR-295): in ink and said, never a faint aside. */
+    .mny-inv__need { font-weight: 500; }
     .mny-inv__total {
       font-variant-numeric: tabular-nums;
       font-size: var(--text-s);

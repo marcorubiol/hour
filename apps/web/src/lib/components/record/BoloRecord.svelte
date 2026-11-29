@@ -68,6 +68,7 @@
   import { performanceStatusLabel } from '$lib/performance';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { boloMissing } from '$lib/record-missing';
+  import { draftNeed, draftNeedKeys, issuerReadiness, workspaceFiscalQueryOptions } from '$lib/issue-readiness';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
   import RecordHead from '$lib/components/RecordHead.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -290,6 +291,24 @@
   let remindHref = $derived(booksHref(projectId, { boloId: id, act: 'remind', here }));
   let invoiceHref = $derived(booksHref(projectId, { boloId: id, act: 'invoice', here }));
   let canRemind = $derived(lensOn('books') && !!money && money.owed > 0);
+
+  // A draft says what it lacks and its verb completes it, in «Emitir» over
+  // Cuentas (ADR-295): the company's data first, then the client's.
+  let draft = $derived(lensOn('books') && money?.doc?.status === 'draft' ? money.doc : null);
+  const issuerQuery = createQuery(
+    toStore(() => ({ ...workspaceFiscalQueryOptions(bolo?.project?.workspace_id), enabled: Boolean(draft && bolo?.project?.workspace_id) })),
+  );
+  let draftWords = $derived.by(() => {
+    if (!draft) return null;
+    const issuer = issuerReadiness($issuerQuery.data);
+    const keys = draftNeedKeys(draftNeed(draft, issuer) ?? 'ready', issuer?.canEdit ?? false);
+    return {
+      what: keys.what ? t(keys.what, locale, { payer: draft.payer?.name ?? '' }) : null,
+      verb: t(keys.verb, locale),
+    };
+  });
+  // `act=invoice` on a draft opens «Emitir» in Cuentas.
+  let issueHref = $derived(booksHref(projectId, { boloId: id, act: 'invoice', here }));
   let canInvoice = $derived(
     lensOn('books') &&
       !!bolo &&
@@ -330,6 +349,14 @@
         id: a.kind,
         text: t(ATTENTION_TEXT[a.kind], locale),
         verbs: [{ label: t(contractVerb, locale).toLowerCase(), onclick: contractForward }],
+      };
+    }
+    // A draft: what it lacks and the verb that completes it (ADR-295).
+    if ((a.kind === 'draft' || a.kind === 'fiscal') && draftWords) {
+      return {
+        id: a.kind,
+        text: draftWords.what ?? t(ATTENTION_TEXT[a.kind], locale),
+        verbs: [{ label: draftWords.verb.toLowerCase(), href: issueHref }],
       };
     }
     // Late money is reminded (K7): the proposed text, in Cuentas; everything
@@ -514,6 +541,13 @@
           {/each}
         </ol>
       {/if}
+      {#if draft && draftWords && !missing.some((a) => a.kind === 'draft' || a.kind === 'fiscal')}
+        <!-- A draft not yet due (its function is ahead): what it lacks, and «Emitir». -->
+        <p class="bolo-history__write" data-testid="bolo-draft">
+          {#if draftWords.what}<span class="bolo-record__need">{draftWords.what}</span>{/if}
+          <a class="link-arrow hit" href={issueHref}>{draftWords.verb}</a>
+        </p>
+      {/if}
       {#if canRecordPayment || canInvoice}
         <p class="bolo-history__write" data-testid="bolo-record-payment">
           {#if canRecordPayment}<a class="link-arrow hit" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
@@ -673,6 +707,9 @@
     }
     .bolo-history__now {
       color: var(--text-color);
+      font-weight: 500;
+    }
+    .bolo-record__need {
       font-weight: 500;
     }
     .bolo-history__write {

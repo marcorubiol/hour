@@ -109,6 +109,8 @@ export interface ProformaDocument {
   project: { name: string } | null;
   /** The space that bills: where its issuer data is completed (ADR-168). */
   workspace_slug: string | null;
+  /** The same space by id: «Emitir» completes its issuer in place (ADR-295). */
+  workspace_id: string | null;
   /** Who pays, to complete its fiscal data from the «Emitir» sheet. */
   payer_organization_id: string | null;
   /** It has its Verifactu alta: only then does the QR print (an invoice issued before it has none). */

@@ -15,7 +15,7 @@ export function sampleDoc(over: Partial<ProformaDocument> = {}): ProformaDocumen
   return {
     id: 'inv-1', doc_type: 'factura', number: 'FAC 2026-0014', status: 'issued', issued_on: '2026-11-28',
     operation_date: '2026-11-22', country: 'ES', rectifies: null, due_on: '2026-12-28', payment_condition: 'A 30 días',
-    notes: null, currency: 'EUR', subtotal: 2400, total: 2544, project: { name: 'Vol Ras' }, workspace_slug: 'cia-demo',
+    notes: null, currency: 'EUR', subtotal: 2400, total: 2544, project: { name: 'Vol Ras' }, workspace_slug: 'cia-demo', workspace_id: null,
     payer_organization_id: 'org-1',
     issuer: { state: 'ok', name: 'Cia Demo', fiscal: issuer },
     payer: { state: 'ok', name: 'Girona', fiscal: theatre },

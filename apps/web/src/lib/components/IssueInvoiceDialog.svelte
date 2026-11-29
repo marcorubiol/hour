@@ -3,25 +3,33 @@
    * «Emitir» (K2, ADR-271): the invoice exactly as it will go out, before it
    * does. Issuing has no way back (a factura is then corrected with a
    * rectificativa), so the sheet shows the paper, says what is missing, and
-   * offers to fix it in place:
+   * fixes it in place, in order (ADR-295): first the company, then the
+   * client. Nothing here sends anyone to Ajustes and back.
+   *   · the company's fiscal data, in a form right here for who administers
+   *     the space (it creates the space's issuer if there is none); for
+   *     anyone else, who can;
+   *   · who pays, picked here when the draft has nobody;
    *   · the client's fiscal data, in a form right here;
-   *   · the issuer's, in Ajustes › Espacio (a link: it is the space's);
    *   · an intra-EU client still charged VAT: one tap to the reverse charge.
-   * «Emitir y descargar PDF» issues and opens the printable page, which opens
-   * the print dialog on its own (save as PDF is one of its destinations).
+   * «Emitir y descargar PDF» turns on as soon as nothing is missing; it
+   * issues and opens the printable page, which opens the print dialog on its
+   * own (save as PDF is one of its destinations).
    *
    * No «Emitir y mandar» yet: sending from a mailbox carries no attachment and
    * Hour does not make the PDF on the server (ADR-271 § Pendiente).
    */
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
   import { toStore } from 'svelte/store';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
+  import { ISSUER_FISCAL_FIELDS } from '$lib/fiscal';
+  import { issuerReadiness, workspaceFiscalQueryOptions } from '$lib/issue-readiness';
+  import type { MoneyPayer } from '$lib/money';
   import {
     isLegal,
     issueBlockers,
-    issuerFixHref,
     needsReverseCharge,
     REQUIRED_FISCAL,
     REVERSE_CHARGE_TAX_LINES,
@@ -32,6 +40,7 @@
   import Dialog from './Dialog.svelte';
   import FiscalIdentity from './FiscalIdentity.svelte';
   import InvoiceSheet from './InvoiceSheet.svelte';
+  import Select from './Select.svelte';
   import { addToast } from './Toast.svelte';
 
   interface Props {
@@ -59,10 +68,50 @@
 
   let doc = $derived($docQuery.data?.document ?? null);
   let blockers = $derived(doc ? issueBlockers(doc) : { issuer: [], payer: [] });
-  let issuerFix = $derived(doc ? issuerFixHref(doc) : null);
-  let blocked = $derived(
-    !!doc && isLegal(doc) && (blockers.issuer.length > 0 || blockers.payer.length > 0 || doc.payer.state === 'none' || doc.issuer.state === 'none'),
+  /** The company lacks data (none on file, or a required field empty). */
+  let issuerMissing = $derived(!!doc && isLegal(doc) && (doc.issuer.state === 'none' || blockers.issuer.length > 0));
+  /** The client lacks data, or there is no client. */
+  let payerMissing = $derived(!!doc && isLegal(doc) && (doc.payer.state === 'none' || blockers.payer.length > 0));
+  let blocked = $derived(issuerMissing || payerMissing);
+
+  // Who may complete the company's data: the space's owner or admins (the
+  // same read and key as Ajustes › Espacio, so the save refreshes both).
+  let wsId = $derived(doc?.workspace_id ?? null);
+  const issuerQuery = createQuery(toStore(() => ({ ...workspaceFiscalQueryOptions(wsId), enabled: open && !!wsId })));
+  let issuerCanEdit = $derived(issuerReadiness($issuerQuery.data)?.canEdit ?? false);
+  /** The client waits for the company, unless the company is someone else's to complete. */
+  let payerTurn = $derived(!issuerMissing || ($issuerQuery.isSuccess && !issuerCanEdit));
+
+  // Who pays, picked here when the draft has nobody.
+  let noPayer = $derived(!!doc && doc.payer.state === 'none' && !doc.payer_organization_id);
+  const payersQuery = createQuery(
+    toStore(() => ({
+      queryKey: ['money-payers', { p: [] as string[], w: wsId ? [wsId] : [] }] as const,
+      enabled: open && !!wsId && noPayer,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: MoneyPayer[] }>(`/api/money/payers?workspace_ids=${encodeURIComponent(wsId ?? '')}`, signal),
+    })),
   );
+  let payers = $derived(($payersQuery.data?.items ?? []).filter((p) => p.workspace_id === wsId));
+
+  // «Todo listo» once something was missing in this opening and is no more.
+  let wasBlocked = $state(false);
+  $effect(() => {
+    if (blocked) wasBlocked = true;
+  });
+  $effect(() => {
+    if (!open) wasBlocked = false;
+  });
+
+  // The company done: on to the client, where the eye goes next.
+  let issuerWasMissing = false;
+  $effect(() => {
+    const missing = issuerMissing;
+    if (issuerWasMissing && !missing && open) {
+      void tick().then(() => document.querySelector('[data-step="payer"]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+    }
+    issuerWasMissing = missing;
+  });
   let reverse = $derived(doc ? needsReverseCharge(doc) : false);
   /**
    * B3: a rectificativa that substitutes is how the client's data gets
@@ -86,6 +135,23 @@
     mutationFn: async () =>
       mutateJSON('PATCH', `/api/invoices/${invoiceId}`, { payer_organization_id: doc?.payer_organization_id ?? null }),
     onSuccess: refresh,
+  });
+
+  // A payer whose data is on file but not on the draft yet (completed in
+  // its record after the draft was made): taken on opening, once.
+  let repicked = $state<string | null>(null);
+  $effect(() => {
+    if (!doc || doc.status !== 'draft' || substitution || !doc.payer_organization_id || doc.payer.state !== 'none') return;
+    if (repicked === doc.id) return;
+    repicked = doc.id;
+    $repickPayer.mutate();
+  });
+
+  const setPayer = createMutation({
+    mutationFn: async (organizationId: string) =>
+      mutateJSON('PATCH', `/api/invoices/${invoiceId}`, { payer_organization_id: organizationId }),
+    onSuccess: refresh,
+    onError: (err) => addToast({ tone: 'danger', title: t('issue.not_updated', locale), message: errorText(err) }),
   });
 
   const toReverse = createMutation({
@@ -140,32 +206,82 @@
   {:else}
     <div class="issue">
       {#if blocked}
-        <section class="issue__todo" aria-live="polite">
+        <!-- The one amber of the sheet: what is missing, in the order it is done. -->
+        <section class="issue__todo" aria-live="polite" data-testid="issue-todo">
           <h3 class="issue__todo-title">{t('issue.missing_title', locale)}</h3>
-          {#if doc.issuer.state === 'none' || blockers.issuer.length > 0}
-            <p>
-              {t('issue.missing_issuer', locale, { fields: fieldsText(blockers.issuer) })}
-              {#if issuerFix}<a href={issuerFix}>{t('proforma.fix_in_settings', locale)}</a>{/if}
-            </p>
-          {/if}
-          {#if doc.payer.state === 'none' && !doc.payer_organization_id}
-            <p>{t('issue.missing_payer_org', locale)}</p>
-          {:else if doc.payer.state === 'none' || blockers.payer.length > 0}
-            <p>{t('issue.missing_payer', locale, { payer: doc.payer.name ?? '', fields: fieldsText(blockers.payer) })}</p>
-            {#if doc.payer_organization_id && !substitution}
-              <FiscalIdentity
-                endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
-                queryKey={['organization-fiscal', doc.payer_organization_id]}
-                idPrefix="issue-payer"
-                level={3}
-                startEditing
-                required={REQUIRED_FISCAL}
-                embedded
-                onsaved={() => $repickPayer.mutate()}
-              />
-            {/if}
-          {/if}
+          <ol class="issue__steps" role="list">
+            <li class="issue__step" class:issue__step--done={!issuerMissing} data-step="issuer">
+              <h4 class="issue__step-title">
+                <span class="issue__step-n" aria-hidden="true">1</span>{t('issue.step_issuer', locale)}
+                {#if !issuerMissing}<span class="issue__step-done">{t('issue.step_done', locale)}</span>{/if}
+              </h4>
+              {#if issuerMissing}
+                <p>{t('issue.missing_fields', locale, { fields: fieldsText(blockers.issuer) })}</p>
+                {#if issuerCanEdit && wsId}
+                  <FiscalIdentity
+                    endpoint={`/api/workspaces/${wsId}/fiscal`}
+                    queryKey={workspaceFiscalQueryOptions(wsId).queryKey}
+                    fields={ISSUER_FISCAL_FIELDS}
+                    hint={t('issue.issuer_hint', locale)}
+                    idPrefix="issue-issuer"
+                    startEditing
+                    required={REQUIRED_FISCAL}
+                    embedded
+                    headless
+                    onsaved={refresh}
+                  />
+                {:else if $issuerQuery.isSuccess}
+                  <p class="issue__who">{t('issue.issuer_admin_only', locale)}</p>
+                {/if}
+              {/if}
+            </li>
+            <li class="issue__step" class:issue__step--done={!payerMissing} class:issue__step--wait={payerMissing && !payerTurn} data-step="payer">
+              <h4 class="issue__step-title">
+                <span class="issue__step-n" aria-hidden="true">2</span>{t('issue.step_payer', locale)}{#if doc.payer.name}<span class="issue__step-name">{` · ${doc.payer.name}`}</span>{/if}
+                {#if !payerMissing}<span class="issue__step-done">{t('issue.step_done', locale)}</span>{/if}
+              </h4>
+              {#if payerMissing && !payerTurn}
+                <p class="issue__who">{t('issue.payer_wait', locale)}</p>
+              {:else if noPayer}
+                {#if $payersQuery.isSuccess && payers.length === 0}
+                  <p class="issue__who">{t('issue.no_payers', locale)}</p>
+                {:else}
+                  <Select
+                    id="issue-payer-pick"
+                    label={t('issue.pick_payer', locale)}
+                    value=""
+                    disabled={$setPayer.isPending || !$payersQuery.isSuccess}
+                    onchange={(event) => {
+                      const value = (event.currentTarget as HTMLSelectElement).value;
+                      if (value) $setPayer.mutate(value);
+                    }}
+                  >
+                    <option value="">{t('issue.pick_payer_none', locale)}</option>
+                    {#each payers as payer (payer.id)}
+                      <option value={payer.id}>{payer.name}{payer.has_fiscal_identity ? '' : ` · ${t('books.payer_no_fiscal', locale)}`}</option>
+                    {/each}
+                  </Select>
+                {/if}
+              {:else if payerMissing}
+                <p>{t('issue.missing_fields', locale, { fields: fieldsText(blockers.payer) })}</p>
+                {#if doc.payer_organization_id && !substitution}
+                  <FiscalIdentity
+                    endpoint={`/api/organizations/${doc.payer_organization_id}/fiscal`}
+                    queryKey={['organization-fiscal', doc.payer_organization_id]}
+                    idPrefix="issue-payer"
+                    startEditing
+                    required={REQUIRED_FISCAL}
+                    embedded
+                    headless
+                    onsaved={() => $repickPayer.mutate()}
+                  />
+                {/if}
+              {/if}
+            </li>
+          </ol>
         </section>
+      {:else if wasBlocked}
+        <p class="issue__ready" aria-live="polite">{t('issue.all_ready', locale)}</p>
       {/if}
 
       {#if substitution && doc.payer_organization_id}
@@ -194,7 +310,7 @@
       {/if}
 
       <div class="issue__paper">
-        <InvoiceSheet {doc} {locale} />
+        <InvoiceSheet {doc} {locale} fixLink={false} />
       </div>
 
       {#if isLegal(doc)}
@@ -240,6 +356,51 @@
     .issue__todo-title {
       font-size: var(--text-s);
       font-weight: 500;
+    }
+
+    /* The steps, in the order they are done: the company, then the client. */
+    .issue__steps {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+      align-self: stretch;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .issue__step {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .issue__step-title {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-xs);
+      font-size: var(--text-s);
+      font-weight: 500;
+    }
+    .issue__step-n {
+      font-variant-numeric: tabular-nums;
+      color: var(--text-muted);
+    }
+    .issue__step-name {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .issue__step-done {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .issue__step--done,
+    .issue__step--wait {
+      color: var(--text-muted);
+    }
+    .issue__who {
+      color: var(--text-muted);
+    }
+    .issue__ready {
+      font-size: var(--text-s);
     }
 
     .issue__paper {
