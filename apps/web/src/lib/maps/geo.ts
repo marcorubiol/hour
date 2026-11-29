@@ -103,3 +103,43 @@ export function shareNearest(line: readonly Point[], p: Point): number {
   }
   return total > 0 ? at / total : 0;
 }
+
+/** The inverse of `decodePolyline` (Geoapify's corridor filter takes `polyline5`). */
+export function encodePolyline(line: readonly Point[], precision = 5): string {
+  const f = 10 ** precision;
+  let out = '';
+  let pLat = 0;
+  let pLng = 0;
+  const put = (v: number) => {
+    let n = v < 0 ? ~(v << 1) : v << 1;
+    while (n >= 0x20) {
+      out += String.fromCharCode((0x20 | (n & 0x1f)) + 63);
+      n >>= 5;
+    }
+    out += String.fromCharCode(n + 63);
+  };
+  for (const p of line) {
+    const lat = Math.round(p.lat * f);
+    const lng = Math.round(p.lng * f);
+    put(lat - pLat);
+    put(lng - pLng);
+    pLat = lat;
+    pLng = lng;
+  }
+  return out;
+}
+
+/**
+ * The stretch of a road around a share of the way (±`half` of it), thinned
+ * to at most `max` points: what a corridor search needs, light enough for a
+ * request (Geoapify takes up to 10,000 positions and 100 KB).
+ */
+export function stretch(line: readonly Point[], share: number, half: number, max = 400): Point[] {
+  if (line.length <= 2) return [...line];
+  const a = Math.max(0, Math.floor((share - half) * (line.length - 1)));
+  const b = Math.min(line.length - 1, Math.ceil((share + half) * (line.length - 1)));
+  const part = line.slice(a, b + 1);
+  if (part.length <= max) return part;
+  const step = (part.length - 1) / (max - 1);
+  return Array.from({ length: max }, (_, i) => part[Math.round(i * step)]);
+}

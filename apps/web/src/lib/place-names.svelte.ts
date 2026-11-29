@@ -7,12 +7,13 @@
 
 export const seenNames = $state<{ map: Map<string, string> }>({ map: new Map() });
 
-export function rememberNames(places: ReadonlyArray<{ google_place_id: string; name: string }>): void {
+export function rememberNames(places: ReadonlyArray<{ provider: string; ref: string; name: string }>): void {
   let changed = false;
   const next = new Map(seenNames.map);
+  // Only Google's need it: another provider's name is kept with the place (ADR-294).
   for (const p of places) {
-    if (p.name && next.get(p.google_place_id) !== p.name) {
-      next.set(p.google_place_id, p.name);
+    if (p.provider === 'google' && p.name && next.get(p.ref) !== p.name) {
+      next.set(p.ref, p.name);
       changed = true;
     }
   }

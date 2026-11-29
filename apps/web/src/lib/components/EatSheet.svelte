@@ -37,14 +37,18 @@
    *   CERCA
    *   La Bodeguilla                          [Apuntar] [Mapa] [♥]
    *   4 min a pie · abierto a las 14h · 4,4 · vegetariano
-   *   …                                                 Google Maps
+   *   …                       © OpenStreetMap contributors · Geoapify
    *   + Apuntar un sitio
    *
    * Tapping «Apuntar» makes it a stop of the trip (or a note of the day
    * without one) and, once eaten, Hoy asks «¿Os gustó?». The heart keeps it
    * as the company's favourite in one touch (Neon: nobody fills in forms).
    *
-   * Without Google's key (or its quota) the sheet still keeps your places and
+   * The search is the Worker's provider (OpenStreetMap through Geoapify, or
+   * Google; ADR-294); «Mapa» opens the place in the map app you chose, Google
+   * Maps when none, with a link that costs nothing.
+   *
+   * Without a provider (or its quota) the sheet still keeps your places and
    * opens the person's map app already searching «restaurantes» there, or
    * the route, where the app searches along it.
    */
@@ -61,8 +65,8 @@
   import { mapsPref } from '$lib/maps-app.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
-  import { eatRouteHref, eatSearchHref, mealTarget, type EatPlace } from '$lib/eat';
-  import { placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
+  import { eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
+  import { keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
 
   interface Props {
@@ -125,8 +129,8 @@
   let here = $derived(placesFor(all, ctxOf(target)));
   let avoid = $derived(here.filter((p) => p.kind === 'avoid'));
 
-  // ── Google, through the Worker (G1) ────────────────────────────────────
-  type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string };
+  // ── The search provider, through the Worker (G1, ADR-294) ──────────────
+  type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string; attribution?: Array<{ text: string; href: string | null }> };
   const eatQuery = createQuery(
     toStore(() => ({
       queryKey: ['maps-eat', workspaceId, target?.near ?? '', target?.near === 'route' ? (target.stage?.id ?? '') : whereText(target), veg, target?.near === 'route' ? '' : atIso.slice(0, 13)] as const,
@@ -150,19 +154,23 @@
   let answer = $derived($eatQuery.data as EatAnswer | undefined);
   let searching = $derived($eatQuery.isPending && open);
   /* The names Google gave stay for the session (review B3): a hearted place
-     keeps its name when the fresh read cannot answer. */
+     keeps its name when the fresh read cannot answer. Another provider's
+     name is kept with the place itself. */
   $effect(() => {
     if (answer?.places) rememberNames(answer.places);
   });
-  /** Google's results: a place you keep stays in its row with its heart filled (a toggle, review B3). */
-  let googleFound = $derived(answer?.places ?? []);
-  /** Yours that Google did not bring: first, with their own actions. */
+  /** The provider's results: a place you keep stays in its row with its heart filled (a toggle, review B3). */
+  let searched = $derived(answer?.places ?? []);
+  /** Yours that the search did not bring: first, with their own actions. */
   let ours = $derived.by(() => {
-    const shown = new Set(googleFound.map((p) => p.google_place_id));
-    return here.filter((p) => p.kind !== 'avoid' && !(p.google_place_id && shown.has(p.google_place_id)));
+    const shown = new Set(searched.map(placeKey));
+    return here.filter((p) => {
+      const k = keptKey(p);
+      return p.kind !== 'avoid' && !(k && shown.has(k));
+    });
   });
-  let found = $derived(googleFound.slice(0, Math.max(2, 5 - ours.length)));
-  /** Google cannot answer here: no key, no quota, an error. The app's map can. */
+  let found = $derived(searched.slice(0, Math.max(2, 5 - ours.length)));
+  /** The search cannot answer here: no provider, no quota, an error. The app's map can. */
   let offline = $derived(Boolean(answer && (!answer.configured || answer.places == null)) || $eatQuery.isError);
 
   /** Without the key: the map app searching, or the route. */
@@ -215,6 +223,8 @@
       workspace_id: p.workspace_id,
       kind: p.kind,
       google_place_id: p.google_place_id,
+      place_provider: p.place_provider,
+      place_ref: p.place_ref,
       name: p.name,
       address: p.address,
       note: p.note,
@@ -241,7 +251,12 @@
     }
   }
 
-  async function pick(key: string, name: string, googleId: string | null, at: string) {
+  /** What «Apuntar» says of a place: its provider and id, and (not Google's) its name, address and point. */
+  type PickPlace = { provider: string | null; ref: string | null; address?: string | null; point?: { lat: number; lng: number } | null };
+  const pickOf = (p: EatPlace): PickPlace => ({ provider: p.provider, ref: p.ref, address: p.address, point: p.point });
+  const pickOfKept = (p: CompanyPlace): PickPlace => ({ provider: p.place_provider ?? (p.google_place_id ? 'google' : null), ref: p.place_ref ?? p.google_place_id, address: p.address });
+
+  async function pick(key: string, name: string, place: PickPlace, at: string) {
     if (!target || busy) return;
     busy = key;
     errorShown = false;
@@ -251,7 +266,10 @@
         workspace_id: workspaceId,
         name,
         label: t(target.stage ? 'eat.stop_label' : 'eat.note_label', locale),
-        google_place_id: googleId,
+        google_place_id: place.provider === 'google' ? place.ref : null,
+        place_provider: place.provider,
+        place_ref: place.ref,
+        ...(place.provider === 'google' ? {} : { address: place.address ?? null, lat: place.point?.lat ?? null, lng: place.point?.lng ?? null }),
         stage_id: target.near === 'route' ? (target.stage?.id ?? null) : null,
         performance_id: performanceId,
         day,
@@ -268,16 +286,25 @@
     }
   }
 
-  const keptRow = (id: string) => all.find((p) => p.google_place_id === id && p.kind !== 'visited');
+  const keptRow = (p: EatPlace) => all.find((x) => keptKey(x) === placeKey(p) && x.kind !== 'visited');
 
   async function heart(p: EatPlace) {
     if (!target || busy) return;
-    busy = `h:${p.google_place_id}`;
+    busy = `h:${placeKey(p)}`;
     errorShown = false;
     try {
-      const had = keptRow(p.google_place_id);
+      const had = keptRow(p);
       if (had) await mutateJSON('DELETE', `/api/company-places/${had.id}`);
-      else await mutateJSON('POST', '/api/company-places', { workspace_id: workspaceId, kind: 'favorite', google_place_id: p.google_place_id, ...routeOk(binding(target)) });
+      else
+        await mutateJSON('POST', '/api/company-places', {
+          workspace_id: workspaceId,
+          kind: 'favorite',
+          place_provider: p.provider,
+          place_ref: p.ref,
+          // Of Google only the id (its terms); OpenStreetMap's name and address are ours to keep (ODbL).
+          ...(p.provider === 'google' ? {} : { name: p.name, address: p.address }),
+          ...routeOk(binding(target)),
+        });
       refreshPlaces();
     } catch {
       failed();
@@ -378,7 +405,7 @@
   }
 </script>
 
-{#snippet act(key: string, name: string, googleId: string | null, at: string)}
+{#snippet act(key: string, name: string, place: PickPlace, at: string)}
   {#if picked[key]}
     {#if picked[key] === 'note' && noteHref}<a class="eat__done" href={noteHref} data-testid="eat-picked">{t('eat.added_note', locale)} ›</a
       >{:else}<span class="eat__done" data-testid="eat-picked">{t(picked[key] === 'leg' ? 'eat.added_leg' : 'eat.added_note', locale)}</span>{/if}
@@ -389,7 +416,7 @@
       disabled={busy !== null}
       aria-label={t('eat.add_aria', locale, { name })}
       data-testid="eat-add"
-      onclick={() => void pick(key, name, googleId, at)}>{t('eat.add', locale)}</button
+      onclick={() => void pick(key, name, place, at)}>{t('eat.add', locale)}</button
     >
   {/if}
 {/snippet}
@@ -435,7 +462,7 @@
                 <span class="eat__meta"><span class="eat__kind" data-kind={p.kind}>{saidLine(p)}</span>{#if p.note}{' · '}{p.note}{/if}</span>
               </div>
               <div class="eat__acts">
-                {@render act(p.id, name, p.google_place_id, target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
+                {@render act(p.id, name, pickOfKept(p), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
                 {#if p.display?.maps_uri}<a class="eat__btn" href={p.display.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
                   >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
                 <button type="button" class="eat__btn" disabled={busy !== null} data-testid="eat-edit" onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
@@ -457,16 +484,19 @@
           <p class="eat__empty">{t('eat.none', locale)}</p>
         {:else}
           <ul class="eat__list" role="list">
-            {#each found as p (p.google_place_id)}
-              {@const kept = keptRow(p.google_place_id)}
+            {#each found as p (placeKey(p))}
+              {@const kept = keptRow(p)}
               <li class="eat__row" data-testid="eat-found">
                 <div class="eat__main">
                   <span class="eat__name">{p.name}</span>
                   <span class="eat__meta">{metaOf(p)}</span>
                 </div>
                 <div class="eat__acts">
-                  {@render act(p.google_place_id, p.name, p.google_place_id, p.at)}
-                  {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a>{/if}
+                  {@render act(placeKey(p), p.name, pickOf(p), p.at)}
+                  {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
+                    >{:else}<MapLink class="eat__btn" parts={[p.name, p.address]} build={(app) => placeAppHref(p, app)} fallback="google" changeIn="settings" testid="eat-map"
+                      >{t('eat.map', locale)}</MapLink
+                    >{/if}
                   <button
                     type="button"
                     class="eat__btn eat__heart"
@@ -488,7 +518,12 @@
               </li>
             {/each}
           </ul>
-          <p class="eat__attr">Google Maps</p>
+          {#if answer?.attribution?.length}
+            <p class="eat__attr" data-testid="eat-attr">
+              {#each answer.attribution as a, i (a.text)}{#if i > 0}{' · '}{/if}{#if a.href}<a href={a.href} target="_blank" rel="noopener noreferrer">{a.text}</a
+                  >{:else}{a.text}{/if}{/each}
+            </p>
+          {/if}
         {/if}
       </section>
     {:else if answer?.configured}
@@ -717,6 +752,9 @@
       font-size: var(--text-2xs);
       color: var(--text-faint);
       text-align: end;
+    }
+    .eat__attr a {
+      color: inherit;
     }
     .eat :global(.eat__search) {
       display: flex;

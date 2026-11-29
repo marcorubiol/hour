@@ -7,13 +7,16 @@
  * still to be asked about. A Google place carries its fresh name, address
  * and link in `display` when the key is there (Place Details, cached 30 min
  * in the Worker, never stored; the client keeps it for the session only), so
- * a read costs Google only the few places it shows. `maps` says whether
- * Google is configured, so «Comer» knows what to offer.
+ * a read costs Google only the few places it shows. A place from
+ * OpenStreetMap (ADR-294) carries its own name and address (ODbL lets Hour
+ * keep them). `maps` says whether a search provider is configured, so
+ * «Comer» knows what to offer.
  *
  * POST `CompanyPlaceCreateSchema` → `{ place }`. A direct RLS insert
  * (`is_workspace_editor`: not a viewer); who said it defaults to the writer's
- * person (trigger). Saving the same Google place twice keeps one row
- * (`company_place_google_once`): the kind and note are updated instead.
+ * person (trigger). Saving the same provider's place twice keeps one row
+ * (`company_place_ref_once`): the kind and note are updated instead. Of a
+ * Google place only the id is kept (the trigger drops a name sent with it).
  */
 
 import type { RequestHandler } from './$types';
@@ -22,7 +25,10 @@ import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgInsert, pgPatch, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json, jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
-import { cached, MAPS_TTL, mapsKey, placeDetails, quotaTaker, QuotaSpent, workerCache } from '$lib/server/google-maps';
+import { cached, quotaTaker, workerCache } from '$lib/server/maps/call';
+import { GOOGLE_TTL, googleKey, placeDetails } from '$lib/server/maps/google';
+import { mapsConfigured } from '$lib/server/maps';
+import { QuotaSpent } from '$lib/server/maps/types';
 import { COMPANY_PLACE_SELECT, CompanyPlaceCreateSchema, contextFrom, placesToSend, type CompanyPlace } from '$lib/company-place';
 
 const LANGS = new Set(['es', 'ca', 'en', 'fr']);
@@ -52,23 +58,23 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       const names = new Map(people.map((p) => [`${p.workspace_id}:${p.person_id}`, p.full_name]));
       for (const p of data) if (p.said_by) p.said = { full_name: names.get(`${p.workspace_id}:${p.said_by}`) ?? null };
     }
-    const key = mapsKey(platform.env);
+    const key = googleKey(platform.env);
     if (key) {
       const google = data.filter((p) => p.google_place_id).slice(0, DETAILS_MAX);
       const cache = workerCache(platform);
       await Promise.all(
         google.map(async (p) => {
           try {
-            const deps = { key, fetch, cache, take: quotaTaker(platform.env, me, p.workspace_id) };
+            const call = { fetch, cache, take: quotaTaker(platform.env, me, p.workspace_id) };
             // A ticket only on a miss: the same place read again within 30 min costs nothing.
-            p.display = await cached(cache, ['details', p.google_place_id, lang], MAPS_TTL, () => placeDetails(deps, p.google_place_id!, lang));
+            p.display = await cached(cache, ['details', p.google_place_id, lang], GOOGLE_TTL, () => placeDetails(call, key, p.google_place_id!, lang));
           } catch (err) {
             if (!(err instanceof QuotaSpent)) console.warn('[company-places] details:', err);
           }
         }),
       );
     }
-    return jsonNoStore({ items: data, maps: Boolean(key) });
+    return jsonNoStore({ items: data, maps: mapsConfigured(platform.env) });
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/company-places', requestId: locals.requestId }, { passUpstream: [401, 403] });
   }
@@ -89,13 +95,30 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const parsed = v.safeParse(CompanyPlaceCreateSchema, raw);
   if (!parsed.success) return json({ error: 'invalid_body', hint: parsed.issues[0]?.message }, 400);
   const body = parsed.output;
+  // One spelling per place: a Google id is also the neutral reference.
+  if (body.google_place_id) {
+    body.place_provider = 'google';
+    body.place_ref = body.google_place_id;
+  }
+  if (body.place_provider === 'google') {
+    body.google_place_id = body.place_ref;
+    body.name = null;
+    body.address = null;
+  }
   const select = new URLSearchParams({ select: COMPANY_PLACE_SELECT });
 
   try {
-    // One row per Google place and space (but a `visited` question is its own).
-    if (body.google_place_id && body.kind !== 'visited') {
+    // One row per provider's place and space (but a `visited` question is its own).
+    if (body.place_ref && body.kind !== 'visited') {
       const { data: had } = await pgGet<CompanyPlace>(env, 'company_place', jwt, {
-        search: new URLSearchParams({ select: 'id', workspace_id: `eq.${body.workspace_id}`, google_place_id: `eq.${body.google_place_id}`, kind: 'neq.visited', limit: '1' }),
+        search: new URLSearchParams({
+          select: 'id',
+          workspace_id: `eq.${body.workspace_id}`,
+          place_provider: `eq.${body.place_provider}`,
+          place_ref: `eq.${body.place_ref}`,
+          kind: 'neq.visited',
+          limit: '1',
+        }),
       });
       if (had[0]) {
         const patch: Record<string, unknown> = { kind: body.kind };

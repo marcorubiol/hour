@@ -4,11 +4,10 @@
  * open at the hour you get there, the rating and a vegetarian option, and
  * your own places first (G2, `$lib/company-place`).
  *
- * With Google's key the Worker asks Places (Text Search, along the leg's
- * polyline for the road) and this module filters and ranks what comes back:
- * open at the hour of arrival (not `openNow`: you eat later), vegetarian
- * when asked (Places has no such filter, only the field), never a place you
- * marked «evitar». Without the key the sheet opens the person's map app
+ * With a search provider (OpenStreetMap through Geoapify, or Google; ADR-294)
+ * the Worker asks it and this module filters and ranks what comes back:
+ * open at the hour of arrival (not «open now»: you eat later), vegetarian
+ * when asked, never a place you marked «evitar». Without one the sheet opens the person's map app
  * already searching «restaurantes» there (`eatSearchHref`), or the route
  * for the road (`eatRouteHref`), where the app searches along it.
  *
@@ -30,41 +29,54 @@ export interface OpeningPeriod {
   close?: OpeningPoint | null;
 }
 
-/** A place as Places Text Search answers it (the fields Hour asks). */
-export interface GooglePlace {
-  id: string;
-  displayName?: { text?: string } | null;
-  formattedAddress?: string | null;
-  rating?: number | null;
-  userRatingCount?: number | null;
-  googleMapsUri?: string | null;
-  servesVegetarianFood?: boolean | null;
+/** A place found by a provider, in Hour's words (`$lib/server/maps`, ADR-294). */
+export interface PlaceHit {
+  provider: string;
+  /** The place's id at its provider (Geoapify's `place_id`, Google's). */
+  ref: string;
+  name: string;
+  address: string | null;
+  /** Where it is (OpenStreetMap: kept; Google: only used in the request). */
+  point: { lat: number; lng: number } | null;
+  rating: number | null;
+  ratings: number | null;
+  /** True: serves vegetarian food. Null: unknown. */
+  veg: boolean | null;
+  /** Its week, in its own clock (day 0 = Sunday); null when unknown. */
+  periods: OpeningPeriod[] | null;
+  /** Google's offset today, for `openAt` without a zone. */
   utcOffsetMinutes?: number | null;
-  regularOpeningHours?: { periods?: OpeningPeriod[] | null } | null;
-}
-
-/** Google's `routingSummaries[i]`: one leg (from the origin) or two (along a route). */
-export interface RoutingSummary {
-  legs?: Array<{ duration?: string | null; distanceMeters?: number | null }> | null;
+  /** Minutes on foot (near) or of detour (route), measured or estimated. */
+  minutes?: number | null;
+  /** Route: seconds from the start of the road to the place. */
+  toIt?: number | null;
+  /** The provider's own link to the place (Google asks for it to be used). */
+  mapsUri?: string | null;
 }
 
 /** A place as the sheet draws it. */
 export interface EatPlace {
-  google_place_id: string;
+  provider: string;
+  ref: string;
   name: string;
   address: string | null;
+  /** Only for providers whose terms let it travel (OpenStreetMap): the link to the map app uses it. */
+  point: { lat: number; lng: number } | null;
   rating: number | null;
   ratings: number | null;
   maps_uri: string | null;
-  /** True: serves vegetarian food. Null: Google does not say. */
+  /** True: serves vegetarian food. Null: unknown. */
   veg: boolean | null;
-  /** Open at `at`: true, or null when Google has no hours. */
+  /** Open at `at`: true, or null when the hours are unknown. */
   open: boolean | null;
   /** Minutes on foot (near) or of detour (route). */
   minutes: number | null;
   /** When you would get there (route: the leg's departure plus the way to it). */
   at: string;
 }
+
+/** One key per place across providers: «google:ChIJ…», «geoapify:51…». */
+export const placeKey = (p: { provider: string; ref: string }) => `${p.provider}:${p.ref}`;
 
 const WEEK = 7 * 24 * 60;
 
@@ -115,68 +127,63 @@ export function openAt(
   return false;
 }
 
-const seconds = (raw: string | null | undefined) => {
-  const m = typeof raw === 'string' ? /^(\d+(?:\.\d+)?)s$/.exec(raw) : null;
-  return m ? Number(m[1]) : null;
-};
-
 export interface PickOptions {
   near: EatNear;
   /** Near: when you eat. Route: when the leg leaves (or now, if it has). */
   atMs: number;
-  /** Route: the leg's own trip time with Google (seconds), for the detour. */
-  routeSec?: number | null;
   veg: boolean;
-  /** `place_id`s marked «evitar»: never offered. */
+  /** `placeKey`s marked «evitar»: never offered. */
   avoid: ReadonlySet<string>;
-  /** `place_id`s you already keep: they go first. */
+  /** `placeKey`s you already keep: they go first. */
   favorite?: ReadonlySet<string>;
   limit?: number;
   /** The places' zone (the venue's, the hotel's city): `openAt` across a change of time. */
   tz?: string | null;
+  /** Vegetarian means «says so» (Google, whose field is well filled). */
+  strictVeg?: boolean;
 }
 
 /**
- * FILTER AND RANK what Places answered. Out: closed at the hour you get
- * there, not vegetarian when asked, «evitar». First your own places, then
- * the shortest walk or detour, a better rating breaking a tie; a place
- * without hours goes after the ones known open.
+ * FILTER AND RANK what a provider found. Out: closed at the hour you get
+ * there, not vegetarian when asked (OpenStreetMap's `diet:vegetarian`,
+ * Google's `servesVegetarianFood`), «evitar». First your own places, then
+ * (vegetarian asked) the ones that say so, the ones known open, the shortest walk or detour, a better rating
+ * breaking a tie.
  */
-export function pickEat(places: readonly GooglePlace[], summaries: readonly RoutingSummary[] | null | undefined, o: PickOptions): EatPlace[] {
+export function pickEat(places: readonly PlaceHit[], o: PickOptions): EatPlace[] {
   const out: EatPlace[] = [];
-  places.forEach((p, i) => {
-    if (!p.id || o.avoid.has(p.id)) return;
-    if (o.veg && p.servesVegetarianFood !== true) return;
-    const legs = summaries?.[i]?.legs ?? [];
-    const toIt = seconds(legs[0]?.duration);
-    const fromIt = seconds(legs[1]?.duration);
-    let minutes: number | null = null;
-    let at = o.atMs;
-    if (o.near === 'route') {
-      if (toIt !== null) at = o.atMs + toIt * 1000;
-      if (toIt !== null && fromIt !== null && o.routeSec) minutes = Math.max(0, Math.round((toIt + fromIt - o.routeSec) / 60));
-    } else if (toIt !== null) minutes = Math.max(1, Math.round(toIt / 60));
-    const open = openAt(p.regularOpeningHours?.periods, p.utcOffsetMinutes, at, o.tz);
-    if (open === false) return;
+  const fav = o.favorite ?? new Set<string>();
+  for (const p of places) {
+    const key = placeKey(p);
+    if (!p.ref || !p.name?.trim() || o.avoid.has(key)) continue;
+    // Vegetarian asked: out only what says no. OpenStreetMap seldom says
+    // (`diet:vegetarian` on 2.6 % of Spain's restaurants): the ones that say
+    // yes go first, the unknown after, marked as such by the absent tag.
+    if (o.veg && p.veg === false) continue;
+    if (o.veg && o.strictVeg && p.veg !== true) continue;
+    const at = o.near === 'route' && typeof p.toIt === 'number' ? o.atMs + p.toIt * 1000 : o.atMs;
+    const open = openAt(p.periods, p.utcOffsetMinutes, at, o.tz);
+    if (open === false) continue;
     out.push({
-      google_place_id: p.id,
-      name: p.displayName?.text?.trim() || '',
-      address: p.formattedAddress ?? null,
-      rating: p.rating ?? null,
-      ratings: p.userRatingCount ?? null,
-      maps_uri: p.googleMapsUri ?? null,
-      veg: p.servesVegetarianFood ?? null,
+      provider: p.provider,
+      ref: p.ref,
+      name: p.name.trim(),
+      address: p.address,
+      point: p.provider === 'google' ? null : p.point,
+      rating: p.rating,
+      ratings: p.ratings,
+      maps_uri: p.mapsUri ?? null,
+      veg: p.veg,
       open,
-      minutes,
+      minutes: p.minutes ?? null,
       at: new Date(at).toISOString(),
     });
-  });
-  const fav = o.favorite ?? new Set<string>();
+  }
   return out
-    .filter((p) => p.name)
     .sort(
       (a, b) =>
-        Number(fav.has(b.google_place_id)) - Number(fav.has(a.google_place_id)) ||
+        Number(fav.has(placeKey(b))) - Number(fav.has(placeKey(a))) ||
+        (o.veg ? Number(b.veg === true) - Number(a.veg === true) : 0) ||
         Number(b.open === true) - Number(a.open === true) ||
         (a.minutes ?? 999) - (b.minutes ?? 999) ||
         (b.rating ?? 0) - (a.rating ?? 0),
@@ -222,6 +229,20 @@ export function eatRouteHref(from: string | null, to: string | null, app: MapsAp
   if (app === 'google') return `https://www.google.com/maps/dir/?api=1${f ? `&origin=${f}` : ''}&destination=${d}&travelmode=driving`;
   if (app === 'waze') return `https://waze.com/ul?q=${d}&navigate=yes`;
   return `https://maps.apple.com/?${f ? `saddr=${f}&` : ''}daddr=${d}&dirflg=d`;
+}
+
+/**
+ * A FOUND PLACE IN THE MAP APP, with no API and no cost (ADR-294): Google
+ * Maps searches its name and address (its card opens, as if typed), or
+ * pins the point without an address; Apple Maps and Waze go to the point. Each is the app's universal
+ * link: on a phone the app opens, elsewhere the web.
+ */
+export function placeAppHref(p: { name: string; address?: string | null; point?: { lat: number; lng: number } | null }, app: MapsApp): string | null {
+  const ll = p.point ? `${p.point.lat.toFixed(6)},${p.point.lng.toFixed(6)}` : null;
+  if (app === 'waze' && ll) return `https://waze.com/ul?ll=${ll}&navigate=yes`;
+  if (app === 'apple' && ll) return `https://maps.apple.com/?q=${encodeURIComponent(p.name)}&ll=${ll}`;
+  if (app === 'google' && !p.address && ll) return `https://www.google.com/maps/search/?api=1&query=${ll}`;
+  return mapsHref([p.name, p.address], app);
 }
 
 /** Google Maps for a place by its id: the link Google's terms ask for. */

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { leaveFor, eatFor, type StageForMaps } from './maps-flows';
-import { placeDetails, PLACES_SEARCH_URL, quotaTaker, ROUTES_URL, type MapsDeps, type MapsKind } from './google-maps';
-import { alongRouteAnswer, detailsAnswer, geocodeAnswer, nearAnswer, routeAnswer } from '$lib/fixtures/google-maps';
+import { leaveFor, eatFor, mealShare, type StageForMaps } from '../maps-flows';
+import { googleRoute, googleSearch, placeDetails, PLACES_SEARCH_URL, ROUTES_URL } from './google';
+import { quotaTaker } from './call';
+import type { MapsCall, MapsKind, MapsSetup } from './types';
+import { alongRouteAnswer, detailsAnswer, geocodeAnswer, nearAnswer, routeAnswer } from './fixtures/google';
 
 /** A leg as the base has it: Poblenou 7h30 → Fraga 9h30 (Madrid), a car. */
 const leg: StageForMaps = {
@@ -26,12 +28,12 @@ function memoryCache(): Cache {
   } as unknown as Cache;
 }
 
+/** Google as both providers, answering from `answers` in order (the path with a key). */
 function deps(answers: unknown[], opts: { quota?: number; cache?: Cache } = {}) {
   const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
   let left = opts.quota ?? Infinity;
   const taken: MapsKind[] = [];
-  const d: MapsDeps = {
-    key: 'test-key',
+  const call: MapsCall = {
     cache: opts.cache ?? null,
     take: async (k) => {
       taken.push(k);
@@ -43,13 +45,15 @@ function deps(answers: unknown[], opts: { quota?: number; cache?: Cache } = {}) 
       return new Response(JSON.stringify(body ?? {}), { status: body ? 200 : 500 });
     }) as typeof fetch,
   };
-  return { d, calls, taken };
+  const search = googleSearch('test-key');
+  const d: MapsSetup = { search, route: googleRoute('test-key'), locate: search, call };
+  return { d, call, calls, taken };
 }
 
 const bodyOf = (c: { init: RequestInit | undefined }) => JSON.parse(String(c.init?.body));
 const header = (c: { init: RequestInit | undefined }, h: string) => (c.init?.headers as Record<string, string>)[h];
 
-describe('leaveFor (G3, with traffic)', () => {
+describe('leaveFor (G3, with traffic) through Google', () => {
   it('without the key, the written leg says «sin tráfico»', async () => {
     const out = await leaveFor(null, leg, NOW);
     expect(out.degraded).toBe('no_key');
@@ -119,8 +123,8 @@ describe('leaveFor (G3, with traffic)', () => {
   });
 });
 
-describe('eatFor (G1)', () => {
-  const base = { veg: false, lang: 'es', word: 'restaurante', avoid: new Set<string>(), favorite: new Set<string>() };
+describe('eatFor (G1) through Google', () => {
+  const base = { veg: false, lang: 'es', avoid: new Set<string>(), favorite: new Set<string>() };
 
   it('without the key there is nothing to search', async () => {
     expect(await eatFor(null, { ...base, near: 'route', stage: leg, atMs: NOW }, NOW)).toEqual({ places: null, degraded: 'no_key' });
@@ -142,10 +146,10 @@ describe('eatFor (G1)', () => {
 
   it('vegetarian and «evitar» are filtered in the Worker; favourites go first', async () => {
     const { d } = deps([routeAnswer(8100), alongRouteAnswer]);
-    const out = await eatFor(d, { ...base, near: 'route', stage: leg, atMs: NOW, veg: true, avoid: new Set(['ChIJ-casa-pepe']), favorite: new Set() }, NOW);
+    const out = await eatFor(d, { ...base, near: 'route', stage: leg, atMs: NOW, veg: true, avoid: new Set(['google:ChIJ-casa-pepe']), favorite: new Set() }, NOW);
     expect(out.places?.map((p) => p.name)).toEqual(['Verde']);
     const fav = deps([routeAnswer(8100), alongRouteAnswer]);
-    const out2 = await eatFor(fav.d, { ...base, near: 'route', stage: leg, atMs: NOW, favorite: new Set(['ChIJ-veg-sin-horario']) }, NOW);
+    const out2 = await eatFor(fav.d, { ...base, near: 'route', stage: leg, atMs: NOW, favorite: new Set(['google:ChIJ-veg-sin-horario']) }, NOW);
     expect(out2.places?.[0].name).toBe('Verde');
   });
 
@@ -210,15 +214,15 @@ describe('quotaTaker (review 6: the service role, never the member)', () => {
 
 describe('placeDetails (G2: the fresh name of a kept place)', () => {
   it('asks only name, address and link', async () => {
-    const { d, calls } = deps([detailsAnswer]);
-    expect(await placeDetails(d, 'ChIJ-casa-pepe', 'es')).toEqual({ name: 'Casa Pepe', address: 'Av. de Aragón 3, 22520 Fraga, Huesca', maps_uri: 'https://maps.google.com/?cid=111' });
+    const { call, calls } = deps([detailsAnswer]);
+    expect(await placeDetails(call, 'test-key', 'ChIJ-casa-pepe', 'es')).toEqual({ name: 'Casa Pepe', address: 'Av. de Aragón 3, 22520 Fraga, Huesca', maps_uri: 'https://maps.google.com/?cid=111' });
     expect(calls[0].url).toContain('/places/ChIJ-casa-pepe?languageCode=es');
     expect(header(calls[0], 'x-goog-fieldmask')).toBe('displayName,formattedAddress,googleMapsUri');
   });
 
   it('takes a details ticket', async () => {
-    const { d, taken } = deps([detailsAnswer]);
-    await placeDetails(d, 'x', 'es');
+    const { call, taken } = deps([detailsAnswer]);
+    await placeDetails(call, 'test-key', 'x', 'es');
     expect(taken).toEqual(['details']);
     vi.restoreAllMocks();
   });

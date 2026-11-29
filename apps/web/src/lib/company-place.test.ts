@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as v from 'valibot';
-import { stopsOf, askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, googleIds, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
+import { stopsOf, askLiked, CompanyPlaceCreateSchema, contextFrom, contextParams, keptKeys, placeMatches, placeName, placesFor, placesToSend, type CompanyPlace } from './company-place';
 
 const WS = '00000000-0000-4000-8000-000000000001';
 const VENUE = '00000000-0000-4000-8000-0000000000aa';
@@ -11,6 +11,8 @@ function place(over: Partial<CompanyPlace>): CompanyPlace {
     workspace_id: WS,
     kind: 'favorite',
     google_place_id: null,
+    place_provider: null,
+    place_ref: null,
     name: 'Casa Pepe',
     address: null,
     note: null,
@@ -56,10 +58,22 @@ describe('company places (G2)', () => {
     expect(askLiked(all, 'me', Date.parse('2026-12-01T14:30:00Z'))).toEqual([]);
   });
 
-  it('Google ids by kind, for «Comer»', () => {
-    const all = [place({ kind: 'avoid', google_place_id: 'g1' }), place({ kind: 'favorite', google_place_id: 'g2' }), place({ kind: 'favorite' })];
-    expect([...googleIds(all, ['avoid'])]).toEqual(['g1']);
-    expect([...googleIds(all, ['favorite', 'recommended'])]).toEqual(['g2']);
+  it('kept places by kind, for «Comer», whoever the provider (ADR-294)', () => {
+    const all = [
+      place({ kind: 'avoid', google_place_id: 'g1' }),
+      place({ kind: 'favorite', google_place_id: 'g2', place_provider: 'google', place_ref: 'g2' }),
+      place({ kind: 'favorite', place_provider: 'geoapify', place_ref: '51abc' }),
+      place({ kind: 'favorite' }),
+    ];
+    expect([...keptKeys(all, ['avoid'])]).toEqual(['google:g1']);
+    expect([...keptKeys(all, ['favorite', 'recommended'])]).toEqual(['google:g2', 'geoapify:51abc']);
+  });
+
+  it('a place from a provider needs its id, and an id its provider', () => {
+    const base = { workspace_id: '01a2227d-ee64-7d2c-b3b4-720222709430', kind: 'favorite' };
+    expect(v.safeParse(CompanyPlaceCreateSchema, { ...base, place_provider: 'Geoapify', place_ref: '51abc', name: 'Bar' }).success).toBe(true);
+    expect(v.safeParse(CompanyPlaceCreateSchema, { ...base, place_ref: '51abc' }).success).toBe(false);
+    expect(v.safeParse(CompanyPlaceCreateSchema, { ...base, place_provider: 'osm', place_ref: '../x' }).success).toBe(false);
   });
 
   it('the stops written on a leg', () => {

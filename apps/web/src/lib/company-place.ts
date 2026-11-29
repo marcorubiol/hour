@@ -29,6 +29,10 @@ export interface CompanyPlace {
   workspace_id: string;
   kind: PlaceKind;
   google_place_id: string | null;
+  /** Who the place is from (`google`, `geoapify`…), null for one you wrote (ADR-294). */
+  place_provider: string | null;
+  /** Its id there; for Google, the same as `google_place_id`. */
+  place_ref: string | null;
   name: string | null;
   address: string | null;
   note: string | null;
@@ -52,8 +56,12 @@ export interface CompanyPlace {
 /** A Google place id: letters, digits, `_` and `-` (never a path: `..` is refused). */
 export const GOOGLE_ID = /^[A-Za-z0-9_-]+$/;
 
+/** A provider's id for a place («51a3…», «node/123»): never a path. */
+export const PLACE_REF = /^[A-Za-z0-9_:/.-]+$/;
+export const PLACE_PROVIDER = /^[a-z][a-z0-9_-]{0,31}$/;
+
 export const COMPANY_PLACE_SELECT =
-  'id,workspace_id,kind,google_place_id,name,address,note,said_by,venue_id,city,country,route_from,route_to,date_id,stage_id,visit_at,created_by,created_at';
+  'id,workspace_id,kind,google_place_id,place_provider,place_ref,name,address,note,said_by,venue_id,city,country,route_from,route_to,date_id,stage_id,visit_at,created_by,created_at';
 
 const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 const uuid = v.nullable(v.pipe(v.string(), v.uuid()));
@@ -61,6 +69,8 @@ const uuid = v.nullable(v.pipe(v.string(), v.uuid()));
 const fields = {
   kind: v.picklist(PLACE_KINDS),
   google_place_id: v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(300), v.regex(GOOGLE_ID, 'a Google place id'))),
+  place_provider: v.nullable(v.pipe(v.string(), v.trim(), v.toLowerCase(), v.regex(PLACE_PROVIDER, 'a provider'))),
+  place_ref: v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(300), v.regex(PLACE_REF, 'a place id'), v.check((r) => !r.includes('..'), 'a place id'))),
   name: text(200),
   address: text(300),
   note: text(1000),
@@ -80,6 +90,8 @@ export const CompanyPlaceCreateSchema = v.pipe(
     workspace_id: v.pipe(v.string(), v.uuid()),
     kind: fields.kind,
     google_place_id: v.optional(fields.google_place_id),
+    place_provider: v.optional(fields.place_provider),
+    place_ref: v.optional(fields.place_ref),
     name: v.optional(fields.name),
     address: v.optional(fields.address),
     note: v.optional(fields.note),
@@ -93,7 +105,8 @@ export const CompanyPlaceCreateSchema = v.pipe(
     stage_id: v.optional(fields.stage_id),
     visit_at: v.optional(fields.visit_at),
   }),
-  v.check((p) => Boolean(p.google_place_id || p.name?.trim()), 'a place needs a Google id or a name'),
+  v.check((p) => Boolean(p.google_place_id || p.place_ref || p.name?.trim()), 'a place needs a provider id or a name'),
+  v.check((p) => !p.place_provider === !p.place_ref, 'a place id needs its provider'),
   v.check((p) => !p.route_from === !p.route_to, 'a route has both ends'),
 );
 
@@ -164,9 +177,15 @@ export function askLiked<P extends Pick<CompanyPlace, 'kind' | 'visit_at' | 'cre
     .sort((a, b) => Date.parse(b.visit_at!) - Date.parse(a.visit_at!));
 }
 
-/** The `place_id`s of a kind, for «Comer» (first, or never offered). */
-export function googleIds(all: readonly Pick<CompanyPlace, 'kind' | 'google_place_id'>[], kinds: readonly PlaceKind[]): Set<string> {
-  return new Set(all.filter((p) => p.google_place_id && kinds.includes(p.kind)).map((p) => p.google_place_id!));
+/** A kept place's key across providers («google:ChIJ…», «geoapify:51…»), or null for one you wrote. */
+export function keptKey(p: Pick<CompanyPlace, 'google_place_id'> & Partial<Pick<CompanyPlace, 'place_provider' | 'place_ref'>>): string | null {
+  if (p.place_provider && p.place_ref) return `${p.place_provider}:${p.place_ref}`;
+  return p.google_place_id ? `google:${p.google_place_id}` : null;
+}
+
+/** The keys of a kind, for «Comer» (first, or never offered). */
+export function keptKeys(all: readonly (Pick<CompanyPlace, 'kind' | 'google_place_id'> & Partial<Pick<CompanyPlace, 'place_provider' | 'place_ref'>>)[], kinds: readonly PlaceKind[]): Set<string> {
+  return new Set(all.filter((p) => kinds.includes(p.kind)).map(keptKey).filter((k): k is string => Boolean(k)));
 }
 
 

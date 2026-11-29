@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodePolyline, detourMinutes, metres, offLine, pointAlong, shareNearest, walkMinutes } from './geo';
+import { decodePolyline, detourMinutes, encodePolyline, stretch, metres, offLine, pointAlong, shareNearest, walkMinutes } from './geo';
 
 describe('geo', () => {
   it('measures a known distance (Barcelona to Zaragoza, about 256 km in a line)', () => {
@@ -37,5 +37,23 @@ describe('geo', () => {
     expect(pointAlong([], 0.5)).toBeNull();
     expect(shareNearest(line, { lat: 0.01, lng: 2 })).toBeCloseTo(1, 6);
     expect(Math.round(offLine(line, { lat: 0.01, lng: 1 }))).toBe(1112);
+  });
+});
+
+describe('encodePolyline and stretch', () => {
+  it("encodes Google's documented example back", () => {
+    expect(encodePolyline([
+      { lat: 38.5, lng: -120.2 },
+      { lat: 40.7, lng: -120.95 },
+      { lat: 43.252, lng: -126.453 },
+    ])).toBe('_p~iF~ps|U_ulLnnqC_mqNvxq`@');
+  });
+
+  it('keeps the stretch around the meal, thinned', () => {
+    const line = Array.from({ length: 1001 }, (_, i) => ({ lat: 0, lng: i / 1000 }));
+    const s = stretch(line, 0.5, 0.1);
+    expect(s[0].lng).toBeCloseTo(0.4, 6);
+    expect(s[s.length - 1].lng).toBeCloseTo(0.6, 6);
+    expect(stretch(line, 0.5, 0.5, 50)).toHaveLength(50);
   });
 });
