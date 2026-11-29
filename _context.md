@@ -41,8 +41,9 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 - Última suite: RLS contra `563ef7a1` (29-11 tarde) 682 verdes, 2 rojos y 8 saltados por espera de Supabase; los tres
   ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E completo contra `7a31019b`
   (29-11 noche, en dos tandas): 13 rojos de 250, resueltos en #108 (4 specs desfasados, 3 fallos de la app, 6 de red o
-  datos); tras desplegar `3876a463`, los tres arreglos en verde. `desk:137` en verde tras limpiar los restos RLS (30-11). Ojo: esas dos tandas se corrieron sin cargar
-  `apps/web/.env`, así que los specs del público y `ahora.spec` se saltaron: falta pasarlos. La anterior completa, del 19-11, en
+  datos); tras desplegar `3876a463`, los tres arreglos en verde. `desk:137` en verde tras limpiar los restos RLS (30-11). Los 18 specs que piden `apps/web/.env`
+  (se saltaron en esas tandas), pasados aparte: 42 verdes, 2 saltados y `bolo-access:145` rojo una vez por espera (la
+  tarjeta de invitación seguía «comprobando» a los 5 s) y verde al repetirlo. La anterior completa, del 19-11, en
   `_notes/context-history.md`.
 - Despliegue: `pnpm --filter web run deploy` (no `pnpm deploy` desde la raíz). Exige árbol limpio.
   La integración Git de Workers Builds en `hour-web` está desconectada (Marco, 2026-11-18): fallaba en cada push
