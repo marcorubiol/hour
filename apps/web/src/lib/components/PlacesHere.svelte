@@ -13,7 +13,7 @@
    * them: RLS). Saving lives in «Comer» (Hoy): one touch, no form here.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import BlockHead from './BlockHead.svelte';
   import { t, type Locale } from '$lib/i18n';
   import { fromOsm, placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
@@ -32,7 +32,7 @@
   let { workspaceId, venueId = null, city = null, locale }: Props = $props();
 
   let ctx = $derived({ venueIds: [venueId], cities: [city] });
-  const query = createQuery(toStore(() => companyPlacesQuery([workspaceId], locale, ctx)));
+  const query = createQuery(ownedStore(() => companyPlacesQuery([workspaceId], locale, ctx)));
   let here = $derived(placesFor(($query.data?.items ?? []) as CompanyPlace[], ctx));
 
   const said = (p: CompanyPlace) => {

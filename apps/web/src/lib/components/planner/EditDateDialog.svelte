@@ -25,7 +25,7 @@
    */
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import Button from '../Button.svelte';
   import Checkbox from '../Checkbox.svelte';
@@ -142,7 +142,7 @@
     venue_name: string | null;
     city: string | null;
   };
-  const attachOptionsStore = toStore(() => ({
+  const attachOptionsStore = ownedStore(() => ({
     queryKey: ['project-performances', projectId] as const,
     enabled: open && Boolean(projectId),
     queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -164,7 +164,7 @@
   // Fails silently without read:money so readers without money access never
   // see the field and never clear an existing link on save.
   const bolosQuery = createQuery(
-    toStore(() => projectBolosQueryOptions(projectId, open && kind === 'travel_day')),
+    ownedStore(() => projectBolosQueryOptions(projectId, open && kind === 'travel_day')),
   );
   let projectBolos = $derived<BoloLite[]>($bolosQuery.data?.items ?? []);
   let originalBoloId = $derived(date?.bolo_id ?? null);
@@ -176,7 +176,7 @@
       (originalBoloId === null || projectBolos.some((b) => b.id === originalBoloId)),
   );
 
-  const labelsStore = toStore(() => ({
+  const labelsStore = ownedStore(() => ({
     queryKey: ['date-labels', workspaceId] as const,
     enabled: open && kind === 'other' && Boolean(workspaceId),
     queryFn: async ({ signal }: { signal: AbortSignal }) => {

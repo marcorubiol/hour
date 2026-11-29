@@ -20,7 +20,7 @@
    */
   import { fromOsm } from '$lib/company-place';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import MapLink from './MapLink.svelte';
   import { mutateJSON } from '$lib/api';
@@ -53,7 +53,7 @@
   let { stops = [], workspaceId, names, me, edits = false, tz, viewerTz, city = null, locale }: Props = $props();
 
   const queryClient = useQueryClient();
-  const displayQuery = createQuery(toStore(() => placeDisplayQuery(workspaceId, stops ?? [], locale)));
+  const displayQuery = createQuery(ownedStore(() => placeDisplayQuery(workspaceId, stops ?? [], locale)));
   let display = $derived($displayQuery.data?.items ?? {});
   const shownOf = (s: TravelStop) => (needsLookup(s) ? (display[placeKey(s.place_provider!, s.place_ref!)] ?? null) : null);
   const nameOf = (s: TravelStop) => stopName(s, shownOf(s), seenNames.map) ?? t('stops.saved_place', locale);

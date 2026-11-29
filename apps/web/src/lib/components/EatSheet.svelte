@@ -55,7 +55,7 @@
    * the route, where the app searches along it.
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import Dialog from './Dialog.svelte';
   import Button from './Button.svelte';
   import Segmented from './Segmented.svelte';
@@ -168,7 +168,7 @@
     const parts = targets.map(ctxOf);
     return { venueIds: parts.flatMap((c) => c.venueIds ?? []), cities: parts.flatMap((c) => c.cities ?? []), routes: parts.flatMap((c) => c.routes ?? []) };
   });
-  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaceIds, locale, allCtx, open)));
+  const placesQuery = createQuery(ownedStore(() => companyPlacesQuery(workspaceIds, locale, allCtx, open)));
   let all = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   /* «Cerca de aquí» knows where you are, not which city that is: the company's
      places of the day's other cities (300 km away) would mislead, so it shows
@@ -181,7 +181,7 @@
   // ── The search provider, through the Worker (G1, ADR-294) ──────────────
   type EatAnswer = { configured: boolean; places?: EatPlace[] | null; degraded?: string; attribution?: Array<{ text: string; href: string | null }> };
   const eatQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: [
         'maps-eat',
         workspaceId,

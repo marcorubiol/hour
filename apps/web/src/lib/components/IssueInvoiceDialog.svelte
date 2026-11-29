@@ -21,7 +21,7 @@
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { ISSUER_FISCAL_FIELDS } from '$lib/fiscal';
@@ -55,7 +55,7 @@
   const queryClient = useQueryClient();
 
   const docQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const id = invoiceId ?? '';
       return {
         queryKey: ['invoice-doc', id] as const,
@@ -80,7 +80,7 @@
   // Who may complete the company's data: the space's owner or admins (the
   // same read and key as Ajustes › Espacio, so the save refreshes both).
   let wsId = $derived(doc?.workspace_id ?? null);
-  const issuerQuery = createQuery(toStore(() => ({ ...workspaceFiscalQueryOptions(wsId), enabled: open && !!wsId })));
+  const issuerQuery = createQuery(ownedStore(() => ({ ...workspaceFiscalQueryOptions(wsId), enabled: open && !!wsId })));
   let issuerCanEdit = $derived(issuerReadiness($issuerQuery.data)?.canEdit ?? false);
   let clientsCanEdit = $derived(issuerReadiness($issuerQuery.data)?.canEditClients ?? true);
   /** The client waits for the company, unless the company is someone else's to complete (or unreadable). */
@@ -89,7 +89,7 @@
   // Who pays, picked here when the draft has nobody.
   let noPayer = $derived(!!doc && doc.payer.state === 'none' && !doc.payer_organization_id);
   const payersQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['money-payers', { p: [] as string[], w: wsId ? [wsId] : [] }] as const,
       enabled: open && !!wsId && noPayer,
       queryFn: ({ signal }: { signal: AbortSignal }) =>

@@ -10,7 +10,7 @@
   import SavedMark from '$lib/components/SavedMark.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON, uploadBlob } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { shrinkImage } from '$lib/image-shrink';
@@ -28,7 +28,7 @@
 
   let endpoint = $derived(`/api/workspaces/${workspaceId}/logo`);
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-logo', workspaceId] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<Setting>(endpoint, signal),
     })),

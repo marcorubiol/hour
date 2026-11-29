@@ -15,7 +15,7 @@
   import Acquaintance from '$lib/components/Acquaintance.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -137,7 +137,7 @@
     ($workspacesQuery.data?.items ?? []).find((w) => w.slug === workspaceSlug)?.id ?? '',
   );
 
-  const queryOptions = toStore(() => {
+  const queryOptions = ownedStore(() => {
     const personSlug = slug;
     const workspaceId = contextWorkspaceId;
     return {
@@ -168,7 +168,7 @@
   // «También está apuntada a {lista}» (ADR-173 § 7; tarea 103): solo con
   // correo; a quien no lee el público del espacio, la RLS no le da ninguna.
   const alsoQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const personId = file?.person.id ?? '';
       const workspaceId = contextWorkspaceId;
       return {

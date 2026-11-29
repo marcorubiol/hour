@@ -52,7 +52,7 @@
   import ConversationsImportEmpty from '$lib/components/ConversationsImportEmpty.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { viewerTimeZone } from '$lib/datetime';
   import { appLocale, t } from '$lib/i18n';
@@ -219,7 +219,7 @@
     return p.toString();
   }
 
-  const queryOptions = toStore(() => {
+  const queryOptions = ownedStore(() => {
     const f = filters;
     const o = offset;
     return {

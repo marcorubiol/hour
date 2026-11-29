@@ -10,7 +10,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import LineModule from './LineModule.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
@@ -43,7 +43,7 @@
 
   const queryClient = useQueryClient();
 
-  const materialsOptions = toStore(() => ({
+  const materialsOptions = ownedStore(() => ({
     queryKey: ['line-materials', line.id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: MaterialItem[] }>(`/api/lines/${line.id}/materials`, signal),

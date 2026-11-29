@@ -33,7 +33,7 @@
   import MissingBand from '$lib/components/MissingBand.svelte';
   import { stepsDueBand } from '$lib/steps-due-band';
   import { lensOn } from '$lib/lenses.svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import YNotes from '$lib/components/YNotes.svelte';
   import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
@@ -112,7 +112,7 @@
   // «Falta» (ADR-139 § 2): the project's conversations whose next step is
   // due, from a page in next-step order (the block below reads «lo que pide»),
   // read by the project's id: the slug repeats across spaces.
-  const stubQuery = createQuery(toStore(() => projectStepsQueryOptions(project?.id ?? null)));
+  const stubQuery = createQuery(ownedStore(() => projectStepsQueryOptions(project?.id ?? null)));
   let missingItems = $derived(
     project
       ? stepsDueBand($stubQuery.data?.items ?? [], {
@@ -130,7 +130,7 @@
   // money. The feed answers only who reads money here (`list_money_bolos`):
   // without it there are no rows and no line, as everywhere money hides.
   const today = localDayISO();
-  const bolosQuery = createQuery(toStore(() => projectBolosQueryOptions(project?.id ?? '')));
+  const bolosQuery = createQuery(ownedStore(() => projectBolosQueryOptions(project?.id ?? '')));
   let projectBolos = $derived($bolosQuery.data?.items ?? []);
 
   let salaRows = $derived.by<MirrorRow[]>(() =>
@@ -147,7 +147,7 @@
   // «3 por responder»: the conversations of the project whose turn is ours,
   // the lens's own filter, counted by the list's total.
   const oursQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversations', { project_ids: project?.id ?? null, turno: 'nuestro', limit: 1 }] as const,
       enabled: Boolean(project?.id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

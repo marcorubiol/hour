@@ -8,7 +8,7 @@
    * en la lista de Envíos, con la difusión.
    */
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { goto } from '$app/navigation';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
@@ -32,7 +32,7 @@
 
   let { workspaceIds, workspaces, locale }: Props = $props();
 
-  const query = createQuery(toStore(() => ({ ...audienceListQueryOptions(workspaceIds), retry: retryLoad })));
+  const query = createQuery(ownedStore(() => ({ ...audienceListQueryOptions(workspaceIds), retry: retryLoad })));
   let data = $derived($query.data ?? null);
   let byId = $derived(new Map(workspaces.map((w) => [w.id, w])));
   let editable = $derived(workspaceIds.filter((w) => data?.access[w]?.edit));

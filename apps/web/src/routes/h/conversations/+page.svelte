@@ -52,7 +52,7 @@
   import Chip from '$lib/components/Chip.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import { tick, untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { STAGES, STAGE_SLUG, defaultStage, type Stage } from '$lib/conversation-stage';
   import { ZONE_NAMES } from '$lib/zones';
   import { MAILOUT_PICKS, NO_LINE, ORG_CLASSES, ZONA_MAX, parseListFilter, stageFigures, type MailoutPick, type OverviewResponse } from '$lib/conversation-overview';
@@ -183,7 +183,7 @@
     return `${base}${base.includes('?') ? '&' : '?'}${qs}`;
   }
   // The vocabulary is names, not data; it is asked only by who reads conversations.
-  const tagsQuery = createQuery(toStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
+  const tagsQuery = createQuery(ownedStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
 
   let workspaces = $derived<NavWorkspace[]>($workspacesQuery.data?.items ?? []);
   let workspaceSlugById = $derived(new Map(workspaces.map((w) => [w.id, w.slug])));
@@ -367,7 +367,7 @@
   let lineNameById = $derived(new Map(lineIndex.map((l) => [l.id, l.name])));
 
   const mailoutsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout-options', filterIds.projectIds, filterIds.workspaceIds] as const,
       enabled: !scopeUnresolved && !noAccess && canBulkSend(chip),
       queryFn: ({ signal }: { signal: AbortSignal }) => {
@@ -454,7 +454,7 @@
   // The figures: the panel's read (one request, ADR-117) with the tag filter;
   // the team's, what is new in the bolos' threads (the Equipo tab's list).
   const countsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds, tagFilter ?? ALL] as const,
       enabled: !scopeUnresolved && !noAccess,
       queryFn: ({ signal }: { signal: AbortSignal }) => {
@@ -469,7 +469,7 @@
     })),
   );
   const teamQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...conversationFeedQueryOptions(filterIds, { tag: TEAM }),
       enabled: !scopeUnresolved,
     })),

@@ -26,7 +26,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { docTitle } from '$lib/doc-title';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
@@ -71,7 +71,7 @@
   let workspaceSlug = $derived(page.params.workspace ?? '');
   let id = $derived(page.params.id ?? '');
 
-  const query = createQuery(toStore(() => ({ ...audienceQueryOptions(id), retry: retryLoad })));
+  const query = createQuery(ownedStore(() => ({ ...audienceQueryOptions(id), retry: retryLoad })));
   let d = $derived($query.data ?? null);
   let a = $derived(d?.audience ?? null);
   let canEdit = $derived(Boolean(d?.access.edit));
@@ -205,7 +205,7 @@
   let draftOpen = $state(false);
   let draftId = $state<string | null>(null);
   const drafts = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['audience-drafts', id] as const,
       enabled: draftOpen,
       meta: { persist: false },
@@ -310,7 +310,7 @@
   let openPerson = $state<SubscriptionRow | null>(null);
   let personOpen = $state(false);
   const history = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['audience-subscription', openPerson?.id ?? ''] as const,
       enabled: Boolean(openPerson),
       meta: { persist: false },

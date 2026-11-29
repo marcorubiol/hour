@@ -9,7 +9,7 @@
    * Mounted once by the /h shell, opened through the creation store.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { ApiError, mutateJSON } from '$lib/api';
@@ -42,10 +42,10 @@
   const locale = appLocale();
   const queryClient = useQueryClient();
   const workspacesQ = createQuery(workspacesQueryOptions());
-  const orgCreateQ = createQuery(toStore(() => organizationCreateQueryOptions(open)));
+  const orgCreateQ = createQuery(ownedStore(() => organizationCreateQueryOptions(open)));
   // The organization field only once the database can make and link one (136).
   let withOrganization = $derived($orgCreateQ.data?.available === true);
-  const organizationsQ = createQuery(toStore(() => organizationsQueryOptions(open && withOrganization)));
+  const organizationsQ = createQuery(ownedStore(() => organizationsQueryOptions(open && withOrganization)));
 
   let workspaces = $derived(spaceWriteWorkspaces($workspacesQ.data?.items ?? []));
   let workspaceOptions = $derived(workspaces.map((w) => ({ value: w.id, label: spaceName(w.name) })));

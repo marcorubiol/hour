@@ -13,7 +13,7 @@
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { refreshAfterWrite } from '$lib/query-refresh';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { mutateJSON, ApiError } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import Checkbox from '$lib/components/Checkbox.svelte';
@@ -66,9 +66,9 @@
   const accessQuery = createQuery(conversationAccessQueryOptions());
   // The directory waits for an explicit yes (ADR-124).
   const organizationsQuery = createQuery(
-    toStore(() => organizationsQueryOptions(open && $accessQuery.data?.edit === true)),
+    ownedStore(() => organizationsQueryOptions(open && $accessQuery.data?.edit === true)),
   );
-  const tagsQuery = createQuery(toStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
+  const tagsQuery = createQuery(ownedStore(() => conversationTagsQueryOptions($accessQuery.data?.read !== false)));
 
   let workspaces = $derived<NavWorkspace[]>($workspacesQuery.data?.items ?? []);
   let projectIndex = $derived(buildProjectIndex(workspaces, $projectsQuery.data?.items ?? []));

@@ -32,7 +32,7 @@
    * the scoped rows, and the line under it counts what of yours stays out.
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { marksInform } from '$lib/utils/identity';
@@ -299,7 +299,7 @@
   let expenseOn = $derived(gig && lensOn('books'));
   // The road sheet the /h frame preloads for today and tomorrow (ADR-146 § 3): one cache, no new read.
   const sheetQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...ahoraRoadsheetQuery(actionPerf?.id ?? '', actionPerf ? roleFor(actionPerf, workspaces) : 'full'),
       enabled: Boolean(actionPerf),
     })),
@@ -346,7 +346,7 @@
      produces; the base says whether (`late_state`). A notice is for now:
      never from a device's old copy. */
   const lateQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['late-state', actionPerf?.id ?? ''] as const,
       enabled: Boolean(gig && actionPerf),
       staleTime: 30_000,
@@ -359,7 +359,7 @@
 
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
   const teamQuery = createQuery(
-    toStore(() =>
+    ownedStore(() =>
       teamQueryOptions(
         workspaces.map((w) => w.id),
         { enabled: gig || also.length > 0 || Boolean(agenda?.points.some((p) => p.what.of === 'stage')) },
@@ -591,7 +591,7 @@
   /** Google's last trip time for the leg (not reactive: only the next ask reads it). */
   let knownLeave: { id: string; seconds: number } | null = null;
   const leaveQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['maps-leave', road?.id ?? '', road?.depart_at ?? '', road?.arrive_at ?? ''] as const,
       // Only while the line can show: after the written departure nobody asks (review 1).
       enabled: Boolean(road?.id) && online && !(road?.depart_at && Date.parse(road.depart_at) <= now.getTime()),
@@ -673,7 +673,7 @@
 
   const queryClient = useQueryClient();
   /* THE DAY'S STOPS WITHOUT A LEG (ADR-293): today's show's and your own. */
-  const dayStopsQ = createQuery(toStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: today }, settled)));
+  const dayStopsQ = createQuery(ownedStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: today }, settled)));
   let todayStops = $derived(dayStops($dayStopsQ.data?.items ?? [], [gig ? actionPerf?.id : null]));
   /** What «Comer» shows as already put, from the data (Neon B3): the legs' stops and the day's. */
   let eatStops = $derived([
@@ -688,7 +688,7 @@
     cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
     routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
   });
-  const placesQuery = createQuery(toStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
+  const placesQuery = createQuery(ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
   let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   let placesHere = $derived(placesFor(companyPlaces, placesCtx).slice(0, 4));
   const placeLabel = (p: CompanyPlace) => placeName(p, seenNames.map) ?? t('places.google_place', locale);

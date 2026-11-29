@@ -11,7 +11,7 @@
   import { page } from '$app/state';
   import { goto } from '$app/navigation';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { dayMonthYear, dayMonthYearTs } from '$lib/datetime';
   import { appLocale, t } from '$lib/i18n';
@@ -30,7 +30,7 @@
   const queryClient = useQueryClient();
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mail-accounts', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

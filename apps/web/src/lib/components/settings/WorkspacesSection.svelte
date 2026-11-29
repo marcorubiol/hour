@@ -1,7 +1,7 @@
 <script lang="ts">
   import RecordHead from '$lib/components/RecordHead.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { accentVar } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
@@ -68,7 +68,7 @@
     expires_at: string | null;
   };
 
-  const accessOptions = toStore(() => ({
+  const accessOptions = ownedStore(() => ({
     queryKey: ['workspace-access', currentWorkspace?.id ?? null] as const,
     enabled: Boolean(currentWorkspace?.id),
     retry: false,

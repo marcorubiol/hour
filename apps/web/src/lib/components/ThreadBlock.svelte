@@ -17,7 +17,7 @@
    */
 
   import { createMutation, createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Badge from '$lib/components/Badge.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
@@ -101,7 +101,7 @@
 
   // ── audiencia ──────────────────────────────────────────────────────────
   const audienceQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['thread-audience', anchorKind, anchorId, thread.facet_id ?? ''] as const,
       staleTime: 5 * 60_000,
       retry: false,

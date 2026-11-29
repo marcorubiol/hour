@@ -23,7 +23,7 @@
    */
   import { docTitle } from '$lib/doc-title';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick } from 'svelte';
   import { fetchJSON, mutateJSON, ApiError } from '$lib/api';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -299,7 +299,7 @@
      in the spaces read, narrowed by the scope; a stay written from a trip
      that is not yours stays out with the trip. */
   const staysQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['stays', 'hoy', today, workspaces.map((w) => w.id).join(',')] as const,
       enabled: workspaces.length > 0,
       staleTime: 5 * 60_000,
@@ -362,7 +362,7 @@
   // The signal that was missing on the day of the show; no mail, no push.
   let nextPerformanceId = $derived(cardPerformanceId);
   const nextBoardQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['bolo-board', nextPerformanceId] as const,
       enabled: Boolean(nextPerformanceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -382,7 +382,7 @@
   const accessQuery = createQuery(moneyAccessAnyQueryOptions());
   let readMoney = $derived($accessQuery.data?.read_money === true && lensOn('books'));
   const invoicesQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['invoices', { p: filterIds.projectIds, w: filterIds.workspaceIds }] as const,
       enabled: readMoney && !scopeUnresolved,
       retry: false,
@@ -392,7 +392,7 @@
     })),
   );
   const bolosQuery = createQuery(
-    toStore(() => ({ ...scopeBolosQueryOptions(filterIds, readMoney && !scopeUnresolved), retry: false })),
+    ownedStore(() => ({ ...scopeBolosQueryOptions(filterIds, readMoney && !scopeUnresolved), retry: false })),
   );
 
   let conversations = $derived(($conversationsQuery.data?.items ?? []) as Conversation[]);
@@ -418,14 +418,14 @@
   // or paid came back as a reply owed (8 on the phone, 6 on the desktop).
   // «Ha cambiado» and «La temporada» stay hidden on a phone.
   const overviewQuery = createQuery(
-    toStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations)),
+    ownedStore(() => conversationOverviewQueryOptions(filterIds, lineIds, !scopeUnresolved && readConversations)),
   );
   let overview = $derived(readConversations && !phone.current ? ($overviewQuery.data ?? null) : null);
   // The last mailout, its own read (2026-10-24): a band with other news does
   // not wait for it (it joins them when it lands); one with none stays busy
   // until it answers, never «nothing new» before (`changedBandLoading`).
   const lastMailoutQuery = createQuery(
-    toStore(() => lastMailoutQueryOptions(filterIds, !scopeUnresolved && readConversations && !phone.current)),
+    ownedStore(() => lastMailoutQueryOptions(filterIds, !scopeUnresolved && readConversations && !phone.current)),
   );
   // Subscribed now (see `waitingLoading`): its readers sit behind `readConversations`.
   void $lastMailoutQuery;
@@ -433,7 +433,7 @@
   let projectNameById = $derived(new Map(projectIndex.map((p) => [p.id, p.name])));
   // A reply from the press waits as one from a venue (ADR-138 fase 3); the
   // row says its tag when it is not Difusión.
-  const tagsQuery = createQuery(toStore(() => conversationTagsQueryOptions(readConversations)));
+  const tagsQuery = createQuery(ownedStore(() => conversationTagsQueryOptions(readConversations)));
   let tagNames = $derived(
     $tagsQuery.data
       ? scopeTags(
@@ -612,7 +612,7 @@
   // by Converses: a thread is read by its own rule (ADR-106).
   let readTeam = $derived(lensOn('conversations'));
   const threadsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['thread-feed', filterIds.projectIds, filterIds.workspaceIds] as const,
       enabled: !scopeUnresolved && readTeam && !phone.current,
       staleTime: 0,
@@ -624,7 +624,7 @@
   // named by the deal through the Books feeds already in cache. Scoped like
   // them: a payment whose deal and invoice are both out of scope is not news here.
   const paymentsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['desk-payments', since, workspaces.map((w) => w.id)] as const,
       enabled: readMoney && workspaces.length > 0 && !phone.current,
       retry: false,
@@ -710,7 +710,7 @@
   // as it does there. Like the Season, nothing before today counts.
   let season = $derived(seasonWindow(today));
   const seasonBlocksQuery = createQuery(
-    toStore(() => seasonAvailabilityQueryOptions(season.weeks[0][0], season.to, lensOn('planner') && !phone.current)),
+    ownedStore(() => seasonAvailabilityQueryOptions(season.weeks[0][0], season.to, lensOn('planner') && !phone.current)),
   );
   let seasonBlocks = $derived($seasonBlocksQuery.data?.items ?? []);
   const engine = createPlannerEngine({
@@ -910,7 +910,7 @@
     );
   });
   const closeExpensesQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['expenses', 'bolo', closeBolo?.bolo.id ?? ''] as const,
       enabled: Boolean(closeBolo),
       retry: false,

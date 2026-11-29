@@ -22,7 +22,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import FirstTimeNote from '$lib/components/FirstTimeNote.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import ThreadBlock from '$lib/components/ThreadBlock.svelte';
   import BoloAccess from '$lib/components/BoloAccess.svelte';
@@ -64,7 +64,7 @@
   let queryKey = $derived(['bolo-board', performanceId] as const);
 
   const boardQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey,
       enabled: Boolean(performanceId),
       // Siempre viejo: volver a la pestaña recarga (refetchOnWindowFocus).

@@ -72,7 +72,7 @@
    */
   import { tick, untrack } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { refreshAfterWrite } from '$lib/query-refresh';
   import { LOCALE_TAG, t, voiceHere, type Locale } from '$lib/i18n';
@@ -237,7 +237,7 @@
   }
 
   const materialsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['line-materials', conv.line_id ?? ''] as const,
       enabled: Boolean(conv.line_id) && full,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -253,7 +253,7 @@
       onclick: () => void insertAtCaret(materialLine(kindLabel(m.kind, locale), m.url)),
     }));
   });
-  const textsQuery = createQuery(toStore(() => workspaceTextsQueryOptions(conv.workspace_id, full)));
+  const textsQuery = createQuery(ownedStore(() => workspaceTextsQueryOptions(conv.workspace_id, full)));
   let textActions = $derived.by(() => {
     if ($textsQuery.isPending) return [{ label: t('mail.text_loading', locale), disabled: true }];
     const items = sortTexts($textsQuery.data?.items ?? []);
@@ -298,7 +298,7 @@
   // ── Solo el equipo ──────────────────────────────────────────────────────
   // La misma lectura que el bloque del hilo: una clave por ancla y faceta.
   const audienceQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['thread-audience', 'conversation', conv.id, ''] as const,
       enabled: target === 'team',
       staleTime: 5 * 60_000,

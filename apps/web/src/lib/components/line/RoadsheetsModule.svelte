@@ -12,7 +12,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import LineModule from './LineModule.svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import StateBadge from '$lib/components/StateBadge.svelte';
   import { dayLabel } from '$lib/datetime';
@@ -48,7 +48,7 @@
   const locale = appLocale();
 
   // Reactive to line.id — the route component is reused across lines.
-  const performancesOptions = toStore(() => ({
+  const performancesOptions = ownedStore(() => ({
     queryKey: ['line-performances', line.id] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<{ items: PerformanceItem[] }>(

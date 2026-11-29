@@ -24,7 +24,7 @@
    * (`invalidateDateFeeds`) refreshes this too.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { loadFailKind, retryLoad } from '$lib/load-fail';
   import { DATE_STATUSES, dateStatusTone, invalidateDateFeeds } from '$lib/date';
@@ -68,7 +68,7 @@
   const viewerTz = viewerTimeZone();
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       // Inside `planner-dates`: the date feeds' invalidation reaches it.
       queryKey: ['planner-dates', 'one', id] as const,
       retry: retryLoad,
@@ -101,7 +101,7 @@
 
   // ── Falta ──────────────────────────────────────────────────────────────
   // A trip's stages: the same cache entry TravelStages and the Day read.
-  const stages = createQuery(toStore(() => ({ ...stagesQuery(id), enabled: isTrip, retry: false })));
+  const stages = createQuery(ownedStore(() => ({ ...stagesQuery(id), enabled: isTrip, retry: false })));
 
   const today = localDayISO();
   let missing = $derived<DateMissing[]>(
@@ -134,7 +134,7 @@
   /* Who may write the trip's hotel (ADR-270, review of 28-11): the same
      answer the running order reads (`can_edit` of its schedule). */
   const editQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['schedule', 'date', id] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/date/${id}`, signal),
     })),
@@ -146,7 +146,7 @@
   // ofrecer y la ficha calla (enmascarado y vacío se ven igual, como en el
   // selector función↔bolo). Hour sugiere el bolo; la persona lo confirma.
   const tripBolosQuery = createQuery(
-    toStore(() => projectBolosQueryOptions(row?.project?.id ?? '', isTrip && Boolean(row?.project?.id))),
+    ownedStore(() => projectBolosQueryOptions(row?.project?.id ?? '', isTrip && Boolean(row?.project?.id))),
   );
   let tripBolos = $derived(($tripBolosQuery.data?.items ?? []).filter((b) => b.status !== 'cancelled' || b.id === row?.bolo_id));
   let tripBolo = $derived(row?.bolo_id ? (tripBolos.find((b) => b.id === row!.bolo_id) ?? null) : null);

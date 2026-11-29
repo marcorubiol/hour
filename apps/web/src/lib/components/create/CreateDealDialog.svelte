@@ -9,7 +9,7 @@
    * Outside Cuentas it asks what Cuentas gave: the project, among all.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { untrack } from 'svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
@@ -79,7 +79,7 @@
   // las del proyecto elegido, y al elegir una, su sala rellena lo vacío.
   let dealConversationId = $state('');
   const dealConversationsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversations', { project_ids: dealProjectId, limit: CONVERSATIONS_WHOLE, lean: 1 }] as const,
       enabled: open && Boolean(dealProjectId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -110,7 +110,7 @@
   }
   // El caché del último bolo de la obra, como relleno editable (ADR-168):
   // propuesto, nunca impuesto.
-  const dealProjectBolosQuery = createQuery(toStore(() => projectBolosQueryOptions(dealProjectId, open)));
+  const dealProjectBolosQuery = createQuery(ownedStore(() => projectBolosQueryOptions(dealProjectId, open)));
   let dealFeeProposal = $derived(
     dealProjectId ? lastBoloFee($dealProjectBolosQuery.data?.items ?? [], dealProjectId) : null,
   );

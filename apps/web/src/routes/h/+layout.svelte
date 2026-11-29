@@ -30,7 +30,7 @@
   import { env } from '$env/dynamic/public';
   import type { Snippet } from 'svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import SettingsNav from '$lib/components/SettingsNav.svelte';
   import PresenceBadge from '$lib/components/PresenceBadge.svelte';
   import BrandMark from '$lib/components/BrandMark.svelte';
@@ -234,7 +234,7 @@
   });
   let signupAsked = $derived(help.ready && hasSeen(help.seen, SPACE_ASKED_KEY));
   const signupStartQuery = createQuery(
-    toStore(() => startQueryOptions(signup?.id, Boolean(signup) && help.ready && !signupAsked)),
+    ownedStore(() => startQueryOptions(signup?.id, Boolean(signup) && help.ready && !signupAsked)),
   );
   // Once the section is on screen, a wait never takes it off: the spaces and
   // what was seen arrive in either order, and a remount loses its state.
@@ -312,7 +312,7 @@
   // blackout dialog use, so on the planner this costs no request at all: the
   // cache is already warm. Without a name a chip would print a raw uuid.
   let hasPersonPin = $derived(pins.personIds().length > 0);
-  const teamStore = toStore(() =>
+  const teamStore = ownedStore(() =>
     teamQueryOptions(
       wsItems.map((w) => w.id),
       { enabled: hasPersonPin },

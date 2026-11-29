@@ -13,7 +13,7 @@
   import BlockHead from '$lib/components/BlockHead.svelte';
   import ConceptHint from '$lib/components/ConceptHint.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t, TRADES, type Trade } from '$lib/i18n';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -33,7 +33,7 @@
   type Setting = { trade: Trade; booking_mode: BookingMode; can_edit: boolean };
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-trade', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

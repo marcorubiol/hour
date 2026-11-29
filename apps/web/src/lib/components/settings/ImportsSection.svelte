@@ -10,7 +10,7 @@
    * RLS de `contact_import`). Deshacer pide confirmación (ADR-194 § 1). Sin
    * importaciones, o sin la migración, no se dibuja.
    */
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -32,7 +32,7 @@
   const queryClient = useQueryClient();
 
   const imports = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['contact-imports', workspace.id] as const,
       retry: false,
       queryFn: ({ signal }: { signal: AbortSignal }) =>

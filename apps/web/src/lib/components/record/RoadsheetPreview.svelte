@@ -11,7 +11,7 @@
    */
 
   import { createQuery, keepPreviousData } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -43,7 +43,7 @@
 
   const options = $derived(ROADSHEET_ROLES.map((r) => ({ value: r, label: roleWord(r) })));
 
-  const queryOptions = toStore(() => {
+  const queryOptions = ownedStore(() => {
     const k = { ws: workspaceSlug, slug, role };
     return {
       queryKey: ['roadsheet', k] as const,

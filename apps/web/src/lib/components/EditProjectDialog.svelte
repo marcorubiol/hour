@@ -14,7 +14,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import Switch from '$lib/components/Switch.svelte';
   import { projectPreparationQueryOptions } from '$lib/nav-queries';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import {
     MANUAL_NAME_MAX,
     PREPARATION_MAX,
@@ -56,7 +56,7 @@
   let description = $state('');
   // «Qué preparamos para una función» (ADR-221): the project's list, from the
   // projects already read; sent only if it was changed here.
-  const preparationQuery = createQuery(toStore(() => ({ ...projectPreparationQueryOptions(project?.id), enabled: open && Boolean(project?.id) })));
+  const preparationQuery = createQuery(ownedStore(() => ({ ...projectPreparationQueryOptions(project?.id), enabled: open && Boolean(project?.id) })));
   let prep = $state<Preparation>(readPreparation(null));
   let prepSeed = '';
   /** The list is seeded once per open, when the project's own list arrives:

@@ -10,7 +10,7 @@
   import RecordHead from '$lib/components/RecordHead.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { TOGGLE_LENSES, type ToggleLens } from '$lib/lenses.svelte';
@@ -29,7 +29,7 @@
   type Setting = { lenses_off: ToggleLens[]; can_edit: boolean; admins: string[] };
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-lenses', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

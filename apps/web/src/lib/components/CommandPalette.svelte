@@ -31,7 +31,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { goto } from '$app/navigation';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import {
     workspacesQueryOptions,
     activeProjectsQueryOptions,
@@ -114,10 +114,10 @@
    * «no» hides (as the lenses do): while it answers the rows are there, and
    * the write is gated by its RPC anyway.
    */
-  const planAccessQuery = createQuery(toStore(() => ({ ...planAccessQueryOptions(), enabled: open })));
-  const convAccessQuery = createQuery(toStore(() => ({ ...conversationAccessQueryOptions(), enabled: open })));
-  const orgCreateQuery = createQuery(toStore(() => organizationCreateQueryOptions(open)));
-  const moneyAccessQuery = createQuery(toStore(() => ({ ...moneyAccessAnyQueryOptions(), enabled: open })));
+  const planAccessQuery = createQuery(ownedStore(() => ({ ...planAccessQueryOptions(), enabled: open })));
+  const convAccessQuery = createQuery(ownedStore(() => ({ ...conversationAccessQueryOptions(), enabled: open })));
+  const orgCreateQuery = createQuery(ownedStore(() => organizationCreateQueryOptions(open)));
+  const moneyAccessQuery = createQuery(ownedStore(() => ({ ...moneyAccessAnyQueryOptions(), enabled: open })));
   let can = $derived({
     plan: lensOn('planner') && $planAccessQuery.data?.edit !== false,
     converse: lensOn('conversations') && $convAccessQuery.data?.edit !== false,
@@ -160,7 +160,7 @@
    * the other three nav queries now, and while it is in flight the group says
    * so (below) instead of being absent.
    */
-  const teamStore = toStore(() => teamQueryOptions(workspaces.map((w) => w.id)));
+  const teamStore = ownedStore(() => teamQueryOptions(workspaces.map((w) => w.id)));
   const teamQuery = createQuery(teamStore);
 
   type PersonEntry = {
@@ -215,7 +215,7 @@
     searchTerm ? parseDayQuery(searchTerm.toLowerCase(), { today: todayIso, locales: [localeTag, 'es', 'ca', 'en'] }) : null,
   );
   const findQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...paletteSearchQueryOptions(searchTerm, workspaces.map((w) => w.id), searchDay),
       enabled: open && searchTerm.length >= 2 && workspaces.length > 0,
       placeholderData: (prev: unknown) => prev as never,

@@ -15,7 +15,7 @@
    */
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON, ApiError } from '$lib/api';
   import { copyText } from '$lib/clipboard';
   import { dayMonthYearTs } from '$lib/datetime';
@@ -46,7 +46,7 @@
   const queryClient = useQueryClient();
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout-domains', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

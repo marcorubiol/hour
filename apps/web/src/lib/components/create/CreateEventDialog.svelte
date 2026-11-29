@@ -32,7 +32,7 @@
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { tick, untrack } from 'svelte';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON } from '$lib/api';
   import Button from '../Button.svelte';
   import Dialog from '../Dialog.svelte';
@@ -220,7 +220,7 @@
 
   // The team, for an unavailability: who can be marked (cast ∪ crew).
   const teamQuery = createQuery(
-    toStore(() =>
+    ownedStore(() =>
       teamQueryOptions(
         workspaces.map((w) => w.id),
         { enabled: open && d.type === 'unavailable' },
@@ -237,7 +237,7 @@
   // The project's performances: a trip's destination, a date's link, and
   // the venues and cities the line recognises.
   const nearQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const id = d.project;
       return {
         queryKey: ['project-performances', id] as const,
@@ -259,7 +259,7 @@
 
   // A performance or a trip hangs from its deal (ADR-087, ADR-242): the bolos of the project.
   const bolosQuery = createQuery(
-    toStore(() => projectBolosQueryOptions(d.project, open && (d.type === 'performance' || d.type === 'travel_day'))),
+    ownedStore(() => projectBolosQueryOptions(d.project, open && (d.type === 'performance' || d.type === 'travel_day'))),
   );
   let bolos = $derived<BoloLite[]>($bolosQuery.data?.items ?? []);
   let bolosOpts = $derived(boloOptions(bolos, locale, d.bolo || null, voice));
@@ -269,7 +269,7 @@
   // sees the field, off, saying so and where a bolo is made (Cuentas, in
   // another tab: the half-written add is not lost).
   const accessQuery = createQuery(
-    toStore(() =>
+    ownedStore(() =>
       moneyAccessQueryOptions(
         d.project,
         open && (d.type === 'performance' || d.type === 'travel_day') && $bolosQuery.isSuccess && bolos.length === 0,
@@ -287,7 +287,7 @@
 
   // «Otros»: its labels are the space's own usage (ADR-078 §8).
   const labelsQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const ws = project?.workspace_id ?? '';
       return {
         queryKey: ['date-labels', ws] as const,
@@ -691,7 +691,7 @@
     return plan.shape === 'error' || plan.shape === 'range' ? [] : plan.days;
   });
   const clashQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['create-clash', clashSpace, clashDays[0] ?? '', clashDays.at(-1) ?? ''] as const,
       enabled: open && Boolean(clashSpace) && clashDays.length > 0,
       staleTime: 60_000,

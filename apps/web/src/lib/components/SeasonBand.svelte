@@ -11,7 +11,7 @@
    */
 
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
   import type { BoloCounts } from '$lib/conversation-relation';
@@ -44,7 +44,7 @@
 
   // The key of the lens's figures under the Difusión tag: one cache for both.
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['conversation-overview', filters.projectIds, filters.workspaceIds, filters.lineIds, SALES] as const,
       enabled: filters.enabled,
       queryFn: ({ signal }: { signal: AbortSignal }) =>

@@ -28,7 +28,7 @@
   import SavedMark from '$lib/components/SavedMark.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { SaveFlash } from '$lib/save-flash.svelte';
@@ -64,7 +64,7 @@
 
   let url = $derived(`/api/workspaces/${workspaceId}/facets`);
   const facetsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-facets', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<FacetsPayload>(url, signal),

@@ -36,7 +36,7 @@
   import { docTitle } from '$lib/doc-title';
   import { bookingModeOf } from '$lib/booking-mode';
   import { createMutation, createQueries, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { tick, untrack } from 'svelte';
   import { page } from '$app/state';
   import { goto, pushState, replaceState } from '$app/navigation';
@@ -1638,7 +1638,7 @@
           .map((d) => d.id)
       : [],
   );
-  const dayTripStages = createQueries({ queries: toStore(() => dayTripIds.map(stagesQuery)) });
+  const dayTripStages = createQueries({ queries: ownedStore(() => dayTripIds.map(stagesQuery)) });
   let stagesByTrip = $derived(
     new Map(
       dayTripIds.map((id, i) => [id, ($dayTripStages[i]?.data as StagesFeed | undefined)?.stages ?? []]),
@@ -2112,7 +2112,7 @@
   // As in the Desk: only an explicit «no», or a space without the lens (ADR-132), hides them.
   let readConversations = $derived($convAccessQuery.data?.read !== false && lensOn('conversations'));
   const stepOverviewQuery = createQuery(
-    toStore(() =>
+    ownedStore(() =>
       conversationOverviewQueryOptions(
         filterIds,
         scope.lines.map((l) => l.id),
@@ -3339,7 +3339,7 @@
   // «Nada en el plan todavía» (tarea 137): one space on screen, and it has no
   // performance and no date at all (its start read, the one Hoy's list uses).
   const planStartQuery = createQuery(
-    toStore(() => startQueryOptions(onScreenSpaces.length === 1 ? onScreenSpaces[0].id : null)),
+    ownedStore(() => startQueryOptions(onScreenSpaces.length === 1 ? onScreenSpaces[0].id : null)),
   );
   let planNeverUsed = $derived(
     onScreenSpaces.length === 1 && $planStartQuery.isSuccess && $planStartQuery.data.date === null,

@@ -7,7 +7,7 @@
    * where it always is.
    */
   import { createQueries } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { docTitle } from '$lib/doc-title';
   import { appLocale, t } from '$lib/i18n';
@@ -29,7 +29,7 @@
 
   type Setting = { can_edit: boolean; admins: string[] };
   const settings = createQueries({
-    queries: toStore(() =>
+    queries: ownedStore(() =>
       workspaces.map((w) => ({
         queryKey: ['workspace-lenses', w.id] as const,
         queryFn: ({ signal }: { signal: AbortSignal }) =>

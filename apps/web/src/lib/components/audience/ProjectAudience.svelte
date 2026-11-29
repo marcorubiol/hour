@@ -8,7 +8,7 @@
    * crea el borrador ya con el espectáculo (`create_invitation`).
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { goto } from '$app/navigation';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
@@ -32,12 +32,12 @@
   let { project, workspaceSlug, workspaces, locale }: Props = $props();
   const queryClient = useQueryClient();
 
-  const audienceQuery = createQuery(toStore(() => audienceListQueryOptions([project.workspace_id])));
+  const audienceQuery = createQuery(ownedStore(() => audienceListQueryOptions([project.workspace_id])));
   let access = $derived($audienceQuery.data?.access[project.workspace_id] ?? null);
   let listName = $derived(new Map(($audienceQuery.data?.items ?? []).map((a) => [a.id, a.name])));
 
   const canInviteQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['can-invite', project.workspace_id, project.id] as const,
       staleTime: 5 * 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -49,7 +49,7 @@
   let shown = $derived(Boolean(access?.read) || canInvite);
 
   const invitationsQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout-list', 'project-audience', project.id] as const,
       enabled: shown,
       retry: retryLoad,

@@ -11,7 +11,7 @@
    */
 
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import StateBadge from '$lib/components/StateBadge.svelte';
@@ -42,7 +42,7 @@
   const creation = useCreation();
 
   // ── Performances (cache shared with the roadsheets module + header) ──
-  const perfsOptions = toStore(() => {
+  const perfsOptions = ownedStore(() => {
     const id = line.id;
     return {
       queryKey: ['line-performances', id] as const,

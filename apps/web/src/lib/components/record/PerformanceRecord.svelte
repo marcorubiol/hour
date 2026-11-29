@@ -27,7 +27,7 @@
   import { addDaysIso, dayKeyInTz } from '$lib/planner';
   import { deviceCacheActive } from '$lib/offline/query-cache';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -227,7 +227,7 @@
   let booksHere = $derived({ pins: pins.pins, workspaceSlug });
 
   // One key with the pocket's preload of today's and tomorrow's pages (G5, ADR-292).
-  const queryOptions = toStore(() => ({ ...performancePageQuery<Bundle>(workspaceSlug, slug), retry: retryLoad }));
+  const queryOptions = ownedStore(() => ({ ...performancePageQuery<Bundle>(workspaceSlug, slug), retry: retryLoad }));
 
   const query = createQuery(queryOptions);
 
@@ -466,7 +466,7 @@
   // access do): a guest of a bolo reads the performance, its board and its
   // road sheet, and is offered no editor that would answer 403.
   const editQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       ...performanceScheduleQuery<{ slots: unknown[]; can_edit: boolean }>(perf?.id ?? ''),
       enabled: Boolean(perf?.id),
     })),
@@ -479,7 +479,7 @@
   // borrador con proyecto y función puestos, sin destinatarios; en su pantalla
   // se elige la lista, profesionales o los dos.
   const inviteAccess = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['can-invite', perf?.workspace_id ?? '', perf?.project?.id ?? ''] as const,
       enabled: Boolean(perf?.workspace_id),
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -512,13 +512,13 @@
   // puerta de `read:money`. Sin fila, la ficha no dice nada del trato ni
   // ofrece cambiarlo: «no te toca» y «sin bolo» no se distinguen.
   const boloLinkQuery = createQuery(
-    toStore(() => performanceBoloQueryOptions(perf?.id ?? '')),
+    ownedStore(() => performanceBoloQueryOptions(perf?.id ?? '')),
   );
   let boloLink = $derived($boloLinkQuery.data ?? null);
   let boloReadable = $derived(boloLink?.readable === true);
   let currentBoloId = $derived(boloLink?.readable ? boloLink.bolo_id : null);
   const projectBolosQuery = createQuery(
-    toStore(() => projectBolosQueryOptions(perf?.project?.id ?? '', boloReadable)),
+    ownedStore(() => projectBolosQueryOptions(perf?.project?.id ?? '', boloReadable)),
   );
   let projectBolos = $derived<BoloLite[]>($projectBolosQuery.data?.items ?? []);
   let currentBolo = $derived(projectBolos.find((b) => b.id === currentBoloId) ?? null);
@@ -599,7 +599,7 @@
     },
   });
 
-  // ── Venue entity (ADR-049) — after the `perf` derived: the toStore
+  // ── Venue entity (ADR-049) — after the `perf` derived: the ownedStore
   // callback runs on creation and would hit the TDZ otherwise. ─────────
   type VenueLite = {
     id: string;
@@ -613,7 +613,7 @@
     notes: string | null;
   };
 
-  const venuesOptions = toStore(() => {
+  const venuesOptions = ownedStore(() => {
     const wsId = perf?.workspace_id ?? '';
     return {
       queryKey: ['venues', wsId] as const,
@@ -737,7 +737,7 @@
   // que el acceso del bolo proponga invitar a quien va y no lo ve. Los
   // nombres, del propio bundle y del equipo (la misma consulta que «quién va»).
   const goingTeamQuery = createQuery(
-    toStore(() => teamQueryOptions(perf?.workspace_id ? [perf.workspace_id] : [])),
+    ownedStore(() => teamQueryOptions(perf?.workspace_id ? [perf.workspace_id] : [])),
   );
   /* The tickets of the day's legs (G4): whose each is, and who looks. */
   const meQuery = createQuery(meQueryOptions());
@@ -775,7 +775,7 @@
   // Solo los ve quien edita la función; para el resto la respuesta es un
   // error y «Falta» no pregunta por ellos (null: no lo sabe).
   const sharesQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const k = { ws: workspaceSlug, slug };
       return {
         queryKey: ['roadsheet-shares', k] as const,
@@ -854,7 +854,7 @@
   /** «Qué preparamos» of this performance's project (ADR-221), read on its
       own (any status); until it arrives, or if it cannot be read (a guest
       through a bolo), it is the default. */
-  const preparationQuery = createQuery(toStore(() => projectPreparationQueryOptions(perf?.project?.id)));
+  const preparationQuery = createQuery(ownedStore(() => projectPreparationQueryOptions(perf?.project?.id)));
   let preparation = $derived<Preparation>(readPreparation($preparationQuery.data?.project.preparation));
   let missing = $derived<PerformanceMissing[]>(missingInput ? performanceMissing(missingInput, today, preparation) : []);
   // El talón del pase: las casillas, derivadas de lo mismo que «Falta».
@@ -1138,7 +1138,7 @@
   let dayIso = $derived(perf?.performed_at.slice(0, 10) ?? '');
 
   /* THE SHOW'S STOPS (ADR-293): picked in «Comer» without a leg. */
-  const perfStopsQuery = createQuery(toStore(() => dayStopsQuery(perf ? [perf.workspace_id] : [], { performanceId: perf?.id ?? null })));
+  const perfStopsQuery = createQuery(ownedStore(() => dayStopsQuery(perf ? [perf.workspace_id] : [], { performanceId: perf?.id ?? null })));
   let perfStops = $derived($perfStopsQuery.data?.items ?? []);
 
   /* THE POCKET (G5, ADR-292): the day's page opens without a network from
@@ -1175,7 +1175,7 @@
   // bound trips without needing read:money. Same-day departures/arrivals feed
   // `pass-stops`; other days render in a short line above the stops.
   const tripsQuery = createQuery(
-    toStore(() => ({ ...performanceTripsQuery<{ items: RoadsheetTrip[] }>(perf?.id ?? ''), enabled: Boolean(perf?.id) })),
+    ownedStore(() => ({ ...performanceTripsQuery<{ items: RoadsheetTrip[] }>(perf?.id ?? ''), enabled: Boolean(perf?.id) })),
   );
   let perfTrips = $derived<RoadsheetTrip[]>($tripsQuery.data?.items ?? []);
   /* EACH TRIP OF THE DAY IS A GROUP (P3): «Furgo · Bernat» with its legs,
@@ -1264,7 +1264,7 @@
      day, the same cache as Hoy's piece and the trip. The night is a stop
      when there is one, or when whoever edits can write it there. */
   const staysQuery = createQuery(
-    toStore(() => ({ ...staysOfDayQuery(perf?.project?.id ?? '', dayIso), enabled: Boolean(perf?.project?.id && dayIso) })),
+    ownedStore(() => ({ ...staysOfDayQuery(perf?.project?.id ?? '', dayIso), enabled: Boolean(perf?.project?.id && dayIso) })),
   );
   let dayStays = $derived($staysQuery.data?.items ?? []);
   /* THE HOTEL IN «FALTA» (H8): asked of a confirmed performance still ahead
@@ -1308,7 +1308,7 @@
   // The same key and request as the board itself (and as Hoy's «Tablón · N
   // nuevos»), so the count and the sheet share one answer.
   const boardQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['bolo-board', perf?.id ?? ''] as const,
       enabled: Boolean(perf?.id),
       staleTime: 0,

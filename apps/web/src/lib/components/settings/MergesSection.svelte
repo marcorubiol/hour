@@ -21,7 +21,7 @@
    * Las fusiones de organización (84, ADR-171) van detrás, con la misma
    * fila y el mismo «Deshacer»; solo hay recientes (no hay invitaciones).
    */
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import PersonMergeDialog, { type MergeResult } from '$lib/components/PersonMergeDialog.svelte';
@@ -47,7 +47,7 @@
   const scopes = useScopes() as ReturnType<typeof useScopes> | undefined;
 
   const merges = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['person-merges', workspace.id] as const,
       retry: false,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
@@ -58,7 +58,7 @@
     })),
   );
   const orgMerges = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['organization-merges', workspace.id] as const,
       retry: false,
       queryFn: ({ signal }: { signal: AbortSignal }) =>

@@ -22,7 +22,7 @@
   import SavedMark from '$lib/components/SavedMark.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, t } from '$lib/i18n';
   import { SaveFlash } from '$lib/save-flash.svelte';
@@ -46,10 +46,10 @@
   const locale = appLocale();
   const queryClient = useQueryClient();
 
-  const vocabQuery = createQuery(toStore(() => conversationTagsQueryOptions(Boolean(workspaceId))));
+  const vocabQuery = createQuery(ownedStore(() => conversationTagsQueryOptions(Boolean(workspaceId))));
   // The same read as the Sections block: who administers the space.
   const adminQuery = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-lenses', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

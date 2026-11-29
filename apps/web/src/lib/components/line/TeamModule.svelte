@@ -97,7 +97,7 @@
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import LineModule from './LineModule.svelte';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { dayLabel } from '$lib/datetime';
   import { appLocale, t } from '$lib/i18n';
   import { crewRoleWord } from '$lib/crew-role';
@@ -121,7 +121,7 @@
 
   const locale = appLocale();
 
-  const peopleOptions = toStore(() => linePeopleQueryOptions(line.id));
+  const peopleOptions = ownedStore(() => linePeopleQueryOptions(line.id));
   const peopleQuery = createQuery(peopleOptions);
 
   let people = $derived($peopleQuery.data ?? null);

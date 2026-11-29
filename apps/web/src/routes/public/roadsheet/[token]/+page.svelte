@@ -17,7 +17,7 @@
   import { crewRoleWord } from '$lib/crew-role';
   import { page } from '$app/state';
   import { createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import PassSheet from '$lib/components/record/PassSheet.svelte';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
@@ -49,7 +49,7 @@
     return (await res.json()) as Response;
   }
 
-  const queryOptions = toStore(() => {
+  const queryOptions = ownedStore(() => {
     const k = token;
     return {
       queryKey: ['public-roadsheet', k] as const,

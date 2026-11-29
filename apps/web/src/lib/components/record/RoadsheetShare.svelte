@@ -12,7 +12,7 @@
    * copies the newest one that still opens, or makes the first.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import Button from '$lib/components/Button.svelte';
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
@@ -64,7 +64,7 @@
   const queryClient = useQueryClient();
 
   const sharesQuery = createQuery(
-    toStore(() => {
+    ownedStore(() => {
       const k = { ws: workspaceSlug, slug };
       return {
         queryKey: ['roadsheet-shares', k] as const,

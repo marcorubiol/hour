@@ -8,7 +8,7 @@
   import Select from '$lib/components/Select.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { appLocale, appLocaleTag, t } from '$lib/i18n';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -26,7 +26,7 @@
   type Setting = { season_start_month: number; can_edit: boolean };
 
   const query = createQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['workspace-season', workspaceId] as const,
       enabled: Boolean(workspaceId),
       queryFn: ({ signal }: { signal: AbortSignal }) =>

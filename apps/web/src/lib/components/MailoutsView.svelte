@@ -9,7 +9,7 @@
    * respuestas de un envío se leen en Conversaciones (`?envio=`).
    */
   import { createInfiniteQuery, createQuery } from '@tanstack/svelte-query';
-  import { toStore } from 'svelte/store';
+  import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
   import { t, type Locale } from '$lib/i18n';
   import { dayMonth } from '$lib/datetime';
@@ -67,7 +67,7 @@
   // «Ver más» asks for the next page of 20 (`offset`): each request has a
   // fixed number of reads (Workers Free), and the pages already read stay.
   const query = createInfiniteQuery(
-    toStore(() => ({
+    ownedStore(() => ({
       queryKey: ['mailout-list', filters.projectIds, filters.workspaceIds, scopeWorkspaceIds, shownType] as const,
       enabled: filters.enabled && canRead,
       retry: retryLoad,
@@ -92,7 +92,7 @@
   );
 
   // The list names of the invitations: the same read as the panel beside it.
-  const audienceQuery = createQuery(toStore(() => audienceListQueryOptions(scopeWorkspaceIds)));
+  const audienceQuery = createQuery(ownedStore(() => audienceListQueryOptions(scopeWorkspaceIds)));
   let listName = $derived(new Map(($audienceQuery.data?.items ?? []).map((a) => [a.id, a.name])));
   let orphanLists = $derived(
     audienceOnlyWorkspaceIds.filter((w) => ($audienceQuery.data?.items ?? []).some((a) => a.workspace_id === w)),
