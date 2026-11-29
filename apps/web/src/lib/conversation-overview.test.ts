@@ -25,10 +25,12 @@ import {
   seasonFor,
   seasonRows,
   shownTurn,
+  stageFigures,
   turnOf,
   type OverviewInput,
 } from './conversation-overview';
 import { currentSeason } from './season-year';
+import { STAGES } from './conversation-stage';
 
 // Viernes 16 de octubre de 2026, 10:00, en la hora LOCAL: los días de
 // calendario salen iguales en cualquier zona de quien corre los tests.
@@ -572,5 +574,46 @@ describe('overviewOrderKey', () => {
   it('una respuesta pendiente ordena por su llegada; un seguimiento, por su día', () => {
     expect(overviewOrderKey(row('r', inbound(2)), NOW)).toMatchObject({ due: 'reply', dueAt: ago(2), unread: 0 });
     expect(overviewOrderKey(row('s', { next_action_at: day(-1) }), NOW, 3)).toMatchObject({ due: 'follow_up', dueAt: day(-1), unread: 3 });
+  });
+});
+
+describe('stageFigures: la cifra de cada pestaña es la de la lista que se ve', () => {
+  // La auditoría del 29-11: con «Esta temporada» la lista tenía 54 y las
+  // pestañas sumaban 62 (contaban también las de otras temporadas); Envíos
+  // decía 45 por escribir para esas mismas 54.
+  const L1 = '00000000-0000-4000-8000-000000000001';
+  const rows = [
+    row('viejo', { performance_days: ['2026-04-01'] }),
+    row('a', { line_id: L1, line_name: 'Gira' }),
+    row('b', { line_id: L1, line_name: 'Gira', ...inbound(1) }),
+    row('c'),
+  ];
+  const o = buildOverview(rows, NOW);
+  /** Lo que la lista enseña en cada etapa con ese filtro. */
+  function listed(params: string) {
+    const f = parseListFilter(new URLSearchParams(params));
+    return Object.fromEntries(STAGES.map((st) => [st, applyListFilter(rows, { ...f, etapa: st }, NOW).length]));
+  }
+  function counts(params: string) {
+    const fig = stageFigures(o, parseListFilter(new URLSearchParams(params)));
+    return fig && Object.fromEntries(STAGES.map((st) => [st, fig[st].count]));
+  }
+
+  it('sin filtro, todas', () => {
+    expect(counts('')).toEqual(listed(''));
+    expect(counts('')!.to_write).toBe(3);
+  });
+  it('con la temporada, las de la temporada (lo que dice Envíos)', () => {
+    expect(counts('temporada=actual')).toEqual(listed('temporada=actual'));
+    expect(counts('temporada=actual')!.to_write).toBe(o.season.stages.to_write.count);
+  });
+  it('con la temporada y una línea, las de esa línea', () => {
+    expect(counts(`temporada=actual&linea=${L1}`)).toEqual(listed(`temporada=actual&linea=${L1}`));
+    expect(counts(`temporada=actual&linea=${NO_LINE}`)).toEqual(listed(`temporada=actual&linea=${NO_LINE}`));
+  });
+  it('un filtro que el panel no sabe contar deja las pestañas sin cifra, nunca con una falsa', () => {
+    for (const q of ['turno=nuestro', 'temp=fria', 'relacion=talking', `linea=${L1}`, 'zona=Girona', 'clase=festival', 'temporada=actual&relacion=talking']) {
+      expect(counts(q), q).toBeNull();
+    }
   });
 });
