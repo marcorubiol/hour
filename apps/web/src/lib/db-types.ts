@@ -5122,6 +5122,112 @@ export type Database = {
           },
         ]
       }
+      travel_stop: {
+        Row: {
+          added_by: string | null
+          address: string | null
+          at: string | null
+          created_at: string
+          created_by: string | null
+          date_id: string | null
+          day: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string | null
+          note: string | null
+          performance_id: string | null
+          place_provider: string | null
+          place_ref: string | null
+          project_id: string | null
+          stage_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          added_by?: string | null
+          address?: string | null
+          at?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          day?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          note?: string | null
+          performance_id?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
+          project_id?: string | null
+          stage_id?: string | null
+          workspace_id?: string
+        }
+        Update: {
+          added_by?: string | null
+          address?: string | null
+          at?: string | null
+          created_at?: string
+          created_by?: string | null
+          date_id?: string | null
+          day?: string | null
+          id?: string
+          lat?: number | null
+          lng?: number | null
+          name?: string | null
+          note?: string | null
+          performance_id?: string | null
+          place_provider?: string | null
+          place_ref?: string | null
+          project_id?: string | null
+          stage_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "travel_stop_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "person"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_stop_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_stop_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_stop_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_stop_stage_id_fkey"
+            columns: ["stage_id"]
+            isOneToOne: false
+            referencedRelation: "travel_stage"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "travel_stop_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       travel_ticket: {
         Row: {
           created_at: string
@@ -8871,6 +8977,10 @@ export type Database = {
         Args: { p_address: string; p_workspace_id: string }
         Returns: undefined
       }
+      remove_travel_stop: {
+        Args: { p_stop_id: string }
+        Returns: undefined
+      }
       remove_travel_ticket: {
         Args: { p_ticket_id: string }
         Returns: {
@@ -9619,6 +9729,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_travel_stop_note: {
+        Args: { p_note: string; p_stop_id: string }
+        Returns: Database["public"]["Tables"]["travel_stop"]["Row"]
       }
       set_workspace_person_organization: {
         Args: {

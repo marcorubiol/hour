@@ -63,6 +63,7 @@
   import { addToast } from '../Toast.svelte';
   import PlaceField from './PlaceField.svelte';
   import TripLeg from '../TripLeg.svelte';
+  import TripStops from '../TripStops.svelte';
   import TripTickets from '../TripTickets.svelte';
   import { dayKeyInTz } from '$lib/planner';
   import { meQueryOptions, teamQueryOptions } from '$lib/nav-queries';
@@ -712,6 +713,12 @@
                   removable={!readonly}
                   {locale}
                 />
+              </div>
+            {/if}
+            {#if (s.stops?.length ?? 0) > 0}
+              <!-- ADR-293: the leg's stops, «Parada: Casa Pepe · la puso Anouk». -->
+              <div class="ts__tickets">
+                <TripStops stops={s.stops} {workspaceId} {names} {me} edits={production && !readonly} tz={departZoneOf(s)} {viewerTz} city={s.to_city} {locale} />
               </div>
             {/if}
           </li>

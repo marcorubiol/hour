@@ -57,6 +57,7 @@ import { localDayISO } from './datetime';
 import { addDaysIso, dayKeyInTz } from './planner';
 import { daysBetween } from './away';
 import type { TravelStageRow, TravelTicket } from './travel-stage';
+import type { TravelStop } from './travel-stop';
 import { roadsheetStay, type RoadsheetStay } from './stay';
 
 export const ROADSHEET_ROLES = ['full', 'venue', 'performer', 'tech_manager'] as const;
@@ -190,6 +191,8 @@ export type RoadsheetStage = Pick<
       the tickets the viewer may read. A shared sheet never carries them. */
   id?: string;
   tickets?: TravelTicket[];
+  /** Its stops (ADR-293), internal reads only, like the tickets. */
+  stops?: TravelStop[];
 };
 
 /** How a trip came to belong to a performance (ADR-242). */

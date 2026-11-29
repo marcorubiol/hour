@@ -40,8 +40,10 @@
    *   …                       © OpenStreetMap contributors · Geoapify
    *   + Apuntar un sitio
    *
-   * Tapping «Apuntar» makes it a stop of the trip (or a note of the day
-   * without one) and, once eaten, Hoy asks «¿Os gustó?». The heart keeps it
+   * Tapping «Apuntar» makes it a stop (ADR-293): on the leg, else on the
+   * day's show, else on your own day; with who put it, and a note in one more
+   * touch if you want one (a field under the row, never a form). Once eaten,
+   * Hoy asks «¿Os gustó?». The heart keeps it
    * as the company's favourite in one touch (Neon: nobody fills in forms).
    *
    * The search is the Worker's provider (OpenStreetMap through Geoapify, or
@@ -69,6 +71,8 @@
   import { keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
+  import type { StopWhere } from '$lib/travel-stop';
+  import { refreshStops } from '$lib/travel-stop-feed';
 
   interface Props {
     open?: boolean;
@@ -82,12 +86,10 @@
     tz: string;
     viewerTz: string;
     now: Date;
-    /** Where «En tu nota» opens: the day in the Planner, where the private note is. */
-    noteHref?: string | null;
     locale: Locale;
   }
 
-  let { open = $bindable(false), targets, workspaceId, workspaceIds, day, performanceId = null, tz, viewerTz, now, noteHref = null, locale }: Props = $props();
+  let { open = $bindable(false), targets, workspaceId, workspaceIds, day, performanceId = null, tz, viewerTz, now, locale }: Props = $props();
 
   const queryClient = useQueryClient();
   const NAME_KEY: Record<EatNear, string> = { hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
@@ -205,7 +207,10 @@
       : { venue_id: x.near === 'venue' ? (x.venueId ?? null) : null, city: x.city ?? null, route_from: null, route_to: null };
   const routeOk = (b: ReturnType<typeof binding>) => (b.route_from && b.route_to ? b : { ...b, route_from: null, route_to: null });
 
-  let picked = $state<Record<string, 'leg' | 'note'>>({});
+  /** What «Apuntar» left, by row: where the stop went, and its id (for its note). */
+  let picked = $state<Record<string, { where: StopWhere; id: string }>>({});
+  /** The note under a picked row: what is typed, and whether it is kept. */
+  let notes = $state<Record<string, { text: string; saved: boolean; busy: boolean }>>({});
   let busy = $state<string | null>(null);
 
   function refreshPlaces() {
@@ -255,40 +260,74 @@
     }
   }
 
-  /** What «Apuntar» says of a place: its provider and id, and (not Google's) its name, address and point. */
-  type PickPlace = { provider: string | null; ref: string | null; address?: string | null; point?: { lat: number; lng: number } | null };
-  const pickOf = (p: EatPlace): PickPlace => ({ provider: p.provider, ref: p.ref, address: p.address, point: p.point });
-  const pickOfKept = (p: CompanyPlace): PickPlace => ({ provider: p.place_provider ?? (p.google_place_id ? 'google' : null), ref: p.place_ref ?? p.google_place_id, address: p.address });
+  /**
+   * A place to pick: a provider's (its id; ADR-293) or your own words. Of
+   * Google only the id is kept; OpenStreetMap's name, address and point go
+   * with the stop (ODbL, ADR-294).
+   */
+  type Pickable = { ref: { provider: string; id: string } | null; name: string; address?: string | null; point?: { lat: number; lng: number } | null };
+  const pickOf = (p: EatPlace): Pickable => ({ ref: { provider: p.provider, id: p.ref }, name: p.name, address: p.address, point: p.point });
+  const pickOfKept = (p: CompanyPlace, name: string): Pickable => {
+    const provider = p.place_provider ?? (p.google_place_id ? 'google' : null);
+    const id = p.place_ref ?? p.google_place_id;
+    return { ref: provider && id ? { provider, id } : null, name, address: p.address };
+  };
 
-  async function pick(key: string, name: string, place: PickPlace, at: string) {
+  async function pick(key: string, place: Pickable, at: string) {
     if (!target || busy) return;
     busy = key;
     errorShown = false;
     try {
       const b = routeOk(binding(target));
-      const r = await mutateJSON<{ stop: 'leg' | 'note' }>('POST', '/api/company-places/pick', {
+      const r = await mutateJSON<{ stop: StopWhere; stop_id: string; can_note?: boolean }>('POST', '/api/company-places/pick', {
         workspace_id: workspaceId,
-        name,
-        label: t(target.stage ? 'eat.stop_label' : 'eat.note_label', locale),
-        google_place_id: place.provider === 'google' ? place.ref : null,
-        place_provider: place.provider,
-        place_ref: place.ref,
-        ...(place.provider === 'google' ? {} : { address: place.address ?? null, lat: place.point?.lat ?? null, lng: place.point?.lng ?? null }),
+        place_provider: place.ref?.provider ?? null,
+        place_ref: place.ref?.id ?? null,
+        // Of Google only the id is kept (the RPC drops the rest); your own words and OpenStreetMap's stay.
+        ...(place.ref?.provider === 'google'
+          ? { name: null, address: null }
+          : { name: place.name, address: place.address ?? null, lat: place.point?.lat ?? null, lng: place.point?.lng ?? null }),
         stage_id: target.near === 'route' ? (target.stage?.id ?? null) : null,
         performance_id: performanceId,
         day,
+        // The hour it is planned for: the meal, near; on the road, unknown.
+        at: target.near === 'route' ? null : at,
         visit_at: at,
         ...b,
       });
-      if (r) picked = { ...picked, [key]: r.stop };
+      if (r?.stop && r.stop_id) {
+        picked = { ...picked, [key]: { where: r.stop, id: r.stop_id } };
+        // Already someone else's stop there: its note is theirs, no field (review 2).
+        if (r.can_note) notes = { ...notes, [key]: { text: '', saved: false, busy: false } };
+      }
       refreshPlaces();
-      if (r?.stop === 'leg') void queryClient.invalidateQueries({ queryKey: ['pulse-dates'] });
+      refreshStops(queryClient);
     } catch {
       failed();
     } finally {
       busy = null;
     }
   }
+
+  /** The note of a stop just picked: one field, Enter or «Guardar». */
+  async function saveNote(event: SubmitEvent, key: string) {
+    event.preventDefault();
+    const n = notes[key];
+    const stop = picked[key];
+    if (!n || !stop || n.busy || !n.text.trim()) return;
+    notes = { ...notes, [key]: { ...n, busy: true } };
+    errorShown = false;
+    try {
+      await mutateJSON('PATCH', `/api/travel-stops/${stop.id}`, { note: n.text.trim() });
+      notes = { ...notes, [key]: { ...n, saved: true, busy: false } };
+      refreshStops(queryClient);
+    } catch {
+      notes = { ...notes, [key]: { ...n, busy: false } };
+      failed();
+    }
+  }
+
+  const ADDED: Record<StopWhere, string> = { leg: 'eat.added_leg', day: 'eat.added_day', mine: 'eat.added_mine' };
 
   const keptRow = (p: EatPlace) => all.find((x) => keptKey(x) === placeKey(p) && x.kind !== 'visited');
 
@@ -409,19 +448,38 @@
   }
 </script>
 
-{#snippet act(key: string, name: string, place: PickPlace, at: string)}
+{#snippet act(key: string, place: Pickable, at: string)}
   {#if picked[key]}
-    {#if picked[key] === 'note' && noteHref}<a class="eat__done" href={noteHref} data-testid="eat-picked">{t('eat.added_note', locale)} ›</a
-      >{:else}<span class="eat__done" data-testid="eat-picked">{t(picked[key] === 'leg' ? 'eat.added_leg' : 'eat.added_note', locale)}</span>{/if}
+    <span class="eat__done" data-testid="eat-picked">{t(ADDED[picked[key].where], locale)}</span>
   {:else}
     <button
       type="button"
       class="eat__btn eat__btn--add"
       disabled={busy !== null}
-      aria-label={t('eat.add_aria', locale, { name })}
+      aria-label={t('eat.add_aria', locale, { name: place.name })}
       data-testid="eat-add"
-      onclick={() => void pick(key, name, place, at)}>{t('eat.add', locale)}</button
+      onclick={() => void pick(key, place, at)}>{t('eat.add', locale)}</button
     >
+  {/if}
+{/snippet}
+
+<!-- The note of a stop just picked (ADR-293): one field under its row, optional. -->
+{#snippet noteField(key: string, name: string)}
+  {#if picked[key] && notes[key]}
+    {#if notes[key].saved}
+      <p class="eat__note-done" data-testid="eat-note-saved">{t('eat.note_saved', locale)} · {notes[key].text}</p>
+    {:else}
+      <form class="eat__note" onsubmit={(e) => void saveNote(e, key)} data-testid="eat-note">
+        <input
+          bind:value={notes[key].text}
+          maxlength="500"
+          placeholder={t('eat.note_add', locale)}
+          aria-label={t('eat.note_aria', locale, { name })}
+          enterkeyhint="done"
+        />
+        {#if notes[key].text.trim()}<button type="submit" class="eat__btn" disabled={notes[key].busy}>{t('eat.note_save', locale)}</button>{/if}
+      </form>
+    {/if}
   {/if}
 {/snippet}
 
@@ -466,11 +524,12 @@
                 <span class="eat__meta"><span class="eat__kind" data-kind={p.kind}>{saidLine(p)}</span>{#if p.note}{' · '}{p.note}{/if}</span>
               </div>
               <div class="eat__acts">
-                {@render act(p.id, name, pickOfKept(p), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
+                {@render act(p.id, pickOfKept(p, name), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
                 {#if p.display?.maps_uri}<a class="eat__btn" href={p.display.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
                   >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} fallback="google" changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
                 <button type="button" class="eat__btn" disabled={busy !== null} data-testid="eat-edit" onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
               </div>
+              {@render noteField(p.id, name)}
             </li>
           {/each}
         </ul>
@@ -496,7 +555,7 @@
                   <span class="eat__meta">{metaOf(p)}</span>
                 </div>
                 <div class="eat__acts">
-                  {@render act(placeKey(p), p.name, pickOf(p), p.at)}
+                  {@render act(placeKey(p), pickOf(p), p.at)}
                   {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
                     >{:else}<MapLink class="eat__btn" parts={[p.name, p.address]} build={(app) => placeAppHref(p, app)} fallback="google" changeIn="settings" testid="eat-map"
                       >{t('eat.map', locale)}</MapLink
@@ -519,6 +578,7 @@
                     ></button
                   >
                 </div>
+                {@render noteField(placeKey(p), p.name)}
               </li>
             {/each}
           </ul>
@@ -726,6 +786,30 @@
       .eat :global(.eat__btn:hover:not(:disabled)) {
         border-color: var(--heading-color);
       }
+    }
+    .eat__note {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: var(--space-xs);
+    }
+    .eat__note input {
+      flex: 1;
+      min-inline-size: 0;
+      min-block-size: var(--field-size);
+      padding-inline: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-m);
+    }
+    .eat__note-done {
+      grid-column: 1 / -1;
+      margin: 0;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
     }
     .eat__done {
       font-size: var(--text-s);

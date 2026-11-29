@@ -50,7 +50,10 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { floorFive, leaveAlert, leaveRefresh, leaveWritten, legEnd, nextRoadLeg, type Leave } from '$lib/leave';
-  import { askLiked, placeHref, placeName, placesFor, stopsOf, type CompanyPlace } from '$lib/company-place';
+  import { askLiked, placeHref, placeName, placesFor, type CompanyPlace } from '$lib/company-place';
+  import TripStops from '$lib/components/TripStops.svelte';
+  import { dayStops } from '$lib/travel-stop';
+  import { dayStopsQuery } from '$lib/travel-stop-feed';
   import { seenNames } from '$lib/place-names.svelte';
   import { companyPlacesQuery } from '$lib/company-place-feed';
   import { mapsPref } from '$lib/maps-app.svelte';
@@ -643,6 +646,9 @@
   }
 
   const queryClient = useQueryClient();
+  /* THE DAY'S STOPS WITHOUT A LEG (ADR-293): today's show's and your own. */
+  const dayStopsQ = createQuery(toStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: today }, settled)));
+  let todayStops = $derived(dayStops($dayStopsQ.data?.items ?? [], [gig ? actionPerf?.id : null]));
   /* THEY COME BACK ON THEIR OWN (G2): the places of today's venue, of the
      cities you sleep in, play or arrive at, and of today's roads. The read
      asks only for these (and my visits to ask about). */
@@ -758,6 +764,8 @@
       removable="own"
       {locale}
     />
+    <!-- ADR-293: its stops, under its tickets: «Parada: Casa Pepe · la puso Anouk». -->
+    <TripStops stops={p.what.stage.stops} workspaceId={ws} names={teamNames} {me} edits={producesIn(ws)} tz={p.tz} {viewerTz} city={p.what.stage.to_city} {locale} />
   {/if}
 {/snippet}
 
@@ -861,9 +869,7 @@
               <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
                 <!-- A leg is the one shape of a leg (S3): mode, «sitio → sitio», «llega». -->
                 {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if p.what.of === 'stage'}<span class:guess={p.ref.tentative}
-                    ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} />{#each stopsOf(p.what.stage.notes) as stop (stop)}<span
-                        class="piece__stop" data-testid="desk-leg-stop">{t('eat.stop_label', locale)}: {stop}</span
-                      >{/each}</span
+                    ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
                   >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
                 >{/if}
@@ -875,6 +881,12 @@
         </ol>
       {/if}
 
+      {#if todayStops.length > 0}
+        <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
+        <div class="piece__tickets piece__tickets--lead" data-testid="desk-day-stops">
+          <TripStops stops={todayStops} workspaceId={eatSpace} names={teamNames} {me} edits={producesIn(eatSpace)} tz={actionPoint?.tz ?? viewerTz} {viewerTz} {locale} />
+        </div>
+      {/if}
       {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
 
       {#if facts.length > 0 || placesHere.length > 0}
@@ -1011,7 +1023,6 @@
       workspaceId={eatSpace}
       workspaceIds={workspaces.map((w) => w.id)}
       day={today}
-      noteHref={lensOn('planner') ? plannerDayHref('day', today) : null}
       performanceId={gig ? (actionPerf?.id ?? null) : null}
       tz={actionPoint?.tz ?? road?.tz ?? viewerTz}
       {viewerTz}
@@ -1221,6 +1232,8 @@
     grid-column: 2;
     --tk-ink: var(--surface-focus-ink);
     --tk-faint: var(--surface-focus-muted);
+    --stop-ink: var(--surface-focus-ink);
+    --stop-faint: var(--surface-focus-muted);
   }
   .piece__tickets--lead {
     grid-column: auto;
@@ -1343,11 +1356,6 @@
     position: absolute;
     inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
     inset-inline: 0;
-  }
-  .piece__stop {
-    display: block;
-    font-size: var(--text-xs);
-    color: var(--leg-faint, var(--surface-focus-muted));
   }
   a.piece__rowwhat:hover {
     text-decoration: none;

@@ -149,20 +149,6 @@ export function placeName(p: Pick<CompanyPlace, 'name' | 'display'> & { google_p
   return p.display?.name || p.name || (p.google_place_id ? (seen?.get(p.google_place_id) ?? null) : null);
 }
 
-/** The words a stop is written with, in the four languages (`eat.stop_label`). */
-const STOP_WORDS = ['Parada', 'Stop', 'Arrêt'];
-
-/** The stops written on a leg's notes («Parada: Casa Pepe»), for its line in Hoy. */
-export function stopsOf(notes: string | null | undefined): string[] {
-  return (notes ?? '')
-    .split('\n')
-    .map((l) => l.trim())
-    .flatMap((l) => {
-      const m = /^([^:]+):\s*(.+)$/.exec(l);
-      return m && STOP_WORDS.includes(m[1].trim()) ? [m[2].trim()] : [];
-    });
-}
-
 /**
  * «¿OS GUSTÓ X?»: the places you picked to eat (`visited`, yours) once the
  * meal is over, an hour after `visit_at`, for two days. The newest first.
