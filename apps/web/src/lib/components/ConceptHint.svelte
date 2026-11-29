@@ -133,14 +133,20 @@
       outline: var(--focus-width) solid var(--focus-color);
       outline-offset: var(--focus-offset);
     }
-    /* The finger's target is a ring of nothing around the drawn one: zero
-       for a mouse, the system's 44 on a coarse pointer (`--touch-target`). */
+    /* The target is a ring of nothing around the drawn one: 24 to a mouse
+       (`--pointer-target`, WCAG 2.5.8), the system's 44 on a coarse pointer
+       (`--touch-target`). The drawn 14 px alone was a ring you had to hit
+       exactly: beside Calma, a click a few pixels off fell on nothing
+       (29-11). A row may give it its whole height (`--hint-reach`). */
     .hint::before {
       content: '';
       position: absolute;
       /* From the padding box, which a 1 px border would shave (Neon B3). */
-      inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
-      inset-inline: min(0px, calc((100% - var(--touch-target)) / 2));
+      inset-block: min(
+        0px,
+        calc((100% - max(var(--touch-target), var(--hint-reach, var(--pointer-target)))) / 2)
+      );
+      inset-inline: min(0px, calc((100% - max(var(--touch-target), var(--pointer-target))) / 2));
     }
 
     /* The panel: the browser's popover, set beside its «i» by the script. */
