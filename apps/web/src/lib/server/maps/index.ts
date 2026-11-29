@@ -57,8 +57,8 @@ export function mapsSetup(env: unknown, call: MapsCall): MapsSetup | null {
   const search = searchProvider(env);
   const route = routeProvider(env);
   if (!search && !route) return null;
-  const locate: Locator | null = search ?? (route && 'geocode' in route ? (route as RouteProvider & Locator) : null);
-  return { search, route, locate, call };
+  const locators: Locator[] = [...(search ? [search] : []), ...(route && 'geocode' in route ? [route as RouteProvider & Locator] : [])];
+  return { search, route, locators, call };
 }
 
 /** Is any provider configured? (Without one, «Comer» opens the map app.) */

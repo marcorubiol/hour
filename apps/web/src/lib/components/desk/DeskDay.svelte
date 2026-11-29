@@ -562,15 +562,16 @@
       : [],
   );
   let road = $derived(nextRoadLeg(dayLegs, now.getTime()));
-  /* With Google's key the Worker answers with traffic for that day and hour,
-     and asks again the same morning (its cache's TTL); without it, the leg as
-     written, «sin tráfico». Never from a device's old copy. */
+  /* With a route provider with traffic (TomTom, Google; ADR-294) the Worker
+     answers for that day and hour, asked again the same morning; without it,
+     the leg as written, «sin tráfico». Never from a device's old copy. */
   /** Google's last trip time for the leg (not reactive: only the next ask reads it). */
   let knownLeave: { id: string; seconds: number } | null = null;
   const leaveQuery = createQuery(
     toStore(() => ({
       queryKey: ['maps-leave', road?.id ?? '', road?.depart_at ?? '', road?.arrive_at ?? ''] as const,
-      enabled: Boolean(road?.id) && online,
+      // Only while the line can show: after the written departure nobody asks (review 1).
+      enabled: Boolean(road?.id) && online && !(road?.depart_at && Date.parse(road.depart_at) <= now.getTime()),
       staleTime: 10 * 60_000,
       // Every two hours while the leg is far, every quarter in the three before (`leaveRefresh`).
       refetchInterval: () => leaveRefresh(road?.depart_at ? Date.parse(road.depart_at) : Date.now(), Date.now()),

@@ -46,7 +46,7 @@ function deps(answers: unknown[], opts: { quota?: number; cache?: Cache } = {}) 
     }) as typeof fetch,
   };
   const search = googleSearch('test-key');
-  const d: MapsSetup = { search, route: googleRoute('test-key'), locate: search, call };
+  const d: MapsSetup = { search, route: googleRoute('test-key'), locators: [search], call };
   return { d, call, calls, taken };
 }
 
@@ -113,13 +113,11 @@ describe('leaveFor (G3, with traffic) through Google', () => {
     expect(out.leave?.traffic).toBe(false);
   });
 
-  it('late already: asks leaving now, and the hour to leave is past', async () => {
+  it('the leg already under way: the written hour, and nobody asked (review 1)', async () => {
     const { d, calls } = deps([routeAnswer(7800, 7200, false)]);
-    const late = Date.parse('2026-11-28T06:40:00Z');
-    const out = await leaveFor(d, leg, late);
-    expect(calls).toHaveLength(1);
-    expect(bodyOf(calls[0]).departureTime).toBe('2026-11-28T06:41:00.000Z');
-    expect(Date.parse(out.leave!.leave_at)).toBeLessThan(late);
+    const out = await leaveFor(d, leg, Date.parse('2026-11-28T06:40:00Z'));
+    expect(calls).toHaveLength(0);
+    expect(out).toMatchObject({ degraded: 'past', leave: { traffic: false, leave_at: '2026-11-28T06:30:00.000Z' } });
   });
 });
 

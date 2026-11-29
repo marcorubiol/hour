@@ -74,6 +74,8 @@ export interface SearchProvider {
   vegFilter: boolean;
   /** Its «vegetarian» field is well filled: asked, only the ones that say so (Google). */
   strictVeg: boolean;
+  /** Its own road for «Comer en ruta», when its along-route search takes only its own (Google). */
+  road?: RouteProvider;
   near(call: MapsCall, q: NearQuery): Promise<PlaceHit[]>;
   along(call: MapsCall, q: AlongQuery): Promise<PlaceHit[]>;
   geocode(call: MapsCall, q: { address: string; lang: string }): Promise<Point | null>;
@@ -130,8 +132,8 @@ export interface Locator {
 export interface MapsSetup {
   search: SearchProvider | null;
   route: RouteProvider | null;
-  /** The search provider's geocoding when there is one (OpenStreetMap: ours to keep), else the route provider's. */
-  locate: Locator | null;
+  /** Who can say where an address is: the search provider, and the route provider when it geocodes (`locatorFor` picks). */
+  locators: Locator[];
   call: MapsCall;
 }
 

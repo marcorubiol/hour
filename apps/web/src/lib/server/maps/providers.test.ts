@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { eatFor, leaveFor, mealShare, type StageForMaps } from '../maps-flows';
+import { eatFor, leaveFor, locatorFor, mealShare, roadFor, type StageForMaps } from '../maps-flows';
 import { mapsSetup, routeProvider, searchProvider } from './index';
 import { GEOAPIFY_GEOCODE_URL, GEOAPIFY_PLACES_URL, geoapifyHits, geoapifyRef, osmVeg } from './geoapify';
 import { TOMTOM_ROUTE_URL } from './tomtom';
@@ -84,9 +84,22 @@ describe('which provider (configuration, ADR-294)', () => {
     expect(routeProvider({ GEOAPIFY_API_KEY: 'x', MAPS_ROUTE_PROVIDER: 'tomtom' })).toBeNull();
   });
 
-  it('the search provider locates addresses; without one, TomTom does', () => {
-    expect(mapsSetup(KEYS, {} as MapsCall)?.locate?.id).toBe('geoapify');
-    expect(mapsSetup({ TOMTOM_API_KEY: 't' }, {} as MapsCall)?.locate?.id).toBe('tomtom');
+  it('OpenStreetMap locates addresses; without it, TomTom; Google only for Google (review 2)', () => {
+    const at = (env: Record<string, string>, forId: string) => locatorFor(mapsSetup(env, {} as MapsCall)!, forId)?.id ?? null;
+    expect(at(KEYS, 'tomtom')).toBe('geoapify');
+    expect(at({ TOMTOM_API_KEY: 't' }, 'tomtom')).toBe('tomtom');
+    expect(at({ GOOGLE_MAPS_SERVER_KEY: 'g', TOMTOM_API_KEY: 't' }, 'tomtom')).toBe('tomtom');
+    expect(at({ GOOGLE_MAPS_SERVER_KEY: 'g', TOMTOM_API_KEY: 't' }, 'google')).toBe('google');
+    expect(at({ GOOGLE_MAPS_SERVER_KEY: 'g' }, 'tomtom')).toBeNull();
+  });
+
+  it("«Comer en ruta» takes Google's road with Google's search, never another provider's (and the reverse)", () => {
+    const withGoogle = mapsSetup({ GOOGLE_MAPS_SERVER_KEY: 'g', TOMTOM_API_KEY: 't' }, {} as MapsCall)!;
+    expect(roadFor(withGoogle, withGoogle.search!)?.id).toBe('google');
+    const googleRoad = mapsSetup({ GEOAPIFY_API_KEY: 'x', GOOGLE_MAPS_SERVER_KEY: 'g', MAPS_ROUTE_PROVIDER: 'google' }, {} as MapsCall)!;
+    expect(roadFor(googleRoad, googleRoad.search!)).toBeNull();
+    const osmSetup = mapsSetup(KEYS, {} as MapsCall)!;
+    expect(roadFor(osmSetup, osmSetup.search!)?.id).toBe('tomtom');
   });
 });
 
@@ -156,6 +169,16 @@ describe('eatFor through OpenStreetMap (Geoapify + TomTom)', () => {
     const out = await eatFor(b.setup, { ...q, veg: true }, NOW);
     expect(b.calls).toHaveLength(0);
     expect(out.places?.map((p) => p.name)).toEqual(['La Bodeguilla', 'Casa sin OSM id']);
+  });
+
+  it('the same address at another hour comes from the cache: the answer does not depend on it (review 4)', async () => {
+    const cache = memoryCache();
+    const q = { ...base, near: 'hotel' as const, where: 'Calle Espoz y Mina 33, Zaragoza', atMs: lunch };
+    await eatFor(osm(defaultAnswer, { cache }).setup, q, NOW);
+    const later = osm(defaultAnswer, { cache });
+    const out = await eatFor(later.setup, { ...q, atMs: lunch + 7 * 3_600_000 }, NOW);
+    expect(later.calls).toHaveLength(0);
+    expect(out.places?.[0].name).toBe('La Bodeguilla');
   });
 
   it('«evitar» never comes and a favourite goes first, by provider and id', async () => {

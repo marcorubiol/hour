@@ -149,6 +149,8 @@ export function googleSearch(key: string): SearchProvider {
   return {
     id: 'google',
     attribution: [{ text: 'Google Maps', href: null }],
+    // Its along-route search takes only Google's own polyline.
+    road: googleRoute(key),
     geoTtl: GEO_TTL,
     ttl: GOOGLE_TTL,
     vegFilter: false,
