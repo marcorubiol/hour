@@ -4,7 +4,7 @@
    * blocks in a fixed order, the same on every width.
    *
    *   1 · El día        the one filled piece, the agenda inside it ($lib/day-agenda)
-   *   2 · Lo que viene  day tiles, two weeks or ten at most, four on a phone ($lib/hoy comingTiles)
+   *   2 · Lo que viene  day tiles, two weeks or ten at most; a strip on a phone ($lib/hoy comingTiles)
    *   3 · Te espera     one pill per kind, the rows of most weight ($lib/desk-feed rankWaiting)
    *
    * On a desktop «Ha cambiado» (since your last visit, $lib/desk-bands) and
@@ -39,7 +39,7 @@
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
   import { booksHref } from '$lib/bolo-pick';
-  import { COMING_COUNT_CAP, COMING_TILES, comingLimit, COMING_TILES_PHONE, COMING_TILES_WIDE, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
+  import { COMING_COUNT_CAP, comingLimit, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -263,21 +263,18 @@
   // things they hold (`coming` stops at 40, a day of fifteen shows passes it).
   // The pulse's order is not the days' (zones, a trip sorted by a later
   // stage), so the walk cannot stop at a day: a wide cap, and `comingTiles`
-  // keeps the window. The strip draws ten, four on a phone.
+  // keeps the window. Ten are drawn, five beside the Planner card on a wide
+  // desktop (`comingLimit`, ADR-298). `phone`/`wide` are declared further down.
   let allTiles = $derived.by(() => comingTiles(upcoming(pulseInput, clockNow, COMING_COUNT_CAP), today, Infinity, listOf));
   let tilesOpen = $derived(comingOpen(allTiles));
-  /** The Planner card takes the grid's last cell (ADR-250): on a phone and on a
-      wide desktop, with the Planner lens on. `phone`/`wide` are declared
-      further down: read them inside the closure. */
-  const plannerCard = () => lensOn('planner') && (phone.current || wide.current);
   /* H5 (ADR-270): when the piece already says «Mañana», tomorrow's tile is
      not drawn a second time. */
   let tiles = $derived.by(() => {
     const inPiece = tomorrowInPiece(agenda, nextThing, today);
     const shown = visibleComingTiles(
       allTiles.filter((tl) => !(inPiece && tl.day === plusDays(today, 1))),
-      comingLimit(phone.current ? COMING_TILES_PHONE : wide.current ? COMING_TILES_WIDE : COMING_TILES, plannerCard()),
-      wide.current ? tilesOpen.urgentDay : null,
+      comingLimit(phone.current ? 'phone' : wide.current ? 'wide' : 'column', lensOn('planner')),
+      phone.current || wide.current ? tilesOpen.urgentDay : null,
     );
     return shown;
   });

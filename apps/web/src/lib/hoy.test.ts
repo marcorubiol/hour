@@ -5,7 +5,6 @@ import {
   manyDay,
   DRAWN_WHOLE,
   COMING_TILES,
-  COMING_TILES_PHONE,
   COMING_TILES_WIDE,
   comingLimit,
   comingOpen,
@@ -232,23 +231,24 @@ describe('«Coming up»: one tile per day (ADR-202 § 6)', () => {
     expect(tiles).toHaveLength(COMING_TILES);
   });
 
-  it('four on a phone (ADR-205): the first four days with something, in order, each whole', () => {
+  it('the phone draws the whole two weeks, ten days at most, each whole (ADR-298)', () => {
     const performances = Array.from({ length: 6 }, (_, i) => perf(`p${i}`, `2026-11-${String(14 + i * 2).padStart(2, '0')}`));
     const dates = [date('d1', '2026-11-14T08:00:00Z'), date('d2', '2026-11-14T09:00:00Z')];
     const coming = upcoming({ performances, dates, viewerTz: TZ }, NOW, 40);
-    const tiles = comingTiles(coming, TODAY, COMING_TILES_PHONE);
-    expect(COMING_TILES_PHONE).toBe(4);
-    expect(tiles.map((t) => t.day)).toEqual(['2026-11-14', '2026-11-16', '2026-11-18', '2026-11-20']);
-    // The cut drops whole days, not things inside a tile: its «+N» stays.
+    const tiles = comingTiles(coming, TODAY, comingLimit('phone', true));
+    expect(tiles.map((t) => t.day)).toEqual(['2026-11-14', '2026-11-16', '2026-11-18', '2026-11-20', '2026-11-22', '2026-11-24']);
+    // A day keeps its «+N»: the strip cuts whole days, never things inside a tile.
     expect(tiles[0].more).toBe(1);
-    // What is cut is still there for the desktop column and the Planner door.
-    expect(comingTiles(coming, TODAY).map((t) => t.day)).toHaveLength(6);
   });
 
-  it('with four days or fewer, the phone draws them all', () => {
-    const performances = [perf('a', '2026-11-15'), perf('b', '2026-11-20')];
-    const tiles = comingTiles(upcoming({ performances, dates: [], viewerTz: TZ }, NOW, 40), TODAY, COMING_TILES_PHONE);
-    expect(tiles.map((t) => t.day)).toEqual(['2026-11-15', '2026-11-20']);
+  it('the phone strip stops at ten days and at two weeks (ADR-298)', () => {
+    const daily = Array.from({ length: 16 }, (_, i) => perf(`p${i}`, `2026-11-${String(14 + i).padStart(2, '0')}`));
+    expect(comingTiles(upcoming({ performances: daily, dates: [], viewerTz: TZ }, NOW, 40), TODAY, comingLimit('phone', true))).toHaveLength(10);
+    const sparse = [perf('a', '2026-11-15'), perf('b', '2026-11-27'), perf('c', '2026-11-28')];
+    expect(comingTiles(upcoming({ performances: sparse, dates: [], viewerTz: TZ }, NOW, 40), TODAY, comingLimit('phone', true)).map((t) => t.day)).toEqual([
+      '2026-11-15',
+      '2026-11-27',
+    ]);
   });
 
   it('the hollow piece names the first thing after today, however far', () => {
@@ -429,12 +429,13 @@ describe('visibleComingTiles and comingPlace (Hoy desktop 3×2)', () => {
   });
 });
 
-describe('comingLimit (ADR-250)', () => {
-  it('leaves the last cell to the Planner card: three on a phone, five on a wide desktop', () => {
-    expect(comingLimit(COMING_TILES_PHONE, true)).toBe(3);
-    expect(comingLimit(COMING_TILES_WIDE, true)).toBe(5);
-    expect(comingLimit(COMING_TILES, false)).toBe(COMING_TILES);
-    expect(comingLimit(1, true)).toBe(1);
+describe('comingLimit (ADR-250, ADR-298)', () => {
+  it('the wide grid leaves its last cell to the Planner card; the phone strip and the column draw ten', () => {
+    expect(comingLimit('wide', true)).toBe(COMING_TILES_WIDE - 1);
+    expect(comingLimit('wide', false)).toBe(COMING_TILES_WIDE);
+    expect(comingLimit('phone', true)).toBe(COMING_TILES);
+    expect(comingLimit('phone', false)).toBe(COMING_TILES);
+    expect(comingLimit('column', true)).toBe(COMING_TILES);
   });
 });
 

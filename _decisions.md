@@ -9807,3 +9807,21 @@ moneda («23.100 en curso»). Sin cambios de datos ni de la caché.
 **Cambios de datos.** Migración `20261129120000_trip_departure.sql`: `date.departed_at`, `departed_by`, `arrive_eta`; `private.trip_departure_undo`; `private.trip_goer`, `trip_timezone`, `trip_day`; RPC `trip_departure_rights`, `trip_departure`, `trip_departure_undo`. API: `GET/POST/DELETE /api/dates/:id/departure` (GET con `route=1` pide el tiempo de carretera solo cuando una cita acota las horas, en Hoy y el vistazo; `origins=1`, los puntos de salida, solo el día del viaje a quien puede decir que han salido); `POST /api/maps/eat` acepta `near: 'here'` y `point`. Las fechas traen `departed_at` y `arrive_eta`: `CACHE_SCHEMA` 52. Tests: `supabase/tests/trip_departure.sql` (local), `tests/rls/trip-departure.test.ts`.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/salimos-a`; las columnas y las funciones pueden quedarse (nadie las llama).
+
+## [2026-11-29] ADR-298 · «Lo que viene» en el móvil vuelve a ser una tira, bien hecha (supersede ADR-248 § 6 en la tira; enmienda ADR-205, ADR-250 § 1 y § 3 y ADR-296)
+
+**Contexto.** ADR-248 § 6 cambió la tira lateral del móvil por una rejilla de dos columnas porque la tercera tarjeta salía cortada por el borde y se leía como «algo escondido». ADR-205 y ADR-250 dejaron en el móvil tres días y la puerta. Marco (29-11, mirando producción en el móvil) quiere de nuevo la tira, solo en el móvil, sin el defecto que la quitó. Además, #98 (y su arreglo para el móvil) enmendó ADR-296 sin ADR: la puerta ya no deja el hueco de una última fila incompleta.
+
+**Decidido por Marco.**
+1. **En el móvil, una tira con scroll lateral** (`DeskComing.svelte`, por debajo de 48 rem): con imán (`scroll-snap`), cada tarjeta al 42 % del ancho, de modo que se ven dos y un tercio. El trozo de la tercera es lo bastante ancho para leerse como «hay más, desliza», no como un corte (el motivo de ADR-248). Marco pidió «~44 %, unas 2,3 a la vista»; con el hueco entre tarjetas, 42 % es lo que da 2,3.
+2. **Hasta diez días, las dos semanas siguientes** (`comingLimit('phone', …)` en `$lib/hoy`; fuera `COMING_TILES_PHONE`). El día que la pieza ya enseña como «Mañana» no se repite (ADR-270 § 3, sin cambios). Si el día que vence (el ámbar) cae más allá del décimo, ocupa la última tarjeta de día, como en el escritorio (ADR-250 § 5).
+3. **Una señal suave de que hay más:** el borde derecho de la tira se desvanece (una máscara, tokens, sin colores) mientras queda algo a la derecha, y deja de hacerlo al llegar al final. Va con una animación ligada al scroll; donde no la hay, sin desvanecido: el trozo de la tercera tarjeta ya lo dice.
+4. **La puerta «Planner →» es la última tarjeta de la tira,** translúcida (ADR-254), y no le quita sitio a ningún día. Además vuelve pequeña, como enlace, a la cabecera del bloque, solo en el móvil (enmienda ADR-250 § 3 en el móvil).
+5. **Con un solo día**, la tira no desliza: el día y la puerta caben; con dos, asoma la puerta; sin nada en dos semanas, la frase de siempre (ADR-149).
+6. **Accesible:** cada tarjeta es un enlace, el tabulador la trae a la vista; 44 px de alcance (el enlace de la cabecera también); el scroll suave solo con `prefers-reduced-motion: no-preference`; la tira guarda sitio para el anillo de foco.
+7. **El escritorio no cambia:** rejilla de 3×2 con cinco días y la puerta (ADR-250). Entre móvil y escritorio ancho, la columna de hasta diez y la fila baja al pie.
+8. **Enmienda a ADR-296 (lo que hizo #98):** en la rejilla, la puerta ocupa lo que deja libre la última fila de días, al lado del último si hay sitio; tras una fila completa, una fila entera. En el móvil ya no aplica: allí es la tira.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit; la rejilla del móvil de ADR-248 vuelve con él.

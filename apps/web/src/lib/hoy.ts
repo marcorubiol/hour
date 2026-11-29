@@ -151,12 +151,16 @@ export const COMING_DAYS = 14;
 export const COMING_TILES = 10;
 /** On a wide desktop, a 3×2 calendar grid keeps the urgent line and «Te espera» above the fold. */
 export const COMING_TILES_WIDE = 6;
-/** On a phone, a 2×2 grid: three day tiles and the Planner card (ADR-205, ADR-250). */
-export const COMING_TILES_PHONE = 4;
-/** How many day tiles a grid of `cells` draws: one fewer when its last cell is
-    the Planner card (ADR-250), never below one. */
-export function comingLimit(cells: number, plannerCard: boolean): number {
-  return plannerCard ? Math.max(1, cells - 1) : cells;
+/** Where «Coming up» is drawn: the phone's strip, the wide desktop's grid, or
+    the one column between them. */
+export type ComingView = 'phone' | 'wide' | 'column';
+/** How many day tiles «Coming up» draws (ADR-298). On a phone, a strip that
+    slides sideways: ten, the whole two weeks, and the Planner door after them
+    takes no day's place. On a wide desktop, a 3×2 grid whose last cell is the
+    Planner card (ADR-250): five. Between them, ten in a column. */
+export function comingLimit(view: ComingView, plannerCard: boolean): number {
+  if (view === 'wide') return plannerCard ? COMING_TILES_WIDE - 1 : COMING_TILES_WIDE;
+  return COMING_TILES;
 }
 export const COMING_PER_TILE = 2;
 /** How many things the count of what is open reads (ADR-227): the two weeks
@@ -208,7 +212,7 @@ const dayDiff = (day: string, today: string) =>
 
 /**
  * The tiles of «Coming up»: the days after today with something, within two
- * weeks, `max` at most (ten on a desktop, four on a phone, ADR-205). What
+ * weeks, `max` at most (`comingLimit`, ADR-298). What
  * falls past `max` is not lost: the strip's last tile, «Planner →», is its
  * door. `coming` is the pulse's own order (`upcoming`), so a tile, the piece
  * and the rail never disagree about what comes first.

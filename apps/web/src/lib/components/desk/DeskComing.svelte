@@ -3,14 +3,15 @@
    * «COMING UP», Hoy's second block (ADR-202 § 6, replaces «Después»): a
    * strip of day tiles. The big number, the weekday and the month beside it,
    * one tile per day with something, two things a tile and «+N»; two weeks
-   * or ten tiles at most (`$lib/hoy` comingTiles, ADR-205). THE PLANNER CARD
-   * (ADR-250): on a phone and on a wide desktop the grid ends in a card of
-   * the same family that opens the Planner. Since 29-11 it is the grid's
-   * whole last row (Marco: «la palabra Planner debería ocupar todo el
-   * espacio»), and it fills what a half-empty last row of days leaves free
-   * beside the last day (#98), on the phone's two columns too. It replaces the «Planner →» of the
-   * block's head. Between the two (one column, ten tiles), «Planner →» stays
-   * a low quiet row at the foot.
+   * or ten tiles at most (`$lib/hoy` comingLimit). THE PHONE (ADR-298): a
+   * strip that slides sideways, snapping, cards at 42 % so the third shows
+   * enough to invite the thumb, a soft fade at the right edge while there is
+   * more; the translucent Planner door (ADR-254) is its last card, and a
+   * small «Planner →» sits in the block's head. THE WIDE DESKTOP (ADR-250,
+   * ADR-296, ADR-298): a grid whose last cell is the door, filling what a
+   * half-empty last row of days leaves free beside the last day, else a row
+   * of its own. Between the two (one column, ten tiles), «Planner →» stays a
+   * low quiet row at the foot.
    *
    * THE PLACE LEADS (ADR-227): each thing is titled by where it happens
    * («Donostia», «a Donostia» on a trip); the kind and the hour go under it,
@@ -204,7 +205,11 @@
 {#if !errored}
   <section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
     <div class="coming__head">
-      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h"  />
+      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h">
+        {#if planner && settled}<a class="block-head__act coming__head-door" href="/h/planner" data-testid="desk-coming-head-planner"
+            >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
+          >{/if}
+      </BlockHead>
     </div>
     {#if !settled}
       <ol class="coming__strip" class:coming__strip--grid={wide} aria-hidden="true">
@@ -720,13 +725,74 @@
     text-decoration: none;
   }
 
-  /* THE PHONE (§ 6 b; ADR-248): two tiles a row, all of them in sight. It
-     was a strip that slid sideways with the third tile cut by the screen's
-     edge: on a phone that reads as «something is hidden there». The door to
-     the Planner is the grid's last cell, a card like the tiles (ADR-250). */
+  /* The small «Planner →» of the head lives on the phone only (ADR-298):
+     the desktop grid's door is the one door there (ADR-250 § 3). */
+  .coming__head-door {
+    display: none;
+  }
+
+  /* THE PHONE (ADR-298, supersedes ADR-248 § 6 on the strip): a strip that
+     slides sideways and snaps. A card is 42 % of the width, so two and a
+     third are in sight: the slice of the third is wide enough to read as
+     «there is more, slide», not as a cut (what ADR-248 removed). While there
+     is more to the right, the strip fades there; at its end, nothing fades.
+     The Planner door is its last card. */
+  @property --coming-fade {
+    syntax: '<length>';
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes coming-fade-out {
+    from {
+      --coming-fade: var(--space-xl);
+    }
+  }
   @media (max-width: 47.999rem) {
+    .coming__head-door {
+      display: inline-flex;
+      align-items: center;
+    }
+    @media (pointer: coarse) {
+      .coming__head-door {
+        min-block-size: var(--touch-target);
+      }
+    }
     .coming__strip {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      --coming-card: 42%;
+      display: flex;
+      gap: var(--space-xs);
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x mandatory;
+      scroll-padding-inline: var(--space-2xs) var(--space-xl);
+      scrollbar-width: none;
+      touch-action: manipulation;
+      /* A focus ring is drawn outside a card: room for it inside the scroller,
+         the cards still flush with the head. */
+      padding: var(--space-2xs);
+      margin: calc(-1 * var(--space-2xs));
+    }
+    .coming__strip::-webkit-scrollbar {
+      display: none;
+    }
+    @supports (animation-timeline: scroll()) {
+      .coming__strip {
+        mask:
+          linear-gradient(black, black) no-clip subtract,
+          linear-gradient(to right, transparent, black) 100% 0 / var(--coming-fade) 100% no-repeat no-clip;
+        animation: coming-fade-out linear both;
+        animation-timeline: scroll(self inline);
+        animation-range: calc(100% - var(--space-xl)) 100%;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .coming__strip {
+        scroll-behavior: smooth;
+      }
+    }
+    .coming__cell {
+      flex: 0 0 var(--coming-card);
+      scroll-snap-align: start;
     }
     .tile {
       grid-template-columns: minmax(0, 1fr);
@@ -737,12 +803,7 @@
     .tile__falta {
       grid-column: 1 / -1;
     }
-    /* The door beside a lone last day, the rest of that row (as on the
-       desktop grid, Marco 29-11); after a full row, a row of its own. */
-    .coming__cell--door[data-r2='1'] {
-      grid-column: span 1;
-    }
-    /* The Planner card (ADR-250): the grid's last row, like the tiles. */
+    /* The Planner door (ADR-254): the strip's last card, translucent. */
     .tile.tile--end {
       display: flex;
       align-items: center;
