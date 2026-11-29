@@ -823,7 +823,7 @@
 
   {#if endLabel}
     <p class="ag__end">
-      {endLabel}{#if endBeyond}{' · '}<button type="button" class="ag__beyond" onclick={endBeyond.onGo}
+      {endLabel}{#if endBeyond}{' · '}<button type="button" class="ag__beyond hit" onclick={endBeyond.onGo}
           >{endBeyond.label} ›</button
         >{/if}
     </p>
