@@ -32,13 +32,12 @@ y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las eleccione
 - [x] 168 Marco eligió el 28-11: los 51 en A salvo G1 en B (integrado). Notas: G3 «que tenga en cuenta el tráfico»; K2
   «compatibles con factura electrónica en España y Francia». Construir todo, fusionar, desplegar y pasar el E2E.
 - [x] 169 PR #81 fusionado (`03447460`) y desplegado el 28-11.
-- [ ] 170 Construcción del repaso por carriles, cada uno revisado por Claude (código) y Neon (pantalla). En producción el 28-11
+- [x] 170 Construcción del repaso por carriles, cada uno revisado por Claude (código) y Neon (pantalla). En producción el 28-11
   (PR #82 a #88, ver CHANGELOG): 171 Conversaciones, 172 Cuentas, 173 Planificador y viajes, 174 Hoy y la función, 176 Factura
   y gasto con foto, 177 En gira. Quedan:
-  - [ ] 175 El marco: S1, S4, S5, S6, S7, S8, S10, S11 (carril `claude/repaso-marco`, ADR-281 a 288), arreglando su revisión.
-  - [ ] 178 Billete en el tramo y bolsillo sin conexión: G4, G5 (carril `claude/repaso-bolsillo`, ADR-291 y 292, migración
-    `20261128190000`), arreglando su revisión. Tras el deploy, mirarlo en un móvil real en modo avión (el service worker no se
-    registra en local).
+  - [x] 175 El marco (S1, S4 a S8, S10, S11; ADR-281 a 288) y 178 billete en el tramo y bolsillo sin conexión (G4, G5;
+    ADR-291, 292): en producción el 29-11 (PR #89 y #90). Falta mirar G5 en un móvil real en modo avión (el service worker no
+    se registra en local).
   - [ ] 179 Clave de Google Maps (Marco): `build/runbooks/google-maps.md`. Sin ella, «Comer» abre la app de mapas y «Sales a las»
     va sin tráfico.
   - [ ] 180 Factura electrónica, lo que falta: SIREN y `EndpointID` para Peppol (Francia), códigos DIR3 para FACe, y antes de
@@ -46,7 +45,10 @@ y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las eleccione
     cuota en el registro.
   - [ ] 181 Restos apuntados en los ficheros de carril (fuera de git, `build/coordination/repaso-construccion/`): «Retirar
     aviso» en «Llego tarde», la semilla y la tarjeta «Pon en marcha» de un miembro, el caché por función de quien fue (K5),
-    abrir una ausencia desde la Agenda, la opción que nace «plazo pasado».
+    abrir una ausencia desde la Agenda, la opción que nace «plazo pasado», cabeceras en mono que quedan (Quién va, El día parada
+    a parada, vistazo), las horas que se salen en la tira del día, el compositor de la conversación en el móvil, el `pageerror`
+    de `WhoGoes` al saltar de una función a otra y el modo `inspect` de `production-migrate.yml`, que pregunta por una columna
+    que ya no existe («readiness») y falla.
 
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 

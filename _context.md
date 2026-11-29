@@ -31,29 +31,28 @@ aprueba, el sistema ejecuta y deja auditoría. UI manual e IA leen y escriben lo
 fixtures. Sin billing ni self-service. Modelo ya multi-workspace y multi-account. La beta externa espera a cerrar lo
 de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
-## Producción (verificado 2026-11-22)
+## Producción (verificado 2026-11-29)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`ef83e823`**, `dirty:false`, builtAt
-  2026-11-22T22:27Z. Deploys del 22-11 con los PR 61 a 63: sincronización completa con Apple Calendar (CalDAV) y Google
-  Calendar (API v3), suscripción personal `.ics` cruzando espacios, lectura de ocupado sin títulos ni lugares y
-  propuestas de cambios de fecha en «Te espera» (ADR-241, fases 0 a 5). `CACHE_SCHEMA` 40. Lo entregado, en `CHANGELOG.md`.
-- Última suite completa (19-11, contra `247b0322`): E2E de 219 specs, sin rojos que se queden. La pasada se cortó en
-  la 198 y se retomó (24/24); `person:47`, `planner-month:125` y `roadsheet-share:17` cayeron y pasaron al repetirlos.
-  `--timeout=90000`. RLS entera: 628/629 (19-11); el rojo (`money-v3` o `conversation-feed-list`, distinto cada vez)
-  pasa al repetirlo solo.
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`17e39300`**, `dirty:false`, builtAt
+  2026-11-29T02:46Z. Deploys del 28 y 29-11 con los PR 81 a 90: el repaso de usabilidad entero (Hoy, viajes y Planificador,
+  Conversaciones por etapas, Cuentas en cuatro preguntas, factura con rectificativas, Facturae, UBL y Verifactu preparado,
+  en gira, el marco y el sistema, billetes y bolsillo sin conexión; ADR-254 a 292). `CACHE_SCHEMA` 49. Lo entregado, en
+  `CHANGELOG.md`.
+- Última suite completa (29-11, contra `17e39300`): RLS 669/678 (los 9 rojos en `audience` y `public-trade`, por revisar);
+  E2E 195 verdes, 16 rojos y 18 saltados, por revisar (`--timeout=90000`). La anterior completa, del 19-11, en
+  `_notes/context-history.md`.
 - Despliegue: `pnpm --filter web run deploy` (no `pnpm deploy` desde la raíz). Exige árbol limpio.
   La integración Git de Workers Builds en `hour-web` está desconectada (Marco, 2026-11-18): fallaba en cada push
   sin `PUBLIC_SENTRY_DSN` y, de pasar, habría subido versiones sin el DSN. El único deploy es el manual; en los PR,
   la puerta es el CI de GitHub (`web` y `collab`).
 - Supabase `hour-phase0` · ref `lqlyorlccnniybezugme` · `eu-central-1`. Plan Free con keepalive diario
   (`keepalive.yml`); Pro antes de la beta (`_tasks.md § 9`). Si falla tras días sin uso: `dig <ref>.supabase.co`.
-- **Última migración aplicada: `20261122120000`** (sincronización bidireccional Apple/Google Calendar, ocupado y
-  propuestas en «Te espera», ADR-241 fases 2–5; backup `45076398301`, plan `45076402193`, apply `45076875132`). Antes,
-  el mismo día: `20261122100000` (feed `.ics` personal cruzando espacios y `membership.calendar_scope`, ADR-241 fase 1;
-  backup `45074414355`, plan `45074420723`, apply `45074733633`). Antes: `20261119130000` (quién cierra una cosa de la lista de preparación; backup
-  44511459886, plan 44512039115, apply 44518374143, lanzados desde la rama del PR 21). Antes, el mismo día:
-  `20261119110000` y `20261119120000` (la lista por proyecto y su estado por función, ADR-221) y `20261119100000`
-  (`today` reservada, ADR-220). La anterior: `20261114100000` (149).
+- **Última migración aplicada: `20261128200000`** (29-11). Del repaso, en este orden: `20261128140000` (Cuentas; backup
+  46173361847, apply 46183693157), `20261128130000` a `130400` (Conversaciones; backup 46185570220, apply 46186048646),
+  `20261128150000` y `151000` (Hoy; backup 46189251804, apply 46190208952), `20261128180000` (gira; backup 46191459217, apply
+  46191846306), `20261128170000` a `173000` (factura; backup 46192190995, apply 46192522892), `20261128200000` (concepto de
+  factura; backup 46197872665, apply 46204095899) y `20261128190000` (billetes; backup 46204492142, apply 46217252370). Antes:
+  `20261123100000` y `20261122140000`, y `20261122120000` (sincronización Apple/Google Calendar, ADR-241).
   Las anteriores, en `_notes/context-history.md`. Las migraciones van por `production-migrate.yml` (backup, plan, apply; usa `--include-all`). **Al redefinir una función,
   copiar la firma de la base viva (`pg_get_functiondef`): otra firma crea una sobrecarga y PostgREST responde 300.**
 - `hour-staging`: ref `slccyknqpgmzhyiyclsq`, `eu-west-1`; se pausa sin uso.
