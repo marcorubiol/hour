@@ -6,10 +6,11 @@
  * restaurants carry is mostly the plain part: «Mo-Fr 13:00-16:00,20:00-23:30;
  * Sa 13:00-16:30; Su off», «24/7», a range across midnight («20:00-02:00»).
  * That part is read; a later rule replaces the days it names, as the tag
- * says. Holidays (`PH`, `SH`) are left out (Hour does not know the local
- * calendar). Anything else (a month, a date, a «sunset») makes the whole
- * value unknown: null, which the sheet says «sin horario» instead of
- * guessing wrong.
+ * says. Anything Hour cannot be sure of makes the whole value unknown:
+ * null, which the sheet says «sin horario» instead of guessing wrong
+ * (review 3): a holiday rule (`PH`, `SH`: Hour does not know the local
+ * calendar, so «Mo-Su 13:00-16:00; PH off» could be closed today), an open
+ * end («18:00+»: until when?), a month, a date, a «sunset».
  *
  * Pure: no clock, no words.
  */
@@ -24,7 +25,6 @@ function days(sel: string): number[] | null {
   const out = new Set<number>();
   for (const part of sel.split(',')) {
     const p = part.trim();
-    if (p === 'PH' || p === 'SH') continue;
     const m = /^(Mo|Tu|We|Th|Fr|Sa|Su)(?:-(Mo|Tu|We|Th|Fr|Sa|Su))?$/.exec(p);
     if (!m) return null;
     const a = DAY[m[1]];
@@ -50,14 +50,7 @@ function spans(sel: string): Span[] | null {
   const out: Span[] = [];
   for (const part of sel.split(',')) {
     const p = part.trim();
-    // «18:00+»: open from then, end unknown: until midnight is the safe reading.
-    const plus = /^(\d{1,2}:\d{2})\+$/.exec(p);
-    if (plus) {
-      const a = minutes(plus[1]);
-      if (a === null) return null;
-      out.push([a, 24 * 60]);
-      continue;
-    }
+    // «18:00+» (end unknown) is not matched: null, never «open» on a guess.
     const m = /^(\d{1,2}:\d{2})-(\d{1,2}:\d{2})\+?$/.exec(p);
     if (!m) return null;
     const a = minutes(m[1]);
@@ -78,8 +71,8 @@ export function parseOpeningHours(raw: string | null | undefined): OpeningPeriod
   for (const ruleRaw of value.split(/;|\|\|/)) {
     let rule = ruleRaw.trim().replace(/\s+open$/i, '');
     if (!rule) continue;
-    // A rule only for holidays: Hour does not know them.
-    if (/^(PH|SH)(,(PH|SH))?(\s|$)/.test(rule)) continue;
+    // Holidays change the week on days Hour cannot name: the value is unknown.
+    if (/\b(PH|SH)\b/.test(rule)) return null;
     let sel: number[] = [0, 1, 2, 3, 4, 5, 6];
     const head = /^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH))*)(?:\s+|$)/.exec(rule);
     if (head) {

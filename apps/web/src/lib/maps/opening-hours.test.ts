@@ -37,10 +37,14 @@ describe('parseOpeningHours', () => {
     expect(openAt(p, 0, at('2026-12-02T13:00'))).toBe(true);
   });
 
-  it('leaves holidays out, and reads «open» and «18:00+»', () => {
-    const p = parseOpeningHours('Mo-Fr 13:00-16:00 open; PH off');
-    expect(openAt(p, 0, at('2026-12-02T14:00'))).toBe(true);
-    expect(openAt(parseOpeningHours('Fr 18:00+'), 0, at('2026-12-04T23:00'))).toBe(true);
+  it('reads «open»; a holiday rule or an open end is unknown, never «open» (review 3)', () => {
+    expect(openAt(parseOpeningHours('Mo-Fr 13:00-16:00 open'), 0, at('2026-12-02T14:00'))).toBe(true);
+    // 25-12 at 14h in Madrid: the tag says closed on holidays, Hour cannot tell which day is one.
+    expect(openAt(parseOpeningHours('Mo-Su 13:00-16:00; PH off'), null, at('2026-12-25T13:00'), 'Europe/Madrid')).toBeNull();
+    expect(parseOpeningHours('Mo-Fr,PH 12:00-15:00')).toBeNull();
+    expect(parseOpeningHours('Fr 18:00+')).toBeNull();
+    // A known end, open after it («until at least 2h»), is still read.
+    expect(openAt(parseOpeningHours('Fr 20:00-02:00+'), 0, at('2026-12-05T01:00'))).toBe(true);
   });
 
   it('says unknown (null) for what it cannot read, never a guess', () => {
