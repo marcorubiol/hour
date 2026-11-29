@@ -16,6 +16,8 @@
 --      only its owner.
 --   5. The note: Anouk changes hers, not Marco's; Marco (edits) any.
 --   6. Removing: Anouk hers, not Marco's; Marco any; a private one only its owner.
+--   8. Merging Júlia into Pau moves who put her stops (`added_by`); undoing
+--      gives them back.
 --   7. Without a provider, the name and address the person wrote are kept; an
 --      OpenStreetMap place keeps its id, name, address and point.
 BEGIN;
@@ -170,5 +172,27 @@ RESET ROLE;
 DO $$ BEGIN
   ASSERT (SELECT count(*) FROM public.travel_stop WHERE workspace_id = '01a2227d-ee64-7d2c-b3b4-720222709430') = 2, 'the van and the private one stay';
   RAISE NOTICE 'travel_stop: all checks passed';
+END $$;
+
+-- 8. Merging people moves who put a stop, and undoing gives it back.
+DO $$
+DECLARE
+  v_ws    uuid := '01a2227d-ee64-7d2c-b3b4-720222709430';
+  v_van   uuid := '01a2227d-eed6-7c78-bacc-e3e6a21685e5';
+  v_pau   uuid := 'cd07fb43-dc41-4af4-b57a-a346ddcdab3c';
+  v_julia uuid := '525e9980-ec66-4b35-acae-d07eb38b3276';
+  v_merge jsonb;
+BEGIN
+  INSERT INTO public.travel_stop (workspace_id, project_id, date_id, stage_id, name, added_by)
+  SELECT workspace_id, project_id, date_id, id, n, v_julia FROM public.travel_stage, unnest(ARRAY['Bar Júlia', 'Forn Júlia']) AS n
+  WHERE id = v_van;
+  PERFORM set_config('request.jwt.claims', '{"sub":"0849feff-2df6-46f9-8d49-bc1e8adc5e79","role":"authenticated"}', true);
+  v_merge := public.merge_workspace_person(v_ws, v_pau, v_julia);
+  ASSERT (SELECT count(*) FROM public.travel_stop WHERE added_by = v_julia) = 0, '8. nothing left on Júlia';
+  ASSERT (SELECT count(*) FROM public.travel_stop WHERE added_by = v_pau AND name LIKE '%Júlia') = 2, '8. both are Pau''s';
+  PERFORM public.undo_person_merge((v_merge ->> 'merge_id')::uuid);
+  ASSERT (SELECT count(*) FROM public.travel_stop WHERE added_by = v_julia) = 2, '8. undo: Júlia put them again';
+  ASSERT (SELECT count(*) FROM public.travel_stop WHERE added_by = v_pau) = 0, '8. undo: none on Pau';
+  RAISE NOTICE 'travel_stop: merge checks passed';
 END $$;
 ROLLBACK;
