@@ -48,12 +48,16 @@ function mount(open = true) {
 describe('CommandPalette: la búsqueda', () => {
   // A desk, not a phone: the palette asks (ADR-305: on a phone it opens at the foot).
   const realMatch = window.matchMedia;
-  // jsdom has no top layer: the palette's <dialog> (ADR-305) just opens.
+  // jsdom has no top layer: the palette's <dialog> (ADR-305) just opens, and,
+  // as the browser's focusing steps do, takes the focus to its first control.
+  // Without that the stub hid the red of 29-11: the opener was read after
+  // `showModal` had already moved the focus, and Esc left it on <body>.
   const proto = HTMLDialogElement.prototype as { showModal?: () => void };
   const realShowModal = proto.showModal;
   beforeEach(() => {
     proto.showModal = function (this: HTMLDialogElement) {
       this.setAttribute('open', '');
+      this.querySelector<HTMLElement>('input, button, [tabindex]')?.focus();
     };
     window.matchMedia = ((q: string) => ({
       matches: false,
