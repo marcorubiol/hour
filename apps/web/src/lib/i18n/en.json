@@ -4298,5 +4298,9 @@
   "eat.locate_line": "Turn on location to search near you",
   "eat.locating": "Finding where you are…",
   "eat.no_fix": "Your position is unknown right now: search near the hotel or the venue.",
-  "eat.from_here": "From where you are to {to}"
+  "eat.from_here": "From where you are to {to}",
+  "departure.board": "We left at {time}",
+  "departure.board_eta": "We left at {time} · arriving around {eta}",
+  "departure.already": "You already left at {time}.",
+  "departure.changed": "Can't undo: someone changed it since."
 }

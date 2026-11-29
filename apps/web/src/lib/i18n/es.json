@@ -4298,5 +4298,9 @@
   "eat.locate_line": "Activa la ubicación para buscar cerca de ti",
   "eat.locating": "Buscando dónde estás…",
   "eat.no_fix": "No se sabe dónde estás ahora: busca cerca del hotel o del teatro.",
-  "eat.from_here": "Desde donde estás hasta {to}"
+  "eat.from_here": "Desde donde estás hasta {to}",
+  "departure.board": "Salimos a las {time}",
+  "departure.board_eta": "Salimos a las {time} · llegamos hacia las {eta}",
+  "departure.already": "Ya salisteis a las {time}.",
+  "departure.changed": "No se puede deshacer: alguien lo ha cambiado después."
 }

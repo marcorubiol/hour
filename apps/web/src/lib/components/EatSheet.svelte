@@ -125,7 +125,8 @@
   });
   let all_targets = $derived<readonly EatTarget[]>(phone.on ? [{ near: 'here' }, ...targets] : targets);
   let chosen = $state<EatNear | null>(null);
-  let target = $derived(all_targets.find((x) => x.near === chosen) ?? all_targets[0]);
+  /* «Cerca de aquí» opens first only with a position: without one the sheet starts where it always did. */
+  let target = $derived(all_targets.find((x) => x.near === chosen) ?? (fix ? all_targets[0] : (targets[0] ?? all_targets[0])));
   /** On the road now: the leg has left and not arrived (its hour, or «Salimos ahora»). */
   const underWay = (x: EatTarget | undefined) => {
     const leaves = x?.stage?.depart_at ? Date.parse(x.stage.depart_at) : NaN;

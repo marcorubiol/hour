@@ -12,6 +12,10 @@ import { iterateDeparture, leaveBucket, leaveTtl, leaveWritten, legEnd, writtenS
 import { mealTarget, pickEat, type EatNear, type EatPlace, type PlaceHit } from '$lib/eat';
 import { detourMinutes, metres, offLine, shareNearest, walkMinutes } from '$lib/maps/geo';
 import type { TravelStageRow } from '$lib/travel-stage';
+import { scrubPoints } from '$lib/sentry-scrub';
+
+/** A provider's failure, said without what it was asked (its text may repeat the point; ADR-296). */
+const failWord = (err: unknown) => scrubPoints(err instanceof Error ? err.message : String(err)).slice(0, 120);
 
 export type StageForMaps = Pick<
   TravelStageRow,
@@ -92,7 +96,7 @@ export async function tripSecondsFor(
     );
     return hit ? { seconds: hit.seconds, traffic: r.traffic } : null;
   } catch (err) {
-    if (!(err instanceof QuotaSpent)) console.warn('[maps] trip seconds:', err);
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] trip seconds:', failWord(err));
     return null;
   }
 }
@@ -103,7 +107,7 @@ export async function whereIs(setup: MapsSetup | null, address: string, lang = '
   try {
     return await locate(setup, setup.search?.id ?? setup.route?.id ?? 'none', address, lang);
   } catch (err) {
-    if (!(err instanceof QuotaSpent)) console.warn('[maps] where:', err);
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] where:', failWord(err));
     return null;
   }
 }
@@ -158,7 +162,7 @@ export async function leaveFor(
       leave: { leave_at: new Date(got.departMs).toISOString(), arrive_at: new Date(arriveMs).toISOString(), seconds: got.seconds, traffic: true, computed_at: got.computed_at },
     };
   } catch (err) {
-    if (!(err instanceof QuotaSpent)) console.warn('[maps] leave:', err);
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] leave:', failWord(err));
     return { leave: written, degraded: err instanceof QuotaSpent ? 'quota' : 'error' };
   }
 }
@@ -278,7 +282,7 @@ export async function eatFor(setup: MapsSetup | null, q: EatQuery, nowMs: number
     );
     return { places: pickEat(measure(found, { from: point }), { ...pick, near: q.near, atMs: q.atMs }) };
   } catch (err) {
-    if (!(err instanceof QuotaSpent)) console.warn('[maps] eat:', err);
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] eat:', failWord(err));
     return { places: null, degraded: err instanceof QuotaSpent ? 'quota' : 'error' };
   }
 }

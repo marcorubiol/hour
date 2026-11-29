@@ -125,24 +125,24 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     // day of the trip, not yet gone, to who may say it left.
     const origins: Origin[] = [];
     if (url.searchParams.get('origins') === '1' && rights.go && rights.day === rights.today && !trip.departed_at) {
-      const want: Array<{ address: string; radius: number }> = [];
+      const want: Array<{ address: string; radius: number; kind: Origin['kind'] }> = [];
       if (leg) {
         const precise = Boolean(leg.from_place?.trim() || leg.from_venue?.address);
         const address = legEnd(leg.from_place, leg.from_city, leg.from_country, leg.from_venue);
-        if (address) want.push({ address, radius: precise ? AWAY_METRES : CITY_AWAY_METRES });
+        if (address) want.push({ address, radius: precise ? AWAY_METRES : CITY_AWAY_METRES, kind: 'leg' });
       }
       const stays = await pgGet<{ address: string | null; city: string | null; country: string | null; lat: number | null; lng: number | null }>(env, 'stay', jwt, {
         search: new URLSearchParams({ select: 'address,city,country,lat,lng', project_id: `eq.${trip.project_id}`, check_out: `eq.${rights.day}`, limit: '2' }),
       });
       for (const s of stays.data) {
         // A hotel with its point needs no locating (and no ticket).
-        if (s.lat != null && s.lng != null) origins.push({ point: { lat: s.lat, lng: s.lng }, radius: AWAY_METRES });
-        else if (s.address) want.push({ address: [s.address, s.city, s.country].filter(Boolean).join(', '), radius: AWAY_METRES });
+        if (s.lat != null && s.lng != null) origins.push({ point: { lat: s.lat, lng: s.lng }, radius: AWAY_METRES, kind: 'stay' });
+        else if (s.address) want.push({ address: [s.address, s.city, s.country].filter(Boolean).join(', '), radius: AWAY_METRES, kind: 'stay' });
       }
-      if (!leg && trip.origin_city) want.push({ address: [trip.origin_city, trip.origin_country].filter(Boolean).join(', '), radius: CITY_AWAY_METRES });
+      if (!leg && trip.origin_city) want.push({ address: [trip.origin_city, trip.origin_country].filter(Boolean).join(', '), radius: CITY_AWAY_METRES, kind: 'city' });
       for (const w of setup ? want.slice(0, 3) : []) {
         const point = await whereIs(setup, w.address, lang);
-        if (point) origins.push({ point, radius: w.radius });
+        if (point) origins.push({ point, radius: w.radius, kind: w.kind });
       }
     }
 
@@ -176,8 +176,11 @@ export const POST: RequestHandler = async ({ request, params, platform, locals }
   const atMs = Date.parse(at);
 
   try {
-    const trip = await readTrip(env, jwt, params.id);
+    const [trip, { data: r }] = await Promise.all([readTrip(env, jwt, params.id), pgPostRpc<Rights | null>(env, 'trip_departure_rights', jwt, { p_date_id: params.id })]);
     if (!trip) return json({ error: 'not_found' }, 404);
+    // Who may not write spends no ticket of the month's routes.
+    const rights = r[0];
+    if (!rights || !(rights.edit || (real && rights.go))) return json({ error: 'forbidden' }, 403);
     const first = firstLeg(await stagesOf(env, jwt, trip.id));
     const leg = first ? await readStage(env, jwt, first.id) : null;
     // «Llegáis hacia las 12h40»: the road's time for a car or a taxi, with

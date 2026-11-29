@@ -242,10 +242,16 @@
   /* ADR-296: a trip of the coming week still «todo el día» asks its hour
      under its row, in one touch; further away it waits (a season of chips
      would be noise). */
-  const agendaNow = new Date();
-  const weekEnd = addDaysIso(dayKeyInTz(agendaNow.toISOString(), viewerTz), 7);
+  let agendaNow = $state(new Date());
+  // Open past midnight, the week moves with the day.
+  $effect(() => {
+    const id = setInterval(() => (agendaNow = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+  let agendaToday = $derived(dayKeyInTz(agendaNow.toISOString(), viewerTz));
+  let weekEnd = $derived(addDaysIso(agendaToday, 7));
   const asksHour = (d: DateEvent, day: string) =>
-    d.kind === 'travel_day' && day >= dayKeyInTz(agendaNow.toISOString(), viewerTz) && day <= weekEnd && needsHour(d, d.venue?.timezone || viewerTz);
+    d.kind === 'travel_day' && day >= agendaToday && day <= weekEnd && needsHour(d, d.venue?.timezone || viewerTz);
   const phone = new MediaQuery(MOBILE_QUERY, false);
 
   const workspacesQuery = createQuery(workspacesQueryOptions());

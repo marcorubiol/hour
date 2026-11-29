@@ -20,13 +20,26 @@
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { toStore } from 'svelte/store';
-  import { fetchJSON, mutateJSON } from '$lib/api';
+  import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { addToast } from '$lib/components/Toast.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
   import { invalidateDateFeeds } from '$lib/date';
   import { dayKeyInTz } from '$lib/planner';
-  import { detectDeparture, firstLeg, needsHour, nowButtonShown, plannedMs, tripDay, typedHour, watchesDeparture, type Origin, type TripLike } from '$lib/departure';
+  import {
+    detectDeparture,
+    firstLeg,
+    nearStart,
+    needsHour,
+    nowButtonShown,
+    plannedMs,
+    tripDay,
+    typedHour,
+    watchable,
+    watchesDeparture,
+    type Origin,
+    type TripLike,
+  } from '$lib/departure';
   import { here } from '$lib/here.svelte';
 
   interface Props {
@@ -48,16 +61,13 @@
 
   const queryClient = useQueryClient();
   const piece = $derived(variant === 'piece');
-  let asks = $derived(needsHour(trip, tz));
-  let day = $derived(tripDay(trip, tz));
-  let today = $derived(dayKeyInTz(now.toISOString(), tz));
   let gone = $derived(Boolean(trip.departed_at));
 
   const query = createQuery(
     toStore(() => ({
       queryKey: ['trip-departure', trip.id, piece ? 'piece' : 'compact', locale] as const,
       // Asked only when there is something to offer: an hour to set, or the day of the trip in Hoy.
-      enabled: !gone && (asks || (piece && day === today)),
+      enabled: !gone && (needsHour(trip, tz) || (piece && tripDay(trip, tz) === dayKeyInTz(now.toISOString(), tz))),
       staleTime: 10 * 60_000,
       retry: false,
       meta: { persist: false },
@@ -67,14 +77,19 @@
   );
   let ans = $derived($query.data as Answer | undefined);
   let rights = $derived(ans?.rights);
+  /** The trip's clock as the server reads it (its first leg's zone, else the venue's, else the space's): chips, «Otra» and the day agree. */
+  let zone = $derived(rights?.tz || tz);
+  let asks = $derived(needsHour(trip, zone));
+  let day = $derived(tripDay(trip, zone));
+  let today = $derived(dayKeyInTz(now.toISOString(), zone));
 
-  const hour = (iso: string) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
+  const hour = (iso: string) => hourMark(dualTime(iso, zone, viewerTz).primary).replace(/^0(\d)/, '$1');
 
   /** What this screen just did, before the feeds answer again: the card says it at once. */
   let local = $state<{ at: string; eta: string | null; real: boolean } | null>(null);
   $effect(() => {
     // The feeds caught up: they speak again.
-    if (local && ((local.real && trip.departed_at) || (!local.real && !needsHour(trip, tz)))) local = null;
+    if (local && ((local.real && trip.departed_at) || (!local.real && !needsHour(trip, zone)))) local = null;
   });
 
   let planned = $derived(Number.isFinite(plannedMs(trip)) ? new Date(plannedMs(trip)).toISOString() : null);
@@ -96,7 +111,7 @@
   });
 
   let showAsk = $derived(asks && !local && rights?.edit === true);
-  let showNow = $derived(piece && !local?.real && rights?.go === true && nowButtonShown(trip, tz, now.getTime()));
+  let showNow = $derived(piece && !local?.real && rights?.go === true && nowButtonShown(trip, zone, now.getTime()));
 
   let busy = $state(false);
   let otherOpen = $state(false);
@@ -117,8 +132,11 @@
       seems = null;
       refresh();
       addToast({ tone: 'info', message: t('departure.undone', locale) });
-    } catch {
-      addToast({ tone: 'danger', message: t('departure.error', locale) });
+    } catch (err) {
+      // Somebody who edits changed it since: their change stays.
+      const changed = err instanceof ApiError && err.status === 400;
+      addToast({ tone: 'danger', message: t(changed ? 'departure.changed' : 'departure.error', locale) });
+      refresh();
     }
   }
 
@@ -128,7 +146,19 @@
     otherOpen = false;
     local = { at, eta: null, real };
     try {
-      const r = await mutateJSON<{ trip: { posted?: boolean } | null; eta: string | null }>('POST', `/api/dates/${trip.id}/departure`, { at, real, lang: locale });
+      const r = await mutateJSON<{ trip: { posted?: boolean; already?: boolean; departed_at?: string | null; arrive_eta?: string | null } | null; eta: string | null }>(
+        'POST',
+        `/api/dates/${trip.id}/departure`,
+        { at, real, lang: locale },
+      );
+      // Someone else said it first (another phone): theirs stands, nothing to undo here.
+      if (r?.trip?.already && r.trip.departed_at) {
+        local = { at: r.trip.departed_at, eta: r.trip.arrive_eta ?? null, real: true };
+        seems = null;
+        addToast({ tone: 'info', message: t('departure.already', locale, { time: hour(r.trip.departed_at) }) });
+        refresh();
+        return;
+      }
       local = { at, eta: r?.eta ?? null, real };
       const time = hour(at);
       const message = real
@@ -150,7 +180,7 @@
 
   function submitOther(e: SubmitEvent) {
     e.preventDefault();
-    const at = typedHour(day, otherValue, tz);
+    const at = typedHour(day, otherValue, zone);
     if (at) void save(at, false);
   }
 
@@ -174,14 +204,17 @@
   }
 
   let watching = $derived(
-    piece && !local?.real && rights?.go === true && (ans?.origins.length ?? 0) > 0 && watchesDeparture(trip, tz, now.getTime(), here.on ? 'yes' : 'no'),
+    piece && !local?.real && rights?.go === true && watchable(ans?.origins ?? []) && watchesDeparture(trip, zone, now.getTime(), here.on ? 'yes' : 'no'),
   );
   async function look(fresh = false) {
     if (!watching || !ans || saidNo() || document.visibilityState !== 'visible') return;
     const fix = await here.locate(fresh);
     if (!fix) return;
+    // A change seen on this phone: first at the start, later away from it (in memory only).
+    const seen = `${trip.id}.${day}`;
+    if (nearStart(fix, ans.origins)) here.sawNear.add(seen);
     const plan = plannedMs(trip);
-    seems = detectDeparture(fix, ans.origins, Date.now(), { plannedMs: Number.isFinite(plan) ? plan : null, day, tz });
+    seems = detectDeparture(fix, ans.origins, Date.now(), { plannedMs: Number.isFinite(plan) ? plan : null, day, tz: zone, sawNear: here.sawNear.has(seen) });
   }
   $effect(() => {
     if (!watching) return;

@@ -17,6 +17,12 @@
 --      viaje, quien va a la función sí.
 --   7. Un viaje sin tramos: empieza a la salida y acaba a la llegada estimada.
 --   8. Los permisos que lee la pantalla.
+--   9. (revisión) La función del viaje cuelga de otro bolo: la línea sale igual, sin función.
+--  10. «Salimos ahora» dos veces: una línea, la segunda no mueve nada y el
+--      «Deshacer» de la primera sigue valiendo.
+--  11. Un viaje de varios días sin tramos: la salida real sí (sin tocar sus días); la hora planeada no.
+--  12. El «Deshacer» no pisa una edición posterior de quien edita.
+--  13. El reloj del viaje es la zona de su primer tramo.
 BEGIN;
 INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at)
 VALUES ('01a2227d-ee64-7d2c-b3b4-720222709430', 'project', 'aa5089af-9905-4e33-883c-a0430a8bf15b',
@@ -43,6 +49,11 @@ DECLARE
   v_n     int;
   v_failed boolean;
   v_julia uuid;
+  v_t2    uuid := gen_random_uuid();
+  v_leg2  uuid;
+  v_multi uuid := gen_random_uuid();
+  v_vlc   uuid := '36d26689-c56c-424a-a93f-11c53da3109e';
+  v_first timestamptz;
 BEGIN
   INSERT INTO public.date (id, workspace_id, project_id, kind, status, title, starts_at, all_day, origin_city, destination_city, performance_id, bolo_id)
   VALUES (v_trip, v_ws, v_proj, 'travel_day', 'confirmed', 'Zzz furgo', (current_date::text || 'T00:00:00Z')::timestamptz, true,
@@ -138,6 +149,56 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_anouk, 'role', 'authenticated')::text, true);
   v_r := public.trip_departure_rights(v_trip);
   ASSERT NOT (v_r->>'edit')::boolean, '8. Anouk does not edit: ' || v_r::text;
+
+  -- ── 9. La función cuelga de otro bolo (valencia-1, bolo de València) ──
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_marco, 'role', 'authenticated')::text, true);
+  INSERT INTO public.date (id, workspace_id, project_id, kind, status, title, starts_at, all_day, origin_city, destination_city, performance_id, bolo_id)
+  VALUES (v_t2, v_ws, v_proj, 'travel_day', 'confirmed', 'Zzz otra', (current_date::text || 'T00:00:00Z')::timestamptz, true,
+          'Barcelona', 'Zaragoza', v_vlc, v_bolo);
+  INSERT INTO public.travel_stage (workspace_id, project_id, date_id, position, mode, from_place, from_city, to_city, depart_tz)
+  VALUES (v_ws, v_proj, v_t2, 1, 'car', 'Pujades 100', 'Barcelona', 'Zaragoza', 'Atlantic/Canary') RETURNING id INTO v_leg2;
+  INSERT INTO public.commitment_person (workspace_id, project_id, date_id, person_id, state) VALUES (v_ws, v_proj, v_t2, v_anouk_p, 'going');
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_anouk, 'role', 'authenticated')::text, true);
+  v_r := public.trip_departure(v_t2, now() - interval '5 minutes', NULL, true);
+  ASSERT (v_r->>'posted')::boolean, '9. the line is posted: ' || v_r::text;
+  ASSERT (SELECT m.performance_id IS NULL FROM public.message m JOIN public.thread t ON t.id = m.thread_id
+          WHERE t.bolo_id = v_bolo AND m.author_id = v_anouk AND m.deleted_at IS NULL ORDER BY m.created_at DESC LIMIT 1),
+    '9. without the show of another bolo';
+
+  -- ── 10. Dos veces ──
+  SELECT departed_at INTO v_first FROM public.date WHERE id = v_t2;
+  v_r := public.trip_departure(v_t2, now(), NULL, true);
+  ASSERT (v_r->>'already')::boolean AND NOT (v_r->>'posted')::boolean, '10. the second says already: ' || v_r::text;
+  ASSERT (SELECT departed_at FROM public.date WHERE id = v_t2) = v_first, '10. the first one stays';
+  SELECT count(*) INTO v_n FROM public.message m JOIN public.thread t ON t.id = m.thread_id
+  WHERE t.bolo_id = v_bolo AND m.author_id = v_anouk AND m.body LIKE 'Salimos a las %' AND m.deleted_at IS NULL;
+  ASSERT v_n = 1, '10. one line, not two';
+
+  -- ── 13. El reloj ──
+  ASSERT public.trip_departure_rights(v_t2)->>'tz' = 'Atlantic/Canary', '13. the first leg''s zone';
+
+  -- ── 12. Quien edita lo cambia después: el deshacer no lo pisa ──
+  UPDATE public.travel_stage SET depart_at = now() + interval '1 hour' WHERE id = v_leg2;
+  v_failed := false;
+  BEGIN PERFORM public.trip_departure_undo(v_t2); EXCEPTION WHEN invalid_parameter_value THEN v_failed := true; END;
+  ASSERT v_failed, '12. changed since: no undo';
+  ASSERT (SELECT depart_at FROM public.travel_stage WHERE id = v_leg2) = now() + interval '1 hour', '12. the later edit stays';
+
+  -- ── 11. Varios días sin tramos ──
+  INSERT INTO public.date (id, workspace_id, project_id, kind, status, title, starts_at, ends_at, all_day, origin_city, destination_city)
+  VALUES (v_multi, v_ws, v_proj, 'travel_day', 'confirmed', 'Zzz ferry', (current_date::text || 'T00:00:00Z')::timestamptz,
+          ((current_date + 1)::text || 'T00:00:00Z')::timestamptz, true, 'Barcelona', 'Berlin');
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_marco, 'role', 'authenticated')::text, true);
+  v_failed := false;
+  BEGIN PERFORM public.trip_departure(v_multi, v_nine); EXCEPTION WHEN invalid_parameter_value THEN v_failed := true; END;
+  ASSERT v_failed, '11. no planned hour without a leg';
+  PERFORM public.trip_departure(v_multi, now(), NULL, true);
+  SELECT * INTO v_d FROM public.date WHERE id = v_multi;
+  ASSERT v_d.departed_at IS NOT NULL AND v_d.all_day AND v_d.ends_at = ((current_date + 1)::text || 'T00:00:00Z')::timestamptz,
+    '11. only the real departure, its days untouched';
+  PERFORM public.trip_departure_undo(v_multi);
+  ASSERT (SELECT departed_at FROM public.date WHERE id = v_multi) IS NULL, '11. undone';
+
   RAISE NOTICE 'trip_departure: all checks passed';
 END;
 $$;

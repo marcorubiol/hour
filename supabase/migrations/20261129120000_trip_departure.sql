@@ -33,6 +33,8 @@ CREATE TABLE private.trip_departure_undo (
   by_user    uuid NOT NULL,
   at         timestamptz NOT NULL DEFAULT now(),
   before     jsonb NOT NULL,
+  -- Lo que la salida dejó: el deshacer solo vuelve atrás si sigue así (nadie lo ha cambiado después).
+  after      jsonb NOT NULL,
   message_id uuid
 );
 REVOKE ALL ON private.trip_departure_undo FROM PUBLIC, anon, authenticated;
@@ -63,7 +65,8 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION private.trip_goer(uuid, uuid) FROM PUBLIC, anon, authenticated;
 
--- El reloj del viaje: la sala, si no el espacio.
+-- El reloj del viaje: el de su salida (la zona del primer tramo), si no la
+-- sala, si no el espacio. Una gira por Canarias o Portugal sale a su hora.
 CREATE OR REPLACE FUNCTION private.trip_timezone(p_date public.date)
 RETURNS text
 LANGUAGE sql
@@ -71,6 +74,7 @@ STABLE SECURITY DEFINER
 SET search_path TO 'public', 'pg_temp'
 AS $$
   SELECT coalesce(
+    (SELECT nullif(s.depart_tz, '') FROM public.travel_stage s WHERE s.date_id = p_date.id ORDER BY s.position LIMIT 1),
     (SELECT nullif(v.timezone, '') FROM public.venue v WHERE v.id = p_date.venue_id),
     (SELECT nullif(w.timezone, '') FROM public.workspace w WHERE w.id = p_date.workspace_id),
     'Europe/Madrid');
@@ -122,6 +126,21 @@ BEGIN
 END;
 $$;
 
+-- Lo que una salida toca, para deshacerla y para saber si alguien lo cambió después.
+CREATE OR REPLACE FUNCTION private.trip_departure_snapshot(p_date public.date, p_leg public.travel_stage)
+RETURNS jsonb
+LANGUAGE sql
+IMMUTABLE
+SET search_path TO 'public', 'pg_temp'
+AS $$
+  SELECT jsonb_build_object(
+    'starts_at', p_date.starts_at, 'ends_at', p_date.ends_at, 'all_day', p_date.all_day,
+    'departed_at', p_date.departed_at, 'departed_by', p_date.departed_by, 'arrive_eta', p_date.arrive_eta,
+    'leg', CASE WHEN p_leg.id IS NULL THEN NULL
+      ELSE jsonb_build_object('id', p_leg.id, 'depart_at', p_leg.depart_at, 'arrive_at', p_leg.arrive_at) END);
+$$;
+REVOKE ALL ON FUNCTION private.trip_departure_snapshot(public.date, public.travel_stage) FROM PUBLIC, anon, authenticated;
+
 -- LA SALIDA. `p_real` = «salimos ahora» (o «sí, salimos a las 9h05»).
 CREATE OR REPLACE FUNCTION public.trip_departure(
   p_date_id uuid,
@@ -152,6 +171,9 @@ DECLARE
   v_msg    public.message;
   v_body   text;
   v_route  text;
+  v_perf   uuid;
+  v_hours  boolean;
+  v_after  jsonb;
 BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
@@ -170,6 +192,14 @@ BEGIN
   v_edit := public.has_permission(v_date.project_id, 'edit:performance');
   IF NOT v_edit AND NOT (p_real AND private.trip_goer(v_date.id, v_person)) THEN
     RAISE EXCEPTION 'only who edits the trip, or who goes on it saying it left' USING ERRCODE = '42501';
+  END IF;
+
+  -- «Salimos ahora» dos veces (otro móvil, la detección): la primera manda,
+  -- nada se mueve ni se repite en el tablón, y su «Deshacer» sigue valiendo.
+  IF p_real AND v_date.departed_at IS NOT NULL THEN
+    RETURN jsonb_build_object(
+      'id', v_date.id, 'starts_at', v_date.starts_at, 'ends_at', v_date.ends_at, 'all_day', v_date.all_day,
+      'departed_at', v_date.departed_at, 'arrive_eta', v_date.arrive_eta, 'posted', false, 'already', true);
   END IF;
 
   v_tz := private.trip_timezone(v_date);
@@ -193,19 +223,18 @@ BEGIN
   END IF;
 
   SELECT * INTO v_leg FROM public.travel_stage WHERE date_id = v_date.id ORDER BY position LIMIT 1 FOR UPDATE;
-  IF v_leg.id IS NULL AND v_multi THEN
+  -- Un viaje de varios días sin tramos: su hora va en un tramo. Que han
+  -- salido sí se puede decir: solo la salida real, sin tocar sus días.
+  v_hours := NOT (v_leg.id IS NULL AND v_multi);
+  IF NOT v_hours AND NOT p_real THEN
     RAISE EXCEPTION 'a trip of several days takes its hour from a leg' USING ERRCODE = '22023';
   END IF;
 
-  v_before := jsonb_build_object(
-    'starts_at', v_date.starts_at, 'ends_at', v_date.ends_at, 'all_day', v_date.all_day,
-    'departed_at', v_date.departed_at, 'departed_by', v_date.departed_by, 'arrive_eta', v_date.arrive_eta,
-    'leg', CASE WHEN v_leg.id IS NULL THEN NULL
-      ELSE jsonb_build_object('id', v_leg.id, 'depart_at', v_leg.depart_at, 'arrive_at', v_leg.arrive_at) END);
+  v_before := private.trip_departure_snapshot(v_date, v_leg);
 
   -- El primer tramo sale a esa hora. Su llegada escrita se queda (es la cita
   -- del destino, ADR-277), salvo si ya no cabe: entonces conserva la duración.
-  IF v_leg.id IS NOT NULL THEN
+  IF v_hours AND v_leg.id IS NOT NULL THEN
     v_arrive := v_leg.arrive_at;
     IF v_arrive IS NOT NULL AND v_arrive <= p_at THEN
       v_arrive := CASE WHEN v_leg.depart_at IS NOT NULL AND v_leg.arrive_at > v_leg.depart_at
@@ -216,7 +245,7 @@ BEGIN
 
   -- Un viaje de un día toma sus horas de sus tramos (ADR-260 § 5) y deja de
   -- ser «todo el día»; sin tramos, empieza a la salida y acaba a la llegada estimada.
-  IF NOT v_multi THEN
+  IF v_hours AND NOT v_multi THEN
     IF v_leg.id IS NOT NULL THEN
       -- `tripSpan`: de la primera salida a la última hora escrita (llegada o salida).
       SELECT min(s.depart_at), max(greatest(s.arrive_at, s.depart_at))
@@ -255,8 +284,12 @@ BEGIN
         || CASE WHEN p_eta IS NOT NULL THEN ' · llegamos hacia las ' || to_char(p_eta AT TIME ZONE v_tz, 'FMHH24"h"MI') ELSE '' END
         || CASE WHEN v_route IS NOT NULL THEN ' (' || v_route || ')' ELSE '' END;
       v_body := replace(v_body, 'h00', 'h');
+      -- La función, solo si cuelga de este bolo y está viva (`guard_message`):
+      -- un viaje atado a un bolo y a una función de otro avisa igual.
+      SELECT pf.id INTO v_perf FROM public.performance pf
+      WHERE pf.id = v_date.performance_id AND pf.bolo_id = v_bolo AND pf.deleted_at IS NULL;
       INSERT INTO public.message (thread_id, workspace_id, author_id, performance_id, body)
-      VALUES (v_thread, v_date.workspace_id, v_caller, v_date.performance_id, v_body)
+      VALUES (v_thread, v_date.workspace_id, v_caller, v_perf, v_body)
       RETURNING * INTO v_msg;
       UPDATE public.thread SET last_message_at = greatest(coalesce(last_message_at, v_msg.created_at), v_msg.created_at)
       WHERE id = v_thread;
@@ -267,11 +300,16 @@ BEGIN
     END IF;
   END IF;
 
-  INSERT INTO private.trip_departure_undo (date_id, by_user, at, before, message_id)
-  VALUES (v_date.id, v_caller, now(), v_before, v_msg.id)
-  ON CONFLICT (date_id) DO UPDATE SET by_user = excluded.by_user, at = excluded.at, before = excluded.before, message_id = excluded.message_id;
-
   SELECT * INTO v_date FROM public.date WHERE id = v_date.id;
+  SELECT * INTO v_leg FROM public.travel_stage WHERE id = v_leg.id;
+  v_after := private.trip_departure_snapshot(v_date, v_leg);
+  -- Lo viejo se va (una fila por viaje; pasado el plazo ya no sirve).
+  DELETE FROM private.trip_departure_undo WHERE at < now() - interval '1 day';
+  INSERT INTO private.trip_departure_undo (date_id, by_user, at, before, after, message_id)
+  VALUES (v_date.id, v_caller, now(), v_before, v_after, v_msg.id)
+  ON CONFLICT (date_id) DO UPDATE SET by_user = excluded.by_user, at = excluded.at, before = excluded.before,
+    after = excluded.after, message_id = excluded.message_id;
+
   RETURN jsonb_build_object(
     'id', v_date.id, 'starts_at', v_date.starts_at, 'ends_at', v_date.ends_at, 'all_day', v_date.all_day,
     'departed_at', v_date.departed_at, 'arrive_eta', v_date.arrive_eta, 'posted', v_msg.id IS NOT NULL);
@@ -290,6 +328,7 @@ DECLARE
   v_undo   private.trip_departure_undo;
   v_b      jsonb;
   v_date   public.date;
+  v_leg    public.travel_stage;
 BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
@@ -302,6 +341,12 @@ BEGIN
   WHERE date_id = p_date_id AND by_user = v_caller AND at > now() - interval '10 minutes' FOR UPDATE;
   IF v_undo.date_id IS NULL THEN
     RAISE EXCEPTION 'nothing to undo' USING ERRCODE = '22023';
+  END IF;
+  -- Alguien lo ha cambiado después (quien edita movió el viaje o el tramo):
+  -- el deshacer no pisa su cambio.
+  SELECT * INTO v_leg FROM public.travel_stage WHERE id = (v_undo.after->'leg'->>'id')::uuid;
+  IF private.trip_departure_snapshot(v_date, v_leg) IS DISTINCT FROM v_undo.after THEN
+    RAISE EXCEPTION 'changed since' USING ERRCODE = '22023';
   END IF;
   v_b := v_undo.before;
   UPDATE public.date SET

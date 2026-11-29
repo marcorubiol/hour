@@ -173,11 +173,27 @@ export function typedHour(day: string, typed: string, tz: string): string | null
 
 // ── Detecting it (with the person's leave) ─────────────────────────────
 
-/** Where the trip may start: the leg's origin, the hotel you leave, the venue; `radius` in metres. */
+/** Where the trip may start: the leg's origin, the hotel you leave, the trip's origin city; `radius` in metres. */
 export interface Origin {
   point: Point;
   /** How far counts as gone: ~2 km from an address, 10 km from a city's centre. */
   radius: number;
+  /** `leg`: the first leg's origin; `city`: the trip's origin city; `stay`: the hotel left that day. */
+  kind: 'leg' | 'city' | 'stay';
+}
+
+/**
+ * IS THERE A START TO WATCH? The leg's origin or the trip's origin city:
+ * the hotel alone is not where the trip starts (from the theatre or a
+ * lunch two kilometres away the phone would look «gone»).
+ */
+export const watchable = (origins: readonly Origin[]) => origins.some((o) => o.kind !== 'stay');
+
+/** The phone is at the start: inside the radius of one of them, its error counted in its favour. */
+export function nearStart(fix: Fix, origins: readonly Origin[]): boolean {
+  const acc = fix.accuracy ?? 0;
+  if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng) || acc > MAX_ACCURACY) return false;
+  return origins.some((o) => metres(fix, o.point) + acc <= o.radius);
 }
 
 export const AWAY_METRES = 2000;
@@ -193,8 +209,11 @@ export interface Fix extends Point {
 }
 
 /**
- * HAVE YOU LEFT? Only when the phone is clearly away from EVERY place the
- * trip may start from (its own error added: a vague fix never triggers).
+ * HAVE YOU LEFT? Only a change seen on this phone: it was seen at the start
+ * earlier that day (`sawNear`, in memory: `nearStart`), and now it is
+ * clearly away from EVERY place the trip may start from (its own error
+ * added: a vague fix never triggers). Who lives three kilometres from the
+ * warehouse, or is already at the destination, is never told «habéis salido».
  * The hour proposed is now less the time to cover that distance out of
  * town (×1.3 for streets), down to the five minutes; the planned hour when
  * it falls within twenty minutes of it («habéis salido a las 9h»). Never
@@ -204,9 +223,9 @@ export function detectDeparture(
   fix: Fix,
   origins: readonly Origin[],
   nowMs: number,
-  opts: { plannedMs?: number | null; day: string; tz: string },
+  opts: { plannedMs?: number | null; day: string; tz: string; sawNear: boolean },
 ): { atMs: number; metres: number } | null {
-  if (origins.length === 0) return null;
+  if (!opts.sawNear || !watchable(origins)) return null;
   const acc = fix.accuracy ?? 0;
   if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng) || acc > MAX_ACCURACY) return null;
   let nearest = Infinity;
@@ -256,4 +275,21 @@ export function sanePoint(p: { lat?: unknown; lng?: unknown } | null | undefined
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
   if (lat === 0 && lng === 0) return null;
   return { lat: Math.round(lat * 10_000) / 10_000, lng: Math.round(lng * 10_000) / 10_000 };
+}
+
+// ── The board line, in the reader's language ───────────────────────────
+
+/** What the RPC writes on the bolo's board (in Spanish, like «Llego tarde»): «Salimos a las 9h05 · llegamos hacia las 12h40 (Barcelona → Zaragoza)». */
+const BOARD_LINE = /^Salimos a las (\d{1,2}h(?:\d{2})?)(?: · llegamos hacia las (\d{1,2}h(?:\d{2})?))?(?: \((.+)\))?$/;
+
+/**
+ * The board line said again in the reader's language (`lateLineText`'s
+ * way): the hours and the route as written, the words translated. Any
+ * other message comes back as it is.
+ */
+export function departLineText(body: string, say: (key: string, vars: Record<string, string>) => string): string {
+  const m = BOARD_LINE.exec(body.trim());
+  if (!m) return body;
+  const head = m[2] ? say('departure.board_eta', { time: m[1]!, eta: m[2] }) : say('departure.board', { time: m[1]! });
+  return m[3] ? `${head} (${m[3]})` : head;
 }

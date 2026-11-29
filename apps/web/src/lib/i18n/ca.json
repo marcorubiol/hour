@@ -4298,5 +4298,9 @@
   "eat.locate_line": "Activa la ubicació per buscar a prop teu",
   "eat.locating": "Buscant on ets…",
   "eat.no_fix": "No se sap on ets ara: busca a prop de l'hotel o del teatre.",
-  "eat.from_here": "Des d'on ets fins a {to}"
+  "eat.from_here": "Des d'on ets fins a {to}",
+  "departure.board": "Sortim a les {time}",
+  "departure.board_eta": "Sortim a les {time} · arribem cap a les {eta}",
+  "departure.already": "Ja vau sortir a les {time}.",
+  "departure.changed": "No es pot desfer: algú ho ha canviat després."
 }

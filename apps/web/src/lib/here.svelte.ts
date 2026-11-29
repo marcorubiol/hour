@@ -29,6 +29,8 @@ class Here {
   /** The last fix and when, in memory only. */
   fix = $state<(Fix & { at: number }) | null>(null);
   busy = $state(false);
+  /** Trips (`id.day`) this phone was seen at the start of, this session: no position, only that it was there. */
+  readonly sawNear = new Set<string>();
 
   get api(): boolean {
     return browser && typeof navigator !== 'undefined' && 'geolocation' in navigator;

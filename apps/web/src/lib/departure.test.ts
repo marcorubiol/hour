@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import {
   consentFrom,
+  departLineText,
   detectDeparture,
   mayAsk,
+  nearStart,
   needsHour,
   nowButtonShown,
   plannedMs,
@@ -10,6 +12,7 @@ import {
   sanePoint,
   typedHour,
   usualHour,
+  watchable,
   watchesDeparture,
   type TripLike,
 } from './departure';
@@ -105,9 +108,9 @@ describe('nowButtonShown («Salimos ahora»)', () => {
 });
 
 describe('detectDeparture', () => {
-  const hotel = { point: { lat: 41.6488, lng: -0.8891 }, radius: 2000 };
-  const venue = { point: { lat: 41.6561, lng: -0.8773 }, radius: 2000 };
-  const opts = { day: DAY, tz: TZ };
+  const hotel = { point: { lat: 41.6488, lng: -0.8891 }, radius: 2000, kind: 'leg' as const };
+  const venue = { point: { lat: 41.6561, lng: -0.8773 }, radius: 2000, kind: 'leg' as const };
+  const opts = { day: DAY, tz: TZ, sawNear: true };
   test('near the hotel, or near the venue: not gone', () => {
     expect(detectDeparture({ lat: 41.65, lng: -0.889, accuracy: 30 }, [hotel, venue], at('09:10'), opts)).toBeNull();
     expect(detectDeparture({ lat: 41.6561, lng: -0.877, accuracy: 30 }, [hotel, venue], at('09:10'), opts)).toBeNull();
@@ -133,11 +136,25 @@ describe('detectDeparture', () => {
     expect(detectDeparture({ lat: 41.6265, lng: -0.9066, accuracy: 900 }, [hotel], at('09:12'), opts)).toBeNull();
   });
   test('a city centre counts from farther', () => {
-    const city = { point: { lat: 41.6488, lng: -0.8891 }, radius: 10_000 };
+    const city = { point: { lat: 41.6488, lng: -0.8891 }, radius: 10_000, kind: 'city' as const };
     expect(detectDeparture({ lat: 41.6265, lng: -0.9066, accuracy: 20 }, [city], at('09:12'), opts)).toBeNull();
   });
   test('without anywhere to compare: nothing', () => {
     expect(detectDeparture({ lat: 41.6, lng: -0.9 }, [], at('09:12'), opts)).toBeNull();
+  });
+  test('never seen at the start (lives 3 km from the warehouse, or already there): nothing', () => {
+    expect(detectDeparture({ lat: 41.6265, lng: -0.9066, accuracy: 20 }, [hotel], at('09:12'), { ...opts, sawNear: false })).toBeNull();
+  });
+  test('the hotel alone is not a start to watch', () => {
+    const stay = { ...hotel, kind: 'stay' as const };
+    expect(watchable([stay])).toBe(false);
+    expect(detectDeparture({ lat: 41.6265, lng: -0.9066, accuracy: 20 }, [stay], at('09:12'), opts)).toBeNull();
+    expect(watchable([stay, { ...hotel, kind: 'city' as const }])).toBe(true);
+  });
+  test('seen at the start: inside a radius, the error counted in its favour', () => {
+    expect(nearStart({ lat: 41.65, lng: -0.889, accuracy: 30 }, [hotel])).toBe(true);
+    expect(nearStart({ lat: 41.6265, lng: -0.9066, accuracy: 30 }, [hotel])).toBe(false);
+    expect(nearStart({ lat: 41.65, lng: -0.889, accuracy: 1500 }, [hotel])).toBe(false);
   });
   test('never before five in the morning', () => {
     const r = detectDeparture({ lat: 41.0, lng: -0.9, accuracy: 20 }, [hotel], at('05:30'), opts);
@@ -171,5 +188,18 @@ describe('the one question about the location', () => {
     expect(sanePoint({ lat: 'x', lng: 2 })).toBeNull();
     expect(sanePoint({ lat: 0, lng: 0 })).toBeNull();
     expect(sanePoint(null)).toBeNull();
+  });
+});
+
+describe('departLineText (the board line in the reader language)', () => {
+  const say = (k: string, v: Record<string, string>) => (k === 'departure.board_eta' ? `We left at ${v.time} · arriving around ${v.eta}` : `We left at ${v.time}`);
+  test('the line with its estimate and route', () => {
+    expect(departLineText('Salimos a las 9h05 · llegamos hacia las 12h40 (Barcelona → Zaragoza)', say)).toBe('We left at 9h05 · arriving around 12h40 (Barcelona → Zaragoza)');
+  });
+  test('without estimate nor route', () => {
+    expect(departLineText('Salimos a las 9h', say)).toBe('We left at 9h');
+  });
+  test('any other message as it is', () => {
+    expect(departLineText('Salimos a las nueve, ¿vale?', say)).toBe('Salimos a las nueve, ¿vale?');
   });
 });
