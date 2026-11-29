@@ -2,8 +2,11 @@
  * POST /api/maps/eat — «Comer» (G1, ADR-276): five places near the hotel,
  * near the venue, or along a road leg.
  *
- * Body: `{ workspace_id, near: 'hotel'|'venue'|'route', where?, stage_id?,
- * at?, veg?, lang? }`. `where` is the hotel's or venue's address; `stage_id`
+ * Body: `{ workspace_id, near: 'here'|'hotel'|'venue'|'route', where?, stage_id?,
+ * at?, veg?, lang?, point? }`. `point` (ADR-296): where the phone is, with the
+ * person's leave; `here` searches around it, `route` from it to the leg's end
+ * (the rest of the road). Checked to be numbers on the planet, rounded to
+ * ~10 m, never kept nor used as a cache key. `where` is the hotel's or venue's address; `stage_id`
  * the leg (read through RLS); `at` when you eat (near; the route uses the
  * leg's departure); `tz` the places' zone, for «abierto a esa hora» across a
  * change of time.
@@ -28,10 +31,12 @@ import { mapsSetup } from '$lib/server/maps';
 import { eatFor } from '$lib/server/maps-flows';
 import { readStage } from '$lib/server/maps-stage';
 import { keptKeys, type CompanyPlace } from '$lib/company-place';
+import { sanePoint } from '$lib/departure';
 
 const BodySchema = v.object({
   workspace_id: v.pipe(v.string(), v.uuid()),
-  near: v.picklist(['hotel', 'venue', 'route']),
+  near: v.picklist(['here', 'hotel', 'venue', 'route']),
+  point: v.optional(v.nullable(v.object({ lat: v.pipe(v.number(), v.minValue(-90), v.maxValue(90)), lng: v.pipe(v.number(), v.minValue(-180), v.maxValue(180)) }))),
   where: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(400)))),
   stage_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   at: v.optional(v.nullable(v.pipe(v.string(), v.isoTimestamp()))),
@@ -55,6 +60,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const parsed = v.safeParse(BodySchema, raw);
   if (!parsed.success) return json({ error: 'invalid_body' }, 400);
   const q = parsed.output;
+  const point = sanePoint(q.point);
+  if (q.near === 'here' && !point) return json({ error: 'invalid_body' }, 400);
 
   try {
     const setup = mapsSetup(platform.env, { fetch, cache: workerCache(platform), take: quotaTaker(platform.env, jwtSubject(jwt), q.workspace_id) });
@@ -71,6 +78,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       {
         near: q.near,
         where: q.where,
+        point,
         stage,
         atMs: q.at ? Date.parse(q.at) : now,
         tz: q.tz ?? null,

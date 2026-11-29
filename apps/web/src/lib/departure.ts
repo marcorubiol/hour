@@ -1,0 +1,259 @@
+/**
+ * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-296).
+ *
+ * Marco, de gira: «Mi viaje sale como "todo el día", pero no es verdad: lo
+ * único que no había decidido es a qué hora salimos.» A trip without its
+ * hour asks it in one touch (three hours and «Otra»); on the day, «Salimos
+ * ahora» says the real departure; and with the person's explicit leave, Hoy
+ * notices the phone has gone more than ~2 km from where the trip starts and
+ * proposes it («Parece que habéis salido a las 9h05»).
+ *
+ * Pure: no clock (`nowMs` is a parameter), no network, no words. The
+ * position is compared here, on the device, and never kept.
+ */
+
+import { instantToWallClock, wallClockToInstant } from './datetime';
+import { dayKeyInTz } from './planner';
+import { floorFive } from './leave';
+import { metres, type Point } from './maps/geo';
+import type { TravelStageRow } from './travel-stage';
+
+type Leg = Pick<TravelStageRow, 'position' | 'depart_at' | 'arrive_at'>;
+
+export interface TripLike {
+  kind: string;
+  all_day: boolean;
+  starts_at: string;
+  ends_at?: string | null;
+  departed_at?: string | null;
+  arrive_eta?: string | null;
+  stages?: ReadonlyArray<Leg> | null;
+}
+
+const ms = (iso: string | null | undefined) => (iso ? Date.parse(iso) : NaN);
+
+/** The trip's first leg, by its place in the list (the RPC's: the one that leaves). */
+export function firstLeg<L extends Leg>(stages: ReadonlyArray<L> | null | undefined): L | null {
+  if (!stages?.length) return null;
+  return [...stages].sort((a, b) => (a.position ?? 0) - (b.position ?? 0))[0] ?? null;
+}
+
+/** The trip's day in its clock: the stored one when «todo el día». */
+export function tripDay(t: Pick<TripLike, 'all_day' | 'starts_at'>, tz: string): string {
+  return t.all_day ? t.starts_at.slice(0, 10) : dayKeyInTz(t.starts_at, tz);
+}
+
+/** Over several days: its end falls on a later day than its start. */
+export function multiDay(t: Pick<TripLike, 'all_day' | 'starts_at' | 'ends_at'>, tz: string): boolean {
+  if (!t.ends_at) return false;
+  const end = t.all_day ? t.ends_at.slice(0, 10) : dayKeyInTz(t.ends_at, tz);
+  return end > tripDay(t, tz);
+}
+
+/**
+ * DOES THE TRIP ASK ITS HOUR? A trip not yet gone whose first leg has no
+ * hour, or (without legs) one day marked «todo el día». A trip over several
+ * days without legs takes its hour from a leg (the RPC refuses it).
+ */
+export function needsHour(t: TripLike, tz: string): boolean {
+  if (t.kind !== 'travel_day' || t.departed_at) return false;
+  const leg = firstLeg(t.stages);
+  if (leg) return !leg.depart_at;
+  return t.all_day && !multiDay(t, tz);
+}
+
+/** When it is meant to leave (ms): the first leg's hour, else the trip's own; NaN without one. */
+export function plannedMs(t: TripLike): number {
+  const leg = firstLeg(t.stages);
+  if (leg) return ms(leg.depart_at);
+  return t.all_day ? NaN : ms(t.starts_at);
+}
+
+/**
+ * «SALIMOS AHORA», WHEN. The day of the trip, not yet gone: all day long
+ * when it has no hour; from three hours before its hour to two after (a
+ * van leaves late more often than early, and that is when the others want
+ * to know).
+ */
+export function nowButtonShown(t: TripLike, tz: string, nowMs: number): boolean {
+  if (t.kind !== 'travel_day' || t.departed_at) return false;
+  if (tripDay(t, tz) !== dayKeyInTz(new Date(nowMs).toISOString(), tz)) return false;
+  const planned = plannedMs(t);
+  if (!Number.isFinite(planned)) return true;
+  return nowMs >= planned - 3 * 3_600_000 && nowMs <= planned + 2 * 3_600_000;
+}
+
+/**
+ * THE COMPANY'S USUAL HOUR: the median departure hour of its trips with
+ * one (the hour on the trip's clock, to the nearest hour). Null with fewer
+ * than three: then nine, the house's guess.
+ */
+export function usualHour(starts: readonly string[], tz: string): number | null {
+  const hours = starts
+    .filter((s) => Number.isFinite(Date.parse(s)))
+    .map((s) => {
+      const wall = instantToWallClock(s, tz);
+      const h = Number(wall.slice(11, 13));
+      const m = Number(wall.slice(14, 16));
+      return Math.round(h + m / 60);
+    })
+    .filter((h) => h >= 4 && h <= 23)
+    .sort((a, b) => a - b);
+  if (hours.length < 3) return null;
+  const mid = Math.floor(hours.length / 2);
+  return hours.length % 2 ? hours[mid]! : Math.round((hours[mid - 1]! + hours[mid]!) / 2);
+}
+
+export const DEFAULT_HOUR = 9;
+/** Earliest and latest hour proposed: nobody wants a chip at 3h. */
+const FIRST_HOUR = 5;
+const LAST_HOUR = 22;
+/** The margin before the destination's first call: parking, unloading. */
+export const ARRIVE_MARGIN_MIN = 15;
+
+export interface ProposeInput {
+  /** The trip's day (YYYY-MM-DD) and clock. */
+  day: string;
+  tz: string;
+  nowMs: number;
+  /** The company's usual hour (`usualHour`), or null. */
+  usual?: number | null;
+  /** The destination's first call (ms): the leg's written arrival, the load-in. */
+  arriveByMs?: number | null;
+  /** How long the road takes (s): the route's, else the leg's written duration. */
+  tripSec?: number | null;
+}
+
+const hourAt = (day: string, h: number, tz: string): number => ms(wallClockToInstant(`${day}T${String(h).padStart(2, '0')}:00`, tz));
+
+/**
+ * THE THREE HOURS ON THE CHIPS («8h · 9h · 10h · Otra»), as instants.
+ * With a call at the destination and the road's time: the last full hour
+ * that arrives on time with a margin, and the two before it (a later chip
+ * would make you late). Otherwise around the company's usual hour (nine
+ * when it has none). Today, only hours still ahead: the past ones give way
+ * to the next ones.
+ */
+export function proposedHours(p: ProposeInput): string[] {
+  let hours: number[];
+  const bound = Boolean(p.arriveByMs && p.tripSec && p.tripSec > 0);
+  if (bound) {
+    const latest = p.arriveByMs! - p.tripSec! * 1000 - ARRIVE_MARGIN_MIN * 60_000;
+    const wall = instantToWallClock(new Date(latest).toISOString(), p.tz);
+    const base = wall.slice(0, 10) === p.day ? Number(wall.slice(11, 13)) : wall.slice(0, 10) < p.day ? FIRST_HOUR : LAST_HOUR;
+    hours = [base - 2, base - 1, base];
+  } else {
+    const u = p.usual ?? DEFAULT_HOUR;
+    hours = [u - 1, u, u + 1];
+  }
+  hours = [...new Set(hours.map((h) => Math.min(LAST_HOUR, Math.max(FIRST_HOUR, h))))].sort((a, b) => a - b);
+  let out = hours.map((h) => hourAt(p.day, h, p.tz)).filter((t) => Number.isFinite(t));
+  const today = dayKeyInTz(new Date(p.nowMs).toISOString(), p.tz) === p.day;
+  if (today) {
+    out = out.filter((t) => t > p.nowMs);
+    // The past ones give way to the next full hours still ahead (never past
+    // the last one on time when a call bounds them).
+    for (let h = FIRST_HOUR; !bound && out.length < 3 && h <= LAST_HOUR; h++) {
+      const t = hourAt(p.day, h, p.tz);
+      if (Number.isFinite(t) && t > p.nowMs && !out.includes(t) && t > Math.max(p.nowMs, ...out)) out.push(t);
+    }
+  }
+  return out.slice(0, 3).map((t) => new Date(t).toISOString());
+}
+
+/** «Otra»: the hour typed («9:30») on the trip's day, as an instant; null when it is not an hour. */
+export function typedHour(day: string, typed: string, tz: string): string | null {
+  const m = /^(\d{1,2})[:.h]?(\d{2})?$/.exec(typed.trim());
+  if (!m) return null;
+  const h = Number(m[1]);
+  const min = Number(m[2] ?? '0');
+  if (h > 23 || min > 59) return null;
+  return wallClockToInstant(`${day}T${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`, tz);
+}
+
+// ── Detecting it (with the person's leave) ─────────────────────────────
+
+/** Where the trip may start: the leg's origin, the hotel you leave, the venue; `radius` in metres. */
+export interface Origin {
+  point: Point;
+  /** How far counts as gone: ~2 km from an address, 10 km from a city's centre. */
+  radius: number;
+}
+
+export const AWAY_METRES = 2000;
+export const CITY_AWAY_METRES = 10_000;
+/** A fix vaguer than this says nothing (a phone indoors, a cell tower). */
+export const MAX_ACCURACY = 1000;
+/** On the way out of town: the speed the estimate assumes, km/h. */
+const OUT_KMH = 50;
+
+export interface Fix extends Point {
+  /** Metres (the browser's `coords.accuracy`). */
+  accuracy?: number | null;
+}
+
+/**
+ * HAVE YOU LEFT? Only when the phone is clearly away from EVERY place the
+ * trip may start from (its own error added: a vague fix never triggers).
+ * The hour proposed is now less the time to cover that distance out of
+ * town (×1.3 for streets), down to the five minutes; the planned hour when
+ * it falls within twenty minutes of it («habéis salido a las 9h»). Never
+ * before five in the morning of the day.
+ */
+export function detectDeparture(
+  fix: Fix,
+  origins: readonly Origin[],
+  nowMs: number,
+  opts: { plannedMs?: number | null; day: string; tz: string },
+): { atMs: number; metres: number } | null {
+  if (origins.length === 0) return null;
+  const acc = fix.accuracy ?? 0;
+  if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng) || acc > MAX_ACCURACY) return null;
+  let nearest = Infinity;
+  for (const o of origins) {
+    const d = metres(fix, o.point);
+    if (d - acc <= o.radius) return null;
+    nearest = Math.min(nearest, d);
+  }
+  const travelMs = ((nearest * 1.3) / ((OUT_KMH * 1000) / 3_600_000));
+  let at = floorFive(nowMs - travelMs);
+  const planned = opts.plannedMs;
+  if (planned && Number.isFinite(planned) && Math.abs(at - planned) <= 20 * 60_000 && planned <= nowMs) at = planned;
+  const dawn = hourAt(opts.day, FIRST_HOUR, opts.tz);
+  if (Number.isFinite(dawn)) at = Math.max(at, dawn);
+  return { atMs: Math.min(at, nowMs), metres: Math.round(nearest) };
+}
+
+/** Is the trip one Hoy watches for? Its day, not gone, the person said yes to the location. */
+export function watchesDeparture(t: TripLike, tz: string, nowMs: number, consent: Consent): boolean {
+  return consent === 'yes' && t.kind === 'travel_day' && !t.departed_at && tripDay(t, tz) === dayKeyInTz(new Date(nowMs).toISOString(), tz);
+}
+
+// ── The one question about the location ────────────────────────────────
+
+/** What the person answered to «¿Miramos dónde estáis?»: once, for everything (departure and «Comer»). */
+export type Consent = 'unknown' | 'yes' | 'no';
+
+export const CONSENT_KEY = 'hour.location';
+
+export function consentFrom(raw: string | null | undefined): Consent {
+  return raw === 'yes' || raw === 'no' ? raw : 'unknown';
+}
+
+/**
+ * MAY HOUR ASK? Only once: an answer, either one, closes it; a browser that
+ * refused (`denied`) or has no location closes it too. Without it the
+ * button stays («Salimos ahora») and nothing asks again.
+ */
+export function mayAsk(consent: Consent, opts: { api: boolean; denied: boolean }): boolean {
+  return consent === 'unknown' && opts.api && !opts.denied;
+}
+
+/** A position sent to the Worker for «Comer»: numbers on the planet, rounded to ~10 m. */
+export function sanePoint(p: { lat?: unknown; lng?: unknown } | null | undefined): Point | null {
+  const lat = Number(p?.lat);
+  const lng = Number(p?.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  if (lat === 0 && lng === 0) return null;
+  return { lat: Math.round(lat * 10_000) / 10_000, lng: Math.round(lng * 10_000) / 10_000 };
+}

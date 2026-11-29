@@ -15,8 +15,10 @@
  */
 
 import { mapsHref, type MapsApp } from './ahora';
+import { metres } from './maps/geo';
 
-export type EatNear = 'hotel' | 'venue' | 'route';
+/** `here`: around where the phone is now (ADR-296), sent only for that search. */
+export type EatNear = 'here' | 'hotel' | 'venue' | 'route';
 
 /** One period of Google's `regularOpeningHours` (day 0 = Sunday). */
 export interface OpeningPoint {
@@ -141,6 +143,8 @@ export interface PickOptions {
   tz?: string | null;
   /** Vegetarian means «says so» (Google, whose field is well filled). */
   strictVeg?: boolean;
+  /** Where the phone is (ADR-296): the list goes by the real distance from it. */
+  from?: { lat: number; lng: number } | null;
 }
 
 /**
@@ -178,6 +182,13 @@ export function pickEat(places: readonly PlaceHit[], o: PickOptions): EatPlace[]
       minutes: p.minutes ?? null,
       at: new Date(at).toISOString(),
     });
+  }
+  // From where you are (ADR-296): nearest first, whatever else; a place
+  // without a point (Google's) goes after the ones measured.
+  if (o.from) {
+    const from = o.from;
+    const far = (p: EatPlace) => (p.point ? metres(from, p.point) : Infinity);
+    return out.sort((a, b) => far(a) - far(b) || (b.rating ?? 0) - (a.rating ?? 0)).slice(0, o.limit ?? 5);
   }
   return out
     .sort(

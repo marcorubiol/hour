@@ -49,12 +49,63 @@ async function locate(setup: MapsSetup, forId: string, address: string, lang: st
   return cached(setup.call.cache, ['geo', geo.id, address], geo.geoTtl, () => geo.geocode(setup.call, { address, lang }));
 }
 
-/** One route through a provider, locating the ends first when it needs points. */
-async function routeOnce(setup: MapsSetup, r: RouteProvider, q: { origin: string; destination: string; departMs: number; line?: boolean; lang: string }): Promise<RouteHit | null> {
+/**
+ * One route through a provider, locating the ends first when it needs
+ * points. `from`: the phone's position (ADR-296), used as it is: never
+ * located, never kept; Google reads it as «lat,lng».
+ */
+async function routeOnce(
+  setup: MapsSetup,
+  r: RouteProvider,
+  q: { origin: string; destination: string; departMs: number; line?: boolean; lang: string; from?: Point | null },
+): Promise<RouteHit | null> {
   if (!r.needsPoints) return r.route(setup.call, q);
-  const [from, to] = await Promise.all([locate(setup, r.id, q.origin, q.lang), locate(setup, r.id, q.destination, q.lang)]);
+  const [from, to] = await Promise.all([q.from ?? locate(setup, r.id, q.origin, q.lang), locate(setup, r.id, q.destination, q.lang)]);
   if (!from || !to) return null;
   return r.route(setup.call, { ...q, from, to });
+}
+
+/** «41.6488,-0.8891»: a position as an address any provider reads. */
+export const pointText = (p: Point) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;
+
+/**
+ * ADR-296: how long a road leg takes leaving at `departMs` (seconds), with
+ * traffic when the provider has it: «llegáis hacia las 12h40». Null without
+ * a provider, without both ends, or when it fails (the caller falls back to
+ * the leg's written duration). A departure already gone is asked as now.
+ */
+export async function tripSecondsFor(
+  setup: MapsSetup | null,
+  s: StageForMaps,
+  departMs: number,
+  nowMs: number,
+  lang = 'es',
+): Promise<{ seconds: number; traffic: boolean } | null> {
+  const r = setup?.route;
+  if (!setup || !r) return null;
+  const { origin, destination } = stageEnds(s);
+  if (!origin || !destination) return null;
+  const depart = Math.max(departMs, nowMs + 60_000);
+  try {
+    const hit = await cached(setup.call.cache, ['trip-sec', r.id, origin, destination, Math.floor(depart / 900_000)], r.ttl, () =>
+      routeOnce(setup, r, { origin, destination, departMs: depart, lang }),
+    );
+    return hit ? { seconds: hit.seconds, traffic: r.traffic } : null;
+  } catch (err) {
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] trip seconds:', err);
+    return null;
+  }
+}
+
+/** Where an address is (ADR-296: the trip's starting points), through the week's cache; null without a locator. */
+export async function whereIs(setup: MapsSetup | null, address: string, lang = 'es'): Promise<Point | null> {
+  if (!setup) return null;
+  try {
+    return await locate(setup, setup.search?.id ?? setup.route?.id ?? 'none', address, lang);
+  } catch (err) {
+    if (!(err instanceof QuotaSpent)) console.warn('[maps] where:', err);
+    return null;
+  }
 }
 
 /**
@@ -127,6 +178,8 @@ export interface EatQuery {
   /** `placeKey`s. */
   avoid: ReadonlySet<string>;
   favorite: ReadonlySet<string>;
+  /** Where the phone is (ADR-296): the search's centre for `here`, the road's start for `route`. Never kept. */
+  point?: Point | null;
 }
 
 /** One search per place (or leg) and slot of three hours (kept at most the provider's `ttl`). */
@@ -184,22 +237,37 @@ export async function eatFor(setup: MapsSetup | null, q: EatQuery, nowMs: number
   try {
     if (q.near === 'route') {
       const s = q.stage;
-      const { origin, destination } = s ? stageEnds(s) : { origin: null, destination: null };
+      const ends = s ? stageEnds(s) : { origin: null, destination: null };
+      // On the way (ADR-296): the rest of the road, from where you are now.
+      const from = q.point ?? null;
+      const origin = from ? pointText(from) : ends.origin;
+      const destination = ends.destination;
       if (!s || !origin || !destination) return { places: null, degraded: 'no_route' };
       const roadBy = roadFor(setup, search);
       if (!roadBy) return { places: null, degraded: 'no_key' };
-      const departMs = Math.max(s.depart_at ? Date.parse(s.depart_at) : nowMs, nowMs + 60_000);
-      const road = await cached(setup.call.cache, ['eat-route', roadBy.id, origin, destination, slot(departMs)], roadBy.ttl, () =>
-        routeOnce(setup, roadBy, { origin, destination, departMs, line: true, lang: q.lang }),
+      const departMs = from ? nowMs + 60_000 : Math.max(s.depart_at ? Date.parse(s.depart_at) : nowMs, nowMs + 60_000);
+      // A position is never a cache key: the Worker would keep where someone was.
+      const keep = from ? 0 : 1;
+      const road = await cached(setup.call.cache, ['eat-route', roadBy.id, origin, destination, slot(departMs)], roadBy.ttl * keep, () =>
+        routeOnce(setup, roadBy, { origin, destination, departMs, line: true, lang: q.lang, from }),
       );
       if (!road?.line?.length) return { places: null, degraded: 'error' };
       const share = mealShare(departMs, road.seconds, q.tz);
       // The answer does not depend on the hour (open-at is filtered after the
       // cache), only on the stretch searched: its share, to the twentieth (review 4).
-      const found = await cached<PlaceHit[]>(setup.call.cache, ['eat-along', search.id, origin, destination, Math.round(share * 20), q.lang, q.veg && search.vegFilter], search.ttl, () =>
+      const found = await cached<PlaceHit[]>(setup.call.cache, ['eat-along', search.id, origin, destination, Math.round(share * 20), q.lang, q.veg && search.vegFilter], search.ttl * keep, () =>
         search.along(setup.call, { line: road.line!, polyline: road.polyline ?? null, lang: q.lang, veg: q.veg, share, routeSec: road.seconds }),
       );
-      return { places: pickEat(measure(found, { line: road.line, routeSec: road.seconds }), { ...pick, near: 'route', atMs: departMs }) };
+      return { places: pickEat(measure(found, { line: road.line, routeSec: road.seconds }), { ...pick, near: 'route', atMs: departMs, from }) };
+    }
+    if (q.near === 'here') {
+      // Around the phone (ADR-296): nothing to locate, nothing cached by the
+      // position (a key per spot would keep where people were); by the real
+      // distance from it.
+      const point = q.point;
+      if (!point) return { places: null, degraded: 'no_route' };
+      const found = await search.near(setup.call, { point, lang: q.lang, radius: NEAR_RADIUS, veg: q.veg });
+      return { places: pickEat(measure(found, { from: point }), { ...pick, near: 'here', atMs: q.atMs, from: point }) };
     }
     const where = q.where?.trim();
     if (!where) return { places: null, degraded: 'no_route' };
