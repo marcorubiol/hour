@@ -15,7 +15,7 @@
  */
 import type { NavLine, NavProject, NavWorkspace } from './nav';
 import { parsePin, projectPin, linePin, spacePin } from './stores/pins.svelte';
-import { spaceName } from './utils/identity';
+import { markText, spaceName } from './utils/identity';
 
 export type PickerKind = 'all' | 'space' | 'project' | 'line' | 'personal' | 'custom';
 
@@ -36,6 +36,13 @@ export interface PickerRow {
   spaceId?: string;
 }
 
+/** A show's cell in the trigger: its accent and its letters, resolved. */
+export interface PickerMark {
+  accent: string;
+  initials: string;
+  name: string;
+}
+
 export interface PickerTrigger {
   /** The company's name, lowercase (`spaceName`), or null when it says none
       (several companies at once, Personal). */
@@ -45,7 +52,23 @@ export interface PickerTrigger {
   what: string;
   /** Whether it says «Todo»: nothing narrowed inside the company. */
   all: boolean;
+  /** THE DOUBLE MONOGRAM (ADR-306): the show cells drawn after the company's,
+      0 to 2. A tour draws its show's; a set of shows, its first two. */
+  marks: PickerMark[];
+  /** Shows past the two drawn: «+N». */
+  rest: number;
+  /** Whether the island's chip needs words beside the cells. One show, or a
+      set of shows, is said by its cells alone; a tour, «Todo», «Personal»
+      and any other combination need their words. */
+  words: boolean;
 }
+
+/** A show's cell: its own mark, or the faint one the list draws without it. */
+function showMark(p: NavProject): PickerMark {
+  return { accent: p.mark?.accent ?? 'var(--text-faint)', initials: markText({ initials: p.mark?.initials, name: p.name }), name: p.name };
+}
+
+const SHOWN = 2;
 
 /**
  * The spaces that are a company: a team, one with shows, or one you are in
@@ -137,9 +160,12 @@ export function pickerTrigger(
     const w = workspaces.find((x) => x.id === id);
     return w ? spaceName(w.name) : null;
   };
+  const said = { marks: [] as PickerMark[], rest: 0, words: true };
   if (!row) {
     // A combination: the company when every container is in one.
     const ids = new Set<string>();
+    const shows: NavProject[] = [];
+    let onlyShows = pins.length > 0;
     for (const pin of pins) {
       const { kind, key } = parsePin(pin);
       if (kind === 'space') {
@@ -147,19 +173,38 @@ export function pickerTrigger(
         if (w) ids.add(w.id);
       } else if (kind === 'project') {
         const p = projects.find((x) => x.id === key);
-        if (p) ids.add(p.workspaceId);
+        if (p) {
+          ids.add(p.workspaceId);
+          shows.push(p);
+        }
       } else if (kind === 'line') {
         const l = lines.find((x) => x.id === key);
         if (l) ids.add(l.workspaceId);
       }
+      if (kind !== 'project' || !projects.some((x) => x.id === key)) onlyShows = false;
     }
     const company = ids.size === 1 ? nameOf([...ids][0]) : ids.size === 0 ? only : null;
-    return { company, what: custom, all: false };
+    // Shows and nothing else: their cells say it, the first two and «+N».
+    if (onlyShows) {
+      return { company, what: custom, all: false, marks: shows.slice(0, SHOWN).map(showMark), rest: Math.max(0, shows.length - SHOWN), words: false };
+    }
+    return { company, what: custom, all: false, ...said };
   }
-  if (row.kind === 'all') return { company: only, what: '', all: true };
-  if (row.kind === 'space') return { company: row.label, what: '', all: true };
-  if (row.kind === 'personal') return { company: null, what: row.label, all: false };
-  return { company: nameOf(row.spaceId), what: row.label, all: false };
+  if (row.kind === 'all') return { company: only, what: '', all: true, ...said };
+  if (row.kind === 'space') return { company: row.label, what: '', all: true, ...said };
+  if (row.kind === 'personal') return { company: null, what: row.label, all: false, ...said };
+  const company = nameOf(row.spaceId);
+  if (row.kind === 'project') {
+    const p = projects.find((x) => `p:${x.id}` === row.key);
+    if (p) return { company, what: row.label, all: false, marks: [showMark(p)], rest: 0, words: false };
+  }
+  if (row.kind === 'line') {
+    // A tour wears its show's cell and says its own name.
+    const l = lines.find((x) => `l:${x.id}` === row.key);
+    const p = l && projects.find((x) => x.id === l.projectId);
+    if (p) return { company, what: row.label, all: false, marks: [showMark(p)], rest: 0, words: true };
+  }
+  return { company, what: row.label, all: false, ...said };
 }
 
 /**

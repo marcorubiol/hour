@@ -10046,3 +10046,39 @@ más el velo de Neon que funde el contenido con la isla al llegar abajo, sin ray
 el campo encima del teclado en Safari. Si la ficha falla, la salida es sacarla de la cápsula, pegada a su izquierda.
 
 **Cómo se revierte.** Revertir el PR: vuelven la segunda fila de la barra de ADR-303 y la paleta arriba.
+
+## [2026-11-30] ADR-306 · La ficha de qué ves es el monograma doble, y la cuenta vuelve a tu monograma al final de la cápsula (enmienda ADR-305 § 2 y § 3)
+
+**Contexto.** La ficha de ADR-305 dibujaba la compañía en un redondel y al lado el nombre de lo que ves, sin tope: con
+una línea larga se comía la cápsula y «Buscar» quedaba en «B…». Su menú mezclaba cinco filas tuyas con «Qué ves». El
+monograma doble (`IdentityMark` con `space`, «one mark, two levels») existía y no se dibujaba en ningún sitio. Encargo de
+diseño del 30-11 (`build/coordination/ficha-que-ves-2911/`, fuera de git); Marco eligió la «R».
+
+**Decisión:**
+1. **La ficha dice qué ves con el monograma doble** (enmienda § 2): la casilla de la compañía en minúscula y neutra,
+   pegada a la del espectáculo con su tinte. Un espectáculo es solo eso; una línea añade su título, una línea y como
+   mucho `--scope-title-max` (8,5 rem en el móvil, 18 en el escritorio), con elipsis; dos espectáculos, dos casillas
+   pegadas, y con tres o más, dos y «+N»; una persona u otra combinación, la compañía y sus palabras. «Todo» y
+   «Personal» siguen siendo palabras. El nombre entero va al lector de pantalla («Qué ves: mük cia, …. Cambiar») y al
+   menú, cuya fila elegida puede ocupar dos líneas. En el escritorio, el mismo monograma con el nombre al lado.
+2. **Dentro de la isla, el monograma toma los extremos redondos de la ficha** (ajuste de Marco): sus extremos exteriores
+   van redondos como la píldora y las juntas quedan rectas. Es la variante `round` de `IdentityMark`; fuera de la isla
+   el monograma no cambia.
+3. **`IdentityMark` aprende tres cosas:** sin `accent`, solo la casilla de la compañía, y cerrada (no espera a nadie);
+   `also`, más casillas de proyecto pegadas, cada una con su tono; y un contrato para quien lo aloja (`--mark-name-max`,
+   `--mark-name-ink`, `--mark-name-gap`, `--mark-space-bg`), para que la ficha no pegue estilos dentro.
+4. **«Buscar» se ve entero o se va entero** (enmienda la frase de § 2 «la ficha nunca toma tanto que Buscar pierda su
+   palabra»): con una línea, la palabra se va y queda la lupa; nunca «Bu…». La cápsula sigue leyéndose como búsqueda por
+   la lupa y su forma.
+5. **La cuenta sale del menú de la ficha y vuelve a tu monograma** (enmienda § 3): al final de la cápsula, dentro, a la
+   derecha, dibujado a `--control-size-xs` con 44 px de alcance, con el punto de presencia, como antes de ADR-305. Su
+   menú abre hacia arriba, pegado a su borde, con `AccountItems` (el mismo del raíl). El menú de la ficha queda en «Qué
+   ves». La isla sigue teniendo dos piezas (la cápsula y el «+»); la cápsula, tres cosas, cada una en su extremo.
+   `scope.picker_account_aria` desaparece.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Sin probar.** Tres alcances en una forma (la ficha, el campo, tú) hay que probarlos con el pulgar en un iPhone. Si
+falla, la salida es la de ADR-305: la ficha fuera de la cápsula, pegada a su izquierda.
+
+**Cómo se revierte.** Revertir el PR: vuelven el redondel de la compañía y la cuenta en el menú de la ficha.

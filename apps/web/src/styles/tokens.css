@@ -946,6 +946,13 @@
        (--isle-fade) that keeps no room and only quiets what scrolls under. */
     --isle-row: max(var(--control-size-m), var(--touch-target));
     --isle-fade: var(--space-m);
+    /* WHAT YOU SEE, SAID BY ITS MARK (ADR-306): the selector draws the
+       company's cell and the show's at this height (20 px, each cell 33
+       wide), and a tour's title beside them up to this measure, then an
+       ellipsis. On a phone the measure is the island's (about 18 letters,
+       so the lupa and your monogram always fit); on a desktop, the bar's. */
+    --scope-mark: 1.25rem;
+    --scope-title-max: 18rem;
     /* Hoy apart (Marco, 20-10): the portada is not a fourth lens, so a
        hairline stands between it and the three, with this air on each side,
        on a desktop and in the phone's bar alike. */
@@ -1050,6 +1057,11 @@
   @media (max-width: 47.999rem) {
     :root:has(.lensswitch-wrap):not(:has([data-chat-open])) {
       --shell-foot: calc(var(--isle-row) + var(--lensbar-block));
+    }
+  }
+  @media (max-width: 47.999rem) {
+    :root {
+      --scope-title-max: 8.5rem;
     }
   }
 

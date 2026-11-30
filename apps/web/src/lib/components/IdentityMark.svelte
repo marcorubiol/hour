@@ -40,8 +40,21 @@
    * tinted block first and takes the space as context. Inside one box,
    * because that is the only thing that keeps it from reading as loose text.
    *
-   * The space cell is OPEN ON THE RIGHT — square corner, no edge — so it
-   * also works alone: a space with no project yet is a cell waiting for one.
+   * The space cell is OPEN ON THE RIGHT — square corner, no edge — where a
+   * project follows it. Alone (no `accent`), it CLOSES: with «Todo» or a
+   * person's name beside it, it is not waiting for anyone (ADR-306).
+   *
+   * ── MORE THAN ONE SHOW (ADR-306) ────────────────────────────────────────
+   * `also` adds project cells after the first, touching: `mc│MdF│VR`, the
+   * selector saying two shows at once. Each cell carries its own hue; the
+   * joints stay square and only the two outer ends round.
+   *
+   * ── ROUND ENDS (Marco, 2026-11-30, ADR-306) ─────────────────────────────
+   * Inside a rounded chip (the island's «what you see»), a square-cornered
+   * mark reads as a stamp stuck on it. `round` rounds the OUTER ends to the
+   * tile's half-height, so the mark follows the chip's curve; the joints
+   * between cells stay square. Only there: everywhere else the tile keeps
+   * its corner.
    *
    * ── MONOGRAM + NAME IS ALWAYS A PACK (Marco, 2026-08-09) ────────────────
    * The mark and the name are one object, and the mark comes FIRST — in the
@@ -54,8 +67,10 @@
   import { appLocale, t } from '$lib/i18n';
 
   interface Props {
-    /** Accent as a CSS value: var(--accent-N) or a literal color. */
-    accent: string;
+    /** Accent as a CSS value: var(--accent-N) or a literal color. Without
+        it there is no project cell: the space alone (with `space`), or in
+        `full` just the name beside it. */
+    accent?: string | null;
     /** Stored monogram; when absent it derives from `name`. */
     initials?: string | null;
     /** Entity name — used for the `full` label, aria, and derived initials. */
@@ -80,8 +95,8 @@
     mini?: boolean;
     /**
      * THE ADDRESS. Give it the space and the mark grows a cell to the left:
-     * `mk│MM`, one box, two levels. Pass it WITHOUT an accent/name and the
-     * space stands alone, still open on its right — the selector's form.
+     * `mk│MM`, one box, two levels. Pass it WITHOUT an accent and the space
+     * stands alone, closed: «mc Todo», the selector's form (ADR-306).
      */
     space?: { name?: string | null; initials?: string | null } | null;
     /**
@@ -92,6 +107,13 @@
      * letter by letter.
      */
     run?: 'across' | 'down';
+    /** More project cells after the first, touching (ADR-306). */
+    also?: { accent: string; initials?: string | null; name?: string | null }[];
+    /** Round outer ends, for a mark inside a rounded chip (ADR-306). */
+    round?: boolean;
+    /** Inside a control that already names it: hidden from assistive tech,
+        so the name is not read twice. */
+    decorative?: boolean;
   }
 
   let {
@@ -103,6 +125,9 @@
     mini = false,
     space = null,
     run = 'across',
+    also = [],
+    round = false,
+    decorative = false,
   }: Props = $props();
 
   let text = $derived(variant === 'bare' ? '' : markText({ initials, name }));
@@ -119,16 +144,28 @@
   class:mark--mini={mini}
   class:mark--addr={Boolean(space)}
   class:mark--down={run === 'down'}
-  style={`--c: ${accent}${size ? `; --mark: ${size}` : ''}`}
+  class:mark--round={round}
+  aria-hidden={decorative || undefined}
+  style={`${accent ? `--c: ${accent}` : ''}${size ? `; --mark: ${size}` : ''}`}
 >
   {#if space}
     <span class="mark__space" role="img" aria-label={spaceLabel}>{spaceText}</span>
   {/if}
-  <span
-    class="mark__chip"
-    role="img"
-    aria-label={label}
-  >{text}</span>
+  {#if accent}
+    <span
+      class="mark__chip"
+      role="img"
+      aria-label={label}
+    >{text}</span>
+    {#each also as cell, i (i)}
+      <span
+        class="mark__chip"
+        role="img"
+        aria-label={cell.name ?? markText(cell)}
+        style={`--c: ${cell.accent}`}
+      >{variant === 'bare' ? '' : markText(cell)}</span>
+    {/each}
+  {/if}
   {#if variant === 'full' && name}
     <span class="mark__name">{name}</span>
   {/if}
@@ -139,18 +176,24 @@
     .mark {
       /* base tile size — override per context by setting --mark */
       --_m: var(--mark, 1.125rem);
-      --_c: var(--c, var(--accent-1));
-
-      /* Soft tint (ScopeGlyph tile recipe) + forced-legible fg (relative
-         color: same hue, fixed lightness → contrast holds on all 12 hues). */
-      --_bg: color-mix(in oklch, var(--_c) var(--identity-tint), var(--identity-tint-base));
-      --_fg: oklch(from var(--_c) var(--identity-ink-l) c h);
-      --_bd: color-mix(in oklch, var(--_c) 26%, transparent);
+      /* the outer corner of the shape; the joints between cells are square */
+      --_r: calc(var(--_m) * 0.28);
 
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2xs, 0.375rem);
+      gap: var(--mark-name-gap, var(--space-2xs, 0.375rem));
       min-inline-size: 0;
+    }
+    /* Soft tint (ScopeGlyph tile recipe) + forced-legible fg (relative
+       color: same hue, fixed lightness → contrast holds on all 12 hues).
+       Worked out on each cell too, so a cell of `also` that sets its own
+       --c takes its own hue. */
+    .mark,
+    .mark__chip {
+      --_c: var(--c, var(--accent-1));
+      --_bg: color-mix(in oklch, var(--_c) var(--identity-tint), var(--identity-tint-base));
+      --_fg: oklch(from var(--_c) var(--identity-ink-l) c h);
+      --_bd: color-mix(in oklch, var(--_c) 26%, transparent);
     }
 
     /* ── the tile · 5:3, three characters wide (ADR-210) ──────────────
@@ -176,7 +219,7 @@
       white-space: nowrap;
     }
     .mark__chip {
-      border-radius: calc(var(--_m) * 0.28);
+      border-radius: var(--_r);
       background: var(--_bg);
       color: var(--_fg);
       box-shadow: 0 0 0 var(--line-hairline) var(--_bd) inset;
@@ -189,6 +232,9 @@
          THE FLOOR IS HERE: this tile is the ONE token a whole board can be
          read by, and the moment its letters go it is a coloured dot again. */
       --_m: var(--mark-mini);
+      /* A flatter corner, not just a smaller one: at this size a rounder
+         tile loses the letters to its own curve. */
+      --_r: var(--radius-xs);
     }
     .mark--mini .mark__chip,
     .mark--mini .mark__space {
@@ -198,10 +244,14 @@
       font-size: min(var(--text-2xs), calc(var(--_m) * 0.75));
     }
     .mark--mini .mark__chip {
-      /* A flatter corner, not just a smaller one: at this size a rounder
-         tile loses the letters to its own curve. */
-      border-radius: var(--radius-xs);
       box-shadow: none;
+    }
+
+    /* ── round · the outer ends follow a rounded chip (ADR-306) ────────── */
+    /* Not `mark--pill`: the pill system styles any class that holds the
+       word (`[class*="pill"]`, base.css). */
+    .mark--round {
+      --_r: calc(var(--_m) / 2);
     }
 
     /* ── the address · space cell + project cell, ONE box ─────────────
@@ -211,9 +261,11 @@
        one shape — and so a space without a project is a cell still waiting.
        Two tiles side by side: 2 × 5:3. */
     .mark__space {
-      border-start-start-radius: calc(var(--_m) * 0.28);
-      border-end-start-radius: calc(var(--_m) * 0.28);
-      background: color-mix(in oklch, var(--text-color) 7%, var(--bg-ultra-light));
+      border-start-start-radius: var(--_r);
+      border-end-start-radius: var(--_r);
+      /* A host on another paper (a chip turned dark when open) passes its
+         own grey here. */
+      background: var(--mark-space-bg, color-mix(in oklch, var(--text-color) 7%, var(--bg-ultra-light)));
       color: var(--text-faint);
       font-size: calc(var(--_m) * 0.5);
     }
@@ -223,26 +275,33 @@
       gap: 0;
     }
     .mark--addr .mark__name {
-      margin-inline-start: var(--space-2xs, 0.375rem);
+      margin-inline-start: var(--mark-name-gap, var(--space-2xs, 0.375rem));
     }
-    .mark--addr .mark__chip {
+    /* The joints: a cell that follows another starts square, a cell that
+       another follows ends square. Only the outer ends round. */
+    .mark__space + .mark__chip,
+    .mark__chip + .mark__chip {
       border-start-start-radius: 0;
       border-end-start-radius: 0;
     }
-    .mark--mini .mark__space {
-      border-start-start-radius: var(--radius-xs);
-      border-end-start-radius: var(--radius-xs);
+    .mark__chip:has(+ .mark__chip) {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
     }
-    .mark--mini.mark--addr .mark__chip {
-      border-start-start-radius: 0;
-      border-end-start-radius: 0;
+    /* The space alone closes: nothing follows it (ADR-306). */
+    .mark__space:not(:has(+ .mark__chip)) {
+      border-radius: var(--_r);
     }
 
+    /* The name's contract: a host may cap it (`--mark-name-max`), give it
+       its own ink (`--mark-name-ink`, the selector's when it inverts) and
+       its own air from the cells (`--mark-name-gap`, on the mark). */
     .mark__name {
+      max-inline-size: var(--mark-name-max, none);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      color: var(--text-color);
+      color: var(--mark-name-ink, var(--text-color));
     }
 
     /* ── run: down · the same pack, turned ─────────────────────────────

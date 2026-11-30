@@ -107,7 +107,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     if (!record) test.info().annotations.push({ type: 'skip', description: 'no performance in the fixture space' });
   });
 
-  test('you live at the foot of the rail; on a phone, in the island\'s chip', async ({ page }) => {
+  test('you live at the foot of the rail; on a phone, at the end of the island\'s capsule', async ({ page }) => {
     await readOnly(page);
     const account = () => page.getByRole('button', { name: 'Open account menu' });
 
@@ -119,9 +119,9 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await expect(page.locator('#shell-rail').getByRole('button', { name: 'Open account menu' })).toBeVisible();
     await expect(page.locator('header').getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
     const rail = (await page.locator('#shell-rail').boundingBox())!;
-    const me = (await account().boundingBox())!;
-    expect(me.x + me.width).toBeLessThanOrEqual(rail.x + rail.width);
-    expect(me.y + me.height, 'at the foot of the screen').toBeGreaterThan(900 - 100);
+    const railMe = (await account().boundingBox())!;
+    expect(railMe.x + railMe.width).toBeLessThanOrEqual(rail.x + rail.width);
+    expect(railMe.y + railMe.height, 'at the foot of the screen').toBeGreaterThan(900 - 100);
     await account().click();
     await expect(page.getByRole('menuitem', { name: 'All settings' })).toBeVisible();
     await page.keyboard.press('Escape');
@@ -133,36 +133,50 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await page.reload();
     await waitForLoaded(page);
     // The bar is the now alone (ADR-305): the clock and calm, nothing else.
-    await expect(account()).toHaveCount(0);
+    await expect(page.locator('header').getByRole('button', { name: /^Open account menu/ })).toHaveCount(0);
     await expect(page.locator('header .pick, header .field, header .shell__add')).toHaveCount(0);
-    // The island: two pieces over the sections, the capsule (with what you
-    // see inside it) and the «+», drawn at their sizes on one row.
+    // The island: two pieces over the sections, the capsule and the «+»,
+    // drawn at their sizes on one row. The capsule holds three things, each
+    // at its end (ADR-306): what you see, the search, you.
     const isle = page.getByRole('group', { name: 'Search and add' });
     await expect(isle).toBeVisible();
-    const chip = isle.getByRole('button', { name: /^What you see and your account: / });
+    const chip = isle.getByRole('button', { name: /^What you see: / });
+    const me = isle.getByRole('button', { name: /^Open account menu/ });
     const field = isle.locator('.field');
     const add = isle.getByRole('button', { name: 'Add', exact: true });
-    const [isleBox, chipBox, fieldBox, addBox, barBox] = await Promise.all([
+    await expect(me).toHaveCount(1);
+    const [isleBox, chipBox, meBox, fieldBox, addBox, barBox] = await Promise.all([
       isle.boundingBox(),
       chip.boundingBox(),
+      me.boundingBox(),
       field.boundingBox(),
       add.boundingBox(),
       sections(page).boundingBox(),
     ]);
     expect(isleBox!.y + isleBox!.height, 'on the sections').toBeCloseTo(barBox!.y, 0);
     expect(chipBox!.x, 'the chip inside the capsule').toBeGreaterThan(fieldBox!.x);
-    expect(chipBox!.x + chipBox!.width).toBeLessThan(fieldBox!.x + fieldBox!.width);
+    expect(chipBox!.x + chipBox!.width).toBeLessThan(meBox!.x);
+    expect(meBox!.x + meBox!.width, 'you inside the capsule, at its end').toBeLessThan(fieldBox!.x + fieldBox!.width);
+    expect(meBox!.height, 'your monogram, drawn smaller than the chip').toBeLessThan(chipBox!.height);
     expect(addBox!.x, 'the «+» alone, after the capsule').toBeGreaterThan(fieldBox!.x + fieldBox!.width);
     expect(addBox!.height).toBeCloseTo(fieldBox!.height, 0);
     expect(chipBox!.height).toBeLessThan(fieldBox!.height);
-    await expect(isle.locator('.field')).toContainText('Search');
-    // You are in the chip's menu, above what you see.
+    // The word is whole or gone, never cut (ADR-306); the lupa stays.
+    await expect(isle.locator('.field__glass')).toBeVisible();
+    // The chip's menu is what you see, and nothing of yours.
     await chip.click();
+    await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'All settings' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // You open from your monogram, upward and against its edge.
+    await me.click();
     const settings = page.getByRole('menuitem', { name: 'All settings' });
     await expect(settings).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     const settingsBox = (await settings.boundingBox())!;
-    expect(settingsBox.y + settingsBox.height, 'the menu opens up').toBeLessThanOrEqual(chipBox!.y);
+    expect(settingsBox.y + settingsBox.height, 'the menu opens up').toBeLessThanOrEqual(meBox!.y);
+    await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
     // No rail on a phone: the clock goes to Hoy and opens nothing (ADR-202 § 10).
     await expect(page.locator('#shell-rail')).toBeHidden();
