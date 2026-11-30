@@ -319,11 +319,13 @@
     untrack(() => onlead?.(l));
   });
   let chooserEl: HTMLElement | undefined = $state();
-  /* The chooser is paper: it lives under <body>, so it reads the page's
-     tokens and not the dark piece's it was opened from (the piece redefines
-     them for what sits on it, `.on-focus`). */
+  /* The chooser is paper: it leaves the dark piece it was opened from (the
+     piece redefines the tokens for what sits on it, `.on-focus`) and lives
+     under <body>, or under the sheet when it was opened in one: a modal
+     <dialog> makes everything outside it inert, so under <body> its hours
+     drew but no touch reached them (30-11). */
   function onPaper(node: HTMLElement) {
-    document.body.appendChild(node);
+    (node.closest('dialog') ?? document.body).appendChild(node);
     return { destroy: () => node.remove() };
   }
   function pick(at: string) {
