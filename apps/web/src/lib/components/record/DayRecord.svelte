@@ -8,7 +8,8 @@
    *   1 qué y cuándo   el titular de la tarjeta, el mismo (`$lib/day-head`)
    *   2 ahora          «¿A qué hora salís?», «Salimos ahora» (ADR-297)
    *   3 dónde          los sitios del día con su hora (la salida, la sala,
-   *                    el hotel), cada uno con su mapa; el hotel en su sitio
+   *                    dónde hemos quedado para comer, el hotel), cada uno
+   *                    con su mapa; el hotel en su sitio
    *   4 quién          quién va, la conversación con la sala y el tablón
    *   5 el detalle     el viaje con sus tramos y billetes, la función parada
    *                    a parada (su nombre abre su ficha)
@@ -21,7 +22,11 @@
    */
   import { createQuery } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import { fetchJSON } from '$lib/api';
+  import { scheduleQuery } from '$lib/schedule-feed';
+  import { placesByIdQuery } from '$lib/company-place-feed';
+  import { placeName } from '$lib/company-place';
+  import { seenNames } from '$lib/place-names.svelte';
+  import { mealsOf } from '$lib/meal';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import { dualTime, formatDayLong, hourMark, localDayISO, viewerTimeZone } from '$lib/datetime';
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
@@ -144,19 +149,22 @@
   let call = $derived(venueCall(page?.venue?.contacts));
 
   /* Who may write the day's hotel: the running order's own answer. */
-  const editQuery = createQuery(
-    ownedStore(() => ({
-      queryKey: ['schedule', 'performance', main?.id ?? ''] as const,
-      enabled: Boolean(main),
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/performance/${main!.id}`, signal),
-    })),
-  );
+  const editQuery = createQuery(ownedStore(() => scheduleQuery('performance', main?.id ?? '', Boolean(main))));
   let canEdit = $derived($editQuery.data?.can_edit === true);
+  /* Where we meet to eat (ADR-308): the meals of the day's running order
+     (its show's, else its first other day's), each a place with its hour. */
+  let mealHost = $derived(main ? null : (others[0] ?? null));
+  const hostQuery = createQuery(ownedStore(() => scheduleQuery('date', mealHost?.id ?? '', Boolean(mealHost))));
+  let meals = $derived(mealsOf((main ? $editQuery.data?.slots : $hostQuery.data?.slots) ?? []));
+  let mealTz = $derived(main ? main.venue?.timezone || tzOf(main.id) : mealHost ? mealHost.venue?.timezone || tzOf(mealHost.id) : viewerTz);
+  const mealNames = createQuery(
+    ownedStore(() => placesByIdQuery(meals.map((m) => m.place_id).filter((x): x is string => Boolean(x)), locale)),
+  );
+  let mealPlaces = $derived(new Map(($mealNames.data?.items ?? []).map((p) => [p.id, p] as const)));
   let stayProject = $derived(main?.project ?? trips.find((d) => d.project)?.project ?? others.find((d) => d.project)?.project ?? null);
 
   // ── 3 · The places of the day, with their hour ─────────────────────────
-  type Place = { key: string; at: string | null; what: string; label: string; map: (string | null | undefined)[] };
+  type Place = { key: string; at: string | null; what: string; label: string; map: (string | null | undefined)[]; sort?: string | null };
   let places = $derived.by((): Place[] => {
     const out: Place[] = [];
     for (const d of trips) {
@@ -167,9 +175,9 @@
       const from = first ? stagePlace(first.from_city, first.from_place) : d.origin_city;
       const to = last ? stagePlace(last.to_city, last.to_place) : (d.destination_city ?? d.city);
       if (from)
-        out.push({ key: `${d.id}-from`, at: first?.depart_at ? hour(first.depart_at, first.depart_tz ?? tz) : null, what: t('ficha.depart', locale), label: from, map: [first?.from_place, first?.from_city ?? d.origin_city] });
+        out.push({ key: `${d.id}-from`, at: first?.depart_at ? hour(first.depart_at, first.depart_tz ?? tz) : null, what: t('ficha.depart', locale), label: from, map: [first?.from_place, first?.from_city ?? d.origin_city], sort: first?.depart_at ?? null });
       if (to)
-        out.push({ key: `${d.id}-to`, at: last?.arrive_at ? hour(last.arrive_at, last.arrive_tz ?? tz) : null, what: t('ficha.arrive', locale), label: to, map: [last?.to_place, last?.to_city ?? d.destination_city ?? d.city] });
+        out.push({ key: `${d.id}-to`, at: last?.arrive_at ? hour(last.arrive_at, last.arrive_tz ?? tz) : null, what: t('ficha.arrive', locale), label: to, map: [last?.to_place, last?.to_city ?? d.destination_city ?? d.city], sort: last?.arrive_at ?? null });
     }
     for (const p of perfs) {
       const first = agenda.points.find((x) => x.ref.row.id === p.id && x.at);
@@ -182,12 +190,30 @@
         what: first ? cap(words.word(first)) || cap(t('planner.kind_show', locale)) : cap(t('planner.kind_show', locale)),
         label: [venue, p.venue?.city ?? p.city].filter(Boolean).join(' · '),
         map: addr ? [addr, p.venue?.city ?? p.city] : [venue, p.venue?.city ?? p.city],
+        sort: first?.at ?? null,
       });
     }
     for (const d of others) {
       const pt = pointOf(d.id);
       const label = [d.venue_name, d.city].filter(Boolean).join(' · ');
-      if (label) out.push({ key: d.id, at: pt?.at ? hour(pt.at, pt.tz) : null, what: kindLabel((d.kind as SlipKind) ?? 'other'), label, map: [d.venue_name, d.city] });
+      if (label) out.push({ key: d.id, at: pt?.at ? hour(pt.at, pt.tz) : null, what: kindLabel((d.kind as SlipKind) ?? 'other'), label, map: [d.venue_name, d.city], sort: pt?.at ?? null });
+    }
+    // «21h · Cena · Le Bibent», before the first place with a later hour.
+    const later = (at: string) => out.findIndex((x) => x.sort && Date.parse(x.sort) > Date.parse(at));
+    const city = main?.venue?.city ?? main?.city ?? mealHost?.city ?? null;
+    for (const m of meals) {
+      const p = m.place_id ? mealPlaces.get(m.place_id) : null;
+      const label = (p ? placeName(p, seenNames.map) : null) ?? m.address;
+      if (!label) continue;
+      const i = later(m.at);
+      out.splice(i < 0 ? out.length : i, 0, {
+        key: m.id,
+        at: hour(m.at, mealTz),
+        what: cap(t(m.kind === 'lunch' ? 'desk.anchor_lunch' : 'desk.anchor_dinner', locale)),
+        label,
+        map: p ? [label, p.address ?? p.city ?? city] : [m.address, city],
+        sort: m.at,
+      });
     }
     return out;
   });

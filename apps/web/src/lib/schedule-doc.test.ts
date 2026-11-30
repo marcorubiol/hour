@@ -11,6 +11,8 @@ const m = (id: string, at: string, label: string | null = id, kind: string | nul
   at,
   ends_at: null,
   notes: null,
+  place_id: null,
+  address: null,
 });
 
 const A = m('a', '2031-04-10T10:00:00Z', null, 'load_in');

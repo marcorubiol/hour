@@ -40,7 +40,12 @@
    *   …                       © OpenStreetMap contributors · Geoapify
    *   + Apuntar un sitio
    *
-   * Tapping «Apuntar» makes it a stop (ADR-293): on the leg, else on the
+   * WHERE WE MEET TO EAT IS A MOMENT OF THE DAY (ADR-308): with a running
+   * order you may write (the day's show or rehearsal), «Quedamos aquí» puts
+   * the day's lunch or dinner there at the sheet's hour (it moves the one
+   * already agreed), with «Deshacer»; what is agreed comes first
+   * («Cena 21h · Le Bibent»). On the road, or without that order, tapping
+   * «Apuntar» makes it a stop (ADR-293): on the leg, else on the
    * day's show, else on your own day; with who put it, and a note in one more
    * touch if you want one (a field under the row, never a form). Once eaten,
    * Hoy asks «¿Os gustó?». The heart keeps it
@@ -75,6 +80,10 @@
   import { normPlace } from '$lib/places';
   import { stopFor, stopWho, type StopWhere, type TravelStop } from '$lib/travel-stop';
   import { refreshStops } from '$lib/travel-stop-feed';
+  import { scheduleQuery } from '$lib/schedule-feed';
+  import { placesByIdQuery } from '$lib/company-place-feed';
+  import { mealLine, mealsOf } from '$lib/meal';
+  import { dayOf, type RunningOrderTarget } from '$lib/running-order';
   import { here as phone } from '$lib/here.svelte';
   import { sanePoint } from '$lib/departure';
 
@@ -88,6 +97,8 @@
     workspaceIds: readonly string[];
     day: string;
     performanceId?: string | null;
+    /** The day's running order (its show, else its rehearsal): where «Quedamos aquí» puts the meal (ADR-308). */
+    meal?: { target: RunningOrderTarget; id: string } | null;
     /** Today's stops, and where each hangs: what is already put, from the data (Neon B3). */
     stops?: ReadonlyArray<TravelStop & { where: StopWhere }>;
     /** Person id → full name, and the viewer's person: «la puso Anouk». */
@@ -108,6 +119,7 @@
     workspaceIds,
     day,
     performanceId = null,
+    meal = null,
     stops = [],
     names = new Map(),
     me = null,
@@ -147,8 +159,8 @@
   const whereText = (x: EatTarget | undefined) => (x?.where ?? []).filter((p): p is string => Boolean(p && p.trim())).join(', ');
 
   /* When you eat: near, the meal (now inside one); on the road, the leg's departure. */
-  let meal = $derived(mealTarget(now.getTime(), tz));
-  let atIso = $derived(new Date(meal.atMs).toISOString());
+  let meal_ = $derived(mealTarget(now.getTime(), tz));
+  let atIso = $derived(new Date(meal_.atMs).toISOString());
   let lead = $derived.by(() => {
     if (!target) return '';
     if (target.near === 'route' && target.stage && sentPoint && target.stage.to) return t('eat.from_here', locale, { to: target.stage.to });
@@ -156,8 +168,8 @@
       const route = [target.stage.from, target.stage.to].filter(Boolean).join(' → ');
       return target.stage.depart_at ? t('eat.route_line', locale, { route, time: hour(target.stage.depart_at) }) : route;
     }
-    if (meal.now) return t('eat.for_now', locale);
-    return t(meal.tomorrow ? 'eat.for_tomorrow' : 'eat.for_at', locale, { time: hour(atIso) });
+    if (meal_.now) return t('eat.for_now', locale);
+    return t(meal_.tomorrow ? 'eat.for_tomorrow' : 'eat.for_at', locale, { time: hour(atIso) });
   });
 
   // ── The company's places (G2): one cache with Hoy ──────────────────────
@@ -263,6 +275,91 @@
         ? t('eat.search_in', locale, { app: MAPS_APP_NAME[mapsPref.app] })
         : t('eat.search_map', locale),
   );
+
+  // ── Where we meet (ADR-308): the day's meals, from its running order ───
+  const orderQuery = createQuery(ownedStore(() => scheduleQuery(meal?.target ?? 'performance', meal?.id ?? '', open && Boolean(meal))));
+  let mealsAgreed = $derived(mealsOf($orderQuery.data?.slots ?? []));
+  const agreedNames = createQuery(
+    ownedStore(() => placesByIdQuery(mealsAgreed.map((m) => m.place_id).filter((x): x is string => Boolean(x)), locale)),
+  );
+  let agreedById = $derived(new Map(($agreedNames.data?.items ?? []).map((p) => [p.id, p] as const)));
+  const mealWord = (kind: string | null) => {
+    const w = t(kind === 'lunch' ? 'desk.anchor_lunch' : 'desk.anchor_dinner', locale);
+    return w ? w[0].toLocaleUpperCase() + w.slice(1) : w;
+  };
+  const agreedWhere = (m: { place_id?: string | null; address?: string | null }) => {
+    const p = m.place_id ? agreedById.get(m.place_id) : null;
+    return p ? placeName(p, seenNames.map) : (m.address ?? null);
+  };
+  /* The hour it is agreed for: the sheet's meal; one eaten now, at the next quarter. */
+  let meetAt = $derived(meal_.now ? new Date(Math.ceil(now.getTime() / 900_000) * 900_000).toISOString() : atIso);
+  /** «Quedamos aquí» is offered with an order you may write, near (not on the road), for this day. */
+  let canMeet = $derived(
+    Boolean(meal && $orderQuery.data?.can_edit && target && target.near !== 'route' && !meal_.tomorrow && dayOf(meetAt, tz) === day),
+  );
+  /** The meal of this kind already agreed at this place (no button: it says so). */
+  function metHere(place: { placeId?: string | null; key?: string | null }) {
+    const m = mealsAgreed.find((x) => x.kind === meal_.meal);
+    if (!m?.place_id) return null;
+    if (place.placeId && m.place_id === place.placeId) return m;
+    const p = agreedById.get(m.place_id);
+    return p && place.key && keptKey(p) === place.key ? m : null;
+  }
+  /** What «Quedamos aquí» just did, for «Deshacer». */
+  let justMet = $state<{ slot_id: string; previous: unknown } | null>(null);
+  $effect(() => {
+    if (open) justMet = null;
+  });
+
+  function settleOrder() {
+    if (!meal) return;
+    for (const key of [['schedule', meal.target, meal.id], ['today-performances'], ['pulse-performances'], ['pulse-dates'], ['planner-performances'], ['planner-dates'], ['performance']]) {
+      void queryClient.invalidateQueries({ queryKey: key });
+    }
+  }
+
+  /** «Quedamos aquí»: a company place (its id) or a place the search found. */
+  async function meet(key: string, place: { placeId?: string | null; found?: EatPlace | null }) {
+    if (!meal || !target || busy) return;
+    busy = `m:${key}`;
+    errorShown = false;
+    try {
+      const f = place.found;
+      const r = await mutateJSON<{ slot_id: string; previous: unknown }>('POST', `/api/schedule/${meal.target}/${meal.id}/meal`, {
+        kind: meal_.meal,
+        at: meetAt,
+        place_id: place.placeId ?? null,
+        found: f
+          ? {
+              provider: f.provider,
+              ref: f.ref,
+              ...(f.provider === 'google' ? {} : { name: f.name, address: f.address ?? null }),
+              venue_id: target.near === 'venue' ? (target.venueId ?? null) : null,
+              city: target.city ?? null,
+            }
+          : null,
+      });
+      if (r?.slot_id) justMet = { slot_id: r.slot_id, previous: r.previous ?? null };
+      settleOrder();
+      refreshPlaces();
+    } catch {
+      failed();
+    } finally {
+      busy = null;
+    }
+  }
+
+  async function undoMeet() {
+    const undo = justMet;
+    if (!meal || !undo) return;
+    justMet = null;
+    try {
+      await mutateJSON('POST', `/api/schedule/${meal.target}/${meal.id}/meal`, { undo });
+      settleOrder();
+    } catch {
+      failed();
+    }
+  }
 
   // ── Writing: «Apuntar», the heart, a place by hand ─────────────────────
   /** What a place ties to, from where the sheet looks. */
@@ -536,9 +633,21 @@
   }
 </script>
 
-{#snippet act(key: string, place: Pickable, at: string)}
+{#snippet act(key: string, place: Pickable, at: string, meetWith?: { placeId?: string | null; found?: EatPlace | null; key?: string | null })}
   {@const had = stopFor(stops, place)}
-  {#if had || picked[key]}
+  {@const met = canMeet && meetWith ? metHere(meetWith) : null}
+  {#if met}
+    <span class="eat__done" data-testid="eat-met">{mealLine(mealWord(met.kind), hour(met.at), null)}</span>
+  {:else if canMeet && meetWith}
+    <button
+      type="button"
+      class="eat__btn eat__btn--add"
+      disabled={busy !== null}
+      aria-label={t('eat.meet_aria', locale, { name: place.name })}
+      data-testid="eat-meet"
+      onclick={() => void meet(key, meetWith)}>{t('eat.meet', locale)}</button
+    >
+  {:else if had || picked[key]}
     {@const who = had ? stopWho(had, names, me) : null}
     <span class="eat__done" data-testid="eat-picked"
       >{t(ADDED[had?.where ?? picked[key]!.where], locale)}{#if who}{' · '}{t('stops.by', locale, { name: who })}{/if}</span
@@ -593,6 +702,17 @@
   <h1 class="eat__title">{t('eat.title', locale)}</h1>
   <div class="eat" data-testid="eat-sheet">
     {#if errorShown}<p class="eat__error" role="alert" data-testid="eat-error">{t('eat.error', locale)}</p>{/if}
+    {#if mealsAgreed.length > 0}
+      <!-- WHERE WE MEET, FIRST (ADR-308): the day's meals as its running order says them. -->
+      <section class="eat__agreed" aria-label={t('eat.agreed', locale)} data-testid="eat-agreed">
+        {#each mealsAgreed as m (m.id)}
+          <p class="eat__agreed-line">
+            <span>{mealLine(mealWord(m.kind), hour(m.at), agreedWhere(m))}</span>
+            {#if justMet?.slot_id === m.id}<button type="button" class="eat__btn" data-testid="eat-meet-undo" onclick={() => void undoMeet()}>{t('eat.undo', locale)}</button>{/if}
+          </p>
+        {/each}
+      </section>
+    {/if}
     {#if removed}
       <p class="eat__removed" role="status" data-testid="eat-removed">
         <span>{t('eat.removed', locale, { name: ourName(removed) })}</span>
@@ -643,7 +763,7 @@
                 <span class="eat__meta"><span class="eat__kind" data-kind={p.kind}>{saidLine(p)}</span>{#if p.note}{' · '}{p.note}{/if}</span>
               </div>
               <div class="eat__acts">
-                {@render act(p.id, pickOfKept(p, name), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso)}
+                {@render act(p.id, pickOfKept(p, name), target?.near === 'route' ? (target.stage?.depart_at ?? atIso) : atIso, { placeId: p.id })}
                 {#if p.display?.maps_uri}<a class="eat__btn" href={p.display.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
                   >{:else}<MapLink class="eat__btn" parts={[p.name, p.address ?? p.city]} build={ourMap(p)} fallback="google" changeIn="settings">{t('eat.map', locale)}</MapLink>{/if}
                 <button type="button" class="eat__btn" disabled={busy !== null} data-testid="eat-edit" onclick={() => startEdit(p)}>{t('eat.edit', locale)}</button>
@@ -675,7 +795,7 @@
                   <span class="eat__meta">{metaOf(p)}</span>
                 </div>
                 <div class="eat__acts">
-                  {@render act(placeKey(p), pickOf(p), p.at)}
+                  {@render act(placeKey(p), pickOf(p), p.at, { found: p, key: placeKey(p) })}
                   {#if p.maps_uri}<a class="eat__btn" href={p.maps_uri} target="_blank" rel="noopener noreferrer">{t('eat.map', locale)}</a
                     >{:else}<MapLink class="eat__btn" parts={[p.name, p.address]} build={(app) => placeAppHref(p, app)} fallback="google" changeIn="settings" testid="eat-map"
                       >{t('eat.map', locale)}</MapLink
@@ -771,6 +891,19 @@
 
 <style>
   @layer components {
+    .eat__agreed {
+      display: grid;
+      gap: var(--space-2xs);
+    }
+    .eat__agreed-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs);
+      margin: 0;
+      font-size: var(--text-m);
+      color: var(--heading-color);
+    }
     .eat__title {
       margin: 0;
       font-family: var(--font-display);

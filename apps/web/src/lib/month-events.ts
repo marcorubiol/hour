@@ -706,7 +706,7 @@ export type DayMoment = { key: MomentKey | null; label: string | null; at: strin
  * are not columns either, so `runSheetSteps` (the five) never sees them and
  * only a feed that carries `schedule` can say them.
  */
-export type MomentKey = RunSheetStepKey | 'doors' | 'curfew';
+export type MomentKey = RunSheetStepKey | 'doors' | 'curfew' | 'lunch' | 'dinner';
 
 export const MOMENT_KEYS: ReadonlySet<string> = new Set<MomentKey>([
   'load_in',
@@ -716,6 +716,9 @@ export const MOMENT_KEYS: ReadonlySet<string> = new Set<MomentKey>([
   'loadout',
   'wrap',
   'curfew',
+  // ADR-308: the agreed meal.
+  'lunch',
+  'dinner',
 ]);
 
 /** The dictionary key of a moment's word (`desk.anchor_*`, the one vocabulary). */

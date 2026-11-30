@@ -132,3 +132,63 @@ export function movedEnd(slot: Pick<DocSlot, 'at' | 'ends_at'>, toAt: string): s
   if (end >= to) return slot.ends_at;
   return new Date(to + (end - Date.parse(slot.at))).toISOString();
 }
+
+/** A moment as the doc holds it (the row's shape, ADR-308 place included). */
+export interface DocMoment {
+  id: string;
+  kind: string | null;
+  label: string | null;
+  at: string;
+  ends_at: string | null;
+  notes: string | null;
+  place_id: string | null;
+  address: string | null;
+}
+
+/** The running order as the live doc has it now. */
+export async function readScheduleInDoc(ns: DurableObjectNamespace, target: ScheduleTarget, id: string): Promise<DocMoment[]> {
+  const read = await stubFor(ns, target, id).fetch('https://collab.internal/schedule');
+  if (!read.ok) throw new Error(`collab schedule read: ${read.status}`);
+  const { slots } = (await read.json()) as { slots: DocMoment[] };
+  return slots;
+}
+
+/**
+ * Put ONE moment through the doc (ADR-308, «Quedamos aquí»): the one with
+ * its id is edited (or moved to `index`, the place in the order without it),
+ * else it is inserted at `index`. The DO re-checks `userId` and materializes
+ * the rows before it answers.
+ */
+export async function putMomentInDoc(
+  ns: DurableObjectNamespace,
+  target: ScheduleTarget,
+  id: string,
+  userId: string,
+  moment: DocMoment,
+  index: number,
+): Promise<{ result: 'updated' | 'moved' | 'inserted'; materialized: boolean }> {
+  const write = await stubFor(ns, target, id).fetch('https://collab.internal/schedule/put', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    body: JSON.stringify({ moment, index }),
+  });
+  if (!write.ok) throw new Error(`collab schedule put: ${write.status}`);
+  return (await write.json()) as { result: 'updated' | 'moved' | 'inserted'; materialized: boolean };
+}
+
+/** Take ONE moment out through the doc (the «Deshacer» of a moment just put). */
+export async function removeMomentInDoc(
+  ns: DurableObjectNamespace,
+  target: ScheduleTarget,
+  id: string,
+  userId: string,
+  slotId: string,
+): Promise<{ removed: number; materialized: boolean }> {
+  const write = await stubFor(ns, target, id).fetch('https://collab.internal/schedule/remove', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    body: JSON.stringify({ id: slotId }),
+  });
+  if (!write.ok) throw new Error(`collab schedule remove: ${write.status}`);
+  return (await write.json()) as { removed: number; materialized: boolean };
+}

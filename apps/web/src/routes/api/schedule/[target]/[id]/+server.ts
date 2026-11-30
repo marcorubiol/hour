@@ -3,10 +3,11 @@
  * READ (ADR-090). `target` is `performance` or `date`; one endpoint because
  * the table is one (`schedule_slot`, performance XOR date).
  *
- * GET → `{ slots, can_edit }`. `slots` in their order; `can_edit` is
+ * GET → `{ slots, can_edit, here }`. `slots` in their order; `can_edit` is
  * `has_permission(project, 'edit:performance')`, the gate of the collab doc
  * the editor writes through, so the screen draws the editor only to whoever
- * the doc would let in.
+ * the doc would let in. `here` (the parent's space, venue and city) is where
+ * the editor looks for the company's places when a meal is added (ADR-308).
  *
  * NO WRITES HERE ANY MORE (ADR-090 P2, Marco 2026-10-10: the doc manda, like
  * the notes). The running order is written into the `schedule` array of the
@@ -28,12 +29,15 @@ import { RUNNING_ORDER_TARGETS } from '$lib/running-order';
 import type { ScheduleSlotRow } from '$lib/schedule-slot';
 import { json } from '$lib/server/http';
 
-const SLOT_SELECT = 'id,kind,label,at,ends_at,sort,notes';
+// ADR-308: a moment's place (the agreed meal), a company place or an address.
+const SLOT_SELECT = 'id,kind,label,at,ends_at,sort,notes,place_id,address';
 
 const ParamsSchema = v.object({
   target: v.picklist(RUNNING_ORDER_TARGETS),
   id: v.pipe(v.string(), v.uuid()),
 });
+
+type Parent = { id: string; project_id: string; workspace_id: string; venue_id: string | null; city: string | null };
 
 /** The parent row, as RLS lets this user see it. Null = not there for them. */
 async function parentOf(
@@ -41,13 +45,13 @@ async function parentOf(
   jwt: string,
   target: 'performance' | 'date',
   id: string,
-): Promise<{ id: string; project_id: string } | null> {
+): Promise<Parent | null> {
   const search = new URLSearchParams();
-  search.set('select', 'id,project_id');
+  search.set('select', 'id,project_id,workspace_id,venue_id,city');
   search.set('id', `eq.${id}`);
   search.set('deleted_at', 'is.null');
   search.set('limit', '1');
-  const { data } = await pgGet<{ id: string; project_id: string }>(env, target, jwt, { search });
+  const { data } = await pgGet<Parent>(env, target, jwt, { search });
   return data[0] ?? null;
 }
 
@@ -85,7 +89,11 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
         p_perm: 'edit:performance',
       }),
     ]);
-    return json({ slots, can_edit: perm.data[0] === true });
+    return json({
+      slots,
+      can_edit: perm.data[0] === true,
+      here: { workspace_id: parent.workspace_id, venue_id: parent.venue_id, city: parent.city },
+    });
   } catch (err) {
     return pgErrorResponse(
       err,

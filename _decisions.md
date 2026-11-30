@@ -10161,3 +10161,54 @@ iPhone sigue pendiente desde ADR-300.
 
 **Cómo se revierte.** Revertir el PR: vuelven el pase en la hoja, la tarjeta que abre la ficha de lo que manda, el
 lavado al pasar el ratón y la fila resaltada.
+
+## [2026-11-30] ADR-308 · Dónde hemos quedado para comer es una parada más de la escaleta, de tipo comida, que apunta a un sitio (enmienda ADR-090, ADR-276 y ADR-293)
+
+**Contexto.** «Comer» (ADR-276, ADR-297) busca sitios y «Apuntar» los dejaba como parada de viaje (`travel_stop`,
+ADR-293): una lista de sitios del día sin hora, que ni la escaleta ni la ficha sabían leer. El primer intento del carril
+(sin migración) adivinaba la comida por la hora de esas paradas. Decisión de Marco (30-11): «dónde hemos quedado para
+comer» es UNA PARADA MÁS DE LA ESCALETA, de tipo comida (comida o cena), que apunta a un sitio: un sitio de la compañía o
+una dirección suelta. No un concepto aparte. La app no la usa nadie aún: hacerlo bien, con migración.
+
+**Decisión.**
+1. **El tipo es vocabulario, no esquema.** `schedule_slot.kind` ya es texto (ADR-090); los dos de comer son `lunch`
+   (comida) y `dinner` (cena), como `doors` y `curfew` (ADR-146): entran en `NAMED_KINDS`, `KIND_WORD_KEYS` y
+   `MOMENT_KEYS`, con su palabra en las cuatro lenguas (`desk.anchor_lunch`, `desk.anchor_dinner`: comida/cena,
+   dinar/sopar, lunch/dinner, déjeuner/dîner). Escribir «cena» en la escaleta es ese tipo. El pulso del raíl los deja
+   fuera: una comida es un momento del día, no de la producción.
+2. **El sitio va en la parada.** Migración `20261130100000_meal_slot`: `schedule_slot.place_id` → `company_place` (ON
+   DELETE SET NULL) y `schedule_slot.address` (una línea, hasta 300), como mucho uno de los dos. Un sitio de una
+   búsqueda entra como sitio de la compañía `visited` (el que luego pregunta «¿Os gustó?»), o el que la compañía ya
+   guarda; de Google solo su id (sus términos). Quién lo ve y quién lo escribe, lo de la escaleta: se lee con
+   `read:performance`, se escribe solo por el doc colaborativo (puerta `edit:performance`). El nombre del sitio sigue la
+   RLS de `company_place`: un invitado de bolo lee «Cena 21h» sin el sitio de la compañía.
+3. **El doc manda, también aquí.** El `Y.Map` de cada momento lleva `place_id` y `address` (`apps/collab/src/
+   schedule.ts`, `$lib/schedule-doc`); la materialización (`private.replace_schedule_slots`, misma firma copiada de la
+   base viva) los lleva a la fila. Un sitio ajeno o borrado, o una dirección mal formada, se queda en NULL sin tumbar la
+   escaleta; un doc sin las claves (un Durable Object anterior) conserva lo que había.
+4. **«Quedamos aquí», un toque desde «Comer».** Con una escaleta que puedes escribir (la de la función del día, si no la
+   de su otra fecha que no es viaje) y no en ruta, el botón de cada sitio es «Quedamos aquí»: pone la comida o la cena
+   del día (la de la hoja: `mealTarget`) a esa hora y en ese sitio; si ya había una de ese tipo la mueve (mismo id,
+   palabras y nota), si no la añade, colocada por su hora (`putMeal` en `$lib/meal`, con test). Va por el doc: la ruta
+   `POST /api/schedule/:target/:id/meal` lee el doc y pide al Durable Object una puerta nueva, `POST /schedule/put`
+   (y `/schedule/remove`), que re-comprueba a la persona y materializa antes de contestar. «Deshacer» devuelve la
+   anterior o quita la nueva. En ruta, o sin esa escaleta, sigue «Apuntar» (ADR-293).
+5. **Desde la escaleta.** «Añadir un momento…» con la palabra de una comida enseña un campo «Sitio» que ofrece los
+   sitios de la compañía de aquí (la sala y la ciudad de la escaleta, `here` en `GET /api/schedule`); lo escrito que no
+   es uno de ellos es una dirección suelta. Editar una comida conserva su sitio mientras el campo lo diga.
+6. **Dónde sale.** En la escaleta, «Cena · Le Bibent» (la tarjeta de Hoy dice «Cena» en su fila, por su tipo); en la
+   ficha, en «Sitios» con su hora, entre los demás por la hora («21h · Cena · Le Bibent», con su mapa); y primero en
+   «Comer»: «Cena 21h · Le Bibent». Los nombres de los sitios se piden aparte (`GET /api/company-places?ids=`, solo en
+   memoria: un nombre de Google no se guarda en el dispositivo).
+
+**Datos.** Una migración, aditiva (orden: migración → Worker `hour-collab` → Worker `hour-web`). `GET /api/schedule`
+devuelve `place_id`, `address` y `here`: `CACHE_SCHEMA` 53. Tipos de `db-types.ts` actualizados a mano con el formato
+del generador.
+
+**Sin probar.** El test RLS nuevo (`tests/rls/schedule-slot-meal.test.ts`) corre contra producción solo después de
+aplicar la migración; la migración se validó contra la Supabase local en una transacción revertida. El paso nuevo del
+E2E (`performance-write.spec`: una cena con su dirección) se ha escrito sin correr.
+
+**Cómo se revierte.** Revertir el PR y, en la base, lo que dice la cabecera de la migración: volver a crear
+`private.replace_schedule_slots` con el cuerpo de `20261010220000` § 4 y quitar `schedule_slot_one_place`,
+`schedule_slot_address_format`, `place_id` y `address`. Los momentos de comer se quedan, con su hora y su tipo.

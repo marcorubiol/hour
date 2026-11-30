@@ -40,6 +40,9 @@ export interface ScheduleSlotRow {
   ends_at: string | null;
   sort: number;
   notes: string | null;
+  /** ADR-308: where it happens, a company place or a loose address (at most one). */
+  place_id?: string | null;
+  address?: string | null;
 }
 
 /** One moment as an editor writes it: the order of the array is the order. */
@@ -50,6 +53,9 @@ export interface ScheduleSlotInput {
   at: string;
   ends_at: string | null;
   notes: string | null;
+  /** ADR-308: where it happens (the agreed meal): a company place or a loose address. */
+  place_id?: string | null;
+  address?: string | null;
 }
 
 /** The embed to put in a `performance` select. */

@@ -11,8 +11,9 @@
  * `apps/web/src/lib/schedule-doc.ts`, which edits it):
  *   doc.getArray('schedule')  Y.Array of Y.Map, IN ORDER (the CRDT owns the
  *                             order; `sort` exists only in the rows)
- *     each Y.Map: id (uuid), kind, label, at (ISO), ends_at, notes
- *                 (strings, or null)
+ *     each Y.Map: id (uuid), kind, label, at (ISO), ends_at, notes,
+ *                 place_id (a company place), address (a loose one)
+ *                 (strings, or null; ADR-308: where a meal is agreed)
  *   doc.getMap('seeds')       'schedule' → true once the array was seeded
  *                             from the rows (ADR-090 risk 1, below)
  *
@@ -33,10 +34,13 @@ export interface ScheduleSlot {
   at: string;
   ends_at: string | null;
   notes: string | null;
+  /** ADR-308: where it happens, a company place or a loose address (at most one). */
+  place_id: string | null;
+  address: string | null;
 }
 
-/** The six keys of a moment's Y.Map, in the order they are written. */
-const KEYS = ['id', 'kind', 'label', 'at', 'ends_at', 'notes'] as const;
+/** The keys of a moment's Y.Map, in the order they are written. */
+const KEYS = ['id', 'kind', 'label', 'at', 'ends_at', 'notes', 'place_id', 'address'] as const;
 
 export function scheduleOf(doc: Y.Doc): Y.Array<Y.Map<unknown>> {
   return doc.getArray<Y.Map<unknown>>(SCHEDULE_FIELD);
@@ -91,6 +95,8 @@ export function readSchedule(doc: Y.Doc): ScheduleSlot[] {
       at: text(map.get('at')) ?? '',
       ends_at: text(map.get('ends_at')),
       notes: text(map.get('notes')),
+      place_id: text(map.get('place_id')),
+      address: text(map.get('address')),
     }));
 }
 
@@ -122,6 +128,12 @@ export function scheduleForRows(doc: Y.Doc): { slots: ScheduleSlot[]; dropped: n
     const label = trimmed(raw.label);
     const kind = trimmed(raw.kind);
     const notes = trimmed(raw.notes);
+    // ADR-308: a place that is not a uuid, or an address the row cannot
+    // hold, is left out of the row, not the moment; a company place wins
+    // over a loose address (the row holds at most one).
+    const place_id = raw.place_id !== null && UUID.test(raw.place_id) ? raw.place_id : null;
+    const typed = trimmed(raw.address);
+    const address = place_id === null && typed !== null && typed.length <= 300 && !typed.includes('\n') ? typed : null;
     const ok =
       UUID.test(raw.id) &&
       !seen.has(raw.id.toLowerCase()) &&
@@ -137,7 +149,7 @@ export function scheduleForRows(doc: Y.Doc): { slots: ScheduleSlot[]; dropped: n
       continue;
     }
     seen.add(raw.id.toLowerCase());
-    slots.push({ id: raw.id, kind, label, at: raw.at, ends_at: raw.ends_at, notes });
+    slots.push({ id: raw.id, kind, label, at: raw.at, ends_at: raw.ends_at, notes, place_id, address });
   }
   return { slots, dropped };
 }
@@ -186,4 +198,80 @@ export function applyHoursUpdates(
     }
   }, origin);
   return { applied, skipped };
+}
+
+/**
+ * Put ONE moment, for a server-side writer («Quedamos aquí» in «Comer»,
+ * ADR-308: the agreed meal is a moment of the running order). The app
+ * decides which moment and where; the doc only does it, in one transaction.
+ * `index` is the place in the order WITHOUT this moment (`placeByTime`):
+ *
+ * - a moment with that id already at `index` is edited in place, only the
+ *   fields that changed (a concurrent edit to another field survives);
+ * - one elsewhere leaves and comes back at `index` (Yjs has no move);
+ * - otherwise it is inserted at `index` (clamped to the order).
+ */
+export function putMoment(
+  doc: Y.Doc,
+  moment: ScheduleSlot,
+  index: number,
+  origin: unknown = null,
+): 'updated' | 'moved' | 'inserted' {
+  let result: 'updated' | 'moved' | 'inserted' = 'inserted';
+  doc.transact(() => {
+    const array = scheduleOf(doc);
+    const at = array
+      .toArray()
+      .findIndex((item) => item instanceof Y.Map && text(item.get('id')) === moment.id);
+    if (at >= 0 && at === index) {
+      const map = array.get(at);
+      for (const key of KEYS) {
+        const value = moment[key] ?? null;
+        if ((map.get(key) ?? null) !== value) map.set(key, value);
+      }
+      result = 'updated';
+      return;
+    }
+    if (at >= 0) {
+      array.delete(at, 1);
+      result = 'moved';
+    }
+    array.insert(Math.max(0, Math.min(index, array.length)), [momentMap(moment)]);
+  }, origin);
+  return result;
+}
+
+/** Take ONE moment out (the «Deshacer» of a moment just put). Every copy of its id goes. */
+export function removeMoment(doc: Y.Doc, id: string, origin: unknown = null): number {
+  let removed = 0;
+  doc.transact(() => {
+    const array = scheduleOf(doc);
+    const doomed: number[] = [];
+    array.toArray().forEach((item, i) => {
+      if (item instanceof Y.Map && text(item.get('id')) === id) doomed.push(i);
+    });
+    for (const i of doomed.reverse()) array.delete(i, 1);
+    removed = doomed.length;
+  }, origin);
+  return removed;
+}
+
+/** A moment as a server-side writer sends it: the row's shape, checked. */
+export function isMoment(value: unknown): value is ScheduleSlot {
+  if (typeof value !== 'object' || value === null) return false;
+  const m = value as Record<string, unknown>;
+  const str = (x: unknown) => typeof x === 'string';
+  const opt = (x: unknown) => x === null || x === undefined || typeof x === 'string';
+  return (
+    str(m.id) &&
+    UUID.test(m.id as string) &&
+    str(m.at) &&
+    Number.isFinite(Date.parse(m.at as string)) &&
+    opt(m.kind) &&
+    opt(m.label) &&
+    opt(m.ends_at) &&
+    opt(m.notes) &&
+    opt(m.place_id) &&
+    opt(m.address)
+  );
 }

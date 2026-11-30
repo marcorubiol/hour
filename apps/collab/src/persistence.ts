@@ -217,7 +217,7 @@ export async function fetchScheduleRows(
     targetTable === 'performance' ? 'performance_id' : 'date_id',
     `eq.${targetId}`,
   );
-  url.searchParams.set('select', 'id,kind,label,at,ends_at,notes');
+  url.searchParams.set('select', 'id,kind,label,at,ends_at,notes,place_id,address');
   url.searchParams.set('order', 'sort.asc');
 
   const res = await fetch(url, { headers: authHeaders(env) });

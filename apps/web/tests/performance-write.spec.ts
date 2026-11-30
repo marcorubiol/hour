@@ -108,6 +108,15 @@ test.describe('performance write path', () => {
     await add.locator('button[type=submit]').click();
     await expect(order.locator('.hours__line')).toHaveCount(2, { timeout: 10_000 });
     await expect(order).toContainText('19h30');
+    // ADR-308: where we eat is one more moment, a meal with its place (here
+    // a loose address; the field shows up once the word is a meal).
+    await add.getByTestId('ro-add-open').click();
+    await add.getByLabel(/hour|hora/i).fill('22h');
+    await add.getByLabel(/moment/i).fill('dinner');
+    await add.getByTestId('ro-add-place').fill('Zzz Plaça Major 1');
+    await add.locator('button[type=submit]').click();
+    await expect(order.locator('.hours__line')).toHaveCount(3, { timeout: 10_000 });
+    await expect(order).toContainText('Zzz Plaça Major 1');
     // SINCE THE OFFLINE ORDER (P4, review of 28-11) a line is drawn before the
     // doc has synced: it waits on this device («saved when you're back») and
     // is written when the doc arrives. The reload below and the walk to the

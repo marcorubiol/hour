@@ -13,7 +13,8 @@
  * `apps/collab/src/schedule.ts`, which seeds and materializes it):
  *   doc.getArray('schedule')  Y.Array of Y.Map, IN ORDER (the CRDT owns the
  *                             order; `sort` exists only in the rows)
- *     each Y.Map: id (uuid), kind, label, at (ISO), ends_at, notes
+ *     each Y.Map: id (uuid), kind, label, at (ISO), ends_at, notes,
+ *                 place_id, address (ADR-308: where a meal is agreed)
  *
  * Pure over a Y.Doc: no provider, no network. The screen opens the doc
  * (`$lib/collab-doc`) and passes it in.
@@ -24,8 +25,8 @@ import type { ScheduleSlotInput } from './schedule-slot';
 
 const SCHEDULE_FIELD = 'schedule';
 
-/** The six keys of a moment's Y.Map. */
-const KEYS = ['id', 'kind', 'label', 'at', 'ends_at', 'notes'] as const;
+/** The keys of a moment's Y.Map. */
+const KEYS = ['id', 'kind', 'label', 'at', 'ends_at', 'notes', 'place_id', 'address'] as const;
 
 /** A moment as the doc holds it: always with its id. */
 export type ScheduleMoment = ScheduleSlotInput & { id: string };
@@ -49,6 +50,8 @@ function momentOf(map: Y.Map<unknown>): ScheduleMoment | null {
     at,
     ends_at: text(map.get('ends_at')),
     notes: text(map.get('notes')),
+    place_id: text(map.get('place_id')),
+    address: text(map.get('address')),
   };
 }
 

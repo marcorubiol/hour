@@ -195,6 +195,8 @@ describe('the five words in every language', () => {
       'desk.anchor_wrap': 'fin',
       'desk.anchor_doors': 'puertas',
       'desk.anchor_curfew': 'toque de queda',
+      'desk.anchor_lunch': 'comida',
+      'desk.anchor_dinner': 'cena',
     },
     ca: {
       'desk.anchor_loadin': 'càrrega',
@@ -204,6 +206,8 @@ describe('the five words in every language', () => {
       'desk.anchor_wrap': 'fi',
       'desk.anchor_doors': 'portes',
       'desk.anchor_curfew': 'toc de queda',
+      'desk.anchor_lunch': 'dinar',
+      'desk.anchor_dinner': 'sopar',
     },
     en: {
       'desk.anchor_loadin': 'load-in',
@@ -213,6 +217,8 @@ describe('the five words in every language', () => {
       'desk.anchor_wrap': 'wrap',
       'desk.anchor_doors': 'doors',
       'desk.anchor_curfew': 'curfew',
+      'desk.anchor_lunch': 'lunch',
+      'desk.anchor_dinner': 'dinner',
     },
   };
   const known = recognisedWords((k, l) => dict[l][k], ['ca', 'es', 'en']);
@@ -230,6 +236,10 @@ describe('the five words in every language', () => {
     ['Puertas', 'doors'],
     ['toc de queda', 'curfew'],
     ['Curfew', 'curfew'],
+    // ADR-308: the agreed meal is a moment with a word too.
+    ['Cena', 'dinner'],
+    ['dinar', 'lunch'],
+    ['Lunch', 'lunch'],
   ])('%s → %s', (word, kind) => {
     expect(kindForLabel(word, known)).toBe(kind);
   });

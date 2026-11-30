@@ -27,3 +27,20 @@ export function companyPlacesQuery(workspaceIds: readonly string[], lang: string
     queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<CompanyPlacesAnswer>(`/api/company-places?${where}`, signal),
   };
 }
+
+/**
+ * Exactly these places, whatever the context: the ones the running order's
+ * meals point at (ADR-308, «Cena 21h · Le Bibent»). Same rule as above:
+ * session only, a Google name is not kept on the device.
+ */
+export function placesByIdQuery(ids: readonly string[], lang: string) {
+  const sorted = [...new Set(ids)].sort();
+  const where = new URLSearchParams({ ids: sorted.join(','), lang });
+  return {
+    queryKey: ['company-places', where.toString()] as const,
+    enabled: sorted.length > 0,
+    staleTime: 30 * 60_000,
+    meta: { persist: false },
+    queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<CompanyPlacesAnswer>(`/api/company-places?${where}`, signal),
+  };
+}

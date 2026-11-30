@@ -566,6 +566,13 @@
   let acts = $derived(Boolean(call?.phone || map || stayMap || eatOn));
   let actsN = $derived([call?.phone, map, stayMap, eatOn].filter(Boolean).length);
   let eatSpace = $derived((actionPerf ? perfWorkspaceId(actionPerf) : null) ?? stay.tonight?.workspace_id ?? road?.workspaceId ?? workspaces[0]?.id ?? '');
+  /* Where «Quedamos aquí» puts the meal (ADR-308): the day's running order,
+     its show's, else its rehearsal's (or any day that is not a trip). */
+  let eatOrder = $derived.by((): { target: 'performance' | 'date'; id: string } | null => {
+    if (gig && actionPerf) return { target: 'performance', id: actionPerf.id };
+    const d = agenda?.points.find((p) => p.ref.of === 'date' && (p.ref.row as DateEvent).kind !== 'travel_day');
+    return d ? { target: 'date', id: d.ref.row.id } : null;
+  });
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
      the button, closed by a swipe, the ×, Esc or Back. */
@@ -988,6 +995,7 @@
       workspaceIds={workspaces.map((w) => w.id)}
       day={today}
       performanceId={gig ? (actionPerf?.id ?? null) : null}
+      meal={eatOrder}
       stops={eatStops}
       names={teamNames}
       {me}
