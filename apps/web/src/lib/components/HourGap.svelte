@@ -6,7 +6,7 @@
    * que propone Hour y «Otra hora», `TripDeparture`) encima de lo tocado.
    *
    * No depende del color (TDAH): el aro de «falta» (`.missing-dot`, el que ya
-   * usa Hoy) y la caja de raya continua dicen que falta; el ámbar y su paso de
+   * usa Hoy) y las rayas de la hora dicen que falta; el ámbar y su paso de
    * peso, solo si es la prisa de la pantalla. Quien no puede ponerla ve el
    * hueco sin verbo y sin puerta.
    */
@@ -45,22 +45,26 @@
 
 <style>
   @layer components {
+    /* A LINE OF TEXT, NOT A BOX (Marco, 30-11): the ring, «Salida --:--» and
+       the verb underlined, at the piece's text size, under the phrase. It
+       reaches 44 px on a touch screen without drawing them. */
     .gap {
       position: relative;
       z-index: 2;
       display: inline-flex;
       align-items: center;
+      justify-self: start;
+      align-self: start;
       gap: var(--space-xs);
-      min-block-size: max(var(--control-size-m), var(--touch-target));
-      padding: 0 var(--space-s);
-      border: var(--line-thin) solid currentColor;
-      border-radius: var(--radius-m);
+      min-block-size: var(--touch-target);
+      padding: 0;
+      border: 0;
       background: none;
       color: var(--text-muted);
       font-family: var(--font-sans);
-      font-size: var(--text-l);
+      font-size: var(--piece-text);
       font-weight: 400;
-      line-height: 1.2;
+      line-height: 1.3;
       white-space: nowrap;
       cursor: pointer;
     }
@@ -86,8 +90,8 @@
       color: inherit;
     }
     @media (hover: hover) {
-      button.gap:hover {
-        background: color-mix(in oklch, currentColor 12%, transparent);
+      button.gap:hover .gap__verb {
+        text-decoration-thickness: var(--line);
       }
     }
     button.gap:focus-visible {

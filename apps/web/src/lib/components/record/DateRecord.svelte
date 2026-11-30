@@ -368,7 +368,7 @@
 
 <!-- The hour's gap (ADR-310): live while the trip asks for it. -->
 {#snippet hourGap()}
-  <HourGap chooser={tdepAsk ? chooserId : null} {locale} testid="ficha-hour-gap" />
+  <HourGap chooser={tdepAsk ? chooserId : null} urgent={tdepAsk && (card?.urgent ?? false)} {locale} testid="ficha-hour-gap" />
 {/snippet}
 
 <!-- 2 · What touches now: «¿A qué hora salís?», «Salimos ahora» (ADR-297). -->

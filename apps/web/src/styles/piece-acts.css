@@ -7,8 +7,9 @@
 */
 
 @layer components {
-  /* THE BIG ACTION (ADR-310): the whole width, a step of fill and of
-     weight over the small ones; what it opens said under its word. */
+  /* THE BIG ACTION (ADR-310): the whole width, a step of fill over the
+     small ones, never of size (Marco, 30-11: one headline per piece, the
+     phrase); what it opens said under its word. */
   .piece__lead-act {
     position: relative;
     z-index: 2;
@@ -19,8 +20,8 @@
     justify-items: center;
     align-content: center;
     gap: var(--space-2xs);
-    min-block-size: var(--pass-act-gig);
-    padding: var(--space-s) var(--space-m);
+    min-block-size: var(--piece-control);
+    padding: var(--space-xs) var(--space-m);
     border: 0;
     border-radius: var(--radius-l);
     background: var(--surface-focus-act-lead);
@@ -40,8 +41,8 @@
     text-decoration: none;
   }
   .piece__lead-act .piece__big-word {
-    font-size: var(--text-l);
-    font-weight: var(--lead-weight);
+    font-size: var(--piece-text);
+    font-weight: var(--piece-act-weight);
     line-height: 1.25;
   }
   .piece__lead-act .piece__big-sub {
@@ -64,14 +65,14 @@
     align-items: center;
     justify-content: center;
     gap: var(--space-xs);
-    min-block-size: var(--touch-target);
+    min-block-size: var(--piece-control);
     padding-block: var(--space-xs);
     padding-inline: var(--space-m);
     border-radius: var(--radius);
     background: var(--surface-focus-act);
     color: inherit;
-    font-size: var(--text-s);
-    font-weight: 500;
+    font-size: var(--piece-text);
+    font-weight: var(--piece-act-weight);
     text-decoration: none;
     white-space: nowrap;
     /* A button never spills (30-11): a name too long ends in «…» inside it. */

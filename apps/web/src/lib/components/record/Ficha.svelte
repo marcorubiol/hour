@@ -161,14 +161,16 @@
       <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
         >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
       >
-      {#if gap}{@render gap()}{:else if at && atDoor}<button
+      {#if !gap && at && atDoor}<button
           type="button"
           class="ficha__at ficha__at--door"
           aria-label={atDoor.label}
           data-testid={atDoor.testid ?? 'ficha-at'}
           onclick={atDoor.onclick}>{at}</button
-        >{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
+        >{:else if !gap && at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
     </div>
+    <!-- The gap under the phrase, as on the card (ADR-319: the head is the card). -->
+    {#if gap}{@render gap()}{/if}
     {#if subline}
       <div class="ficha__sub">{@render subline()}</div>
     {:else if sub}
@@ -298,8 +300,8 @@
       white-space: nowrap;
       font-variant-numeric: tabular-nums;
     }
-    /* What and its hour, one size (rule 6), as on the card. */
-    /* The gap of a missing hour drops under the phrase when there is no room. */
+    /* What and its hour, one size (rule 6), as on the card: the one
+       headline of the head. The gap of a missing hour goes under it. */
     .ficha__lead {
       display: flex;
       flex-wrap: wrap;
@@ -311,7 +313,7 @@
       line-height: 1.02;
     }
     .ficha__title {
-      flex: 1 1 10rem; /* the phrase's least before the gap drops under it */
+      flex: 1 1 10rem; /* the phrase's least before its hour drops under it */
       min-inline-size: 0;
       margin: 0;
       font: inherit;
@@ -321,9 +323,6 @@
     }
     .ficha__title:focus {
       outline: none;
-    }
-    .ficha__lead :global(.gap) {
-      align-self: center;
     }
     .ficha__at {
       flex: none;

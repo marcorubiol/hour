@@ -552,14 +552,14 @@
       justify-items: center;
       align-content: center;
       gap: var(--space-2xs);
-      min-block-size: var(--pass-act-gig);
+      min-block-size: var(--piece-control);
       padding: var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius-m);
       background: none;
       color: var(--text-color);
       font-family: var(--font-display);
-      font-size: var(--text-xl);
+      font-size: var(--text-l);
       line-height: 1;
       cursor: pointer;
     }
