@@ -65,7 +65,15 @@ export function dayWords(ctx: DayWordsCtx) {
     // A date with no title, place nor end is named by its kind («viaje»):
     // after its word that is the word again («Viaje · viaje»), so it goes.
     const same = (a: string | null | undefined, b: string) => Boolean(a) && a!.toLocaleLowerCase() === b.toLocaleLowerCase();
-    return some([same(sl.name, word(p)) ? null : sl.name, title && !same(title, word(p)) && title !== sl.name ? title : null, city && sl.city && sl.city !== sl.name ? sl.city : null]);
+    // A rehearsal named by its title still says where it is («Pasada técnica
+    // · Nau Ivanow»), as a show says its venue.
+    const venue = p.ref.of === 'date' ? (p.ref.row as DateEvent).venue_name : null;
+    return some([
+      same(sl.name, word(p)) ? null : sl.name,
+      title && !same(title, word(p)) && title !== sl.name ? title : null,
+      venue && venue !== sl.name && venue !== title ? venue : null,
+      city && sl.city && sl.city !== sl.name ? sl.city : null,
+    ]);
   }
   const place = (p: AgendaPoint, city = true) => placeParts(p, city).join(' · ');
   /* A hold says what it is in the house word («1.ª opción · vence lun»). */

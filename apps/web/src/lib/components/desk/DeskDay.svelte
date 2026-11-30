@@ -342,6 +342,12 @@
         ])
       : []),
   ]);
+  /** The focus when it is a date (not a trip) that says where it is. */
+  let placedDate = $derived.by(() => {
+    if (focus?.ref.of !== 'date') return null;
+    const d = focus.ref.row as DateEvent;
+    return d.kind !== 'travel_day' && (d.venue_name || d.city) ? d : null;
+  });
   /** Where «Mapa» goes; the link picks the app (ADR-206): the venue of the
       day's show, else the end of the leg the piece is on. */
   let mapParts = $derived.by(() => {
@@ -351,6 +357,9 @@
     }
     if (actionPerf) return [actionPerf.venue_name, actionPerf.city];
     if (focus?.what.of === 'stage') return [stagePlace(focus.what.stage.to_city, focus.what.stage.to_place)];
+    // A rehearsal, a press call, another date with its place: its map, as a show's.
+    const d = placedDate;
+    if (d) return [d.venue_name, d.city];
     return [];
   });
   let map = $derived(mapsHref(mapParts) !== null);
@@ -364,6 +373,8 @@
       const city = focus.what.stage.to_city || stagePlace(focus.what.stage.to_city, focus.what.stage.to_place);
       if (city) return t('stay.city_map', locale, { city });
     }
+    // «Mapa · Nau Ivanow»: what it opens, by its name.
+    if (placedDate) return t('stay.city_map', locale, { city: placedDate.venue_name || placedDate.city || '' });
     return t('ahora.map', locale);
   });
   /** The headline's door (ADR-309, amends ADR-307 § 4): a day of one thing

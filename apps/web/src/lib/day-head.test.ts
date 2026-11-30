@@ -73,4 +73,12 @@ describe('dayHead', () => {
     expect(h.eyeProject).toBeNull();
     expect(headOf(date(), at('08:00')).eyeProject?.name).toBe('Gota');
   });
+
+  test('a rehearsal named by its title still says where it is', () => {
+    const h = headOf(
+      date({ kind: 'rehearsal', title: 'Pasada técnica', venue_name: 'Nau Ivanow', city: 'Barcelona', all_day: false, starts_at: at('10:00').toISOString(), ends_at: at('14:00').toISOString() }),
+      at('08:00'),
+    );
+    expect(h.sub).toBe('Ensayo · Pasada técnica · Nau Ivanow · Barcelona');
+  });
 });
