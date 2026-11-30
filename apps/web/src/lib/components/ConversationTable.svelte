@@ -1,41 +1,5 @@
 <script module lang="ts">
-  import type { MailoutPick, TempFilter } from '$lib/conversation-overview';
-  import type { Relation } from '$lib/conversation-relation';
-  import type { Orden } from '$lib/conversation-order';
-  import type { Stage } from '$lib/conversation-stage';
-
-  export interface ConversationFilters {
-    projectIds?: string[];
-    lineId?: string;
-    /** One organization's conversations, across its projects (ADR-159). */
-    organizationId?: string;
-    workspaceIds?: string[];
-    q?: string;
-    /** One relation (ADR-138), derived like the dashboard's filters. */
-    relacion?: Relation;
-    /** The dashboard's derived filters (ADR-117): global lens only. */
-    turno?: 'nuestro' | 'suyo';
-    temp?: TempFilter;
-    /** Only the current season; `lineIds` (pinned lines) narrow it. */
-    temporada?: boolean;
-    lineIds?: string[];
-    /** One line (ADR-135): its id, or `sin`; with `temporada`, of the season. */
-    linea?: string;
-    /** A mailout's batch as a filter (ADR-126 § 9, plan de la lista § 5). */
-    envio?: string;
-    r?: MailoutPick;
-    /** «Filtrar» by area and type (ADR-177): a city, a kind of organization or `solo`. */
-    zona?: string;
-    clase?: string;
-    /** The stage of the season (ADR-261). */
-    etapa?: Stage;
-    /** The lens chip's tag key (ADR-138, fase 2); untagged rows read as `sales`. */
-    etiqueta?: string;
-    /** The lens's order (plan de la lista § 4); a module leaves it out and gets the next step's. */
-    orden?: Orden;
-    /** Hold the query (e.g. while a sidebar selection hasn't resolved). */
-    enabled?: boolean;
-  }
+  export type { ConversationFilters } from '$lib/conversation-list-query';
 </script>
 
 <script lang="ts">
@@ -54,6 +18,13 @@
   import { untrack } from 'svelte';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON } from '$lib/api';
+  import {
+    CONVERSATION_LIST_LIMIT as LIMIT,
+    conversationListParams as params,
+    conversationListQueryOptions,
+    type ConversationFilters,
+    type ConversationsResponse as ConversationsPage,
+  } from '$lib/conversation-list-query';
   import { viewerTimeZone } from '$lib/datetime';
   import { appLocale, t } from '$lib/i18n';
   import Button from '$lib/components/Button.svelte';
@@ -166,16 +137,7 @@
     return out;
   }
 
-  type ConversationsResponse = {
-    total: number;
-    limit: number;
-    offset: number;
-    items: ConversationItem[];
-  };
-
   const locale = appLocale();
-
-  const LIMIT = 50;
 
   let offset = $state(0);
 
@@ -189,44 +151,12 @@
     }
   });
 
-  function params(f: ConversationFilters, o: number): string {
-    const p = new URLSearchParams();
-    if (f.relacion) p.set('relacion', f.relacion);
-    if (f.etiqueta) p.set('etiqueta', f.etiqueta);
-    if (f.orden) p.set('orden', f.orden);
-    if (f.projectIds && f.projectIds.length > 0) p.set('project_ids', f.projectIds.join(','));
-    if (f.lineId) p.set('line_id', f.lineId);
-    if (f.organizationId) p.set('organization_id', f.organizationId);
-    if (f.workspaceIds && f.workspaceIds.length > 0)
-      p.set('workspace_ids', f.workspaceIds.join(','));
-    if (f.q) p.set('q', f.q);
-    if (f.turno) p.set('turno', f.turno);
-    if (f.temp) p.set('temp', f.temp);
-    if (f.envio) {
-      p.set('envio', f.envio);
-      if (f.r) p.set('r', f.r);
-    }
-    if (f.linea) p.set('linea', f.linea);
-    if (f.zona) p.set('zona', f.zona);
-    if (f.clase) p.set('clase', f.clase);
-    if (f.etapa) p.set('etapa', f.etapa);
-    if (f.temporada) {
-      p.set('temporada', 'actual');
-      if (f.lineIds && f.lineIds.length > 0) p.set('line_ids', f.lineIds.join(','));
-    }
-    p.set('limit', String(LIMIT));
-    p.set('offset', String(o));
-    return p.toString();
-  }
-
+  type ConversationsResponse = ConversationsPage<ConversationItem>;
   const queryOptions = ownedStore(() => {
     const f = filters;
-    const o = offset;
     return {
-      queryKey: ['conversations', { ...f, limit: LIMIT, offset: o }] as const,
+      ...conversationListQueryOptions<ConversationItem>(f, offset),
       enabled: f.enabled !== false,
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<ConversationsResponse>(`/api/conversations?${params(f, o)}`, signal),
       placeholderData: (prev: ConversationsResponse | undefined) => prev,
     };
   });

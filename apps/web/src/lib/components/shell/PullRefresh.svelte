@@ -38,7 +38,10 @@
   let dragging = $state(false);
   let refreshing = $state(false);
   let announce = $state('');
-  let progress = $derived(pullProgress(distance, threshold()));
+  // Only a pull reads the threshold: at rest the mark is at 0 and needs no
+  // style. Read on mount it forced a style pass of the whole page in the
+  // middle of every open (30-11: 45 ms of a phone's CPU ×4).
+  let progress = $derived(distance > 0 ? pullProgress(distance, threshold()) : 0);
 
   let el = $state<HTMLElement | null>(null);
   let gesture: PullState | null = null;

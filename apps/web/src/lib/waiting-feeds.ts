@@ -8,7 +8,8 @@
 import { fetchJSON } from './api';
 import { CONVERSATIONS_WHOLE } from './conversation';
 import type { DeskConvInput } from './desk-feed';
-import type { LastMailoutResponse, OverviewResponse } from './conversation-overview';
+import { conversationOverviewQueryOptions as overviewQueryOptions } from './conversation-list-query';
+import type { LastMailoutResponse } from './conversation-overview';
 import type { TaskItem } from './task';
 
 /** Conversations with their derived relation and next step (the Desk's own read). */
@@ -43,15 +44,8 @@ export function conversationOverviewQueryOptions(
   lineIds: string[],
   enabled: boolean,
 ) {
-  return {
-    queryKey: ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds] as const,
-    enabled,
-    queryFn: ({ signal }: { signal: AbortSignal }) => {
-      const p = scopeParams(filterIds);
-      if (lineIds.length > 0) p.set('line_ids', lineIds.join(','));
-      return fetchJSON<OverviewResponse>(`/api/conversations/overview?${p}`, signal);
-    },
-  };
+  // The lens's own builder, without a tag: one key for Hoy and Conversaciones.
+  return { ...overviewQueryOptions(filterIds, lineIds, null), enabled };
 }
 
 /**

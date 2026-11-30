@@ -45,6 +45,9 @@ function buildStamp() {
 // SENTRY_AUTH_TOKEN and the org/project env vars are present in `.env` —
 // silently skipped otherwise. Skipped under Vitest (`VITEST=true`) to keep
 // the test runner free of build-time hooks.
+/** Set in `configResolved`: the transform above touches only the client build. */
+let clientBuild = false;
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   return {
@@ -62,7 +65,22 @@ export default defineConfig(({ mode }) => {
       // synthetic re-exports that trip SvelteKit's endpoint export validator.
       !process.env.VITEST && {
         name: 'hour-client-min-chunk-size',
+        // TEMPLATICAL IS NOT A SINK (30-11). The merge above only joins a
+        // small chunk into one without side effects, and in this build the
+        // only such chunks were the mail editor's (its locales and helpers):
+        // a 1 kB Textarea needed to open Hoy ended up inside the editor's
+        // English strings (27 kB), the trip's record pulled four locales
+        // (130 kB) and any unrelated change could move 30 kB of the editor
+        // into another lens. Marked as having effects, the editor's modules
+        // stay out of the merge: they load with the editor only (which is
+        // then not tree-shaken, about 140 kB more for the one page that
+        // uses it, on a desktop).
+        transform(code: string, id: string) {
+          if (!clientBuild || !/node_modules\/(\.pnpm\/[^/]+\/node_modules\/)?@templatical\//.test(id)) return null;
+          return { code, map: null, moduleSideEffects: 'no-treeshake' as const };
+        },
         configResolved(resolved: ResolvedConfig) {
+          clientBuild = !resolved.build.ssr && resolved.command === 'build';
           if (resolved.build.ssr) return;
           const out = resolved.build.rollupOptions.output;
           if (Array.isArray(out)) {

@@ -1,7 +1,11 @@
-import { QueryClient } from '@tanstack/svelte-query';
+import { QueryClient, hashKey } from '@tanstack/svelte-query';
 import { describe, expect, test, vi } from 'vitest';
 import { scopeExpensesQueryOptions } from './bolo-queries';
 import { conversationFeedQueryOptions } from './conversation-feed-query';
+import { conversationListQueryOptions, conversationOverviewQueryOptions } from './conversation-list-query';
+import { parseListFilter } from './conversation-overview';
+import { parseOrden } from './conversation-order';
+import { emptyStageCounts, type Stage } from './conversation-stage';
 import { lensWarmReads, lineSparesData, warmLenses, type LensWarmInput } from './lens-warm';
 import {
   agendaFeedOptions,
@@ -33,8 +37,10 @@ describe('lensWarmReads: what the frame asks before the first tap', () => {
     for (const read of [book.performances, book.dates, book.availability, book.notes]) {
       expect(got).toContain(JSON.stringify(read.queryKey));
     }
-    expect(got).toContain(JSON.stringify(conversationFeedQueryOptions(base.filterIds).queryKey));
+    expect(got).toContain(JSON.stringify(conversationOverviewQueryOptions(base.filterIds, [], null).queryKey));
     expect(got).toContain(JSON.stringify(conversationFeedQueryOptions(base.filterIds, { tag: 'team' }).queryKey));
+    // The chats feed without a tag is no longer what the lens paints (the stages, ADR-261).
+    expect(got).not.toContain(JSON.stringify(conversationFeedQueryOptions(base.filterIds).queryKey));
     expect(got).toContain(JSON.stringify(scopeExpensesQueryOptions(base.filterIds).queryKey));
   });
 
@@ -51,7 +57,7 @@ describe('lensWarmReads: what the frame asks before the first tap', () => {
 
   test('a section that is off, on screen or not readable is not asked', () => {
     expect(keys({ ...base, planner: false }).some((k) => k.includes('planner-agenda'))).toBe(false);
-    expect(keys({ ...base, conversations: false }).some((k) => k.includes('conversation-feed'))).toBe(false);
+    expect(keys({ ...base, conversations: false }).some((k) => k.includes('conversation'))).toBe(false);
     expect(keys({ ...base, books: false }).some((k) => k.includes('expenses'))).toBe(false);
     expect(lensWarmReads({ ...base, planner: false, conversations: false, books: false })).toEqual([]);
   });
@@ -62,6 +68,46 @@ describe('lensWarmReads: what the frame asks before the first tap', () => {
     const board = keys({ ...base, plannerView: 'board' });
     expect(board.some((k) => k.includes('planner-agenda-performances'))).toBe(true);
     expect(board.some((k) => k.includes('planner-agenda-notes'))).toBe(false);
+  });
+});
+
+describe('lensWarmReads: Conversaciones opens on the stage its figures pick', () => {
+  // What the lens's page builds with nothing in its address (`filters` in
+  // routes/h/conversations/+page.svelte): the warm-up must land on its key.
+  const pageFilters = (etapa: Stage, lineIds: string[] = []) => ({
+    projectIds: base.filterIds.projectIds,
+    workspaceIds: base.filterIds.workspaceIds,
+    q: undefined,
+    ...parseListFilter(new URLSearchParams()),
+    etapa,
+    etiqueta: undefined,
+    orden: parseOrden(null),
+    lineIds,
+    enabled: true,
+  });
+  const overviewRead = (lineIds?: string[]) =>
+    lensWarmReads({ ...base, planner: false, books: false, lineIds }).find((r) => r.queryKey[0] === 'conversation-overview')!;
+
+  test('the figures first, then the stage they open on, under the page’s own key', () => {
+    const read = overviewRead();
+    const counts = emptyStageCounts();
+    const talking = read.then!({ stages: { ...counts, talking: { count: 3, due: 0 } } })!;
+    expect(hashKey(talking.queryKey)).toBe(hashKey(conversationListQueryOptions(pageFilters('talking'), 0).queryKey));
+    // Nothing in «Hablando»: the lens opens on the first stage with something.
+    const toWrite = read.then!({ stages: { ...counts, to_write: { count: 2, due: 1 } } })!;
+    expect(hashKey(toWrite.queryKey)).toBe(hashKey(conversationListQueryOptions(pageFilters('to_write'), 0).queryKey));
+  });
+
+  test('the figures are the read Hoy makes for its «te toca»: one key, asked once', async () => {
+    const { conversationOverviewQueryOptions: hoyOverview } = await import('./waiting-feeds');
+    expect(overviewRead().queryKey).toEqual(hoyOverview(base.filterIds, [], true).queryKey);
+  });
+
+  test('the pinned lines ride in both keys', () => {
+    const read = overviewRead(['l1']);
+    expect(read.queryKey).toEqual(conversationOverviewQueryOptions(base.filterIds, ['l1'], null).queryKey);
+    const list = read.then!({ stages: emptyStageCounts() })!;
+    expect(hashKey(list.queryKey)).toBe(hashKey(conversationListQueryOptions(pageFilters('talking', ['l1']), 0).queryKey));
   });
 });
 
@@ -120,6 +166,16 @@ describe('warmLenses', () => {
     );
     expect(c.getQueryState(['bad'])).toBeUndefined();
     expect(c.getQueryData(['good'])).toBe(1);
+  });
+
+  test('a read that depends on the answer goes right after it', async () => {
+    const c = client();
+    await warmLenses(
+      c,
+      [{ queryKey: ['figures'], queryFn: async () => 'b', then: (d) => ({ queryKey: ['list', d], queryFn: async () => 'rows' }) }],
+      () => false,
+    );
+    expect(c.getQueryData(['list', 'b'])).toBe('rows');
   });
 
   test('stops when cancelled', async () => {

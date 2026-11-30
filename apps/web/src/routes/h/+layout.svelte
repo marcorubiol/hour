@@ -618,6 +618,10 @@
         // A failure here is only a tab that loads its code when pressed, as before.
         await preloadCode(lensHref(id)).catch(() => {});
       }
+      // The search's too (30-11): its first open waited for its code, 0.8 to
+      // 1.3 s on a slow line. Declared below; read when the timer fires.
+      if (cancelled) return;
+      await palette.load().catch(() => {});
       // Then their data ($lib/lens-warm), one read at a time: the first tap
       // on a section finds what it paints first. Only with the scope
       // resolved (the keys carry it), the page in view and a line that can
@@ -637,6 +641,7 @@
             lensOn('books') &&
             shellQueryClient.getQueryData<{ read_money: boolean }>(moneyAccessAnyQueryOptions().queryKey)?.read_money === true,
           filterIds: { projectIds: scope.projectIds, workspaceIds: scope.workspaceIds },
+          lineIds: scope.lines.map((l) => l.id),
           plannerView: plannerEntryView(untrack(() => onScreen)),
           now,
           todayIso: dayKeyInTz(now.toISOString(), viewerTimeZone()),
@@ -832,7 +837,7 @@
   // AHORA'S NEXT 48 HOURS ARE ON THE PHONE BEFORE ANYONE OPENS IT (ADR-146
   // § 3): the device cache keeps what was asked, so the frame asks.
   const shellTz = viewerTimeZone();
-  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz));
+  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz), () => painted);
   let clockTime = $derived(formatClock(clockNow, LOCALE_TAG[locale]));
 
   // The phone's clock is a piece with the date (ADR-202 § 10, design-system
