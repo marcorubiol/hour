@@ -1179,16 +1179,7 @@
   a.piece__what:focus-visible {
     text-decoration: none;
   }
-  /* The card opens the day (ADR-307): under the pointer its title says so
-     with a faint underline, nothing else moves. */
-  @media (hover: hover) and (pointer: fine) {
-    a.piece__what:hover {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-decoration-color: var(--surface-focus-faint);
-      text-underline-offset: 0.12em;
-    }
-  }
+  /* Under the pointer the title neither underlines nor washes (Marco, 30-11). */
   a.piece__what:focus-visible {
     outline: none;
   }
@@ -1310,6 +1301,8 @@
     padding-block: var(--space-2xs);
     padding-inline: var(--space-xs);
     margin-inline: calc(-1 * var(--space-xs));
+    border-radius: var(--radius-s);
+    transition: background var(--transition);
   }
   .piece__row {
     --leg-faint: var(--surface-focus-muted);
@@ -1412,13 +1405,11 @@
     inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
     inset-inline: 0;
   }
-  /* A row opens its own ficha: its words underline, the row keeps its paper. */
+  /* A row opens its own ficha: the whole row lights quietly, as before
+     ADR-307 § 8 (Marco, 30-11); its words never underline. */
   @media (hover: hover) and (pointer: fine) {
-    a.piece__rowwhat:hover {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-decoration-color: var(--surface-focus-faint);
-      text-underline-offset: 0.2em;
+    .piece__row:has(a.piece__rowwhat:hover) {
+      background: var(--surface-focus-row-hover);
     }
   }
   .piece__left-head {

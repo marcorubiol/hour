@@ -342,6 +342,9 @@
     --surface-focus-rule: color-mix(in oklch, var(--surface-focus-ink) 16%, transparent);
     --surface-focus-act: color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
     --surface-focus-act-hover: color-mix(in oklch, var(--surface-focus-ink) 24%, transparent);
+    /* A row of the card that opens its own ficha, under the pointer: a quiet
+       fill, never an underline (Marco, 30-11). */
+    --surface-focus-row-hover: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
     --surface-focus-mark-tint: 55%;
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */
