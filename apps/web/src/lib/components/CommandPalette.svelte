@@ -792,7 +792,7 @@
 
   // Escape closes. ⌘K itself lives in the shell (/h/+layout), which loads
   // this palette the first time it opens. The key is spent here: over the
-  // sheet (ADR-305) the browser would otherwise pass the close request on to
+  // sheet (⌘K with a sheet open) the browser would otherwise pass the close request on to
   // the sheet once this dialog has left.
   $effect(() => {
     function onKey(e: KeyboardEvent) {
@@ -845,7 +845,7 @@
 
 {#if open}
   <!-- A modal <dialog> in the top layer, so it also opens over the sheet
-       (ADR-305: the sheet's own «+»), which is a modal itself. Esc is the
+       (⌘K with a sheet open), which is a modal itself. Esc is the
        browser's close request, and this one keeps it. -->
   <dialog
     bind:this={layerEl}

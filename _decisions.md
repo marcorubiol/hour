@@ -10047,6 +10047,8 @@ el campo encima del teclado en Safari. Si la ficha falla, la salida es sacarla d
 
 **Cómo se revierte.** Revertir el PR: vuelven la segunda fila de la barra de ADR-303 y la paleta arriba.
 
+**Nota (30-11).** § 5 enmendado por ADR-312: la hoja ya no lleva «+» propio.
+
 ## [2026-11-30] ADR-306 · La ficha de qué ves es el monograma doble, y la cuenta vuelve a tu monograma al final de la cápsula (enmienda ADR-305 § 2 y § 3)
 
 **Contexto.** La ficha de ADR-305 dibujaba la compañía en un redondel y al lado el nombre de lo que ves, sin tope: con
@@ -10340,3 +10342,21 @@ con Playwright contra la app local con sesión simulada, a 390, claro y oscuro (
 fuera de git).
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-detalles`; el del tamaño se puede revertir solo.
+
+## [2026-11-30] ADR-312 · La hoja sin «+» propio: se añade con el del marco al cerrarla (enmienda ADR-305 § 5)
+
+**Contexto.** Marco, 30-11: el «+» que salía en la cabeza de la hoja, al lado del ×, al abrir una tarjeta, no tiene
+sentido. Quien abre una ficha va a leerla; un segundo botón junto al de cerrar compite con él y no dice qué añade.
+
+**Decisión.**
+1. **Fuera el «+» de la cabeza de la hoja**, en el móvil y en el escritorio (el diálogo centrado), con todo lo que solo
+   existía por él: el botón y sus estilos, el `add` de `Peek`, el `onadd` de `PeekHost`, el «Aquí» de lo abierto que el
+   marco guardaba para la paleta y la cadena `peek.add_here`. Añadir sigue siendo el «+» del marco, el de la isla en el
+   móvil y `n`, con la hoja cerrada; su «Aquí» es el de la pantalla de debajo.
+2. **La paleta sigue siendo un `<dialog>` modal.** No existía solo por el «+»: ⌘K también la abre con la hoja abierta,
+   que es un modal, y fuera de la capa superior quedaría inerte debajo. Se quedan el `<dialog>`, su Esc que no llega a
+   la hoja y la vuelta del foco.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el PR: vuelve el «+» de ADR-305 § 5.

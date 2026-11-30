@@ -46,9 +46,6 @@
     depth?: number;
     /** El móvil: la hoja desde abajo con sus gestos. */
     phone?: boolean;
-    /** El «+» propio de la hoja (ADR-305): la hoja tapa el del marco, así que
-        la cabeza lleva el suyo, que añade en lo abierto. */
-    add?: { label: string; onadd: () => void } | null;
     /** The sheet's name for the tests: a sheet of its own («Comer») is not the ficha's. */
     testid?: string;
     onclose: (opts?: ClosePeekOptions) => void;
@@ -66,7 +63,6 @@
     contentKey = '',
     depth = 1,
     phone = false,
-    add = null,
     testid = 'peek',
     onclose,
     onback,
@@ -347,18 +343,6 @@
         <span class="peek__where" data-testid="peek-where">{where}</span>
       {/if}
       <span class="peek__tools">
-        {#if add}
-          <!-- Con aro, sin relleno: el relleno es el del marco (ADR-282). -->
-          <button
-            type="button"
-            class="peek__add"
-            aria-label={add.label}
-            title={add.label}
-            data-testid="peek-add"
-            onclick={add.onadd}
-            ><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2.5v9M2.5 7h9" /></svg></button
-          >
-        {/if}
         {#if full}
           <a class="block-head__act" href={full.href} data-peek="off" data-testid="peek-full">{full.label}</a>
         {/if}
@@ -523,34 +507,6 @@
     .peek__x:hover {
       background: var(--bg-box-hover);
     }
-    .peek__add {
-      display: inline-grid;
-      place-items: center;
-      inline-size: var(--sheet-close);
-      block-size: var(--sheet-close);
-      padding: 0;
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-circle);
-      background: transparent;
-      color: var(--heading-color);
-      cursor: pointer;
-      transition: border-color var(--transition);
-    }
-    .peek__add svg {
-      inline-size: 0.875rem;
-      block-size: 0.875rem;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: var(--mark-stroke);
-      stroke-linecap: round;
-    }
-    .peek__add:hover {
-      border-color: var(--text-muted);
-    }
-    .peek__add:focus-visible {
-      outline: var(--focus-width) solid var(--focus-color);
-      outline-offset: var(--focus-offset);
-    }
 
     .peek__body {
       flex: 1;
@@ -587,13 +543,6 @@
     }
     .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back):hover {
       background: var(--surface-focus-act-hover);
-    }
-    .peek__sheet:has(:global(.ficha__head)) .peek__add {
-      border-color: var(--surface-focus-rule);
-      color: var(--surface-focus-ink);
-    }
-    .peek__sheet:has(:global(.ficha__head)) .peek__add:hover {
-      border-color: var(--surface-focus-muted);
     }
     .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act) {
       color: var(--surface-focus-muted);
