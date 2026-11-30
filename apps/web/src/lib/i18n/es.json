@@ -2880,6 +2880,8 @@
   "desk.decision_release": "Liberar",
   "desk.decision_release_aria": "Liberar {name}",
   "desk.decision_released": "{name}, liberada.",
+  "desk.hold_confirmed": "Opción confirmada.",
+  "desk.hold_released": "Opción soltada.",
   "desk.door_holds": "{n} por decidir",
   "ics.in_hour": "En hour: {url}",
   "proforma.title": "Proforma",

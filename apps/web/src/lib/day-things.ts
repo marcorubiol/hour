@@ -58,3 +58,12 @@ export function soleThing(points: readonly AgendaPoint[]): AgendaPoint | null {
   const ids = new Set(points.map((p) => `${p.ref.of}:${p.ref.row.id}`));
   return ids.size === 1 ? points[0]! : null;
 }
+
+/**
+ * AN OPTION WHOSE DEADLINE HAS GONE BY («opción · plazo pasado»): the card
+ * says it, so the card and the day's ficha let you decide it (confirm or
+ * release, `HoldDecide`). `expires` is the slip's (`performanceSlip`).
+ */
+export function holdPast(hold: { expires: string | null } | null | undefined, today: string): boolean {
+  return Boolean(hold?.expires && hold.expires < today);
+}

@@ -32,7 +32,10 @@
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
   import { dayHead, dayWords } from '$lib/day-head';
-  import { dayHolds, editHostOf } from '$lib/day-things';
+  import { dayHolds, editHostOf, holdPast } from '$lib/day-things';
+  import { savedMark } from '$lib/saved-mark.svelte';
+  import HoldDecide from '$lib/components/HoldDecide.svelte';
+  import SavedLine from '$lib/components/SavedLine.svelte';
   import { scopePulseInput } from '$lib/hoy';
   import { usePins } from '$lib/stores/pins.svelte';
   import { buildLineIndex, buildProjectIndex, resolveScope, type NavWorkspace, type RawLine } from '$lib/nav';
@@ -217,6 +220,24 @@
     return out;
   });
 
+  // ── 2 · An option past its deadline, decided here (revisión 30-11) ────
+  /* The card says «opción · plazo pasado»; the ficha lets you confirm it or
+     let it go with one touch. «Guardado · Deshacer» lives in the ficha, not
+     in the option's row: a let-go option leaves the day. */
+  let pastHolds = $derived(
+    perfs.filter((p) => {
+      const pt = pointOf(p.id);
+      const sl = pt ? pulseSlip(pt.ref, day, slipCtx) : null;
+      return sl?.cert === 'hold' && holdPast(sl.hold, today);
+    }),
+  );
+  const holdMark = savedMark();
+  let holdFail = $state('');
+  function holdSaved(_next: 'confirmed' | 'cancelled', undo: () => Promise<void>) {
+    holdFail = '';
+    holdMark.mark(() => void undo().catch((err: unknown) => (holdFail = err instanceof Error ? err.message : t('perf.unexpected', locale))));
+  }
+
   // ── 6 · What is missing, in one voice ──────────────────────────────────
   let stagesEl: HTMLElement | undefined = $state();
   let missing = $derived<MissingItem[]>(
@@ -239,6 +260,14 @@
 </script>
 
 {#snippet nowPiece()}
+  {#each pastHolds as p (p.id)}
+    <div class="day-record__hold">
+      <p class="day-record__hold-q">{t('record.missing_hold', locale)}{perfs.length + trips.length + others.length > 1 ? ` · ${p.venue?.name ?? p.venue_name ?? p.city ?? ''}` : ''}</p>
+      <HoldDecide id={p.id} status={p.status} {locale} variant="piece" onsaved={holdSaved} onfailed={(m) => (holdFail = m)} />
+    </div>
+  {/each}
+  <SavedLine saved={holdMark} {locale} testid="day-hold-saved" />
+  {#if holdFail}<p class="day-record__hold-q" role="alert">{holdFail}</p>{/if}
   {#each trips as d (d.id)}
     <TripDeparture trip={d} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {now} {locale} act />
   {/each}
@@ -363,7 +392,7 @@
       {sub}
       label={t('peek.kind_day', locale)}
       testid="day-ficha"
-      now={trips.length > 0 ? nowPiece : undefined}
+      now={trips.length > 0 || pastHolds.length > 0 || holdMark.current || holdFail ? nowPiece : undefined}
       where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
       who={main || editHost?.project ? whoPiece : undefined}
       detail={agenda.points.length > 0 ? detailPiece : undefined}
@@ -382,6 +411,14 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-s);
+    }
+    .day-record__hold {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .day-record__hold-q {
+      margin: 0;
+      font-weight: 500;
     }
     .day-record__what {
       color: var(--text-muted);

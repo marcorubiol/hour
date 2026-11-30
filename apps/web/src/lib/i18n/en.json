@@ -2880,6 +2880,8 @@
   "desk.decision_release": "Release",
   "desk.decision_release_aria": "Release {name}",
   "desk.decision_released": "{name} released.",
+  "desk.hold_confirmed": "Hold confirmed.",
+  "desk.hold_released": "Hold let go.",
   "desk.door_holds": "{n} to decide",
   "ics.in_hour": "In hour: {url}",
   "proforma.title": "Pro forma",

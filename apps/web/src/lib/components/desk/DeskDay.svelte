@@ -69,7 +69,9 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
   import { dayHead, dayWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
-  import { soleThing } from '$lib/day-things';
+  import { holdPast, soleThing } from '$lib/day-things';
+  import HoldDecide from '$lib/components/HoldDecide.svelte';
+  import { addToast } from '$lib/components/Toast.svelte';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
   import { fichaPieces } from '$lib/ficha';
   import { page } from '$app/state';
@@ -375,6 +377,30 @@
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
+
+  /* «OPCIÓN · PLAZO PASADO» (revisión 30-11): what the card says it lets you
+     decide, with one touch; «Deshacer» in a toast, as «Liberar» on Hoy. */
+  let pastHold = $derived.by(() => {
+    if (!agenda || !focus || showsDay(agenda) || focus.ref.of !== 'performance') return null;
+    const sl = pulseSlip(focus.ref, agenda.day, slipCtx);
+    return sl.cert === 'hold' && holdPast(sl.hold, today) ? (focus.ref.row as PerformanceEvent) : null;
+  });
+  function holdSaved(next: 'confirmed' | 'cancelled', undo: () => Promise<void>) {
+    addToast({
+      tone: 'success',
+      message: t(next === 'confirmed' ? 'desk.hold_confirmed' : 'desk.hold_released', locale),
+      duration: 8000,
+      action: {
+        label: t('ui.undo', locale),
+        run: () =>
+          void undo().then(
+            () => addToast({ tone: 'info', message: t('ui.undone', locale) }),
+            (err: unknown) => addToast({ tone: 'danger', title: t('ui.not_undone', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
+          ),
+      },
+    });
+  }
+  const holdFailed = (message: string) => addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message });
 
   /* THE HEAD (ADR-202 § 4, ADR-207, ADR-234, ADR-256): whose and its hour,
      the line under it and how long; with several shows the day's; your
@@ -822,8 +848,11 @@
       {/if}
       {@render tomorrow()}
 
-      <!-- 2 · What touches now: «Sales a las…», «¿A qué hora salís?» /
-           «Salimos ahora», «Llego tarde». -->
+      <!-- 2 · What touches now: an option past its deadline, decided here;
+           «Sales a las…», «¿A qué hora salís?» / «Salimos ahora», «Llego tarde». -->
+      {#if pastHold}
+        {#key pastHold.id}<HoldDecide id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
+      {/if}
       {#if leaveShown}
         <!-- G3: the morning's question, answered; with its notice on the day. -->
         <p class="piece__leave" data-testid="desk-leave">

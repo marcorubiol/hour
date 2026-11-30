@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { dayAgenda } from './day-agenda';
-import { dayHolds, editHostOf, soleThing } from './day-things';
+import { dayHolds, editHostOf, holdPast, soleThing } from './day-things';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
 const TZ = 'Europe/Madrid';
@@ -81,5 +81,18 @@ describe('soleThing: which ficha the card opens', () => {
 
   test('a trip and a show are two: the card opens the day', () => {
     expect(soleThing(pointsOf([show], [trip]))).toBeNull();
+  });
+});
+
+describe('holdPast: «opción · plazo pasado» is decided where it is said', () => {
+  test('a deadline before today has gone by; today or later has not', () => {
+    expect(holdPast({ expires: '2026-08-13' }, DAY)).toBe(true);
+    expect(holdPast({ expires: DAY }, DAY)).toBe(false);
+    expect(holdPast({ expires: '2026-08-20' }, DAY)).toBe(false);
+  });
+
+  test('no deadline, no hold: nothing to decide', () => {
+    expect(holdPast({ expires: null }, DAY)).toBe(false);
+    expect(holdPast(null, DAY)).toBe(false);
   });
 });
