@@ -316,3 +316,10 @@ update public.workspace set mailout_simulator_only = true
 where id = '20000000-0000-4000-8000-000000000001';
 
 commit;
+
+-- La auditoría no guarda lo de las suites (ADR-316). La migración marca el
+-- espacio `playwright` por slug, pero en una base nueva ese espacio lo crean
+-- estos fixtures DESPUÉS de las migraciones: se marca aquí también.
+insert into private.audit_exempt_workspace (workspace_id, reason)
+select w.id, 'suites E2E y RLS' from public.workspace w where w.slug = 'playwright'
+on conflict do nothing;
