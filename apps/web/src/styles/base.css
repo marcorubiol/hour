@@ -874,6 +874,13 @@
   /* Heard, not seen: a live announcement (calm switching, ADR-139 § 5) or a
      native input under its drawn box. `--narrow`: heard everywhere, seen
      only from 48 rem up (a head a phone's headline already says, ADR-148). */
+  /* A SPACE IS ALWAYS LOWERCASE (design-system, Identidad; ADR-313): its
+     name, written by spaceName(), keeps its case inside any voice that
+     puts words in capitals (a label, a theme's titles). */
+  .space-name {
+    text-transform: none;
+  }
+
   .visually-hidden,
   .check__input {
     position: absolute;
@@ -1871,10 +1878,17 @@
     transition: background var(--transition), color var(--transition);
   }
 
-  .menu__item:hover,
+  /* A pointer passing lights a row only with a mouse: on a touch screen
+     :hover sticks to the last row touched, which then reads as chosen
+     (ADR-313). */
+  @media (hover: hover) {
+    .menu__item:hover {
+      background: var(--bg-ultra-light);
+      color: var(--heading-color);
+    }
+  }
   .menu__item:focus-visible {
     background: var(--bg-ultra-light);
-    outline: none;
     color: var(--heading-color);
   }
   /* The keyboard's place has to be SEEN (móvil #12, WCAG 2.4.7): the wash
@@ -1897,7 +1911,12 @@
     color: var(--danger-dark);
   }
 
-  .menu__item--danger:hover,
+  @media (hover: hover) {
+    .menu__item--danger:hover {
+      background: var(--tone-danger-bg);
+      color: var(--tone-danger-fg);
+    }
+  }
   .menu__item--danger:focus-visible {
     background: var(--tone-danger-bg);
     color: var(--tone-danger-fg);

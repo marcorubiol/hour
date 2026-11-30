@@ -48,6 +48,7 @@
 <RecordHead
   crumbs={[{ label: t('settings.title', locale) }, ...(workspaceName ? [{ label: t('settings.nav_space', locale) }] : [])]}
   title={workspaceName ? spaceName(workspaceName) : t('settings.nav_space', locale)}
+  spaceTitle={Boolean(workspaceName)}
 >
   {#snippet facts()}<span>{t('settings.space_sub', locale)}</span>{/snippet}
 </RecordHead>

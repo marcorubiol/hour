@@ -4236,7 +4236,6 @@
   "scope.all": "All",
   "scope.personal": "Personal",
   "scope.picker_aria": "What you see: {scope}. Change",
-  "scope.picked": "chosen",
   "scope.more": "Show only… (a person, several things)",
   "palette.add_head": "Add",
   "palette.add_here": "Here",

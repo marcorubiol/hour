@@ -10360,3 +10360,40 @@ sentido. Quien abre una ficha va a leerla; un segundo botón junto al de cerrar 
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el PR: vuelve el «+» de ADR-305 § 5.
+
+## [2026-11-30] ADR-313 · El menú «qué ves» como leyenda, la ficha de la isla ceñida, y un espacio en minúscula también dentro de una voz en mayúsculas (enmienda ADR-281, ADR-305 y ADR-306; precisa la regla de identidad)
+
+**Contexto.** Marco, 30-11: en el menú «qué ves» una compañía («demo») parecía una fila huérfana; el monograma iba
+pegado a su nombre; las sangrías no alineaban; el hover pesaba más que lo elegido; y en el móvil las filas de 31 px se
+pisaban el alcance de 44. La cabecera del menú de la isla decía «QUÉ VES · TESTING». Y la ficha de la isla tenía
+demasiado aire y casi el mismo color que la cápsula. Diagnóstico y variantes en `build/coordination/menu-que-ves-3011/`
+(fuera de git); Marco eligió la A, «la leyenda».
+
+**Decisión.**
+1. **La compañía encabeza su grupo** con su casilla cerrada (`IdentityMark` con `space`, sin `accent`), en minúscula,
+   peso 500 y tinta de título; una raya entre compañías.
+2. **Escalera exacta:** cada nivel empieza donde empieza el texto del de arriba. Un paso (`--pick-step`) es una casilla
+   a `--scope-mark` y `--pick-name-gap` (8 px fijos) de aire entre casilla y nombre.
+3. **Filas dibujadas a `--pick-row`:** 44 en el móvil, 32 en el escritorio, sin hueco entre ellas; ningún alcance pisa
+   al vecino.
+4. **Lo elegido manda:** papel elevado, raya y ✓ en tinta de título. El hover es más flojo (`--bg-light`) y, en todos
+   los menús, solo existe con ratón (`@media (hover: hover)` en `base.css`): en iOS se quedaba pegado.
+5. **Abre en lo elegido.** Las filas son `menuitemradio` con `aria-checked`; `Menu` enfoca la marcada y desplaza la
+   lista para que su grupo empiece arriba (lo que quepa). El «elegido» oculto sobra y se va.
+6. **La ficha de la isla, ceñida:** dibujada a 28 (`--isle-chip`, 4 px de aire alrededor de la casilla de 20, alcance de
+   44 con `.hit`), en un papel un paso más oscuro que la cápsula (`--isle-chip-bg`) y la casilla de la compañía otro
+   (`--isle-chip-space`), derivados de la tinta y el papel, así que valen en claro, oscuro y cualquier tema. Tu
+   monograma, a 28, ya no es más pequeño que la ficha: igual.
+7. **La regla de la minúscula, precisada:** un espacio va siempre en minúscula, también dentro de una voz o cabecera que
+   pone mayúsculas. Ahí va en `.space-name` (`base.css`). Arreglados: la cabecera del menú de la isla, el ancla de la
+   nota de la agenda con el espacio elegido (el `<select>` cerrado pintaba la opción con su propio estilo) y, para un
+   tema que pone los títulos en mayúsculas, el título de la portada y de Ajustes del espacio (`RecordHead`
+   `spaceTitle`), la lista de espacios, la invitación y la bienvenida.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`.
+
+**Sin probar.** Los E2E `scope-url`, `lens-frame` y `mobile-guard` se actualizaron sin correrlos (piden un origen
+desplegado). Capturas de la app local con sesión simulada, a 390 y 1280, claro y oscuro, en
+`build/coordination/menu-que-ves-3011/construido/` (el antes de la isla en `antes/`).
+
+**Cómo se revierte.** Revertir el PR.

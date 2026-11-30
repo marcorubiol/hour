@@ -272,7 +272,7 @@
         <div class="set-ws" style={`--c: ${accentVar(w.slug)}`}>
           <div class="set-ws__rail"></div>
           <div class="set-ws__name">
-            <h3>{spaceName(w.name)}</h3>
+            <h3 class="space-name">{spaceName(w.name)}</h3>
           </div>
           <div class="set-ws__meta">
             {t(projectCount === 1 ? 'settings.ws_projects_one' : 'settings.ws_projects_other', locale, { n: projectCount })}

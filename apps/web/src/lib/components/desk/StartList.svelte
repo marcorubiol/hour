@@ -85,6 +85,10 @@
   let trade = $derived(tradeOf(workspace ? [workspace] : []));
   const tr = (key: string, params?: Record<string, string | number>) => t(key, locale, params, trade);
   let name = $derived(workspace ? spaceName(workspace.name) : '');
+  /** A title with the space's name in it, cut round the name so the name
+      keeps its lowercase in a theme that capitalises titles (ADR-313). */
+  const NAME = '\u0000';
+  const around = (key: string) => tr(key, { name: NAME }).split(NAME);
   let done = $derived(rows ? doneCount(rows) : 0);
   let primary = $derived(rows ? primaryStep(rows) : null);
 
@@ -105,7 +109,7 @@
 {#if phase === 'list' && rows}
   <section class="welcome start" aria-labelledby={`${id}-h`} data-testid="start-list">
     <div class="start__head">
-      <h2 class="welcome__title" id={`${id}-h`}>{tr('start.title', { name })}</h2>
+      <h2 class="welcome__title" id={`${id}-h`}>{#each around('start.title') as part, i (i)}{#if i > 0}<span class="space-name">{name}</span>{/if}{part}{/each}</h2>
       <span class="start__count">{tr('start.count', { n: done, total: rows.length })}</span>
       <button type="button" class="btn--quiet btn--s start__hide" onclick={() => markHelpSeen(START_HIDDEN_KEY)}
         >{tr('start.hide')}</button
@@ -177,7 +181,7 @@
 {:else if phase === 'closing' && rows}
   <section class="welcome start" aria-labelledby={`${id}-h`} data-testid="start-list">
     <div class="start__head">
-      <h2 class="welcome__title" id={`${id}-h`}>{tr('start.closing', { name })}</h2>
+      <h2 class="welcome__title" id={`${id}-h`}>{#each around('start.closing') as part, i (i)}{#if i > 0}<span class="space-name">{name}</span>{/if}{part}{/each}</h2>
       <span class="start__count">{tr('start.count', { n: done, total: rows.length })}</span>
     </div>
     <p class="welcome__body">{tr('start.closing_body')}</p>

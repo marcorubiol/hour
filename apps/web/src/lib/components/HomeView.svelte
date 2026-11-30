@@ -176,6 +176,7 @@
     <RecordHead
       {crumbs}
       title={spaceName(currentWorkspace.name)}
+      spaceTitle
       tools={guestHere ? [] : [{ label: t('person.edit', locale), onclick: () => (editOpen = true), testid: 'space-edit' }]}
     >
       {#snippet facts()}

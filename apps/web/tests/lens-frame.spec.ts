@@ -157,7 +157,8 @@ test.describe('the sections in the frame (ADR-140)', () => {
     expect(chipBox!.x, 'the chip inside the capsule').toBeGreaterThan(fieldBox!.x);
     expect(chipBox!.x + chipBox!.width).toBeLessThan(meBox!.x);
     expect(meBox!.x + meBox!.width, 'you inside the capsule, at its end').toBeLessThan(fieldBox!.x + fieldBox!.width);
-    expect(meBox!.height, 'your monogram, drawn smaller than the chip').toBeLessThan(chipBox!.height);
+    // The chip drawn close round its cells (ADR-313): no taller than your monogram's 28.
+    expect(meBox!.height, 'your monogram, drawn no bigger than the chip').toBeLessThanOrEqual(chipBox!.height + 0.5);
     expect(addBox!.x, 'the «+» alone, after the capsule').toBeGreaterThan(fieldBox!.x + fieldBox!.width);
     expect(addBox!.height).toBeCloseTo(fieldBox!.height, 0);
     expect(chipBox!.height).toBeLessThan(fieldBox!.height);
@@ -165,7 +166,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await expect(isle.locator('.field__glass')).toBeVisible();
     // The chip's menu is what you see, and nothing of yours.
     await chip.click();
-    await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toBeVisible();
+    await expect(page.getByRole('menuitemradio', { name: 'All', exact: true })).toBeVisible();
     await expect(page.getByRole('menuitem', { name: 'All settings' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
     await page.keyboard.press('Escape');
@@ -176,7 +177,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
     const settingsBox = (await settings.boundingBox())!;
     expect(settingsBox.y + settingsBox.height, 'the menu opens up').toBeLessThanOrEqual(meBox!.y);
-    await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('menuitemradio', { name: 'All', exact: true })).toHaveCount(0);
     await page.keyboard.press('Escape');
     // No rail on a phone: the clock goes to Hoy and opens nothing (ADR-202 § 10).
     await expect(page.locator('#shell-rail')).toBeHidden();

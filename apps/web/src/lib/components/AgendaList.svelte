@@ -825,7 +825,12 @@
                   onkeydown={(e) => noteKeydown(e, day)}
                 ></textarea>
                 {#if opts.length > 1}
-                  <select class="ag__note-anchor" bind:value={noteAnchorKey} disabled={notePending}>
+                  <select
+                    class="ag__note-anchor"
+                    class:ag__note-anchor--space={noteAnchorKey === '' && noteFallbackIsSpace}
+                    bind:value={noteAnchorKey}
+                    disabled={notePending}
+                  >
                     {#each opts as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
                     <option value="" class:ag__note-anchor--space={noteFallbackIsSpace}>{noteFallbackLabel}</option>
                   </select>
