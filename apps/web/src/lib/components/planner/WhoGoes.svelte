@@ -176,12 +176,19 @@
   /* ONE READING OF WHO GOES (Neon B7, `attendance`): once anybody has
      answered, who said «voy»; then who will not go and who has not answered,
      as Hoy says it («Marco sin contestar»). */
+  /* A name nobody can read (not on the team feed, or not yet loaded) is left
+     out of the line: «—» alone read as a broken empty (30-11). With nobody
+     left, the line says «Nadie apuntado aún» and the verb is «+ Voy». */
+  const known = (personId: string) => names.get(personId) ?? picked.get(personId) ?? null;
+  const said = (ids: readonly string[]) => ids.map(known).filter((n): n is string => Boolean(n));
   let goingLine = $derived.by(() => {
     const a = attendance({ roster: rosterIds, commitments: words });
     const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
-    const out = [...a.out.keys()].map((id) => t('commitment.line_not_going', locale, { name: nameOf(id) }));
-    const open = a.open.length ? t('planner.cast_open', locale, { names: a.open.map(nameOf).join(', ') }) : '';
-    return [a.going.length > 0 ? list.format(a.going.map(nameOf)) : '', ...out, open].filter(Boolean).join(' · ');
+    const going = said(a.going);
+    const out = said([...a.out.keys()]).map((name) => t('commitment.line_not_going', locale, { name }));
+    const openNames = said(a.open);
+    const open = openNames.length ? t('planner.cast_open', locale, { names: openNames.join(', ') }) : '';
+    return [going.length > 0 ? list.format(going) : '', ...out, open].filter(Boolean).join(' · ');
   });
 </script>
 
