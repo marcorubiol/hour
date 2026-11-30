@@ -522,12 +522,12 @@
       display: none;
     }
 
-    /* WARM PAPER COLUMN (--bg parchment + crisp raised --bg-ultra-light cards) */
+    /* CONTINUOUS WARM EDITORIAL PAPER (--bg ground, hairline dividers, no card boxes) */
     .ficha__paper {
       display: flex;
       flex-direction: column;
-      gap: var(--space-m);
-      padding-block-start: var(--space-m);
+      gap: 0;
+      padding-block-start: var(--space-xs);
       min-inline-size: 0;
     }
     .ficha__piece {
@@ -535,11 +535,16 @@
       flex-direction: column;
       gap: var(--space-s);
       min-inline-size: 0;
-      padding: var(--space-m);
-      background: var(--bg-ultra-light);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-l);
-      box-shadow: var(--box-shadow-1);
+      padding: var(--space-l) 0;
+      background: none;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .ficha__piece:first-child {
+      border-block-start: 0;
+      padding-block-start: var(--space-m);
     }
     .ficha__piece:empty {
       display: none;
@@ -597,13 +602,16 @@
       .ficha--split .ficha__paper {
         min-block-size: 0;
         overflow-y: auto;
-        padding: calc(var(--sheet-close) + var(--space-m)) var(--space-l) var(--space-xxl);
+        padding: calc(var(--sheet-close) + var(--space-s)) var(--space-xl) var(--space-xxl);
         background: var(--bg);
-        gap: var(--space-m);
+        gap: 0;
+      }
+      .ficha--split .ficha__piece {
+        max-inline-size: 34rem;
       }
     }
 
-    /* Shared section & tactile card grammar inside Ficha paper */
+    /* Shared section & editorial row grammar inside Ficha paper */
     .ficha :global(.ficha-section) {
       display: flex;
       flex-direction: column;
@@ -613,11 +621,19 @@
     }
     .ficha :global(.ficha-section__head) {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: var(--space-s);
       margin: 0;
       padding: 0;
+    }
+    .ficha :global(.ficha-section__meta) {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-faint);
+      white-space: nowrap;
     }
     .ficha__piece :global(.block-title) {
       margin: 0;
@@ -625,7 +641,7 @@
     }
     .ficha :global(.ficha-row) {
       display: grid;
-      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
+      grid-template-columns: var(--ficha-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       margin: 0;
@@ -636,6 +652,13 @@
     .ficha :global(.ficha-row:last-child) {
       border-block-end: 0;
       padding-block-end: 0;
+    }
+    .ficha :global(.ficha-row__act) {
+      justify-self: end;
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      white-space: nowrap;
     }
     .ficha :global(.ficha-row__note) {
       display: block;
@@ -653,7 +676,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Tactile people chips & contact strips */
+    /* Tactile people chips & contact rows */
     .ficha :global(.ficha-chips) {
       display: flex;
       flex-wrap: wrap;
@@ -661,16 +684,40 @@
       align-items: center;
     }
     .ficha :global(.ficha-person) {
+      appearance: none;
       display: inline-flex;
       align-items: center;
       gap: var(--space-xs);
       padding: var(--space-2xs) var(--space-s) var(--space-2xs) var(--space-2xs);
       border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-pill);
-      background: var(--bg);
+      border-radius: var(--radius-circle);
+      background: var(--bg-ultra-light);
       color: var(--heading-color);
+      font: inherit;
       font-size: var(--text-s);
       line-height: 1.2;
+    }
+    .ficha :global(button.ficha-person) {
+      cursor: pointer;
+    }
+    @media (hover: hover) {
+      .ficha :global(button.ficha-person:hover) {
+        border-color: var(--border-color-dark);
+        background: var(--bg-box);
+      }
+    }
+    .ficha :global(.ficha-person--out) {
+      color: var(--text-faint);
+      background: transparent;
+    }
+    .ficha :global(.ficha-person--out .ficha-person__name) {
+      text-decoration: line-through;
+    }
+    .ficha :global(.ficha-person--open) {
+      border-style: dashed;
+      border-color: var(--border-color-dark);
+      background: transparent;
+      color: var(--text-muted);
     }
     .ficha :global(.ficha-avatar) {
       display: inline-grid;
@@ -679,7 +726,6 @@
       block-size: 1.5rem;
       border-radius: var(--radius-circle);
       background: var(--bg-light);
-      border: var(--line-hairline) solid var(--border-color-light);
       color: var(--heading-color);
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
@@ -691,10 +737,8 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--space-s);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
+      padding-block: var(--space-xs);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
     .ficha :global(.ficha-contact__who) {
       display: flex;
@@ -723,7 +767,7 @@
       min-block-size: var(--control-size-s);
       padding: 0 var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-pill);
+      border-radius: var(--radius-circle);
       background: var(--bg-ultra-light);
       color: var(--heading-color);
       font: inherit;
@@ -739,38 +783,30 @@
       }
     }
 
-    /* Tactile Bolo / deal summary banner inside Dinero */
-    .ficha :global(.ficha-deal) {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-xs) var(--space-s);
-      padding: var(--space-s) var(--space-m);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
-    }
-    .ficha :global(.ficha-deal__meta) {
+    /* Team-only private note enclosure: the ONE dashed box on paper (Rule 20) */
+    .ficha :global(.ficha-note) {
       display: grid;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
+      gap: var(--space-xs);
+      padding: var(--space-s) var(--space-m);
+      border: var(--line-hairline) dashed var(--signal-team-edge);
+      border-radius: var(--radius-m);
+      transition: border-color var(--transition);
     }
-    .ficha :global(.ficha-deal__sub) {
-      font-size: var(--text-xs);
-      color: var(--text-muted);
+    .ficha :global(.ficha-note:focus-within) {
+      border-color: var(--border-color-dark);
     }
-    .ficha :global(.ficha-deal__right) {
+    .ficha :global(.ficha-note:has(.ynotes--remote)) {
+      border-color: var(--info);
+    }
+    .ficha :global(.ficha-note__label) {
       display: inline-flex;
-      align-items: baseline;
-      gap: var(--space-s);
-      flex: none;
-    }
-    .ficha :global(.ficha-deal__amount) {
-      font-size: var(--text-m);
-      font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      color: var(--heading-color);
+      align-items: center;
+      gap: var(--space-2xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing);
+      text-transform: uppercase;
+      color: var(--text-faint);
     }
 
     .ficha :global(.ficha-add) {
@@ -782,19 +818,20 @@
       min-block-size: var(--control-size-s);
       padding: 0 var(--space-s);
       border: var(--line-hairline) dashed var(--border-color-dark);
-      border-radius: var(--radius-pill);
+      border-radius: var(--radius-circle);
       background: transparent;
       color: var(--text-muted);
       font: inherit;
       font-size: var(--text-xs);
       font-weight: 500;
       cursor: pointer;
+      transition: background var(--transition), border-color var(--transition), color var(--transition);
     }
     @media (hover: hover) {
       .ficha :global(.ficha-add:hover) {
         border-style: solid;
         background: var(--bg-box);
-        color: var(--heading-color);
+        color: var(--text-color);
       }
     }
     @media (pointer: coarse) {
@@ -827,13 +864,6 @@
       .ficha :global(.ficha-act:hover) {
         background: var(--bg-box-hover);
       }
-      .ficha__card :global(.ficha-act:hover) {
-        background: var(--surface-focus-act-hover);
-      }
-    }
-    .ficha__card :global(.ficha-act) {
-      background: var(--surface-focus-act);
-      color: var(--surface-focus-ink);
     }
     .ficha__card :global(.pass__in) {
       min-inline-size: 0;
@@ -844,7 +874,7 @@
       color: inherit;
       font: inherit;
       font-size: max(var(--text-field-min), 1em);
-      color-scheme: dark;
+      color-scheme: var(--surface-focus-scheme);
     }
     .ficha__card :global(.pass__in:focus) {
       outline: none;
@@ -859,16 +889,18 @@
     }
     .ficha__card :global(.pass__btn) {
       padding: var(--space-2xs) var(--space-s);
-      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--btn-border-radius);
-      background: var(--surface-focus-act);
+      background: var(--bg-box);
       color: inherit;
       font: inherit;
       font-size: var(--text-s);
       cursor: pointer;
     }
-    .ficha__card :global(.pass__btn:hover) {
-      background: var(--surface-focus-act-hover);
+    @media (hover: hover) {
+      .ficha__card :global(.pass__btn:hover) {
+        background: var(--bg-box-hover);
+      }
     }
     .ficha__money {
       font-size: var(--text-s);

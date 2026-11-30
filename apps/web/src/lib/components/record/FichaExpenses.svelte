@@ -3,9 +3,9 @@
    * FichaExpenses — gastos de una función, bolo o proyecto, visibles Y
    * editables para TODO el equipo (`read:performance` o `read:money`).
    *
-   * Cualquiera en gira ve lo que se ha gastado y puede tocar «+ Gasto» para
-   * apuntar gasolina, peajes, comidas o hotel con foto de ticket sin necesitar
-   * permiso de cuentas (`read:money`).
+   * Sin cajas anidadas: cabecera en `.ficha-row` (`GASTOS` | total | `+ Gasto`
+   * en cápsula discontinua) y lista en filas con filete fino. Un vacío no dice
+   * frase triste: la acción `+ Gasto` ya habla por sí sola.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
@@ -122,17 +122,17 @@
 </script>
 
 <div class="fexp" data-testid="ficha-expenses">
-  <div class="fexp__head">
-    <span class="fexp__title">
-      <span class="ficha-row__label">{t('ficha.expenses', locale)}</span>
-      {#if totals.length > 0}<span class="fexp__total">{totals.join(' + ')}</span>{/if}
+  <div class="ficha-row fexp__head-row">
+    <span class="ficha-row__label">{t('ficha.expenses', locale)}</span>
+    <span class="fexp__total">{totals.join(' + ')}</span>
+    <span class="ficha-row__act">
+      <button
+        type="button"
+        class="ficha-add hit"
+        data-testid="ficha-add-expense"
+        onclick={handleAddClick}
+      >{t('books.add_expense_short', locale)}</button>
     </span>
-    <button
-      type="button"
-      class="fexp__add"
-      data-testid="ficha-add-expense"
-      onclick={handleAddClick}
-    >{t('books.add_expense_short', locale)}</button>
   </div>
 
   {#if quickOpen && onAddFixture}
@@ -171,7 +171,7 @@
           <div class="fexp__main">
             <span class="fexp__desc">{e.description}</span>
             <span class="fexp__meta">
-              <span class="fexp__cat">{categoryLabel(e.category, locale)}</span>{#if e.paid_by_name}<span>{e.paid_by_name}</span>{/if}{#if e.reimbursed}<span>{t('books.reimbursed', locale)}</span>{/if}{#if e.receipt_url}<a
+              {categoryLabel(e.category, locale)}{#if e.paid_by_name}{' · '}{e.paid_by_name}{/if}{#if e.reimbursed}{' · '}{t('books.reimbursed', locale)}{/if}{#if e.receipt_url}{' · '}<a
                   class="fexp__ticket"
                   href={e.receipt_url}
                   target="_blank"
@@ -192,8 +192,6 @@
         </li>
       {/each}
     </ul>
-  {:else if !$expensesQuery.isLoading}
-    <p class="fexp__empty">{t('ficha.expenses_none', locale)}</p>
   {/if}
 </div>
 
@@ -207,46 +205,13 @@
       display: grid;
       gap: var(--space-xs);
     }
-    .fexp__head {
-      display: flex;
+    .fexp__head-row {
       align-items: center;
-      justify-content: space-between;
-      gap: var(--space-s);
-    }
-    .fexp__title {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-xs);
     }
     .fexp__total {
-      display: inline-flex;
-      align-items: center;
-      padding: 0 var(--space-xs);
-      block-size: 1.35rem;
-      border-radius: var(--radius-pill);
-      background: var(--bg-light);
-      color: var(--heading-color);
-      font-size: var(--text-xs);
-      font-weight: 600;
       font-variant-numeric: tabular-nums;
-    }
-    .fexp__add {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--control-size-s);
-      padding: 0 var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-pill);
-      background: var(--bg);
-      color: var(--heading-color);
-      font: inherit;
-      font-size: var(--text-xs);
       font-weight: 500;
-      cursor: pointer;
-    }
-    .fexp__add:hover {
-      background: var(--bg-box-hover);
+      color: var(--heading-color);
     }
     .fexp__quick {
       display: grid;
@@ -254,7 +219,7 @@
       padding: var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius-m);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
     }
     .fexp__quick-row {
       display: grid;
@@ -268,7 +233,7 @@
       padding: var(--space-2xs) var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--btn-border-radius);
-      background: var(--bg-ultra-light);
+      background: var(--bg);
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);
@@ -293,18 +258,19 @@
       margin: 0;
       padding: 0;
       display: grid;
-      gap: var(--space-xs);
     }
     .fexp__row {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto auto;
-      align-items: center;
-      gap: var(--space-s);
-      padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
+      align-items: baseline;
+      gap: var(--space-xs) var(--space-s);
+      padding-block: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
       font-size: var(--text-s);
+    }
+    .fexp__row:last-child {
+      border-block-end: 0;
+      padding-block-end: 0;
     }
     .fexp__main {
       display: grid;
@@ -313,26 +279,10 @@
     }
     .fexp__desc {
       color: var(--heading-color);
-      font-weight: 500;
       overflow-wrap: anywhere;
     }
     .fexp__meta {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-xs);
       font-size: var(--text-xs);
-      color: var(--text-muted);
-    }
-    .fexp__cat {
-      display: inline-flex;
-      align-items: center;
-      padding: 0 var(--space-xs);
-      block-size: 1.15rem;
-      border-radius: var(--radius-pill);
-      background: var(--bg-ultra-light);
-      border: var(--line-hairline) solid var(--border-color-light);
-      font-size: var(--text-2xs);
       color: var(--text-muted);
     }
     .fexp__ticket {
@@ -342,7 +292,7 @@
     }
     .fexp__amount {
       font-variant-numeric: tabular-nums;
-      font-weight: 600;
+      font-weight: 500;
       color: var(--heading-color);
       white-space: nowrap;
     }
@@ -357,14 +307,19 @@
       font: inherit;
       cursor: pointer;
     }
-    .fexp__rm:hover {
-      background: var(--bg-ultra-light);
-      color: var(--text-color);
-    }
-    .fexp__empty {
-      margin: 0;
-      font-size: var(--text-s);
-      color: var(--text-muted);
+    @media (hover: hover) {
+      .fexp__rm {
+        opacity: 0;
+        transition: opacity var(--transition), background var(--transition);
+      }
+      .fexp__row:hover .fexp__rm,
+      .fexp__row:focus-within .fexp__rm {
+        opacity: 1;
+      }
+      .fexp__rm:hover {
+        background: var(--bg-box-hover);
+        color: var(--text-color);
+      }
     }
   }
 </style>

@@ -321,7 +321,7 @@
   {#if mapsHref(venueParts) !== null || call?.phone}
     <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
       {#if mapsHref(venueParts) !== null}
-        <MapLink class="piece__act" parts={venueParts} changeIn="settings">
+        <MapLink class="piece__act" parts={venueParts} route changeIn="settings">
           <span class="piece__act-stack">
             <span class="piece__big-word">{t('ahora.directions', locale)}</span>
             {#if mainVenue}<span class="piece__act-sub">{mainVenue}</span>{/if}

@@ -329,29 +329,23 @@
     {/if}
   </div>
 
-  <!-- 2 · Hoja de ruta (bloque de acción completo, sin columnas apretadas) -->
+  <!-- 2 · Hoja de ruta (fila alineada en la gramática de papel) -->
   {#if onShare}
-    <div class="papers__roadsheet" class:papers__roadsheet--unshared={roadsheetUnshared}>
-      <span class="papers__icon" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M2.5 4.2 6 2.8l4 1.4 3.5-1.4v9L10 13.2l-4-1.4-3.5 1.4v-9Z" />
-          <path d="M6 2.8v9M10 4.2v9" />
-        </svg>
+    <p class="ficha-row">
+      <span class="ficha-row__label">{t('roadsheet.title', locale)}</span>
+      <span class="papers__meta" class:papers__missing={roadsheetUnshared}>
+        {#if roadsheetUnshared}
+          <span class="papers__ring" aria-hidden="true"></span>{t('record.missing_roadsheet', locale)}
+        {:else}
+          {t('roadsheet.hint_venue', locale)}
+        {/if}
       </span>
-      <span class="papers__main">
-        <span class="papers__kind">{t('roadsheet.title', locale)}</span>
-        <span class="papers__meta" class:papers__missing={roadsheetUnshared}>
-          {#if roadsheetUnshared}
-            <span class="papers__ring" aria-hidden="true"></span>{t('record.missing_roadsheet', locale)}
-          {:else}
-            {t('roadsheet.hint_venue', locale)}
-          {/if}
-        </span>
+      <span class="ficha-row__act">
+        <button type="button" class="fact-act hit" data-testid="pass-share" onclick={onShare}>
+          {t(canEdit ? 'pass.share' : 'pass.see_sheet', locale)} ›
+        </button>
       </span>
-      <button type="button" class="papers__act hit" data-testid="pass-share" onclick={onShare}>
-        {t(canEdit ? 'pass.share' : 'pass.see_sheet', locale)} ›
-      </button>
-    </div>
+    </p>
   {/if}
 
   <!-- 3 · Nota para la hoja (bloque editorial cálido editable inline) -->
@@ -384,12 +378,9 @@
     </div>
   {/if}
 
-  <!-- 5 · Notas privadas (borde discontinuo de equipo, regla 20) -->
+  <!-- 5 · Notas privadas (envueltas con FichaNote por el padre) -->
   {#if privateNotes}
-    <div class="papers__private">
-      <span class="ficha-row__label">{t('ficha.private_notes', locale)}</span>
-      {@render privateNotes()}
-    </div>
+    {@render privateNotes()}
   {/if}
 </section>
 
@@ -416,20 +407,20 @@
       margin: 0;
       padding: 0;
       display: grid;
-      gap: var(--space-xs);
     }
     .papers__tile {
       display: flex;
       align-items: center;
       gap: var(--space-xs);
-      border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--radius-m);
-      background: var(--bg);
-      transition: border-color var(--transition), background var(--transition);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
+      transition: background var(--transition);
+    }
+    .papers__tile:last-child {
+      border-block-end: 0;
     }
     @media (hover: hover) {
       .papers__tile:hover {
-        border-color: var(--border-color-dark);
         background: var(--bg-box);
       }
     }
@@ -440,15 +431,15 @@
       align-items: center;
       gap: var(--space-s);
       min-block-size: var(--touch-target);
-      padding: var(--space-s);
+      padding: var(--space-xs) var(--space-xs);
       color: var(--heading-color);
       text-decoration: none;
     }
     .papers__icon {
       display: inline-grid;
       place-items: center;
-      inline-size: 2rem;
-      block-size: 2rem;
+      inline-size: 1.75rem;
+      block-size: 1.75rem;
       border-radius: var(--radius-s);
       background: var(--bg-ultra-light);
       border: var(--line-hairline) solid var(--border-color-light);
@@ -476,8 +467,8 @@
       display: inline-flex;
       align-items: center;
       padding: 0 var(--space-xs);
-      block-size: 1.2rem;
-      border-radius: var(--radius-pill);
+      block-size: 1.15rem;
+      border-radius: var(--radius-circle);
       background: var(--bg-ultra-light);
       border: var(--line-hairline) solid var(--border-color-light);
       font-size: var(--text-2xs);
@@ -499,7 +490,7 @@
       flex: none;
       inline-size: var(--control-size-s);
       block-size: var(--control-size-s);
-      margin-inline-end: var(--space-xs);
+      margin-inline-end: var(--space-2xs);
       border: 0;
       border-radius: var(--radius-circle);
       background: transparent;
@@ -507,51 +498,16 @@
       font: inherit;
       cursor: pointer;
     }
-    .papers__rm:hover {
-      background: var(--bg-ultra-light);
-      color: var(--text-color);
+    @media (hover: hover) {
+      .papers__rm:hover {
+        background: var(--bg-box-hover);
+        color: var(--text-color);
+      }
     }
     .papers__empty {
       margin: 0;
       font-size: var(--text-s);
       color: var(--text-muted);
-    }
-
-    /* Roadsheet full-width action tile */
-    .papers__roadsheet {
-      display: flex;
-      align-items: center;
-      gap: var(--space-s);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
-    }
-    .papers__roadsheet--unshared {
-      border-style: dashed;
-      border-color: var(--border-color-dark);
-    }
-    .papers__act {
-      appearance: none;
-      flex: none;
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--control-size-s);
-      padding: 0 var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-pill);
-      background: var(--bg-ultra-light);
-      color: var(--heading-color);
-      font: inherit;
-      font-size: var(--text-xs);
-      font-weight: 500;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-    @media (hover: hover) {
-      .papers__act:hover {
-        background: var(--bg-box-hover);
-      }
     }
     .papers__missing {
       display: inline-flex;
@@ -608,7 +564,7 @@
       padding: var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius-m);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
     }
     .papers__form-row {
       display: grid;
@@ -622,7 +578,7 @@
       padding: var(--space-2xs) var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--btn-border-radius);
-      background: var(--bg-ultra-light);
+      background: var(--bg);
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);
@@ -636,7 +592,7 @@
       padding: var(--space-xs) var(--space-s);
       border: var(--line-hairline) dashed var(--border-color-dark);
       border-radius: var(--btn-border-radius);
-      background: var(--bg-ultra-light);
+      background: var(--bg);
       color: var(--text-color);
       font-size: var(--text-s);
       cursor: pointer;
@@ -661,15 +617,6 @@
       font: inherit;
       font-size: var(--text-xs);
       cursor: pointer;
-    }
-
-    /* Private notes: quiet dashed team-only enclosure (Rule 20) */
-    .papers__private {
-      display: grid;
-      gap: var(--space-xs);
-      padding: var(--space-s);
-      border: var(--line-hairline) dashed var(--signal-team-edge);
-      border-radius: var(--radius-m);
     }
   }
 </style>

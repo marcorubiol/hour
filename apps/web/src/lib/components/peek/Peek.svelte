@@ -576,7 +576,8 @@
       gap: var(--space-s);
       flex: none;
     }
-    .peek__x {
+    .peek__x,
+    .peek__tools :global(.peek__x) {
       display: inline-grid;
       place-items: center;
       inline-size: var(--sheet-close);
@@ -591,8 +592,11 @@
       line-height: 1;
       cursor: pointer;
     }
-    .peek__x:hover {
-      background: var(--bg-box-hover);
+    @media (hover: hover) {
+      .peek__x:hover,
+      .peek__tools :global(.peek__x:hover) {
+        background: var(--bg-box-hover);
+      }
     }
 
     .peek__body {
@@ -653,40 +657,24 @@
       gap: 0;
     }
 
-    /* THE CARD THAT GREW (ADR-307): with a ficha inside, the sheet's bar
-       takes the ficha's dark head, so the grip, where you are and the × sit
-       on the same surface as the title, as on the card that was touched. */
-    .peek__sheet:has(:global(.ficha__head)):not(.peek__sheet--sticky) .peek__head {
-      background: var(--surface-focus);
-      color: var(--surface-focus-ink);
-    }
-    .peek__sheet:has(:global(.ficha__head)) .peek__grab {
-      z-index: 5;
-    }
-    .peek__sheet:has(:global(.ficha__head)) .peek__grip {
-      background: var(--surface-focus-faint);
-    }
-    .peek__sheet:has(:global(.ficha__head)) .peek__where {
-      color: var(--surface-focus-muted);
-    }
     .peek__sheet--sticky :is(.peek__x, .peek__back),
-    .peek__sheet--sticky .peek__tools :global(.peek__x),
-    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back),
-    .peek__sheet:has(:global(.ficha__head)) .peek__tools :global(.peek__x) {
+    .peek__sheet--sticky .peek__tools :global(.peek__x) {
       background: var(--surface-focus-act);
       color: var(--surface-focus-ink);
     }
-    .peek__sheet--sticky :is(.peek__x, .peek__back):hover,
-    .peek__sheet--sticky .peek__tools :global(.peek__x:hover),
-    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back):hover,
-    .peek__sheet:has(:global(.ficha__head)) .peek__tools :global(.peek__x:hover) {
-      background: var(--surface-focus-act-hover);
+    @media (hover: hover) {
+      .peek__sheet--sticky :is(.peek__x, .peek__back):hover,
+      .peek__sheet--sticky .peek__tools :global(.peek__x:hover) {
+        background: var(--surface-focus-act-hover);
+      }
     }
-    .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act) {
+    .peek__sheet--sticky .peek__head :global(.block-head__act) {
       color: var(--surface-focus-muted);
     }
-    .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act:hover) {
-      color: var(--surface-focus-ink);
+    @media (hover: hover) {
+      .peek__sheet--sticky .peek__head :global(.block-head__act:hover) {
+        color: var(--surface-focus-ink);
+      }
     }
     .peek__body:focus {
       outline: none;
@@ -760,6 +748,12 @@
         inset-block-start: 0;
         inset-inline: 0;
         background: transparent;
+        --bg: var(--paper-bg);
+        --bg-light: var(--paper-bg-light);
+        --bg-ultra-light: var(--paper-bg-ultra-light);
+        --bg-box: var(--paper-bg-box);
+        --bg-box-hover: var(--paper-bg-box-hover);
+        --bg-hover: var(--paper-bg-hover);
         --text-color: var(--paper-text-color);
         --heading-color: var(--paper-heading-color);
         --text-muted: var(--paper-text-muted);
@@ -775,13 +769,15 @@
       }
       .peek__sheet:has(:global(.ficha--split)) .peek__tools .peek__x,
       .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.peek__x) {
-        background: var(--bg-ultra-light);
+        background: var(--paper-bg-light);
         color: var(--paper-text-color);
-        border: var(--line-hairline) solid var(--paper-border-color-light);
+        border: 0;
       }
-      .peek__sheet:has(:global(.ficha--split)) .peek__tools .peek__x:hover,
-      .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.peek__x:hover) {
-        background: var(--bg-box-hover);
+      @media (hover: hover) {
+        .peek__sheet:has(:global(.ficha--split)) .peek__tools .peek__x:hover,
+        .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.peek__x:hover) {
+          background: var(--paper-bg-hover);
+        }
       }
       .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.block-head__act) {
         color: var(--text-muted);

@@ -39,11 +39,13 @@
     targetId: string;
     placeholder?: string;
     rows?: number;
+    /** Sin borde ni fondo de formulario (para vivir dentro de `.ficha-note`). */
+    bare?: boolean;
     /** The reader's language; defaults to the session's. */
     locale?: Locale;
   }
 
-  let { targetTable, targetId, placeholder, rows = 5, locale = appLocale() }: Props = $props();
+  let { targetTable, targetId, placeholder, rows = 5, bare = false, locale = appLocale() }: Props = $props();
 
   let shownPlaceholder = $derived(placeholder ?? t('perf.notes_placeholder_short', locale));
 
@@ -153,7 +155,7 @@
   });
 </script>
 
-<div class="ynotes" class:ynotes--remote={editingNames.length > 0} data-collab-status={status}>
+<div class="ynotes" class:ynotes--bare={bare} class:ynotes--remote={editingNames.length > 0} data-collab-status={status}>
   <!-- Live and alone is the normal case, not news: no line (ADR-154). The
        attribute stays, so the state is still readable. -->
   {#if status !== 'live' || peers > 0}
@@ -218,6 +220,26 @@
     /* Someone else has the field focused — highlighted frame (P10). */
     .ynotes--remote textarea {
       border-color: var(--info);
+    }
+
+    /* Bare mode inside `.ficha-note`: no form chrome, no resize grip. */
+    .ynotes--bare textarea {
+      box-sizing: border-box;
+      inline-size: 100%;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      resize: none;
+      field-sizing: content;
+      min-block-size: 2lh;
+      font: inherit;
+      font-size: var(--text-s);
+      line-height: 1.5;
+      color: var(--text-color);
+      outline: none;
+    }
+    .ynotes--bare textarea::placeholder {
+      color: var(--text-faint);
     }
   }
 </style>

@@ -380,6 +380,12 @@
     --paper-border-color-dark: var(--border-color-dark);
     --paper-signal-urgent: var(--signal-urgent);
     --paper-focus-color: var(--focus-color);
+    --paper-bg: var(--bg);
+    --paper-bg-light: var(--bg-light);
+    --paper-bg-ultra-light: var(--bg-ultra-light);
+    --paper-bg-box: var(--bg-box);
+    --paper-bg-box-hover: var(--bg-box-hover);
+    --paper-bg-hover: var(--bg-hover);
     --surface-focus-mark-tint: 55%;
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */
@@ -964,6 +970,7 @@
     --morph-duration: 0.2s;           /* what was touched grows into the sheet (0.42 s until 30-11) */
     /* La ficha (ADR-307): una acción del pulgar no mide menos que esto. */
     --ficha-act-min: 7.5rem;
+    --ficha-label-inline: 6rem;
     --ficha-time-col: 3.1rem;
     --ficha-dot: 0.375rem;
     --ficha-dot-active: 0.4375rem;

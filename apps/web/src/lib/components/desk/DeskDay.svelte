@@ -970,15 +970,15 @@
       >{@render actIcon('call')}<span class="piece__act-stack"
         ><span class="piece__big-word">{t('ahora.call', locale)}</span>{#if callWho}<span class="piece__act-sub">{callWho}</span>{/if}</span
       ></a
-    >{:else if key === 'map'}<MapLink class="piece__act" parts={mapParts} changeIn="settings" ariaLabel={mapAria}
+    >{:else if key === 'map'}<MapLink class="piece__act" parts={mapParts} route changeIn="settings" ariaLabel={mapAria}
       >{@render actIcon('map')}<span class="piece__act-stack"
         ><span class="piece__big-word">{t('ahora.directions', locale)}</span>{#if mapSub}<span class="piece__act-sub">{mapSub}</span>{/if}</span
       ></MapLink
-    >{:else if key === 'stay' && stayMap}<MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
+    >{:else if key === 'stay' && stayMap}<MapLink class="piece__act" parts={stayMap} route changeIn="settings" testid="desk-stay-map"
       >{@render actIcon('stay')}<span class="piece__act-stack"
         ><span class="piece__big-word">{t('ahora.directions', locale)}</span><span class="piece__act-sub">{staySub}</span></span
       ></MapLink
-    >{:else if key === 'eat'}{#if nextMealPlace}<MapLink class="piece__act" parts={nextMealPlace.parts} changeIn="settings" ariaLabel={nextMealPlace.aria} testid="desk-eat-go"
+    >{:else if key === 'eat'}{#if nextMealPlace}<MapLink class="piece__act" parts={nextMealPlace.parts} route changeIn="settings" ariaLabel={nextMealPlace.aria} testid="desk-eat-go"
       >{@render actIcon('eat')}<span class="piece__act-stack"
         ><span class="piece__big-word">{t('ahora.directions', locale)}</span><span class="piece__act-sub">{nextMealPlace.sub}</span></span
       ></MapLink

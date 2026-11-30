@@ -12,7 +12,7 @@
    * it opens the href it shows.
    */
   import { onMount, type Component, type Snippet } from 'svelte';
-  import { mapsHref, type MapsApp } from '$lib/ahora';
+  import { mapsHref, mapsRouteHref, type MapsApp } from '$lib/ahora';
   import { mapsPref, restoreMapsApp } from '$lib/maps-app.svelte';
 
   interface Props {
@@ -22,6 +22,8 @@
     class?: string;
     testid?: string;
     ariaLabel?: string;
+    /** Open turn-by-turn directions from current location instead of a place search. */
+    route?: boolean;
     /** Another link than a search for `parts` (a route, «restaurantes cerca de…»), per app. */
     build?: (app: MapsApp) => string | null;
     /** The app when none is chosen yet, opened straight (no chooser): a place
@@ -30,12 +32,13 @@
     children: Snippet;
   }
 
-  let { parts, changeIn, class: cls, testid, ariaLabel, build, fallback, children }: Props = $props();
+  let { parts, changeIn, class: cls, testid, ariaLabel, route = false, build, fallback, children }: Props = $props();
 
   onMount(restoreMapsApp);
 
   let app = $derived(mapsPref.app ?? fallback ?? 'apple');
-  let href = $derived(build ? build(app) : mapsHref(parts, app));
+  let routeBuild = $derived(build ?? (route ? (a: MapsApp) => mapsRouteHref(parts, a) : undefined));
+  let href = $derived(routeBuild ? routeBuild(app) : mapsHref(parts, app));
   /** Asks which app on the first tap: only with neither a choice nor a fallback. */
   let asks = $derived(!mapsPref.app && !fallback);
 
@@ -81,5 +84,5 @@
 {/if}
 
 {#if Chooser}
-  <Chooser bind:open={chooserOpen} {parts} {changeIn} {build} current={mapsPref.app} />
+  <Chooser bind:open={chooserOpen} {parts} {changeIn} build={routeBuild} current={mapsPref.app} />
 {/if}

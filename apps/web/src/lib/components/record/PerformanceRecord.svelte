@@ -89,6 +89,8 @@
   import FichaTalk from './FichaTalk.svelte';
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
+  import FichaNote from './FichaNote.svelte';
+  import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import type { EatTarget } from '$lib/components/EatSheet.svelte';
   import { peekSheet } from '$lib/peek.svelte';
   import type { MissingItem } from '$lib/components/MissingBand.svelte';
@@ -2119,7 +2121,7 @@
         {/snippet}
         {#snippet privateNotes()}
           {#if canEdit}
-            <YNotes
+            <FichaNote
               targetTable="performance"
               targetId={perf!.id}
               placeholder={t('perf.notes_placeholder', locale)}
@@ -2134,12 +2136,10 @@
       <section class="ficha-section" aria-label={t('ficha.money', locale)} data-testid="ficha-money">
         <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
         {#if boloHead || (boloReadable && currentBolo && perf!.project)}
-          <div class="ficha-deal" data-testid="perf-bolo-head">
-            <div class="ficha-deal__meta">
-              <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
-              <span>{@render boloFacts()}</span>
-            </div>
-            {#if boloHead?.href}<a class="ficha-call hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a>{/if}
+          <div class="ficha-row" data-testid="perf-bolo-head">
+            <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
+            <span>{@render boloFacts()}</span>
+            {#if boloHead?.href}<span class="ficha-row__act"><a class="fact-act hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a></span>{/if}
           </div>
         {/if}
         <FichaExpenses
@@ -2160,7 +2160,7 @@
         triggerClass="peek__x"
         triggerAttrs={{ 'data-testid': 'ficha-more' }}
       >
-        {#snippet trigger()}<span aria-hidden="true">···</span>{/snippet}
+        {#snippet trigger()}<MoreGlyph />{/snippet}
         {#snippet children({ close })}
           {#if perf!.project}
             <li role="none">
@@ -2199,7 +2199,7 @@
         <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
           {#each shown as a (a.id)}
             {#if a.map}
-              <MapLink class="piece__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}>
+              <MapLink class="piece__act" parts={a.map} route changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}>
                 <span class="piece__act-stack"><span class="piece__big-word">{a.label}</span></span>
               </MapLink>
             {:else}

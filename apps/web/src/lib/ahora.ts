@@ -109,6 +109,35 @@ export function mapsHref(parts: readonly (string | null | undefined)[], app: Map
   return `https://maps.apple.com/?q=${e}`;
 }
 
+/**
+ * Turn-by-turn directions from wherever the person is right now (omitting the
+ * origin lets Apple Maps, Google Maps and Waze use the device's current
+ * location on both phone and desktop).
+ */
+export function mapsRouteHref(
+  parts: readonly (string | null | undefined)[],
+  app: MapsApp = 'apple',
+  opts: { ll?: string | null; placeId?: string | null; drive?: boolean } = {},
+): string | null {
+  const q = parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').join(', ');
+  const dest = opts.ll?.trim() || q;
+  if (!dest) return null;
+  const e = encodeURIComponent(dest);
+  if (app === 'google') {
+    return (
+      `https://www.google.com/maps/dir/?api=1&destination=${e}` +
+      (opts.placeId ? `&destination_place_id=${encodeURIComponent(opts.placeId)}` : '') +
+      (opts.drive ? '&travelmode=driving' : '')
+    );
+  }
+  if (app === 'waze') {
+    return opts.ll?.trim()
+      ? `https://waze.com/ul?ll=${e}&navigate=yes`
+      : `https://waze.com/ul?q=${e}&navigate=yes`;
+  }
+  return `https://maps.apple.com/?daddr=${e}` + (opts.drive ? '&dirflg=d' : '');
+}
+
 // ── Parking, load access: fixed keys in `logistics` ──────────────────────
 
 /**

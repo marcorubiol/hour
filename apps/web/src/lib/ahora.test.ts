@@ -12,6 +12,7 @@ import {
   isMapsApp,
   logisticsLines,
   mapsHref,
+  mapsRouteHref,
   minutesTo,
   telHref,
   venueCall,
@@ -70,6 +71,19 @@ describe('who to call at the venue', () => {
     expect(isMapsApp('google')).toBe(true);
     expect(isMapsApp('here')).toBe(false);
     expect(isMapsApp(null)).toBe(false);
+  });
+  test('directions links omit origin so each app routes from current location', () => {
+    const at = ['Théâtre Garonne', 'Toulouse'];
+    const q = encodeURIComponent('Théâtre Garonne, Toulouse');
+    expect(mapsRouteHref(at, 'apple')).toBe(`https://maps.apple.com/?daddr=${q}`);
+    expect(mapsRouteHref(at, 'apple', { drive: true })).toBe(`https://maps.apple.com/?daddr=${q}&dirflg=d`);
+    expect(mapsRouteHref(at, 'google')).toBe(`https://www.google.com/maps/dir/?api=1&destination=${q}`);
+    expect(mapsRouteHref(at, 'google', { placeId: 'ChIJ123', drive: true })).toBe(
+      `https://www.google.com/maps/dir/?api=1&destination=${q}&destination_place_id=ChIJ123&travelmode=driving`,
+    );
+    expect(mapsRouteHref(at, 'waze')).toBe(`https://waze.com/ul?q=${q}&navigate=yes`);
+    expect(mapsRouteHref(at, 'waze', { ll: '43.6,1.43' })).toBe('https://waze.com/ul?ll=43.6%2C1.43&navigate=yes');
+    expect(mapsRouteHref([null, '  '], 'google')).toBeNull();
   });
 });
 

@@ -21,6 +21,7 @@
 -->
 <script lang="ts">
   import BlockHead from '$lib/components/BlockHead.svelte';
+  import Menu from '$lib/components/Menu.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError } from '$lib/api';
@@ -172,51 +173,145 @@
   let picked = $state(new Map<string, string>());
   const nameOf = (personId: string) => names.get(personId) ?? picked.get(personId) ?? '—';
 
-  // The compact row: «Marco, Pau y Nil · Laia no va».
-  let editing = $state(false);
-  /* ONE READING OF WHO GOES (Neon B7, `attendance`): once anybody has
-     answered, who said «voy»; then who will not go and who has not answered,
-     as Hoy says it («Marco sin contestar»). */
-  /* A name nobody can read (not on the team feed, or not yet loaded) is left
-     out of the line: «—» alone read as a broken empty (30-11). With nobody
-     left, the line says «Nadie apuntado aún» and the verb is «+ Voy». */
+  let pickerOpen = $state(false);
   const known = (personId: string) => names.get(personId) ?? picked.get(personId) ?? null;
-  const said = (ids: readonly string[]) => ids.map(known).filter((n): n is string => Boolean(n));
-  let goingLine = $derived.by(() => {
+
+  function initialsOf(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '·';
+    if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+    return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+  }
+
+  type CompactChip = { personId: string; name: string; kind: 'roster' | 'going' | 'not_going' | 'open' };
+  let compactChips = $derived.by<CompactChip[]>(() => {
     const a = attendance({ roster: rosterIds, commitments: words });
-    const list = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
-    const going = said(a.going);
-    const out = said([...a.out.keys()]).map((name) => t('commitment.line_not_going', locale, { name }));
-    const openNames = said(a.open);
-    const open = openNames.length ? t('planner.cast_open', locale, { names: openNames.join(', ') }) : '';
-    return [going.length > 0 ? list.format(going) : '', ...out, open].filter(Boolean).join(' · ');
+    const out: CompactChip[] = [];
+    const seen = new Set<string>();
+    if (showRoster) {
+      for (const pid of rosterIds) {
+        const name = known(pid);
+        if (!name || seen.has(pid)) continue;
+        seen.add(pid);
+        out.push({ personId: pid, name, kind: 'roster' });
+      }
+    }
+    for (const pid of a.going) {
+      const name = known(pid);
+      if (!name || seen.has(pid)) continue;
+      seen.add(pid);
+      out.push({ personId: pid, name, kind: 'going' });
+    }
+    for (const pid of a.out.keys()) {
+      const name = known(pid);
+      if (!name || seen.has(pid)) continue;
+      seen.add(pid);
+      out.push({ personId: pid, name, kind: 'not_going' });
+    }
+    for (const pid of a.open) {
+      const name = known(pid);
+      if (!name || seen.has(pid)) continue;
+      seen.add(pid);
+      out.push({ personId: pid, name, kind: 'open' });
+    }
+    return out;
   });
 </script>
 
 <!-- Somebody can always be added (ADR-107), so the section is always there. -->
 {#if (showRoster && rosterIds.length > 0) || rows.length > 0 || (editable && workspaceId)}
-<section class="who" class:who--compact={compact} aria-label={t('commitment.who_goes', locale)}>
-  {#if compact}
-    <div class="who__line" data-testid="who-line">
-      <div class="who__said">
-        <!-- A block head in the ficha's voice (rule 11, ADR-319): serif. -->
-        <h3 class="block-title block-title--s">{t('commitment.who_goes', locale)}</h3>
-        <p class="who__names">{goingLine || t('commitment.none_yet', locale)}</p>
-      </div>
+{#if compact}
+  <div class="who who--compact" aria-label={t('commitment.who_goes', locale)}>
+    <div class="ficha-chips" data-testid="who-line">
+      {#each compactChips as chip (chip.personId)}
+        {#if editable && chip.kind !== 'roster'}
+          <Menu
+            label={chip.name}
+            triggerClass={`ficha-person${chip.kind === 'not_going' ? ' ficha-person--out' : chip.kind === 'open' ? ' ficha-person--open' : ''}`}
+          >
+            {#snippet trigger()}
+              <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
+              <span class="ficha-person__name">{chip.name}</span>
+              {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
+            {/snippet}
+            {#snippet children({ close })}
+              {#if chip.kind !== 'going'}
+                <li role="none">
+                  <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'going'); }}>
+                    {t('commitment.going', locale)}
+                  </button>
+                </li>
+              {/if}
+              {#if chip.kind !== 'not_going' && open}
+                <li role="none">
+                  <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'not_going'); }}>
+                    {t('commitment.not_going', locale)}
+                  </button>
+                </li>
+              {/if}
+              <li role="none">
+                <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, null); }}>
+                  {t('commitment.clear', locale)}
+                </button>
+              </li>
+            {/snippet}
+          </Menu>
+        {:else}
+          <span
+            class="ficha-person"
+            class:ficha-person--out={chip.kind === 'not_going'}
+            class:ficha-person--open={chip.kind === 'open'}
+          >
+            <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
+            <span class="ficha-person__name">{chip.name}</span>
+            {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
+          </span>
+        {/if}
+      {/each}
       {#if editable}
-        <button type="button" class="verb hit" aria-expanded={editing} onclick={() => (editing = !editing)}
-          >{goingLine ? t('commitment.change', locale) : `+ ${t('commitment.going', locale)}`}</button
-        >
+        <button
+          type="button"
+          class="ficha-add hit"
+          aria-expanded={pickerOpen}
+          onclick={() => (pickerOpen = !pickerOpen)}
+        >+ {t('commitment.going', locale)}</button>
       {/if}
     </div>
-  {:else if target === 'performance'}
+    {#if editable && pickerOpen}
+      <div class="who__add" {@attach reveal}>
+        <PersonPicker
+          options={addable}
+          {workspaceId}
+          label={t('commitment.going', locale)}
+          placeholder={`+ ${t('commitment.going', locale)}…`}
+          showLabel={false}
+          disabled={busy !== null}
+          {locale}
+          bind:text={addText}
+          onpick={async (p) => {
+            addText = '';
+            picked = new Map(picked).set(p.person_id, p.full_name);
+            await answer(p.person_id, 'going');
+            if (!deferred && !names.has(p.person_id)) {
+              void queryClient.invalidateQueries({ queryKey: ['planner-team'] });
+            }
+          }}
+        />
+      </div>
+    {/if}
+    {#if refused}
+      <p class="who__err" role="alert">{t('commitment.refused', locale)}</p>
+    {/if}
+  </div>
+{:else}
+<section class="who" aria-label={t('commitment.who_goes', locale)}>
+  {#if target === 'performance'}
     <!-- On a performance's page it is one of the record's blocks (ADR-139 § 4);
          in a date's dialog, a small head of its own. -->
     <BlockHead  title={t('commitment.who_goes', locale)} concept="cast" />
   {:else}
     <h3 class="who__h">{t('commitment.who_goes', locale)}</h3>
   {/if}
-  {#if !compact || editing}
   <ul class="who__list">
     {#if showRoster}
       {#each rosterIds as personId (personId)}
@@ -262,7 +357,7 @@
   <!-- «+ Voy»: somebody of the team, or a name that is nobody yet, created
        right here (ADR-107) and answered «voy». -->
   {#if editable}
-  <div class="who__add" {@attach compact ? reveal : null}>
+  <div class="who__add">
     <PersonPicker
       options={addable}
       {workspaceId}
@@ -286,12 +381,11 @@
   </div>
   {/if}
 
-  {/if}
-
   {#if refused}
     <p class="who__err" role="alert">{t('commitment.refused', locale)}</p>
   {/if}
 </section>
+{/if}
 {/if}
 
 <style>
@@ -300,22 +394,6 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-2xs);
-    }
-    /* The quiet row of the pass: the names in one line, one button. */
-    .who__line {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-s);
-    }
-    .who__said {
-      display: grid;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
-    }
-    .who__names {
-      margin: 0;
-      font-size: var(--text-m);
     }
     .who--compact {
       gap: var(--space-s);

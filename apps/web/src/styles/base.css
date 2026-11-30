@@ -2364,6 +2364,13 @@
   .on-focus {
     background: var(--surface-focus);
     color: var(--surface-focus-ink);
+    color-scheme: var(--surface-focus-scheme);
+    --bg: var(--surface-focus);
+    --bg-light: var(--surface-focus-act);
+    --bg-ultra-light: var(--surface-focus-act);
+    --bg-box: var(--surface-focus-act);
+    --bg-box-hover: var(--surface-focus-act-hover);
+    --bg-hover: var(--surface-focus-row-hover);
     --text-color: var(--surface-focus-ink);
     --heading-color: var(--surface-focus-ink);
     --text-muted: var(--surface-focus-muted);
@@ -2390,9 +2397,14 @@
   }
 
   /* Paper inside the piece (30-11): a menu that drops from the dark head
-     (the state, «Elegir bolo») is paper, with the page's ink. Inherited, it
-     drew the piece's light ink on paper: «Hold» and «Done» unreadable. */
+     (the state, «Elegir bolo») is paper, with the page's ink and grounds. */
   .on-focus .menu {
+    --bg: var(--paper-bg);
+    --bg-light: var(--paper-bg-light);
+    --bg-ultra-light: var(--paper-bg-ultra-light);
+    --bg-box: var(--paper-bg-box);
+    --bg-box-hover: var(--paper-bg-box-hover);
+    --bg-hover: var(--paper-bg-hover);
     --text-color: var(--paper-text-color);
     --heading-color: var(--paper-heading-color);
     --text-muted: var(--paper-text-muted);

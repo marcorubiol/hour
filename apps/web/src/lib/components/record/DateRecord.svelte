@@ -22,6 +22,8 @@
   import { passToneVar } from './RecordPass.svelte';
   import Ficha from './Ficha.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
+  import FichaNote from './FichaNote.svelte';
+  import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
@@ -29,7 +31,7 @@
   import { formatDay } from '$lib/datetime';
   import Menu from '$lib/components/Menu.svelte';
   import { daysBetween } from '$lib/away';
-  import { mapsHref } from '$lib/ahora';
+  import { mapsHref, mapsRouteHref, type MapsApp } from '$lib/ahora';
   import { closePeek } from '$lib/peek.svelte';
   import { dateFacts } from '$lib/date-record';
   import { localDayISO, viewerTimeZone } from '$lib/datetime';
@@ -48,7 +50,6 @@
   import StayBlock from '$lib/components/StayBlock.svelte';
   import DayStops from '$lib/components/DayStops.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
-  import YNotes from '$lib/components/YNotes.svelte';
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
   import type { EatTarget } from '$lib/components/EatSheet.svelte';
   import { TYPE_LABEL_KEYS, type DateTypeKey } from '$lib/quick-add';
@@ -300,7 +301,7 @@
 {#snippet moreMenu()}
   {#if canEdit}
     <Menu label={t('ficha.more_actions', locale)} align="end" triggerClass="peek__x" triggerAttrs={{ 'data-testid': 'date-more' }}>
-      {#snippet trigger()}<span aria-hidden="true">···</span>{/snippet}
+      {#snippet trigger()}<MoreGlyph />{/snippet}
       {#snippet children({ close })}
         <li role="none">
           <button type="button" role="menuitem" class="menu__item" onclick={() => { close(); editOpen = true; }}>
@@ -366,7 +367,13 @@
   {@const hasMap = mapsHref(mapDest) !== null}
   {#if hasMap}
     <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
-      <MapLink class="piece__act" parts={mapDest} changeIn="settings" ariaLabel={t('stops.map_aria', locale, { name: destLabel || passPlace })}>
+      <MapLink
+        class="piece__act"
+        parts={mapDest}
+        build={(a: MapsApp) => mapsRouteHref(mapDest, a, { drive: isTrip })}
+        changeIn="settings"
+        ariaLabel={t('stops.map_aria', locale, { name: destLabel || passPlace })}
+      >
         <span class="piece__act-stack">
           <span class="piece__big-word">{t('ahora.directions', locale)}</span>
           {#if destLabel || passPlace}<span class="piece__act-sub">{destLabel || passPlace}</span>{/if}
@@ -466,8 +473,12 @@
 
 {#snippet peoplePiece()}
   {#if row?.project}
+    {@const goingCount = peopleOf({ commitments: row.commitments }).personIds.length}
     <section class="ficha-section" id="who-goes" aria-label={t('ficha.people', locale)}>
-      <h2 class="block-title block-title--s ficha-section__head">{t('ficha.people', locale)}</h2>
+      <div class="ficha-section__head">
+        <h2 class="block-title block-title--s">{t('ficha.people', locale)}</h2>
+        {#if goingCount > 0}<span class="ficha-section__meta">{goingCount}</span>{/if}
+      </div>
       <WhoGoes target="date" {id} workspaceId={row.project.workspace_id} commitments={row.commitments} compact editable={canEdit} {locale} />
     </section>
   {/if}
@@ -480,14 +491,14 @@
       {#if row.performance_id && workspaceSlug}
         <p class="ficha-row" data-slot="of">
           <span class="ficha-row__label">{t('peek.date_of_performance', locale)}</span>
-          <a class="verb hit" href={`/h/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)} ›</a>
+          <span></span>
+          <span class="ficha-row__act">
+            <a class="fact-act hit" href={`/h/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)} ›</a>
+          </span>
         </p>
       {/if}
       {#if canEdit}
-        <div class="date-record__notes">
-          <span class="ficha-row__label">{t('ficha.private_notes', locale)}</span>
-          <YNotes targetTable="date" targetId={id} placeholder={t('planner.ro_notes_ph', locale)} rows={3} {locale} />
-        </div>
+        <FichaNote targetTable="date" targetId={id} placeholder={t('planner.ro_notes_ph', locale)} {locale} />
       {/if}
     </section>
   {/if}
@@ -496,16 +507,25 @@
 {#snippet moneyPiece()}
   {#if row}
     <section class="ficha-section" aria-label={t('ficha.money', locale)}>
-      <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
+      <div class="ficha-section__head">
+        <h2 class="block-title block-title--s">{t('ficha.money', locale)}</h2>
+        <SavedLine saved={moneySaved} {locale} testid="trip-bolo-saved" />
+      </div>
       {#if showTripBolo}
-        <div class="date-record__of" data-slot="bolo" data-testid="trip-bolo">
-          <span class="eyebrow eyebrow--sub">{t('trip.bolo_label', locale)}</span>
-          <span class="date-record__bolo">
-            {#if !tripBolo && suggestedBolo}
+        <div class="ficha-row" data-slot="bolo" data-testid="trip-bolo">
+          <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
+          <span class="date-record__bolo-val" class:date-record__bolo-val--suggested={!tripBolo && Boolean(suggestedBolo)}>
+            {#if tripBolo}
+              {boloLabel(tripBolo, locale)}
+            {:else if suggestedBolo}
               <span data-testid="trip-bolo-suggested">{boloLabel(suggestedBolo, locale)}</span>
+            {/if}
+          </span>
+          <span class="ficha-row__act">
+            {#if !tripBolo && suggestedBolo}
               <button
                 type="button"
-                class="fact-act"
+                class="verb hit"
                 data-testid="trip-bolo-confirm"
                 disabled={$bindBolo.isPending}
                 onclick={() => $bindBolo.mutate(suggestedBolo!.id)}>{t('trip.bolo_confirm', locale)}</button
@@ -517,7 +537,7 @@
               triggerAttrs={{ 'data-testid': 'trip-bolo-menu' }}
             >
               {#snippet trigger()}{tripBolo
-                  ? boloLabel(tripBolo, locale)
+                  ? t('roadsheet.change', locale)
                   : suggestedBolo
                     ? t('trip.bolo_other', locale)
                     : t('trip.bolo_pick', locale)}<span class="status-caret" aria-hidden="true">▾</span>{/snippet}
@@ -551,7 +571,6 @@
                 {/if}
               {/snippet}
             </Menu>
-            <SavedLine saved={moneySaved} {locale} testid="trip-bolo-saved" />
           </span>
         </div>
       {/if}
@@ -631,26 +650,12 @@
     .date-record {
       display: contents;
     }
-    .date-record__of {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: baseline;
-      gap: var(--space-s);
-      margin: 0;
-    }
-    .date-record__of .eyebrow {
-      min-inline-size: var(--record-label-inline);
-    }
-    .date-record__bolo :global(.fact-act) {
-      white-space: normal;
-      text-align: start;
-    }
-    .date-record__bolo {
-      display: inline-flex;
-      flex-wrap: wrap;
+    .date-record__bolo-val {
       min-inline-size: 0;
-      align-items: baseline;
-      gap: var(--space-s);
+      color: var(--heading-color);
+    }
+    .date-record__bolo-val--suggested {
+      color: var(--suggest-ink);
     }
     .date-record__place-acts {
       display: flex;
@@ -669,10 +674,6 @@
       letter-spacing: var(--mono-letter-spacing);
       text-transform: uppercase;
       color: var(--surface-focus-faint);
-    }
-    .date-record__notes {
-      display: grid;
-      gap: var(--space-xs);
     }
   }
 </style>

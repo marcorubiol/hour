@@ -23,6 +23,8 @@
   import FichaTimeline, { type FichaTimelineRow } from '$lib/components/record/FichaTimeline.svelte';
   import FichaPapers, { type FichaMaterial } from '$lib/components/record/FichaPapers.svelte';
   import FichaExpenses from '$lib/components/record/FichaExpenses.svelte';
+  import FichaNote from '$lib/components/record/FichaNote.svelte';
+  import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import type { ExpenseItem } from '$lib/expense';
   import Peek from '$lib/components/peek/Peek.svelte';
   import {
@@ -777,6 +779,11 @@
             leans={gigStatus === 'option'}
             label={t('pass.label', locale)}
           >
+            {#snippet more()}
+              <button type="button" class="peek__x" aria-label={t('ficha.more_actions', locale)} onclick={() => {}}>
+                <MoreGlyph />
+              </button>
+            {/snippet}
             {#snippet tag()}
               <button
                 type="button"
@@ -939,22 +946,19 @@
                 {locale}
               >
                 {#snippet privateNotes()}
-                  <textarea class="wb__priv-area" rows="2" bind:value={gigPrivateNote}></textarea>
+                  <FichaNote {locale}>
+                    <textarea class="wb__priv-area" rows="2" bind:value={gigPrivateNote}></textarea>
+                  </FichaNote>
                 {/snippet}
               </FichaPapers>
             {/snippet}
             {#snippet money()}
               <section class="ficha-section">
                 <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
-                <div class="ficha-deal">
-                  <div class="ficha-deal__meta">
-                    <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
-                    <span class="ficha-deal__sub">2 funciones · caché acordado</span>
-                  </div>
-                  <div class="ficha-deal__right">
-                    <span class="ficha-deal__amount">5.200 €</span>
-                    <a class="ficha-call" href="#cuentas" onclick={(e) => e.preventDefault()}>{t('peek.open_books', locale)} ›</a>
-                  </div>
+                <div class="ficha-row">
+                  <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
+                  <span>2 funciones · <strong>5.200 €</strong></span>
+                  <span class="ficha-row__act"><a class="fact-act hit" href="#cuentas" onclick={(e) => e.preventDefault()}>{t('peek.open_books', locale)} ›</a></span>
                 </div>
                 <FichaExpenses
                   anchorKind="performance"
