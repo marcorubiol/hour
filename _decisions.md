@@ -10524,3 +10524,60 @@ Rollback en `build/runbooks/rollback-20261130-current-user-id.sql`; test RLS `cu
 **Sin cambio de comportamiento.** Mismas peticiones y respuestas; `CACHE_SCHEMA` sigue igual.
 
 **Cómo se revierte.** Revertir el PR; si la migración ya está aplicada, el rollback antes.
+
+## [2026-11-30] ADR-319 · La tarjeta v3: la hoja es la tarjeta abierta por en medio, con sus acciones fijas al pie, una sola voz para el tiempo y un solo «ahora» (enmienda ADR-307 § 2, § 8 y § 13, ADR-310 § 4 y § 5, ADR-311 § 3 y las reglas 6, 13, 19 y 23 del sistema de diseño)
+
+**Contexto.** Diseño aprobado: la v3 de `build/coordination/tarjeta-desde-cero/` (`v3/nota.md`, `v3/tarjeta.html`, fuera de
+git), tarea 193. La tarjeta de Hoy y su hoja enseñaban dos piezas con el mismo nombre: acciones distintas en cada tamaño,
+la cabeza de la hoja con otra etiqueta («HOY», la fecha subrayada, «Salís a las…»), el tiempo dicho seis veces en la
+gira y tres «ahora» que no coincidían (raíl, tarjeta, hoja). Marco eligió el 30-11 las cinco con sus opciones
+recomendadas, y el coordinador añadió lo que vio en producción en un viaje sin hora (tres peticiones de lo mismo, dos
+etiquetas arriba, el monograma distinto, la pastilla de estado, «Guardado para sin red», el formulario del tramo y una
+pastilla fantasma en «Te espera»). La primera versión es para personas con TDAH (`build/product-brief.md`).
+
+**Decisión.**
+1. **Las acciones son de la pieza.** La misma acción grande y las mismas dos pequeñas, en el mismo orden, al pie de la
+   tarjeta y fijas al pie de la hoja, bajo el pulgar. Una sola fuente: la tarjeta (`DeskDay`, que sigue montada bajo la
+   hoja) deja en `$lib/piece.svelte` su etiqueta, la parada que marca, lo que falta y el snippet de sus acciones; la
+   ficha que es esa tarjeta (la del día, o con una sola cosa esa cosa, ADR-309) los lee (`pieceFor`). Fuera de Hoy cada
+   ficha pone las suyas en el mismo sitio («Salimos ahora» de un viaje; la llamada y el mapa de una función). El aspecto
+   de las acciones pasa de `DeskDay` a `styles/piece-acts.css`. Dentro del detalle, los verbos son palabras junto a su
+   dato («Mapa», «Llamar»; `.verb` en `base.css`), nunca otra caja con la misma acción.
+2. **La cabeza de la hoja es la tarjeta, sin variantes.** La misma etiqueta (monograma y cuenta atrás, con su prisa),
+   la misma frase y su hora (o su hueco), la misma línea; la hoja solo añade el estado, discreto (una palabra con su
+   punto, sin caja). Fuera la fecha subrayada: el día lo dice la barra; la hora es la puerta para cambiar cuándo. Al
+   bajar, la barra de la hoja dice la cabeza en una línea (`$lib/peek-chrome`: la ficha deja ahí su línea y sus
+   acciones; `Peek` dibuja el pie y la línea). Arriba, la barra no repite el día: manda la etiqueta de la tarjeta (el
+   «dónde estás» sigue para lectores de pantalla). Fuera de hoy, la etiqueta dice también el día («Mañana · mar 1 dic»).
+3. **Una sola voz para el tiempo.** La cuenta atrás va solo en la etiqueta; si es la prisa de la pantalla, en ámbar y
+   con un paso de peso («Salid en 20 min», que con tráfico cuenta hasta su hora). Fuera la pastilla «Salid en…» y la
+   frase «Salís a las… para llegar…»; «Salís a las 9h» solo vive para llevar «Deshacer».
+4. **Un solo «ahora».** La etiqueta, el punto de la tarjeta, la parada marcada en la escaleta de la hoja (también la de
+   la función, sin punto grande) y el raíl (`agendaNow().marks`, con test) señalan la misma parada, el foco de
+   `$lib/day-agenda`. Lo que se está haciendo dice «hasta 19h» en su fila aunque el foco sea la siguiente.
+5. **El cuerpo de la hoja, con la gramática de la cabeza.** Cabeceras en serif (quién va, la escaleta, el trayecto: la
+   tapa dentro de una ficha); filas etiqueta · valor · verbo; lo vacío como «+ algo» en gris; el formulario del tramo
+   detrás de «+ tramo»; «+ Billete» sin borde discontinuo (discontinuo es «equipo»); «Falta» siempre con el aro, también
+   con prisa (aro ámbar y más grueso, nunca punto relleno), y el «+n» pegado a su verbo.
+6. **La segunda línea de la acción grande, solo cuando añade algo** (nunca «Bilbao» bajo «Mapa · Bilbao»).
+7. **El hueco es la única pregunta** (coordinador, 30-11). Mientras un viaje no tiene hora, el hueco abre las tres horas
+   con la propuesta; la acción grande ya no repite la propuesta: es lo siguiente útil (el mapa de donde sale el primer
+   tramo, o de adonde va; «Salimos ahora» cuando toca). «Falta» no vuelve a pedir la hora ni los tramos (la ruta vacía
+   ya lo dice con «+ tramo»).
+8. **De la revisión del coordinador.** El monograma de la cabeza de la hoja es el de la tarjeta (las iniciales
+   guardadas del proyecto; en la función, de la lista de proyectos, sin tocar lo que guarda la caché). «Guardado para sin
+   red» ya no sale en las fichas: solo sin red. La palabra fantasma de «Te espera» solo mientras la lectura corre de
+   verdad (`fetchStatus === 'fetching'`); un sospechoso, sin reproducir contra producción.
+
+**Sin cambios de datos.** Sin esquema ni API; las claves y la forma de lo cacheado no cambian: `CACHE_SCHEMA` sigue
+igual.
+
+**Sin probar.** Los E2E afectados (`desk.spec`, con uno nuevo para la tarjeta en la hoja; `ahora.spec`, `peek.spec`)
+se han revisado y actualizado sin correr; la hoja en Safari de iPhone. Comprobado con Playwright contra la app local
+con sesión simulada y la API interceptada, a 390 y 1280, claro y oscuro (capturas en `build/coordination/tarjeta-v3/`,
+fuera de git).
+
+**Fuera.** «Abrir completa» en el escritorio y que la acción grande cambie con el momento («Llego tarde» de camino),
+menores de la nota sin decidir.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-v3`.
