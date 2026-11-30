@@ -1,32 +1,31 @@
 /*
-  THE PIECE'S ACTS (ADR-310, ADR-319): one big action and two small, the same
-  three at the foot of Hoy's card and fixed at the foot of its sheet. On the
-  filled surface (`.on-focus`): the big one a step of fill and of weight, its
-  second line only when it adds; the small ones equal, at the thumb (rule 13).
-  It lived inside `DeskDay` until the sheet drew the same acts (one home).
+  THE PIECE'S ACTS (refined 30-11, Option B):
+  Utility links sit right under the content they describe (stable position
+  across every card, light unboxed icon links side by side at reading size),
+  and the sole protagonist control — Slide (`SlideAct`) or primary call button
+  (`.piece__big`) — ALWAYS closes the bottom of the card right under the thumb.
 */
 
 @layer components {
-  /* THE BIG ACTION (ADR-310): the whole width, a step of fill over the
-     small ones, never of size (Marco, 30-11: one headline per piece, the
-     phrase); what it opens said under its word. */
   .piece__lead-act {
     position: relative;
     z-index: 2;
     display: grid;
   }
   .piece__lead-act .piece__big {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: var(--space-2xs);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
     min-block-size: var(--piece-control);
     padding: var(--space-xs) var(--space-m);
     border: 0;
-    border-radius: var(--radius-l);
+    border-radius: var(--btn-border-radius);
     background: var(--surface-focus-act-lead);
     color: inherit;
     font: inherit;
+    font-size: var(--piece-text);
+    font-weight: var(--piece-act-weight);
     text-align: center;
     text-decoration: none;
     cursor: pointer;
@@ -45,17 +44,19 @@
     font-weight: var(--piece-act-weight);
     line-height: 1.25;
   }
-  .piece__lead-act .piece__big-sub {
-    font-size: var(--text-s);
-    color: var(--text-muted);
-    line-height: 1.35;
-  }
+  /* Utility links row: light, side-by-side even at 390 px, at reading size
+     (--piece-text) so nothing feels tiny. On the folded card (`--card`),
+     never wrap so the right-anchored team chat icon never moves off its edge. */
   .piece__acts {
     position: relative;
     z-index: 2;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--piece-act-min)), 1fr));
-    gap: var(--space-s);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2xs) var(--space-l);
+  }
+  .piece__acts--card {
+    flex-wrap: nowrap;
   }
   .piece__acts .piece__act {
     border: 0;
@@ -63,33 +64,118 @@
     cursor: pointer;
     display: inline-flex;
     align-items: center;
-    justify-content: center;
     gap: var(--space-xs);
-    min-block-size: var(--piece-control);
-    padding-block: var(--space-xs);
-    padding-inline: var(--space-m);
-    border-radius: var(--radius);
-    background: var(--surface-focus-act);
-    color: inherit;
+    min-block-size: var(--touch-target);
+    padding-block: var(--space-2xs);
+    padding-inline: var(--space-xs);
+    margin-block: calc(-1 * var(--space-2xs));
+    margin-inline: calc(-1 * var(--space-xs));
+    border-radius: var(--btn-border-radius);
+    background: transparent;
+    color: var(--surface-focus-muted);
     font-size: var(--piece-text);
     font-weight: var(--piece-act-weight);
     text-decoration: none;
     white-space: nowrap;
-    /* A button never spills (30-11): a name too long ends in «…» inside it. */
     min-inline-size: 0;
+    max-inline-size: 100%;
     overflow: hidden;
-    transition: background var(--transition);
+    transition:
+      background var(--transition),
+      color var(--transition);
   }
   .piece__acts .piece__act .piece__big-word {
     min-inline-size: 0;
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .piece__acts--stacked {
+    align-items: flex-start;
+  }
+  .piece__acts--stacked .piece__act {
+    align-items: flex-start;
+    min-block-size: var(--control-size-s);
+  }
+  .piece__acts--stacked .piece__act .piece__icon {
+    margin-block-start: var(--space-2xs);
+  }
+  .piece__acts--stacked .piece__act .piece__big-word {
+    flex: none;
+    line-height: 1.2;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .piece__act-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-inline-size: 0;
+    line-height: 1.2;
+  }
+  .piece__act-sub {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--surface-focus-faint);
+  }
   .piece__acts .piece__act:hover {
+    background: var(--surface-focus-act);
+    color: inherit;
+  }
+  /* Fixed team chat anchor at the right end of the folded card's action row
+     (Marco + Opus, 30-11): soft circular button (expands to a subtle capsule
+     with unread count), full 44px touch target via ::after, never wraps. */
+  .piece__chat {
+    position: relative;
+    flex: none;
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2xs);
+    min-inline-size: var(--control-size-s);
+    block-size: var(--control-size-s);
+    padding-inline: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: var(--surface-focus-act);
+    color: var(--surface-focus-muted);
+    font-family: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition:
+      background var(--transition),
+      color var(--transition);
+  }
+  .piece__chat::after {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--space-xs));
+  }
+  .piece__chat:hover {
     background: var(--surface-focus-act-hover);
+    color: var(--surface-focus-ink);
+    text-decoration: none;
+  }
+  .piece__chat--unread {
+    padding-inline: var(--space-s);
+    background: var(--surface-focus-act-lead);
+    color: var(--surface-focus-ink);
+  }
+  .piece__chat-n {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    font-weight: var(--signal-urgent-weight);
+    font-variant-numeric: tabular-nums;
+    color: var(--signal-urgent);
   }
   .piece__icon {
     flex: none;
     opacity: 0.85;
+  }
+  .piece__icon--chat {
+    opacity: 1;
   }
 }

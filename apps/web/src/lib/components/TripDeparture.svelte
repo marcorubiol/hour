@@ -38,8 +38,10 @@
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
+  import SlideAct from '$lib/components/SlideAct.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { dualTime, hourMark } from '$lib/datetime';
+  import { countdownParts } from '$lib/ahora';
   import { t, type Locale } from '$lib/i18n';
   import { invalidateDateFeeds } from '$lib/date';
   import { dayKeyInTz } from '$lib/planner';
@@ -50,8 +52,8 @@
     needsHour,
     nowButtonShown,
     plannedMs,
+    recommendedDeparture,
     tripDay,
-    tripTo,
     typedHour,
     watchable,
     watchesDeparture,
@@ -105,10 +107,10 @@
   const query = createQuery(
     ownedStore(() => ({
       queryKey: ['trip-departure', trip.id, piece ? 'piece' : 'compact', locale] as const,
-      // Asked only when there is something to offer: an hour to set, the day of
-      // the trip where «Salimos ahora» lives, or a departure that may still be undone;
-      // in the sheet, a departure to take off (30-11).
-      enabled: needsHour(trip, tz) || (acts && onDay) || (act && !piece && (gone || Number.isFinite(plannedMs(trip)))),
+      // Asked only when there is something to offer: a sheet chooser for an hour
+      // to set, the day of the trip where «Salimos ahora» lives, or a departure
+      // that may still be undone or taken off in the sheet.
+      enabled: (Boolean(chooser) && needsHour(trip, tz)) || (acts && onDay) || (act && !piece && (gone || Number.isFinite(plannedMs(trip)))),
       staleTime: 10 * 60_000,
       retry: false,
       meta: { persist: false },
@@ -122,7 +124,6 @@
   let zone = $derived(rights?.tz || tz);
   let asks = $derived(needsHour(trip, zone));
   let day = $derived(tripDay(trip, zone));
-  let to = $derived(tripTo(trip as Parameters<typeof tripTo>[0]));
 
   const hour = (iso: string) => hourMark(dualTime(iso, zone, viewerTz).primary).replace(/^0(\d)/, '$1');
 
@@ -161,15 +162,29 @@
   });
 
   let showAsk = $derived(asks && !local && rights?.edit === true);
-  /* HOUR'S PROPOSAL (ADR-310): the middle of the three (the usual hour, or
-     the one before the last on time), said in words, never by its blue alone. */
-  let proposal = $derived(ans && ans.hours.length ? ans.hours[Math.min(1, ans.hours.length - 1)]! : null);
-  let proposalWhy = $derived(ans?.arrive_by ? t('departure.proposed_arrive', locale, { time: hour(ans.arrive_by) }) : t('departure.proposed', locale));
+  /* ONE HONEST RECOMMENDATION: only when backed by a real arrival deadline +
+     real road duration (never invent hours). */
+  let rec = $derived(
+    ans?.arrive_by && ans?.trip_sec && ans.trip_sec > 0
+      ? recommendedDeparture({
+          day,
+          tz: zone,
+          nowMs: now.getTime(),
+          arriveByMs: Date.parse(ans.arrive_by),
+          tripSec: ans.trip_sec,
+        })
+      : null,
+  );
+  function durLabel(minutes: number): string {
+    const { h, m } = countdownParts(minutes);
+    return h === 0 ? t('desk.dur_min', locale, { m }) : m === 0 ? t('desk.dur_h', locale, { h }) : t('desk.dur_hm', locale, { h, m });
+  }
   let showNow = $derived(acts && !local?.real && rights?.go === true && nowButtonShown(trip, zone, now.getTime()));
 
   let busy = $state(false);
-  let otherOpen = $state(false);
   let otherValue = $state('');
+  let parsedOther = $derived(typedHour(day, otherValue, zone));
+  let parsedLabel = $derived(parsedOther ? hour(parsedOther) : '');
 
   function refresh() {
     invalidateDateFeeds(queryClient);
@@ -204,7 +219,6 @@
     if (busy) return;
     busy = true;
     failure = '';
-    otherOpen = false;
     // The question goes at once: a second «Sí» would be a second line on the board.
     seems = null;
     local = { at, eta: null, real };
@@ -350,7 +364,7 @@
   /* «Salimos ahora» for the host: the word says it all on the card; its line
      only where it adds (30-11), who it tells. */
   let lead = $derived<TripLead | null>(
-    showNow && !proposing && !(chooser && showAsk)
+    showNow && !proposing
       ? { word: t('departure.now', locale), hint: piece ? '' : t('departure.now_hint', locale), busy, run: () => void save(new Date().toISOString(), true) }
       : null,
   );
@@ -374,7 +388,7 @@
   }
 </script>
 
-{#if line || showAsk || (showNow && !onlead) || proposing || failure || mayClearPlan || cleared}
+{#if line || (showAsk && chooser) || (showNow && !onlead) || proposing || failure || mayClearPlan || cleared}
   <div class="tdep" class:tdep--piece={piece} data-testid="trip-departure">
     {#if line}
       <p class="tdep__line" data-testid="trip-departure-line" aria-live="polite">
@@ -418,42 +432,37 @@
     {#if failure}<p class="tdep__fail" role="alert" data-testid="trip-departure-error">{failure}</p>{/if}
 
     {#if showAsk && ans && chooser}
-      <!-- THE GAP IS THE QUESTION (ADR-319): touched, it opens Hour's three
-           hours, the proposal among them in words; nothing else asks it. -->
-      <div class="tdep__chooser" popover id={chooser} bind:this={chooserEl} use:onPaper style:position-anchor={`--${chooser}`} data-testid="trip-departure-chooser">
-        <p class="tdep__chooser-q">{to ? t('departure.ask_to', locale, { to }) : t('departure.ask', locale)}</p>
-        <div class="tdep__chooser-opts" role="group" aria-label={t('departure.ask_aria', locale)}>
-          {#each ans.hours as h (h)}
-            <button type="button" class="tdep__chip" class:tdep__chip--proposed={h === proposal} disabled={busy} onclick={() => pick(h)} data-testid="trip-departure-chip"
-              >{hour(h)}{#if h === proposal}<small>{t('departure.chip_proposed', locale)}</small>{/if}</button
-            >
-          {/each}
-        </div>
-        {#if proposal}<p class="tdep__chooser-note">{proposalWhy}</p>{/if}
+      <!-- MINIMAL CHOOSER: opened only on demand from «+ hora de salida».
+           Never invents hours; when route duration + arrival deadline are
+           known, explains why and offers ONE clickable recommended time inline.
+           Numeric keypad (`inputmode="decimal"`) accepts 9, 9.10, 9,10, 9:10,
+           9h10, 910, 0910 with live parsed preview on the submit button. -->
+      <div class="tdep__chooser" popover id={chooser} bind:this={chooserEl} use:onPaper style:position-anchor={`--${chooser}`} aria-label={t('departure.ask_aria', locale)} data-testid="trip-departure-chooser">
+        {#if rec && ans.arrive_by}
+          <p class="tdep__rec">
+            {t('departure.rec_lead', locale, { dur: durLabel(rec.durationMin), arrive: hour(ans.arrive_by) })}{' '}
+            <button type="button" class="tdep__rec-btn" disabled={busy} onclick={() => pick(rec.at)} data-testid="trip-departure-chip"
+              >{hour(rec.at)}</button
+            >{' '}
+            {t(rec.withStops ? 'departure.rec_stops' : 'departure.rec_margin', locale)}
+          </p>
+        {/if}
         <form class="tdep__other tdep__other--chooser" onsubmit={(e) => { submitOther(e); chooserEl?.hidePopover?.(); }}>
-          <label class="tdep__other-label">{t('departure.other_hour', locale)}
-            <input class="tdep__time" type="time" bind:value={otherValue} required /></label>
-          <button type="submit" class="tdep__opt tdep__opt--on" disabled={busy || !otherValue}>{t('departure.other_set', locale)}</button>
+          <input
+            class="tdep__time"
+            type="text"
+            inputmode="decimal"
+            autocomplete="off"
+            placeholder="9h30"
+            aria-label={t('departure.other_hour', locale)}
+            bind:value={otherValue}
+            data-testid="trip-departure-input"
+            required
+          />
+          <button type="submit" class="btn--primary btn--s" disabled={busy || !parsedOther} data-testid="trip-departure-submit"
+            >{parsedLabel ? t('departure.other_set_at', locale, { time: parsedLabel }) : t('departure.other_set', locale)}</button
+          >
         </form>
-      </div>
-    {:else if showAsk && ans}
-      <div class="tdep__ask" role="group" aria-label={t('departure.ask_aria', locale)} data-testid="trip-departure-ask">
-        <span class="tdep__q">{to ? t('departure.ask_to', locale, { to }) : t('departure.ask', locale)}</span>
-        <div class="tdep__opts">
-          {#each ans.hours as h (h)}
-            <button type="button" class="tdep__opt" disabled={busy} onclick={() => void save(h, false)} data-testid="trip-departure-chip">{hour(h)}</button>
-          {/each}
-          {#if otherOpen}
-            <form class="tdep__other" onsubmit={submitOther}>
-              <!-- svelte-ignore a11y_autofocus -->
-              <input class="tdep__time" type="time" bind:value={otherValue} aria-label={t('departure.other_label', locale)} autofocus required />
-              <button type="submit" class="tdep__opt tdep__opt--on" disabled={busy || !otherValue}>{t('departure.other_set', locale)}</button>
-              <button type="button" class="tdep__opt tdep__opt--quiet" aria-label={t('departure.other_close', locale)} onclick={() => (otherOpen = false)}>×</button>
-            </form>
-          {:else}
-            <button type="button" class="tdep__opt tdep__opt--quiet" onclick={() => (otherOpen = true)} data-testid="trip-departure-other">{t('departure.other', locale)}</button>
-          {/if}
-        </div>
       </div>
     {/if}
 
@@ -467,12 +476,14 @@
           <button type="button" class="tdep__opt" onclick={dismiss}>{t('departure.seems_no', locale)}</button>
         </div>
       </div>
-    {:else if showNow && !(chooser && showAsk) && !onlead}
-      <button type="button" class="tdep__now" disabled={busy} onclick={() => void save(new Date().toISOString(), true)} data-testid="trip-departure-now">
-        <span class="tdep__now-word">{t('departure.now', locale)}</span>
-        <!-- On the card the word says it all (a second line only when it adds, 30-11). -->
-        {#if !piece}<span class="tdep__now-hint">{t('departure.now_hint', locale)}</span>{/if}
-      </button>
+    {:else if showNow && !onlead}
+      <SlideAct
+        label={t('departure.now', locale)}
+        hint={piece ? '' : t('departure.now_hint', locale)}
+        disabled={busy}
+        onconfirm={() => void save(new Date().toISOString(), true)}
+        testid="trip-departure-now"
+      />
     {/if}
 
   </div>
@@ -504,8 +515,7 @@
       color: inherit;
       font: inherit;
       font-weight: 400;
-      text-decoration: underline;
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
       cursor: pointer;
     }
     /* «Quitar la salida»: a quiet verb, the text's size, never a box. */
@@ -543,7 +553,6 @@
       --tdep-scheme: var(--surface-focus-scheme);
       color: var(--tdep-ink);
     }
-    .tdep__ask,
     .tdep__seems {
       display: grid;
       gap: var(--space-xs);
@@ -551,11 +560,6 @@
     .tdep__q {
       margin: 0;
       font-weight: 500;
-    }
-    .tdep__opts {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--space-xs);
     }
     .tdep__pair {
       display: grid;
@@ -570,7 +574,7 @@
       padding-inline: var(--space-m);
       white-space: nowrap;
       border: var(--line-hairline) solid var(--tdep-rule, var(--border-color-dark));
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: var(--tdep-act, none);
       color: var(--tdep-ink, inherit);
       font: inherit;
@@ -585,9 +589,6 @@
     .tdep__opt--on {
       border-color: currentColor;
     }
-    .tdep__opt--quiet {
-      font-weight: 400;
-    }
     .tdep__opt:disabled {
       opacity: 0.5;
       cursor: default;
@@ -597,11 +598,10 @@
       flex-wrap: wrap;
       gap: var(--space-xs);
     }
-    /* THE CHOOSER: a popover over the gap (on paper, wherever it opens);
-       centred where anchors are not known. */
+    /* MINIMAL CHOOSER: compact paper popover over the trigger. */
     .tdep__chooser {
       inline-size: min(var(--chooser-inline), calc(100vw - 2 * var(--gutter)));
-      padding: var(--space-m);
+      padding: var(--space-s) var(--space-m);
       border: var(--line-hairline) solid var(--dialog-edge);
       border-radius: var(--radius-l);
       background: var(--dialog-paper);
@@ -611,7 +611,7 @@
     }
     .tdep__chooser:popover-open {
       display: grid;
-      gap: var(--space-s);
+      gap: var(--space-xs);
     }
     @supports (position-area: block-end) {
       .tdep__chooser {
@@ -621,70 +621,52 @@
         position-try-fallbacks: flip-block, flip-inline;
       }
     }
-    .tdep__chooser-q {
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: var(--text-xl);
-      line-height: 1.15;
-      color: var(--heading-color);
-    }
-    .tdep__chooser-note {
+    .tdep__rec {
       margin: 0;
       font-size: var(--text-s);
+      line-height: 1.5;
       color: var(--text-muted);
     }
-    .tdep__chooser-opts {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--space-xs);
-    }
-    .tdep__chip {
-      display: grid;
-      justify-items: center;
-      align-content: center;
-      gap: var(--space-2xs);
-      min-block-size: var(--piece-control);
-      padding: var(--space-xs);
+    /* Inline clickable recommended hour inside the sentence: crisp chip with
+       shared button radius, clearly tappable in one touch. */
+    .tdep__rec-btn {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--space-2xs) var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-m);
-      background: none;
-      color: var(--text-color);
-      font-family: var(--font-display);
-      font-size: var(--text-l);
-      line-height: 1;
+      border-radius: var(--btn-border-radius);
+      background: var(--bg-box);
+      color: var(--heading-color);
+      font: inherit;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      vertical-align: baseline;
       cursor: pointer;
+      transition:
+        background var(--transition),
+        border-color var(--transition);
     }
-    .tdep__chip:hover {
-      background: var(--bg-hover);
+    .tdep__rec-btn:hover {
+      background: var(--bg-box-hover);
+      border-color: var(--heading-color);
     }
-    .tdep__chip--proposed {
-      border-width: var(--line);
-      border-color: var(--suggest-edge);
-      background: var(--suggest-wash);
-      color: var(--suggest-ink);
-    }
-    .tdep__chip small {
-      font-family: var(--font-sans);
-      font-size: var(--text-xs);
+    .tdep__rec-btn:disabled {
+      opacity: var(--disabled-opacity);
+      cursor: default;
     }
     .tdep__other--chooser {
-      align-items: end;
-    }
-    .tdep__other-label {
-      display: grid;
-      gap: var(--space-2xs);
-      font-size: var(--text-s);
-      color: var(--text-muted);
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: stretch;
+      gap: var(--space-xs);
     }
     .tdep__other--chooser .tdep__time {
+      flex: 1 1 auto;
+      min-inline-size: 0;
       color-scheme: normal;
       color: var(--text-color);
-      border-color: var(--border-color-dark);
-    }
-    .tdep__other--chooser .tdep__opt {
-      background: none;
-      color: var(--text-color);
-      border-color: var(--text-color);
+      border-color: var(--border-color-light);
     }
     .tdep__time {
       flex: 0 1 auto;
@@ -693,46 +675,11 @@
       color-scheme: var(--tdep-scheme, normal);
       padding-inline: var(--space-s);
       border: var(--line-hairline) solid var(--tdep-rule, var(--border-color-dark));
-      border-radius: var(--radius-m);
+      border-radius: var(--field-radius);
       background: none;
       color: var(--tdep-ink, inherit);
       font: inherit;
-    }
-    /* THE BIG BUTTON: the whole width, at the thumb (design-system rule 13). */
-    .tdep__now {
-      display: grid;
-      justify-items: center;
-      gap: var(--space-2xs);
-      inline-size: 100%;
-      min-block-size: calc(var(--touch-target) * 1.5);
-      padding: var(--space-s) var(--space-m);
-      border: 0;
-      border-radius: var(--radius);
-      background: var(--tdep-act, var(--bg-box-hover));
-      color: var(--tdep-ink, inherit);
-      font: inherit;
-      cursor: pointer;
-      transition: background var(--transition);
-    }
-    /* On the card, one line: the main act by its fill and weight, not its height. */
-    .tdep--piece .tdep__now {
-      min-block-size: var(--field-size);
-      padding-block: var(--space-xs);
-      border-radius: var(--radius-l);
-    }
-    .tdep__now:hover {
-      background: var(--tdep-act-hover, var(--bg-hover));
-    }
-    .tdep__now:disabled {
-      opacity: 0.6;
-    }
-    .tdep__now-word {
-      font-size: var(--text-l);
-      font-weight: 600;
-    }
-    .tdep__now-hint {
-      font-size: var(--text-xs);
-      color: var(--tdep-faint, var(--text-muted));
+      font-variant-numeric: tabular-nums;
     }
   }
 </style>

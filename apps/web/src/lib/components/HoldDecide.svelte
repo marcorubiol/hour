@@ -87,7 +87,7 @@
       padding-block: 0;
       padding-inline: var(--space-m);
       border: var(--line-hairline) solid var(--hold-rule, var(--border-color-dark));
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: var(--hold-act, none);
       color: var(--hold-ink, inherit);
       font: inherit;

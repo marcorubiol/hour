@@ -74,7 +74,7 @@
     }
     .perf-rows__link:hover,
     .perf-rows__link:focus-visible {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .perf-rows__note {

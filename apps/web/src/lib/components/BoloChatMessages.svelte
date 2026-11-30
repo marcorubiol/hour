@@ -102,7 +102,7 @@
       color: var(--text-muted);
       font: inherit;
       font-size: var(--text-s);
-      text-decoration: underline;
+      text-decoration: none;
       cursor: pointer;
     }
     .bchat__list {

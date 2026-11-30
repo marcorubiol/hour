@@ -452,7 +452,7 @@
       min-inline-size: 2.25rem;
       min-block-size: 2.25rem;
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: none;
       color: inherit;
       font: inherit;

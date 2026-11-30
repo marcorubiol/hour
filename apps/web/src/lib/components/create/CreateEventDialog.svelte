@@ -1305,15 +1305,11 @@
       user-select: none;
     }
     .qa__mark {
-      text-decoration-line: underline;
-      text-decoration-color: var(--said-mark);
-      text-decoration-thickness: var(--said-mark-width);
-      text-underline-offset: var(--said-mark-offset);
-      text-decoration-skip-ink: none;
+      background: var(--suggest-wash);
+      border-radius: var(--radius-xs);
     }
     .qa__mark--unused {
-      text-decoration-style: dotted;
-      text-decoration-color: var(--said-mark-unused);
+      background: var(--bg-box);
     }
     .qa__note {
       margin: 0;

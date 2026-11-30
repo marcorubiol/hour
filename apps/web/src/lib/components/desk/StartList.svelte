@@ -287,9 +287,7 @@
     }
     .start__fact a {
       color: var(--text-color);
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
     }
     .start__acts {
       display: flex;

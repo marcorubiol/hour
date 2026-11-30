@@ -105,8 +105,7 @@
       text-wrap: pretty;
     }
     a.steps__a:hover .steps__s {
-      text-decoration: underline;
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
   }
 </style>

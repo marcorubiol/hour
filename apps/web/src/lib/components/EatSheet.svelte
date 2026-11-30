@@ -980,7 +980,7 @@
     /* «Evitar» is said, not alarmed: no red outside a clash (review B4). */
     .eat__kind[data-kind='avoid'] {
       color: var(--text-muted);
-      text-decoration: underline dotted;
+      text-decoration: none;
     }
     .eat__veg {
       display: inline-flex;
@@ -1027,7 +1027,7 @@
       min-inline-size: var(--field-size);
       padding-inline: var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: none;
       color: var(--heading-color);
       font: inherit;
@@ -1107,8 +1107,7 @@
       color: inherit;
       font: inherit;
       font-size: var(--text-s);
-      text-decoration: underline;
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
       cursor: pointer;
     }
     /* Four places to look on a phone: one row of tabs at a field's height, scrolling if it must (review B8). */
@@ -1141,7 +1140,7 @@
       justify-content: center;
       min-block-size: calc(var(--field-size) + var(--space-xs));
       padding-inline: var(--space-m);
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: var(--heading-color);
       color: var(--bg);
       font-weight: 500;
@@ -1153,8 +1152,7 @@
       background: none;
       color: var(--text-muted);
       font-weight: 400;
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
+      text-decoration: none;
     }
     .eat__more {
       justify-self: start;

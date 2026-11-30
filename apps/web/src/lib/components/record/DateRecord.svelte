@@ -26,8 +26,9 @@
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { loadFailKind, retryLoad } from '$lib/load-fail';
   import { DATE_STATUSES, dateStatusTone, invalidateDateFeeds } from '$lib/date';
-  import { passToneVar, type PassLine } from './RecordPass.svelte';
+  import { passToneVar } from './RecordPass.svelte';
   import Ficha from './Ficha.svelte';
+  import SlideAct from '$lib/components/SlideAct.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
   import { savedMark } from '$lib/saved-mark.svelte';
@@ -42,14 +43,12 @@
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { peopleOf } from '$lib/people';
   import PocketLine from '$lib/components/PocketLine.svelte';
-  import { MISSING_MAX, dateMissing, dateReadiness, type DateMissing, type DateReadinessBox } from '$lib/record-missing';
   import type { DateEvent } from '$lib/month-events';
   import RecordState from '$lib/components/RecordState.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
   import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
   import { pieceFor } from '$lib/piece.svelte';
-  import HourGap from '$lib/components/HourGap.svelte';
   import { datePhrase, phraseText } from '$lib/phrase';
   import { needsHour } from '$lib/departure';
   import StayBlock from '$lib/components/StayBlock.svelte';
@@ -109,24 +108,10 @@
   let title = $derived(info?.name ?? kindWord);
   let isTrip = $derived(kind === 'travel_day');
 
-  // ── Falta ──────────────────────────────────────────────────────────────
   // A trip's stages: the same cache entry TravelStages and the Day read.
   const stages = createQuery(ownedStore(() => ({ ...stagesQuery(id), enabled: isTrip, retry: false })));
 
   const today = localDayISO();
-  let missing = $derived<DateMissing[]>(
-    row && info
-      ? dateMissing(
-          {
-            kind: row.kind,
-            status: row.status,
-            day: info.first,
-            stages: isTrip && $stages.isSuccess ? $stages.data.stages.length : null,
-          },
-          today,
-        )
-      : [],
-  );
 
   /* SAVED IN ITS ROW (ADR-307): a toast would sit under the sheet's modal,
      so the head says «Guardado · Deshacer» for ten seconds. */
@@ -143,8 +128,6 @@
     const prev = row?.status;
     $patch.mutate(next, { onSuccess: () => headSaved.mark(prev ? () => $patch.mutate(prev) : undefined) });
   }
-
-  let stagesEl: HTMLElement | undefined = $state();
 
   /* Who may write the trip's hotel (ADR-270, review of 28-11): the same
      answer the running order reads (`can_edit` of its schedule). */
@@ -188,74 +171,6 @@
       addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
     },
   });
-
-  function missingItem(m: DateMissing): PassLine {
-    switch (m.kind) {
-      case 'date_tentative':
-        return {
-          id: 'date_tentative',
-          text: t('record.missing_date_tentative', locale),
-          verbs: [
-            { label: t('record.verb_confirm', locale), onclick: () => $patch.mutate('confirmed'), disabled: $patch.isPending },
-            { label: t('record.verb_release', locale), onclick: () => $patch.mutate('cancelled'), disabled: $patch.isPending },
-          ],
-        };
-      case 'trip_no_stages':
-        return {
-          id: 'trip_no_stages',
-          text: t('record.missing_trip_no_stages', locale),
-          verbs: [
-            {
-              label: t('record.verb_add', locale),
-              onclick: () => {
-                stagesEl?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-                stagesEl?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true });
-              },
-            },
-          ],
-        };
-    }
-  }
-  // ── El pase encogido (ADR-215) ─────────────────────────────────────────
-  let going = $derived((row?.commitments ?? []).some((c) => c.state === 'going'));
-  let readiness = $derived<DateReadinessBox[]>(
-    row && info
-      ? dateReadiness(
-          {
-            kind: row.kind,
-            status: row.status,
-            day: info.first,
-            timed: info.start !== null,
-            stages: isTrip && $stages.isSuccess ? $stages.data.stages.length : null,
-            going: row.project ? going : null,
-            place: Boolean(info.place || info.trip?.to || row.city || row.venue_name),
-          },
-          today,
-        )
-      : [],
-  );
-  function boxLine(b: DateReadinessBox): PassLine {
-    switch (b.id) {
-      case 'hours':
-        return { id: 'hours', text: t('record.missing_no_time', locale), verbs: [{ label: t('peek.edit', locale), onclick: () => (editOpen = true) }] };
-      case 'stages':
-        return missingItem({ kind: 'trip_no_stages' });
-      case 'team':
-        return { id: 'team', text: t('record.missing_nobody_going', locale), verbs: [{ label: t('record.verb_sign_up', locale), href: '#who-goes' }] };
-      case 'place':
-        return { id: 'place', text: t('pass.line_no_place', locale), verbs: [{ label: t('peek.edit', locale), onclick: () => (editOpen = true) }] };
-    }
-  }
-  let passLines = $derived.by((): PassLine[] =>
-    [
-      ...missing.filter((m) => m.kind === 'date_tentative').map(missingItem),
-      /* Said once (ADR-319): the gap asks the hour, the route, empty, says
-         it has no legs, and «Quién va» (always there with a project, the
-         only case with a team box) offers «+ Voy»; «Falta» does not ask
-         them again. Hoy's folded card, with no «Quién va», still says it. */
-      ...readiness.filter((b) => !b.done && b.id !== 'stages' && b.id !== 'team' && !(b.id === 'hours' && gapped)).map(boxLine),
-    ].slice(0, MISSING_MAX),
-  );
 
   let passWhen = $derived.by(() => {
     if (!info) return '';
@@ -355,7 +270,8 @@
      own title, the days of a range. The day itself is the bar's (ADR-319):
      no third «hoy», no dotted date; the hour is the door to change when. -->
 {#snippet whenLine()}
-  {[info?.last && info.last !== info.first ? whenText : null, passTimeEnd, tripSubtitle].filter(Boolean).join(' · ')}
+  {@const venueSub = !isTrip && row?.venue_name && row.venue_name !== fichaPhrase?.place ? row.venue_name : null}
+  {[info?.last && info.last !== info.first ? whenText : null, passTimeEnd, venueSub, tripSubtitle].filter(Boolean).join(' · ')}
 {/snippet}
 
 <!-- THE PIECE'S ACTS of its own (ADR-319), when this ficha is not Hoy's
@@ -363,16 +279,21 @@
 {#snippet ownActs()}
   {#if tdepLead}
     <div class="piece__lead-act" data-testid="sheet-lead">
-      <button type="button" class="piece__big" disabled={tdepLead.busy} onclick={tdepLead.run} data-testid="trip-departure-now"
-        ><span class="piece__big-word">{tdepLead.word}</span>{#if tdepLead.hint}<span class="piece__big-sub">{tdepLead.hint}</span>{/if}</button
-      >
+      <SlideAct label={tdepLead.word} hint={tdepLead.hint} disabled={tdepLead.busy} onconfirm={tdepLead.run} testid="trip-departure-now" />
     </div>
   {/if}
 {/snippet}
 
-<!-- The hour's gap (ADR-310): live while the trip asks for it. -->
-{#snippet hourGap()}
-  <HourGap chooser={tdepAsk ? chooserId : null} urgent={tdepAsk && (card?.urgent ?? false)} {locale} testid="ficha-hour-gap" />
+<!-- Quiet neutral button inside the sheet body beside «+ leg»: opens the
+     hour chooser only when touched, no colour, no ring, no pushing. -->
+{#snippet addDeparture()}
+  <button
+    type="button"
+    class="ficha-add hit"
+    popovertarget={chooserId}
+    style:anchor-name={`--${chooserId}`}
+    data-testid="trip-add-departure"
+  >{t('ficha.add_departure', locale)}</button>
 {/snippet}
 
 <!-- 2 · What touches now: «¿A qué hora salís?», «Salimos ahora» (ADR-297). -->
@@ -448,7 +369,7 @@
 {#snippet detailPiece()}
   {#if row && info}
     {#if isTrip}
-      <section class="date-record__section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
+      <section class="date-record__section" aria-label={t('peek.stages', locale)}>
         <TravelStages
           {id}
           dayIso={info.first ?? row.starts_at.slice(0, 10)}
@@ -457,6 +378,7 @@
           origin={row.origin_city ?? null}
           workspaceId={row.project?.workspace_id ?? null}
           going={peopleOf({ commitments: row.commitments }).personIds}
+          extraAdd={gapped && tdepAsk ? addDeparture : undefined}
         />
         <!-- The day's stops without a leg (a trip without legs): taken off here too (30-11). -->
         <DayStops
@@ -572,7 +494,6 @@
       eyeUrgent={card?.urgent ?? false}
       title={fichaTitle}
       phrase={fichaPhrase}
-      gap={gapped ? hourGap : undefined}
       at={passTime}
       atDoor={{ label: t('record.edit_when', locale), onclick: () => (editOpen = true), testid: 'date-when' }}
       subline={whenLine}
@@ -584,7 +505,6 @@
       where={wherePiece}
       who={row.project ? whoPiece : undefined}
       detail={detailPiece}
-      missing={passLines}
       money={showTripBolo ? moneyPiece : undefined}
     />
     {#if isTrip}<PocketLine updatedAt={$query.dataUpdatedAt} {locale} testid="trip-pocket" />{/if}

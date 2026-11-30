@@ -471,7 +471,7 @@
     }
     .tc__addnote {
       border: var(--line-hairline) dashed var(--border-color-dark);
-      border-radius: var(--radius-circle);
+      border-radius: var(--btn-border-radius);
       background: transparent;
       padding-block: var(--space-2xs);
       padding-inline: var(--space-s);
@@ -490,7 +490,7 @@
     .tc__add {
       margin-inline-start: auto;
       border: 0;
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: var(--text-color);
       color: var(--bg);
       padding-block: var(--space-xs);

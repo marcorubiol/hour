@@ -466,7 +466,6 @@
     }
     .login__alternate a {
       color: var(--text-color);
-      text-underline-offset: 0.2em;
     }
 
     /* Login submit — full-width primary CTA aligned to the inputs

@@ -112,6 +112,48 @@ const LAST_HOUR = 22;
 /** The margin before the destination's first call: parking, unloading. */
 export const ARRIVE_MARGIN_MIN = 15;
 
+/** Margin in minutes for stops & arrival buffer based on road duration. */
+export function stopMarginMin(tripSec: number): number {
+  if (tripSec >= 4 * 3600) return 45;
+  if (tripSec >= 2 * 3600) return 30;
+  return ARRIVE_MARGIN_MIN;
+}
+
+export interface RecommendedDeparture {
+  /** ISO instant of the recommended departure (rounded down to 15 min). */
+  at: string;
+  /** Road duration in whole minutes. */
+  durationMin: number;
+  /** Margin included (minutes). */
+  marginMin: number;
+  /** True when the drive is long enough (>= 2h) that the margin accounts for stops. */
+  withStops: boolean;
+}
+
+/**
+ * ONE HONEST RECOMMENDED DEPARTURE (Marco, 30-11): only when Hour knows both a
+ * real arrival deadline (`arriveByMs`) and a real road duration (`tripSec`).
+ * Adds a realistic buffer for stops on longer drives and rounds down to a
+ * quarter-hour (`14h30`, never `14h23`). Returns `null` when unknown or past.
+ */
+export function recommendedDeparture(p: ProposeInput): RecommendedDeparture | null {
+  if (!(p.arriveByMs && p.tripSec && p.tripSec > 0)) return null;
+  const marginMin = stopMarginMin(p.tripSec);
+  const raw = p.arriveByMs - p.tripSec * 1000 - marginMin * 60_000;
+  const quarter = 15 * 60_000;
+  let at = Math.floor(raw / quarter) * quarter;
+  const dawn = hourAt(p.day, FIRST_HOUR, p.tz);
+  if (Number.isFinite(dawn) && at < dawn) at = dawn;
+  const today = dayKeyInTz(new Date(p.nowMs).toISOString(), p.tz) === p.day;
+  if (today && at <= p.nowMs) return null;
+  return {
+    at: new Date(at).toISOString(),
+    durationMin: Math.round(p.tripSec / 60),
+    marginMin,
+    withStops: p.tripSec >= 2 * 3600,
+  };
+}
+
 export interface ProposeInput {
   /** The trip's day (YYYY-MM-DD) and clock. */
   day: string;
@@ -128,43 +170,27 @@ export interface ProposeInput {
 const hourAt = (day: string, h: number, tz: string): number => ms(wallClockToInstant(`${day}T${String(h).padStart(2, '0')}:00`, tz));
 
 /**
- * THE THREE HOURS ON THE CHIPS («8h · 9h · 10h · Otra»), as instants.
- * With a call at the destination and the road's time: the last full hour
- * that arrives on time with a margin, and the two before it (a later chip
- * would make you late). Otherwise around the company's usual hour (nine
- * when it has none). Today, only hours still ahead: the past ones give way
- * to the next ones.
+ * REAL PROPOSED HOURS ONLY (Marco, 30-11): if Hour does not know both a real
+ * arrival deadline (`arriveByMs`) and a real road duration (`tripSec`), it
+ * never invents hours — returns `[]`. When it DOES know both, it proposes the
+ * last full hour that arrives on time with a margin and the two before it.
  */
 export function proposedHours(p: ProposeInput): string[] {
-  let hours: number[];
-  const bound = Boolean(p.arriveByMs && p.tripSec && p.tripSec > 0);
-  if (bound) {
-    const latest = p.arriveByMs! - p.tripSec! * 1000 - ARRIVE_MARGIN_MIN * 60_000;
-    const wall = instantToWallClock(new Date(latest).toISOString(), p.tz);
-    const base = wall.slice(0, 10) === p.day ? Number(wall.slice(11, 13)) : wall.slice(0, 10) < p.day ? FIRST_HOUR : LAST_HOUR;
-    hours = [base - 2, base - 1, base];
-  } else {
-    const u = p.usual ?? DEFAULT_HOUR;
-    hours = [u - 1, u, u + 1];
-  }
-  hours = [...new Set(hours.map((h) => Math.min(LAST_HOUR, Math.max(FIRST_HOUR, h))))].sort((a, b) => a - b);
+  if (!(p.arriveByMs && p.tripSec && p.tripSec > 0)) return [];
+  const latest = p.arriveByMs - p.tripSec * 1000 - ARRIVE_MARGIN_MIN * 60_000;
+  const wall = instantToWallClock(new Date(latest).toISOString(), p.tz);
+  const base = wall.slice(0, 10) === p.day ? Number(wall.slice(11, 13)) : wall.slice(0, 10) < p.day ? FIRST_HOUR : LAST_HOUR;
+  const hours = [...new Set([base - 2, base - 1, base].map((h) => Math.min(LAST_HOUR, Math.max(FIRST_HOUR, h))))].sort((a, b) => a - b);
   let out = hours.map((h) => hourAt(p.day, h, p.tz)).filter((t) => Number.isFinite(t));
   const today = dayKeyInTz(new Date(p.nowMs).toISOString(), p.tz) === p.day;
-  if (today) {
-    out = out.filter((t) => t > p.nowMs);
-    // The past ones give way to the next full hours still ahead (never past
-    // the last one on time when a call bounds them).
-    for (let h = FIRST_HOUR; !bound && out.length < 3 && h <= LAST_HOUR; h++) {
-      const t = hourAt(p.day, h, p.tz);
-      if (Number.isFinite(t) && t > p.nowMs && !out.includes(t) && t > Math.max(p.nowMs, ...out)) out.push(t);
-    }
-  }
+  if (today) out = out.filter((t) => t > p.nowMs);
   return out.slice(0, 3).map((t) => new Date(t).toISOString());
 }
 
-/** «Otra»: the hour typed («9:30») on the trip's day, as an instant; null when it is not an hour. */
+/** Typed hour («9», «9h», «9:10», «9.10», «9,10», «9h10», «910», «0910», «21 15») on the trip's day, as an instant; null when invalid. */
 export function typedHour(day: string, typed: string, tz: string): string | null {
-  const m = /^(\d{1,2})[:.h]?(\d{2})?$/.exec(typed.trim());
+  const s = typed.trim();
+  const m = /^(\d{1,2})\s*[:.,hH]?\s*(\d{2})?$/.exec(s);
   if (!m) return null;
   const h = Number(m[1]);
   const min = Number(m[2] ?? '0');

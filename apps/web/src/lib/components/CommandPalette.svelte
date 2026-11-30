@@ -1179,7 +1179,7 @@
   }
   .cmdk__crumb-link:hover {
     color: var(--text-color);
-    text-decoration: underline;
+    text-decoration: none;
   }
   /* Only the space crumb drops the trail's uppercase — the rest keeps its caps
      and every crumb keeps the mono letter-spacing. */
@@ -1355,7 +1355,7 @@
   .cmdk__apply {
     margin-inline-start: auto;
     border: 0;
-    border-radius: var(--radius-m);
+    border-radius: var(--btn-border-radius);
     background: var(--text-color);
     color: var(--bg);
     padding-block: var(--space-xs);
@@ -1396,7 +1396,7 @@
   }
   .cmdk__foot-new button {
     border: var(--line-hairline) dashed var(--border-color-dark);
-    border-radius: var(--radius-s);
+    border-radius: var(--btn-border-radius);
     background: none;
     color: var(--text-faint);
     font-family: inherit;

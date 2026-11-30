@@ -190,17 +190,15 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     await expect(page.getByTestId('desk-next-now')).toContainText('9h12', { timeout: 20_000 });
     await expect(page.getByTestId('desk-next-what').locator('.phrase__kind')).toHaveText(/^Trip to$/);
     await expect(piece.locator('.piece__eye')).toContainText(/42\s*min/i);
-    // A day of tour: a strip says the rest of the day, the show with its hour.
-    const strip = page.getByTestId('desk-strip');
-    await expect(strip).toContainText(/Performance|Show/);
-    await expect(strip).toContainText('20h30');
+    // A day of tour uses the unified vertical schedule: the show stays visible with its hour.
+    const agenda = page.getByTestId('desk-agenda');
+    await expect(agenda).toContainText(/Performance|Show/);
+    await expect(agenda).toContainText('20h30');
     // ONE FICHA, TWO SIZES (ADR-307): the folded card says what and when,
     // what touches now and where; who and the detail are the open ficha's.
     await expect(page.getByTestId('desk-facts')).toHaveCount(0);
-    // ONE BIG ACTION AND TWO SMALL (ADR-310): on a gig day the call to the
-    // venue leads (or «Salimos ahora», when the train asks it), the venue's
-    // map beside it (Apple until this device picks an app, ADR-206). The road
-    // sheet left Hoy (ADR-225).
+    // Light utility links + sole bottom protagonist action: on a gig day the
+    // call to the venue and its map stay accessible. The road sheet left Hoy (ADR-225).
     await expect(piece.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:612000000');
     await expect(piece.locator('a[href^="https://maps.apple.com/"]').first()).toBeVisible();
     await expect(piece.locator('a[href*="/roadsheet"]')).toHaveCount(0);
@@ -229,13 +227,14 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
   test('DOING SOMETHING, THE BIG HOUR IS STILL THE EVENT\'S (ADR-310)', async ({ page }) => {
     test.setTimeout(90_000);
     // 12h: inside the load-in (11h), which runs until the soundcheck at 17h.
-    // The phrase is the show and its hour (20h30); the strip says «Now · Performance».
+    // The phrase is the show and its hour (20h30); the active row in the vertical
+    // schedule carries aria-current="time" and says «until 17h».
     await page.clock.setFixedTime(new Date(local('12:00')));
     await page.goto('/h/today');
     await waitForLoaded(page);
     await expect(page.getByTestId('desk-next-now')).toContainText('20h30', { timeout: 20_000 });
     await expect(page.getByTestId('desk-next-now')).not.toContainText('→');
-    await expect(page.getByTestId('desk-strip').locator('[aria-current="time"]')).toContainText(/Now · (Performance|Show)/);
+    await expect(page.getByTestId('desk-agenda').locator('[aria-current="time"]')).toContainText('17h');
   });
 
   test('?mode=ahora LANDS ON HOY (ADR-203 § 7)', async ({ page }) => {

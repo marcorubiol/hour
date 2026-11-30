@@ -566,7 +566,6 @@
       text-transform: inherit;
       letter-spacing: inherit;
       cursor: pointer;
-      text-underline-offset: 3px;
     }
     /* A linked venue: its name opens its record, the city below stays the
        door to change the place; both underline on hover. */
@@ -576,7 +575,7 @@
     }
     @media (hover: hover) {
       .pass__edit:hover {
-        text-decoration: underline;
+        opacity: 0.75;
       }
     }
     /* THE DATE IS A BUTTON AND LOOKS LIKE ONE (P8, revisión 28-11): it was
@@ -588,7 +587,7 @@
       align-items: center;
       gap: var(--space-2xs);
       padding: var(--space-2xs) var(--space-xs);
-      border-radius: var(--radius-s);
+      border-radius: var(--btn-border-radius);
       background: var(--surface-focus-act);
       color: var(--surface-focus-ink);
     }
@@ -611,9 +610,7 @@
        piece's ink. */
     .pass__edit--open {
       color: var(--surface-focus-ink);
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
 
     .pass__saved {
@@ -654,7 +651,7 @@
     .pass__place-edit :global(.pass__btn) {
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--surface-focus-act);
       color: inherit;
       font: inherit;
@@ -804,11 +801,10 @@
       font: inherit;
       text-align: start;
       cursor: pointer;
-      text-underline-offset: 3px;
     }
     @media (hover: hover) {
       .stub__hand-text:hover {
-        text-decoration: underline;
+        opacity: 0.75;
       }
     }
     /* The box: a square with a line, ticked by marking it. A target of 44 px
@@ -845,7 +841,7 @@
       min-block-size: 2.25rem;
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: none;
       color: inherit;
       font: inherit;
@@ -868,11 +864,10 @@
       color: inherit;
       font: inherit;
       cursor: pointer;
-      text-underline-offset: 3px;
     }
     @media (hover: hover) {
       .stub__reopen:hover {
-        text-decoration: underline;
+        opacity: 0.75;
       }
     }
     .stub__reason--hand {
@@ -908,7 +903,7 @@
       min-block-size: 2.25rem;
       padding: var(--space-2xs) var(--space-s);
       border: 0;
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--surface-focus-ink);
       color: var(--surface-focus);
       font: inherit;
@@ -976,7 +971,7 @@
       min-inline-size: 0;
       min-block-size: 2.75rem;
       padding: var(--space-2xs) var(--space-xs);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--surface-focus-act);
       color: inherit;
       font-size: var(--text-m);

@@ -73,13 +73,10 @@
     }
     a {
       color: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
     }
     a:hover {
       color: var(--text-color);
-      text-decoration-color: currentColor;
     }
     .is-warn b {
       color: var(--signal-urgent-strong);

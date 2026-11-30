@@ -533,8 +533,7 @@
       font: inherit;
       font-family: var(--font-sans);
       font-size: var(--text-xs);
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration: none;
       cursor: pointer;
     }
     .md-copy:hover {

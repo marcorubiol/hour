@@ -196,7 +196,7 @@
       background: none;
       color: var(--text-muted);
       font: inherit;
-      text-decoration: underline;
+      text-decoration: none;
       cursor: pointer;
     }
     .hint__toggle:hover {

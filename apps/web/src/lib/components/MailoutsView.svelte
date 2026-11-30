@@ -263,9 +263,7 @@
       white-space: nowrap;
     }
     .mrow__subject:hover {
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
     }
     .mrow__when {
       grid-area: when;
@@ -290,9 +288,7 @@
     }
     .mrow__meta a {
       color: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
     }
     .mrow__meta a:hover {
       color: var(--text-color);

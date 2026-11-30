@@ -337,7 +337,7 @@
       min-inline-size: 6rem;
       padding: var(--space-xs) var(--space-s);
       border: var(--line-hairline) solid transparent;
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: none;
       font: inherit;
       color: var(--text-color);

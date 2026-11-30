@@ -842,7 +842,7 @@
     display: inline-block;
     margin-inline-start: var(--space-xs);
     color: var(--text-color);
-    text-decoration: underline;
+    text-decoration: none;
     font-weight: 500;
   }
 

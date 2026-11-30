@@ -206,8 +206,7 @@
       cursor: pointer;
     }
     .pstat__row:hover .pstat__what {
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
     .pstat__when {
       white-space: nowrap;

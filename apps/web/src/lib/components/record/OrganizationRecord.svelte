@@ -610,7 +610,7 @@
 
     .organization__row-name:hover,
     .organization__row-name:focus-visible {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .organization__row-meta {

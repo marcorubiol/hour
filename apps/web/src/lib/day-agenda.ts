@@ -42,6 +42,8 @@ export interface AgendaPoint {
   what: AgendaWhat;
   /** Its hour (an instant), null for an all-day row. */
   at: string | null;
+  /** Explicit written end instant (`ends_at`), only when provided by the user. */
+  endsAt?: string | null;
   /** The zone its hour is read in: venue first. */
   tz: string | null;
   /** Instants (ms) it occupies; `hard` = its end is a real moment. */
@@ -110,6 +112,7 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
       ref,
       what: { of: 'moment', key: m.key, label: m.label },
       at: m.at,
+      ...(written ? { endsAt: m.ends } : {}),
       tz: ref.tz,
       from,
       to: written ? ends : terminal ? from : next ? Date.parse(next.at) : Math.max(endOf(dayKeyInTz(m.at, zone), zone), from),
@@ -160,7 +163,8 @@ function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string):
   }
   const from = Number.isFinite(gone) ? Math.min(Date.parse(d.starts_at), gone) : Date.parse(d.starts_at);
   const to = d.ends_at ? Date.parse(d.ends_at) : endOf(dayKeyInTz(d.starts_at, zone), zone);
-  return [{ key: `d:${d.id}`, ref, what, at: d.starts_at, tz: ref.tz, from, to: Math.max(to, from), hard: Boolean(d.ends_at), main: false, own: false }];
+  const writtenEnd = Boolean(d.ends_at && Number.isFinite(to) && to > from);
+  return [{ key: `d:${d.id}`, ref, what, at: d.starts_at, ...(writtenEnd ? { endsAt: d.ends_at } : {}), tz: ref.tz, from, to: Math.max(to, from), hard: Boolean(d.ends_at), main: false, own: false }];
 }
 
 /**

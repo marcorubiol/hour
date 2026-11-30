@@ -1432,9 +1432,7 @@
       background: none;
       color: var(--text-color);
       font: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
       cursor: pointer;
     }
     /* El correo tal cual: su propio fondo, a todo el ancho de la tarjeta. */
@@ -1530,7 +1528,7 @@
       white-space: nowrap;
     }
     .rcp__name:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
     .rcp__addr {
       color: var(--text-faint);
@@ -1564,8 +1562,7 @@
       border: 0;
       font: inherit;
       font-size: var(--text-xs);
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
+      text-decoration: none;
       cursor: pointer;
     }
     .rcp__act:hover {

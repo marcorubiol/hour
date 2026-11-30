@@ -281,7 +281,7 @@
     min-block-size: var(--touch-target);
     padding-inline: var(--space-s);
     border: var(--line-hairline) solid var(--border-color-dark);
-    border-radius: var(--radius);
+    border-radius: var(--btn-border-radius);
     background: none;
     color: var(--text-color);
     font: inherit;

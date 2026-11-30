@@ -304,9 +304,7 @@
       color: var(--text-muted);
     }
     a.df__nx:hover .df__nx-n {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
     .df__nx-c {
       display: block;

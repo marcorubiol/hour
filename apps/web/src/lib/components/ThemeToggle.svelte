@@ -121,7 +121,7 @@
     justify-content: center;
     background: var(--toggle-bg);
     border: var(--toggle-border);
-    border-radius: var(--radius-s);
+    border-radius: var(--btn-border-radius);
     color: var(--text-faint);
     cursor: pointer;
     line-height: 1;

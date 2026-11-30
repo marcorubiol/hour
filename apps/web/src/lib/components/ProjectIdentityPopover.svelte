@@ -88,7 +88,7 @@
       position: relative;
       cursor: pointer;
       display: inline-flex;
-      border-radius: var(--radius-s);
+      border-radius: var(--btn-border-radius);
     }
     .idpop-trigger:focus-visible {
       outline: var(--focus-width) solid var(--focus-color);

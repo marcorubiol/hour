@@ -410,7 +410,7 @@
     }
 
     .lmm__bolo:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .lmm__left {

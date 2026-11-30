@@ -252,7 +252,7 @@
       text-decoration: none;
     }
     .mat__link:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .mat__notes {

@@ -38,9 +38,7 @@
       background: none;
       color: inherit;
       font: inherit;
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 0.2em;
+      text-decoration: none;
       cursor: pointer;
     }
     @media (pointer: coarse) {

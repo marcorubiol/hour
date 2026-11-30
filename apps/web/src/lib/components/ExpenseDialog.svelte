@@ -446,7 +446,7 @@
       min-block-size: var(--expense-cat-height);
       padding-inline: var(--space-s);
       border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: var(--bg);
       color: var(--text-color);
       font-size: var(--text-m);

@@ -63,7 +63,7 @@
       border: none;
       padding: 0;
       color: var(--brand);
-      text-decoration: underline;
+      text-decoration: none;
       cursor: pointer;
       font: inherit;
     }

@@ -984,7 +984,6 @@
     font: inherit;
     color: var(--text-muted);
     text-decoration: none;
-    text-underline-offset: 0.25em;
     cursor: pointer;
     transition: color var(--transition), opacity var(--transition);
   }
@@ -999,7 +998,7 @@
   .kind[aria-pressed='true'] {
     color: var(--heading-color);
     font-weight: 500;
-    text-decoration: underline;
+    text-decoration: none;
   }
   .kind--off {
     opacity: 0.55;

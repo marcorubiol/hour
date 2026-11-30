@@ -187,9 +187,7 @@
       align-self: start;
       font-size: var(--text-s);
       color: var(--text-muted);
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
     }
     .season__all:hover {
       color: var(--text-color);
@@ -295,9 +293,7 @@
       cursor: pointer;
     }
     .season__line-name:hover {
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
     }
     .season__line-figs {
       flex-shrink: 0;

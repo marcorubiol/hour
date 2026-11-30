@@ -235,7 +235,7 @@
       min-block-size: var(--touch-target);
       padding: var(--space-xs) var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: none;
       /* The ink it sits on: the sheet's, or Hoy's filled piece (H3). */
       color: inherit;

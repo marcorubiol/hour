@@ -191,7 +191,7 @@
     block-size: var(--control-size-s);
     background: transparent;
     border: 0;
-    border-radius: var(--radius-s);
+    border-radius: var(--btn-border-radius);
     color: var(--text-faint);
     cursor: pointer;
     transition: background var(--transition), color var(--transition);

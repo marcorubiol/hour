@@ -675,7 +675,7 @@
       color: var(--text-muted);
       background: none;
       border: var(--line-hairline) solid transparent;
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       font: inherit;
       font-size: var(--text-s);
       cursor: pointer;
@@ -708,7 +708,7 @@
       color: var(--text-muted);
       background: none;
       border: var(--line-hairline) dashed var(--border-color-dark);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       font: inherit;
       font-size: var(--text-s);
       cursor: pointer;

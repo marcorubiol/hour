@@ -1917,7 +1917,7 @@
     .card__rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-s); margin: var(--space-s) 0 0; padding: 0; list-style: none; }
     .card__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
     .card__what { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; display: flex; flex-direction: column; min-inline-size: 0; }
-    .card__what:hover .card__who { text-decoration: underline; }
+    .card__what:hover .card__who { opacity: 0.75; }
     .card__who { font-size: var(--text-s); font-weight: 500; color: var(--text-color); overflow-wrap: anywhere; }
     .card__city { font-weight: 400; color: var(--text-muted); }
     .card__why { font-size: var(--text-xs); color: var(--text-muted); }
@@ -1939,13 +1939,10 @@
     :is(.card__acts, .book__acts, .att__row) :global(.btn--secondary) {
       --btn-text-color: var(--text-color);
       --btn-text-color-hover: var(--heading-color);
-      --btn-text-decoration: underline;
-      --btn-text-decoration-hover: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.2em;
+      --btn-text-decoration: none;
+      --btn-text-decoration-hover: none;
     }
-    .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; }
+    .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: none;}
     .card__more:hover { color: var(--text-color); }
     .card__sum { margin-block-start: var(--space-s); }
     /* ── 3 · by tour and show ── */
@@ -1961,7 +1958,7 @@
     .res__row--line td { color: var(--text-muted); }
     .res__left { font-weight: 500; }
     .res__link { color: inherit; text-decoration: none; }
-    .res__link:hover { text-decoration: underline; }
+    .res__link:hover { opacity: 0.75; }
     /* Calm (S8, ADR-283): one column at the reading measure, centred, as in every lens. */
     .mny--calm > :global(:not(.lenshead)) { inline-size: 100%; max-inline-size: var(--calm-measure); margin-inline: auto; }
     .mny--calm .cards { grid-template-columns: minmax(0, 1fr); }
@@ -1973,7 +1970,7 @@
     .att__row:hover, .att__row:focus-within { background: var(--bg-box); }
     .att__what { min-inline-size: 0; display: flex; flex-wrap: wrap; column-gap: var(--space-2xs); align-items: baseline; }
     .att__who { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); font-weight: 500; cursor: pointer; }
-    .att__who:hover { text-decoration: underline; }
+    .att__who:hover { opacity: 0.75; }
     .att__ctx { font-size: var(--text-s); color: var(--text-muted); }
     .att__why { inline-size: 100%; font-size: var(--text-xs); color: var(--text-muted); }
     .att__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
@@ -2002,12 +1999,12 @@
     /* A long venue wraps inside its cell (tarea 131): the button's nowrap ran a
        «Teatre Municipal de…» over the fee and widened the page on a phone. */
     .book__toggle, .book__city { white-space: normal; overflow-wrap: anywhere; }
-    .book__toggle:hover { text-decoration: underline; }
+    .book__toggle:hover { opacity: 0.75; }
     .book__city { font-weight: 400; }
     /* The document is named, not boxed: the row already has two badges' worth of chrome. */
     .book__chip { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
     .book__fee { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); cursor: pointer; }
-    .book__fee:hover { text-decoration: underline; }
+    .book__fee:hover { opacity: 0.75; }
     .book__group th { padding-block-start: var(--space-m); text-transform: none; letter-spacing: 0; }
     .book__obra { display: inline-flex; align-items: center; gap: var(--space-xs); border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-sans); font-size: var(--text-s); color: var(--text-color); cursor: pointer; }
     .book__obra:disabled { cursor: default; }

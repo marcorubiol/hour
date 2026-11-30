@@ -105,23 +105,22 @@ test.describe('The hour gap in the sheet (ADR-319)', () => {
       const peek = page.getByTestId('peek');
       await expect(peek).toBeVisible({ timeout: 20_000 });
 
-      // A button, under the phrase: the phrase keeps its whole line.
-      const gap = peek.getByTestId('ficha-hour-gap');
-      await expect(gap).toBeVisible({ timeout: 20_000 });
-      await expect(gap).toHaveJSProperty('tagName', 'BUTTON');
-      await expect(gap).toHaveAccessibleName(/.+/);
-      const title = await peek.getByTestId('ficha-title').boundingBox();
-      const gapBox = await gap.boundingBox();
-      expect(gapBox!.y).toBeGreaterThanOrEqual(title!.y + title!.height - 1);
+      // No pushing on the card or sheet header; neutral «+ departure time» sits
+      // inside the sheet body beside «+ leg» and opens the chooser on demand.
+      await expect(peek.getByTestId('ficha-hour-gap')).toHaveCount(0);
+      const addDep = peek.getByTestId('trip-add-departure');
+      await expect(addDep).toBeVisible({ timeout: 20_000 });
+      await expect(addDep).toHaveJSProperty('tagName', 'BUTTON');
 
-      // Touching it opens the chooser, and a chosen hour is written.
-      await press(gap);
+      // Touching it opens the minimal chooser, and typing an hour writes it.
+      await press(addDep);
       const chooser = page.locator('[data-testid=trip-departure-chooser]:popover-open');
       await expect(chooser).toBeVisible();
       const saved = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().includes(`/api/dates/${trip}/departure`));
-      await press(chooser.getByTestId('trip-departure-chip').first());
+      await chooser.getByTestId('trip-departure-input').fill('9h30');
+      await press(chooser.getByTestId('trip-departure-submit'));
       expect((await saved).status()).toBeLessThan(300);
-      await expect(peek.getByTestId('ficha-hour-gap')).toHaveCount(0, { timeout: 15_000 });
+      await expect(peek.getByTestId('trip-add-departure')).toHaveCount(0, { timeout: 15_000 });
 
       // The state's menu: whole on screen, over the sheet, readable on paper.
       await press(peek.getByTestId('date-status'));

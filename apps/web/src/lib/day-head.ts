@@ -48,8 +48,14 @@ export function dayWords(ctx: DayWordsCtx) {
     const w = p.what;
     if (w.of === 'stage') return t(`planner.mode_${w.mode}`, locale);
     if (w.of === 'date') return w.label || kindLabel((['show', 'rehearsal', 'residency', 'travel_day', 'press', 'day_off'].includes(w.kind) ? w.kind : 'other') as SlipKind);
-    if (w.label) return w.label;
-    return w.key ? t(momentWordKey(w.key), locale, undefined, tradeFor(perfWorkspaceId(p.ref.row))) : '';
+    const kind = w.key ? t(momentWordKey(w.key), locale, undefined, tradeFor(perfWorkspaceId(p.ref.row))) : '';
+    if (w.label) {
+      if ((w.key === 'lunch' || w.key === 'dinner') && kind && !w.label.toLocaleLowerCase().includes(kind.toLocaleLowerCase())) {
+        return `${kind} · ${w.label}`;
+      }
+      return w.label;
+    }
+    return kind;
   }
   /** Where a point is, small: the venue and city, a stage's route, a date's place.
    *  `city: false` leaves the city out (the day's rows in one city, `rowsSayCity`). */
@@ -100,6 +106,9 @@ export interface DayHead {
   what: string;
   /** The event's hour, at the phrase's size (amended rule 6); '' without one. */
   at: string;
+  /** Multiple show hours (ADR-207 + Marco/Opus 30-11): each hour with its past state,
+      so the separator `·` and finished shows render in faint ink. */
+  atParts?: { text: string; past: boolean }[];
   /** A trip still without its hour: the hour's place is a gap to fill (`HourGap`). */
   gap: boolean;
   /** What else and where, under it (what the phrase does not say). */
@@ -169,34 +178,35 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     const title = date?.title && !same(date.title, phrase.place) && !phrase.kind.startsWith(date.title) ? date.title : null;
     const end = date && !date.all_day && date.ends_at && !doing ? t('pass.until', locale, { time: w.hour(date.ends_at, focus.tz) }) : null;
     const city = sl.city && !same(sl.city, phrase.place) ? sl.city : null;
-    // A long venue goes short in the phrase and whole here (ADR-311).
-    const venue = phrase.full ?? (date?.venue_name && !same(date.venue_name, phrase.place) && !same(date.venue_name, title) ? date.venue_name : null);
+    // The headline says the city (Marco + Opus, 30-11); the full venue name
+    // sits directly underneath without cropping or repeating.
+    const perf = focus.ref.of === 'performance' ? (row as PerformanceEvent) : null;
+    const rawVenue = perf ? (perf.venue_name || perf.venue?.name || null) : (date?.venue_name ?? null);
+    const venue = rawVenue && !same(rawVenue, phrase.place) && !same(rawVenue, title) ? rawVenue : null;
     const allDay = date && date.all_day && !focus.pending ? w.cap(t('planner.all_day', locale)) : null;
     return [allDay, end ? w.cap(end) : null, title, venue, city, w.holdLabel(focus, today)].filter(Boolean).join(' · ');
   })();
 
-  /* WHEN, FROM NOW, on the line above. */
+  /* WHEN, FROM NOW: left column (`eye`) carries only the label/state («Ahora»,
+     «Cena», «Hoy», or blank when the headline already names the event); right
+     column (`rest`) ALWAYS carries the countdown or time remaining, aligned
+     directly above the big hour (Marco + Opus, 30-11). */
   const free = agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null;
   const onThing = focus === eventPoint || focus.ref.of === 'date';
   const wholeDay = focus.ref.of === 'date' && (row as DateEvent).kind !== 'travel_day' && !focus.at;
+  const upcomingTimed = !(doing && !wholeDay) && !free?.at && Boolean(focus.at) && !focus.pending;
   const eye = (() => {
     // A whole day (a day off) is today, not «ahora»: there is no hour to be in.
     if (doing && !wholeDay) return t('ahora.title', locale);
-    if (free?.at) return t('desk.free_until', locale, { time: w.hour(free.at, free.tz) });
-    if (focus.at && !focus.pending) {
-      const inW = w.inWords(minutesTo(focus.at, now));
-      // A moment of the show («Cena en 55 min»): what the countdown is to.
-      return onThing ? w.cap(inW) : `${w.cap(w.word(focus))} ${inW}`;
-    }
+    // «Libre hasta 18h» is a time expression: it lives on the right column.
+    if (free?.at) return '';
+    if (upcomingTimed) return onThing ? '' : w.cap(w.word(focus));
     return agenda.day === today ? w.cap(t('desk.next_today', locale)) : w.cap(nextWhen(agenda.day, today, locale));
   })();
-  /* The line above already counts down («Cena en 55 min»): one countdown
-     per card, the one to what comes next (ADR-311). */
-  const eyeCounts = !(doing && !wholeDay) && !free?.at && Boolean(focus.at) && !focus.pending;
-  /* On the line's right: doing a moment of the show, how long until the
-     show; doing the thing itself, what is left of it. */
   const rest = (() => {
-    if (!eyeCounts && eventAt && eventAt !== focus.at && Date.parse(eventAt) > now.getTime()) return w.inWords(minutesTo(eventAt, now));
+    if (free?.at) return t('desk.free_until', locale, { time: w.hour(free.at, free.tz) });
+    if (upcomingTimed && focus.at) return w.inWords(minutesTo(focus.at, now));
+    if (!upcomingTimed && eventAt && eventAt !== focus.at && Date.parse(eventAt) > now.getTime()) return w.inWords(minutesTo(eventAt, now));
     if (doing && agenda.until) return t('desk.piece_left', locale, { dur: w.duration(minutesTo(agenda.until, now)) });
     return '';
   })();
@@ -211,7 +221,14 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     const cities = [...new Set(shows.shows.map((p) => pulseSlip(p.ref, agenda.day, o.slipCtx).city).filter((c): c is string => Boolean(c)))];
     const one = cities.length === 1 ? cities[0]! : null;
     const showsPhrase: Phrase = one ? { kind: `${count} ${t('phrase.at', locale)}`, place: one } : { kind: count, place: null };
-    const at = shows.hours.map((p) => w.hour(p.at!, p.tz)).join(shows.shows.length > 2 ? ' … ' : ' · ') || t('planner.all_day', locale);
+    // Show every show hour on the right (`12h · 21h`) with faint separator and
+    // past shows dimmed once finished (Marco + Opus, 30-11).
+    const timedShows = many ? shows.hours : shows.shows.filter((p) => p.at !== null);
+    const atParts = timedShows.map((p) => {
+      const idx = agenda.points.indexOf(p);
+      return { text: w.hour(p.at!, p.tz), past: idx >= 0 && Boolean(agenda.past[idx]) && p !== shows.on };
+    });
+    const at = atParts.length ? atParts.map((p) => p.text).join(' · ') : t('planner.all_day', locale);
     const where = many
       ? [many.on > 0 ? t('desk.shows_on_n', locale, { n: many.on }) : null, cities.length > 1 ? t('desk.cities_n', locale, { n: cities.length }) : null].filter(Boolean).join(' · ')
       : cities.length > 1
@@ -224,12 +241,15 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     })();
     return {
       ...none,
-      eye: shows.on ? t('ahora.title', locale) : w.cap(t('desk.next_today', locale)),
+      // Say «Today» on the left only when there is no countdown on the right
+      // (matching single-event cards: left = label if any, right = countdown).
+      eye: shows.on ? t('ahora.title', locale) : left ? '' : w.cap(t('desk.next_today', locale)),
       eyeNow: Boolean(shows.on),
       eyeProject: shows.oneProject ? shows.shows[0]!.ref.row.project : null,
       phrase: showsPhrase,
       what: phraseText(showsPhrase),
       at,
+      atParts: atParts.length > 1 ? atParts : undefined,
       sub: where,
       rest: left,
     };

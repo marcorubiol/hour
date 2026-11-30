@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { pieceOf, type PieceShared } from './piece.svelte';
 
-const card: PieceShared = { day: '2026-12-05', thing: 'perf-1', eye: 'Cena en 55 min', eyeNow: false, urgent: false, next: null, acts: null, falta: [] };
+const card: PieceShared = { day: '2026-12-05', thing: 'perf-1', eye: 'Cena en 55 min', eyeNow: false, urgent: false, next: null, acts: null };
 
 describe('pieceOf: which ficha is the card', () => {
   it('the day ficha of the card day is the card', () => {

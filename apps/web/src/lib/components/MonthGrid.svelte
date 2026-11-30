@@ -2046,8 +2046,7 @@
       text-transform: uppercase;
       color: var(--text-muted);
       cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
 
     /* TODAY IS INK AND A WASH — never a filled pill. The pill was the loudest
@@ -2063,9 +2062,7 @@
     .cal__day--today .cal__day-num {
       font-weight: var(--today-weight);
       color: var(--today-ink);
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
 
     /* The number is the size of what the day holds, not over it: in the
@@ -2097,11 +2094,8 @@
        tinta y un lavado, no un disco. */
     button.cal__day-num {
       cursor: pointer;
-      text-decoration: underline solid transparent var(--line-hairline);
-      text-underline-offset: 3px;
-      transition:
-        color var(--duration-fast),
-        text-decoration-color var(--duration-fast);
+      text-decoration: none;
+      transition: color var(--duration-fast);
     }
     /* The whole cell is the door (ADR-299): pointing anywhere in it says
        so on the number, the one thing that names the door. */
@@ -2112,7 +2106,6 @@
     .cal__num[data-hover] button.cal__day-num,
     button.cal__day-num:hover {
       color: var(--text-color);
-      text-decoration-color: currentColor;
     }
     button.cal__day-num:focus-visible {
       outline: var(--focus-width) solid var(--focus-color);
@@ -2373,7 +2366,6 @@
     .cal__grid :global(.cal__event[data-family='released'] .cal__event-time),
     .cal__grid :global(.cal__event[data-family='released'] .cal__event-city) {
       text-decoration: line-through;
-      text-decoration-thickness: var(--line-hairline);
     }
 
     .cal__grid :global(.cal__event-name) {

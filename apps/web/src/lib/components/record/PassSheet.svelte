@@ -514,8 +514,7 @@
       background: none;
       font: inherit;
       color: var(--text-muted);
-      text-decoration: underline;
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
       cursor: pointer;
     }
 
@@ -563,7 +562,7 @@
       min-block-size: var(--touch-target);
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       color: var(--text-color);
       text-decoration: none;
     }

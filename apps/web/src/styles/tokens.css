@@ -354,8 +354,13 @@
     --surface-focus-act: color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
     --surface-focus-act-hover: color-mix(in oklch, var(--surface-focus-ink) 24%, transparent);
     /* THE BIG ACTION of the piece (one big, two small: v2 of the card):
-       its fill a step over the small ones, and its word a step of weight. */
-    --surface-focus-act-lead: color-mix(in oklch, var(--surface-focus-ink) 20%, transparent);
+       primary utility uses a soft fill; commit / team-notifying actions
+       («Salimos ahora») invert to solid light fill so they never read like a
+       map or utility button. */
+    --surface-focus-act-lead: color-mix(in oklch, var(--surface-focus-ink) 18%, transparent);
+    --surface-focus-act-commit: var(--surface-focus-ink);
+    --surface-focus-act-commit-ink: var(--surface-focus);
+    --surface-focus-act-commit-hover: color-mix(in oklch, var(--surface-focus-ink) 88%, transparent);
     --lead-weight: 600;
     /* The scheme of the native controls on the piece (a time field, a
        select): dark on a dark piece; a theme with a light piece turns it. */
@@ -585,11 +590,13 @@
        1280 (it was 30 and 38.4). */
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
     --display-piece: clamp(1.5rem, 1.25rem + 0.75vw, 1.875rem);
+    --display-piece-long: clamp(1.25rem, 1.05rem + 0.65vw, 1.625rem);
     /* Everything else of the piece at text size: the gap of a missing hour
        is a line of text with its ring, and the acts reach 44 px on a touch
        screen (40 under a pointer) with their word at body size and medium
        weight, the big one a step of fill, not of size. */
     --piece-text: var(--text-m);
+    --piece-day-max: 11.75rem;
     --piece-control: max(var(--control-size-m), var(--touch-target));
     --piece-act-weight: 500;
     /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
@@ -748,8 +755,10 @@
        own width, so a theme thickens the marks without touching the rules. */
     --mark-stroke: 1.5px;
     /* The project monogram's dense tile (IdentityMark `mini`): its height;
-       the width is always × 5/3 (ADR-210), so 12 by 20. */
+       the width is always × 5/3 (ADR-210), so 12 by 20. `--mark-head` steps up
+       one notch (15 by 25, with its fine ring) for Hoy's card eyebrow. */
     --mark-mini: 0.75rem;
+    --mark-head: 0.9375rem;
     /* The Verifactu QR of an issued invoice (ADR-271): the code itself between
        30 and 40 mm on paper (Orden HAC/1177/2024), so a physical length, not a
        rem. 38 mm with the 4-module quiet zone leaves a ~32 mm core. */
@@ -820,8 +829,8 @@
 
     --link-color: var(--primary-dark);
     --link-color-hover: var(--primary);
-    --link-decoration: underline;
-    --link-decoration-hover: underline;
+    --link-decoration: none;
+    --link-decoration-hover: none;
     --link-underline-offset: 0.2em;
     --link-weight: inherit;
     --link-transition: color var(--transition);
@@ -848,7 +857,6 @@
     --btn-border-width: var(--border-width);
     --btn-border-style: solid;
     --btn-border-radius: var(--radius);
-    --btn-radius: var(--radius);
     --btn-justify-content: center;
     --btn-align-items: center;
     --btn-display: inline-flex;
@@ -1519,4 +1527,17 @@
     --duration-slow: 0s;
     --morph-duration: 0s;
   }
+}
+
+/* Registered lengths for scroll-driven edge fades (`scrollability-affordance-hints`). */
+@property --fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
 }

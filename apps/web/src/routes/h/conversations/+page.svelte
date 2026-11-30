@@ -1669,13 +1669,11 @@
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.25em;
+      text-decoration: none;
       cursor: pointer;
     }
     .conversations__rest-open:hover {
-      text-decoration-color: currentColor;
+      opacity: 0.75;
     }
     .action-bar__more,
     .action-bar__acts {
@@ -1694,8 +1692,7 @@
       background: none;
       color: inherit;
       font: inherit;
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
+      text-decoration: none;
       cursor: pointer;
     }
     @media (pointer: coarse) {

@@ -4212,7 +4212,7 @@
   .cal__now {
     padding: var(--space-2xs) var(--space-m);
     border: var(--line-hairline) solid var(--border-color-dark);
-    border-radius: var(--radius);
+    border-radius: var(--btn-border-radius);
     background: none;
     color: var(--text-muted);
     font-family: var(--font-sans);
@@ -4239,12 +4239,11 @@
     color: inherit;
     letter-spacing: inherit;
     cursor: pointer;
-    text-decoration: underline solid transparent var(--line-hairline);
-    text-underline-offset: 4px;
-    transition: text-decoration-color var(--duration-fast);
+    text-decoration: none;
+    transition: opacity var(--duration-fast);
   }
   .cal__daytitle:hover {
-    text-decoration-color: currentColor;
+    opacity: 0.72;
   }
   .cal__daytitle:focus-visible {
     outline: var(--focus-width) solid var(--focus-color);
@@ -4531,7 +4530,6 @@
 
     .cal__clashfix {
       color: inherit;
-      text-underline-offset: 2px;
     }
     .cal__fail {
       padding-block: var(--space-l);

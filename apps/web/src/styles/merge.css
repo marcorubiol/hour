@@ -61,8 +61,7 @@
 
   .merge__clashes a {
     color: inherit;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-decoration: none;
   }
 
   /* ── On the file that stayed: a quiet fact, with its way back ───────── */
@@ -86,8 +85,7 @@
     border: none;
     padding: 0;
     cursor: pointer;
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    text-decoration: none;
   }
 
   .merged-line__undo:hover,

@@ -50,8 +50,6 @@
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
-  import TripDeparture from '$lib/components/TripDeparture.svelte';
-  import { needsHour } from '$lib/departure';
   import { MediaQuery, SvelteSet } from 'svelte/reactivity';
   import { bookingModeOf } from '$lib/booking-mode';
   import {
@@ -70,7 +68,7 @@
     type PerformanceEvent,
     type Slip,
   } from '$lib/month-events';
-  import { addDaysIso, dayKeyInTz, statusWord } from '$lib/planner';
+  import { dayKeyInTz, statusWord } from '$lib/planner';
   import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
@@ -242,16 +240,6 @@
   /* ADR-297: a trip of the coming week still «todo el día» asks its hour
      under its row, in one touch; further away it waits (a season of chips
      would be noise). */
-  let agendaNow = $state(new Date());
-  // Open past midnight, the week moves with the day.
-  $effect(() => {
-    const id = setInterval(() => (agendaNow = new Date()), 60_000);
-    return () => clearInterval(id);
-  });
-  let agendaToday = $derived(dayKeyInTz(agendaNow.toISOString(), viewerTz));
-  let weekEnd = $derived(addDaysIso(agendaToday, 7));
-  const asksHour = (d: DateEvent, day: string) =>
-    d.kind === 'travel_day' && day >= agendaToday && day <= weekEnd && needsHour(d, d.venue?.timezone || viewerTz);
   const phone = new MediaQuery(MOBILE_QUERY, false);
 
   const workspacesQuery = createQuery(workspacesQueryOptions());
@@ -740,9 +728,6 @@
                 {/if}
               </span>
             </div>
-            {#if row.kind === 'date' && asksHour(row.date, day)}
-              <div class="ag__dep"><TripDeparture trip={row.date} tz={row.date.venue?.timezone || viewerTz} {viewerTz} now={agendaNow} locale={L} /></div>
-            {/if}
           {/each}
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
@@ -952,8 +937,7 @@
       border: 0;
       padding: 0;
       cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
 
     /* A landing (`Now`, ‹ ›) goes under the stuck title row. */
@@ -1044,9 +1028,7 @@
       font-weight: var(--today-weight);
     }
     button.ag__head:hover .ag__num {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 4px;
+      text-decoration: none;
     }
 
     /* ── ONE THING · monogram, the city over the venue, the hour ── */
@@ -1055,12 +1037,6 @@
       grid-template-columns: calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto;
       column-gap: var(--space-s);
       align-items: baseline;
-    }
-    /* Under its trip, past the mark's column: the trip's own question. */
-    .ag__dep {
-      padding-inline-start: calc(var(--mark-mini) * 5 / 3 + var(--space-s));
-      padding-block: var(--space-2xs) var(--space-xs);
-      font-size: var(--text-s);
     }
     .ag__mark {
       display: flex;
@@ -1091,9 +1067,7 @@
     }
     a.ag__what:hover .ag__city,
     button.ag__what:hover .ag__city {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
     .ag__ven {
       font-size: var(--text-s);

@@ -133,7 +133,7 @@ test.describe('Taking things off in the sheet (30-11)', () => {
     expect((await api(page, 'POST', `/api/dates/${trip}/departure`, { at: local('10:00') })).status).toBe(200);
     await laterOn(page);
     const peek = await openSheet(page);
-    await expect(peek.getByTestId('ficha-hour-gap')).toHaveCount(0);
+    await expect(peek.getByTestId('trip-add-departure')).toHaveCount(0);
 
     const clear = peek.getByTestId('trip-departure-clear');
     await expect(clear).toBeVisible({ timeout: 20_000 });
@@ -150,18 +150,17 @@ test.describe('Taking things off in the sheet (30-11)', () => {
     await peek.getByTestId('trip-departure-clear-yes').tap();
     expect((await sent).status()).toBe(200);
 
-    // The gap is back, a button with its whole name; «Deshacer» in the line.
-    const gap = peek.getByTestId('ficha-hour-gap');
-    await expect(gap).toBeVisible({ timeout: 15_000 });
-    await expect(gap).toHaveJSProperty('tagName', 'BUTTON');
-    await expect(gap).toHaveAccessibleName(/departure time|hora de salida|hora de sortida|heure de départ/i);
-    await expect(gap).not.toContainText(/Set it|Ponla/);
+    // The neutral add button is back inside the sheet body; «Deshacer» in the line.
+    const addDep = peek.getByTestId('trip-add-departure');
+    await expect(addDep).toBeVisible({ timeout: 15_000 });
+    await expect(addDep).toHaveJSProperty('tagName', 'BUTTON');
+    await expect(addDep).toHaveAccessibleName(/departure time|hora de salida|hora de sortida|heure de départ/i);
     await expect(peek.getByTestId('trip-departure-cleared')).toBeVisible();
     await shot(page, '3-salida-quitada');
     const undone = page.waitForResponse((r) => r.request().method() === 'DELETE' && r.url().includes(`/api/dates/${trip}/departure`));
     await peek.getByTestId('trip-departure-cleared').getByTestId('trip-departure-undo').tap();
     expect((await undone).status()).toBe(200);
-    await expect(peek.getByTestId('ficha-hour-gap')).toHaveCount(0, { timeout: 15_000 });
+    await expect(peek.getByTestId('trip-add-departure')).toHaveCount(0, { timeout: 15_000 });
     await ctx.close();
   });
 

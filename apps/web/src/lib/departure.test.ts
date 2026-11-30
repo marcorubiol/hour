@@ -14,6 +14,7 @@ import {
   nowButtonShown,
   plannedMs,
   proposedHours,
+  recommendedDeparture,
   sanePoint,
   typedHour,
   usualHour,
@@ -50,25 +51,23 @@ describe('needsHour', () => {
 });
 
 describe('proposedHours', () => {
-  test('without anything: 8h, 9h, 10h (the house guesses nine)', () => {
-    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00') }).map(hourOf)).toEqual(['08:00', '09:00', '10:00']);
-  });
-  test('around the company usual hour', () => {
-    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00', '2026-11-28'), usual: 7 }).map(hourOf)).toEqual(['06:00', '07:00', '08:00']);
+  test('without a real arrival deadline + road duration: never invents hours', () => {
+    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00') })).toEqual([]);
+    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00', '2026-11-28'), usual: 7 })).toEqual([]);
+    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00'), arriveByMs: at('14:00'), tripSec: null })).toEqual([]);
   });
   test('to arrive for the load-in at 14h with 3h of road: the last hour on time and the two before', () => {
     // 14:00 − 3h − 15 min = 10:45 → 10h is the last full hour on time.
     const hours = proposedHours({ day: DAY, tz: TZ, nowMs: at('06:00'), arriveByMs: at('14:00'), tripSec: 3 * 3600 });
     expect(hours.map(hourOf)).toEqual(['08:00', '09:00', '10:00']);
   });
-  test('today, the past hours give way to the next ones', () => {
-    expect(proposedHours({ day: DAY, tz: TZ, nowMs: at('09:20') }).map(hourOf)).toEqual(['10:00', '11:00', '12:00']);
+  test('today, past calculated hours are dropped', () => {
+    const hours = proposedHours({ day: DAY, tz: TZ, nowMs: at('09:20'), arriveByMs: at('14:00'), tripSec: 3 * 3600 });
+    expect(hours.map(hourOf)).toEqual(['10:00']);
   });
-  test('never before 5h nor after 22h', () => {
+  test('never before 5h', () => {
     const early = proposedHours({ day: DAY, tz: TZ, nowMs: at('01:00'), arriveByMs: at('07:00'), tripSec: 4 * 3600 });
     expect(early.map(hourOf)).toEqual(['05:00']);
-    const late = proposedHours({ day: DAY, tz: TZ, nowMs: at('01:00'), usual: 23 });
-    expect(late.map(hourOf)).toEqual(['22:00']);
   });
 });
 
@@ -81,12 +80,39 @@ describe('usualHour', () => {
   });
 });
 
+describe('recommendedDeparture', () => {
+  test('returns null without both arriveByMs and tripSec', () => {
+    expect(recommendedDeparture({ day: DAY, tz: TZ, nowMs: at('06:00') })).toBeNull();
+    expect(recommendedDeparture({ day: DAY, tz: TZ, nowMs: at('06:00'), arriveByMs: at('19:00'), tripSec: null })).toBeNull();
+  });
+  test('computes one rounded-down quarter-hour with stop margin on long drives', () => {
+    // 19:00 − 3h40 − 30 min stops = 14:50 → 14:45
+    const rec = recommendedDeparture({ day: DAY, tz: TZ, nowMs: at('06:00'), arriveByMs: at('19:00'), tripSec: 13_200 });
+    expect(rec).not.toBeNull();
+    expect(hourOf(rec!.at)).toBe('14:45');
+    expect(rec!.durationMin).toBe(220);
+    expect(rec!.withStops).toBe(true);
+  });
+  test('adds 45 min stop margin on 4h30+ drives', () => {
+    // 19:00 − 4h30 − 45 min = 13:45
+    const rec = recommendedDeparture({ day: DAY, tz: TZ, nowMs: at('06:00'), arriveByMs: at('19:00'), tripSec: 4.5 * 3600 });
+    expect(hourOf(rec!.at)).toBe('13:45');
+    expect(rec!.marginMin).toBe(45);
+    expect(rec!.withStops).toBe(true);
+  });
+});
+
 describe('typedHour («Otra»)', () => {
-  test('«9:30», «930», «9h» and «21.15» on the trip day', () => {
-    expect(hourOf(typedHour(DAY, '9:30', TZ)!)).toBe('09:30');
-    expect(hourOf(typedHour(DAY, '930', TZ)!)).toBe('09:30');
+  test('accepts 9, 9h, 9:10, 9.10, 9,10, 9h10, 910, 0910, 21 15 on the trip day', () => {
+    expect(hourOf(typedHour(DAY, '9', TZ)!)).toBe('09:00');
     expect(hourOf(typedHour(DAY, '9h', TZ)!)).toBe('09:00');
-    expect(hourOf(typedHour(DAY, '21.15', TZ)!)).toBe('21:15');
+    expect(hourOf(typedHour(DAY, '9:10', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '9.10', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '9,10', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '9h10', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '910', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '0910', TZ)!)).toBe('09:10');
+    expect(hourOf(typedHour(DAY, '21 15', TZ)!)).toBe('21:15');
   });
   test('not an hour: null', () => {
     expect(typedHour(DAY, '25:00', TZ)).toBeNull();

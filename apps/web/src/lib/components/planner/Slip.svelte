@@ -804,7 +804,6 @@
     .slip[data-family='released'] .slip__n {
       color: var(--text-faint);
       text-decoration: line-through;
-      text-decoration-thickness: var(--line-hairline);
     }
     .slip[data-family='released'] .slip__c,
     .slip[data-family='released'] .slip__t {
@@ -872,9 +871,7 @@
     }
     a.slip:hover .slip__n,
     button.slip:hover .slip__n {
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-light);
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
 
     /* ══ THE CELL DECIDES WHAT A SLIP CAN AFFORD ════════════════════════

@@ -55,6 +55,7 @@
    * the zone and its name written in the place field. When the day holds a
    * show, the new stage's destination OFFERS that show's venue on focus.
    */
+  import type { Snippet } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { mutateJSON } from '$lib/api';
@@ -104,6 +105,8 @@
     readonly?: boolean;
     /** Who goes (person ids): who may hang their ticket, and whom production picks (G4). */
     going?: readonly string[];
+    /** Quiet action rendered beside «+ leg» in the add row (e.g. «+ departure time»). */
+    extraAdd?: Snippet;
   }
 
   let {
@@ -118,6 +121,7 @@
     name = null,
     readonly = false,
     going = [],
+    extraAdd,
   }: Props = $props();
 
   const queryClient = useQueryClient();
@@ -733,7 +737,10 @@
       {#if canEdit}
         <li class="hours__row hours__row--add" bind:this={addRow}>
           {#if !adding}
-          <button type="button" class="ts__add-open hit" onclick={() => (adding = true)} data-testid="trip-add-leg">{t('ficha.add_leg', locale)}</button>
+          <span class="ts__add-row">
+            {#if extraAdd}{@render extraAdd()}{/if}
+            <button type="button" class="ts__add-open hit" onclick={() => (adding = true)} data-testid="trip-add-leg">{t('ficha.add_leg', locale)}</button>
+          </span>
           {:else}
           <form class="hours__form" onsubmit={add} use:focusFirst {@attach reveal}>
             <span class="hours__at hours__at--edit">
@@ -828,6 +835,12 @@
 
 <style>
   @layer components {
+    .ts__add-row {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-xs) var(--space-l);
+    }
     /* «+ tramo»: the empty thing in its place, in grey (ADR-319). */
     .ts__add-open {
       appearance: none;

@@ -149,7 +149,7 @@
       color: var(--text-muted);
       background: none;
       border: var(--line-hairline) solid transparent;
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       font: inherit;
       cursor: pointer;
     }

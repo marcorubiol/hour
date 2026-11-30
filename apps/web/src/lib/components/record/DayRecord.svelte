@@ -32,6 +32,7 @@
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
   import { dayHead, dayWords } from '$lib/day-head';
+  import SlideAct from '$lib/components/SlideAct.svelte';
   import { dayHolds, editHostOf, holdPast } from '$lib/day-things';
   import { savedMark } from '$lib/saved-mark.svelte';
   import HoldDecide from '$lib/components/HoldDecide.svelte';
@@ -46,7 +47,6 @@
   import { peopleOf } from '$lib/people';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
   import type { Json } from '$lib/db-types';
-  import type { MissingItem } from '$lib/components/MissingBand.svelte';
   import Ficha from './Ficha.svelte';
   import FichaTalk from './FichaTalk.svelte';
   import BoloLine from './BoloLine.svelte';
@@ -242,13 +242,6 @@
     holdMark.mark(() => void undo().catch((err: unknown) => (holdFail = err instanceof Error ? err.message : t('perf.unexpected', locale))));
   }
 
-  // ── 6 · What is missing, in one voice ──────────────────────────────────
-  /* WHAT IS MISSING, the card's own (ADR-319): the same things its foot says,
-     the whole list here; a trip without legs is said by its empty route. */
-  let missing = $derived.by((): MissingItem[] =>
-    (card?.falta ?? []).map((f) => ({ id: f.id, text: f.text, verbs: [{ label: f.verb.label, href: f.verb.href, onclick: f.verb.onclick, disabled: f.verb.busy }] })),
-  );
-
   /* THE CARD, GROWN (ADR-319): the same line above, the same stop marked and
      the same three acts fixed at the sheet's foot as Hoy's card of this day. */
   let card = $derived(pieceFor({ day }));
@@ -293,9 +286,7 @@
 {#snippet ownActs()}
   {#if ownLead}
     <div class="piece__lead-act" data-testid="sheet-lead">
-      <button type="button" class="piece__big" disabled={ownLead.busy} onclick={ownLead.run} data-testid="trip-departure-now"
-        ><span class="piece__big-word">{ownLead.word}</span>{#if ownLead.hint}<span class="piece__big-sub">{ownLead.hint}</span>{/if}</button
-      >
+      <SlideAct label={ownLead.word} hint={ownLead.hint} disabled={ownLead.busy} onconfirm={ownLead.run} testid="trip-departure-now" />
     </div>
   {/if}
 {/snippet}
@@ -427,7 +418,7 @@
     <Ficha
       {locale}
       project={head?.eyeProject ? { slug: head.eyeProject.slug ?? null, name: head.eyeProject.name, accent: head.eyeProject.accent ?? null, initials: head.eyeProject.initials ?? null } : null}
-      eye={card?.eye ?? head?.eye ?? ''}
+      eye={card?.eye ?? ([head?.eye, head?.rest].filter(Boolean).join(' · ') || '')}
       eyeNow={card ? card.eyeNow : (head?.eyeNow ?? false)}
       eyeUrgent={card?.urgent ?? false}
       {title}
@@ -442,7 +433,6 @@
       where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
       who={main || editHost?.project ? whoPiece : undefined}
       detail={agenda.points.length > 0 ? detailPiece : undefined}
-      {missing}
       money={main?.project ? moneyPiece : undefined}
     />
   {/if}

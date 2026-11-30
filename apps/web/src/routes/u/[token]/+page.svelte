@@ -106,7 +106,7 @@
       border: 0;
       padding: 0;
       color: inherit;
-      text-decoration: underline;
+      text-decoration: none;
       cursor: pointer;
       font: inherit;
     }

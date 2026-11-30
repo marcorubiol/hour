@@ -12,7 +12,6 @@
  * Hoy no hay tarjeta y cada ficha dice lo suyo.
  */
 import type { Snippet } from 'svelte';
-import type { FaltaItem } from '$lib/components/desk/CardFalta.svelte';
 
 export interface PieceShared {
   /** El día de la tarjeta (AAAA-MM-DD). */
@@ -29,8 +28,6 @@ export interface PieceShared {
   next: string | null;
   /** Las tres acciones de la tarjeta: la grande y las dos pequeñas. */
   acts: Snippet | null;
-  /** Lo que falta, lo mismo que dice el pie de la tarjeta: la ficha del día lo lista entero. */
-  falta: readonly FaltaItem[];
 }
 
 export const piece = $state<{ current: PieceShared | null }>({ current: null });

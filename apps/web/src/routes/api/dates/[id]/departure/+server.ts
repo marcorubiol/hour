@@ -33,7 +33,7 @@ import { mapsSetup } from '$lib/server/maps';
 import { tripSecondsFor, whereIs } from '$lib/server/maps-flows';
 import { readStage } from '$lib/server/maps-stage';
 import { stagesOf } from '$lib/server/travel-stages';
-import { AWAY_METRES, CITY_AWAY_METRES, firstLeg, proposedHours, usualHour, type Origin } from '$lib/departure';
+import { AWAY_METRES, CITY_AWAY_METRES, firstLeg, proposedHours, type Origin } from '$lib/departure';
 import { isRoad, legEnd, writtenSeconds } from '$lib/leave';
 
 const CODES = {
@@ -88,21 +88,6 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     const leg = first ? await readStage(env, jwt, first.id) : null;
     const setup = setupFor(platform, jwt, trip.workspace_id);
 
-    // The company's usual hour: its last trips with one.
-    const past = await pgGet<{ starts_at: string }>(env, 'date', jwt, {
-      search: new URLSearchParams({
-        select: 'starts_at',
-        workspace_id: `eq.${trip.workspace_id}`,
-        kind: 'eq.travel_day',
-        all_day: 'eq.false',
-        deleted_at: 'is.null',
-        id: `neq.${trip.id}`,
-        order: 'starts_at.desc',
-        limit: '20',
-      }),
-    });
-    const usual = usualHour(past.data.map((d) => d.starts_at), rights.tz);
-
     // The destination's first call: the leg's written arrival, else the show's first moment.
     let arriveBy: string | null = first?.arrive_at ?? null;
     if (!arriveBy && trip.performance_id) {
@@ -120,7 +105,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     if (url.searchParams.get('route') === '1' && asks && arriveBy && !tripSec && leg && isRoad(leg.mode)) {
       tripSec = (await tripSecondsFor(setup, leg, Date.parse(arriveBy) - 3 * 3_600_000, now, lang))?.seconds ?? null;
     }
-    const hours = proposedHours({ day: rights.day, tz: rights.tz, nowMs: now, usual, arriveByMs: arriveBy ? Date.parse(arriveBy) : null, tripSec });
+    const hours = proposedHours({ day: rights.day, tz: rights.tz, nowMs: now, arriveByMs: arriveBy ? Date.parse(arriveBy) : null, tripSec });
 
     // Where it may start from, for the comparison on the device: only the
     // day of the trip, not yet gone, to who may say it left.

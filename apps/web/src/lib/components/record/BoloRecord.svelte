@@ -729,7 +729,7 @@
       text-decoration: none;
     }
     .bolo-history__row a:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
     .bolo-history__row .bolo-record__num {
       margin-inline-start: auto;

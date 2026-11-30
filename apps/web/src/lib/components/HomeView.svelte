@@ -304,8 +304,7 @@
       justify-self: start;
     }
     .pcard__name:hover {
-      text-decoration: underline;
-      text-underline-offset: 0.15em;
+      text-decoration: none;
     }
     .pcard__meta {
       margin-block: var(--space-2xs) var(--space-s);

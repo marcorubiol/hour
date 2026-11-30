@@ -239,8 +239,7 @@
       background: none;
       font: inherit;
       text-align: start;
-      text-decoration: underline dotted;
-      text-decoration-color: var(--stop-faint, var(--border-color-dark));
+      text-decoration: none;
       cursor: text;
     }
     .stop__acts {
@@ -279,9 +278,7 @@
       background: none;
       color: inherit;
       font: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--stop-faint, var(--border-color-dark));
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
       cursor: pointer;
     }
     @media (max-width: 47.999rem) {

@@ -94,7 +94,7 @@
 
     .mirror__day a:hover,
     .mirror__day a:focus-visible {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     /* The bolos hang under the name, aligned with it (past the chat row's mark). */

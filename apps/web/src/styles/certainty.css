@@ -52,6 +52,8 @@
     position: absolute;
     inset: 0;
     z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
     opacity: 0.62;
     background-image: radial-gradient(
       color-mix(in oklch, var(--text-color) 22%, transparent) 0.75px,

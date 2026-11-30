@@ -296,7 +296,7 @@
       text-decoration: none;
     }
     .ppl__row-main a:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .ppl__row-role {
@@ -319,7 +319,7 @@
     }
     .ppl__row-contact a:hover {
       color: var(--text-color);
-      text-decoration: underline;
+      text-decoration: none;
     }
 
     .ppl__row-perf {
@@ -334,7 +334,7 @@
     }
     a.ppl__row-perf:hover {
       color: var(--text-color);
-      text-decoration: underline;
+      text-decoration: none;
     }
 
     .ppl__venue {

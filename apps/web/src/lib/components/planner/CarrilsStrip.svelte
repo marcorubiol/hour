@@ -1428,8 +1428,7 @@
     }
     .board__empties:hover {
       color: var(--text-color);
-      text-decoration: underline;
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
     .board__empty {
       padding-block: var(--space-l);

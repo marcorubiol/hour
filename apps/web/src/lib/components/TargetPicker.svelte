@@ -427,7 +427,7 @@
     }
     .tp__crumb-link:hover {
       color: var(--text-color);
-      text-decoration: underline;
+      text-decoration: none;
     }
     /* Only the space crumb drops the trail's uppercase — the rest keeps its
        caps and every crumb keeps the mono letter-spacing. */
@@ -466,7 +466,7 @@
       padding-block: var(--space-xs);
       padding-inline: var(--space-xs);
       border: 0;
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
       background: none;
       text-align: start;
       cursor: pointer;
@@ -510,7 +510,7 @@
       color: var(--text-faint);
       font-size: var(--text-l);
       cursor: pointer;
-      border-radius: var(--radius-m);
+      border-radius: var(--btn-border-radius);
     }
     .tp__chev:hover {
       background: color-mix(in oklch, var(--text-color) 10%, transparent);

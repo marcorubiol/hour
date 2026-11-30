@@ -311,8 +311,7 @@
       font-size: var(--text-xs);
       color: var(--text-muted);
       cursor: pointer;
-      text-decoration: underline dotted;
-      text-underline-offset: 2px;
+      text-decoration: none;
       white-space: nowrap;
     }
     .hint-reset:hover {

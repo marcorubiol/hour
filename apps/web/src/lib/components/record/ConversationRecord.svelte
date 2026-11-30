@@ -1132,8 +1132,7 @@
       text-decoration: none;
     }
     .chat__titlelink:hover {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
+      text-decoration: none;
     }
     /* Who, the project and, while the type is missing, the question of what
        it is, where the answer will go (ADR-177 § 2). */
@@ -1160,7 +1159,7 @@
       color: var(--text-muted);
       background: none;
       border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       font: inherit;
       font-size: var(--text-s);
       cursor: pointer;
@@ -1245,9 +1244,7 @@
       background: none;
       border: 0;
       font: inherit;
-      text-decoration: underline dotted;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 3px;
+      text-decoration: none;
       cursor: pointer;
     }
     .chat__kind-later {

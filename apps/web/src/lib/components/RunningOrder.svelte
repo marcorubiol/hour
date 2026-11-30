@@ -1212,8 +1212,7 @@
       cursor: pointer;
     }
     .ro__add-open:hover {
-      text-decoration: underline;
-      text-underline-offset: 3px;
+      text-decoration: none;
     }
     /* The night is a stop like the others (ADR-270): amber is the stub's, once, for what is missing. */
 
@@ -1247,7 +1246,7 @@
       min-block-size: var(--touch-target);
       padding: var(--space-xs) var(--space-m);
       border: var(--line-hairline) solid var(--text-color);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--text-color);
       color: var(--bg);
       font: inherit;

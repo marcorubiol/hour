@@ -51,8 +51,6 @@
     title: string;
     /** LA FRASE (ADR-310): «Viaje a **Palma**», el tipo en fino y el sitio con peso; manda sobre `title`. */
     phrase?: PhraseWords | null;
-    /** El hueco de la hora, en su sitio, cuando falta (`HourGap`). */
-    gap?: Snippet;
     /** La hora al tamaño del título, a la derecha («9h»). */
     at?: string | null;
     /** La hora es una puerta: cambiar cuándo, en su sitio. */
@@ -93,7 +91,6 @@
     tag,
     title,
     phrase = null,
-    gap,
     at = null,
     atDoor = null,
     leans = false,
@@ -161,16 +158,14 @@
       <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
         >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
       >
-      {#if !gap && at && atDoor}<button
+      {#if at && atDoor}<button
           type="button"
           class="ficha__at ficha__at--door"
           aria-label={atDoor.label}
           data-testid={atDoor.testid ?? 'ficha-at'}
           onclick={atDoor.onclick}>{at}</button
-        >{:else if !gap && at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
+        >{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
     </div>
-    <!-- The gap under the phrase, as on the card (ADR-319: the head is the card). -->
-    {#if gap}{@render gap()}{/if}
     {#if subline}
       <div class="ficha__sub">{@render subline()}</div>
     {:else if sub}
@@ -253,9 +248,7 @@
     }
     .ficha__tag :global(button.pass__tag:hover) {
       color: var(--surface-focus-ink);
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: var(--link-underline-offset);
+      text-decoration: none;
     }
     .ficha__tag :global(.pass__tag::before) {
       content: '';
@@ -342,10 +335,7 @@
     }
     @media (hover: hover) {
       .ficha__at--door:hover {
-        text-decoration: underline;
-        text-decoration-color: var(--surface-focus-faint);
-        text-decoration-thickness: var(--line-hairline);
-        text-underline-offset: var(--said-mark-offset);
+        text-decoration: none;
       }
     }
     .ficha__sub {
@@ -368,10 +358,7 @@
     @media (hover: hover) {
       .ficha__sub :global(.ficha__door:hover) {
         color: var(--surface-focus-ink);
-        text-decoration: underline;
-        text-decoration-color: var(--surface-focus-faint);
-        text-decoration-thickness: var(--line-hairline);
-        text-underline-offset: var(--said-mark-offset);
+        text-decoration: none;
       }
     }
     .ficha__now {
@@ -470,7 +457,7 @@
       min-block-size: var(--field-size);
       padding: 0 var(--space-s);
       border: 0;
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--bg-box);
       color: var(--text-color);
       font: inherit;
@@ -517,7 +504,7 @@
     .ficha__sub :global(.pass__btn) {
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--radius);
+      border-radius: var(--btn-border-radius);
       background: var(--surface-focus-act);
       color: inherit;
       font: inherit;

@@ -891,7 +891,7 @@
 
     .person__row-link:hover,
     .person__row-link:focus-visible {
-      text-decoration: underline;
+      opacity: 0.75;
     }
 
     .person__row-note {
@@ -951,8 +951,7 @@
       border: none;
       padding: 0;
       cursor: pointer;
-      text-decoration: underline;
-      text-underline-offset: 0.2em;
+      text-decoration: none;
     }
     .person__note-delete:hover {
       color: var(--signal-error);

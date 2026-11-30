@@ -2334,7 +2334,7 @@
       text-decoration: none;
     }
     .perf__bolo-head a:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
     .perf__bolo-eye {
       font-family: var(--font-mono);
@@ -2392,9 +2392,7 @@
       font: inherit;
       font-size: var(--text-s);
       color: var(--text-muted);
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      text-decoration: none;
       cursor: pointer;
     }
     .perf__foot-act:hover {
@@ -2524,7 +2522,7 @@
       text-decoration: none;
     }
     .perf__other-trip-link:hover {
-      text-decoration: underline;
+      opacity: 0.75;
     }
     .perf__other-trip-hint {
       font-size: var(--text-xs);

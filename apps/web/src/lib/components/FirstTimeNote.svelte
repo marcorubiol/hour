@@ -46,7 +46,7 @@
       font-size: var(--text-s);
     }
     .first-note .block-head__act {
-      text-decoration: underline;
+      opacity: 0.75;
     }
   }
 </style>

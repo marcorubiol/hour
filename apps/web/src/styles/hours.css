@@ -63,9 +63,7 @@
       cursor: pointer;
     }
     button.hours__line:hover .hours__w {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-underline-offset: 3px;
+      color: var(--heading-color);
     }
     /* The hour: the Planner's clock, tabular so the column reads down. */
     .hours__at {

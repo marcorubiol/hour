@@ -86,15 +86,16 @@ describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
     expect(h.what).not.toContain('Gota');
   });
 
-  test('a rehearsal: its phrase and hour, the countdown above, the rest under it', () => {
+  test('a rehearsal: its city in the phrase, its venue and rest under it, the countdown on the right above the hour', () => {
     const h = headOf(
       date({ kind: 'rehearsal', title: 'Pasada técnica', venue_name: 'Nau Ivanow', city: 'Barcelona', all_day: false, starts_at: at('10:00').toISOString(), ends_at: at('14:00').toISOString() }),
       at('08:00'),
     );
-    expect(h.what).toBe('Ensayo en Nau Ivanow');
+    expect(h.what).toBe('Ensayo en Barcelona');
     expect(h.at).toBe('10h');
-    expect(h.eye).toBe('En 2 h');
-    expect(h.sub).toBe('Hasta 14h · Pasada técnica · Barcelona');
+    expect(h.eye).toBe('');
+    expect(h.rest).toBe('en 2 h');
+    expect(h.sub).toBe('Hasta 14h · Pasada técnica · Nau Ivanow');
   });
 
   test('doing it, the big hour is still the event\'s and the line says what is left', () => {
@@ -107,7 +108,7 @@ describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
     expect(h.rest).toBe('quedan 2 h');
   });
 
-  test('a show with a long venue: its short name in the phrase, the whole name under it, one countdown (ADR-311)', () => {
+  test('a show: the city in the phrase, the full venue name underneath, one countdown', () => {
     const iso = (h: string) => at(h).toISOString();
     const show: PerformanceEvent = {
       id: 'p1',
@@ -130,11 +131,60 @@ describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
     const now = at('18:20');
     const agenda = dayAgenda({ performances: [show], dates: [], viewerTz: TZ }, DAY, now);
     const h = dayHead(agenda, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, now, me: null, today: DAY });
-    expect(h.what).toBe('Función en Garonne');
+    expect(h.what).toBe('Función en Toulouse');
     expect(h.at).toBe('21h');
-    expect(h.sub).toBe('Théâtre Garonne · Toulouse');
-    // «Cena en 55 min» above: the line under it does not count down again.
-    expect(h.eye).toMatch(/ en 55 min$/);
-    expect(h.rest).toBe('');
+    expect(h.sub).toBe('Théâtre Garonne');
+    // «Cena» on the left, «en 55 min» on the right above the hour: one countdown.
+    expect(h.eye).toBe('Cena');
+    expect(h.rest).toBe('en 55 min');
+  });
+
+  test('two shows today: both hours on the right (`12h · 21h`), first dims once finished', () => {
+    const iso = (h: string) => at(h).toISOString();
+    const mk = (id: string, hour: string, end?: string): PerformanceEvent => ({
+      id,
+      slug: id,
+      performed_at: DAY,
+      status: 'confirmed',
+      start_at: iso(hour),
+      venue_name: 'Théâtre Garonne',
+      city: 'Toulouse',
+      country: null,
+      line_id: null,
+      project: { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as PerformanceEvent['project'],
+      venue: { timezone: TZ } as PerformanceEvent['venue'],
+      schedule: [{ kind: 'start', label: null, at: iso(hour), ends_at: end ? iso(end) : null }],
+    }) as PerformanceEvent;
+    const shows = [mk('p1', '12:00', '13:30'), mk('p2', '21:00')];
+
+    const morning = dayHead(dayAgenda({ performances: shows, dates: [], viewerTz: TZ }, DAY, at('09:00')), {
+      locale: 'es',
+      viewerTz: TZ,
+      slipCtx,
+      day: DAY,
+      now: at('09:00'),
+      me: null,
+      today: DAY,
+    });
+    expect(morning.at).toBe('12h · 21h');
+    expect(morning.atParts).toEqual([
+      { text: '12h', past: false },
+      { text: '21h', past: false },
+    ]);
+
+    const afternoon = dayHead(dayAgenda({ performances: shows, dates: [], viewerTz: TZ }, DAY, at('16:00')), {
+      locale: 'es',
+      viewerTz: TZ,
+      slipCtx,
+      day: DAY,
+      now: at('16:00'),
+      me: null,
+      today: DAY,
+    });
+    expect(afternoon.at).toBe('12h · 21h');
+    expect(afternoon.atParts).toEqual([
+      { text: '12h', past: true },
+      { text: '21h', past: false },
+    ]);
   });
 });

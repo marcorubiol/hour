@@ -102,7 +102,7 @@
     }
     /* Said, not alarmed: no red outside a clash (review B4). */
     .places__said[data-kind='avoid'] {
-      text-decoration: underline dotted;
+      opacity: 0.75;
     }
     .places :global(.places__map) {
       grid-column: 2;

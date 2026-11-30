@@ -246,7 +246,7 @@
       inline-size: 100%;
       padding: var(--space-xs) var(--space-m);
       border: 0;
-      border-radius: var(--radius-s);
+      border-radius: var(--btn-border-radius);
       background: var(--brand);
       color: var(--bg-ultra-light);
       cursor: pointer;
@@ -276,8 +276,7 @@
       font-size: var(--text-s);
       color: var(--text-muted);
       cursor: pointer;
-      text-decoration: underline dotted;
-      text-underline-offset: 2px;
+      text-decoration: none;
     }
     .iqp__link:hover {
       color: var(--text-color);

@@ -434,7 +434,7 @@
       color: var(--tk-ink, var(--text-color));
       font: inherit;
       font-weight: 600;
-      text-decoration: underline;
+      text-decoration: none;
       cursor: pointer;
     }
     .tk__saved {

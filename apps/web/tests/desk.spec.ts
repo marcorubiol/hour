@@ -225,8 +225,8 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     expect(await card.getByTestId('desk-lead').count()).toBeLessThanOrEqual(1);
     const small = card.getByTestId('desk-acts');
     if (await small.count()) expect(await small.locator(':scope > a, :scope > button').count()).toBeLessThanOrEqual(2);
-    const falta = card.getByTestId('desk-falta');
-    if (await falta.count()) await expect(falta.locator('.falta__line')).toHaveCount(1);
+    await expect(card.getByTestId('desk-falta')).toHaveCount(0);
+    await expect(card.getByTestId('desk-hour-gap')).toHaveCount(0);
   });
 
   // ADR-307 and ADR-309: the card is the day's ficha folded. A day of two or
