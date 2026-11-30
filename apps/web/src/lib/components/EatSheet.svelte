@@ -76,7 +76,7 @@
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { eatNearPointHref, eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
   import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
-  import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { companyPlacesQuery, noteVisit } from '$lib/company-place-feed';
   import { normPlace } from '$lib/places';
   import { stopFor, stopWho, type StopWhere, type TravelStop } from '$lib/travel-stop';
   import { refreshStops } from '$lib/travel-stop-feed';
@@ -466,6 +466,7 @@
         visit_at: at,
         ...b,
       });
+      if (at) noteVisit(at);
       if (r?.stop && r.stop_id) {
         picked = { ...picked, [key]: { where: r.stop, id: r.stop_id } };
         // Already someone else's stop there: its note is theirs, no field (review 2).

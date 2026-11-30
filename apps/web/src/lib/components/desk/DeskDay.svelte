@@ -63,7 +63,7 @@
   import { dayStops } from '$lib/travel-stop';
   import { dayStopsQuery } from '$lib/travel-stop-feed';
   import { seenNames } from '$lib/place-names.svelte';
-  import { companyPlacesQuery } from '$lib/company-place-feed';
+  import { companyPlacesQuery, hasPlaceContext, visitToAsk } from '$lib/company-place-feed';
   import { mapsPref } from '$lib/maps-app.svelte';
   import { session } from '$lib/session.svelte';
   import type { EatTarget } from '$lib/components/EatSheet.svelte';
@@ -669,7 +669,11 @@
     cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
     routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
   });
-  const placesQuery = createQuery(ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
+  /* Without a place of today, only for a visit to ask about (30-11). */
+  let placesWanted = $derived(hasPlaceContext(placesCtx) || visitToAsk(now.getTime()));
+  const placesQuery = createQuery(
+    ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled && placesWanted)),
+  );
   let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   /* The company's places are where to eat: they live in «Comer», not in the
      card's places (Marco, 30-11). Here they only ask «¿Os gustó?». */
