@@ -1455,6 +1455,7 @@
         {#if canEdit}
           <Menu
             label={t('perf.status_menu', locale, { status: performanceStatusLabel(perf!.status, locale) })}
+            align="end"
             triggerClass="pass__tag"
             triggerAttrs={{ 'data-testid': 'perf-status', style: `--pass-tone: ${passToneVar(performanceStatusTone(perf!.status))}` }}
           >

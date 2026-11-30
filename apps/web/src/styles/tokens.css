@@ -363,6 +363,18 @@
     /* A row of the card that opens its own ficha, under the pointer: a quiet
        fill, never an underline (Marco, 30-11). */
     --surface-focus-row-hover: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
+    /* PAPER INSIDE THE PIECE (30-11): the page's ink, kept under other names,
+       so a menu that drops from the dark head (the state, the deal) reads as
+       paper again (`.on-focus .menu`, base.css). Resolved here, on the root,
+       after every theme: a theme moves them by moving the general tokens. */
+    --paper-text-color: var(--text-color);
+    --paper-heading-color: var(--heading-color);
+    --paper-text-muted: var(--text-muted);
+    --paper-text-faint: var(--text-faint);
+    --paper-border-color-light: var(--border-color-light);
+    --paper-border-color-dark: var(--border-color-dark);
+    --paper-signal-urgent: var(--signal-urgent);
+    --paper-focus-color: var(--focus-color);
     --surface-focus-mark-tint: 55%;
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */

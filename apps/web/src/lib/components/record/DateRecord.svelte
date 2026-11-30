@@ -324,6 +324,7 @@
   {#if row}
     <Menu
       label={t('perf.status_menu', locale, { status: t(`edit.status_${row.status}`, locale) })}
+      align="end"
       triggerClass="pass__tag"
       triggerAttrs={{ 'data-testid': 'date-status', style: `--pass-tone: ${passToneVar(dateStatusTone(row.status))}` }}
     >
