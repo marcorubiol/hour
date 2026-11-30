@@ -267,6 +267,9 @@ test.describe('collaborative notes (Yjs over the RoadsheetCollab DO)', () => {
       timeout: 15_000,
     });
 
+    // The doc comes when a hand comes near the order (30-11, ADR-315): B
+    // points at it, as someone about to write does. A's own add asks for it.
+    await b.locator('.hours').hover();
     // A adds a moment; B sees it without reloading.
     await addA.getByTestId('ro-add-open').click();
     await addA.getByLabel(/hour|hora/i).fill('14h');

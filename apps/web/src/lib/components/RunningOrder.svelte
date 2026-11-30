@@ -54,8 +54,6 @@
   import { isMeal } from '$lib/meal';
   import { LOCALES, type Locale, tHere, voiceHere } from '$lib/i18n';
   import { addToast } from './Toast.svelte';
-  import { openCollabDoc } from '$lib/collab-doc';
-  import { readSchedule, scheduleArray, writeSchedule } from '$lib/schedule-doc';
   import {
     timeslotsFromSlots,
     timeslotsOrdered,
@@ -167,8 +165,53 @@
   let liveOrder = $state.raw<ScheduleSlotInput[] | null>(null);
   let connection = $state<'connecting' | 'live' | 'offline'>('connecting');
 
+  /* THE DOC WAITS FOR A HAND (30-11): Yjs and its provider (~93 kB) came
+     with every record that has a running order, for an editor who mostly
+     only reads it. Now they arrive the first time a hand comes near the
+     order (a pointer on it, the focus in it) or when this device kept a
+     change for it; a change made in that moment is kept and replayed, as
+     offline (P4). */
+  let liveMod = $state.raw<typeof import('$lib/running-order-live') | null>(null);
+  let woken = false;
+  /** The doc has been asked for a while and has not synced: say the change is kept. */
+  let slow = $state(false);
+  function wake() {
+    if (woken || !canEdit) return;
+    woken = true;
+    import('$lib/running-order-live')
+      .then((m) => (liveMod = m))
+      .catch(() => (woken = false));
+  }
+  let rootEl = $state<HTMLElement | null>(null);
   $effect(() => {
-    if (!canEdit) return;
+    const el = rootEl;
+    if (!el || !canEdit) return;
+    const onPointer = () => wake();
+    el.addEventListener('pointerdown', onPointer);
+    el.addEventListener('pointerover', onPointer);
+    el.addEventListener('focusin', onPointer);
+    return () => {
+      el.removeEventListener('pointerdown', onPointer);
+      el.removeEventListener('pointerover', onPointer);
+      el.removeEventListener('focusin', onPointer);
+    };
+  });
+  $effect(() => {
+    if (canEdit && pending.length > 0) wake();
+  });
+  $effect(() => {
+    if (!canEdit || live || pending.length === 0) return;
+    const timer = setTimeout(() => (slow = true), 2_000);
+    return () => {
+      clearTimeout(timer);
+      slow = false;
+    };
+  });
+
+  $effect(() => {
+    const mod = liveMod;
+    if (!canEdit || !mod) return;
+    const { openCollabDoc, readSchedule, scheduleArray } = mod;
     const collab = openCollabDoc(target, id);
     const { doc } = collab;
     const array = scheduleArray(doc);
@@ -229,10 +272,11 @@
   /** The doc arrived: what was kept is done again on its order, once. */
   $effect(() => {
     const doc = live;
-    if (!doc || pending.length === 0) return;
-    let cur: ScheduleSlotInput[] = readSchedule(doc);
+    const mod = liveMod;
+    if (!doc || !mod || pending.length === 0) return;
+    let cur: ScheduleSlotInput[] = mod.readSchedule(doc);
     for (const p of pending) cur = replayOrder(p.base, p.next, cur);
-    writeSchedule(doc, cur);
+    mod.writeSchedule(doc, cur);
     pending = [];
     keepPending(untrack(() => pendingKey), []);
   });
@@ -313,12 +357,12 @@
       addToast({ tone: 'danger', message: t('planner.ro_out_of_order', locale) });
       return false;
     }
-    if (!live) {
+    if (!live || !liveMod) {
       pending = [...pending, { base: $state.snapshot(order) as ScheduleSlotInput[], next }];
       keepPending(pendingKey, pending);
       return true;
     }
-    writeSchedule(live, next);
+    liveMod.writeSchedule(live, next);
     return true;
   }
 
@@ -627,7 +671,7 @@
 <!-- Empty and not yours to write: no lid (ADR-154). While it loads, or when
      the read fails, it is drawn, so an editor's lid does not jump in. -->
 {#if canEdit || order.length > 0 || $feed.isPending || $feed.isError || (stops && shown.length > 0)}
-<section class="hours" class:ro--stops={stops} class:ro--open={noHours} aria-busy={$feed.isPending} data-placing={placing}>
+<section bind:this={rootEl} class="hours" class:ro--stops={stops} class:ro--open={noHours} aria-busy={$feed.isPending} data-placing={placing}>
   {#if stops}
     <!-- On the record the day is not a section with a lid: a word, and the
          line right under it (the drawing's «El día, parada a parada»). -->
@@ -649,7 +693,7 @@
       {#each herePlaces as p (p.id)}<option value={p.name}></option>{/each}
     </datalist>
 
-    {#if canEdit && !live && pending.length > 0}
+    {#if canEdit && !live && pending.length > 0 && slow}
       <!-- P4: kept on this device, written when the doc arrives. -->
       <p class="ro__zone" role="status" data-testid="ro-queued">{t('pass.saved_on_return', locale)}</p>
     {:else if live && connection === 'offline'}
