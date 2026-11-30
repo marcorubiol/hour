@@ -37,6 +37,7 @@
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { telHref } from '$lib/ahora';
   import { stayClock, stayDayPlus, stayMapParts, stayNights } from '$lib/stay';
+  import { reveal } from '$lib/reveal';
 
   interface Props {
     projectId: string;
@@ -203,6 +204,7 @@
   <form
     class="stay__form"
     data-testid="stay-form"
+    {@attach reveal}
     onsubmit={(e) => {
       e.preventDefault();
       if (f.name.trim()) $save.mutate();

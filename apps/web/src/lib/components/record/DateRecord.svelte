@@ -248,9 +248,11 @@
   let passLines = $derived.by((): PassLine[] =>
     [
       ...missing.filter((m) => m.kind === 'date_tentative').map(missingItem),
-      /* Said once (ADR-319): the gap asks the hour and the route, empty, says
-         it has no legs; «Falta» does not ask them again. */
-      ...readiness.filter((b) => !b.done && b.id !== 'stages' && !(b.id === 'hours' && gapped)).map(boxLine),
+      /* Said once (ADR-319): the gap asks the hour, the route, empty, says
+         it has no legs, and «Quién va» (always there with a project, the
+         only case with a team box) offers «+ Voy»; «Falta» does not ask
+         them again. Hoy's folded card, with no «Quién va», still says it. */
+      ...readiness.filter((b) => !b.done && b.id !== 'stages' && b.id !== 'team' && !(b.id === 'hours' && gapped)).map(boxLine),
     ].slice(0, MISSING_MAX),
   );
 

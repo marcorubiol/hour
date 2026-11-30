@@ -68,6 +68,7 @@
   import { dayKeyInTz } from '$lib/planner';
   import { meQueryOptions, teamQueryOptions } from '$lib/nav-queries';
   import { viewerTimeZone } from '$lib/datetime';
+  import { reveal } from '$lib/reveal';
   import type { PickedPlace } from '$lib/places';
   import { clockText, endFor, instantFor, parseClock } from '$lib/running-order';
   import {
@@ -734,7 +735,7 @@
           {#if !adding}
           <button type="button" class="ts__add-open hit" onclick={() => (adding = true)} data-testid="trip-add-leg">{t('ficha.add_leg', locale)}</button>
           {:else}
-          <form class="hours__form" onsubmit={add} use:focusFirst>
+          <form class="hours__form" onsubmit={add} use:focusFirst {@attach reveal}>
             <span class="hours__at hours__at--edit">
               <input
                 class="hours__in hours__in--clock"

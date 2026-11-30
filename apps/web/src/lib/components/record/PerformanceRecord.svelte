@@ -1149,8 +1149,12 @@
   let nightStay = $derived.by(() => (perf ? stayOn(dayStays, dayIso).tonight : null));
   /** What is missing, in the one voice of the list (`MissingBand`): a thing
       of the project's own keeps its two verbs as words. */
+  /* In the sheet (ADR-319), «Falta» does not ask what a section in view
+     already offers: «Quién va» its «+ Voy», the day its stops and hours
+     (both there whenever the lines are, for an editor). */
+  const FICHA_SAID = new Set(['nobody_going', 'no_time']);
   let fichaMissing = $derived<MissingItem[]>(
-    passLines.map((l) =>
+    passLines.filter((l) => !FICHA_SAID.has(l.id)).map((l) =>
       l.hand
         ? {
             id: l.id,
