@@ -10428,3 +10428,40 @@ API simulada.
 **Sin probar en un navegador.** Ningún E2E pasa por la pregunta de la ubicación.
 
 **Cómo se revierte.** Revertir el PR.
+
+## [2026-11-30] ADR-315 · La apertura no espera lo que no pinta (velocidad 2; enmienda ADR-300, ADR-090 P2, S12 en Hoy y ADR-276 G2)
+
+**Contexto.** Tras el PR #121 (velocidad 1) quedaban los hallazgos de Neon del 30-11 que aquel no tocó: lecturas del
+marco antes de la sesión, los cuatro diccionarios bajados por cinco palabras, Yjs con cada ficha, lecturas sobrantes en
+Hoy, Hoy esperando la cifra de Conversaciones y una hoja que tarda medio segundo en abrirse y cerrarse.
+
+**Decidido por Marco (30-11).**
+1. **Las lecturas del marco esperan a la sesión.** `workspaces`, `projects`, `lines` y los feeds del pulso que el marco
+   pide desde su init (`useAhoraPreload` → `createPulseFeeds`, con `me`) van con `enabled: authChecked`: en caliente se
+   abren en cuanto responde la caché del dispositivo; en frío, tras la sonda y `/api/bootstrap`. Trampa anotada en
+   `build/architecture.md`.
+2. **La escaleta reconoce sus palabras con una tabla propia** (`KIND_WORDS` en `$lib/running-order`), igual a los
+   diccionarios por test, en cada lengua y voz. `loadAllLocales` desaparece.
+3. **El documento vivo de la escaleta llega con la mano, no con la ficha** (enmienda ADR-090 P2). Yjs y su proveedor
+   (`$lib/running-order-live`) se piden la primera vez que el puntero pasa o toca la escaleta, el foco entra en ella o
+   el dispositivo guarda un cambio pendiente. Lo escrito antes de que sincronice se guarda y se repite, como sin red
+   (P4); el aviso «se guarda al volver» solo sale si tarda más de 2 s. Consecuencia aceptada: quien mira una escaleta sin
+   acercarse no ve en directo lo que otro escribe; lo ve al releer la ficha.
+4. **Lecturas sobrantes fuera.** `/api/workspaces/:id/start` no se pide para un espacio que este dispositivo ya sabe en
+   uso (`startInUse`: los cuatro pasos, o los tres primeros sin haber visto la lista), guardado en `hour.start.in-use`.
+   `/api/company-places` sin sala, ciudad ni ruta de hoy solo se pide mientras queda por preguntar «¿Os gustó?» de una
+   visita elegida en este dispositivo (`hour.places.visit`, dos días; enmienda ADR-276 G2): una visita elegida en otro
+   dispositivo se pregunta allí, o aquí un día con sitio. `DateRecord` pinta con la fila del feed que ya hay en memoria
+   (`placeholderData` de `pulse-dates` y `planner-dates`). Las hojas de ruta de Ahora (ADR-146) pasan al momento ocioso
+   tras pintar, con el bolsillo, y el código de `DateRecord` solo se precarga con un viaje hoy o mañana.
+5. **Hoy no espera «nos toca»** (S12 sigue: una sola cifra, la del panel). `/api/conversations/overview` deja de contar
+   para `aria-busy` y para el esqueleto de «Te espera»: el bloque pinta lo que tiene y guarda el sitio de las
+   respuestas con filas fantasma (y una palabra fantasma en la cabecera) hasta que llegan; «Todo al día» no se dice
+   mientras tanto. `section.waits[data-replies="pending"]` lo marca para el E2E.
+6. **La hoja crece en 0,2 s** (`--morph-duration`, antes 0,42 s; enmienda ADR-300) y al cerrarse no congela el cuadro
+   esperando a la dirección: la hoja se dibuja cerrada al instante (`peekSheet.leaving`) y `history.go` sigue debajo de
+   la animación. Sigue creciendo desde lo tocado y con movimiento reducido no se anima.
+
+**Sin cambios de datos.** Sin esquema ni API; las claves y la forma de lo cacheado no cambian: `CACHE_SCHEMA` sigue en 53.
+
+**Cómo se revierte.** Cada punto es un commit del PR; revertir el que sea.
