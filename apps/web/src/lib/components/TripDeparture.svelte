@@ -372,7 +372,8 @@
     {:else if showNow && !(chooser && showAsk)}
       <button type="button" class="tdep__now" disabled={busy} onclick={() => void save(new Date().toISOString(), true)} data-testid="trip-departure-now">
         <span class="tdep__now-word">{t('departure.now', locale)}</span>
-        <span class="tdep__now-hint">{t('departure.now_hint', locale)}</span>
+        <!-- On the card the word says it all (a second line only when it adds, 30-11). -->
+        {#if !piece}<span class="tdep__now-hint">{t('departure.now_hint', locale)}</span>{/if}
       </button>
     {/if}
 
@@ -623,6 +624,12 @@
       font: inherit;
       cursor: pointer;
       transition: background var(--transition);
+    }
+    /* On the card, one line: the main act by its fill and weight, not its height. */
+    .tdep--piece .tdep__now {
+      min-block-size: var(--field-size);
+      padding-block: var(--space-xs);
+      border-radius: var(--radius-l);
     }
     .tdep__now:hover {
       background: var(--tdep-act-hover, var(--bg-hover));

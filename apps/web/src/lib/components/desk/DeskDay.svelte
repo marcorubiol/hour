@@ -76,6 +76,7 @@
   import { peekHref } from '$lib/peek';
   import { dayParts, holdPast, partKey, soleThing } from '$lib/day-things';
   import Phrase from '$lib/components/Phrase.svelte';
+  import { shortVenue } from '$lib/phrase';
   import HourGap from '$lib/components/HourGap.svelte';
   import CardFalta, { type FaltaItem } from '$lib/components/desk/CardFalta.svelte';
   import { urgentClaim } from '$lib/signal.svelte';
@@ -382,10 +383,26 @@
       const city = focus.what.stage.to_city || stagePlace(focus.what.stage.to_city, focus.what.stage.to_place);
       if (city) return t('stay.city_map', locale, { city });
     }
-    // «Mapa · Nau Ivanow»: what it opens, by its name.
-    if (placedDate) return t('stay.city_map', locale, { city: placedDate.venue_name || placedDate.city || '' });
-    return t('ahora.map', locale);
+    // «Mapa · Nau Ivanow»: what it opens, by its name; a long one by its
+    // short name (ADR-311), else by what it is («Mapa · ensayo», 30-11).
+    const word = placedDate ? placeWord(placedDate) : null;
+    return word ? t('stay.city_map', locale, { city: word }) : t('ahora.map', locale);
   });
+  /** A small act holds about twelve letters after «Mapa · » at 390 px. */
+  const MAP_FIT = 12;
+  function placeWord(d: DateEvent): string | null {
+    const name = d.venue_name || d.city || '';
+    const short = d.venue_name ? (shortVenue(d.venue_name, d.city) ?? d.venue_name) : name;
+    if (short.length <= MAP_FIT) return short;
+    if (d.kind !== 'other') return t(`perf.date_kind_${d.kind}`, locale);
+    return d.city && d.city.length <= MAP_FIT ? d.city : null;
+  }
+  /** The whole name for who does not see the button, when it says less. */
+  let mapAria = $derived(
+    placedDate && !actionPerf && focus?.what.of !== 'stage' && placedDate.venue_name && placeWord(placedDate) !== placedDate.venue_name
+      ? t('stops.map_aria', locale, { name: placedDate.venue_name })
+      : undefined,
+  );
   /** The headline's door (ADR-309, amends ADR-307 § 4): a day of one thing
       opens that thing's ficha, which edits in its place (its state, its day,
       its place); a day of two or more opens the day's, and each row its own. */
@@ -883,7 +900,7 @@
         ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
       >{/if}<span class="piece__big-word">{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</span
       >{#if big && leadSub}<span class="piece__big-sub">{leadSub}</span>{/if}</a
-    >{:else if key === 'map'}<MapLink class={cls} parts={mapParts} changeIn="settings"
+    >{:else if key === 'map'}<MapLink class={cls} parts={mapParts} changeIn="settings" ariaLabel={mapAria}
       >{#if !big}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
         ><path d="M8 14s4.5-4.2 4.5-7.8a4.5 4.5 0 1 0-9 0C3.5 9.8 8 14 8 14Z" /><circle cx="8" cy="6.2" r="1.4" /></svg
       >{/if}<span class="piece__big-word">{venueMapWord}</span>{#if big && leadSub}<span class="piece__big-sub">{leadSub}</span>{/if}</MapLink
@@ -1685,7 +1702,15 @@
     font-weight: 500;
     text-decoration: none;
     white-space: nowrap;
+    /* A button never spills (30-11): a name too long ends in «…» inside it. */
+    min-inline-size: 0;
+    overflow: hidden;
     transition: background var(--transition);
+  }
+  .piece__acts :global(.piece__act .piece__big-word) {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .piece__acts :global(.piece__act:hover) {
     background: var(--surface-focus-act-hover);
