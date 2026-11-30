@@ -401,8 +401,12 @@
       color: var(--tk-ink, var(--text-color));
       font-weight: 600;
     }
+    /* «+ Billete» is an empty thing in its place, in grey: no dashed edge,
+       which says «equipo» in the signal table (ADR-319). */
     .tk__add {
-      border-style: dashed;
+      border-color: transparent;
+      background: none;
+      color: var(--tk-faint, var(--text-muted));
     }
     .tk__add--off {
       opacity: var(--disabled-opacity);

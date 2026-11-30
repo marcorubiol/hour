@@ -30,9 +30,11 @@
     block-size: var(--dot-m);
     margin-inline-end: var(--space-2xs);
   }
+  /* With hurry the ring stays a ring (ADR-319): amber and a step thicker,
+     never a filled dot; one mark for «falta» in every case. */
   .missing-dot--urgent {
-    border: 0;
-    background: var(--missing-ink);
+    border-color: var(--missing-ink);
+    border-width: var(--line-thin);
   }
   .missing-word {
     font-family: var(--font-mono);

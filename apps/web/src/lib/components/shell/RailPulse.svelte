@@ -160,7 +160,9 @@
     {#if !settled}
       <span class="pulse__dash">—</span>
     {:else if doingLabel}
-      <span class="pulse__doing" class:guess={nowGuess}>{doingLabel}</span>
+      <span class="pulse__doing" class:guess={nowGuess} class:pulse__doing--off={nowIs.marks === 'then'} aria-current={nowIs.marks === 'doing' ? 'time' : undefined}
+        >{doingLabel}</span
+      >
     {:else}
       <span class="pulse__doing">{t('pulse.free', locale)}</span>
     {/if}
@@ -177,7 +179,12 @@
       <span class="pulse__dash">—</span>
     {:else if nowIs.then && thenLabel}
       <span class="pulse__v">
-        <span class="pulse__doing" class:guess={nowIs.then.ref.attribution !== 'explicit'}>{thenLabel}</span>
+        <span
+          class="pulse__doing"
+          class:guess={nowIs.then.ref.attribution !== 'explicit'}
+          class:pulse__doing--on={nowIs.marks === 'then'}
+          aria-current={nowIs.marks === 'then' ? 'time' : undefined}>{thenLabel}</span
+        >
         <span class="pulse__note">{hour(nowIs.then.at, nowIs.then.tz)}</span>
       </span>
     {:else if nextSlip}
@@ -320,6 +327,14 @@
     font-family: var(--font-mono);
     font-size: var(--text-s);
     color: var(--heading-color);
+  }
+  /* ONE «NOW» (ADR-319): the stop the card marks is the one in weight here
+     too; what you are still in, while the next one is the card's, goes quiet. */
+  .pulse__doing--on {
+    font-weight: var(--today-weight);
+  }
+  .pulse__doing--off {
+    color: var(--text-muted);
   }
   /* Everything that qualifies a figure — until, call, the day — is margin
      voice: it must never compete with the figure it qualifies. */

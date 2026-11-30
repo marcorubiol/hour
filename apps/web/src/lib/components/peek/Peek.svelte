@@ -27,6 +27,7 @@
   import { tick } from 'svelte';
   import { peekSheet, type ClosePeekOptions } from '$lib/peek.svelte';
   import { SHEET_SLOP, dragY, sheetCloses, veilFor } from '$lib/sheet';
+  import { providePeekChrome, type PeekChrome } from '$lib/peek-chrome';
 
   interface Props {
     open: boolean;
@@ -68,6 +69,19 @@
     onback,
     children,
   }: Props = $props();
+
+  /* THE PIECE'S FRAME (ADR-319): a ficha leaves its acts here, fixed at the
+     foot under the thumb, and its head in one line, which the bar says once
+     the title has scrolled out of view. */
+  const chrome = $state<PeekChrome>({ foot: null, compact: null });
+  providePeekChrome(chrome);
+  /** The title has gone up out of view: the bar says the head in one line. */
+  let compactOn = $state(false);
+  function syncCompact() {
+    const body = bodyEl;
+    const h1 = body?.querySelector('h1');
+    compactOn = Boolean(body && h1 && h1.getBoundingClientRect().bottom <= body.getBoundingClientRect().top);
+  }
 
   let dialogEl: HTMLDialogElement | undefined = $state();
   let sheetEl: HTMLDivElement | undefined = $state();
@@ -182,6 +196,7 @@
       slide = d < lastDepth ? 'back' : 'in';
       closing = false;
       bodyEl?.scrollTo({ top: 0 });
+      compactOn = false;
       void tick().then(focusTitle);
     }
     lastKey = open ? key : '';
@@ -331,6 +346,7 @@
     </div>
     <div
       class="peek__head"
+      class:on-focus={Boolean(chrome.compact)}
       role="presentation"
       onpointerdown={onHeadDown}
       onpointermove={onHeadMove}
@@ -339,6 +355,11 @@
     >
       {#if back}
         <button type="button" class="peek__back" data-testid="peek-back" onclick={onback}>‹ {back}</button>
+      {:else if chrome.compact}
+        <!-- ONE VOICE ON TOP (ADR-319): the card's own line says when; the
+             bar says the head in one line only once it has gone up. -->
+        <span class="visually-hidden" data-testid="peek-where">{where}</span>
+        <span class="peek__compact" data-testid="peek-compact" aria-hidden="true" hidden={!compactOn}>{@render chrome.compact()}</span>
       {:else}
         <span class="peek__where" data-testid="peek-where">{where}</span>
       {/if}
@@ -356,13 +377,18 @@
         >
       </span>
     </div>
-    <div class="peek__body" bind:this={bodyEl} tabindex="-1">
+    <div class="peek__body" bind:this={bodyEl} tabindex="-1" onscroll={syncCompact}>
       {#if open}
         {#key contentKey}
           <div class="peek__content" data-slide={slide}>{@render children()}</div>
         {/key}
       {/if}
     </div>
+    {#if open && chrome.foot}
+      <!-- THE PIECE'S ACTS, FIXED AT THE FOOT (ADR-319): the same three as the
+           card, in the same order, under the thumb while the detail scrolls. -->
+      <div class="peek__foot on-focus" data-testid="peek-foot">{@render chrome.foot()}</div>
+    {/if}
   </div>
 </dialog>
 
@@ -464,6 +490,23 @@
       text-transform: uppercase;
       color: var(--text-muted);
     }
+    /* The head in one line (ADR-319): whose and when over the phrase and its hour. */
+    .peek__compact {
+      display: grid;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .peek__compact[hidden] {
+      display: none;
+    }
+    /* The acts under the thumb: on the card's own surface, out of the scroll. */
+    .peek__foot {
+      flex: none;
+      display: grid;
+      gap: var(--space-xs);
+      padding: var(--space-s) var(--space-l) max(var(--space-s), env(safe-area-inset-bottom));
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+    }
     .peek__back {
       min-inline-size: 0;
       max-inline-size: 100%;
@@ -484,6 +527,7 @@
       background: var(--bg-box-hover);
     }
     .peek__tools {
+      margin-inline-start: auto;
       display: inline-flex;
       align-items: center;
       gap: var(--space-s);

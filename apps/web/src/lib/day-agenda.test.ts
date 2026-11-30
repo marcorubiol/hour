@@ -318,6 +318,13 @@ describe('one now for the rail and the card (ADR-256)', () => {
     expect(now.until?.at).toBe(iso('17:00'));
   });
 
+  test('one «now» (ADR-319): the rail marks the stop the card marks', () => {
+    // Dinar until 16h, the soundcheck at 17h: more than an hour away, the card is on Dinar.
+    expect(agendaNow(only, at('15:15')).marks).toBe('doing');
+    // At 16h05, free: the soundcheck in 55 min is the card's, and the rail's.
+    expect(agendaNow(only, at('16:05')).marks).toBe('then');
+  });
+
   test('inside a performance, what comes next is its next moment, not its first', () => {
     expect(agendaNow(only, at('15:15')).then).toMatchObject({ word: { of: 'step', key: 'soundcheck' }, at: iso('17:00') });
     expect(agendaNow(only, at('09:00')).then).toBeNull();

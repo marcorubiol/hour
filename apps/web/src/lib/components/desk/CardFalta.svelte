@@ -48,18 +48,19 @@
         <span class="falta__text" data-urgent={amber || undefined}
           ><span class="missing-dot" class:missing-dot--urgent={amber} aria-hidden="true"></span>{first.text}</span
         >
-        {#if first.verb.href}<a class="falta__verb hit" href={first.verb.href} data-testid="desk-falta-verb">{first.verb.label}</a
-          >{:else if first.verb.onclick}<button
-            type="button"
-            class="falta__verb hit"
-            disabled={first.verb.busy}
-            onclick={first.verb.onclick}
-            data-testid="desk-falta-verb">{first.verb.label}</button
-          >{/if}
-        {#if items.length > 1}
-          {#if moreHref}<a class="falta__more hit" href={moreHref} aria-label={t('desk.falta_more', locale, { n: items.length - 1 })}>+{items.length - 1}</a
-            >{:else}<span class="falta__more">+{items.length - 1}</span>{/if}
-        {/if}
+        <!-- The verb and «+n» hold together: the «+1» never drops alone (ADR-319). -->
+        <span class="falta__end"
+          >{#if first.verb.href}<a class="falta__verb hit" href={first.verb.href} data-testid="desk-falta-verb">{first.verb.label}</a
+            >{:else if first.verb.onclick}<button
+              type="button"
+              class="falta__verb hit"
+              disabled={first.verb.busy}
+              onclick={first.verb.onclick}
+              data-testid="desk-falta-verb">{first.verb.label}</button
+            >{/if}{#if items.length > 1}{#if moreHref}<a class="falta__more hit" href={moreHref} aria-label={t('desk.falta_more', locale, { n: items.length - 1 })}
+                >+{items.length - 1}</a
+              >{:else}<span class="falta__more">+{items.length - 1}</span>{/if}{/if}</span
+        >
       </p>
     {/if}
     <SavedLine {saved} {locale} testid="desk-falta-saved" />
@@ -121,6 +122,12 @@
     .falta__verb:disabled {
       opacity: 0.6;
       cursor: default;
+    }
+    .falta__end {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      white-space: nowrap;
     }
     .falta__more {
       font-family: var(--font-mono);

@@ -46,7 +46,7 @@
       {#each items as item (item.id)}
         <li class="missing__row" data-missing={item.id}>
           <span class="missing__text"
-            >{item.text}{#if item.meta}<span class="missing__meta">{item.meta}</span>{/if}</span
+            ><span class="missing-dot" aria-hidden="true"></span>{item.text}{#if item.meta}<span class="missing__meta">{item.meta}</span>{/if}</span
           >
           {#if item.verbs.length > 0}
             <span class="missing__verbs">
@@ -104,6 +104,13 @@
       gap: var(--space-2xs) var(--space-m);
       font-size: var(--text-s);
       color: var(--text-color);
+    }
+    /* «Falta» always with its ring (rule 23, ADR-319): a shape, not a colour. */
+    .missing__text {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-xs);
     }
     .missing__meta {
       margin-inline-start: var(--space-s);

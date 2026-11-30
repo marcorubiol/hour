@@ -78,6 +78,9 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   evento o cuánto queda. Si falta la hora, en su sitio hay un hueco que se rellena ahí («◌ Salida --:-- Ponla»).
 - **Enmienda (ADR-311, Marco 30-11):** una sola cuenta atrás por tarjeta: si la línea de arriba ya cuenta («Cena en 55
   min»), la de abajo no cuenta hasta el evento.
+- **Enmienda (ADR-319, Marco 30-11):** una sola voz para el tiempo: la cuenta atrás va en la etiqueta de arriba, no en la
+  segunda línea; si es la prisa de la pantalla, en ámbar y con un paso de peso («Salid en 20 min»). Ni pastilla ni
+  «Salís a las…» debajo. La hoja dice la misma etiqueta que la tarjeta.
 
 ### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
 
@@ -149,6 +152,10 @@ pieza. **Desde ADR-310:** una acción grande y dos pequeñas. La grande es lo qu
 función, el mapa del ensayo, comer un día libre, la hora que propone Hour para un viaje sin hora, «Salimos ahora»), con
 un paso más de relleno y de peso (`--surface-focus-act-lead`, `--lead-weight`); las dos pequeñas, iguales. Lo demás, en
 la ficha. Debajo, «Falta» en una línea: la primera cosa con su verbo, que se resuelve de un toque, y «+n».
+**Desde ADR-319:** las acciones son de la pieza: las mismas tres, en el mismo orden, al pie de la tarjeta y fijas al pie
+de la hoja (`styles/piece-acts.css`); dentro del detalle, los verbos son palabras junto a su dato (`.verb`). La segunda
+línea de la grande solo cuando añade algo; mientras un viaje no tiene hora, la grande no repite la propuesta (el hueco
+es la pregunta).
 - **Por qué:** el día de bolo el teléfono se usa con una mano.
 - **Decisión:** boceto final, día de bolo; recoge las tres acciones de Ahora (ADR-146 § 1).
 
@@ -342,8 +349,11 @@ lo que el tema punk no pueda decir sin tocar un componente es una regla mal escr
 
 Cada señal tiene una marca que no es color: falta = el aro punteado (`.missing-dot`); prisa = ámbar y un paso de peso
 (`--signal-urgent-weight`); ahora = la palabra «Ahora» con un paso de peso, y en la tira la raya gruesa; propuesto = la
-palabra («Propuesta de Hour», «propuesta»); equipo = candado y borde discontinuo; un choque dibujado en raya, su estilo
+palabra («Propuesta de Hour», «propuesta»); equipo = candado y borde discontinuo (el único discontinuo); un choque dibujado en raya, su estilo
 de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tema en blanco y negro se lee igual.
+**Desde ADR-319:** «falta» lleva el aro siempre, también con prisa (el aro en ámbar y un paso más grueso, nunca un punto
+relleno), en la tarjeta y en la lista de la hoja; y un solo «ahora»: la etiqueta, el punto de la tarjeta, la parada de
+la escaleta y el raíl marcan la misma parada.
 
 ## Reglas de oficio para cualquier agente (venían de la memoria de Claude, 30-11)
 

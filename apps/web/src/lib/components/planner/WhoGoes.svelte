@@ -191,11 +191,12 @@
   {#if compact}
     <div class="who__line" data-testid="who-line">
       <div class="who__said">
-        <h3 class="who__h">{t('commitment.who_goes', locale)}</h3>
+        <!-- A block head in the ficha's voice (rule 11, ADR-319): serif. -->
+        <h3 class="block-title block-title--s">{t('commitment.who_goes', locale)}</h3>
         <p class="who__names">{goingLine || t('commitment.none_yet', locale)}</p>
       </div>
       {#if editable}
-        <button type="button" class="who__change" aria-expanded={editing} onclick={() => (editing = !editing)}
+        <button type="button" class="verb hit" aria-expanded={editing} onclick={() => (editing = !editing)}
           >{goingLine ? t('commitment.change', locale) : `+ ${t('commitment.going', locale)}`}</button
         >
       {/if}
@@ -307,21 +308,6 @@
     .who__names {
       margin: 0;
       font-size: var(--text-m);
-    }
-    .who__change {
-      flex: none;
-      min-block-size: max(2.25rem, var(--touch-target));
-      padding: var(--space-2xs) var(--space-m);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
-      background: transparent;
-      color: var(--text-color);
-      font: inherit;
-      font-size: var(--text-s);
-      cursor: pointer;
-    }
-    .who__change:hover {
-      border-color: var(--text-color);
     }
     .who--compact {
       gap: var(--space-s);

@@ -5,7 +5,7 @@
  * Everything here runs in the `playwright` workspace (`?scope=s:playwright`)
  * and owns what it writes: one ZZZ task, soft-deleted at the end.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { waitForLoaded } from './loaded';
 
 const EMAIL = process.env.PW_TEST_EMAIL ?? '';
@@ -257,6 +257,41 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
       await expect(peek.getByTestId('day-ficha')).toHaveCount(0);
       await expect(peek.getByTestId('ficha-title')).toBeVisible({ timeout: 15_000 });
     }
+    await page.keyboard.press('Escape');
+    await expect(peek).toBeHidden();
+  });
+
+  // ADR-319 (the card v3): the sheet the card opens is the card grown. The
+  // same line above (its countdown), the same three acts in the same order,
+  // fixed at the sheet's foot; once the title has gone up, the bar says the
+  // head in one line. One voice for time: no «Leave in…» pill under the head.
+  test('the card in the sheet: the same line above and the same acts at its foot', async ({ page }) => {
+    await page.goto(DESK);
+    await waitForLoaded(page);
+    const card = page.getByTestId('desk-next');
+    test.skip((await card.count()) === 0, 'Nothing today to draw the piece for.');
+    await expect(card.locator('.piece__leave')).toHaveCount(0);
+    const eye = (await card.locator('.piece__rel').innerText()).trim();
+    const words = async (root: Locator) =>
+      (await root.locator('.piece__big-word').allInnerTexts()).map((x) => x.trim());
+    const cardActs = await words(card);
+    await card.getByTestId('desk-next-what').click();
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await expect(peek.getByTestId('ficha-title')).toBeVisible({ timeout: 15_000 });
+    await expect(peek.getByTestId('ficha-eye')).toContainText(eye);
+    if (cardActs.length > 0) {
+      const foot = peek.getByTestId('peek-foot');
+      await expect(foot).toBeVisible();
+      expect(await words(foot)).toEqual(cardActs);
+    }
+    // Down the detail, the head stays in the bar in one line.
+    await peek.locator('.peek__body').evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      el.dispatchEvent(new Event('scroll'));
+    });
+    const tall = await peek.locator('.peek__body').evaluate((el) => el.scrollHeight > el.clientHeight + 200);
+    if (tall) await expect(peek.getByTestId('peek-compact')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(peek).toBeHidden();
   });

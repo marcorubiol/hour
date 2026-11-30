@@ -1,3 +1,15 @@
+<script lang="ts" module>
+  /** «Salimos ahora» as the host's big action (ADR-319): the host draws it with
+      the piece's other acts (the card's foot, the sheet's foot); this runs it. */
+  export interface TripLead {
+    word: string;
+    /** The line under the word, only where it adds (who it tells). */
+    hint: string;
+    busy: boolean;
+    run: () => void;
+  }
+</script>
+
 <script lang="ts">
   /**
    * «¿A QUÉ HORA SALÍS?» Y «SALIMOS AHORA» (repaso 29-11, ADR-297).
@@ -21,6 +33,7 @@
    * its own. The position is compared on the device (`$lib/departure`) and
    * never leaves it; only the hour the person confirms is sent.
    */
+  import { untrack } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
@@ -62,16 +75,19 @@
         asks it in a line under its card, never inside it (revisión 30-11). */
     onasklocation?: (asks: boolean) => void;
     /** THE GAP'S CHOOSER (ADR-310): with an id, the hour is asked from the
-        gap in the hour's place (`HourGap`, `popovertarget` this id) and the
-        big action is Hour's proposal, «Salir a las 9h»; without, the chips
-        in a row, as in the Agenda and «Mañana». */
+        gap in the hour's place (`HourGap`, `popovertarget` this id), which
+        opens Hour's three hours with the proposal among them; without, the
+        chips in a row, as in the Agenda and «Mañana». The gap is the only
+        question (ADR-319): no big action repeats the proposal. */
     chooser?: string | null;
-    /** Out: what this gives the host as its big action: the proposal
-        (`ask`, and the gap is live), «Salimos ahora» (`now`) or nothing. */
-    onlead?: (lead: 'ask' | 'now' | null) => void;
+    /** Out: the gap's chooser is live (this trip asks its hour and you may set it). */
+    onask?: (live: boolean) => void;
+    /** Out: «Salimos ahora», for the host to draw as its big action (ADR-319).
+        Given, this does not draw its own button. */
+    onlead?: (lead: TripLead | null) => void;
   }
 
-  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation, chooser = null, onlead }: Props = $props();
+  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation, chooser = null, onask, onlead }: Props = $props();
 
   type Rights = { edit: boolean; go: boolean; tz: string; day: string; today: string; undo: boolean };
   type Answer = { rights: Rights; hours: string[]; arrive_by: string | null; trip_sec: number | null; origins: Origin[] };
@@ -136,9 +152,10 @@
     // The leg's written arrival is already on its row: only an estimate is said here.
     const shownEta = eta && !leg?.arrive_at ? eta : null;
     if (shownEta) return t('departure.set_eta', locale, { time: hour(at), eta: hour(shownEta) });
-    // On Hoy's card the headline and the row already say «9h»: a third time is noise,
-    // unless «Deshacer» needs a line to live in.
-    return piece && !canUndo ? '' : t('departure.set', locale, { time: hour(at) });
+    // The head already says «9h» beside its phrase, on the card and in the
+    // sheet (ADR-319, one voice for time): said again only when «Deshacer»
+    // needs a line to live in.
+    return !canUndo ? '' : t('departure.set', locale, { time: hour(at) });
   });
 
   let showAsk = $derived(asks && !local && rights?.edit === true);
@@ -285,8 +302,21 @@
   $effect(() => {
     onasklocation?.(showAskLocation && !proposing);
   });
+  // Told to the host without reading its state: its answer never loops back here.
   $effect(() => {
-    onlead?.(chooser && showAsk && ans ? 'ask' : showNow && !proposing ? 'now' : null);
+    const live = Boolean(chooser && showAsk && ans);
+    untrack(() => onask?.(live));
+  });
+  /* «Salimos ahora» for the host: the word says it all on the card; its line
+     only where it adds (30-11), who it tells. */
+  let lead = $derived<TripLead | null>(
+    showNow && !proposing && !(chooser && showAsk)
+      ? { word: t('departure.now', locale), hint: piece ? '' : t('departure.now_hint', locale), busy, run: () => void save(new Date().toISOString(), true) }
+      : null,
+  );
+  $effect(() => {
+    const l = lead;
+    untrack(() => onlead?.(l));
   });
   let chooserEl: HTMLElement | undefined = $state();
   /* The chooser is paper: it lives under <body>, so it reads the page's
@@ -302,7 +332,7 @@
   }
 </script>
 
-{#if line || showAsk || showNow || proposing || failure}
+{#if line || showAsk || (showNow && !onlead) || proposing || failure}
   <div class="tdep" class:tdep--piece={piece} data-testid="trip-departure">
     {#if line}
       <p class="tdep__line" data-testid="trip-departure-line" aria-live="polite">
@@ -315,13 +345,8 @@
     {#if failure}<p class="tdep__fail" role="alert" data-testid="trip-departure-error">{failure}</p>{/if}
 
     {#if showAsk && ans && chooser}
-      <!-- One touch: Hour's proposal is the big action; the gap opens the others. -->
-      {#if proposal}
-        <button type="button" class="tdep__lead" disabled={busy} onclick={() => void save(proposal!, false)} data-testid="trip-departure-propose">
-          <span class="tdep__lead-word">{t('departure.propose', locale, { time: hour(proposal) })}</span>
-          <span class="tdep__lead-why">{proposalWhy}</span>
-        </button>
-      {/if}
+      <!-- THE GAP IS THE QUESTION (ADR-319): touched, it opens Hour's three
+           hours, the proposal among them in words; nothing else asks it. -->
       <div class="tdep__chooser" popover id={chooser} bind:this={chooserEl} use:onPaper style:position-anchor={`--${chooser}`} data-testid="trip-departure-chooser">
         <p class="tdep__chooser-q">{to ? t('departure.ask_to', locale, { to }) : t('departure.ask', locale)}</p>
         <div class="tdep__chooser-opts" role="group" aria-label={t('departure.ask_aria', locale)}>
@@ -369,7 +394,7 @@
           <button type="button" class="tdep__opt" onclick={dismiss}>{t('departure.seems_no', locale)}</button>
         </div>
       </div>
-    {:else if showNow && !(chooser && showAsk)}
+    {:else if showNow && !(chooser && showAsk) && !onlead}
       <button type="button" class="tdep__now" disabled={busy} onclick={() => void save(new Date().toISOString(), true)} data-testid="trip-departure-now">
         <span class="tdep__now-word">{t('departure.now', locale)}</span>
         <!-- On the card the word says it all (a second line only when it adds, 30-11). -->
@@ -478,35 +503,6 @@
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-xs);
-    }
-    /* THE PROPOSAL, the piece's big action (ADR-310): «Propuesto» is the soft
-       blue (signal table), and it says so in words under it. */
-    .tdep__lead {
-      display: grid;
-      justify-items: center;
-      gap: var(--space-2xs);
-      inline-size: 100%;
-      min-block-size: var(--pass-act-gig);
-      padding: var(--space-s) var(--space-m);
-      border: 0;
-      border-radius: var(--radius-l);
-      background: var(--suggest-on-focus);
-      color: var(--tdep-ink, inherit);
-      font: inherit;
-      text-align: center;
-      cursor: pointer;
-    }
-    .tdep__lead:disabled {
-      opacity: 0.6;
-    }
-    .tdep__lead-word {
-      font-size: var(--text-l);
-      font-weight: var(--lead-weight);
-      line-height: 1.25;
-    }
-    .tdep__lead-why {
-      font-size: var(--text-s);
-      color: var(--tdep-faint, var(--text-muted));
     }
     /* THE CHOOSER: a popover over the gap (on paper, wherever it opens);
        centred where anchors are not known. */

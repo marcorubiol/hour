@@ -47,7 +47,8 @@
   import RecordState from '$lib/components/RecordState.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
-  import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
+  import { pieceFor } from '$lib/piece.svelte';
   import HourGap from '$lib/components/HourGap.svelte';
   import { datePhrase, phraseText } from '$lib/phrase';
   import { needsHour } from '$lib/departure';
@@ -244,10 +245,12 @@
         return { id: 'place', text: t('pass.line_no_place', locale), verbs: [{ label: t('peek.edit', locale), onclick: () => (editOpen = true) }] };
     }
   }
-  let passLines = $derived<PassLine[]>(
+  let passLines = $derived.by((): PassLine[] =>
     [
       ...missing.filter((m) => m.kind === 'date_tentative').map(missingItem),
-      ...readiness.filter((b) => !b.done).map(boxLine),
+      /* Said once (ADR-319): the gap asks the hour and the route, empty, says
+         it has no legs; «Falta» does not ask them again. */
+      ...readiness.filter((b) => !b.done && b.id !== 'stages' && !(b.id === 'hours' && gapped)).map(boxLine),
     ].slice(0, MISSING_MAX),
   );
 
@@ -276,14 +279,24 @@
   let fichaPhrase = $derived(row ? datePhrase(row, (k) => t(k, locale)) : null);
   let fichaTitle = $derived(fichaPhrase ? phraseText(fichaPhrase) : title);
   let tripSubtitle = $derived(isTrip && row?.title && fichaPhrase?.place !== row.title ? row.title : null);
-  let eyeLine = $derived(
-    `${passWhen ? passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1) : ''}${isTrip && row?.travel_direction ? ` · ${t(`create.direction_${row.travel_direction}`, locale)}` : ''}`,
-  );
+  /* THE CARD, WITHOUT VARIANTS (ADR-319): opened from Hoy's card (its day's
+     one thing), the line above is the card's, countdown and hurry included;
+     anywhere else, when it is from now, and its day when that is not today
+     (the bar says it only once the head has gone up). */
+  let card = $derived(pieceFor({ thing: id }));
+  let eyeLine = $derived.by(() => {
+    if (card) return card.eye;
+    if (!passWhen) return '';
+    const when = passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1);
+    return info && info.first !== today ? `${when} · ${formatDay(info.first, { locale: LOCALE_TAG[locale] })}` : when;
+  });
   /* A trip without its hour: a gap in the hour's place, whose chooser is
      its `TripDeparture` (ADR-310). */
   let tripTz = $derived(row?.venue?.timezone || tz);
   let gapped = $derived(Boolean(isTrip && row && $stages.isSuccess && needsHour({ ...row, stages: $stages.data.stages }, tripTz)));
-  let tdepLead = $state<'ask' | 'now' | null>(null);
+  /** The gap's chooser is live (`onask`), and the trip's «Salimos ahora» (`onlead`). */
+  let tdepAsk = $state(false);
+  let tdepLead = $state<TripLead | null>(null);
   let chooserId = $derived(`sheet-hour-${id}`);
   let whenText = $derived.by(() => {
     if (!info) return '';
@@ -334,17 +347,28 @@
   {/if}
 {/snippet}
 
-<!-- 1 · When, under the title: the day is a door to change it (the dialog of
-     always: type and days), the end of the range, and a trip's own title. -->
+<!-- 1 · Under the title, what the phrase does not say: the end, a trip's
+     own title, the days of a range. The day itself is the bar's (ADR-319):
+     no third «hoy», no dotted date; the hour is the door to change when. -->
 {#snippet whenLine()}
-  <button type="button" class="ficha__door hit" aria-label={t('record.edit_when', locale)} data-testid="date-when" onclick={() => (editOpen = true)}
-    >{whenText}</button
-  >{#if passTimeEnd}{' · '}{passTimeEnd}{/if}{#if tripSubtitle}{' · '}{tripSubtitle}{/if}
+  {[info?.last && info.last !== info.first ? whenText : null, passTimeEnd, tripSubtitle].filter(Boolean).join(' · ')}
+{/snippet}
+
+<!-- THE PIECE'S ACTS of its own (ADR-319), when this ficha is not Hoy's
+     card: «Salimos ahora» on the day of the trip. -->
+{#snippet ownActs()}
+  {#if tdepLead}
+    <div class="piece__lead-act" data-testid="sheet-lead">
+      <button type="button" class="piece__big" disabled={tdepLead.busy} onclick={tdepLead.run} data-testid="trip-departure-now"
+        ><span class="piece__big-word">{tdepLead.word}</span>{#if tdepLead.hint}<span class="piece__big-sub">{tdepLead.hint}</span>{/if}</button
+      >
+    </div>
+  {/if}
 {/snippet}
 
 <!-- The hour's gap (ADR-310): live while the trip asks for it. -->
 {#snippet hourGap()}
-  <HourGap chooser={tdepLead === 'ask' ? chooserId : null} {locale} testid="ficha-hour-gap" />
+  <HourGap chooser={tdepAsk ? chooserId : null} {locale} testid="ficha-hour-gap" />
 {/snippet}
 
 <!-- 2 · What touches now: «¿A qué hora salís?», «Salimos ahora» (ADR-297). -->
@@ -358,6 +382,7 @@
       {locale}
       act
       chooser={gapped ? chooserId : null}
+      onask={(live) => (tdepAsk = live)}
       onlead={(lead) => (tdepLead = lead)}
     />
   {/if}
@@ -374,7 +399,8 @@
         {#if info.trip?.to}
           <p class="ficha-row">
             <span class="ficha-row__label">{t('ficha.goes_to', locale)}</span>
-            <span>{#if mapsHref(destParts) !== null}<MapLink class="date-record__map hit" parts={destParts} changeIn="settings">{destLabel}</MapLink>{:else}{destLabel}{/if}</span>
+            <span>{destLabel}</span>
+            {#if mapsHref(destParts) !== null}<MapLink class="verb hit" parts={destParts} changeIn="settings" ariaLabel={t('stops.map_aria', locale, { name: destLabel })}>{t('ahora.map', locale)}</MapLink>{/if}
           </p>
         {/if}
         {#if !info.trip}<button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editOpen = true)}>{t('ficha.add_place', locale)}</button>{/if}
@@ -395,7 +421,8 @@
       {:else if passPlace}
         <p class="ficha-row">
           <span class="ficha-row__label">{t('ficha.place', locale)}</span>
-          <span>{#if mapsHref(mapParts) !== null}<MapLink class="date-record__map hit" parts={mapParts} changeIn="settings">{passPlace}</MapLink>{:else}{passPlace}{/if}</span>
+          <span>{passPlace}</span>
+          {#if mapsHref(mapParts) !== null}<MapLink class="verb hit" parts={mapParts} changeIn="settings" ariaLabel={t('stops.map_aria', locale, { name: passPlace })}>{t('ahora.map', locale)}</MapLink>{/if}
         </p>
       {:else}
         <button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editOpen = true)}>{t('ficha.add_place', locale)}</button>
@@ -524,17 +551,21 @@
   {:else}
     <Ficha
       {locale}
-      project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null } : null}
+      project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null, initials: row.project.initials ?? null } : null}
       eye={eyeLine}
+      eyeNow={card?.eyeNow ?? false}
+      eyeUrgent={card?.urgent ?? false}
       title={fichaTitle}
       phrase={fichaPhrase}
       gap={gapped ? hourGap : undefined}
       at={passTime}
+      atDoor={{ label: t('record.edit_when', locale), onclick: () => (editOpen = true), testid: 'date-when' }}
       subline={whenLine}
       label={t('pass.label_date', locale)}
       saved={headSaved}
       {tag}
       now={isTrip && $stages.isSuccess ? nowPiece : undefined}
+      acts={card?.acts ?? (tdepLead ? ownActs : undefined)}
       where={wherePiece}
       who={row.project ? whoPiece : undefined}
       detail={detailPiece}

@@ -319,6 +319,9 @@ export interface AgendaNow {
   /** Inside a performance, its next moment («Prueba de sonido 17h»): what
       comes next is that, not the whole performance with hours gone by. */
   then: { word: PulseWord; at: string; tz: string | null; ref: PulseRef } | null;
+  /** ONE «NOW» (ADR-319): which of the two the card marks, its focus. Within
+      the hour the next stop beats what you are in, on the card and here. */
+  marks: 'doing' | 'then' | null;
 }
 
 /**
@@ -338,9 +341,12 @@ export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
   const inside = Boolean(
     n?.at && (n.what.of === 'stage' || (n.what.of === 'moment' && a.points.some((p) => p.ref.id === n.ref.id && p.ref.of === n.ref.of && p.from <= t))),
   );
+  const then = inside && n?.at ? { word: agendaWord(n.what), at: n.at, tz: n.tz, ref: n.ref } : null;
+  const marks = a.focus === null ? null : c && a.focus === a.current ? 'doing' : then && a.focus === a.next ? 'then' : null;
   return {
     doing: c ? { word: agendaWord(c.what), ref: c.ref } : null,
     until: untilAt ? { at: untilAt, tz: c?.tz ?? n?.tz ?? null } : null,
-    then: inside && n?.at ? { word: agendaWord(n.what), at: n.at, tz: n.tz, ref: n.ref } : null,
+    then,
+    marks,
   };
 }

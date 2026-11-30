@@ -133,10 +133,9 @@ describe('the kind «other» is one thing (tarjeta 30-11)', () => {
 });
 
 describe('leaving, in one voice (tarjeta 30-11)', () => {
+  // «Salís a las… para llegar…» left the card (ADR-319): the hour is beside the phrase.
   test('the card and the ficha speak to the company, the same person', () => {
-    expect(t('leave.line', 'es', { leave: '9h15', arrive: '10h45' })).toBe('Salís a las 9h15 para llegar a las 10h45');
     expect(t('departure.set', 'es', { time: '9h15' })).toBe('Salís a las 9h15');
-    expect(t('leave.line', 'ca', { leave: '9h15', arrive: '10h45' }).startsWith('Sortiu')).toBe(true);
     expect(t('departure.set', 'ca', { time: '9h15' }).startsWith('Sortiu')).toBe(true);
   });
 });

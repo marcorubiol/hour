@@ -225,6 +225,9 @@
   });
 
   // ── Adding: an hour, a mode, where it goes. ───────────────────────────
+  /* BEHIND «+ TRAMO» (ADR-319): the form is not there at rest; an hour
+     placeholder («8h15») read as a real one. A touch opens it. */
+  let adding = $state(false);
   let aClock = $state('');
   /** The arrival, in the same row (P6): a train is typed once, whole. */
   let aArrive = $state('');
@@ -329,6 +332,7 @@
       aTo = '';
       aFromPick = null;
       aToPick = null;
+      adding = false;
     }
   }
 
@@ -727,7 +731,10 @@
 
       {#if canEdit}
         <li class="hours__row hours__row--add" bind:this={addRow}>
-          <form class="hours__form" onsubmit={add}>
+          {#if !adding}
+          <button type="button" class="ts__add-open hit" onclick={() => (adding = true)} data-testid="trip-add-leg">{t('ficha.add_leg', locale)}</button>
+          {:else}
+          <form class="hours__form" onsubmit={add} use:focusFirst>
             <span class="hours__at hours__at--edit">
               <input
                 class="hours__in hours__in--clock"
@@ -801,6 +808,7 @@
               >
             </span>
           </form>
+          {/if}
         </li>
       {:else if stages.length === 0 && !$feed.isPending}
         <li class="hours__row hours__row--empty">{t('planner.trip_empty', locale)}</li>
@@ -819,6 +827,21 @@
 
 <style>
   @layer components {
+    /* «+ tramo»: the empty thing in its place, in grey (ADR-319). */
+    .ts__add-open {
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-s);
+      text-align: start;
+      cursor: pointer;
+    }
+    .ts__add-open:hover {
+      color: var(--text-color);
+    }
     /* A leg's tickets (G4), under its words, in the moment's column. */
     .ts__tickets {
       grid-column: 2 / -1;

@@ -607,8 +607,11 @@
     ];
     return pending[0] || pending[1] || pending[2] || pending[3];
   });
+  /* Only while it is really on its way: a read that is not running (off, or
+     paused without a network) never keeps a ghost word in the head (the
+     «3 decisiones · ▭» that did not go, 30-11). */
   let repliesPending = $derived.by(() => {
-    const pending = $overviewQuery.isPending;
+    const pending = $overviewQuery.isPending && $overviewQuery.fetchStatus === 'fetching';
     return readConversations && pending && !$overviewQuery.isError;
   });
   let waitingErrored = $derived($conversationsQuery.isError || $tasksQuery.isError);
