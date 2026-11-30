@@ -29,6 +29,7 @@
   import PersonPicker from '$lib/components/PersonPicker.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import { attendance, type Commitment, type CommitmentState } from '$lib/people';
+  import { reveal } from '$lib/reveal';
 
   interface Props {
     target: CommitmentTarget;
@@ -261,7 +262,7 @@
   <!-- «+ Voy»: somebody of the team, or a name that is nobody yet, created
        right here (ADR-107) and answered «voy». -->
   {#if editable}
-  <div class="who__add">
+  <div class="who__add" {@attach compact ? reveal : null}>
     <PersonPicker
       options={addable}
       {workspaceId}
