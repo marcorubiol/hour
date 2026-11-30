@@ -4152,7 +4152,7 @@
   "pass.gig_open_n": "{n} things still open",
   "pass.see_sheet": "See the sheet",
   "desk.close_bolo_later": "Not now",
-  "leave.line": "Leave at {leave} to arrive at {arrive}",
+  "leave.line": "You leave at {leave} to arrive at {arrive}",
   "leave.traffic": "with traffic, {dur}",
   "leave.no_traffic": "without traffic",
   "leave.now": "Leave now",

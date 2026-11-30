@@ -131,3 +131,12 @@ describe('the kind «other» is one thing (tarjeta 30-11)', () => {
     expect(t('create.type_other', 'ca')).toBe('Altre');
   });
 });
+
+describe('leaving, in one voice (tarjeta 30-11)', () => {
+  test('the card and the ficha speak to the company, the same person', () => {
+    expect(t('leave.line', 'es', { leave: '9h15', arrive: '10h45' })).toBe('Salís a las 9h15 para llegar a las 10h45');
+    expect(t('departure.set', 'es', { time: '9h15' })).toBe('Salís a las 9h15');
+    expect(t('leave.line', 'ca', { leave: '9h15', arrive: '10h45' }).startsWith('Sortiu')).toBe(true);
+    expect(t('departure.set', 'ca', { time: '9h15' }).startsWith('Sortiu')).toBe(true);
+  });
+});

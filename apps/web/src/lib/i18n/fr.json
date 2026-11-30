@@ -4152,7 +4152,7 @@
   "pass.gig_open_n": "{n} choses à boucler",
   "pass.see_sheet": "Voir la feuille",
   "desk.close_bolo_later": "Pas maintenant",
-  "leave.line": "Partez à {leave} pour arriver à {arrive}",
+  "leave.line": "Vous partez à {leave} pour arriver à {arrive}",
   "leave.traffic": "avec trafic, {dur}",
   "leave.no_traffic": "sans trafic",
   "leave.now": "Partez maintenant",
