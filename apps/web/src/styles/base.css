@@ -187,6 +187,7 @@
     line-height: var(--heading-line-height);
     letter-spacing: var(--heading-letter-spacing);
     text-wrap: var(--heading-text-wrap);
+    text-transform: var(--heading-text-transform, inherit);
     color: var(--heading-color);
   }
 
@@ -2367,10 +2368,24 @@
   /* The filled surface (design-system rules 1 and 2) as a context: its ink,
      and the contracts of what sits on it (the monogram retinted, «¿A qué
      hora salís?», a leg, its tickets and stops). One home for Hoy's card and
-     the head of a ficha (ADR-307): the same piece, two sizes. */
+     the head of a ficha (ADR-307): the same piece, two sizes.
+     THE CONTRACT (v2 of the card, ADR-310): the piece redefines the general
+     tokens of text, rule, hurry and focus in its scope, so what goes inside
+     reads `--text-color`, `--text-muted`… and does not need to know it sits
+     on the piece. The per-piece tokens under them (`--tdep-*`, `--tk-*`,
+     `--stop-*`, `--leg-*`) stay for what already reads them. */
   .on-focus {
     background: var(--surface-focus);
     color: var(--surface-focus-ink);
+    --text-color: var(--surface-focus-ink);
+    --heading-color: var(--surface-focus-ink);
+    --text-muted: var(--surface-focus-muted);
+    --text-faint: var(--surface-focus-faint);
+    --border-color-light: var(--surface-focus-rule);
+    --border-color-dark: var(--surface-focus-rule);
+    --signal-urgent: var(--signal-urgent-on-focus);
+    --focus-color: var(--surface-focus-ink);
+    --saved-line-ink: var(--surface-focus-muted);
     --identity-tint-base: var(--surface-focus);
     --identity-tint: var(--surface-focus-mark-tint);
     --identity-ink-l: var(--surface-focus-mark-ink-l);
@@ -2379,7 +2394,7 @@
     --tdep-rule: var(--surface-focus-rule);
     --tdep-act: var(--surface-focus-act);
     --tdep-act-hover: var(--surface-focus-act-hover);
-    --tdep-scheme: dark;
+    --tdep-scheme: var(--surface-focus-scheme);
     --tk-ink: var(--surface-focus-ink);
     --tk-faint: var(--surface-focus-muted);
     --stop-ink: var(--surface-focus-ink);

@@ -1128,7 +1128,7 @@
        sentence under them. The one clash that takes red (ADR-095). */
     .ag__rows--clash {
       padding-inline-start: var(--space-s);
-      border-inline-start: var(--line-thin) solid var(--signal-clash);
+      border-inline-start: var(--line-thin) var(--signal-clash-style) var(--signal-clash);
     }
     .ag__clash {
       margin: 0;

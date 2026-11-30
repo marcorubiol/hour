@@ -370,7 +370,7 @@
       --tdep-rule: var(--surface-focus-rule);
       --tdep-act: var(--surface-focus-act);
       --tdep-act-hover: var(--surface-focus-act-hover);
-      --tdep-scheme: dark;
+      --tdep-scheme: var(--surface-focus-scheme);
       color: var(--tdep-ink);
     }
     .tdep__ask,
