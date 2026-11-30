@@ -1179,7 +1179,9 @@
   a.piece__what:focus-visible {
     text-decoration: none;
   }
-  /* Under the pointer the title neither underlines nor washes (Marco, 30-11). */
+  /* The whole card opens (revisión 30-11): the title is the one control and
+     the card its area (`::after`); under the pointer neither underlines nor
+     washes. Only the buttons and the rows, above it, have their own door. */
   a.piece__what:focus-visible {
     outline: none;
   }
@@ -1392,10 +1394,16 @@
     text-decoration-color: currentColor;
   }
   .piece__rowwhat {
-    position: relative;
-    z-index: 2;
     min-inline-size: 0;
     text-decoration: none;
+  }
+  /* Only a row with its own door stands over the card's: a row that opens
+     nothing lets the touch through to the card (revisión 30-11). */
+  a.piece__rowwhat,
+  button.piece__rowwhat,
+  .piece__day :global(a.piece__rowwhat) {
+    position: relative;
+    z-index: 2;
   }
   /* 44 px to the thumb without spacing the day out (review M8): the row's
      link reaches up and down to the touch target, invisibly. */

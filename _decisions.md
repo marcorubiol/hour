@@ -10213,7 +10213,7 @@ E2E (`performance-write.spec`: una cena con su dirección) se ha escrito sin cor
 `private.replace_schedule_slots` con el cuerpo de `20261010220000` § 4 y quitar `schedule_slot_one_place`,
 `schedule_slot_address_format`, `place_id` y `address`. Los momentos de comer se quedan, con su hora y su tipo.
 
-## [2026-11-30] ADR-309 · Con una sola cosa en el día, la tarjeta de Hoy abre la ficha de esa cosa (enmienda ADR-307 § 4 y § 13, y ADR-297 § 5)
+## [2026-11-30] ADR-309 · Con una sola cosa en el día, la tarjeta de Hoy abre la ficha de esa cosa (enmienda ADR-307 § 4, § 8 y § 13, y ADR-297 § 5)
 
 **Contexto.** Revisión de la tarjeta de Hoy y su ficha (30-11, dos informes en `build/coordination/tarjeta-revision-2911/`,
 fuera de git), validada por Marco. La ficha del día (`DayRecord`) vuelve a montar una cabeza de solo lectura: para
@@ -10242,6 +10242,13 @@ cabeza, y la mayoría de los días tienen una sola cosa.
    siguiente, con su sitio y su llegada) no se repite debajo; con varias funciones (la cabeza es el día) o con «tu
    hora» (la cabeza es tu parada) se quedan todas. «Salís a las…» solo sale cuando añade algo a la cabeza: el tráfico
    o el aviso de salir; sin eso, la cabeza ya dice la hora y la llegada.
+
+6. **Toda la tarjeta abre, sin marcar nada** (enmienda ADR-307 § 8, Marco 30-11). Un solo control abre (el título,
+   un enlace cuya área es la tarjeta entera, `::after`), sin interactivos anidados; por encima solo quedan los
+   botones (llamar, mapa, comer, decidir la opción, la salida) y las filas de la escaleta que abren lo suyo. Una
+   fila que no abre nada deja pasar el toque a la tarjeta. Al pasar el ratón el título no se subraya y la tarjeta no
+   cambia de color; la fila de la escaleta vuelve al resaltado sutil de antes (`--surface-focus-row-hover`), nunca
+   un subrayado.
 
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`: las claves de consulta son las de siempre
 (`['schedule', target, id]`).
