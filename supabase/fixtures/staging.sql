@@ -113,9 +113,12 @@ join auth.users users on users.email = fixture.email
 on conflict (workspace_id, user_id) where level = 'workspace' do update
 set workspace_role = excluded.workspace_role, accepted_at = excluded.accepted_at;
 
+-- `zzz-e2e-collab` lleva el id y el nombre que tiene en producción
+-- (019f21d2-…, «ZZZ e2e collab»): los specs E2E los nombran tal cual, y desde
+-- el 30-11 corren contra esta base local, no contra producción.
 insert into public.project (id, workspace_id, slug, name, status, created_by)
 values
-  ('30000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', 'zzz-e2e-collab', 'ZZZ E2E Collaboration', 'active', (select id from auth.users where email = 'playwright@hour.test')),
+  ('019f21d2-7482-77e6-9ad9-27d881cff305', '20000000-0000-4000-8000-000000000001', 'zzz-e2e-collab', 'ZZZ e2e collab', 'active', (select id from auth.users where email = 'playwright@hour.test')),
   ('30000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', 'zzz-rls-foreign-project', 'ZZZ RLS Foreign Project', 'active', (select id from auth.users where email = 'playwright@hour.test')),
   ('30000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', 'mamemi', 'Synthetic MaMeMi Project', 'active', (select id from auth.users where email = 'playwright@hour.test'))
 on conflict (id) do update set name = excluded.name, status = excluded.status, updated_at = now(), deleted_at = null;
@@ -126,7 +129,7 @@ insert into public.membership (workspace_id, level, project_id, user_id, roles, 
 select
   '20000000-0000-4000-8000-000000000001',
   'project',
-  '30000000-0000-4000-8000-000000000001',
+  '019f21d2-7482-77e6-9ad9-27d881cff305',
   id,
   array['performer']::text[],
   'view',
@@ -146,11 +149,11 @@ where m.id = mf.membership_id
   and u.id = m.user_id
   and u.email = 'limited@hour.test'
   and m.level = 'project'
-  and m.project_id = '30000000-0000-4000-8000-000000000001';
+  and m.project_id = '019f21d2-7482-77e6-9ad9-27d881cff305';
 
 insert into public.line (id, workspace_id, project_id, name, kind, slug, created_by)
 values
-  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000001', 'ZZZ E2E Main Line', 'tour', 'zzz-e2e-main-line', (select id from auth.users where email = 'playwright@hour.test')),
+  ('40000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', '019f21d2-7482-77e6-9ad9-27d881cff305', 'ZZZ E2E Main Line', 'tour', 'zzz-e2e-main-line', (select id from auth.users where email = 'playwright@hour.test')),
   ('40000000-0000-4000-8000-000000000002', '20000000-0000-4000-8000-000000000001', '30000000-0000-4000-8000-000000000002', 'ZZZ RLS Foreign Line', 'campaign', 'zzz-rls-foreign-line', (select id from auth.users where email = 'playwright@hour.test')),
   ('40000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-000000000002', '30000000-0000-4000-8000-000000000003', 'Difusión 2026/27', 'campaign', 'difusion-2026-27', (select id from auth.users where email = 'playwright@hour.test'))
 on conflict (id) do update
@@ -274,7 +277,7 @@ insert into public.bolo (
 values (
   '71000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000001',
-  '30000000-0000-4000-8000-000000000001',
+  '019f21d2-7482-77e6-9ad9-27d881cff305',
   '40000000-0000-4000-8000-000000000001',
   'Synthetic Venue',
   'confirmed',
@@ -294,7 +297,7 @@ insert into public.performance (
 values (
   '70000000-0000-4000-8000-000000000001',
   '20000000-0000-4000-8000-000000000001',
-  '30000000-0000-4000-8000-000000000001',
+  '019f21d2-7482-77e6-9ad9-27d881cff305',
   '40000000-0000-4000-8000-000000000001',
   '71000000-0000-4000-8000-000000000001',
   '2030-06-15',

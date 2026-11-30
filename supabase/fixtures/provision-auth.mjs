@@ -2,7 +2,8 @@ const url = process.env.PUBLIC_SUPABASE_URL;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const adminPassword = process.env.PW_TEST_PASSWORD;
 const limitedPassword = process.env.PW_LIMITED_PASSWORD;
-const externalPassword = process.env.PW_EXTERNAL_PASSWORD ?? limitedPassword;
+// `||`, not `??`: a workflow passes an unset secret as an empty string.
+const externalPassword = process.env.PW_EXTERNAL_PASSWORD || limitedPassword;
 
 const required = {
   PUBLIC_SUPABASE_URL: url,

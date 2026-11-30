@@ -4,6 +4,13 @@ One-time provisioning so the e2e suite (`tests/*.spec.ts`) and the RLS
 integration suite (`tests/rls/*.test.ts`) can run against `hour-phase0`.
 Re-run idempotently on password rotation.
 
+> **Desde el 2026-11-30 las suites no corren contra `hour-phase0`.** Corren
+> contra la Supabase local de las suites: `pnpm test:db` crea allí los tres
+> usuarios y los fixtures sin ningún paso a mano (`build/setup.md § 6`). Lo de
+> abajo es el registro de cómo se montaron en producción, donde los usuarios
+> siguen existiendo para el humo tras desplegar (`PW_PRODUCTION_SMOKE=1`, que
+> lee sus contraseñas de `apps/web/.env.test`).
+
 ## What this gets you (state as of 2026-07-20)
 
 Three confirmed synthetic Auth users with deliberately different access:
@@ -181,17 +188,20 @@ pnpm --filter web test:install
 ### 5. Run the suites
 
 ```
+pnpm test:db                        # repo root: the local suites base, with fixtures
 cd apps/web
-set -a; source .env.test; set +a
 pnpm test:unit                      # pure unit, no env needed
-pnpm test:rls                       # RLS integration against prod Supabase
-pnpm exec playwright test           # e2e against local preview (builds first)
-PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test   # e2e against prod (enables collab specs)
+pnpm test:rls                       # RLS integration against the local suites base
+pnpm exec playwright test           # e2e: vite dev against the local suites base
+PW_PRODUCTION_SMOKE=1 PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test   # post-deploy smoke only
 ```
 
-Local runs spin up `vite preview` (built `dist/`); the collab specs skip
-without `PW_BASE_URL` because they need the real Worker + Durable
-Object. If the pinned Playwright browser is missing, point
+The suites read `.env.suites.local` (written by `pnpm test:db`), never
+`.env` or `.env.test`, and abort if the base is not local or the origin is
+production's (`tests/suite-target.ts`). The smoke opt-in reads `.env.test`
+and runs `smoke.spec.ts` alone. The collab specs skip without `PW_BASE_URL`
+because they need the real Worker + Durable Object. If the pinned
+Playwright browser is missing, point
 `PW_CHROMIUM` at any installed Chromium/Chrome-for-Testing binary
 (escape hatch in `playwright.config.ts`).
 
@@ -205,6 +215,7 @@ Object. If the pinned Playwright browser is missing, point
 | Date cascade has one skip | The stable `zzz-rls-foreign-project` project or its line is missing. |
 | `connect ECONNREFUSED` to localhost | Forgot `pnpm build` before `pnpm test:smoke`. `vite preview` needs `dist/`. |
 | 401 on `/api/conversations` | JWT not issuing `current_workspace_id` claim — check the Auth hook is enabled in Supabase Dashboard (Authentication → Hooks). |
+| `Falta PUBLIC_SUPABASE_URL` / `no es la Supabase local` | Run `pnpm test:db` (Docker up); drop any `PUBLIC_SUPABASE_URL` exported in the shell. |
 
 ## When to re-run
 

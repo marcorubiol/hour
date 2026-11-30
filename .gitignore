@@ -66,3 +66,6 @@ apps/web/.playwright/
 
 # coordinación de sesiones (estado local, no va a git)
 /build/coordination/
+
+# Supabase local de las suites (scripts/test-db.mjs)
+.suites-db/

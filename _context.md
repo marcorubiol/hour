@@ -59,28 +59,56 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
   `20261123100000` y `20261122140000`, y `20261122120000` (sincronización Apple/Google Calendar, ADR-241).
   Las anteriores, en `_notes/context-history.md`. Las migraciones van por `production-migrate.yml` (backup, plan, apply; usa `--include-all`). **Al redefinir una función,
   copiar la firma de la base viva (`pg_get_functiondef`): otra firma crea una sobrecarga y PostgREST responde 300.**
-- `hour-staging`: ref `slccyknqpgmzhyiyclsq`, `eu-west-1`; se pausa sin uso.
+- No hay base hospedada de pruebas: `hour-staging` se borró el 30-11 (y `hour-tests`, creado ese día, también). Los
+  workflows `staging.yml` y `restore-drill.yml` se quedan sin destino hasta que haga falta otra.
 
 ### Cómo se corren las suites
 
-- Desde el checkout principal, nunca desde un worktree: no lleva `.env` ni `.env.test` (RLS se salta, el login del
-  E2E falla).
-- `pnpm --filter web test:rls`: siempre contra producción; carga `.env` + `.env.test` y no mira `.env.local`.
-  `test:rls -- <filtro>` corre la suite entera; para filtrar, `pnpm exec vitest run --project rls <ficheros>`.
-- E2E contra un origen desplegado: `PW_BASE_URL=https://hour.zerosense.studio npx playwright test`, con `apps/web/.env`
-  además de `.env.test` (sin él, los specs del público y `ahora.spec` se saltan). Nunca contra `vite preview` (no hay
-  `platform.env`, así que no hay Supabase). No prestar `.playwright/auth.json` a otro carril mientras corre la suite.
+**Las suites no corren contra producción (Marco, 30-11).** Ese día RLS y E2E contra `hour-phase0` agotaron el
+presupuesto de Disk IO del plan Free y tumbaron producción. Corren contra una Supabase local de Docker, propia de las
+suites (`hour-suites`, puertos 553xx), rehecha desde las migraciones del repo en cada pasada; no es la local de
+desarrollo (`hour-phase0`, 543xx), que comparten los carriles y tiene deriva. `apps/web/tests/suite-target.ts`
+aborta antes del primer test si la base no es local o el origen es el de producción.
+
+- Preparar la base: `pnpm test:db` (raíz; Docker en marcha). Arranca `hour-suites` o lo rehace desde cero, crea los
+  usuarios fixture por Auth Admin con contraseñas solo locales, carga `staging.sql` y `playwright-difusion.sql` y
+  escribe `apps/web/.env.suites.local`, que es lo único que leen las suites (`.env` y `.env.test` no). Un minuto y
+  medio la primera vez. `pnpm test:db:stop` lo para. Vale desde un worktree: no necesita ningún `.env`.
+- `pnpm --filter web test:rls`: contra `hour-suites`, ~45 s (30-11: 694 verdes, 4 saltados, 0 rojos). También en CI,
+  job `rls`, sin secretos. `test:rls -- <filtro>` corre la suite entera; para filtrar,
+  `pnpm exec vitest run --project rls <ficheros>`.
+- E2E: `pnpm exec playwright test` (desde `apps/web`) arranca `vite dev` en el 4173 apuntado a `hour-suites` (el
+  platform proxy de Wrangler lee solo `.env.suites.local`, `HOUR_DEV_ENV_FILE`) y corre ahí. Ve el código sin
+  desplegar. Nunca contra `vite preview` (no hay `platform.env`). Una sola sesión a la vez: comparten `hour-suites` y
+  `.playwright/auth.json`. Lo que no corre en local, abajo.
+- Specs que necesitan un origen desplegado (no corren bien en local, y por qué): `collab.spec` y el orden de
+  `performance-write:48` (el Durable Object de `hour-collab`, que `vite dev` no tiene; `collab` se salta sin
+  `PW_BASE_URL`), `auth-session:28` (la cookie `secure` solo existe sobre HTTPS) y `open-speed:123` (mide el bundle
+  construido; `vite dev` sirve sin empaquetar). Ninguno necesita los datos de producción.
+- E2E en local, primera pasada (30-11, 251 tests, 36 min): 150 verdes, 32 rojos, 47 sin correr detrás de un rojo.
+  Con el proyecto fixture ya con el id y el nombre de producción, los 27 ficheros rojos repetidos: 97 verdes y 17
+  rojos. Lo que queda, además de los cuatro de arriba, son datos que el espacio `playwright` de producción tiene y
+  `staging.sql` no: la sala `ZZZ E2E Venue` (`venue-link`), la línea `ZZZ E2E Modules` (`conversation-season-lines`,
+  que la espera de `line-detail`), fechas en el mes de la lente (`planner-laws:146/162/329`, `mobile-guard:177`,
+  `peek:269`), los datos fiscales del espacio (`money:137`), el equipo de `roadsheet-late:189` y una invitación que
+  deja la pasada anterior (`person-merge-invitation`, 409); más `desk:297` (dos botones «Add» en local),
+  `line-detail:61` y dos «the page has mounted» por la primera compilación de `vite dev`
+  (`conversation-write:218`, `planner-margin:159`). Pasarlos a fixtures locales es trabajo pendiente; hasta entonces,
+  esos rojos en local no dicen nada del código.
+- Humo tras desplegar producción, la única pasada contra ella: `PW_PRODUCTION_SMOKE=1
+  PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test`. Corre solo `smoke.spec.ts`: un login con las
+  credenciales de `.env.test` y navegación, sin escribir.
 - Trampas: el login admite 10 intentos por 5 min por IP (un setup colgado 30 s es eso: esperar 5 min); la red local
   se cae a media suite: ante muchos rojos, buscar `ERR_INTERNET_DISCONNECTED` y repetir con `--last-failed`.
   Intermitentes: `help:62`, `help:99`, `roadsheet-share:17`, `device-cache:98`, `conversation-filter-sheet:39`,
   `bolo-guest-frame:148`, `lens-toggle:68`. En `playwright`, `/api/search` tarda 5 o 6 s (tarea 150) y algunos specs se saltan por datos.
 - Si Playwright pide otra revisión de Chromium, `PW_CHROMIUM` apuntando a una instalada, p. ej.
   `~/Library/Caches/ms-playwright/chromium-1228/chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing`.
-- `.env.local` apunta `vite dev` a una Supabase local sin los usuarios fixture: ante un `invalid_credentials`,
-  preguntar contra qué base se mira.
-- `testing` (de Marco): datos de prueba y `trade=music` desde el 12-11. No responder el «¿Cuál es tu proyecto?» de
-  `external@hour.test` (espacio `950352b3`, el único personal intacto).
-- El usuario del E2E no pertenece a `muk-cia` ni a `marco-rubiol`; las 154 conversaciones de `muk-cia` son reales.
+- `.env.local` apunta el `vite dev` de desarrollo a la Supabase local de desarrollo, sin los usuarios fixture: ante un
+  `invalid_credentials`, preguntar contra qué base se mira. El E2E no la usa.
+- En producción (solo para el humo): `testing` (de Marco) lleva datos de prueba y `trade=music` desde el 12-11; no
+  responder el «¿Cuál es tu proyecto?» de `external@hour.test` (espacio `950352b3`); el usuario del E2E no pertenece
+  a `muk-cia` ni a `marco-rubiol`, y las 154 conversaciones de `muk-cia` son reales.
 
 ## Modelo y vocabulario
 
