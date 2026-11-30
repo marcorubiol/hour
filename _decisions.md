@@ -10305,3 +10305,38 @@ Safari de iPhone. Comprobado con Playwright contra la app local con sesión simu
 de estrés (capturas en `build/coordination/tarjeta-gramatica/`, fuera de git).
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-gramatica`; el de tokens se puede quedar.
+
+**Nota (30-11).** § 1 y § 2 enmendados por ADR-311: con una sala de nombre largo, el titular dice su nombre corto y el
+entero baja a la línea de debajo; y la cuenta atrás de la derecha se va cuando la de arriba ya cuenta.
+
+## [2026-11-30] ADR-311 · El titular de la tarjeta cabe en una línea: el nombre corto de la sala y una sola cuenta atrás (enmienda ADR-310 § 1 y § 2 y las reglas 6 y 19 del sistema de diseño)
+
+**Contexto.** En la captura de la v2 (30-11), «Función en / Théâtre Garonne» ocupaba dos líneas grandes a 390 px, y la
+tarjeta de la función contaba dos veces: «Cena en 55 min» arriba y «en 2 h 40 min» abajo a la derecha. Marco aprobó los
+dos detalles el 30-11. Medido con la fuente de la pieza: junto a la hora quedaban 254 px y a 34 px ni «Función en
+Garonne» (294 px) ni el «Ensayo en La Nau» de ADR-310 (256 px) cabían; quitar palabras no bastaba.
+
+**Decisión.**
+1. **El nombre corto de la sala** (`shortVenue` y `PHRASE_FIT` en `$lib/phrase`, con test). Ni `venue` ni
+   `workspace_organization` tienen nombre corto, así que es una regla: si la frase entera pasa de 20 caracteres, la sala
+   se nombra sin su tipo genérico delante (Théâtre, Teatre, Teatro, Sala, Salle, Auditori, Espai, Centre cultural… y su
+   «de», «de la», «d'»): «Théâtre Garonne» → «Garonne», «Sala Beckett» → «Beckett». Solo si lo que queda se reconoce:
+   ni un adjetivo genérico («Teatro Real», «Teatre Municipal» no se acortan) ni la ciudad. Una sala que es solo tipo y
+   genérico se nombra por su ciudad («Función en Girona»). Un nombre propio sin tipo delante no se toca aunque no quepa,
+   y nunca «…». El nombre entero baja a la línea de debajo («Théâtre Garonne · Toulouse», `Phrase.full`); en la ficha ya
+   lo decía la línea de la fecha. La prensa y lo que escribió quien lo creó no se acortan.
+2. **El tamaño de la pieza en el móvil:** `--display-piece` pasa de 34 a 30 px a 390 (igual que el número de una casilla
+   del Mes) y crece hasta los mismos 38,4 px de antes a 1280. A 30 px, función, opción y ensayo caben en una línea.
+3. **Una cuenta atrás por tarjeta:** cuando la línea de arriba ya cuenta («Cena en 55 min», «En 1 h 20 min»), la de
+   abajo a la derecha no cuenta hasta el evento; la hora grande ya lo dice. Se queda cuando arriba no hay cuenta:
+   «Ahora» (lo que queda, o cuánto falta para la función mientras haces la prueba), «Libre hasta las 17h», «Tu hora».
+
+**Pendiente.** En la gira, el aviso «Salid en 20 min» del bloque de salida repite la cifra de «En 20 min» cuando la hora
+de salida es la escrita; es el aviso de prisa de ADR-276 (con tráfico, su hora es otra) y no se ha tocado: lo decide
+Marco. «Prensa con Radio Garonne» sigue en dos líneas: es el nombre de un medio, no una sala.
+
+**Sin probar.** Ningún E2E depende de esto (los de `ahora.spec` y `desk.spec` usan salas sin tipo delante). Comprobado
+con Playwright contra la app local con sesión simulada, a 390, claro y oscuro (`build/coordination/tarjeta-gramatica/3-detalles/`,
+fuera de git).
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-detalles`; el del tamaño se puede revertir solo.
