@@ -76,6 +76,8 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Enmienda (ADR-310, Marco 30-11):** a la izquierda va la frase (regla 19), y la hora grande es siempre la del evento,
   también mientras haces algo: el «hasta 19h» va en la parada en la que estás, y debajo de la frase, cuánto falta para el
   evento o cuánto queda. Si falta la hora, en su sitio hay un hueco que se rellena ahí («◌ Salida --:-- Ponla»).
+- **Enmienda (ADR-311, Marco 30-11):** una sola cuenta atrás por tarjeta: si la línea de arriba ya cuenta («Cena en 55
+  min»), la de abajo no cuenta hasta el evento.
 
 ### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
 
@@ -230,6 +232,10 @@ Garonne**», «Ensayo en **Nave 4**», con su hora a la derecha al mismo tamaño
 línea de arriba, nunca el titular. Sin sitio, el tipo solo. Una sola fuente para la tarjeta y la ficha (`$lib/phrase`,
 `Phrase.svelte`); el contraste de los dos pesos es de tema (`--phrase-kind-weight`, `--phrase-place-weight`). Con dos o
 más funciones, «2 funciones» (y «en {ciudad}» si es una). Lo de abajo es la regla de origen, sustituida en el titular.
+
+**Desde ADR-311 (Marco, 30-11):** el titular cabe en una línea a 390 px. Con una sala de nombre largo, su nombre corto
+(sin el tipo genérico: «Función en **Garonne**») o, si es solo tipo y genérico, la ciudad; el nombre entero baja a la
+línea de debajo. Nunca «…». `--display-piece` es 30 px a 390.
 
 Con una sola función hoy, el titular de la pieza llena es el proyecto (sin proyecto, la sala y si no la ciudad); la
 palabra del momento baja a la segunda línea con la sala. Con dos o más, la pieza no elige: el titular es el proyecto si

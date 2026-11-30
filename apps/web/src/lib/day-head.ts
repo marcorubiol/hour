@@ -169,7 +169,8 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     const title = date?.title && !same(date.title, phrase.place) && !phrase.kind.startsWith(date.title) ? date.title : null;
     const end = date && !date.all_day && date.ends_at && !doing ? t('pass.until', locale, { time: w.hour(date.ends_at, focus.tz) }) : null;
     const city = sl.city && !same(sl.city, phrase.place) ? sl.city : null;
-    const venue = date?.venue_name && !same(date.venue_name, phrase.place) && !same(date.venue_name, title) ? date.venue_name : null;
+    // A long venue goes short in the phrase and whole here (ADR-311).
+    const venue = phrase.full ?? (date?.venue_name && !same(date.venue_name, phrase.place) && !same(date.venue_name, title) ? date.venue_name : null);
     const allDay = date && date.all_day && !focus.pending ? w.cap(t('planner.all_day', locale)) : null;
     return [allDay, end ? w.cap(end) : null, title, venue, city, w.holdLabel(focus, today)].filter(Boolean).join(' · ');
   })();
@@ -189,10 +190,13 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     }
     return agenda.day === today ? w.cap(t('desk.next_today', locale)) : w.cap(nextWhen(agenda.day, today, locale));
   })();
+  /* The line above already counts down («Cena en 55 min»): one countdown
+     per card, the one to what comes next (ADR-311). */
+  const eyeCounts = !(doing && !wholeDay) && !free?.at && Boolean(focus.at) && !focus.pending;
   /* On the line's right: doing a moment of the show, how long until the
      show; doing the thing itself, what is left of it. */
   const rest = (() => {
-    if (eventAt && eventAt !== focus.at && Date.parse(eventAt) > now.getTime()) return w.inWords(minutesTo(eventAt, now));
+    if (!eyeCounts && eventAt && eventAt !== focus.at && Date.parse(eventAt) > now.getTime()) return w.inWords(minutesTo(eventAt, now));
     if (doing && agenda.until) return t('desk.piece_left', locale, { dur: w.duration(minutesTo(agenda.until, now)) });
     return '';
   })();

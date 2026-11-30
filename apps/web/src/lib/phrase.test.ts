@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { t } from '$lib/i18n';
-import { datePhrase, phraseText, showPhrase } from './phrase';
+import { PHRASE_FIT, datePhrase, phraseText, shortVenue, showPhrase } from './phrase';
 
 const say = (key: string) => t(key, 'es');
 const base = { title: null, venue_name: null, city: null } as const;
@@ -36,9 +36,49 @@ describe('la frase de la pieza (ADR-310)', () => {
   });
 
   test('una función, en su sala; sin sala, en su ciudad', () => {
-    expect(showPhrase({ venue_name: 'Théâtre Garonne', city: 'Toulouse' }, say)).toEqual({ kind: 'Función en', place: 'Théâtre Garonne' });
+    expect(showPhrase({ venue_name: 'La Nau', city: 'Barcelona' }, say)).toEqual({ kind: 'Función en', place: 'La Nau' });
     expect(showPhrase({ venue_name: null, city: 'Girona' }, say)).toEqual({ kind: 'Función en', place: 'Girona' });
     expect(showPhrase({ venue_name: null, city: null }, say)).toEqual({ kind: 'Función', place: null });
     expect(showPhrase({ venue_name: null, city: null, venue: { name: 'Sala 2' } }, (k) => t(k, 'es', undefined, 'music'))).toEqual({ kind: 'Concierto en', place: 'Sala 2' });
+  });
+});
+
+describe('el nombre corto de la sala (ADR-311)', () => {
+  test('quita el tipo genérico solo si queda un nombre reconocible', () => {
+    expect(shortVenue('Théâtre Garonne')).toBe('Garonne');
+    expect(shortVenue('Sala Beckett')).toBe('Beckett');
+    expect(shortVenue('Teatre Lliure')).toBe('Lliure');
+    expect(shortVenue('Teatro de la Abadía')).toBe('Abadía');
+    expect(shortVenue('Teatre de l’Escorxador')).toBe('Escorxador');
+    expect(shortVenue("Théâtre d'Arles")).toBe('Arles');
+    expect(shortVenue('Auditorio de Lavapiés')).toBe('Lavapiés');
+    // «de la» no se come el principio de una palabra.
+    expect(shortVenue('Teatro de Lavapiés')).toBe('Lavapiés');
+    // Lo que queda es genérico, muy corto o la ciudad: se queda entera.
+    expect(shortVenue('Teatre Municipal')).toBeNull();
+    expect(shortVenue('Teatro Real')).toBeNull();
+    expect(shortVenue('Théâtre National de Toulouse')).toBeNull();
+    expect(shortVenue('Sala 2')).toBeNull();
+    expect(shortVenue('Auditori de Girona', 'Girona')).toBeNull();
+    // Sin tipo delante, nada que quitar.
+    expect(shortVenue('La Nau')).toBeNull();
+    expect(shortVenue('Nau Ivanow')).toBeNull();
+  });
+
+  test('el titular cabe en una línea: el corto, si no la ciudad; el entero baja (`full`)', () => {
+    expect(showPhrase({ venue_name: 'Théâtre Garonne', city: 'Toulouse' }, say)).toEqual({ kind: 'Función en', place: 'Garonne', full: 'Théâtre Garonne' });
+    // Lo que cabe no se toca.
+    expect(showPhrase({ venue_name: 'Nau Ivanow', city: 'Barcelona' }, say)).toEqual({ kind: 'Función en', place: 'Nau Ivanow' });
+    // Sin nombre corto, la ciudad.
+    expect(showPhrase({ venue_name: 'Teatre Municipal', city: 'Girona' }, say)).toEqual({ kind: 'Función en', place: 'Girona', full: 'Teatre Municipal' });
+    // Nada cabe: el corto, nunca «…».
+    expect(showPhrase({ venue_name: 'Teatro de la Maestranza', city: 'Sevilla' }, say)).toEqual({ kind: 'Función en', place: 'Maestranza', full: 'Teatro de la Maestranza' });
+    // Ni corto ni ciudad que quepa: el nombre entero.
+    expect(showPhrase({ venue_name: 'Centre Dramàtic Nacional', city: 'Vilanova i la Geltrú' }, say)).toEqual({ kind: 'Función en', place: 'Centre Dramàtic Nacional' });
+    // Un ensayo sigue la misma regla.
+    expect(datePhrase({ ...base, kind: 'rehearsal', venue_name: 'Sala Beckett', city: 'Barcelona' }, say)).toEqual({ kind: 'Ensayo en', place: 'Beckett', full: 'Sala Beckett' });
+    for (const p of [showPhrase({ venue_name: 'Théâtre Garonne', city: 'Toulouse' }, say), showPhrase({ venue_name: 'Teatre Municipal', city: 'Girona' }, say)]) {
+      expect(phraseText(p).length).toBeLessThanOrEqual(PHRASE_FIT);
+    }
   });
 });

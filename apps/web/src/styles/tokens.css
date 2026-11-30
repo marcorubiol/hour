@@ -565,9 +565,11 @@
     /* Three display sizes with a role (ADR-202, design-system § Tokens):
        the clock of the frame (the largest figure outside the filled piece),
        the thing and its hour in the filled piece, the number of a day tile.
-       38 · 34 · 30 px at 390. */
+       38 · 30 · 30 px at 390. The piece's phrase and its hour fit one
+       line at 390 («Función en Garonne · 21h», ADR-311): 30 px up to
+       533 px, the same 38.4 px as before at 1280. */
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
-    --display-piece: clamp(2.125rem, 2rem + 0.5vw, 2.5rem);
+    --display-piece: clamp(1.875rem, 1.5rem + 1.125vw, 2.5rem);
     /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
     --piece-act-min: 8.5rem;
     /* The hour column of a stop or a leg on the piece: «18h30» in mono, so
