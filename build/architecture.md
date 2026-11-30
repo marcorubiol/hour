@@ -253,6 +253,10 @@ No crear usuarios insertando en `auth.users`: usar Auth Admin API/Dashboard.
   (`mail_account_address`). Firma propia de Hour por buzón
   (`mail_account.signature`). La auditoría de `conversation_event` no copia
   cuerpo ni asunto de un correo (`write_audit_conversation_event`).
+- `audit_log` (ADR-316): no guarda lo de los espacios de prueba
+  (`private.audit_exempt_workspace`, filtro BEFORE INSERT en la tabla) y
+  caduca a los 90 días (`audit_log_purge_expired`, cron diario del Worker).
+  Nadie la lee en la app: un admin la consulta por RLS.
 
 La suite `apps/web/tests/rls/` golpea Supabase como anon, admin, fixture limitado
 y usuario externo. Baseline actual: 120/120. Incluye cero acceso → invitación →

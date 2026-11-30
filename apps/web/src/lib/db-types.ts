@@ -6567,6 +6567,7 @@ export type Database = {
           token: string
         }[]
       }
+      audit_log_purge_expired: { Args: { p_limit?: number }; Returns: number }
       bolo_access: { Args: { p_bolo_id: string }; Returns: Json }
       bolo_board: { Args: { p_performance_id: string }; Returns: Json }
       bolo_status_can_move: {

@@ -35,6 +35,7 @@ const SERVICE_RPCS = [
   'audience_approve_import',
   'audience_confirmation_context',
   'audience_confirmation_failed',
+  'audit_log_purge_expired',
 ] as const;
 type MailoutServiceRpc = (typeof SERVICE_RPCS)[number];
 
