@@ -1,7 +1,7 @@
 # Hour — Import Pipeline
 
 Three-stage ingest from heterogeneous sources (CSV exports, PDF dossiers) into
-the Hour schema in Supabase. See `../import-plan.md` for the full spec.
+the Hour schema in Supabase. See `../archive/2026-05-import-plan.md` for the full spec (executed).
 
 ## Layout
 

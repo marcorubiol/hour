@@ -1,7 +1,7 @@
 # Setup — Hour (SvelteKit era)
 
 > Current setup guide for SvelteKit + Cloudflare Workers + Supabase.
-> For historical Astro-based setup, see `archive/bootstrap-2026-04-19.md`.
+> For historical Astro-based setup, see `archive/2026-04-bootstrap.md`.
 
 ---
 
