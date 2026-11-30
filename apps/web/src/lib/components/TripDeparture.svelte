@@ -18,6 +18,7 @@
    *   Salís a las 9h · llegáis hacia las 12h40          Deshacer
    *   [        Salimos ahora        ]     (Hoy and the vistazo, the day of the trip)
    *   Parece que habéis salido a las 9h05 · [Sí] [No]
+   *   Quitar la salida  →  ¿Quitar la salida? [Quitar] [Cancelar]   (the sheet)
    *
    * One touch, no form (users with ADHD): a chip sets the trip and its first
    * leg leaving at that hour and the card says it. «Deshacer» lives in the
@@ -89,7 +90,7 @@
 
   let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation, chooser = null, onask, onlead }: Props = $props();
 
-  type Rights = { edit: boolean; go: boolean; tz: string; day: string; today: string; undo: boolean };
+  type Rights = { edit: boolean; go: boolean; tz: string; day: string; today: string; undo: boolean; unset?: boolean };
   type Answer = { rights: Rights; hours: string[]; arrive_by: string | null; trip_sec: number | null; origins: Origin[] };
 
   /** How long the server keeps «Deshacer» (`trip_departure_undo`). */
@@ -105,8 +106,9 @@
     ownedStore(() => ({
       queryKey: ['trip-departure', trip.id, piece ? 'piece' : 'compact', locale] as const,
       // Asked only when there is something to offer: an hour to set, the day of
-      // the trip where «Salimos ahora» lives, or a departure that may still be undone.
-      enabled: needsHour(trip, tz) || (acts && onDay),
+      // the trip where «Salimos ahora» lives, or a departure that may still be undone;
+      // in the sheet, a departure to take off (30-11).
+      enabled: needsHour(trip, tz) || (acts && onDay) || (act && !piece && (gone || Number.isFinite(plannedMs(trip)))),
       staleTime: 10 * 60_000,
       retry: false,
       meta: { persist: false },
@@ -240,6 +242,44 @@
     }
   }
 
+  // ── Taking it off (Marco, 30-11): in the sheet, with a one-touch confirmation
+  //    in place and «Deshacer» after (the server keeps it ten minutes). ──────
+  /** Which departure is being confirmed: the planned hour or the real one. */
+  let confirming = $state<'plan' | 'real' | null>(null);
+  /** Taken off from this screen: until when its line keeps «Deshacer». */
+  let clearedUntil = $state(0);
+  let cleared = $derived(now.getTime() < clearedUntil);
+  /** The planned hour, off by who edits, while it has not left (the sheet only). */
+  let mayClearPlan = $derived(act && !piece && !gone && !local && !asks && !canUndo && rights?.edit === true && planned !== null);
+  /** The real one, by who said it or who edits, once its own «Deshacer» is gone. */
+  let mayClearReal = $derived(act && !piece && gone && !local?.real && rights?.unset === true && !canUndo);
+
+  async function clear(real: boolean) {
+    if (busy) return;
+    busy = true;
+    failure = '';
+    confirming = null;
+    try {
+      await mutateJSON('POST', `/api/dates/${trip.id}/departure/clear`, { real });
+      local = null;
+      seems = null;
+      undoUntil = -1;
+      clearedUntil = Date.now() + UNDO_MS;
+      refresh();
+      addToast({ tone: 'info', message: t('departure.cleared', locale), duration: 8000, action: { label: t('departure.undo', locale), run: () => void undoClear() } });
+    } catch {
+      failure = t('departure.clear_error', locale);
+      refresh();
+    } finally {
+      busy = false;
+    }
+  }
+
+  async function undoClear() {
+    clearedUntil = 0;
+    await undo();
+  }
+
   function submitOther(e: SubmitEvent) {
     e.preventDefault();
     const at = typedHour(day, otherValue, zone);
@@ -334,14 +374,45 @@
   }
 </script>
 
-{#if line || showAsk || (showNow && !onlead) || proposing || failure}
+{#if line || showAsk || (showNow && !onlead) || proposing || failure || mayClearPlan || cleared}
   <div class="tdep" class:tdep--piece={piece} data-testid="trip-departure">
     {#if line}
       <p class="tdep__line" data-testid="trip-departure-line" aria-live="polite">
         <span>{line}</span>
         {#if canUndo && (local || gone || !asks)}<button type="button" class="tdep__undo" disabled={busy} onclick={() => void undo()} data-testid="trip-departure-undo"
             >{t('departure.undo', locale)}</button
+          >{:else if mayClearReal && confirming !== 'real'}<button
+            type="button"
+            class="tdep__undo"
+            disabled={busy}
+            aria-label={t('departure.clear', locale)}
+            onclick={() => (confirming = 'real')}
+            data-testid="trip-departure-clear">{t('departure.clear_yes', locale)}</button
           >{/if}
+      </p>
+    {/if}
+    {#if cleared && !line}
+      <p class="tdep__line" data-testid="trip-departure-cleared" aria-live="polite">
+        <span>{t('departure.cleared', locale)}</span>
+        <button type="button" class="tdep__undo" disabled={busy} onclick={() => void undoClear()} data-testid="trip-departure-undo">{t('departure.undo', locale)}</button>
+      </p>
+    {:else if mayClearPlan && confirming !== 'plan'}
+      <p class="tdep__line">
+        <button type="button" class="tdep__undo tdep__clear" disabled={busy} onclick={() => (confirming = 'plan')} data-testid="trip-departure-clear"
+          >{t('departure.clear', locale)}</button
+        >
+      </p>
+    {/if}
+    {#if confirming && (mayClearPlan || mayClearReal)}
+      <!-- ONE TOUCH TO CONFIRM, IN PLACE (30-11): no dialog over the sheet. -->
+      <p class="tdep__confirm" role="group" aria-label={t('departure.clear_q', locale)} data-testid="trip-departure-confirm">
+        <span>{t('departure.clear_q', locale)}</span>
+        <span class="tdep__confirm-acts">
+          <button type="button" class="tdep__undo tdep__undo--strong" disabled={busy} onclick={() => void clear(confirming === 'real')} data-testid="trip-departure-clear-yes"
+            >{t('departure.clear_yes', locale)}</button
+          >
+          <button type="button" class="tdep__undo" onclick={() => (confirming = null)} data-testid="trip-departure-clear-no">{t('departure.clear_no', locale)}</button>
+        </span>
       </p>
     {/if}
     {#if failure}<p class="tdep__fail" role="alert" data-testid="trip-departure-error">{failure}</p>{/if}
@@ -436,6 +507,26 @@
       text-decoration: underline;
       text-underline-offset: var(--link-underline-offset);
       cursor: pointer;
+    }
+    /* «Quitar la salida»: a quiet verb, the text's size, never a box. */
+    .tdep__clear {
+      color: var(--tdep-faint, var(--text-muted));
+    }
+    .tdep__confirm {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-m);
+      margin: 0;
+      font-weight: 500;
+    }
+    .tdep__confirm-acts {
+      display: inline-flex;
+      gap: var(--space-m);
+    }
+    .tdep__undo--strong {
+      font-weight: 600;
     }
     .tdep__fail {
       margin: 0;

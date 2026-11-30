@@ -75,7 +75,7 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Enmienda (ADR-207):** a la izquierda va de quién es, no qué es; la palabra baja a la segunda línea (regla 19).
 - **Enmienda (ADR-310, Marco 30-11):** a la izquierda va la frase (regla 19), y la hora grande es siempre la del evento,
   también mientras haces algo: el «hasta 19h» va en la parada en la que estás, y debajo de la frase, cuánto falta para el
-  evento o cuánto queda. Si falta la hora, en su sitio hay un hueco que se rellena ahí («◌ Salida --:-- Ponla»).
+  evento o cuánto queda. Si falta la hora, en su sitio hay un hueco que se rellena ahí («◌ Salida --:--», que se toca entero; sin verbo desde el 30-11).
 - **Enmienda (ADR-311, Marco 30-11):** una sola cuenta atrás por tarjeta: si la línea de arriba ya cuenta («Cena en 55
   min»), la de abajo no cuenta hasta el evento.
 - **Enmienda (ADR-319, Marco 30-11):** una sola voz para el tiempo: la cuenta atrás va en la etiqueta de arriba, no en la
@@ -360,7 +360,7 @@ la escaleta y el raíl marcan la misma parada.
 «La tarjeta tiene un problema grande: es grande, las cosas.» En una tarjeta o en una pantalla, **una sola cosa** va en
 escalón de titular (`--display-*`, `--text-xl` o mayor, `--h1`…`--h4`): en la pieza de Hoy y en la cabeza de su hoja,
 la frase con su hora (`--display-piece`, 24 px a 390, que «Viaje a El Masnou» quepa holgado en una línea). Todo lo
-demás va a tamaño de texto: el hueco de una hora que falta es una línea de texto con su aro y «Ponla», no una caja; las
+demás va a tamaño de texto: el hueco de una hora que falta es una línea de texto con su aro, subrayada y entera botón (sin «Ponla» desde el 30-11), no una caja; las
 acciones tienen 44 px de alcance en pantalla táctil (`--piece-control`) pero su palabra va a tamaño de texto y peso
 medio (`--piece-text`, `--piece-act-weight`); la grande se distingue por su relleno, no por su tamaño. Lo guarda
 `src/styles/headline-guard.test.ts` (en `test:unit`): un componente con dos escalones de titular falla, salvo la

@@ -2,13 +2,16 @@
   /**
    * EL HUECO DE LA HORA (ADR-310): lo que falta va en su sitio. Un viaje sin
    * hora no dice «sin hora» en grande: en el sitio de la hora hay un hueco,
-   * «◌ Salida --:-- Ponla», que se toca y abre el elegidor (las tres horas
+   * «◌ Salida --:--», que se toca entero y abre el elegidor (las tres horas
    * que propone Hour y «Otra hora», `TripDeparture`) encima de lo tocado.
+   * Sin verbo (Marco, 30-11: «Ponla» sobraba): el hueco es el botón, lo
+   * dice un subrayado fino, y su nombre accesible es la acción entera
+   * («Poner la hora de salida»).
    *
    * No depende del color (TDAH): el aro de «falta» (`.missing-dot`, el que ya
    * usa Hoy) y las rayas de la hora dicen que falta; el ámbar y su paso de
    * peso, solo si es la prisa de la pantalla. Quien no puede ponerla ve el
-   * hueco sin verbo y sin puerta.
+   * hueco sin subrayado y sin puerta.
    */
   import { t, type Locale } from '$lib/i18n';
 
@@ -33,8 +36,9 @@
     style:anchor-name={`--${chooser}`}
     aria-label={t('gap.departure_aria', locale)}
     data-testid={testid}
-    ><span class="missing-dot" class:missing-dot--urgent={urgent} aria-hidden="true"></span><span class="gap__word">{t('gap.departure', locale)}</span
-    ><span class="gap__hour" aria-hidden="true">--:--</span><span class="gap__verb">{t('gap.put', locale)}</span></button
+    ><span class="missing-dot" class:missing-dot--urgent={urgent} aria-hidden="true"></span><span class="gap__face" aria-hidden="true"
+      ><span class="gap__word">{t('gap.departure', locale)}</span> <span class="gap__hour">--:--</span></span
+    ></button
   >
 {:else}
   <span class="gap gap--still" data-testid={testid}
@@ -45,9 +49,10 @@
 
 <style>
   @layer components {
-    /* A LINE OF TEXT, NOT A BOX (Marco, 30-11): the ring, «Salida --:--» and
-       the verb underlined, at the piece's text size, under the phrase. It
-       reaches 44 px on a touch screen without drawing them. */
+    /* A LINE OF TEXT, NOT A BOX (Marco, 30-11): the ring and «Salida --:--»,
+       at the piece's text size, under the phrase; the whole of it is the
+       button, a fine underline says it is touched. It reaches 44 px on a
+       touch screen without drawing them. */
     .gap {
       position: relative;
       z-index: 2;
@@ -76,8 +81,7 @@
       letter-spacing: var(--mono-letter-spacing);
       color: var(--text-color);
     }
-    .gap__verb {
-      color: var(--text-color);
+    button.gap .gap__face {
       text-decoration: underline;
       text-decoration-thickness: var(--line-hairline);
       text-underline-offset: var(--link-underline-offset);
@@ -86,11 +90,8 @@
       color: var(--signal-urgent);
       font-weight: var(--signal-urgent-weight);
     }
-    .gap[data-urgent] .gap__verb {
-      color: inherit;
-    }
     @media (hover: hover) {
-      button.gap:hover .gap__verb {
+      button.gap:hover .gap__face {
         text-decoration-thickness: var(--line);
       }
     }

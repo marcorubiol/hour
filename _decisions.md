@@ -10609,3 +10609,38 @@ decisiones tipadas con probabilidades calibradas y sin generación de texto.
 **Cuándo se revisa.** Al abrir la construcción de la capa de IA / *comms*, o cuando el volumen de clasificación en
 segundo plano supere un umbral donde el coste o los falsos positivos de un LLM rápido empiecen a pesar.
 
+
+## [2026-11-30] ADR-321 · Lo que se pone en la hoja se puede quitar: la salida, la salida real y las paradas, con confirmación en el sitio; el hueco de la hora, sin verbo (enmienda ADR-293 § 5, ADR-297 § 4 y ADR-310; regla 24 del sistema de diseño)
+
+**Contexto.** Marco (30-11, por voz, usando la hoja en producción): «Tengo que poder borrar, con confirmación, cosas que
+ahora no se pueden: la salida y las paradas». Puesta la hora de salida de un viaje (o la salida real pasado el deshacer
+de diez minutos) no había forma de quitarla; las paradas apuntadas en un viaje sin tramos colgaban del día o de la
+función y ninguna hoja las enseñaba, y las de un tramo se quitaban sin preguntar. Y del hueco «Salida --:-- Ponla»: no
+le convence «Ponla», no sabe si hace falta.
+
+**Decisión.**
+1. **Quitar la salida planeada** (en la hoja, quien edita el viaje, sin salida real): «Quitar la salida», un verbo
+   discreto bajo la cabeza. El primer tramo se queda sin hora de salida (su llegada escrita se queda: es la cita) y un
+   viaje de un día vuelve a tomar sus horas de sus tramos, o a «todo el día» si ninguno tiene hora: vuelve el hueco.
+   Con una salida real, primero se quita esa.
+2. **Quitar la salida real** (quien la dijo o quien edita el viaje, ADR-297 § 4): «Quitar» en la línea «Salisteis a
+   las…», cuando ya no hay su «Deshacer». Las horas se quedan; la línea del tablón no se toca (es conversación).
+3. **Confirmación de un toque en el sitio**, nunca un diálogo: «¿Quitar la salida? Quitar · Cancelar», «¿Quitar Casa
+   Pepe? Quitar · Cancelar». Después, «Salida quitada · Deshacer» en la línea (y un aviso con «Deshacer»); la parada,
+   «Casa Pepe ya no es parada · Deshacer» como antes.
+4. **Las paradas sin tramo, en la hoja** (`DayStops`): bajo la ruta del viaje y al pie de la hoja del día, las del día
+   (las tuyas y las de la función de ese día), con su «Quitar».
+5. **El hueco es el botón entero** (`HourGap`): «◌ Salida --:--», subrayado fino, sin «Ponla»; su nombre accesible es
+   la acción («Poner la hora de salida»). En la tarjeta y en la hoja.
+
+**Lo que ya se podía quitar** (revisado): el hotel (dentro de su edición), el billete (con «Deshacer»), el tramo
+(dentro de su edición), la comida acordada (un momento de la escaleta, dentro de su edición).
+
+**Cambios de datos.** Migración `20261130400000_trip_departure_clear.sql`: `trip_departure_clear(p_date_id, p_real)`,
+que deja lo de antes en `private.trip_departure_undo` para el «Deshacer» de siempre; `trip_departure_rights` (misma
+firma) añade `unset` (puede quitar la salida real) y su `undo` ya no cuenta un deshacer de quitar. API: `POST
+/api/dates/:id/departure/clear`. La caché del dispositivo no cambia (`CACHE_SCHEMA` sigue en 53): quién salió llega con
+los permisos, que no se guardan. Tests: `tests/rls/trip-departure-clear.test.ts`, `tests/sheet-remove.spec.ts`.
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/hoja-quitar`; el rollback de la migración está en su
+cabecera (la función nueva se puede quedar).
