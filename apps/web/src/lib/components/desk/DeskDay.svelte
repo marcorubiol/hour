@@ -1437,7 +1437,7 @@
      its place and hollow, but what waits and what comes lead the screen. */
   .piece--hollow .piece__lead {
     color: var(--heading-color);
-    font-size: var(--text-xl);
+    font-size: var(--text-xl) /* headline: the hollow piece, never beside the full one */;
   }
   .piece--hollow {
     gap: var(--space-xs);

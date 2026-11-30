@@ -355,6 +355,17 @@ de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tem
 relleno), en la tarjeta y en la lista de la hoja; y un solo «ahora»: la etiqueta, el punto de la tarjeta, la parada de
 la escaleta y el raíl marcan la misma parada.
 
+### 24. Un solo escalón de titular por tarjeta o pantalla. DECIDIDO (Marco, 30-11)
+
+«La tarjeta tiene un problema grande: es grande, las cosas.» En una tarjeta o en una pantalla, **una sola cosa** va en
+escalón de titular (`--display-*`, `--text-xl` o mayor, `--h1`…`--h4`): en la pieza de Hoy y en la cabeza de su hoja,
+la frase con su hora (`--display-piece`, 24 px a 390, que «Viaje a El Masnou» quepa holgado en una línea). Todo lo
+demás va a tamaño de texto: el hueco de una hora que falta es una línea de texto con su aro y «Ponla», no una caja; las
+acciones tienen 44 px de alcance en pantalla táctil (`--piece-control`) pero su palabra va a tamaño de texto y peso
+medio (`--piece-text`, `--piece-act-weight`); la grande se distingue por su relleno, no por su tamaño. Lo guarda
+`src/styles/headline-guard.test.ts` (en `test:unit`): un componente con dos escalones de titular falla, salvo la
+declaración que lleva `/* headline: por qué */` (una variante que nunca sale junto a la otra, un tamaño de una marca).
+
 ## Reglas de oficio para cualquier agente (venían de la memoria de Claude, 30-11)
 
 - **Un valor, un sitio.** Un componente nunca escribe un color, un `px`, un tono base, una duración ni un `letter-spacing`
