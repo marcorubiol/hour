@@ -32,6 +32,7 @@
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
   import { dayHead, dayWords } from '$lib/day-head';
+  import { dayHolds, editHostOf } from '$lib/day-things';
   import { scopePulseInput } from '$lib/hoy';
   import { usePins } from '$lib/stores/pins.svelte';
   import { buildLineIndex, buildProjectIndex, resolveScope, type NavWorkspace, type RawLine } from '$lib/nav';
@@ -95,22 +96,11 @@
   );
 
   // ── What the day holds: its trips, its performances, its other dates ───
-  function unique<T extends { id: string }>(rows: T[]): T[] {
-    const seen = new Set<string>();
-    return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
-  }
-  let datesOfDay = $derived(unique(agenda.points.filter((p) => p.ref.of === 'date').map((p) => p.ref.row as DateEvent)));
-  let trips = $derived(datesOfDay.filter((d) => d.kind === 'travel_day'));
-  let others = $derived(datesOfDay.filter((d) => d.kind !== 'travel_day'));
-  let perfs = $derived(
-    unique(
-      [...agenda.points]
-        .sort((a, b) => Number(b.main) - Number(a.main))
-        .filter((p) => p.ref.of === 'performance')
-        .map((p) => p.ref.row as PerformanceEvent),
-    ),
-  );
-  let main = $derived(perfs[0] ?? null);
+  let holds = $derived(dayHolds(agenda.points));
+  let trips = $derived(holds.trips);
+  let others = $derived(holds.others);
+  let perfs = $derived(holds.perfs);
+  let main = $derived(holds.main);
   const pointOf = (id: string) => agenda.points.find((p) => p.ref.row.id === id) ?? null;
   const tzOf = (id: string) => pointOf(id)?.tz || viewerTz;
   const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
@@ -148,8 +138,14 @@
   let loadAccess = $derived(logisticsLines(page?.logistics).load_access ?? null);
   let call = $derived(venueCall(page?.venue?.contacts));
 
-  /* Who may write the day's hotel: the running order's own answer. */
-  const editQuery = createQuery(ownedStore(() => scheduleQuery('performance', main?.id ?? '', Boolean(main))));
+  /* WHAT THE DAY EDITS, AND WHO MAY: its show, else its trip, else its other
+     date with a project. The hotel and «quién va» hang from it, and the
+     right is the server's own (`edit:performance` on its project, the rule
+     the hotel's insert and the running order's doc check), read from the
+     running order of that thing: with a trip or a rehearsal alone, too. */
+  let host = $derived(editHostOf(holds));
+  let editHost = $derived(host?.target === 'date' ? host.row : null);
+  const editQuery = createQuery(ownedStore(() => scheduleQuery(host?.target ?? 'performance', host?.row.id ?? '', Boolean(host))));
   let canEdit = $derived($editQuery.data?.can_edit === true);
   /* Where we meet to eat (ADR-308): the meals of the day's running order
      (its show's, else its first other day's), each a place with its hour. */
@@ -161,7 +157,7 @@
     ownedStore(() => placesByIdQuery(meals.map((m) => m.place_id).filter((x): x is string => Boolean(x)), locale)),
   );
   let mealPlaces = $derived(new Map(($mealNames.data?.items ?? []).map((p) => [p.id, p] as const)));
-  let stayProject = $derived(main?.project ?? trips.find((d) => d.project)?.project ?? others.find((d) => d.project)?.project ?? null);
+  let stayProject = $derived(main?.project ?? editHost?.project ?? null);
 
   // ── 3 · The places of the day, with their hour ─────────────────────────
   type Place = { key: string; at: string | null; what: string; label: string; map: (string | null | undefined)[]; sort?: string | null };
@@ -275,8 +271,8 @@
           projectId={stayProject.id}
           dayIso={day}
           performanceId={main?.id ?? null}
-          dateId={main ? null : (trips[0]?.id ?? null)}
-          city={main?.venue?.city ?? main?.city ?? trips[0]?.destination_city ?? null}
+          dateId={main ? null : (editHost?.id ?? null)}
+          city={main?.venue?.city ?? main?.city ?? (editHost ? (editHost.destination_city ?? editHost.city) : null) ?? null}
           country={main?.venue?.country ?? main?.country ?? null}
           {canEdit}
           {locale}
@@ -295,9 +291,9 @@
       </section>
     {/if}
     <FichaTalk performanceId={main.id} {conversation} boardHref={mainHref ? `${mainHref}#board` : null} {locale} />
-  {:else if trips[0]?.project}
+  {:else if editHost?.project}
     <section class="day-record__section" id="who-goes" aria-label={t('peek.who_goes', locale)}>
-      <WhoGoes target="date" id={trips[0].id} workspaceId={trips[0].project.workspace_id} commitments={trips[0].commitments} compact {locale} />
+      <WhoGoes target="date" id={editHost.id} workspaceId={editHost.project.workspace_id} commitments={editHost.commitments} compact editable={canEdit} {locale} />
     </section>
   {/if}
 {/snippet}
@@ -356,7 +352,7 @@
       testid="day-ficha"
       now={trips.length > 0 ? nowPiece : undefined}
       where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
-      who={main || trips[0]?.project ? whoPiece : undefined}
+      who={main || editHost?.project ? whoPiece : undefined}
       detail={agenda.points.length > 0 ? detailPiece : undefined}
       {missing}
       money={main?.project ? moneyPiece : undefined}
