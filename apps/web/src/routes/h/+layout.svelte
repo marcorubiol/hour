@@ -219,7 +219,13 @@
   let rt = $state<RealtimeHandle | null>(null);
   let networkPresence = $state<NetworkPresenceStore | null>(null);
 
-  const workspacesQuery = createQuery(workspacesQueryOptions());
+  // THE FRAME'S READS WAIT FOR THE SESSION (30-11, Neon): created here, at
+  // init, they left before the session probe and before the device cache
+  // was read, and came back 401 to be asked again alongside `/api/bootstrap`
+  // (five reads twice on every cold open, competing with the one that fills
+  // them). `authChecked` opens them: at once on a warm open (the device
+  // cache answered), after the probe and the bootstrap on a cold one.
+  const workspacesQuery = createQuery(ownedStore(() => ({ ...workspacesQueryOptions(), enabled: authChecked })));
 
   let defaultWorkspaceSlug = $derived($workspacesQuery.data?.items[0]?.slug ?? '');
   // The first-day panel (tarea 137): every section draws it instead of
@@ -270,8 +276,8 @@
   });
 
   // ── Scope model (pins → resolved scope) for the field's tag and the palette ──
-  const projectsQuery = createQuery(activeProjectsQueryOptions());
-  const linesQuery = createQuery(allLinesQueryOptions());
+  const projectsQuery = createQuery(ownedStore(() => ({ ...activeProjectsQueryOptions(), enabled: authChecked })));
+  const linesQuery = createQuery(ownedStore(() => ({ ...allLinesQueryOptions(), enabled: authChecked })));
   let wsItems = $derived(($workspacesQuery.data?.items ?? []) as unknown as NavWorkspace[]);
   let projectIndex = $derived(buildProjectIndex(wsItems, $projectsQuery.data?.items ?? []));
   let lineIndex = $derived(
@@ -837,7 +843,7 @@
   // AHORA'S NEXT 48 HOURS ARE ON THE PHONE BEFORE ANYONE OPENS IT (ADR-146
   // § 3): the device cache keeps what was asked, so the frame asks.
   const shellTz = viewerTimeZone();
-  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz), () => painted);
+  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz), () => painted, () => authChecked);
   let clockTime = $derived(formatClock(clockNow, LOCALE_TAG[locale]));
 
   // The phone's clock is a piece with the date (ADR-202 § 10, design-system

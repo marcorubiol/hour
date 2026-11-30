@@ -119,12 +119,13 @@ export function whenIdle(fn: () => void): () => void {
 }
 
 /**
- * Call synchronously from the /h frame's init. `painted` says the section on
- * screen has drawn: the pocket waits for it (and for an idle moment).
+ * Call synchronously from the /h frame's init. `ready` says the session is
+ * known (the feeds wait for it); `painted`, that the section on screen has
+ * drawn: the pocket waits for it (and for an idle moment).
  */
-export function useAhoraPreload(today: () => string, painted: () => boolean = () => true) {
+export function useAhoraPreload(today: () => string, painted: () => boolean = () => true, ready: () => boolean = () => true) {
   const queryClient = useQueryClient();
-  const feeds = createPulseFeeds(today);
+  const feeds = createPulseFeeds(today, ready);
   // Ahora's road sheets, as before the pocket (ADR-146): with the feeds.
   $effect(() => {
     if (!feeds.settled) return;
