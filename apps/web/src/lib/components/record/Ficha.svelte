@@ -30,6 +30,8 @@
   import type { Locale } from '$lib/i18n';
   import { accentVarFor } from '$lib/utils/accent';
   import SavedLine from '$lib/components/SavedLine.svelte';
+  import Phrase from '$lib/components/Phrase.svelte';
+  import type { Phrase as PhraseWords } from '$lib/phrase';
   import type { SavedMark } from '$lib/saved-mark.svelte';
 
   interface Props {
@@ -40,8 +42,12 @@
     eye?: string;
     /** El estado, como etiqueta (un menú para quien puede cambiarlo). */
     tag?: Snippet;
-    /** El mismo título que la tarjeta plegada. */
+    /** El mismo título que la tarjeta plegada, en una línea (para quien no ve y los tests). */
     title: string;
+    /** LA FRASE (ADR-310): «Viaje a **Palma**», el tipo en fino y el sitio con peso; manda sobre `title`. */
+    phrase?: PhraseWords | null;
+    /** El hueco de la hora, en su sitio, cuando falta (`HourGap`). */
+    gap?: Snippet;
     /** La hora al tamaño del título, a la derecha («9h»). */
     at?: string | null;
     /** Una opción se inclina: el título y su línea (regla 18). */
@@ -75,6 +81,8 @@
     eye = '',
     tag,
     title,
+    phrase = null,
+    gap,
     at = null,
     leans = false,
     sub = '',
@@ -108,8 +116,10 @@
       </div>
     {/if}
     <div class="ficha__lead">
-      <h1 class="ficha__title" class:guess={leans} data-testid="ficha-title">{title}</h1>
-      {#if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
+      <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
+        >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
+      >
+      {#if gap}{@render gap()}{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
     </div>
     {#if subline}
       <div class="ficha__sub">{@render subline()}</div>
@@ -203,16 +213,20 @@
       color: var(--surface-focus-faint);
     }
     /* What and its hour, one size (rule 6), as on the card. */
+    /* The gap of a missing hour drops under the phrase when there is no room. */
     .ficha__lead {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
-      gap: var(--space-s);
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
       font-family: var(--font-display);
       font-size: var(--display-piece);
       line-height: 1.02;
     }
     .ficha__title {
+      flex: 1 1 10rem; /* the phrase's least before the gap drops under it */
+      min-inline-size: 0;
       margin: 0;
       font: inherit;
       color: inherit;
@@ -222,7 +236,11 @@
     .ficha__title:focus {
       outline: none;
     }
+    .ficha__lead :global(.gap) {
+      align-self: center;
+    }
     .ficha__at {
+      flex: none;
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }

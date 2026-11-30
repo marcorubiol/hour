@@ -1,6 +1,6 @@
 /**
- * Lo que dice la cabeza del día (ADR-202 § 4, ADR-207, ADR-234, ADR-256): el
- * titular y su hora, la línea de debajo y cuánto falta. Una sola fuente para
+ * Lo que dice la cabeza del día (ADR-202 § 4, ADR-207, ADR-234, ADR-256,
+ * ADR-310): la frase y la hora del evento, la línea de debajo y cuánto falta. Una sola fuente para
  * la tarjeta de Hoy (la ficha plegada) y la ficha del día en la hoja (la
  * abierta), así las dos dicen el mismo título por construcción (ADR-307).
  *
@@ -13,7 +13,8 @@ import { statusWord } from '$lib/planner';
 import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
 import { legRoute } from '$lib/travel-stage';
 import { countdownParts, minutesTo } from '$lib/ahora';
-import { manyDay, piecePerformance, showsDay, yourStop } from '$lib/hoy';
+import { manyDay, nextWhen, piecePerformance, showsDay, yourStop } from '$lib/hoy';
+import { datePhrase, phraseText, showPhrase, type Phrase } from '$lib/phrase';
 import { pulseSlip } from '$lib/pulse-feeds.svelte';
 import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
 
@@ -87,17 +88,23 @@ export function dayWords(ctx: DayWordsCtx) {
 }
 
 export interface DayHead {
-  /** The overline: «Lo siguiente», «Ahora», «Estás a las», «Libre hasta las 17h». */
+  /** The line above, from now: «Ahora», «En 1 h 20 min», «Cena en 55 min», «Hoy», «Libre hasta las 17h», «Tu hora». */
   eye: string;
-  /** Whose: the monogram on the overline. */
+  /** «Ahora»: said with a step of weight too, never by colour alone. */
+  eyeNow: boolean;
+  /** Whose: the monogram on that line (the phrase does not say it, ADR-310). */
   eyeProject: ProjectLite | null | undefined;
-  /** The headline, the same on the card and in the ficha. */
+  /** THE PHRASE (ADR-310): «Viaje a Palma», «Función en Théâtre Garonne». */
+  phrase: Phrase;
+  /** The phrase in one line, the same on the card and in the ficha. */
   what: string;
-  /** Its hour, at its size (or until when, doing something). */
+  /** The event's hour, at the phrase's size (amended rule 6); '' without one. */
   at: string;
-  /** What and where, under it. */
+  /** A trip still without its hour: the hour's place is a gap to fill (`HourGap`). */
+  gap: boolean;
+  /** What else and where, under it (what the phrase does not say). */
   sub: string;
-  /** The countdown, or what is left. */
+  /** On the line's right: how long until the event, or what is left. */
   rest: string;
   /** An option leans (design-system rule 18). */
   leans: boolean;
@@ -106,96 +113,162 @@ export interface DayHead {
 }
 
 /**
- * The head of a day: whose on the left and its hour on the right; doing
- * something, until when; with two or more shows, the day and not one of
- * them (ADR-207); your first stop when the list names you (ADR-234).
+ * The head of a day (ADR-310, amends ADR-207 and the rules 6 and 19): the
+ * phrase of what it is and where, and the event's hour at its size; the
+ * project goes in the monogram. Doing something, the big hour is still the
+ * event's, and «hasta 19h» goes in the stop you are in. With two or more
+ * shows the day and not one of them (ADR-207); your first stop when the list
+ * names you (ADR-234).
  */
 export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: string | null; today: string }): DayHead {
   const w = dayWords(o);
   const { locale, now, me, today } = o;
   const focus = agenda.focus !== null ? agenda.points[agenda.focus] : null;
-  if (!focus) return { eye: '', eyeProject: null, what: '', at: '', sub: '', rest: '', leans: false, yours: false };
+  const none: DayHead = { eye: '', eyeNow: false, eyeProject: null, phrase: { kind: '', place: null }, what: '', at: '', gap: false, sub: '', rest: '', leans: false, yours: false };
+  if (!focus) return none;
   // A trip still without its hour holds the card to ask it (ADR-297), but it
   // has not begun: it is «lo siguiente» until it leaves, never «ahora».
   const doing = agenda.headline === 'doing' && !focus.pending;
   const shows = showsDay(agenda);
   const many = manyDay(agenda, now);
+  const row = focus.ref.row;
+  const voice = tradeFor(perfWorkspaceId(row));
+  const say = (k: string) => t(k, locale, undefined, voice);
+  const same = (a: string | null | undefined, b: string | null | undefined) => Boolean(a && b) && a!.toLocaleLowerCase() === b!.toLocaleLowerCase();
 
-  const lead = (() => {
-    const word = w.cap(w.word(focus)) + (focus.ref.tentative ? '?' : '');
-    const parts = w.placeParts(focus);
-    const name = focus.ref.row.project?.name;
-    if (name) return { what: name, sub: [word, ...parts] };
-    const sl = focus.ref.of === 'performance' ? pulseSlip(focus.ref, agenda.day, o.slipCtx) : null;
-    const by = sl ? sl.name || sl.city || '' : '';
-    return by ? { what: by, sub: [word, ...parts.filter((x) => x !== by)] } : { what: word, sub: parts };
-  })();
-  const at = doing && agenda.until ? `→ ${w.hour(agenda.until, focus.tz)}` : focus.at ? w.hour(focus.at, focus.tz) : t(focus.pending ? 'departure.no_hour' : 'planner.all_day', locale);
-  const where = [...lead.sub, w.holdLabel(focus, today)].filter(Boolean).join(' · ');
-  const left = doing
-    ? agenda.until
-      ? t('desk.piece_left', locale, { dur: w.duration(minutesTo(agenda.until, now)) })
-      : ''
-    : focus.at
-      ? w.inWords(minutesTo(focus.at, now))
-      : '';
+  /* THE THING the focus belongs to, and its own hour: a show's start, a
+     trip's first departure, a date's start. The focus may be one of its
+     moments (the load-in) or one of its legs. */
+  const ofThing = (p: AgendaPoint) => p.ref.of === focus.ref.of && p.ref.row.id === row.id;
+  const thingPoints = agenda.points.filter(ofThing);
+  const eventPoint =
+    focus.ref.of === 'performance' ? (thingPoints.find((p) => p.own) ?? focus) : focus.ref.of === 'date' && (row as DateEvent).kind === 'travel_day' ? (thingPoints.find((p) => p.at) ?? focus) : focus;
+  const eventAt = focus.pending ? null : eventPoint.at;
+  const phrase: Phrase = focus.ref.of === 'performance' ? showPhrase(row as PerformanceEvent, say) : datePhrase(row as DateEvent, say);
 
-  /* SEVERAL SHOWS (ADR-207): the headline is the day, not one of them. */
-  const voices = new Set((shows?.shows ?? []).map((p) => tradeFor(perfWorkspaceId(p.ref.row))));
-  const showsVoice: Voice = voices.size === 1 ? [...voices][0]! : 'mixed';
-  const showsCount = (s: NonNullable<typeof shows>) => t('desk.shows_n', locale, { n: s.shows.length }, showsVoice);
-  const showsWhat = shows ? (shows.oneProject && !many ? shows.shows[0]!.ref.row.project!.name : showsCount(shows)) : '';
-  const showsAt = shows ? shows.hours.map((p) => w.hour(p.at!, p.tz)).join(shows.shows.length > 2 ? ' … ' : ' · ') || t('planner.all_day', locale) : '';
-  const showsWhere = (() => {
-    if (!shows) return '';
-    const cities = new Set(shows.shows.map((p) => pulseSlip(p.ref, agenda.day, o.slipCtx).city).filter(Boolean));
-    if (many) {
-      return [many.on > 0 ? t('desk.shows_on_n', locale, { n: many.on }) : null, cities.size > 1 ? t('desk.cities_n', locale, { n: cities.size }) : [...cities][0]]
-        .filter(Boolean)
-        .join(' · ');
+  /* WHAT ELSE AND WHERE, under the phrase: never what it already says. */
+  const sub = (() => {
+    const date = focus.ref.of === 'date' ? (row as DateEvent) : null;
+    if (date?.kind === 'travel_day') {
+      // A trip: how it goes and when it gets there («Furgoneta, ferry y
+      // furgoneta · llega 7h40»); one leg, its route.
+      const legs = thingPoints.filter((p) => p.what.of === 'stage');
+      const stages = legs.length ? legs.map((p) => (p.what.of === 'stage' ? p.what.stage : null)!).filter(Boolean) : (date.stages ?? []);
+      const modes = stages.map((s) => w.cap(t(`planner.mode_${s.mode}`, locale)));
+      const way = modes.length ? new Intl.ListFormat(LOCALE_TAG[locale], { type: 'conjunction' }).format(modes.map((m, i) => (i ? m.toLocaleLowerCase() : m))) : '';
+      if (stages.length === 1) {
+        const leg = legs[0] ?? null;
+        const parts = leg ? w.placeParts(leg) : [legRoute(stages[0]!)].filter(Boolean);
+        return [way, ...parts.filter((x) => !same(x, phrase.place))].filter(Boolean).join(' · ');
+      }
+      const last = stages.at(-1);
+      const arrive = last?.arrive_at ? t('ahora.arrives', locale, { time: w.hour(last.arrive_at, last.arrive_tz ?? focus.tz) }) : null;
+      return [way, arrive, w.holdLabel(focus, today)].filter(Boolean).join(' · ');
     }
-    return [shows.oneProject ? showsCount(shows) : null, ...cities].filter(Boolean).join(' · ');
+    const sl = pulseSlip(focus.ref, agenda.day, o.slipCtx);
+    const title = date?.title && !same(date.title, phrase.place) && !phrase.kind.startsWith(date.title) ? date.title : null;
+    const end = date && !date.all_day && date.ends_at && !doing ? t('pass.until', locale, { time: w.hour(date.ends_at, focus.tz) }) : null;
+    const city = sl.city && !same(sl.city, phrase.place) ? sl.city : null;
+    const venue = date?.venue_name && !same(date.venue_name, phrase.place) && !same(date.venue_name, title) ? date.venue_name : null;
+    const allDay = date && date.all_day && !focus.pending ? w.cap(t('planner.all_day', locale)) : null;
+    return [allDay, end ? w.cap(end) : null, title, venue, city, w.holdLabel(focus, today)].filter(Boolean).join(' · ');
   })();
-  const showsLeft = (() => {
-    if (!shows) return '';
-    if (shows.on) return agenda.until ? t('desk.shows_on_until', locale, { time: w.hour(agenda.until, shows.on.tz) }) : t('desk.shows_on', locale);
-    const m = shows.ahead?.at ? minutesTo(shows.ahead.at, now) : 0;
-    return m > 0 ? t(shows.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: w.duration(m) }, showsVoice) : '';
-  })();
-  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-256). */
+
+  /* WHEN, FROM NOW, on the line above. */
   const free = agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null;
-  const eye = shows
-    ? shows.on
-      ? t('ahora.title', locale)
-      : w.cap(t('desk.next_today', locale))
-    : free?.at
-      ? t('desk.free_until', locale, { time: w.hour(free.at, free.tz) })
-      : t(doing ? 'ahora.title' : 'desk.band_next', locale);
+  const onThing = focus === eventPoint || focus.ref.of === 'date';
+  const wholeDay = focus.ref.of === 'date' && (row as DateEvent).kind !== 'travel_day' && !focus.at;
+  const eye = (() => {
+    // A whole day (a day off) is today, not «ahora»: there is no hour to be in.
+    if (doing && !wholeDay) return t('ahora.title', locale);
+    if (free?.at) return t('desk.free_until', locale, { time: w.hour(free.at, free.tz) });
+    if (focus.at && !focus.pending) {
+      const inW = w.inWords(minutesTo(focus.at, now));
+      // A moment of the show («Cena en 55 min»): what the countdown is to.
+      return onThing ? w.cap(inW) : `${w.cap(w.word(focus))} ${inW}`;
+    }
+    return agenda.day === today ? w.cap(t('desk.next_today', locale)) : w.cap(nextWhen(agenda.day, today, locale));
+  })();
+  /* On the line's right: doing a moment of the show, how long until the
+     show; doing the thing itself, what is left of it. */
+  const rest = (() => {
+    if (eventAt && eventAt !== focus.at && Date.parse(eventAt) > now.getTime()) return w.inWords(minutesTo(eventAt, now));
+    if (doing && agenda.until) return t('desk.piece_left', locale, { dur: w.duration(minutesTo(agenda.until, now)) });
+    return '';
+  })();
   // A day off is the company's (P8, `dateSlip`): no show's monogram on it.
-  const companys = focus.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off';
-  const eyeProject = shows ? (shows.oneProject ? shows.shows[0]!.ref.row.project : null) : companys ? null : focus.ref.row.project;
+  const companys = focus.ref.of === 'date' && (row as DateEvent).kind === 'day_off';
+
+  /* SEVERAL SHOWS (ADR-207): the phrase is the day, not one of them. */
+  if (shows) {
+    const voices = new Set(shows.shows.map((p) => tradeFor(perfWorkspaceId(p.ref.row))));
+    const showsVoice: Voice = voices.size === 1 ? [...voices][0]! : 'mixed';
+    const count = t('desk.shows_n', locale, { n: shows.shows.length }, showsVoice);
+    const cities = [...new Set(shows.shows.map((p) => pulseSlip(p.ref, agenda.day, o.slipCtx).city).filter((c): c is string => Boolean(c)))];
+    const one = cities.length === 1 ? cities[0]! : null;
+    const showsPhrase: Phrase = one ? { kind: `${count} ${t('phrase.at', locale)}`, place: one } : { kind: count, place: null };
+    const at = shows.hours.map((p) => w.hour(p.at!, p.tz)).join(shows.shows.length > 2 ? ' … ' : ' · ') || t('planner.all_day', locale);
+    const where = many
+      ? [many.on > 0 ? t('desk.shows_on_n', locale, { n: many.on }) : null, cities.length > 1 ? t('desk.cities_n', locale, { n: cities.length }) : null].filter(Boolean).join(' · ')
+      : cities.length > 1
+        ? cities.join(' · ')
+        : '';
+    const left = (() => {
+      if (shows.on) return agenda.until ? t('desk.shows_on_until', locale, { time: w.hour(agenda.until, shows.on.tz) }) : t('desk.shows_on', locale);
+      const m = shows.ahead?.at ? minutesTo(shows.ahead.at, now) : 0;
+      return m > 0 ? t(shows.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: w.duration(m) }, showsVoice) : '';
+    })();
+    return {
+      ...none,
+      eye: shows.on ? t('ahora.title', locale) : w.cap(t('desk.next_today', locale)),
+      eyeNow: Boolean(shows.on),
+      eyeProject: shows.oneProject ? shows.shows[0]!.ref.row.project : null,
+      phrase: showsPhrase,
+      what: phraseText(showsPhrase),
+      at,
+      sub: where,
+      rest: left,
+    };
+  }
 
   /* «TU HORA» (ADR-234): the list of who goes names you. */
   const actionPoint = piecePerformance(agenda);
   const actionPerf = actionPoint ? (actionPoint.ref.row as PerformanceEvent) : null;
-  const stop = !shows && actionPerf && actionPoint ? yourStop(actionPerf, me) : null;
-  const onPerf = Boolean(actionPerf && focus.ref.of === 'performance' && focus.ref.row.id === actionPerf.id);
+  const stop = actionPerf && actionPoint ? yourStop(actionPerf, me) : null;
+  const onPerf = Boolean(actionPerf && focus.ref.of === 'performance' && row.id === actionPerf.id);
   const yours = stop && onPerf && !doing && Date.parse(stop.at) > now.getTime() ? stop : null;
   const yoursWord = (() => {
     if (!yours || !actionPerf) return '';
     if (yours.key === 'start' && !yours.label) return '';
-    const word = w.cap(yours.label || (yours.key ? t(momentWordKey(yours.key), locale, undefined, tradeFor(perfWorkspaceId(actionPerf))) : ''));
-    return word && focus.ref.tentative ? `${word}?` : word;
+    return w.cap(yours.label || (yours.key ? t(momentWordKey(yours.key), locale, undefined, tradeFor(perfWorkspaceId(actionPerf))) : ''));
   })();
+  if (yours && actionPoint) {
+    const yoursPhrase: Phrase = yoursWord ? (phrase.place ? { kind: `${yoursWord} ${t('phrase.at', locale)}`, place: phrase.place } : { kind: yoursWord, place: null }) : phrase;
+    return {
+      ...none,
+      eye: t('desk.you_at_eye', locale),
+      eyeProject: actionPerf?.project,
+      phrase: yoursPhrase,
+      what: phraseText(yoursPhrase),
+      at: w.hour(yours.at, actionPoint.tz),
+      sub,
+      rest: w.inWords(minutesTo(yours.at, now)),
+      leans: Boolean(focus.ref.tentative),
+      yours: true,
+    };
+  }
 
   return {
-    eye: yours ? t('desk.you_at_eye', locale) : eye,
-    eyeProject: yours ? actionPerf?.project : eyeProject,
-    what: yours ? yoursWord || lead.what : shows ? showsWhat : lead.what,
-    at: yours && actionPoint ? w.hour(yours.at, actionPoint.tz) : shows ? showsAt : at,
-    sub: yours && yoursWord && actionPoint ? [w.place(actionPoint), w.holdLabel(actionPoint, today)].filter(Boolean).join(' · ') : shows ? showsWhere : where,
-    rest: yours ? w.inWords(minutesTo(yours.at, now)) : shows ? showsLeft : left,
-    leans: !shows && Boolean(focus.ref.tentative),
-    yours: Boolean(yours),
+    eye,
+    eyeNow: doing && !wholeDay,
+    eyeProject: companys ? null : row.project,
+    phrase,
+    what: phraseText(phrase),
+    at: eventAt ? w.hour(eventAt, eventPoint.tz) : '',
+    gap: Boolean(focus.pending),
+    sub,
+    rest,
+    leans: Boolean(focus.ref.tentative),
+    yours: false,
   };
 }

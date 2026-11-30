@@ -46,39 +46,64 @@ function headOf(d: DateEvent, now: Date) {
   return dayHead(agenda, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, now, me: null, today: DAY });
 }
 
-describe('dayHead', () => {
+describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
   test('a trip with no title, place nor end says «Viaje» once, never «Viaje · viaje»', () => {
     const h = headOf(date(), at('08:00'));
-    expect(h.sub).toBe('Viaje');
+    expect(h.phrase).toEqual({ kind: 'Viaje', place: null });
+    expect(h.sub.toLocaleLowerCase()).not.toContain('viaje');
   });
 
-  test('a trip that knows where it goes still says it', () => {
+  test('a trip that knows where it goes is «Viaje a Girona»', () => {
     const h = headOf(date({ destination_city: 'Girona' } as Partial<DateEvent>), at('08:00'));
-    expect(h.sub).toBe('Viaje · Girona');
+    expect(h.phrase).toEqual({ kind: 'Viaje a', place: 'Girona' });
+    expect(h.what).toBe('Viaje a Girona');
   });
 
-  test('a trip without its hour, not yet gone, is «lo siguiente», never «ahora»', () => {
-    const h = headOf(date(), at('08:00'));
-    expect(h.eye).toBe(t('desk.band_next', 'es'));
-    expect(h.eye).not.toBe(t('ahora.title', 'es'));
+  test('a trip without its hour, not yet gone, is today, never «ahora», and its hour is a gap', () => {
+    const h = headOf(date({ destination_city: 'Palma' } as Partial<DateEvent>), at('08:00'));
+    expect(h.eye).toBe('Hoy');
+    expect(h.eyeNow).toBe(false);
+    expect(h.gap).toBe(true);
+    expect(h.at).toBe('');
   });
 
   test('a trip without its hour that has left is «ahora»', () => {
     const h = headOf(date({ departed_at: at('07:30').toISOString() } as Partial<DateEvent>), at('08:00'));
     expect(h.eye).toBe(t('ahora.title', 'es'));
+    expect(h.eyeNow).toBe(true);
   });
 
-  test('a day off is the company\'s: no project\'s monogram on it', () => {
-    const h = headOf(date({ kind: 'day_off' }), at('08:00'));
+  test('a day off is the company\'s: no project\'s monogram on it, and no hour', () => {
+    const h = headOf(date({ kind: 'day_off', city: 'Bilbao' }), at('08:00'));
     expect(h.eyeProject).toBeNull();
+    expect(h.what).toBe('Día libre en Bilbao');
+    expect(h.at).toBe('');
     expect(headOf(date(), at('08:00')).eyeProject?.name).toBe('Gota');
   });
 
-  test('a rehearsal named by its title still says where it is', () => {
+  test('the project is never the headline: the monogram says it', () => {
+    const h = headOf(date({ destination_city: 'Girona' } as Partial<DateEvent>), at('08:00'));
+    expect(h.what).not.toContain('Gota');
+  });
+
+  test('a rehearsal: its phrase and hour, the countdown above, the rest under it', () => {
     const h = headOf(
       date({ kind: 'rehearsal', title: 'Pasada técnica', venue_name: 'Nau Ivanow', city: 'Barcelona', all_day: false, starts_at: at('10:00').toISOString(), ends_at: at('14:00').toISOString() }),
       at('08:00'),
     );
-    expect(h.sub).toBe('Ensayo · Pasada técnica · Nau Ivanow · Barcelona');
+    expect(h.what).toBe('Ensayo en Nau Ivanow');
+    expect(h.at).toBe('10h');
+    expect(h.eye).toBe('En 2 h');
+    expect(h.sub).toBe('Hasta 14h · Pasada técnica · Barcelona');
+  });
+
+  test('doing it, the big hour is still the event\'s and the line says what is left', () => {
+    const h = headOf(
+      date({ kind: 'rehearsal', venue_name: 'Nau Ivanow', city: 'Barcelona', all_day: false, starts_at: at('10:00').toISOString(), ends_at: at('14:00').toISOString() }),
+      at('12:00'),
+    );
+    expect(h.eye).toBe(t('ahora.title', 'es'));
+    expect(h.at).toBe('10h');
+    expect(h.rest).toBe('quedan 2 h');
   });
 });
