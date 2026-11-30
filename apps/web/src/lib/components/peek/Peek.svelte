@@ -359,7 +359,7 @@
         <!-- ONE VOICE ON TOP (ADR-319): the card's own line says when; the
              bar says the head in one line only once it has gone up. -->
         <span class="visually-hidden" data-testid="peek-where">{where}</span>
-        <span class="peek__compact" data-testid="peek-compact" aria-hidden="true" hidden={!compactOn}>{@render chrome.compact()}</span>
+        <span class="peek__compact" data-testid="peek-compact" aria-hidden="true" data-on={compactOn || undefined}>{@render chrome.compact()}</span>
       {:else}
         <span class="peek__where" data-testid="peek-where">{where}</span>
       {/if}
@@ -491,13 +491,30 @@
       color: var(--text-muted);
     }
     /* The head in one line (ADR-319): whose and when over the phrase and its hour. */
+    /* It does not appear, it fades in (Marco, 30-11: the change was abrupt):
+       always laid out, so the bar keeps its height and nothing under it
+       jumps; out of sight it is invisible and a step lower, and it rises in a
+       short fade when the title has gone up. Reduced motion: just there. */
     .peek__compact {
       display: grid;
       gap: var(--space-2xs);
       min-inline-size: 0;
+      opacity: 0;
+      visibility: hidden;
+      translate: 0 var(--space-xs);
+      transition:
+        opacity var(--duration-slow) var(--ease-smooth),
+        translate var(--duration-slow) var(--ease-smooth),
+        visibility 0s linear var(--duration-slow);
     }
-    .peek__compact[hidden] {
-      display: none;
+    .peek__compact[data-on] {
+      opacity: 1;
+      visibility: visible;
+      translate: 0 0;
+      transition:
+        opacity var(--duration-slow) var(--ease-smooth),
+        translate var(--duration-slow) var(--ease-smooth),
+        visibility 0s;
     }
     /* The acts under the thumb: on the card's own surface, out of the scroll. */
     .peek__foot {
@@ -657,6 +674,11 @@
       }
       .peek__content[data-slide] {
         animation: none;
+      }
+      .peek__compact,
+      .peek__compact[data-on] {
+        translate: none;
+        transition: none;
       }
     }
   }

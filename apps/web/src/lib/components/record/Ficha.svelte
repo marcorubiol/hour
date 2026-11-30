@@ -284,7 +284,7 @@
       gap: var(--space-s);
       min-inline-size: 0;
       font-family: var(--font-display);
-      font-size: var(--text-xl);
+      font-size: var(--text-l);
       line-height: 1.15;
       color: var(--surface-focus-ink);
     }
