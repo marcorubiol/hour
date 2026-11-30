@@ -1,0 +1,373 @@
+<script lang="ts">
+  /**
+   * DayRecord: la ficha del día (ADR-307), lo que abre la tarjeta de Hoy. En
+   * un día de gira la unidad que se vive es el día (el viaje por la mañana,
+   * la función por la noche, el hotel), no un registro: la tarjeta ya es el
+   * día (ADR-256 § 2), así que crece hasta esto, en el mismo orden:
+   *
+   *   1 qué y cuándo   el titular de la tarjeta, el mismo (`$lib/day-head`)
+   *   2 ahora          «¿A qué hora salís?», «Salimos ahora» (ADR-297)
+   *   3 dónde          los sitios del día con su hora (la salida, la sala,
+   *                    el hotel), cada uno con su mapa; el hotel en su sitio
+   *   4 quién          quién va, la conversación con la sala y el tablón
+   *   5 el detalle     el viaje con sus tramos y billetes, la función parada
+   *                    a parada (su nombre abre su ficha)
+   *   6 lo que falta   una lista corta, una sola voz
+   *   7 dinero         el bolo en una línea, para quien lo lee
+   *
+   * Lee lo mismo que Hoy (los feeds del pulso, el ámbito de los pins), así
+   * que no pide nada nuevo y dice lo mismo que la tarjeta. Cada bloque guarda
+   * en su sitio (ADR-139 p7).
+   */
+  import { createQuery } from '@tanstack/svelte-query';
+  import { ownedStore } from '$lib/owned-store.svelte';
+  import { fetchJSON } from '$lib/api';
+  import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
+  import { dualTime, formatDayLong, hourMark, localDayISO, viewerTimeZone } from '$lib/datetime';
+  import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
+  import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
+  import { dayHead, dayWords } from '$lib/day-head';
+  import { scopePulseInput } from '$lib/hoy';
+  import { usePins } from '$lib/stores/pins.svelte';
+  import { buildLineIndex, buildProjectIndex, resolveScope, type NavWorkspace, type RawLine } from '$lib/nav';
+  import { activeProjectsQueryOptions, allLinesQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
+  import { perfWorkspaceId, type DateEvent, type PerformanceEvent, type SlipKind } from '$lib/month-events';
+  import { performancePageQuery } from '$lib/ahora-feeds.svelte';
+  import { stagePlace } from '$lib/travel-stage';
+  import { peopleOf } from '$lib/people';
+  import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
+  import type { Json } from '$lib/db-types';
+  import type { MissingItem } from '$lib/components/MissingBand.svelte';
+  import Ficha from './Ficha.svelte';
+  import FichaTalk from './FichaTalk.svelte';
+  import BoloLine from './BoloLine.svelte';
+  import MapLink from '$lib/components/MapLink.svelte';
+  import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import TravelStages from '$lib/components/planner/TravelStages.svelte';
+  import RunningOrder from '$lib/components/RunningOrder.svelte';
+  import StayBlock from '$lib/components/StayBlock.svelte';
+  import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
+  import RecordState from '$lib/components/RecordState.svelte';
+
+  let { day }: { day: string } = $props();
+
+  const locale = appLocale();
+  const viewerTz = viewerTimeZone();
+  const today = localDayISO();
+  let now = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (now = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+
+  // ── The same rows as Hoy, in the same scope ────────────────────────────
+  const feeds = createPulseFeeds(() => today);
+  const pins = usePins();
+  const workspacesQuery = createQuery(workspacesQueryOptions());
+  const projectsQuery = createQuery(activeProjectsQueryOptions());
+  const linesQuery = createQuery(allLinesQueryOptions());
+  let workspaces = $derived<NavWorkspace[]>($workspacesQuery.data?.items ?? []);
+  let scope = $derived(
+    resolveScope(
+      pins.pins,
+      workspaces,
+      buildLineIndex(workspaces, ($linesQuery.data?.items as RawLine[]) ?? []),
+      buildProjectIndex(workspaces, $projectsQuery.data?.items ?? []),
+    ),
+  );
+  let input = $derived(
+    scopePulseInput({ performances: feeds.performances, dates: feeds.dates, viewerTz, axis: feeds.axis, me: feeds.personId }, scope),
+  );
+  let agenda = $derived(dayAgenda(input, day, now));
+  const cap = (x: string) => (x ? x[0].toLocaleUpperCase() + x.slice(1) : x);
+  const kindLabel = (kind: SlipKind) => cap(t(`planner.kind_${kind}`, locale));
+  /** «Lo siguiente»: the card's focus, so both mark the same stop (ADR-307 § 8). */
+  let focusPoint = $derived(agenda.focus !== null ? agenda.points[agenda.focus] : null);
+  let slipCtx = $derived(pulseSlipContext(feeds.workspaces, viewerTz, (kind: SlipKind) => t(`planner.kind_${kind}`, locale)));
+  let words = $derived(dayWords({ locale, viewerTz, slipCtx, day }));
+  let head = $derived(
+    agenda.focus !== null ? dayHead(agenda, { locale, viewerTz, slipCtx, day, now, me: feeds.personId, today }) : null,
+  );
+
+  // ── What the day holds: its trips, its performances, its other dates ───
+  function unique<T extends { id: string }>(rows: T[]): T[] {
+    const seen = new Set<string>();
+    return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+  }
+  let datesOfDay = $derived(unique(agenda.points.filter((p) => p.ref.of === 'date').map((p) => p.ref.row as DateEvent)));
+  let trips = $derived(datesOfDay.filter((d) => d.kind === 'travel_day'));
+  let others = $derived(datesOfDay.filter((d) => d.kind !== 'travel_day'));
+  let perfs = $derived(
+    unique(
+      [...agenda.points]
+        .sort((a, b) => Number(b.main) - Number(a.main))
+        .filter((p) => p.ref.of === 'performance')
+        .map((p) => p.ref.row as PerformanceEvent),
+    ),
+  );
+  let main = $derived(perfs[0] ?? null);
+  const pointOf = (id: string) => agenda.points.find((p) => p.ref.row.id === id) ?? null;
+  const tzOf = (id: string) => pointOf(id)?.tz || viewerTz;
+  const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
+  const spaceSlug = (wsId: string | null | undefined) => feeds.workspaces.find((w) => w.id === wsId)?.slug ?? '';
+  const hrefOf = (p: AgendaPoint | null) => (p ? (pulseSlip(p.ref, day, slipCtx).href ?? null) : null);
+
+  /* The main performance's page (one key with the pocket's preload of today
+     and tomorrow, ADR-292): its venue's address and its conversation. */
+  type PerfPage = {
+    performance: {
+      logistics?: Json | null;
+      venue: { address?: string | null; city?: string | null; contacts?: Json | null } | null;
+      conversation?: {
+        id: string;
+        slug: string | null;
+        organization?: { name: string } | null;
+        person?: { full_name?: string | null; organization_name?: string | null } | null;
+      } | null;
+    };
+  };
+  let mainWs = $derived(main ? spaceSlug(perfWorkspaceId(main)) : '');
+  const pageQuery = createQuery(
+    ownedStore(() => ({ ...performancePageQuery<PerfPage>(mainWs, main?.slug ?? main?.id ?? ''), enabled: Boolean(main && mainWs) })),
+  );
+  let page = $derived($pageQuery.data?.performance ?? null);
+  let conversation = $derived.by(() => {
+    const c = page?.conversation;
+    if (!c || !mainWs) return null;
+    const name = c.organization?.name || c.person?.organization_name || c.person?.full_name || '';
+    return name ? { name, href: `/h/${mainWs}/conversation/${encodeURIComponent(c.slug || c.id)}` } : null;
+  });
+  let mainHref = $derived(main ? hrefOf(pointOf(main.id)) : null);
+  /* What the gig day's card used to say (ADR-203 § 4), here in «dónde»: the
+     load and the venue's call. */
+  let loadAccess = $derived(logisticsLines(page?.logistics).load_access ?? null);
+  let call = $derived(venueCall(page?.venue?.contacts));
+
+  /* Who may write the day's hotel: the running order's own answer. */
+  const editQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['schedule', 'performance', main?.id ?? ''] as const,
+      enabled: Boolean(main),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ slots: unknown[]; can_edit: boolean }>(`/api/schedule/performance/${main!.id}`, signal),
+    })),
+  );
+  let canEdit = $derived($editQuery.data?.can_edit === true);
+  let stayProject = $derived(main?.project ?? trips.find((d) => d.project)?.project ?? others.find((d) => d.project)?.project ?? null);
+
+  // ── 3 · The places of the day, with their hour ─────────────────────────
+  type Place = { key: string; at: string | null; what: string; label: string; map: (string | null | undefined)[] };
+  let places = $derived.by((): Place[] => {
+    const out: Place[] = [];
+    for (const d of trips) {
+      const legs = (d.stages ?? []).filter((s) => s.depart_at || s.arrive_at);
+      const first = legs[0];
+      const last = legs[legs.length - 1];
+      const tz = tzOf(d.id);
+      const from = first ? stagePlace(first.from_city, first.from_place) : d.origin_city;
+      const to = last ? stagePlace(last.to_city, last.to_place) : (d.destination_city ?? d.city);
+      if (from)
+        out.push({ key: `${d.id}-from`, at: first?.depart_at ? hour(first.depart_at, first.depart_tz ?? tz) : null, what: t('ficha.depart', locale), label: from, map: [first?.from_place, first?.from_city ?? d.origin_city] });
+      if (to)
+        out.push({ key: `${d.id}-to`, at: last?.arrive_at ? hour(last.arrive_at, last.arrive_tz ?? tz) : null, what: t('ficha.arrive', locale), label: to, map: [last?.to_place, last?.to_city ?? d.destination_city ?? d.city] });
+    }
+    for (const p of perfs) {
+      const first = agenda.points.find((x) => x.ref.row.id === p.id && x.at);
+      const venue = p.venue?.name ?? p.venue_name;
+      const addr = p.id === main?.id ? page?.venue?.address : null;
+      out.push({
+        key: p.id,
+        at: first?.at ? hour(first.at, first.tz) : null,
+        // What is done there at that hour (the load-in at 12h), not «Función».
+        what: first ? cap(words.word(first)) || cap(t('planner.kind_show', locale)) : cap(t('planner.kind_show', locale)),
+        label: [venue, p.venue?.city ?? p.city].filter(Boolean).join(' · '),
+        map: addr ? [addr, p.venue?.city ?? p.city] : [venue, p.venue?.city ?? p.city],
+      });
+    }
+    for (const d of others) {
+      const pt = pointOf(d.id);
+      const label = [d.venue_name, d.city].filter(Boolean).join(' · ');
+      if (label) out.push({ key: d.id, at: pt?.at ? hour(pt.at, pt.tz) : null, what: kindLabel((d.kind as SlipKind) ?? 'other'), label, map: [d.venue_name, d.city] });
+    }
+    return out;
+  });
+
+  // ── 6 · What is missing, in one voice ──────────────────────────────────
+  let stagesEl: HTMLElement | undefined = $state();
+  let missing = $derived<MissingItem[]>(
+    trips
+      .filter((d) => (d.stages ?? []).length === 0 && d.status !== 'cancelled')
+      .map((d) => ({
+        id: `stages-${d.id}`,
+        text: t('record.missing_trip_no_stages', locale),
+        verbs: [{ label: t('record.verb_add', locale), onclick: () => stagesEl?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }],
+      })),
+  );
+
+  let settled = $derived(feeds.settled);
+  let title = $derived(head?.what || formatDayLong(day, LOCALE_TAG[locale]));
+  let sub = $derived(
+    head
+      ? [head.sub, head.rest].filter(Boolean).join(' · ')
+      : t(agenda.points.length > 0 ? 'desk.piece_done' : 'ficha.day_empty', locale),
+  );
+</script>
+
+{#snippet nowPiece()}
+  {#each trips as d (d.id)}
+    <TripDeparture trip={d} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {now} {locale} act />
+  {/each}
+{/snippet}
+
+{#snippet wherePiece()}
+  <section class="ficha-section" aria-label={t('ficha.places', locale)} data-testid="day-places">
+    <h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>
+    {#each places as pl (pl.key)}
+      <p class="ficha-row day-record__place">
+        <span class="ficha-row__label" class:ficha-row__label--hour={Boolean(pl.at)}>{pl.at ?? pl.what}</span>
+        <span
+          >{#if pl.at}<span class="day-record__what">{pl.what}</span>{' · '}{/if}{#if mapsHref(pl.map) !== null}<MapLink
+              class="day-record__map hit"
+              parts={pl.map}
+              changeIn="settings">{pl.label}</MapLink
+            >{:else}{pl.label}{/if}</span
+        >
+      </p>
+    {/each}
+    {#if loadAccess}
+      <p class="ficha-row"><span class="ficha-row__label">{t('ahora.load_access', locale)}</span><span>{loadAccess}</span></p>
+    {/if}
+    {#if call?.phone}
+      <nav class="ficha-acts" aria-label={t('ahora.actions', locale)}>
+        <a class="ficha-act" href={telHref(call.phone)} data-testid="day-call">{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</a>
+      </nav>
+    {/if}
+    {#if stayProject}
+      <div class="day-record__stay" data-testid="day-stay">
+        <h3 class="ficha-row__label">{t('ficha.night', locale)}</h3>
+        <StayBlock
+          projectId={stayProject.id}
+          dayIso={day}
+          performanceId={main?.id ?? null}
+          dateId={main ? null : (trips[0]?.id ?? null)}
+          city={main?.venue?.city ?? main?.city ?? trips[0]?.destination_city ?? null}
+          country={main?.venue?.country ?? main?.country ?? null}
+          {canEdit}
+          {locale}
+        />
+      </div>
+    {/if}
+  </section>
+{/snippet}
+
+{#snippet whoPiece()}
+  {#if main}
+    {@const ws = perfWorkspaceId(main)}
+    {#if ws}
+      <section class="day-record__section" id="who-goes" aria-label={t('peek.who_goes', locale)}>
+        <WhoGoes target="performance" id={main.id} workspaceId={ws} commitments={main.commitments} roster={main.person_ids ?? null} showRoster={false} compact editable={canEdit} {locale} />
+      </section>
+    {/if}
+    <FichaTalk performanceId={main.id} {conversation} boardHref={mainHref ? `${mainHref}#board` : null} {locale} />
+  {:else if trips[0]?.project}
+    <section class="day-record__section" id="who-goes" aria-label={t('peek.who_goes', locale)}>
+      <WhoGoes target="date" id={trips[0].id} workspaceId={trips[0].project.workspace_id} commitments={trips[0].commitments} compact {locale} />
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet detailPiece()}
+  {#each trips as d (d.id)}
+    {@const href = hrefOf(pointOf(d.id))}
+    <section class="ficha-section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
+      <h2 class="block-title block-title--s ficha-section__head">
+        <span>{cap(t('planner.kind_travel_day', locale))}</span>
+        {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-trip">{[d.origin_city, d.destination_city ?? d.city].filter(Boolean).join(' → ') || t('peek.kind_date', locale)}</a>{/if}
+      </h2>
+      <TravelStages
+        id={d.id}
+        dayIso={day}
+        tz={d.venue?.timezone || tzOf(d.id)}
+        {locale}
+        origin={d.origin_city ?? null}
+        workspaceId={d.project?.workspace_id ?? null}
+        going={peopleOf({ commitments: d.commitments }).personIds}
+      />
+    </section>
+  {/each}
+  {#each perfs as p (p.id)}
+    {@const href = hrefOf(pointOf(p.id))}
+    <section class="ficha-section" aria-label={cap(t('planner.kind_show', locale))}>
+      <h2 class="block-title block-title--s ficha-section__head">
+        <span>{cap(t('planner.kind_show', locale))}</span>
+        {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-performance">{p.venue?.name ?? p.venue_name ?? p.city ?? t('peek.kind_performance', locale)}</a>{/if}
+      </h2>
+      <RunningOrder target="performance" id={p.id} dayIso={day} tz={p.venue?.timezone || tzOf(p.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} next={focusPoint?.ref.row.id === p.id ? focusPoint.at : null} />
+    </section>
+  {/each}
+  {#each others as d (d.id)}
+    <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={kindLabel((d.kind as SlipKind) ?? 'other')} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
+  {/each}
+{/snippet}
+
+{#snippet moneyPiece()}
+  {#if main?.project}<BoloLine performanceId={main.id} projectId={main.project.id} {locale} />{/if}
+{/snippet}
+
+<div class="day-record" data-testid="day-record">
+  {#if !settled}
+    <RecordState loading error={null} missingText="" failedText="" onretry={() => {}} {locale} />
+  {:else}
+    <Ficha
+      {locale}
+      project={head?.eyeProject ? { slug: head.eyeProject.slug ?? null, name: head.eyeProject.name, accent: head.eyeProject.accent ?? null, initials: head.eyeProject.initials ?? null } : null}
+      eye={head?.eye ?? ''}
+      {title}
+      at={head?.at ?? null}
+      leans={head?.leans ?? false}
+      {sub}
+      label={t('peek.kind_day', locale)}
+      testid="day-ficha"
+      now={trips.length > 0 ? nowPiece : undefined}
+      where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
+      who={main || trips[0]?.project ? whoPiece : undefined}
+      detail={agenda.points.length > 0 ? detailPiece : undefined}
+      {missing}
+      money={main?.project ? moneyPiece : undefined}
+    />
+  {/if}
+</div>
+
+<style>
+  @layer components {
+    .day-record {
+      display: contents;
+    }
+    .day-record__section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+    }
+    .day-record__what {
+      color: var(--text-muted);
+    }
+    .day-record__place :global(.day-record__map) {
+      color: inherit;
+      text-decoration: underline;
+      text-decoration-color: var(--border-color-dark);
+      text-underline-offset: 0.2em;
+    }
+    .day-record__stay {
+      display: grid;
+      gap: var(--space-xs);
+      margin-block-start: var(--space-xs);
+    }
+    .day-record__stay h3 {
+      margin: 0;
+    }
+    .day-record__open {
+      font-family: var(--font-sans);
+      font-size: var(--text-s);
+    }
+  }
+</style>

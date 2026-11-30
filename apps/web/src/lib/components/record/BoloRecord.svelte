@@ -70,9 +70,11 @@
   import { boloMissing } from '$lib/record-missing';
   import { draftNeed, draftNeedKeys, issuerReadiness, workspaceFiscalQueryOptions } from '$lib/issue-readiness';
   import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
-  import RecordHead from '$lib/components/RecordHead.svelte';
+  import Ficha from './Ficha.svelte';
+  import FichaTalk from './FichaTalk.svelte';
+  import { passToneVar } from './RecordPass.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
-  import MissingBand, { type MissingItem } from '$lib/components/MissingBand.svelte';
+  import type { MissingItem } from '$lib/components/MissingBand.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
@@ -283,6 +285,12 @@
     return out;
   });
 
+  /* THE FICHA (ADR-307): who pays, the city when the title is the room, and
+     where the money stands in words («vencida hace 3 días»). */
+  let fichaSub = $derived(
+    bolo ? [payer?.name, bolo.city && bolo.city !== title ? bolo.city : null, nowText].filter(Boolean).join(' · ') : '',
+  );
+
   // A verb goes to Cuentas; your scope stays when it already shows the bolo.
   let here = $derived({ pins: pins.pins, workspaceSlug: workspaceSlug || null });
   let rowHref = $derived(booksHref(projectId, { boloId: id }));
@@ -469,45 +477,44 @@
   </li>
 {/snippet}
 
-<article class="record bolo-record" aria-busy={$bolosQuery.isLoading} data-testid="bolo-record">
-  {#if $bolosQuery.isLoading || !bolo || !money}
-    <RecordState
-      loading={$bolosQuery.isLoading}
-      error={$bolosQuery.error ?? new ApiError(404, 'Not found')}
-      missingText={t('peek.bolo_not_found', locale)}
-      failedText={t('peek.bolo_load_error', locale)}
-      onretry={() => void $bolosQuery.refetch()}
-      {locale}
-    />
-  {:else}
-    <RecordHead {crumbs} {title}>
-      {#snippet facts()}
-        <span><StateBadge label={boloStatusLabel(bolo!.status, locale)} tone={boloStatusTone(bolo!.status)} /></span>
-        {#if payer}
-          <span
-            >{t('organization.payer', locale)}
-            <a class="hit" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a></span
-          >
-        {/if}
-        {#if bolo!.city && bolo!.city !== title}<span>{bolo!.city}</span>{/if}
-        <!-- The business in base, the bank with its taxes (K8, ADR-258). -->
-        {#if money!.fee !== null}<span class="bolo-record__num">{t('bolo.fee_base', locale, { amount: fmt(money!.fee, money!.currency) })}</span>{/if}
-        {#if money!.doc}
-          <span class="bolo-record__num"
-            >{t('bolo.doc_total', locale, { amount: fmt(money!.doc.total, money!.currency) })}{#if taxNote(money!.doc.tax_lines, locale)}<span class="bolo-record__faint">{` · ${taxNote(money!.doc.tax_lines, locale)}`}</span>{/if}</span
-          >
-        {/if}
-        {#if money!.fee !== null || money!.collected > 0}
-          <span class="bolo-record__num"
-            >{t('books.collected_of', locale, { collected: fmt(money!.collected, money!.currency), fee: fmt(collectTarget(money!), money!.currency) })}</span
-          >
-        {/if}
-      {/snippet}
-      {#snippet band()}
-        <MissingBand items={missingItems} {locale} />
-      {/snippet}
-    </RecordHead>
+{#snippet boloTag()}
+  {#if bolo}<span class="pass__tag" data-testid="bolo-status" style={`--pass-tone: ${passToneVar(boloStatusTone(bolo.status))}`}>{boloStatusLabel(bolo.status, locale)}</span>{/if}
+{/snippet}
 
+<!-- 2 · What touches now: the money verbs, each to its row in Cuentas. -->
+{#snippet boloNow()}
+  <nav class="ficha-acts" aria-label={t('ahora.actions', locale)} data-testid="bolo-record-payment">
+    {#if canRecordPayment}<a class="ficha-act" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
+    {#if canRemind}<a class="ficha-act" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
+    {#if canInvoice}<a class="ficha-act" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
+  </nav>
+  <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
+  {#if canRecordPayment}<p class="bolo-record__onfocus-note" data-testid="bolo-record-payment-note">{t('bolo.record_payment_note', locale)}</p>{/if}
+{/snippet}
+
+<!-- 3 · Where: the room and its city; who pays. -->
+{#snippet boloWhere()}
+  {#if bolo}
+    <section class="ficha-section" aria-label={t('ficha.where', locale)}>
+      <h2 class="block-title block-title--s ficha-section__head">{t('ficha.where', locale)}</h2>
+      {#if bolo.venue_name || bolo.city}<p class="ficha-row"><span class="ficha-row__label">{t('ahora.venue', locale)}</span><span>{[bolo.venue_name, bolo.city].filter(Boolean).join(' · ')}</span></p>{/if}
+      {#if payer}
+        <p class="ficha-row">
+          <span class="ficha-row__label">{t('organization.payer', locale)}</span>
+          <a class="hit" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a>
+        </p>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+<!-- 4 · Who: the conversation with the venue, one tap. -->
+{#snippet boloWho()}
+  <FichaTalk conversation={conversationHref ? { name: payer?.name ?? title, href: conversationHref } : null} {locale} />
+{/snippet}
+
+<!-- 5 · The detail: its history and what went out. -->
+{#snippet boloDetail()}
     <section class="bolo-record__section" aria-label={t('bolo.history', locale)} data-testid="bolo-history">
       <BlockHead title={t('bolo.history', locale)}>
         {#if canAddFunction}
@@ -543,18 +550,6 @@
           <a class="link-arrow hit" href={issueHref}>{draftWords.verb}</a>
         </p>
       {/if}
-      {#if canRecordPayment || canInvoice}
-        <p class="bolo-history__write" data-testid="bolo-record-payment">
-          {#if canRecordPayment}<a class="link-arrow hit" href={payHref}>{t('bolo.record_payment', locale)}</a>{/if}
-          {#if canRemind}<a class="link-arrow hit" href={remindHref} data-testid="bolo-remind">{t('bolo.remind', locale)}</a>{/if}
-          {#if canInvoice}<a class="link-arrow hit" href={invoiceHref}>{t('bolo.make_invoice', locale)}</a>{/if}
-        </p>
-        <!-- Its own line (review M3): the note is «Ha pagado»'s, not «Recordar»'s. -->
-        {#if canRecordPayment}<p class="bolo-record__faint bolo-history__note" data-testid="bolo-record-payment-note">{t('bolo.record_payment_note', locale)}</p>{/if}
-      {/if}
-      {#if conversationHref}
-        <p class="bolo-record__more"><a class="link-arrow hit" href={conversationHref}>{t('books.sheet_conversation', locale)}</a></p>
-      {/if}
     </section>
 
     <section class="bolo-record__section" aria-label={t('books.expenses', locale)}>
@@ -584,6 +579,54 @@
         </ul>
       {/if}
     </section>
+{/snippet}
+
+<!-- 7 · Money: the business in base, the bank with its taxes (K8, ADR-258). -->
+{#snippet moneyPiece()}
+  {#if money}
+    <p class="bolo-record__money" data-testid="bolo-money">
+      {#if money.fee !== null}<span class="bolo-record__num">{t('bolo.fee_base', locale, { amount: fmt(money.fee, money.currency) })}</span>{/if}
+      {#if money.doc}
+        <span class="bolo-record__num"
+          >{t('bolo.doc_total', locale, { amount: fmt(money.doc.total, money.currency) })}{#if taxNote(money.doc.tax_lines, locale)}<span class="bolo-record__faint">{` · ${taxNote(money.doc.tax_lines, locale)}`}</span>{/if}</span
+        >
+      {/if}
+      {#if money.fee !== null || money.collected > 0}
+        <span class="bolo-record__num">{t('books.collected_of', locale, { collected: fmt(money.collected, money.currency), fee: fmt(collectTarget(money), money.currency) })}</span>
+      {/if}
+    </p>
+  {/if}
+{/snippet}
+
+<article class="record bolo-record" aria-busy={$bolosQuery.isLoading} data-testid="bolo-record">
+  {#if $bolosQuery.isLoading || !bolo || !money}
+    <RecordState
+      loading={$bolosQuery.isLoading}
+      error={$bolosQuery.error ?? new ApiError(404, 'Not found')}
+      missingText={t('peek.bolo_not_found', locale)}
+      failedText={t('peek.bolo_load_error', locale)}
+      onretry={() => void $bolosQuery.refetch()}
+      {locale}
+    />
+  {:else}
+    <Ficha
+      {locale}
+      project={bolo.project ? { slug: bolo.project.slug ?? null, name: bolo.project.name, accent: bolo.project.accent ?? null } : null}
+      eye={t('peek.crumb_bolo', locale)}
+      {title}
+      sub={fichaSub}
+      label={t('peek.crumb_bolo', locale)}
+      testid="bolo-ficha"
+      tag={boloTag}
+      now={canRecordPayment || canInvoice ? boloNow : undefined}
+      where={boloWhere}
+      who={conversationHref ? boloWho : undefined}
+      detail={boloDetail}
+      missing={missingItems}
+      money={moneyPiece}
+    />
+
+
   {/if}
 </article>
 
@@ -598,6 +641,17 @@
 
 <style>
   @layer components {
+    .bolo-record__onfocus-note {
+      margin: 0;
+      font-size: var(--text-xs);
+      color: var(--surface-focus-muted);
+    }
+    .bolo-record__money {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs) var(--space-m);
+      margin: 0;
+    }
     .bolo-record__section {
       display: flex;
       flex-direction: column;
@@ -640,9 +694,6 @@
     .bolo-record__faint {
       color: var(--text-faint);
     }
-    .bolo-record__more {
-      margin: 0;
-    }
     /* The history (tarea 120): one line per thing that happened, the day in
        the record's mono column; what is coming reads quieter. */
     .bolo-history {
@@ -659,10 +710,6 @@
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       font-size: var(--text-s);
-    }
-    .bolo-history__note {
-      margin: 0;
-      font-size: var(--text-xs);
     }
     .bolo-history__row.is-ahead {
       color: var(--text-muted);

@@ -26,7 +26,8 @@
   import { usePins } from '$lib/stores/pins.svelte';
   import { fullHref, peekFromLink, peekOpensFrom, formatPeek, opensInSheet, type PeekTarget } from '$lib/peek';
   import { backInPeek, closePeek, currentPeek, openPeek, peekBack, peekClosed, peekSheet } from '$lib/peek.svelte';
-  import { appLocale, t } from '$lib/i18n';
+  import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
+  import { formatDay } from '$lib/datetime';
   import Peek from './Peek.svelte';
   import { lazy } from '$lib/lazy.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -51,6 +52,7 @@
   // The records are each a page of their own, and Hoy paints without any:
   // each kind's code arrives the first time a peek of it opens ($lib/lazy).
   const records = {
+    day: lazy(() => import('$lib/components/record/DayRecord.svelte')),
     date: lazy(() => import('$lib/components/record/DateRecord.svelte')),
     bolo: lazy(() => import('$lib/components/record/BoloRecord.svelte')),
     performance: lazy(() => import('$lib/components/record/PerformanceRecord.svelte')),
@@ -72,6 +74,7 @@
   });
 
   const KIND_WORD: Record<PeekTarget['kind'], string> = {
+    day: 'peek.kind_day',
     date: 'peek.kind_date',
     bolo: 'peek.kind_bolo',
     performance: 'peek.kind_performance',
@@ -106,9 +109,17 @@
     return m ? t(LENS_WORD[m[1]!]!, locale) : null;
   });
   let closeLabel = $derived(lens ? t('peek.close_to', locale, { lens }) : t('peek.close', locale));
+  /* THE HEAD SAYS WHERE YOU ARE, THE FICHA ITS TITLE (ADR-300 § 7, ADR-307):
+     «Hoy · sáb 30 nov». What was touched names its day (`data-peek-day`, on
+     Hoy's card and rows as in the Planner); a lens that knows better says it
+     with `setPeekWhere` (the Planner's day view). Without a day, the lens and
+     the kind of thing. */
+  let touchedDay = $derived(peekSheet.from?.closest<HTMLElement>('[data-peek-day]')?.dataset.peekDay ?? null);
   let where = $derived.by(() => {
     if (!target) return '';
     if (peekSheet.where && peekSheet.where.key === key) return peekSheet.where.text;
+    const day = target.kind === 'day' ? target.day : touchedDay;
+    if (lens && day) return `${lens} · ${formatDay(day, { locale: LOCALE_TAG[locale] })}`;
     const kind = t(KIND_WORD[target.kind], locale);
     return lens ? t('peek.where', locale, { lens, kind }) : kind;
   });
@@ -187,7 +198,9 @@
 >
   {#key key}
     {#if target}
-      {#if shown?.kind === 'date' && records.date.component}
+      {#if shown?.kind === 'day' && records.day.component}
+        <records.day.component day={shown.day} />
+      {:else if shown?.kind === 'date' && records.date.component}
         <records.date.component id={shown.id} />
       {:else if shown?.kind === 'bolo' && records.bolo.component}
         <records.bolo.component projectId={shown.projectId} id={shown.id} />

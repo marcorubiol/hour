@@ -2364,6 +2364,29 @@
     margin: var(--space-2xs) 0 0;
   }
 
+  /* The filled surface (design-system rules 1 and 2) as a context: its ink,
+     and the contracts of what sits on it (the monogram retinted, «¿A qué
+     hora salís?», a leg, its tickets and stops). One home for Hoy's card and
+     the head of a ficha (ADR-307): the same piece, two sizes. */
+  .on-focus {
+    background: var(--surface-focus);
+    color: var(--surface-focus-ink);
+    --identity-tint-base: var(--surface-focus);
+    --identity-tint: var(--surface-focus-mark-tint);
+    --identity-ink-l: var(--surface-focus-mark-ink-l);
+    --tdep-ink: var(--surface-focus-ink);
+    --tdep-faint: var(--surface-focus-muted);
+    --tdep-rule: var(--surface-focus-rule);
+    --tdep-act: var(--surface-focus-act);
+    --tdep-act-hover: var(--surface-focus-act-hover);
+    --tdep-scheme: dark;
+    --tk-ink: var(--surface-focus-ink);
+    --tk-faint: var(--surface-focus-muted);
+    --stop-ink: var(--surface-focus-ink);
+    --stop-faint: var(--surface-focus-muted);
+    --leg-faint: var(--surface-focus-muted);
+  }
+
   /* Record — a record's page (ADR-139 § 4): its blocks in one column from
      the lens's own left edge and at the lens's width (both are
      .shell__content's), one rhythm between blocks. A record that keeps two

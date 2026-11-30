@@ -49,6 +49,8 @@
     /** El «+» propio de la hoja (ADR-305): la hoja tapa el del marco, así que
         la cabeza lleva el suyo, que añade en lo abierto. */
     add?: { label: string; onadd: () => void } | null;
+    /** The sheet's name for the tests: a sheet of its own («Comer») is not the ficha's. */
+    testid?: string;
     onclose: (opts?: ClosePeekOptions) => void;
     onback?: () => void;
     children: Snippet;
@@ -65,6 +67,7 @@
     depth = 1,
     phone = false,
     add = null,
+    testid = 'peek',
     onclose,
     onback,
     children,
@@ -300,7 +303,7 @@
   bind:this={dialogEl}
   class="peek"
   aria-label={label}
-  data-testid="peek"
+  data-testid={testid}
   oncancel={handleCancel}
   onclose={handleClose}
 >
@@ -555,6 +558,48 @@
       overflow-y: auto;
       overscroll-behavior: contain;
       padding: var(--space-xs) var(--space-l) max(var(--space-xxl), env(safe-area-inset-bottom));
+      /* A ficha's dark head bleeds to the sheet's edges (ADR-307). */
+      --ficha-bleed-inline: var(--space-l);
+      --ficha-bleed-top: var(--space-xs);
+      --ficha-head-pad-inline: var(--space-l);
+      --ficha-head-radius: 0;
+    }
+
+    /* THE CARD THAT GREW (ADR-307): with a ficha inside, the sheet's bar
+       takes the ficha's dark head, so the grip, where you are and the × sit
+       on the same surface as the title, as on the card that was touched. */
+    .peek__sheet:has(:global(.ficha__head)) .peek__head {
+      background: var(--surface-focus);
+      color: var(--surface-focus-ink);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__grab {
+      z-index: 3;
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__grip {
+      background: var(--surface-focus-faint);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__where {
+      color: var(--surface-focus-muted);
+    }
+    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back) {
+      background: var(--surface-focus-act);
+      color: var(--surface-focus-ink);
+    }
+    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back):hover {
+      background: var(--surface-focus-act-hover);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__add {
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__add:hover {
+      border-color: var(--surface-focus-muted);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act) {
+      color: var(--surface-focus-muted);
+    }
+    .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act:hover) {
+      color: var(--surface-focus-ink);
     }
     .peek__body:focus {
       outline: none;

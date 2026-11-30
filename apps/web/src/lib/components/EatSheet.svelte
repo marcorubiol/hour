@@ -56,7 +56,9 @@
    */
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import Dialog from './Dialog.svelte';
+  import Peek from './peek/Peek.svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { MOBILE_QUERY } from '$lib/breakpoints';
   import Button from './Button.svelte';
   import Segmented from './Segmented.svelte';
   import Switch from './Switch.svelte';
@@ -78,6 +80,8 @@
 
   interface Props {
     open?: boolean;
+    /** Closed by the ×, Esc, the veil, a swipe down or Back (ADR-307): the host's sheet. */
+    onclose: () => void;
     targets: readonly EatTarget[];
     workspaceId: string;
     /** The spaces whose places are read (Hoy's). */
@@ -97,7 +101,8 @@
   }
 
   let {
-    open = $bindable(false),
+    open = false,
+    onclose,
     targets,
     workspaceId,
     workspaceIds,
@@ -113,6 +118,7 @@
   }: Props = $props();
 
   const queryClient = useQueryClient();
+  const mobile = new MediaQuery(MOBILE_QUERY, false);
   const NAME_KEY: Record<EatNear, string> = { here: 'eat.near_here', hotel: 'eat.near_hotel', venue: 'eat.near_venue', route: 'eat.near_route' };
 
   /* WHERE YOU ARE (ADR-297), with the one yes about the location: «Cerca de
@@ -569,7 +575,22 @@
   {/if}
 {/snippet}
 
-<Dialog bind:open size="m" title={t('eat.title', locale)} onclose={closeForm}>
+<!-- THE SAME SHEET AS A FICHA (ADR-307): it grows from «Comer», closes with
+     a swipe down, the ×, Esc, the veil and Back. -->
+<Peek
+  {open}
+  label={t('eat.title', locale)}
+  where={t('peek.where', locale, { lens: t('lens.desk', locale), kind: t('eat.title', locale).toLocaleLowerCase() })}
+  closeLabel={t('peek.close_to', locale, { lens: t('lens.desk', locale) })}
+  phone={mobile.current}
+  contentKey="eat"
+  testid="eat-peek"
+  onclose={() => {
+    closeForm();
+    onclose();
+  }}
+>
+  <h1 class="eat__title">{t('eat.title', locale)}</h1>
   <div class="eat" data-testid="eat-sheet">
     {#if errorShown}<p class="eat__error" role="alert" data-testid="eat-error">{t('eat.error', locale)}</p>{/if}
     {#if removed}
@@ -746,14 +767,17 @@
       <button type="button" class="eat__more" data-testid="eat-add-place" onclick={() => (adding = true)}>{t('eat.add_place', locale)}</button>
     {/if}
   </div>
-  {#snippet actions()}
-    <!-- A visible way out (review M5): the sheet fills a phone. -->
-    <Button variant="secondary" onclick={() => (open = false)}>{t('eat.close', locale)}</Button>
-  {/snippet}
-</Dialog>
+</Peek>
 
 <style>
   @layer components {
+    .eat__title {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      font-weight: 400;
+      color: var(--heading-color);
+    }
     .eat {
       display: grid;
       gap: var(--space-m);
