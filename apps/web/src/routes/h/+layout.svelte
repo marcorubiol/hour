@@ -637,6 +637,7 @@
             lensOn('books') &&
             shellQueryClient.getQueryData<{ read_money: boolean }>(moneyAccessAnyQueryOptions().queryKey)?.read_money === true,
           filterIds: { projectIds: scope.projectIds, workspaceIds: scope.workspaceIds },
+          lineIds: scope.lines.map((l) => l.id),
           plannerView: plannerEntryView(untrack(() => onScreen)),
           now,
           todayIso: dayKeyInTz(now.toISOString(), viewerTimeZone()),

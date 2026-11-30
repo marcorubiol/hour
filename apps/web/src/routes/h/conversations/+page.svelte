@@ -54,6 +54,7 @@
   import { tick, untrack } from 'svelte';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { STAGES, STAGE_SLUG, defaultStage, type Stage } from '$lib/conversation-stage';
+  import { conversationOverviewQueryOptions } from '$lib/conversation-list-query';
   import { ZONE_NAMES } from '$lib/zones';
   import { MAILOUT_PICKS, NO_LINE, ORG_CLASSES, ZONA_MAX, parseListFilter, stageFigures, type MailoutPick, type OverviewResponse } from '$lib/conversation-overview';
   import type { ConversationFeedView, FeedConversationView, FeedThreadRow } from '$lib/conversation-feed';
@@ -455,16 +456,8 @@
   // the team's, what is new in the bolos' threads (the Equipo tab's list).
   const countsQuery = createQuery(
     ownedStore(() => ({
-      queryKey: ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds, tagFilter ?? ALL] as const,
+      ...conversationOverviewQueryOptions(filterIds, lineIds, tagFilter),
       enabled: !scopeUnresolved && !noAccess,
-      queryFn: ({ signal }: { signal: AbortSignal }) => {
-        const p = new URLSearchParams();
-        if (filterIds.projectIds.length > 0) p.set('project_ids', filterIds.projectIds.join(','));
-        if (filterIds.workspaceIds.length > 0) p.set('workspace_ids', filterIds.workspaceIds.join(','));
-        if (lineIds.length > 0) p.set('line_ids', lineIds.join(','));
-        if (tagFilter) p.set('etiqueta', tagFilter);
-        return fetchJSON<OverviewResponse>(`/api/conversations/overview?${p}`, signal);
-      },
       placeholderData: (prev: OverviewResponse | undefined) => prev,
     })),
   );

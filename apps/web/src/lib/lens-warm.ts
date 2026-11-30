@@ -10,9 +10,12 @@
  * data or is too slow to spare it.
  *
  * NOTHING HERE HAS A KEY OF ITS OWN. Every read comes from the same builder
- * the section uses (`agendaFeedOptions`, `gridFeedOptions`, `decisionsFeedOptions`, `conversationFeedQueryOptions`,
+ * the section uses (`agendaFeedOptions`, `gridFeedOptions`, `decisionsFeedOptions`,
+ * `conversationOverviewQueryOptions`, `conversationListQueryOptions`, `conversationFeedQueryOptions`,
  * `scopeExpensesQueryOptions`, `planAccessQueryOptions`), under the scope the
- * pins give: a warm-up under another key would be a request thrown away. What
+ * pins give: a warm-up under another key would be a request thrown away (it
+ * was, from the stages of 28-11 to 30-11: the chats feed the lens no longer
+ * paints, and Conversaciones opened waiting for two reads in a row). What
  * is warmed is what each section paints first; the rest still arrives when the
  * section opens. The device cache keeps the answers as any other
  * (`CACHE_SCHEMA` is untouched: same keys, same shapes).
@@ -20,6 +23,9 @@
 import type { QueryClient, QueryKey } from '@tanstack/svelte-query';
 import { scopeExpensesQueryOptions } from './bolo-queries';
 import { conversationFeedQueryOptions } from './conversation-feed-query';
+import { conversationLensOpening, conversationListQueryOptions, conversationOverviewQueryOptions } from './conversation-list-query';
+import type { OverviewResponse } from './conversation-overview';
+import { defaultStage } from './conversation-stage';
 import { TEAM } from './conversation-tags';
 import { planAccessQueryOptions } from './plan-create';
 import { PLANNER_DEFAULT_VIEW, type PlannerView } from './planner';
@@ -37,6 +43,8 @@ export const WARM_FRESH_MS = 5 * 60_000;
 interface WarmRead {
   queryKey: QueryKey;
   queryFn: (ctx: { signal: AbortSignal }) => Promise<unknown>;
+  /** A read that depends on this one's answer (the stage the figures pick), asked right after it. */
+  then?: (data: unknown) => WarmRead | null;
 }
 
 export interface LensWarmInput {
@@ -47,6 +55,8 @@ export interface LensWarmInput {
   books: boolean;
   /** The scope's filter, as every section builds it from the pins. */
   filterIds: { projectIds: string[]; workspaceIds: string[] };
+  /** The pinned lines, resolved (Conversaciones' figures and list carry them). */
+  lineIds?: string[];
   /** The drawing the Planner opens in for this person; null is the default. */
   plannerView: PlannerView | null;
   now: Date;
@@ -78,7 +88,19 @@ export function lensWarmReads(input: LensWarmInput): WarmRead[] {
     reads.push(planAccessQueryOptions());
   }
   if (input.conversations) {
-    reads.push(conversationFeedQueryOptions(input.filterIds), conversationFeedQueryOptions(input.filterIds, { tag: TEAM }));
+    // The stages (ADR-261): the figures, then the stage they open on, then
+    // the Equipo tab's feed (its figure is on the bar).
+    const lineIds = input.lineIds ?? [];
+    const overview = conversationOverviewQueryOptions(input.filterIds, lineIds, null);
+    reads.push({
+      ...overview,
+      then: (data) =>
+        conversationListQueryOptions(
+          conversationLensOpening(input.filterIds, lineIds, defaultStage((data as OverviewResponse | undefined)?.stages)),
+          0,
+        ),
+    });
+    reads.push(conversationFeedQueryOptions(input.filterIds, { tag: TEAM }));
   }
   if (input.books) reads.push(scopeExpensesQueryOptions(input.filterIds));
   return reads;
@@ -99,13 +121,18 @@ export function lineSparesData(nav: { onLine?: boolean; connection?: { saveData?
  * already fresh is skipped. Stops as soon as `cancelled` says so.
  */
 export async function warmLenses(client: QueryClient, reads: readonly WarmRead[], cancelled: () => boolean): Promise<void> {
-  for (const read of reads) {
-    if (cancelled()) return;
-    const had = client.getQueryState(read.queryKey)?.status === 'success';
-    try {
-      await client.fetchQuery({ queryKey: read.queryKey, queryFn: read.queryFn, staleTime: WARM_FRESH_MS, retry: false });
-    } catch {
-      if (!had) client.removeQueries({ queryKey: read.queryKey, exact: true });
+  for (const first of reads) {
+    let read: WarmRead | null = first;
+    while (read) {
+      if (cancelled()) return;
+      const had = client.getQueryState(read.queryKey)?.status === 'success';
+      try {
+        const data = await client.fetchQuery({ queryKey: read.queryKey, queryFn: read.queryFn, staleTime: WARM_FRESH_MS, retry: false });
+        read = read.then ? read.then(data) : null;
+      } catch {
+        if (!had) client.removeQueries({ queryKey: read.queryKey, exact: true });
+        read = null;
+      }
     }
   }
 }
