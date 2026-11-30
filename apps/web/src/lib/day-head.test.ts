@@ -1,0 +1,59 @@
+/**
+ * The head of the day (ADR-307): the words the card and the day's ficha say.
+ */
+import { describe, expect, test } from 'vitest';
+import { dayAgenda } from './day-agenda';
+import { dayHead } from './day-head';
+import { dualTime } from './datetime';
+import { t } from './i18n';
+import type { DateEvent, SlipContext, SlipKind } from './month-events';
+
+const TZ = 'Europe/Madrid';
+const DAY = '2026-08-14';
+const at = (local: string) => {
+  const [h, m] = local.split(':').map(Number);
+  return new Date(Date.UTC(2026, 7, 14, h - 2, m));
+};
+const slipCtx: SlipContext = {
+  workspaceSlug: 'ws',
+  workspaceSlugById: new Map(),
+  workspaceTzById: new Map(),
+  workspaceModeById: new Map(),
+  viewerTz: TZ,
+  kindLabel: (kind: SlipKind) => t(`planner.kind_${kind}`, 'es'),
+  dualTime,
+};
+
+function date(over: Partial<DateEvent> = {}): DateEvent {
+  return {
+    id: 'd1',
+    kind: 'travel_day',
+    status: 'confirmed',
+    title: null,
+    starts_at: `${DAY}T00:00:00Z`,
+    ends_at: null,
+    all_day: true,
+    venue_name: null,
+    city: null,
+    project: { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as DateEvent['project'],
+    venue: null,
+    ...over,
+  };
+}
+
+function headOf(d: DateEvent, now: Date) {
+  const agenda = dayAgenda({ performances: [], dates: [d], viewerTz: TZ }, DAY, now);
+  return dayHead(agenda, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, now, me: null, today: DAY });
+}
+
+describe('dayHead', () => {
+  test('a trip with no title, place nor end says «Viaje» once, never «Viaje · viaje»', () => {
+    const h = headOf(date(), at('08:00'));
+    expect(h.sub).toBe('Viaje');
+  });
+
+  test('a trip that knows where it goes still says it', () => {
+    const h = headOf(date({ destination_city: 'Girona' } as Partial<DateEvent>), at('08:00'));
+    expect(h.sub).toBe('Viaje · Girona');
+  });
+});

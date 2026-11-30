@@ -62,7 +62,10 @@ export function dayWords(ctx: DayWordsCtx) {
     const sl = pulseSlip(p.ref, day, slipCtx);
     const title = p.ref.of === 'date' ? (p.ref.row as DateEvent).title : null;
     // A trip is named by its ends and its title goes after (ADR-257).
-    return some([sl.name === title && title === word(p) ? null : sl.name, title && title !== word(p) && title !== sl.name ? title : null, city && sl.city && sl.city !== sl.name ? sl.city : null]);
+    // A date with no title, place nor end is named by its kind («viaje»):
+    // after its word that is the word again («Viaje · viaje»), so it goes.
+    const same = (a: string | null | undefined, b: string) => Boolean(a) && a!.toLocaleLowerCase() === b.toLocaleLowerCase();
+    return some([same(sl.name, word(p)) ? null : sl.name, title && !same(title, word(p)) && title !== sl.name ? title : null, city && sl.city && sl.city !== sl.name ? sl.city : null]);
   }
   const place = (p: AgendaPoint, city = true) => placeParts(p, city).join(' · ');
   /* A hold says what it is in the house word («1.ª opción · vence lun»). */
