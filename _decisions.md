@@ -10465,3 +10465,32 @@ Hoy, Hoy esperando la cifra de Conversaciones y una hoja que tarda medio segundo
 **Sin cambios de datos.** Sin esquema ni API; las claves y la forma de lo cacheado no cambian: `CACHE_SCHEMA` sigue en 53.
 
 **Cómo se revierte.** Cada punto es un commit del PR; revertir el que sea.
+
+## [2026-11-30] ADR-316 · La auditoría no guarda lo de las suites y caduca a los 90 días
+
+**Contexto.** El 30-11, `audit_log` ocupaba 196 MB de los 273 MB de la base de producción (plan Free, 500 MB) y se
+agotó el presupuesto de Disk IO. Según `pg_stats` (análisis del 21-11), el 94,7 % de sus filas es del espacio
+`playwright`: las suites E2E y RLS corren contra producción y cada escritura deja su copia.
+
+**Decidido por Marco (30-11).**
+1. **Los espacios de prueba no se auditan.** Lista privada `private.audit_exempt_workspace`, no una columna de
+   `workspace`: no auditar es una decisión de la plataforma, y una columna saldría por PostgREST y habría que
+   blindarla para que un owner no apague su propia auditoría. Entran `playwright` y el espacio propio de
+   `external@hour.test` (`950352b3`), los dos donde escriben las suites. No entran `muk-cia`, `marco-rubiol`,
+   `testing` ni `demo`. Un espacio más se añade con un INSERT a mano o en una migración.
+2. **El filtro está en la tabla, no en quien escribe.** Un trigger BEFORE INSERT en `audit_log` descarta la fila de un
+   espacio exento. Cubre las tres funciones que la escriben (`write_audit`, `write_audit_conversation_event`,
+   `private.audit_membership_facet`) y las que vengan, sin redefinir ninguna.
+3. **Caduca a los 90 días.** `audit_log_purge_expired(p_limit)`, solo `service_role`, borra hasta 5.000 filas de más de
+   90 días por noche, las más viejas primero. La llama el cron del Worker en la pasada de las 03:10 UTC, como
+   `audience_purge_pending` (ADR-175): el proyecto no usa pg_cron y Workers Free no admite más crons. El corte se busca
+   por la clave primaria (UUID v7, ordenada por tiempo), sin índice nuevo.
+4. **La purga de lo que había va aparte**, a mano tras la copia: `build/runbooks/audit-log-purge-20261130.sql`, una
+   pasada por la clave primaria en ventanas de 5.000 con pausa, y `VACUUM FULL` para devolver el espacio. Libera unos
+   188 MB.
+
+**Qué se pierde.** La historia de más de 90 días y la de las suites. Nada de la app la lee: ni API ni pantallas; el
+único lector fue el relleno de `bolo.confirmed_at` (05-11), de una vez.
+
+**Cómo se revierte.** `build/runbooks/rollback-20261130-audit-log-retention.sql` y quitar la llamada del cron. Lo
+purgado vuelve solo de la copia previa.

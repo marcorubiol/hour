@@ -4,8 +4,10 @@
  *     aparte, otra comprobación del DNS de los dominios de envío pendientes
  *     (ADR-169); una no espera ni corta a la otra. Y una vez al día, la de las
  *     03:10 a 03:19 UTC, borrar las altas sin confirmar de más de 30 días
- *     (`audience_purge_pending`, punto 98, plan del público § 3.3, ADR-175):
- *     va aquí y no en un cron propio por el límite de 5 crons de Workers Free;
+ *     (`audience_purge_pending`, punto 98, plan del público § 3.3, ADR-175)
+ *     y la auditoría de más de 90 días, hasta 5.000 filas
+ *     (`audit_log_purge_expired`, ADR-316): van aquí y no en un cron propio
+ *     por el límite de 5 crons de Workers Free;
  *   · `* * * * *` (ADR-115): vaciar la cola del envío en bloque, nada más.
  * El adaptador de SvelteKit no exporta `scheduled`, así que el despliegue usa
  * `worker-entry.js` como entrada: reexporta el `fetch` de SvelteKit y añade
@@ -24,8 +26,8 @@ import type { CalendarSyncEnv } from './lib/server/calendar/types';
 
 export const MAILOUT_CRON = '* * * * *';
 
-/** La purga cae en la pasada de 10 minutos que empieza a las 03:10 UTC (ventana 03:10 a 03:19). */
-export function isAudiencePurgeWindow(scheduledTime: number): boolean {
+/** Las purgas caen en la pasada de 10 minutos que empieza a las 03:10 UTC (ventana 03:10 a 03:19). */
+export function isPurgeWindow(scheduledTime: number): boolean {
   const d = new Date(scheduledTime);
   return d.getUTCHours() === 3 && d.getUTCMinutes() >= 10 && d.getUTCMinutes() < 20;
 }
@@ -58,11 +60,16 @@ export async function scheduled(
     }
     return;
   }
-  if (env.SUPABASE_SERVICE_ROLE_KEY && isAudiencePurgeWindow(controller.scheduledTime)) {
+  if (env.SUPABASE_SERVICE_ROLE_KEY && isPurgeWindow(controller.scheduledTime)) {
     ctx.waitUntil(
       serviceRpc<number>(env, 'audience_purge_pending', {}).then((n) => {
         console.log(JSON.stringify({ level: 'info', kind: 'audience_purge_pending', deleted: n ?? 0 }));
       }, logFailure('audience_purge_failed')),
+    );
+    ctx.waitUntil(
+      serviceRpc<number>(env, 'audit_log_purge_expired', { p_limit: 5000 }).then((n) => {
+        console.log(JSON.stringify({ level: 'info', kind: 'audit_log_purge_expired', deleted: n ?? 0 }));
+      }, logFailure('audit_log_purge_failed')),
     );
   }
   ctx.waitUntil(runMailSync(env).then(() => undefined, logFailure('mail_sync_failed')));
