@@ -6,7 +6,7 @@ import { dayAgenda } from './day-agenda';
 import { dayHead } from './day-head';
 import { dualTime } from './datetime';
 import { t } from './i18n';
-import type { DateEvent, SlipContext, SlipKind } from './month-events';
+import type { DateEvent, PerformanceEvent, SlipContext, SlipKind } from './month-events';
 
 const TZ = 'Europe/Madrid';
 const DAY = '2026-08-14';
@@ -105,5 +105,36 @@ describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
     expect(h.eye).toBe(t('ahora.title', 'es'));
     expect(h.at).toBe('10h');
     expect(h.rest).toBe('quedan 2 h');
+  });
+
+  test('a show with a long venue: its short name in the phrase, the whole name under it, one countdown (ADR-311)', () => {
+    const iso = (h: string) => at(h).toISOString();
+    const show: PerformanceEvent = {
+      id: 'p1',
+      slug: 'p1',
+      performed_at: DAY,
+      status: 'confirmed',
+      start_at: iso('21:00'),
+      venue_name: 'Théâtre Garonne',
+      city: 'Toulouse',
+      country: null,
+      line_id: null,
+      project: { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as PerformanceEvent['project'],
+      venue: { timezone: TZ } as PerformanceEvent['venue'],
+      schedule: [
+        { kind: 'soundcheck', label: null, at: iso('18:00'), ends_at: iso('19:00') },
+        { kind: 'dinner', label: null, at: iso('19:15'), ends_at: null },
+        { kind: 'start', label: null, at: iso('21:00'), ends_at: null },
+      ],
+    } as PerformanceEvent;
+    const now = at('18:20');
+    const agenda = dayAgenda({ performances: [show], dates: [], viewerTz: TZ }, DAY, now);
+    const h = dayHead(agenda, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, now, me: null, today: DAY });
+    expect(h.what).toBe('Función en Garonne');
+    expect(h.at).toBe('21h');
+    expect(h.sub).toBe('Théâtre Garonne · Toulouse');
+    // «Cena en 55 min» above: the line under it does not count down again.
+    expect(h.eye).toMatch(/ en 55 min$/);
+    expect(h.rest).toBe('');
   });
 });
