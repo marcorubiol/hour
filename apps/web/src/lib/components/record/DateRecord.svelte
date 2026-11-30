@@ -7,17 +7,15 @@
    * leaves. Now it opens this, in the vistazo, and «Editar» opens the same
    * dialog as always.
    *
-   * The shape of every record: RecordHead (address, name, facts), «Falta»,
-   * then its blocks: a trip's stages, the running order of anything else,
-   * and who goes. Those blocks save in place, as on a performance's page
-   * (ADR-139 p7); the dialog keeps its own «Guardar».
-   *
-   * THE SHRUNK «PASE» (ADR-215, brief `ficha-pase` phase 4): the same piece
-   * as a performance's page (`RecordPass`), the state as its tag, the hour
-   * (or the day, when it has none), the project and the place; a stub of
-   * three boxes (the hour, or a trip's stages; who goes; where), and the day
-   * as stops (`RunningOrder placing="stops"`). No hotel, no technical, no
-   * road sheet. A trip keeps its stages.
+   * THE FICHA (ADR-307): the same piece as Hoy's card, open. The dark head
+   * says what it is and when (a trip by its ends, ADR-257) and what touches
+   * now («¿A qué hora salís?», «Salimos ahora», ADR-297); then, on paper,
+   * where (the ends, the hotel, the map), who goes, the detail (a trip's legs
+   * and tickets, anything else's day as stops), what is missing in one voice
+   * at the end, and the bolo. Everything changes where it is said: the
+   * blocks save in place (ADR-139 p7), the day opens the dialog of always,
+   * and a change says «Guardado · Deshacer» in its row (a toast would sit
+   * under the sheet).
    *
    * Reads the row by id (`GET /api/dates/:id`, the list's own select) under a
    * key inside `planner-dates`, so every write that refreshes the date feeds
@@ -28,7 +26,12 @@
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { loadFailKind, retryLoad } from '$lib/load-fail';
   import { DATE_STATUSES, dateStatusTone, invalidateDateFeeds } from '$lib/date';
-  import RecordPass, { passToneVar, type PassAct, type PassBox, type PassLine } from './RecordPass.svelte';
+  import { passToneVar, type PassLine } from './RecordPass.svelte';
+  import Ficha from './Ficha.svelte';
+  import MapLink from '$lib/components/MapLink.svelte';
+  import SavedLine from '$lib/components/SavedLine.svelte';
+  import { savedMark } from '$lib/saved-mark.svelte';
+  import { formatDay } from '$lib/datetime';
   import Menu from '$lib/components/Menu.svelte';
   import { daysBetween } from '$lib/away';
   import { mapsHref } from '$lib/ahora';
@@ -40,9 +43,7 @@
   import { peopleOf } from '$lib/people';
   import PocketLine from '$lib/components/PocketLine.svelte';
   import { MISSING_MAX, dateMissing, dateReadiness, type DateMissing, type DateReadinessBox } from '$lib/record-missing';
-  import { spaceCrumb, type Crumb } from '$lib/record-crumbs';
   import type { DateEvent } from '$lib/month-events';
-  import RecordHead from '$lib/components/RecordHead.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
@@ -52,6 +53,7 @@
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
   import { TYPE_LABEL_KEYS, type DateTypeKey } from '$lib/quick-add';
   import { addToast } from '$lib/components/Toast.svelte';
+  import { LOCALE_TAG } from '$lib/i18n';
   import { projectBolosQueryOptions } from '$lib/bolo-queries';
   import { boloLabel, suggestBoloForTrip } from '$lib/bolo-pick';
 
@@ -89,16 +91,6 @@
   let title = $derived(info?.name ?? kindWord);
   let isTrip = $derived(kind === 'travel_day');
 
-  let crumbs = $derived.by<Crumb[]>(() => {
-    const out: Crumb[] = [];
-    if (workspaceSlug) out.push(spaceCrumb(space?.name, workspaceSlug));
-    if (row?.project && workspaceSlug) {
-      out.push({ label: row.project.name, href: `/h/${workspaceSlug}/project/${row.project.slug}/` });
-    }
-    out.push({ label: kindWord });
-    return out;
-  });
-
   // ── Falta ──────────────────────────────────────────────────────────────
   // A trip's stages: the same cache entry TravelStages and the Day read.
   const stages = createQuery(ownedStore(() => ({ ...stagesQuery(id), enabled: isTrip, retry: false })));
@@ -118,16 +110,21 @@
       : [],
   );
 
+  /* SAVED IN ITS ROW (ADR-307): a toast would sit under the sheet's modal,
+     so the head says «Guardado · Deshacer» for ten seconds. */
+  const headSaved = savedMark();
+  const moneySaved = savedMark();
   const patch = createMutation({
     mutationFn: (status: string) => mutateJSON('PATCH', `/api/dates/${encodeURIComponent(id)}`, { status }),
-    onSuccess: () => {
-      invalidateDateFeeds(queryClient);
-      addToast({ tone: 'success', message: t('edit.saved', locale) });
-    },
+    onSuccess: () => invalidateDateFeeds(queryClient),
     onError: (err) => {
       addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
     },
   });
+  function changeStatus(next: string) {
+    const prev = row?.status;
+    $patch.mutate(next, { onSuccess: () => headSaved.mark(prev ? () => $patch.mutate(prev) : undefined) });
+  }
 
   let stagesEl: HTMLElement | undefined = $state();
 
@@ -163,9 +160,11 @@
   const bindBolo = createMutation({
     mutationFn: (boloId: string | null) =>
       mutateJSON('PATCH', `/api/dates/${encodeURIComponent(id)}`, { bolo_id: boloId }),
-    onSuccess: () => {
+    onMutate: () => ({ prev: row?.bolo_id ?? null }),
+    onSuccess: (_d, _boloId, ctx) => {
       invalidateDateFeeds(queryClient);
-      addToast({ tone: 'success', message: t('edit.saved', locale) });
+      const prev = ctx?.prev ?? null;
+      moneySaved.mark(() => $bindBolo.mutate(prev));
     },
     onError: (err) => {
       addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
@@ -217,14 +216,6 @@
         )
       : [],
   );
-  const BOX_LABEL: Record<DateReadinessBox['id'], string> = {
-    hours: 'pass.box_hours',
-    stages: 'pass.box_stages',
-    team: 'pass.box_team_date',
-    place: 'pass.box_place',
-  };
-  let passBoxes = $derived<PassBox[]>(readiness.map((b) => ({ id: b.id, label: t(BOX_LABEL[b.id], locale), done: b.done })));
-
   function boxLine(b: DateReadinessBox): PassLine {
     switch (b.id) {
       case 'hours':
@@ -262,9 +253,22 @@
     info?.trip ? [info.trip.from, info.trip.to].filter(Boolean).join(' → ') : (info?.place ?? ''),
   );
   let mapParts = $derived(row ? [row.venue_name, row.city] : []);
-  let passActs = $derived<PassAct[]>(
-    !isTrip && mapsHref(mapParts) !== null ? [{ id: 'map', label: t('ahora.map', locale), map: mapParts }] : [],
+  /* THE FICHA (ADR-307): the same title as the card and the slip. A trip is
+     named by its ends (ADR-257) and its own title goes under it. */
+  let fichaTitle = $derived(isTrip && passPlace ? passPlace : title);
+  let tripSubtitle = $derived(isTrip && row?.title && row.title !== fichaTitle ? row.title : null);
+  let eyeLine = $derived(
+    `${kindWord}${isTrip && row?.travel_direction ? ` · ${t(`create.direction_${row.travel_direction}`, locale)}` : ''} · ${passWhen}`,
   );
+  let whenText = $derived.by(() => {
+    if (!info) return '';
+    const tag = LOCALE_TAG[locale];
+    const first = formatDay(info.first, { locale: tag });
+    return info.last && info.last !== info.first ? `${first} – ${formatDay(info.last, { locale: tag })}` : first;
+  });
+  /** Where a trip goes, as a map app finds it: its place, else its city. */
+  let destParts = $derived(row ? [row.venue_name, row.destination_city ?? row.city, row.country] : []);
+  let destLabel = $derived(row?.venue_name ? `${row.venue_name} · ${info?.trip?.to ?? ''}`.replace(/ · $/, '') : (info?.trip?.to ?? ''));
   const STATUS_MENU = DATE_STATUSES;
 
   // ── Editar: the dialog of always, over the vistazo ─────────────────────
@@ -278,6 +282,196 @@
   });
 </script>
 
+{#snippet tag()}
+  {#if row}
+    <Menu
+      label={t('perf.status_menu', locale, { status: t(`edit.status_${row.status}`, locale) })}
+      triggerClass="pass__tag"
+      triggerAttrs={{ 'data-testid': 'date-status', style: `--pass-tone: ${passToneVar(dateStatusTone(row.status))}` }}
+    >
+      {#snippet trigger()}{t(`edit.status_${row!.status}`, locale)}<span class="status-caret" aria-hidden="true">▾</span>{/snippet}
+      {#snippet children({ close })}
+        {#each STATUS_MENU as s (s)}
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              class="menu__item{s === row!.status ? ' menu__item--active' : ''}"
+              onclick={() => {
+                close();
+                if (s !== row!.status) changeStatus(s);
+              }}>{t(`edit.status_${s}`, locale)}</button
+            >
+          </li>
+        {/each}
+      {/snippet}
+    </Menu>
+  {/if}
+{/snippet}
+
+<!-- 1 · When, under the title: the day is a door to change it (the dialog of
+     always: type and days), the end of the range, and a trip's own title. -->
+{#snippet whenLine()}
+  <button type="button" class="ficha__door hit" aria-label={t('record.edit_when', locale)} data-testid="date-when" onclick={() => (editOpen = true)}
+    >{whenText}</button
+  >{#if passTimeEnd}{' · '}{passTimeEnd}{/if}{#if tripSubtitle}{' · '}{tripSubtitle}{/if}
+{/snippet}
+
+<!-- 2 · What touches now: «¿A qué hora salís?», «Salimos ahora» (ADR-297). -->
+{#snippet nowPiece()}
+  {#if row && $stages.isSuccess}
+    <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} act />
+  {/if}
+{/snippet}
+
+<!-- 3 · Where: a trip's ends and where it sleeps (ADR-270 H2); anything
+     else, its place with its map, or «+ lugar» in its place. -->
+{#snippet wherePiece()}
+  {#if row && info}
+    <section class="ficha-section" aria-label={t('ficha.where', locale)} data-testid="date-where">
+      <h2 class="block-title block-title--s ficha-section__head">{t('ficha.where', locale)}</h2>
+      {#if isTrip}
+        {#if info.trip?.from}<p class="ficha-row"><span class="ficha-row__label">{t('ficha.leaves_from', locale)}</span><span>{info.trip.from}</span></p>{/if}
+        {#if info.trip?.to}
+          <p class="ficha-row">
+            <span class="ficha-row__label">{t('ficha.goes_to', locale)}</span>
+            <span>{#if mapsHref(destParts) !== null}<MapLink class="date-record__map hit" parts={destParts} changeIn="settings">{destLabel}</MapLink>{:else}{destLabel}{/if}</span>
+          </p>
+        {/if}
+        {#if !info.trip}<button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editOpen = true)}>{t('ficha.add_place', locale)}</button>{/if}
+        {#if row.project}
+          <div class="date-record__stay" data-testid="trip-stay">
+            <h3 class="ficha-row__label">{t('stay.name', locale)}</h3>
+            <StayBlock
+              projectId={row.project.id}
+              dayIso={info.last ?? row.starts_at.slice(0, 10)}
+              dateId={row.id}
+              city={row.destination_city ?? row.city ?? null}
+              country={row.country ?? null}
+              {canEdit}
+              {locale}
+            />
+          </div>
+        {/if}
+      {:else if passPlace}
+        <p class="ficha-row">
+          <span class="ficha-row__label">{t('ficha.place', locale)}</span>
+          <span>{#if mapsHref(mapParts) !== null}<MapLink class="date-record__map hit" parts={mapParts} changeIn="settings">{passPlace}</MapLink>{:else}{passPlace}{/if}</span>
+        </p>
+      {:else}
+        <button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editOpen = true)}>{t('ficha.add_place', locale)}</button>
+      {/if}
+    </section>
+  {/if}
+{/snippet}
+
+<!-- 4 · Who goes. -->
+{#snippet whoPiece()}
+  {#if row?.project}
+    <section class="date-record__section" id="who-goes" aria-label={t('peek.who_goes', locale)}>
+      <WhoGoes target="date" {id} workspaceId={row.project.workspace_id} commitments={row.commitments} compact {locale} />
+    </section>
+  {/if}
+{/snippet}
+
+<!-- 5 · The detail: a trip's legs and tickets; anything else, the day as stops. -->
+{#snippet detailPiece()}
+  {#if row && info}
+    {#if isTrip}
+      <section class="date-record__section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
+        <TravelStages
+          {id}
+          dayIso={info.first ?? row.starts_at.slice(0, 10)}
+          {tz}
+          {locale}
+          origin={row.origin_city ?? null}
+          workspaceId={row.project?.workspace_id ?? null}
+          going={peopleOf({ commitments: row.commitments }).personIds}
+        />
+      </section>
+    {:else}
+      <RunningOrder
+        target="date"
+        {id}
+        dayIso={info.first ?? row.starts_at.slice(0, 10)}
+        tz={row.venue?.timezone || tz}
+        {viewerTz}
+        {locale}
+        placing="stops"
+        title={t('pass.day_title', locale)}
+      />
+    {/if}
+    {#if row.performance_id && workspaceSlug}
+      <p class="date-record__of" data-slot="of">
+        <span class="eyebrow eyebrow--sub">{t('peek.date_of_performance', locale)}</span>
+        <a class="link-arrow" href={`/h/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)}</a>
+      </p>
+    {/if}
+  {/if}
+{/snippet}
+
+<!-- 7 · Money: the bolo the trip belongs to (only whoever reads money sees bolos). -->
+{#snippet moneyPiece()}
+  {#if row}
+    <div class="date-record__of" data-slot="bolo" data-testid="trip-bolo">
+      <span class="eyebrow eyebrow--sub">{t('trip.bolo_label', locale)}</span>
+      <span class="date-record__bolo">
+        {#if !tripBolo && suggestedBolo}
+          <span data-testid="trip-bolo-suggested">{boloLabel(suggestedBolo, locale)}</span>
+          <button
+            type="button"
+            class="fact-act"
+            data-testid="trip-bolo-confirm"
+            disabled={$bindBolo.isPending}
+            onclick={() => $bindBolo.mutate(suggestedBolo!.id)}>{t('trip.bolo_confirm', locale)}</button
+          >
+        {/if}
+        <Menu
+          label={tripBolo ? t('trip.bolo_menu', locale, { bolo: boloLabel(tripBolo, locale) }) : t('trip.bolo_pick', locale)}
+          triggerClass="fact-act"
+          triggerAttrs={{ 'data-testid': 'trip-bolo-menu' }}
+        >
+          {#snippet trigger()}{tripBolo
+              ? boloLabel(tripBolo, locale)
+              : suggestedBolo
+                ? t('trip.bolo_other', locale)
+                : t('trip.bolo_pick', locale)}<span class="status-caret" aria-hidden="true">▾</span>{/snippet}
+          {#snippet children({ close })}
+            {#each tripBolos as b (b.id)}
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="menu__item{b.id === row!.bolo_id ? ' menu__item--active' : ''}"
+                  onclick={() => {
+                    close();
+                    if (b.id !== row!.bolo_id) $bindBolo.mutate(b.id);
+                  }}>{boloLabel(b, locale)}</button
+                >
+              </li>
+            {/each}
+            {#if row!.bolo_id}
+              <li class="menu-separator" role="separator"></li>
+              <li role="none">
+                <button
+                  type="button"
+                  role="menuitem"
+                  class="menu__item"
+                  onclick={() => {
+                    close();
+                    $bindBolo.mutate(null);
+                  }}>{t('trip.bolo_unbind', locale)}</button
+                >
+              </li>
+            {/if}
+          {/snippet}
+        </Menu>
+        <SavedLine saved={moneySaved} {locale} testid="trip-bolo-saved" />
+      </span>
+    </div>
+  {/if}
+{/snippet}
+
 <article class="record date-record" aria-busy={$query.isLoading} data-testid="date-record">
   {#if $query.isLoading || !row}
     <RecordState
@@ -289,190 +483,24 @@
       {locale}
     />
   {:else}
-    <RecordHead slim {crumbs} {title} />
-    {#if isTrip}<PocketLine updatedAt={$query.dataUpdatedAt} {locale} testid="trip-pocket" />{/if}
-
-    <div class="pass-grid">
-      <div class="pass-grid__left">
-
-    <!-- El pase encogido (ADR-215): la pieza, el estado como etiqueta y un
-         talón de tres casillas. Sin hotel, técnica ni hoja. -->
-    <RecordPass
+    <Ficha
       {locale}
       project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null } : null}
-      eyebrow={`${kindWord}${isTrip && row.travel_direction ? ` · ${t(`create.direction_${row.travel_direction}`, locale)}` : ''} · ${passWhen}`}
-      dayIso={info?.first ?? row.starts_at.slice(0, 10)}
-      dayIsoEnd={info?.last ?? null}
-      time={passTime}
-      timeEnd={passTimeEnd}
-      timeOptional={isTrip}
-      show={row.project?.name ?? null}
-      place={passPlace}
-      onEditDate={() => (editOpen = true)}
-      onEditPlace={() => (editOpen = true)}
-      editDateLabel={t('record.edit_when', locale)}
-      editPlaceLabel={t('record.edit_where', locale)}
-      acts={passActs}
-      boxes={passBoxes}
-      lines={passLines}
+      eye={eyeLine}
+      title={fichaTitle}
+      at={passTime}
+      subline={whenLine}
       label={t('pass.label_date', locale)}
-    >
-      {#snippet tag()}
-        <Menu
-          label={t('perf.status_menu', locale, { status: t(`edit.status_${row!.status}`, locale) })}
-          triggerClass="pass__tag"
-          triggerAttrs={{ 'data-testid': 'date-status', style: `--pass-tone: ${passToneVar(dateStatusTone(row!.status))}` }}
-        >
-          {#snippet trigger()}{t(`edit.status_${row!.status}`, locale)}<span class="status-caret" aria-hidden="true">▾</span>{/snippet}
-          {#snippet children({ close })}
-            {#each STATUS_MENU as s (s)}
-              <li role="none">
-                <button
-                  type="button"
-                  role="menuitem"
-                  class="menu__item{s === row!.status ? ' menu__item--active' : ''}"
-                  onclick={() => {
-                    close();
-                    if (s !== row!.status) $patch.mutate(s);
-                  }}>{t(`edit.status_${s}`, locale)}</button
-                >
-              </li>
-            {/each}
-          {/snippet}
-        </Menu>
-      {/snippet}
-    </RecordPass>
-
-    {#if row.performance_id && workspaceSlug}
-      <p class="date-record__of" data-slot="of">
-        <span class="eyebrow eyebrow--sub">{t('peek.date_of_performance', locale)}</span>
-        <a class="link-arrow" href={`/h/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)}</a>
-      </p>
-    {/if}
-
-    {#if showTripBolo}
-      <div class="date-record__of" data-slot="bolo" data-testid="trip-bolo">
-        <span class="eyebrow eyebrow--sub">{t('trip.bolo_label', locale)}</span>
-        <span class="date-record__bolo">
-          {#if !tripBolo && suggestedBolo}
-            <span data-testid="trip-bolo-suggested">{boloLabel(suggestedBolo, locale)}</span>
-            <button
-              type="button"
-              class="fact-act"
-              data-testid="trip-bolo-confirm"
-              disabled={$bindBolo.isPending}
-              onclick={() => $bindBolo.mutate(suggestedBolo!.id)}>{t('trip.bolo_confirm', locale)}</button
-            >
-          {/if}
-          <Menu
-            label={tripBolo ? t('trip.bolo_menu', locale, { bolo: boloLabel(tripBolo, locale) }) : t('trip.bolo_pick', locale)}
-            triggerClass="fact-act"
-            triggerAttrs={{ 'data-testid': 'trip-bolo-menu' }}
-          >
-            {#snippet trigger()}{tripBolo
-                ? boloLabel(tripBolo, locale)
-                : suggestedBolo
-                  ? t('trip.bolo_other', locale)
-                  : t('trip.bolo_pick', locale)}<span class="status-caret" aria-hidden="true">▾</span>{/snippet}
-            {#snippet children({ close })}
-              {#each tripBolos as b (b.id)}
-                <li role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="menu__item{b.id === row!.bolo_id ? ' menu__item--active' : ''}"
-                    onclick={() => {
-                      close();
-                      if (b.id !== row!.bolo_id) $bindBolo.mutate(b.id);
-                    }}>{boloLabel(b, locale)}</button
-                  >
-                </li>
-              {/each}
-              {#if row!.bolo_id}
-                <li class="menu-separator" role="separator"></li>
-                <li role="none">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    class="menu__item"
-                    onclick={() => {
-                      close();
-                      $bindBolo.mutate(null);
-                    }}>{t('trip.bolo_unbind', locale)}</button
-                  >
-                </li>
-              {/if}
-            {/snippet}
-          </Menu>
-        </span>
-      </div>
-    {/if}
-
-    {#if row.project}
-      <section class="date-record__section" id="who-goes" data-slot="who" aria-label={t('peek.who_goes', locale)}>
-        <WhoGoes
-          target="date"
-          {id}
-          workspaceId={row.project.workspace_id}
-          commitments={row.commitments}
-          compact
-          {locale}
-        />
-      </section>
-    {/if}
-
-      </div>
-      <div class="pass-grid__right">
-        <div data-slot="day">
-    {#if isTrip}
-      <!-- What defines a trip, its stages: before only in the Day. -->
-      <section class="date-record__section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
-        <!-- ADR-297: «¿A qué hora salís?» in one touch, before the legs. -->
-        {#if $stages.isSuccess}<div class="date-record__dep">
-            <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} act />
-          </div>{/if}
-        <TravelStages
-          {id}
-          dayIso={info?.first ?? row.starts_at.slice(0, 10)}
-          {tz}
-          {locale}
-          origin={row.origin_city ?? null}
-          workspaceId={row.project?.workspace_id ?? null}
-          going={peopleOf({ commitments: row.commitments }).personIds}
-        />
-      </section>
-      <!-- H2 (ADR-270): where the trip sleeps, written from the trip. The
-           arrival day's hotels, and the one it leaves that morning. -->
-      {#if row.project}
-        <section class="date-record__section" aria-label={t('stay.name', locale)} data-testid="trip-stay">
-          <h3 class="block-title block-title--s">{t('stay.name', locale)}</h3>
-          <StayBlock
-            projectId={row.project.id}
-            dayIso={info?.last ?? row.starts_at.slice(0, 10)}
-            dateId={row.id}
-            city={row.destination_city ?? row.city ?? null}
-            country={row.country ?? null}
-            {canEdit}
-            {locale}
-          />
-        </section>
-      {/if}
-    {:else}
-      <RunningOrder
-        target="date"
-        {id}
-        dayIso={info?.first ?? row.starts_at.slice(0, 10)}
-        tz={row.venue?.timezone || tz}
-        {viewerTz}
-        {locale}
-        placing="stops"
-        title={t('pass.day_title', locale)}
-      />
-    {/if}
-
-        </div>
-      </div>
-    </div>
+      saved={headSaved}
+      {tag}
+      now={isTrip && $stages.isSuccess ? nowPiece : undefined}
+      where={wherePiece}
+      who={row.project ? whoPiece : undefined}
+      detail={detailPiece}
+      missing={passLines}
+      money={showTripBolo ? moneyPiece : undefined}
+    />
+    {#if isTrip}<PocketLine updatedAt={$query.dataUpdatedAt} {locale} testid="trip-pocket" />{/if}
 
     <EditDateDialog bind:open={editOpen} date={row} inSeries={Boolean(row.series_id)} />
   {/if}
@@ -508,6 +536,14 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-s);
+    }
+    .date-record__stay {
+      display: grid;
+      gap: var(--space-xs);
+      margin-block-start: var(--space-xs);
+    }
+    .date-record__stay h3 {
+      margin: 0;
     }
   }
 </style>

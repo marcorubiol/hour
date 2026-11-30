@@ -10082,3 +10082,74 @@ diseño del 30-11 (`build/coordination/ficha-que-ves-2911/`, fuera de git); Marc
 falla, la salida es la de ADR-305: la ficha fuera de la cápsula, pegada a su izquierda.
 
 **Cómo se revierte.** Revertir el PR: vuelven el redondel de la compañía y la cuenta en el menú de la ficha.
+
+## [2026-11-30] ADR-307 · Una ficha, dos tamaños: la tarjeta de Hoy es la ficha plegada y la hoja la abierta, con una anatomía fija (enmienda ADR-223, ADR-256 § 2, ADR-270 § 4 y § 5, ADR-283 y ADR-297 § 7)
+
+**Contexto.** ADR-300 y ADR-302 pusieron la superficie (la hoja que crece desde lo tocado), pero dentro seguía el
+contenido viejo: el pase azul tipo billete con «Still to do», un «más información» que no encajaba y ninguna cabeza
+como la del prototipo. Marco (29-11): «es como si se hubiera quedado a medias». Diseño y prototipo (opción A) en
+`build/coordination/ficha-diseno/` (fuera de git), carril 2 de su plan; las decisiones de Marco del 29 y 30-11 mandan
+sobre la propuesta. Capturas en `build/coordination/ficha-dentro-2911/`.
+
+**Decisión.**
+1. **Una ficha, dos tamaños.** La tarjeta de Hoy y la hoja son la misma pieza y enseñan lo mismo en el mismo orden,
+   para un día, un viaje, una función o un bolo: 1) qué es y cuándo, 2) lo que toca ahora, 3) dónde, 4) quién, 5) el
+   detalle, 6) lo que falta, 7) dinero. Plegada enseña 1 a 3; abierta, todo. La lista vive en `$lib/ficha`
+   (`fichaPieces`, con test): que cada compañía elija qué enseña la plegada es otra migración y entrará por su
+   argumento `chosen`, sin tocar quién pinta. El marco abierto es `Ficha.svelte`; la tarjeta es `DeskDay`.
+2. **La cabeza es la tarjeta crecida.** Oscura (`.on-focus`, un solo sitio para la tarjeta y la cabeza: la tinta y los
+   contratos de lo que va encima), con el monograma, la clase de cosa y su estado, el título y su hora al mismo tamaño
+   y la línea de cuándo y dónde; dentro, lo que toca ahora («¿A qué hora salís?», «Salimos ahora»). En la hoja sangra
+   hasta los bordes y la barra de la hoja se oscurece con ella, así que el asa, dónde estás y el × van sobre la misma
+   superficie. Debajo, en papel, las piezas en orden.
+3. **«Falta» en una sola voz, al final.** La lista corta de siempre (`MissingBand`), sin talón de casillas ni «Listo N
+   de M» ni bloque que manda; las cosas propias del proyecto conservan sus dos verbos como palabras. El pase
+   (`RecordPass`) se queda solo en la página de la función, que sigue para enlaces compartidos y sin red.
+4. **Hoy abre el día.** Tocar la tarjeta abre la ficha del día, `?peek=day/AAAA-MM-DD` (`DayRecord`), también con
+   varias funciones; cada fila de la tarjeta abre su propia ficha. El título del día sale de la misma fuente que el de
+   la tarjeta (`$lib/day-head`, que antes vivía dentro de `DeskDay`): el mismo por construcción. Lee los mismos feeds
+   que Hoy, con el mismo ámbito. Sus piezas: «Sitios» (los lugares del día con su hora, derivados del día: la salida y
+   la llegada del viaje, la sala, otra fecha con sitio; cada uno con su mapa), el acceso de carga, «Llamar a…», el
+   hotel en su sitio («+ Otro hotel»); quién va; el viaje con sus tramos y billetes, la función parada a parada (su
+   sala abre su ficha, segunda de la hoja con la pastilla de vuelta); lo que falta; el bolo en una línea.
+5. **La cabeza dice dónde estás, la ficha su título.** Lo tocado dice su día (`data-peek-day`, en la tarjeta como en
+   el Planificador) y la barra de la hoja dice «Hoy · sáb 28 nov»; el Planificador sigue con su `setPeekWhere`.
+6. **Ver y editar en el sitio.** Sin modo editar: el día y el sitio de la cabeza son puertas (en la función, campos en
+   la propia cabeza; en una fecha, su diálogo de siempre), lo vacío sale en su sitio («+ lugar», «+ Otro hotel», «+
+   tramo»), y lo que la ficha guarda dice «Guardado · Deshacer» en su fila durante diez segundos (`savedMark`,
+   `SavedLine`): el estado, el bolo del viaje y el hotel. Un aviso del sistema quedaría bajo la hoja (ADR-297 § 7).
+7. **Con quién se habla, en «quién».** Dos accesos directos, sin vista previa (Marco, 30-11): «Abrir la conversación
+   con {sala}» (la del bolo; pantalla entera en el móvil, ADR-300 § 6) y «Abrir el tablón del equipo» (solo con bolo
+   detrás) (`FichaTalk`).
+8. **La tarjeta de Hoy, sin lavado.** Al pasar el ratón la tarjeta no cambia de color; cada cosa tocable tiene su
+   estado propio y callado (el título y las filas se subrayan en tinta tenue, las acciones conservan el suyo). «Lo
+   siguiente» en la escaleta ya no es una fila con fondo, barra y negrita: su hora en la tinta entera de la pieza (las
+   demás, tenues) y un punto colgado en el margen, en tinta, nunca ámbar (el ámbar es la prisa, una vez por pantalla,
+   ADR-284); `aria-current="time"`.
+9. **«Sitios» no son restaurantes.** La fila «Sitios» de la tarjeta enseñaba los sitios de la compañía (dónde comer):
+   sale. Los sitios del día están en la ficha (punto 4) y los restaurantes en «Comer».
+10. **«Mapa · teatro», nunca «Mapa · destino».** El mapa de la tarjeta nombra lo que abre desde el principio: la sala
+    de la función en la palabra de su oficio («teatro», «sala»), si no el final del viaje por su ciudad («Mapa ·
+    Zaragoza»); «Mapa · hotel» sigue. En las cuatro lenguas («Map · theatre», «Plan · théâtre»).
+11. **«Comer» en la hoja.** El diálogo viejo pasa a la misma superficie que una ficha (`Peek`): crece desde el botón,
+    se cierra deslizando, con el ×, Esc, el velo y el atrás del sistema (`openLocalSheet`: una entrada superficial,
+    `page.state.sheet`, sobre la lente; sobre una ficha abierta no toca la historia ni crece). Los demás diálogos de
+    la tarjeta ya no hacen falta ahí: «Quién va» y el tablón son enlaces, «Llego tarde» va en la tarjeta y «+ Gasto»
+    abre el «Añadir» del marco, que ya es modal (ADR-305).
+12. **El bolo en una línea, de una fuente** (`boloLineText`, `BoloLine`): la página de la función y cada ficha lo dicen
+    igual. El bolo tiene también su ficha: verbos del dinero como lo que toca ahora, sala y pagador, la conversación,
+    su historia y sus gastos, lo que falta y sus cifras.
+
+**Fuera de este PR.** «Dónde hemos quedado para comer» (una parada de la escaleta de tipo comida que apunta a un
+sitio, con su migración) va en el siguiente PR del carril. La gira como tira de días y la personalización por
+compañía de la plegada, después. En la página de la función sigue el pase; cambiar el tipo y los días de una fecha
+sigue en su diálogo; «Llego tarde» no está aún en la ficha de la función.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA` (las claves de consulta son las de siempre: la ficha del
+día lee los feeds del pulso, la página de la función, el tablón y los bolos con sus claves).
+
+**Sin probar.** Los E2E afectados se han actualizado sin correr (`ahora.spec`, `desk.spec`); la hoja en Safari de
+iPhone sigue pendiente desde ADR-300.
+
+**Cómo se revierte.** Revertir el PR: vuelven el pase en la hoja, la tarjeta que abre la ficha de lo que manda, el
+lavado al pasar el ratón y la fila resaltada.

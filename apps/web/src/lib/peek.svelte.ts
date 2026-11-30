@@ -297,3 +297,55 @@ async function morph(update: () => Promise<void>, after: () => void, before: () 
     after();
   }
 }
+
+/* ── UNA HOJA PROPIA (ADR-307) ─────────────────────────────────────────
+   Lo que no es la ficha de una cosa pero vive en la misma superficie
+   («Comer»): la misma hoja (`Peek`), que crece desde el botón tocado, se
+   cierra deslizando, con el ×, Esc, el velo y el atrás del sistema. Sobre la
+   lente empuja una entrada superficial (`page.state.sheet`) para que el atrás
+   la cierre; sobre una ficha abierta no toca la historia (la ficha cuenta
+   sus entradas) ni crece (dos hojas no comparten el nombre de la transición). */
+type SheetState = App.PageState & { sheet?: string };
+
+/** Lo tocado para abrir una hoja propia: el foco vuelve a él al cerrarla. */
+let localFrom: HTMLElement | null = null;
+const localOpen = $state<{ name: string | null }>({ name: null });
+
+/** Si la hoja propia `name` está abierta (reactivo). */
+export function localSheetOpen(name: string): boolean {
+  return localOpen.name === name || (page.state as SheetState).sheet === name;
+}
+
+export function openLocalSheet(name: string, from?: Element | null): void {
+  if (localSheetOpen(name)) return;
+  const el = from instanceof HTMLElement ? from : null;
+  localFrom = el;
+  if (currentPeek()) {
+    localOpen.name = name;
+    return;
+  }
+  const push = () => pushState('', { ...page.state, sheet: name });
+  if (!canMorph(el)) {
+    push();
+    return;
+  }
+  void morph(async () => {
+    el.style.viewTransitionName = '';
+    push();
+    await tick();
+    document.documentElement.dataset.morph = 'in';
+  }, () => {
+    el.style.viewTransitionName = '';
+  }, () => {
+    el.style.viewTransitionName = MORPH;
+  });
+}
+
+export function closeLocalSheet(name: string): void {
+  if (localOpen.name === name) localOpen.name = null;
+  else if ((page.state as SheetState).sheet === name) history.back();
+  else return;
+  const from = localFrom;
+  localFrom = null;
+  if (from) setTimeout(() => from.isConnected && focusBackTarget(from).focus({ preventScroll: true }), 0);
+}

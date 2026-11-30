@@ -30,6 +30,8 @@
   import Button from '$lib/components/Button.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
+  import SavedLine from '$lib/components/SavedLine.svelte';
+  import { savedMark } from '$lib/saved-mark.svelte';
   import { mutateJSON } from '$lib/api';
   import { hourMark, localeDayMonth } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
@@ -83,6 +85,9 @@
     void queryClient.invalidateQueries({ queryKey: ['stays'] });
     void queryClient.invalidateQueries({ queryKey: ['ahora-roadsheet'] });
   };
+  /* SAVED IN ITS ROW (ADR-307): over the sheet a toast would sit under the
+     modal; «Guardado · Deshacer» says it here for ten seconds. */
+  const saved = savedMark();
   const fail = (err: unknown) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
 
   const save = createMutation({
@@ -100,7 +105,7 @@
         check_out_time: f.out_time || null,
       };
       if (editing === 'new') {
-        return mutateJSON('POST', '/api/stays', {
+        return mutateJSON<{ stay?: Stay }>('POST', '/api/stays', {
           ...body,
           project_id: projectId,
           performance_id: performanceId,
@@ -108,12 +113,33 @@
           ...(country && /^[A-Za-z]{2}$/.test(country) ? { country } : {}),
         });
       }
-      return mutateJSON('PATCH', `/api/stays/${editing}`, body);
+      return mutateJSON<{ stay?: Stay }>('PATCH', `/api/stays/${editing}`, body);
     },
-    onSuccess: () => {
+    // What was there, to take it back from the row (ADR-307).
+    onMutate: () => ({ before: editing === 'new' ? null : (stays.find((s) => s.id === editing) ?? null) }),
+    onSuccess: (res, _v, ctx) => {
       changed();
       editing = null;
-      addToast({ tone: 'success', message: t('edit.saved', locale) });
+      const before = ctx?.before ?? null;
+      const madeId = res?.stay?.id ?? null;
+      saved.mark(
+        before
+          ? () =>
+              void mutateJSON('PATCH', `/api/stays/${before.id}`, {
+                name: before.name,
+                address: before.address,
+                city: before.city,
+                phone: before.phone,
+                notes: before.notes,
+                check_in: before.check_in,
+                check_out: before.check_out,
+                check_in_time: before.check_in_time,
+                check_out_time: before.check_out_time,
+              }).then(changed, fail)
+          : madeId
+            ? () => $remove.mutate(madeId)
+            : undefined,
+      );
     },
     onError: fail,
   });
@@ -163,6 +189,7 @@
     {/if}
   {/each}
 
+  <SavedLine {saved} {locale} testid="stay-saved" />
   {#if editing === 'new'}
     {@render form()}
   {:else if canEdit && editing === null}

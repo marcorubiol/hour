@@ -192,12 +192,9 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     // The day inside the piece: the show is still there, its row the day's main one.
     await expect(page.getByTestId('desk-agenda-main')).toContainText(VENUE);
     await expect(page.getByTestId('desk-agenda-main')).toContainText('20h30');
-    // What Ahora showed, in the piece (ADR-203 § 4): the venue's technical
-    // contact deduced from a free role, the load, the hotel.
-    const facts = page.getByTestId('desk-facts');
-    await expect(facts).toContainText('Jordi Puig', { timeout: 20_000 });
-    await expect(facts).toContainText('c/ Ballesteries');
-    await expect(facts).toContainText('Hotel Ultònia');
+    // ONE FICHA, TWO SIZES (ADR-307): the folded card says what and when,
+    // what touches now and where; who and the detail are the open ficha's.
+    await expect(page.getByTestId('desk-facts')).toHaveCount(0);
     // The thumb's three: a tel: link, the venue's map and the hotel's (Apple
     // until this device picks an app, ADR-206; ADR-270 «Mapa · teatro» and
     // «Mapa · hotel»). The road sheet left Hoy (ADR-225): it is «Compartir»
@@ -210,6 +207,23 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     await expect(acts.locator('a')).toHaveCount(3);
     // A gig day, «Te espera» keeps its rows: only calm hides them (ADR-238).
     await expect(page.getByTestId('desk-waits-line')).toHaveCount(0);
+
+    // THE CARD OPENS THE DAY (ADR-307): the same title, and what Ahora showed
+    // (ADR-203 § 4), in «dónde»: the venue's technical contact deduced from a
+    // free role, the load, the hotel.
+    const title = (await page.getByTestId('desk-next-what').innerText()).trim();
+    await page.getByTestId('desk-next-what').click();
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/peek=day%2F\d{4}-\d{2}-\d{2}/);
+    await expect(peek.getByTestId('ficha-title')).toHaveText(title);
+    const where = peek.locator('[data-piece="where"]');
+    await expect(where.getByTestId('day-call')).toHaveAttribute('href', 'tel:612000000', { timeout: 20_000 });
+    await expect(where).toContainText('c/ Ballesteries');
+    await expect(where).toContainText('Hotel Ultònia');
+    // The order is the anatomy's: where, who, the detail.
+    const order = await peek.locator('[data-piece]').evaluateAll((els) => els.map((e) => e.getAttribute('data-piece')));
+    expect(order.indexOf('where')).toBeLessThan(order.indexOf('detail'));
   });
 
   test('DOING SOMETHING, THE BIG HOUR IS UNTIL WHEN', async ({ page }) => {

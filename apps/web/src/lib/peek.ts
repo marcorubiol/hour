@@ -7,6 +7,7 @@
  * link opens which peek, and where its full page lives. Navigation (push,
  * close) is `$lib/peek.svelte`.
  *
+ *   ?peek=day/<AAAA-MM-DD>           a whole day: the trip, the show, the night (ADR-307)
  *   ?peek=date/<id>                  a rehearsal, a trip, a day off… (no page of its own)
  *   ?peek=bolo/<project>/<id>        the money unit (its home is a row of Cuentas)
  *   ?peek=performance/<space>/<slug>
@@ -22,6 +23,7 @@
 import { booksHref, type BooksHere } from '$lib/bolo-pick';
 
 export type PeekTarget =
+  | { kind: 'day'; day: string }
   | { kind: 'date'; id: string }
   | { kind: 'bolo'; projectId: string; id: string }
   | { kind: 'performance'; ws: string; slug: string }
@@ -34,6 +36,7 @@ export type PeekKind = PeekTarget['kind'];
 
 export const PEEK_PARAM = 'peek';
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** One path segment: what a space slug or a record slug can be. */
 const SEGMENT = /^[^/?#\s]+$/;
@@ -48,6 +51,8 @@ function isRecordKind(k: string): k is RecordKind {
 /** How a target is spelled in `?peek=`. */
 export function formatPeek(t: PeekTarget): string {
   switch (t.kind) {
+    case 'day':
+      return `day/${t.day}`;
     case 'date':
       return `date/${t.id}`;
     case 'bolo':
@@ -62,6 +67,7 @@ export function parsePeek(raw: string | null | undefined): PeekTarget | null {
   if (!raw) return null;
   const parts = raw.split('/');
   const [kind, a, b] = parts;
+  if (kind === 'day') return parts.length === 2 && DAY.test(a ?? '') && !Number.isNaN(Date.parse(`${a}T00:00:00Z`)) ? { kind, day: a! } : null;
   if (kind === 'date') return parts.length === 2 && UUID.test(a ?? '') ? { kind, id: a!.toLowerCase() } : null;
   if (kind === 'bolo') {
     return parts.length === 3 && UUID.test(a ?? '') && UUID.test(b ?? '')
@@ -103,6 +109,7 @@ export function peekHref(t: PeekTarget, here: URL): string {
  */
 export function fullHref(t: PeekTarget, here?: BooksHere): string | null {
   switch (t.kind) {
+    case 'day':
     case 'date':
       return null;
     case 'bolo':
@@ -153,13 +160,13 @@ export function peekFromLink(href: URL, here: URL): PeekTarget | null {
 }
 
 /**
- * What opens in the sheet on a phone too (ADR-300): a date, a bolo and a
- * performance, the things of a day. A conversation, a person, an
+ * What opens in the sheet on a phone too (ADR-300): a day, a date, a bolo
+ * and a performance, the things of a day. A conversation, a person, an
  * organization or a room needs the whole screen: on a phone it is its page,
  * a change of place the lens bar says (ADR-248 § 2 for those).
  */
 export function opensInSheet(t: PeekTarget): boolean {
-  return t.kind === 'date' || t.kind === 'bolo' || t.kind === 'performance';
+  return t.kind === 'day' || t.kind === 'date' || t.kind === 'bolo' || t.kind === 'performance';
 }
 
 /**
@@ -170,7 +177,7 @@ export function opensInSheet(t: PeekTarget): boolean {
  * On a phone, only what lives in the sheet (`opensInSheet`).
  */
 export function peekOpensFrom(t: PeekTarget, herePath: string, insidePeek: boolean, phone = false): boolean {
-  if (t.kind === 'date' || t.kind === 'bolo') return true;
+  if (t.kind === 'day' || t.kind === 'date' || t.kind === 'bolo') return true;
   if (phone && !opensInSheet(t)) return false;
   if (insidePeek) return true;
   return isLensPath(herePath);

@@ -19,6 +19,7 @@
  */
 
 import { t, type Locale, type Voice } from '$lib/i18n';
+import { fmtCurrency } from '$lib/money';
 import { parsePin } from '$lib/stores/pins.svelte';
 
 /** Lo que el selector necesita de una fila de `GET /api/money/bolos`. */
@@ -234,4 +235,23 @@ export function boloCollect(b: { fee_amount: number | null; collected: number; s
   if (b.fee_amount === null || b.fee_amount <= 0 || !(b.status === 'confirmed' || b.status === 'done')) return 'none';
   if (b.collected <= 0) return 'unpaid';
   return b.collected >= b.fee_amount ? 'full' : 'partial';
+}
+
+/**
+ * THE BOLO IN ONE LINE (S9, ADR-270; the ficha's money, ADR-307): «2
+ * funciones · cobrado en parte · 5.200 €». One home for the performance's
+ * page and every ficha that says it.
+ */
+export function boloLineText(
+  b: { function_count: number; fee_amount: number | null; fee_currency?: string | null; collected?: number | null; status: string },
+  locale: Locale,
+): string {
+  const state = typeof b.collected === 'number' ? boloCollect({ fee_amount: b.fee_amount, collected: b.collected, status: b.status }) : 'none';
+  return [
+    b.function_count === 1 ? t('perf.bolo_functions_one', locale) : t('perf.bolo_functions_other', locale, { n: b.function_count }),
+    state === 'none' ? null : t(state === 'full' ? 'books.status_paid' : state === 'partial' ? 'books.pill_partial' : 'books.pill_unpaid', locale),
+    b.fee_amount ? fmtCurrency(b.fee_amount, b.fee_currency ?? null, locale) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }

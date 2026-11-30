@@ -67,6 +67,11 @@
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
+  import { dayHead, dayWords } from '$lib/day-head';
+  import { peekHref } from '$lib/peek';
+  import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
+  import { fichaPieces } from '$lib/ficha';
+  import { page } from '$app/state';
   import { lensOn } from '$lib/lenses.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { plusDays } from '$lib/set-aside';
@@ -141,51 +146,16 @@
     locale,
   }: Props = $props();
 
-  const kindLabel = (kind: SlipKind, voice?: Voice) => t(`planner.kind_${kind}`, locale, undefined, voice);
-  const cap = (s: string) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
-  /** «7h30», never «07h30»: one register in the whole piece (S4, review M7). */
-  const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
-  const nbsp = (s: string) => s.replace(/ /g, ' ');
-  /** «1 h 20 min», one figure that never breaks. */
-  function duration(minutes: number): string {
-    const { h, m } = countdownParts(minutes);
-    return nbsp(h === 0 ? t('desk.dur_min', locale, { m }) : m === 0 ? t('desk.dur_h', locale, { h }) : t('desk.dur_hm', locale, { h, m }));
-  }
-  function inWords(minutes: number): string {
-    const { h, m } = countdownParts(minutes);
-    return nbsp(h === 0 ? t('ahora.in_min', locale, { m }) : m === 0 ? t('ahora.in_h', locale, { h }) : t('ahora.in_hm', locale, { h, m }));
-  }
-
-  /** What a point IS, in the house words: the moment, the mode, the kind. */
-  function word(p: AgendaPoint): string {
-    const w = p.what;
-    if (w.of === 'stage') return t(`planner.mode_${w.mode}`, locale);
-    if (w.of === 'date') return w.label || kindLabel((['show', 'rehearsal', 'residency', 'travel_day', 'press', 'day_off'].includes(w.kind) ? w.kind : 'other') as SlipKind);
-    if (w.label) return w.label;
-    return w.key ? t(momentWordKey(w.key), locale, undefined, tradeFor(perfWorkspaceId(p.ref.row))) : '';
-  }
-  /** Where a point is, small: the venue and city, a stage's route, a date's place.
-   *  `city: false` leaves the city out (the day's rows in one city, `rowsSayCity`). */
-  function placeParts(p: AgendaPoint, city = true): string[] {
-    const w = p.what;
-    const some = (xs: (string | null | undefined)[]) => xs.filter((x): x is string => Boolean(x));
-    if (w.of === 'stage') {
-      // The places, not the cities (S3, `TripLeg`): «Poblenou → Sants».
-      return some([legRoute(w.stage), w.stage.arrive_at ? t((w.stage as { arrive_estimated?: boolean }).arrive_estimated ? 'departure.arrives_about' : 'ahora.arrives', locale, { time: hour(w.stage.arrive_at, w.stage.arrive_tz ?? p.tz) }) : null]);
-    }
-    const sl = pulseSlip(p.ref, agenda?.day ?? today, slipCtx);
-    const title = p.ref.of === 'date' ? (p.ref.row as DateEvent).title : null;
-    // A trip is named by its ends and its title goes after (ADR-257).
-    return some([sl.name === title && title === word(p) ? null : sl.name, title && title !== word(p) && title !== sl.name ? title : null, city && sl.city && sl.city !== sl.name ? sl.city : null]);
-  }
-  const place = (p: AgendaPoint, city = true) => placeParts(p, city).join(' · ');
-  /* A hold says what it is in the house word («1.ª opción · vence lun»). */
-  function holdLabel(p: AgendaPoint): string | null {
-    const sl = pulseSlip(p.ref, agenda?.day ?? today, slipCtx);
-    if (sl.cert !== 'hold' || !sl.hold) return null;
-    const rank = statusWord(sl.hold.rank ? `hold_${sl.hold.rank}` : 'hold', locale);
-    return sl.hold.expires ? `${rank} · ${holdDeadlineLabel(sl.hold.expires, today, locale, LOCALE_TAG[locale], true)}` : rank;
-  }
+  /* THE DAY'S WORDS AND ITS HEAD live in `$lib/day-head` (ADR-307): the
+     ficha of the day says the same title from the same source. */
+  let words = $derived(dayWords({ locale, viewerTz, slipCtx, day: agenda?.day ?? today }));
+  const kindLabel = (kind: SlipKind, voice?: Voice) => words.kindLabel(kind, voice);
+  const cap = (s: string) => words.cap(s);
+  const hour = (iso: string, tz: string | null) => words.hour(iso, tz);
+  const duration = (minutes: number) => words.duration(minutes);
+  const word = (p: AgendaPoint) => words.word(p);
+  const placeParts = (p: AgendaPoint, city = true) => words.placeParts(p, city);
+  const place = (p: AgendaPoint, city = true) => words.place(p, city);
 
   let focus = $derived(agenda && agenda.focus !== null ? agenda.points[agenda.focus] : null);
   let doing = $derived(agenda?.headline === 'doing');
@@ -198,34 +168,6 @@
   let pastOpen = $state(false);
   let pastFold = $derived(pastN > 1 && !pastOpen);
   let dayDoor = $derived(agenda && lensOn('planner') ? plannerDayHref('day', agenda.day) : null);
-  /* THE HOUR AT THE SIZE OF THE THING (ADR-202 § 4, ADR-207): whose on the
-     left (the project; without one, the venue, else the city), its hour on
-     the right; doing something, until when. The word of the moment goes
-     down to the second line, with its «?» and where. */
-  let lead = $derived.by(() => {
-    if (!focus) return { what: '', sub: [] as string[] };
-    const w = cap(word(focus)) + (focus.ref.tentative ? '?' : '');
-    const parts = placeParts(focus);
-    const name = focus.ref.row.project?.name;
-    if (name) return { what: name, sub: [w, ...parts] };
-    const sl = focus.ref.of === 'performance' ? pulseSlip(focus.ref, agenda?.day ?? today, slipCtx) : null;
-    const by = sl ? sl.name || sl.city || '' : '';
-    return by ? { what: by, sub: [w, ...parts.filter((x) => x !== by)] } : { what: w, sub: parts };
-  });
-  let what = $derived(lead.what);
-  let at = $derived.by(() => {
-    if (!focus) return '';
-    if (doing && agenda?.until) return `→ ${hour(agenda.until, focus.tz)}`;
-    // A trip still without its hour says so, never «todo el día» (ADR-297).
-    return focus.at ? hour(focus.at, focus.tz) : t(focus.pending ? 'departure.no_hour' : 'planner.all_day', locale);
-  });
-  /* The second line: what and where, and how long (the countdown, or what is left). */
-  let where = $derived(focus ? [...lead.sub, holdLabel(focus)].filter(Boolean).join(' · ') : '');
-  let left = $derived.by(() => {
-    if (!focus) return '';
-    if (doing) return agenda?.until ? t('desk.piece_left', locale, { dur: duration(minutesTo(agenda.until, now)) }) : '';
-    return focus.at ? inWords(minutesTo(focus.at, now)) : '';
-  });
   /* The rows say their city only when the day goes through more than one:
      with one, the line under the title already says it. A leg is a route. */
   let rowsCity = $derived.by(() => {
@@ -233,57 +175,6 @@
     if (!a) return false;
     return rowsSayCity(a.points.filter((p) => p.what.of !== 'stage').map((p) => pulseSlip(p.ref, a.day, slipCtx).city));
   });
-  /* SEVERAL SHOWS (ADR-207): the headline is the day, not one of them. */
-  /** The shows speak their spaces' trade (ADR-199): one, its own; several, the neutral word. */
-  let showsVoice = $derived.by((): Voice => {
-    const voices = new Set((shows?.shows ?? []).map((p) => tradeFor(perfWorkspaceId(p.ref.row))));
-    return voices.size === 1 ? [...voices][0] : 'mixed';
-  });
-  /** «2 funciones», «2 shows». */
-  const showsCount = (s: NonNullable<typeof shows>) => t('desk.shows_n', locale, { n: s.shows.length }, showsVoice);
-  let showsWhat = $derived(shows ? (shows.oneProject && !many ? shows.shows[0].ref.row.project!.name : showsCount(shows)) : '');
-  let showsAt = $derived(
-    shows ? shows.hours.map((p) => hour(p.at!, p.tz)).join(shows.shows.length > 2 ? ' … ' : ' · ') || t('planner.all_day', locale) : '',
-  );
-  let showsWhere = $derived.by(() => {
-    const s = shows;
-    if (!s || !agenda) return '';
-    const cities = new Set(s.shows.map((p) => pulseSlip(p.ref, agenda.day, slipCtx).city).filter(Boolean));
-    if (many) {
-      // «3 en marcha · 9 ciudades» (ADR-237): counted, not listed.
-      return [
-        many.on > 0 ? t('desk.shows_on_n', locale, { n: many.on }) : null,
-        cities.size > 1 ? t('desk.cities_n', locale, { n: cities.size }) : [...cities][0],
-      ]
-        .filter(Boolean)
-        .join(' · ');
-    }
-    return [s.oneProject ? showsCount(s) : null, ...cities].filter(Boolean).join(' · ');
-  });
-  let showsLeft = $derived.by(() => {
-    const s = shows;
-    if (!s) return '';
-    if (s.on) return agenda?.until ? t('desk.shows_on_until', locale, { time: hour(agenda.until, s.on.tz) }) : t('desk.shows_on', locale);
-    const m = s.ahead?.at ? minutesTo(s.ahead.at, now) : 0;
-    return m > 0 ? t(s.begun ? 'desk.shows_next' : 'desk.shows_first', locale, { dur: duration(m) }, showsVoice) : '';
-  });
-  /* BETWEEN TWO THINGS OF TODAY, you are free until the next (ADR-256): a
-     written end («Dinar 15–16h») leaves a gap, and the card says so. */
-  let free = $derived(agenda && agenda.current === null && agenda.next !== null && agenda.past.some(Boolean) ? agenda.points[agenda.next] : null);
-  let eye = $derived(
-    shows
-      ? shows.on
-        ? t('ahora.title', locale)
-        : cap(t('desk.next_today', locale))
-      : free?.at
-        ? t('desk.free_until', locale, { time: hour(free.at, free.tz) })
-        : focus
-          ? t(doing ? 'ahora.title' : 'desk.band_next', locale)
-          : '',
-  );
-  /** The overline's monogram: the focus's project, or the one project of the day's shows. */
-  let eyeProject = $derived(shows ? (shows.oneProject ? shows.shows[0].ref.row.project : null) : focus?.ref.row.project);
-
   /* The piece's actions and facts are the performance's (`piecePerformance`):
      the focus when it is one, else the day's main event (on the train, the
      venue is where you are going); with several, the one on or next. */
@@ -418,68 +309,49 @@
         ])
       : []),
   ]);
-  /** Where «Mapa» goes; the link picks the app (ADR-206). */
+  /** Where «Mapa» goes; the link picks the app (ADR-206): the venue of the
+      day's show, else the end of the leg the piece is on. */
   let mapParts = $derived.by(() => {
     if (sheet) {
       const v = sheet.venue;
       return v?.address ? [v.address, v.city ?? sheet.city] : [v?.name ?? sheet.venue_name, v?.city ?? sheet.city];
     }
-    if (focus?.what.of === 'stage') return [stagePlace(focus.what.stage.to_city, focus.what.stage.to_place)];
     if (actionPerf) return [actionPerf.venue_name, actionPerf.city];
+    if (focus?.what.of === 'stage') return [stagePlace(focus.what.stage.to_city, focus.what.stage.to_place)];
     return [];
   });
   let map = $derived(mapsHref(mapParts) !== null);
-  /** The venue's map says where it goes when the hotel's sits beside it (H2): «Mapa · teatro». */
-  /* It says where it goes from the start, not once the sheet lands (M5):
-     the venue, or the leg's end when the piece is a trip. */
-  let venueMapWord = $derived(
-    !sheet && focus?.what.of === 'stage'
-      ? t('stay.dest_map', locale)
-      : actionPerf
-        ? t('stay.venue_map', locale, undefined, tradeFor(perfWorkspaceId(actionPerf)))
-        : t('ahora.map', locale),
-  );
-  /** The headline's door (ADR-223): the pase of the thing that rules the piece, the
-      focus when it has one, else the day's main performance. With several shows the
-      headline is the day's, not one of them: no door. */
-  let headHref = $derived.by(() => {
-    if (!agenda || !focus || shows) return undefined;
-    return pulseSlip(focus.ref, agenda.day, slipCtx).href ?? actionSlip?.href ?? undefined;
+  /* «MAPA · TEATRO», NEVER «MAPA · DESTINO» (Marco, 30-11): the act names
+     what it opens, from the start, before the road sheet lands: the show's
+     venue in its trade's word («teatro», «sala»), else the trip's end by its
+     city («Mapa · Zaragoza»). «Mapa · hotel» stays beside it. */
+  let venueMapWord = $derived.by(() => {
+    if (actionPerf) return t('stay.venue_map', locale, undefined, tradeFor(perfWorkspaceId(actionPerf)));
+    if (focus?.what.of === 'stage') {
+      const city = focus.what.stage.to_city || stagePlace(focus.what.stage.to_city, focus.what.stage.to_place);
+      if (city) return t('stay.city_map', locale, { city });
+    }
+    return t('ahora.map', locale);
   });
+  /** The headline's door (ADR-307, amends ADR-223): the card is the day, so it
+      opens the day's ficha, with several shows too. Each row opens its own. */
+  let headHref = $derived(agenda && focus ? peekHref({ kind: 'day', day: agenda.day }, page.url) : undefined);
   // Without its project (read through a bolo: a guest) nobody here edits «quién va».
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
 
-  /* «TU HORA» (ADR-234): the list of who goes names you, so the big hour is the
-     first stop of the day, «Estás a las», until it comes. Not with several
-     shows (the headline is the day's), nor once something is under way. */
-  let stop = $derived(!shows && actionPerf && actionPoint ? yourStop(actionPerf, me) : null);
-  /* Only while the piece is on the performance itself: a train before it
-     stays the headline (it is what you do first). */
-  let onPerf = $derived(Boolean(focus && actionPerf && focus.ref.of === 'performance' && focus.ref.row.id === actionPerf.id));
-  let yours = $derived(stop && onPerf && !doing && Date.parse(stop.at) > now.getTime() ? stop : null);
-  let yoursWord = $derived.by(() => {
-    if (!yours || !actionPerf) return '';
-    // When the earliest stop IS the performance itself (no load-in/soundcheck),
-    // keep the project/venue headline instead of a generic «Show» (ADR-207).
-    if (yours.key === 'start' && !yours.label) return '';
-    const w = cap(yours.label || (yours.key ? t(momentWordKey(yours.key), locale, undefined, tradeFor(perfWorkspaceId(actionPerf))) : ''));
-    // An option still leans: its «?» stays (design-system rule 18).
-    return w && focus?.ref.tentative ? `${w}?` : w;
-  });
-
-  let headEye = $derived(yours ? t('desk.you_at_eye', locale) : eye);
-  let headWhat = $derived(yours ? yoursWord || what : shows ? showsWhat : what);
-  let headAt = $derived(yours && actionPoint ? hour(yours.at, actionPoint.tz) : shows ? showsAt : at);
-  let headSub = $derived(
-    yours && yoursWord && actionPoint
-      ? [place(actionPoint), holdLabel(actionPoint)].filter(Boolean).join(' · ')
-      : shows
-        ? showsWhere
-        : where,
-  );
-  let headRest = $derived(yours ? inWords(minutesTo(yours.at, now)) : shows ? showsLeft : left);
+  /* THE HEAD (ADR-202 § 4, ADR-207, ADR-234, ADR-256): whose and its hour,
+     the line under it and how long; with several shows the day's; your
+     first stop when the list names you. `$lib/day-head` writes it, for this
+     card and for the ficha it grows into (ADR-307). */
+  let head = $derived(agenda && focus ? dayHead(agenda, { locale, viewerTz, slipCtx, day: agenda.day, now, me, today }) : null);
+  let headEye = $derived(head?.eye ?? '');
+  let headWhat = $derived(head?.what ?? '');
+  let headAt = $derived(head?.at ?? '');
+  let headSub = $derived(head?.sub ?? '');
+  let headRest = $derived(head?.rest ?? '');
+  let yours = $derived(head?.yours ?? false);
 
   /* «MAÑANA» INSIDE THE PIECE (H5, ADR-270; ADR-234 § 3): once nothing of
      today is still ahead, what is decided before sleeping, in the day's own
@@ -665,10 +537,12 @@
   let actsN = $derived([call?.phone, map, stayMap, eatOn].filter(Boolean).length);
   let eatSpace = $derived((actionPerf ? perfWorkspaceId(actionPerf) : null) ?? stay.tonight?.workspace_id ?? road?.workspaceId ?? workspaces[0]?.id ?? '');
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
-  let eatOpen = $state(false);
-  async function openEat() {
+  /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
+     the button, closed by a swipe, the ×, Esc or Back. */
+  let eatOpen = $derived(localSheetOpen('eat'));
+  async function openEat(from: EventTarget | null) {
     if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
-    eatOpen = true;
+    openLocalSheet('eat', from instanceof Element ? from : null);
   }
 
   const queryClient = useQueryClient();
@@ -690,10 +564,9 @@
   });
   const placesQuery = createQuery(ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled)));
   let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
-  let placesHere = $derived(placesFor(companyPlaces, placesCtx).slice(0, 4));
+  /* The company's places are where to eat: they live in «Comer», not in the
+     card's places (Marco, 30-11). Here they only ask «¿Os gustó?». */
   const placeLabel = (p: CompanyPlace) => placeName(p, seenNames.map) ?? t('places.google_place', locale);
-  /** Several cities today: each place says its own (review M8). */
-  let placesCities = $derived(new Set(placesHere.map((p) => p.city?.trim()).filter(Boolean)).size > 1);
   /* «¿OS GUSTÓ X?» an hour after the meal (Neon on G2): one touch keeps it. */
   /* Never «¿Os gustó Sitio de Google Maps?»: without a name, no question (review B3). */
   let liked = $derived(askLiked(companyPlaces, session.user?.sub ?? null, now.getTime()).find((p) => placeName(p, seenNames.map)) ?? null);
@@ -743,6 +616,12 @@
   let rowMarks = $derived(agenda ? marksInform(agenda.points.map((p) => p.ref.row.project?.id)) : false);
   /** A row's own address: its record, else the day in the Planner. */
   const rowHref = (p: AgendaPoint) => pulseSlip(p.ref, agenda!.day, slipCtx).href ?? undefined;
+
+  /* THE FOLDED FICHA (ADR-307): what this card shows, in the anatomy's
+     order: what and when, what touches now, where. Who and the detail are
+     the open ficha's, until a company chooses otherwise (`chosen`). */
+  const pieces = fichaPieces('folded');
+
 </script>
 
 <!-- WHOSE IT IS, at a glance: the project's monogram, glyph first (identity
@@ -752,34 +631,6 @@
   {#if project}<span class="piece__mark"
       ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} /></span
     >{/if}
-{/snippet}
-
-<!-- G2: your places of here, back on their own; one per line (review B5).
-     Google's own link for a Google place, the app this device prefers for
-     yours (MapLink), and no map to a place to avoid. -->
-{#snippet placesRows()}
-  {#if placesHere.length > 0}
-    <dt>{t('places.here', locale)}</dt>
-    <dd>
-      <ul class="piece__places" role="list" data-testid="desk-places">
-        {#each placesHere as p (p.id)}
-          {@const label = `${placeLabel(p)}${placesCities && p.city ? ` (${p.city})` : ''}`}
-          <li>
-            {#if p.kind === 'avoid'}<span>{label}</span
-              >{:else if p.google_place_id}<a class="piece__factlink" href={placeHref(p, mapsPref.app ?? 'apple')} target="_blank" rel="noopener noreferrer">{label}</a
-              >{:else}<MapLink class="piece__factlink" parts={[p.name, p.address ?? p.city]} build={(app) => placeHref(p, app)} fallback="google" changeIn="settings"
-                >{label}</MapLink
-              >{/if}
-            <span class="piece__placekind" data-kind={p.kind}>{t(`places.kind_${p.kind}`, locale).toLocaleLowerCase()}</span
-            >{#if p.said?.full_name}<span class="piece__placewho" data-testid="desk-place-who">{p.said.full_name.trim().split(/\s+/)[0]}</span>{/if}
-            <!-- Who said it and why (Neon B2): an «evitar» without its reason helps nobody. -->
-            {#if p.note}<span class="piece__placenote" data-testid="desk-place-note">{p.note}</span>{/if}
-          </li>
-        {/each}
-        {#if placesHere.some(fromOsm)}<li class="piece__placecredit">{t('stops.osm_credit', locale)}</li>{/if}
-      </ul>
-    </dd>
-  {/if}
 {/snippet}
 
 <!-- G4: a leg's tickets under its line, at one touch («Tu billete» marked). -->
@@ -841,8 +692,19 @@
     {@const sub = headSub}
     {@const rest = headRest}
     {@const leans = !shows && focus.ref.tentative}
-    <div class="piece" class:piece--gig={gig} class:piece--door={Boolean(headHref)} data-testid="desk-next">
-      <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}>{@render mark(yours ? actionPerf?.project : eyeProject)}{headEye}</span>
+    <div
+      class="piece on-focus"
+      class:piece--gig={gig}
+      class:piece--door={Boolean(headHref)}
+      data-testid="desk-next"
+      data-peek-from
+      data-peek-day={agenda.day}
+    >
+      <!-- ONE FICHA, TWO SIZES (ADR-307): this card is the day's ficha folded;
+           tapping it opens the same pieces in the sheet, in the same order.
+           1 · What it is and when: the head (the same title as the ficha,
+           `$lib/day-head`) and the day's running order. -->
+      <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}>{@render mark(head?.eyeProject)}{headEye}</span>
       <!-- The headline is read again when the minute ticks: polite, never twice a minute.
            An option leans, the headline and the line under it (design-system
            rule 18); with several shows the headline is the day's: only a row leans. -->
@@ -860,29 +722,6 @@
       {/if}
       {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
         >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
-      {#if focus.what.of === 'stage' && agenda.points.length <= 1}<div class="piece__tickets piece__tickets--lead">{@render legTickets(focus)}</div>{/if}
-
-      {#if leaveShown}
-        <!-- G3: the morning's question, answered; with its notice on the day. -->
-        <p class="piece__leave" data-testid="desk-leave">
-          {#if leaveNotice}<span class="piece__leave-now" role="status" data-testid="desk-leave-now">{leaveNotice}</span>{/if}
-          <span class="piece__leave-line">{leaveLine}</span>
-          <span class="piece__leave-how" data-traffic={leave?.traffic ? 'yes' : 'no'}>{leaveHow}</span>
-        </p>
-      {/if}
-
-      {#each dayTrips as d (d.trip.id)}
-        <TripDeparture
-          trip={d.trip}
-          tz={d.tz}
-          {viewerTz}
-          {now}
-          {locale}
-          variant="piece"
-          said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
-        />
-      {/each}
-
       {#if many}
         <!-- More than three (ADR-237): only what is left of today, in lines;
              what is done goes. The whole day is the Day's. -->
@@ -913,6 +752,7 @@
               class="piece__row"
               class:piece__row--past={agenda.past[i]}
               class:piece__row--on={!shows && i === agenda.focus}
+              aria-current={!shows && i === agenda.focus ? 'time' : undefined}
               data-testid={p.main ? 'desk-agenda-main' : undefined}
             >
               <span class="piece__h">{p.at ? hour(p.at, p.tz) : t(p.pending ? 'departure.no_hour' : 'planner.all_day', locale)}</span>
@@ -924,41 +764,53 @@
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
                 >{/if}
               </svelte:element>
-              {#if p.what.of === 'stage' && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
+              {#if pieces.has('detail') && p.what.of === 'stage' && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
             </li>
             {/if}
           {/each}
         </ol>
       {/if}
+      {@render tomorrow()}
 
-      {#if todayStops.length > 0}
-        <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
-        <div class="piece__tickets piece__tickets--lead" data-testid="desk-day-stops">
-          <TripStops
-            stops={todayStops}
-            workspaceId={eatSpace}
-            names={teamNames}
-            {me}
-            edits={producesIn(eatSpace)}
-            tz={actionPoint?.tz ?? viewerTz}
-            {viewerTz}
-            city={gig ? (sheet?.venue?.city ?? actionPerf?.city ?? null) : (stay.tonight?.city ?? null)}
+      <!-- 2 · What touches now: «Sales a las…», «¿A qué hora salís?» /
+           «Salimos ahora», «Llego tarde». -->
+      {#if leaveShown}
+        <!-- G3: the morning's question, answered; with its notice on the day. -->
+        <p class="piece__leave" data-testid="desk-leave">
+          {#if leaveNotice}<span class="piece__leave-now" role="status" data-testid="desk-leave-now">{leaveNotice}</span>{/if}
+          <span class="piece__leave-line">{leaveLine}</span>
+          <span class="piece__leave-how" data-traffic={leave?.traffic ? 'yes' : 'no'}>{leaveHow}</span>
+        </p>
+      {/if}
+      {#each dayTrips as d (d.trip.id)}
+        <TripDeparture
+          trip={d.trip}
+          tz={d.tz}
+          {viewerTz}
+          {now}
+          {locale}
+          variant="piece"
+          said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
+        />
+      {/each}
+      {#if lateShown && late && actionPerf}
+        <!-- H3: «Llego tarde», the sheet's own piece, for who goes. A «+ Gasto»
+             of the day (another lane) sits in the actions row above. -->
+        <div class="piece__late" data-testid="desk-late">
+          <RoadsheetLate
+            performanceId={actionPerf.id}
+            {late}
+            moments={sheet?.schedule?.moments ?? []}
+            venueTz={actionPoint?.tz ?? null}
             {locale}
+            {now}
+            onsent={() => void $lateQuery.refetch()}
           />
         </div>
       {/if}
-      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
 
-      {#if facts.length > 0 || placesHere.length > 0}
-        <dl class="piece__facts" data-testid="desk-facts">
-          {#each facts as f (f.k)}<dt>{f.k}</dt><dd
-              >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
-            >{/each}
-          {@render placesRows()}
-        </dl>
-      {/if}
-
-
+      <!-- 3 · Where: the thumb's acts («Mapa · teatro», «Mapa · hotel»,
+           Llamar, Comer), with the board, who goes and «+ Gasto». -->
       {#if boardHref || whoHref || expenseOn || acts}
         <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref || expenseOn) && actsN === 1)}>
           {#if boardHref || whoHref || expenseOn}
@@ -992,7 +844,7 @@
                     ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
                   >{t('stay.map', locale)}</MapLink
                 >{/if}
-              {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+              {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}
                   ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                     ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                   >{t('eat.act', locale)}</button
@@ -1002,23 +854,37 @@
         </div>
       {/if}
 
-      {#if lateShown && late && actionPerf}
-        <!-- H3: «Llego tarde», the sheet's own piece, for who goes. A «+ Gasto»
-             of the day (another lane) sits in the actions row above. -->
-        <div class="piece__late" data-testid="desk-late">
-          <RoadsheetLate
-            performanceId={actionPerf.id}
-            {late}
-            moments={sheet?.schedule?.moments ?? []}
-            venueTz={actionPoint?.tz ?? null}
+      <!-- 4 and 5 · Who and the detail: in the ficha; here only when the
+           company turns them on (`$lib/ficha`, a later migration). -->
+      {#if pieces.has('detail')}
+      {#if focus.what.of === 'stage' && agenda.points.length <= 1}<div class="piece__tickets piece__tickets--lead">{@render legTickets(focus)}</div>{/if}
+      {#if todayStops.length > 0}
+        <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
+        <div class="piece__tickets piece__tickets--lead" data-testid="desk-day-stops">
+          <TripStops
+            stops={todayStops}
+            workspaceId={eatSpace}
+            names={teamNames}
+            {me}
+            edits={producesIn(eatSpace)}
+            tz={actionPoint?.tz ?? viewerTz}
+            {viewerTz}
+            city={gig ? (sheet?.venue?.city ?? actionPerf?.city ?? null) : (stay.tonight?.city ?? null)}
             {locale}
-            {now}
-            onsent={() => void $lateQuery.refetch()}
           />
         </div>
       {/if}
-
-      {@render tomorrow()}
+      {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
+      {/if}
+      {#if pieces.has('who') || pieces.has('detail')}
+      {#if facts.length > 0}
+        <dl class="piece__facts" data-testid="desk-facts">
+          {#each facts as f (f.k)}<dt>{f.k}</dt><dd
+              >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
+            >{/each}
+        </dl>
+      {/if}
+      {/if}
     </div>
   {:else}
     <!-- TODAY IS ALWAYS THE BIG PIECE (ADR-202 § 3): hollow, in its place. -->
@@ -1043,7 +909,6 @@
         <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
           {#each stayFacts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
           <!-- At night, where you sleep: «abre hasta la 1» is news now (review M8). -->
-          {@render placesRows()}
         </dl>
         {#if stayMap}
           <nav class="piece__acts" class:piece__acts--single={!eatOn} aria-label={t('ahora.actions', locale)}>
@@ -1052,7 +917,7 @@
                 ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
               >{t('stay.map', locale)}</MapLink
             >
-            {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+            {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}
                 ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                   ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                 >{t('eat.act', locale)}</button
@@ -1078,7 +943,8 @@
 
   {#if Eat && eatOn}
     <Eat
-      bind:open={eatOpen}
+      open={eatOpen}
+      onclose={() => closeLocalSheet('eat')}
       targets={eatTargets}
       workspaceId={eatSpace}
       workspaceIds={workspaces.map((w) => w.id)}
@@ -1115,36 +981,21 @@
 
   /* THE FILLED PIECE (design-system rules 1 and 2): the one surface of the
      screen with a fill, its own ink; what sits on it reads that ink. */
+  /* Its fill, ink and the contracts of what sits on it: `.on-focus`
+     (base.css), shared with the head of the ficha it grows into. */
   .piece {
     position: relative;
     display: grid;
     gap: var(--space-s);
     padding: var(--space-m);
     border-radius: var(--radius-xl);
-    background: var(--surface-focus);
-    color: var(--surface-focus-ink);
-    --identity-tint-base: var(--surface-focus);
-    --identity-tint: var(--surface-focus-mark-tint);
-    --identity-ink-l: var(--surface-focus-mark-ink-l);
-    transition: background var(--transition);
   }
   .piece--door {
     cursor: pointer;
   }
-  /* «¿A qué hora salís?» on the dark card, also inside «Mañana» (ADR-297): its ink, rule and act. */
-  .piece:not(.piece--hollow) {
-    --tdep-ink: var(--surface-focus-ink);
-    --tdep-faint: var(--surface-focus-muted);
-    --tdep-rule: var(--surface-focus-rule);
-    --tdep-act: var(--surface-focus-act);
-    --tdep-act-hover: var(--surface-focus-act-hover);
-    --tdep-scheme: dark;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .piece--door:hover:not(:has(:global(.tdep:hover), .piece__acts:hover, .piece__links a:hover, .piece__links button:hover, a.piece__rowwhat:hover, .piece__tickets:hover, .piece__tomorrow .piece__rowwhat:hover, .piece__left-head a:hover)) {
-      background: color-mix(in oklch, var(--surface-focus) 92%, var(--surface-focus-ink));
-    }
-  }
+  /* NO WASH OVER THE WHOLE CARD (Marco, 29 and 30-11): under the pointer the
+     card keeps its colour; each thing that can be touched says so on its
+     own, quietly (the title, a row, an act). */
   .piece a {
     color: inherit;
     text-decoration: none;
@@ -1206,9 +1057,18 @@
     z-index: 0;
     border-radius: inherit;
   }
-  a.piece__what:hover,
   a.piece__what:focus-visible {
     text-decoration: none;
+  }
+  /* The card opens the day (ADR-307): under the pointer its title says so
+     with a faint underline, nothing else moves. */
+  @media (hover: hover) and (pointer: fine) {
+    a.piece__what:hover {
+      text-decoration: underline;
+      text-decoration-thickness: var(--line-hairline);
+      text-decoration-color: var(--surface-focus-faint);
+      text-underline-offset: 0.12em;
+    }
   }
   a.piece__what:focus-visible {
     outline: none;
@@ -1331,8 +1191,6 @@
     padding-block: var(--space-2xs);
     padding-inline: var(--space-xs);
     margin-inline: calc(-1 * var(--space-xs));
-    border-radius: var(--radius-s);
-    transition: background var(--transition);
   }
   .piece__row {
     --leg-faint: var(--surface-focus-muted);
@@ -1362,15 +1220,24 @@
       display: none;
     }
   }
-  .piece__row--on {
-    font-weight: 600;
-    background: color-mix(in oklch, var(--surface-focus-ink) 8%, transparent);
-    box-shadow: inset var(--line) 0 0 var(--surface-focus-ink);
+  /* WHAT IS NEXT, WITHOUT A BLOCK (Marco, 29 and 30-11): no fill, no bar,
+     no bold. Its hour in the piece's full ink (the others are faint) and a
+     dot hung in the margin before it, so the column of hours stays exact.
+     Ink, never amber: amber is the screen's one hurry (ADR-284). */
+  .piece__row--on .piece__h {
+    position: relative;
+    color: var(--surface-focus-ink);
   }
-  @media (hover: hover) and (pointer: fine) {
-    .piece__row:has(a.piece__rowwhat:hover) {
-      background: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
-    }
+  .piece__row--on .piece__h::before {
+    content: '';
+    position: absolute;
+    inset-inline-end: calc(100% + var(--space-2xs));
+    inset-block-start: 50%;
+    inline-size: var(--dot-s);
+    block-size: var(--dot-s);
+    border-radius: var(--radius-50);
+    background: currentColor;
+    transform: translateY(-50%);
   }
   .piece__h,
   .piece__facts dt {
@@ -1380,10 +1247,7 @@
     font-variant-numeric: tabular-nums;
     color: var(--surface-focus-faint);
   }
-  .piece__row--on .piece__h {
-    color: inherit;
-  }
-  .piece__facts dt {
+    .piece__facts dt {
     text-transform: uppercase;
   }
   .piece--hollow .piece__facts {
@@ -1429,8 +1293,14 @@
     inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
     inset-inline: 0;
   }
-  a.piece__rowwhat:hover {
-    text-decoration: none;
+  /* A row opens its own ficha: its words underline, the row keeps its paper. */
+  @media (hover: hover) and (pointer: fine) {
+    a.piece__rowwhat:hover {
+      text-decoration: underline;
+      text-decoration-thickness: var(--line-hairline);
+      text-decoration-color: var(--surface-focus-faint);
+      text-underline-offset: 0.2em;
+    }
   }
   .piece__left-head {
     display: flex;
@@ -1588,45 +1458,6 @@
     background: var(--signal-urgent-light);
     color: var(--signal-urgent-ink);
     font-weight: 600;
-  }
-  /* «Sitios», one per line, name and kind in one link (review B5). */
-  .piece__places {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    overflow-wrap: anywhere;
-  }
-  .piece__places li {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0 var(--space-xs);
-    min-block-size: var(--touch-target);
-  }
-  .piece__placekind {
-    color: var(--surface-focus-faint);
-  }
-  .piece__places li.piece__placecredit {
-    min-block-size: 0;
-    font-size: var(--text-2xs);
-    color: var(--surface-focus-faint);
-  }
-  .piece__placewho {
-    color: var(--surface-focus-faint);
-  }
-  .piece__placewho::before {
-    content: '· ';
-  }
-  .piece__placenote {
-    flex-basis: 100%;
-    font-size: var(--text-xs);
-    color: var(--surface-focus-muted);
-  }
-  .piece__placekind[data-kind='avoid'] {
-    color: var(--surface-focus-muted);
-    text-decoration: underline;
-    text-decoration-style: dotted;
   }
   .day__liked {
     display: grid;

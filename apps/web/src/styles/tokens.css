@@ -892,6 +892,8 @@
     --sheet-block: 54rem;
     --sheet-slide: 12%;               /* another record comes in from the side */
     --morph-duration: 0.42s;          /* what was touched grows into the sheet */
+    /* La ficha (ADR-307): una acción del pulgar no mide menos que esto. */
+    --ficha-act-min: 7.5rem;
 
     /* Conversaciones como lista de chats (ADR-176): el monograma de la fila,
        la cifra de sin leer, y el ancho de la lista cuando la conversación

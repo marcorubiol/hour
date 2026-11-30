@@ -68,7 +68,7 @@
   import type { Commitment } from '$lib/people';
   import { performanceRoster } from '$lib/planner';
   import Select from '$lib/components/Select.svelte';
-  import { boloCollect, boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
+  import { boloLineText, boloOf, boloOptions, boloPatch, booksHref, type BoloLite } from '$lib/bolo-pick';
   import { fmtCurrency, type MoneyBolo } from '$lib/money';
   import { stayMapParts, stayOn } from '$lib/stay';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -83,6 +83,10 @@
   import { isGuestIn } from '$lib/workspace-role';
   import Fold from '$lib/components/Fold.svelte';
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
+  import Ficha from './Ficha.svelte';
+  import FichaTalk from './FichaTalk.svelte';
+  import type { MissingItem } from '$lib/components/MissingBand.svelte';
+  import { savedMark } from '$lib/saved-mark.svelte';
   import { daysBetween } from '$lib/away';
   import { passFigure, passWhenWord } from '$lib/pass-read';
   import { logisticsLines, mapsHref, telHref, venueCall } from '$lib/ahora';
@@ -1109,6 +1113,37 @@
     return out;
   });
 
+  /* THE FICHA (ADR-307): the sheet's title is the card's (rule 19: whose
+     it is; without a project, the room, else the city). Where: the thumb's
+     acts that take you somewhere (the dock, the hotel, the call); «Equipo»
+     is in «quién» and «Compartir» in the detail. */
+  let fichaTitle = $derived(perf?.project?.name ?? perf?.venue?.name ?? perf?.venue_name ?? perf?.city ?? title);
+  let fichaDay = $derived(perf ? formatDay(perf.performed_at.slice(0, 10), { locale: LOCALE_TAG[locale] }) : '');
+  let whereActs = $derived(passActs.filter((a) => a.id !== 'talk' && a.id !== 'team' && a.id !== 'sheet' && !a.onclick));
+  /** What is missing, in the one voice of the list (`MissingBand`): a thing
+      of the project's own keeps its two verbs as words. */
+  let fichaMissing = $derived<MissingItem[]>(
+    passLines.map((l) =>
+      l.hand
+        ? {
+            id: l.id,
+            text: l.text,
+            meta: l.meta,
+            verbs: [
+              { label: t('pass.hand_done', locale).toLocaleLowerCase(), onclick: l.hand.onDone, disabled: l.hand.busy, ariaLabel: t('pass.hand_done_aria', locale, { name: l.text }) },
+              { label: t('pass.hand_na', locale).toLocaleLowerCase(), onclick: l.hand.onNa, disabled: l.hand.busy },
+            ],
+          }
+        : { id: l.id, text: l.text, meta: l.meta, verbs: l.verbs },
+    ),
+  );
+  /* «Guardado» in the head after the day or the place changed (a toast
+     would sit under the sheet). */
+  const headSaved = savedMark();
+  $effect(() => {
+    if (saved && inPeek) headSaved.mark();
+  });
+
   /* S9 (ADR-270): THE BOLO IN ONE LINE, under the pass. «2 funciones ·
      cobrado en parte · 5.512 € · con Teatro de las Esquinas ›»: a tap to its
      money (Cuentas), another to the conversation. The money only for whoever
@@ -1118,18 +1153,9 @@
   let boloHead = $derived.by(() => {
     if (!perf?.project || !currentBolo || !boloReadable) return null;
     const m = boloMoney;
-    const state = m ? boloCollect(m) : 'none';
     return {
       href: lensOn('books') ? booksHref(perf.project.id, { boloId: currentBolo.id }) : null,
-      text: [
-        currentBolo.function_count === 1
-          ? t('perf.bolo_functions_one', locale)
-          : t('perf.bolo_functions_other', locale, { n: currentBolo.function_count }),
-        state === 'none' ? null : t(state === 'full' ? 'books.status_paid' : state === 'partial' ? 'books.pill_partial' : 'books.pill_unpaid', locale),
-        m?.fee_amount ? fmtCurrency(m.fee_amount, m.fee_currency, locale) : null,
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      text: boloLineText({ ...currentBolo, fee_amount: m?.fee_amount ?? null, fee_currency: m?.fee_currency ?? null, collected: m ? m.collected : null, status: m?.status ?? currentBolo.status }, locale),
     };
   });
 
@@ -1397,47 +1423,7 @@
       {locale}
     />
   {:else if perf}
-    <!-- Una sola cabecera: la pieza del pase ya dice qué es y de quién, así
-         que aquí solo quedan las migas y «Invitar al público». «Abrir la hoja
-         de ruta» es el botón Hoja del pase; el bolo y «Con…» van al pliegue. -->
-    <RecordHead
-      slim
-      {crumbs}
-      {title}
-      tools={canInvite && !gigMode
-        ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
-        : []}
-    />
-    {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
-
-    <div class="pass-grid">
-      <div class="pass-grid__left">
-    <!-- El pase (brief ficha-pase, fase 1): la pieza llena con la hora, el
-         estado como etiqueta, el talón «Listo N de M» y las acciones. Sustituye
-         a la línea de datos y a «Falta»; lo demás de la ficha sigue igual. -->
-    <RecordPass
-      {locale}
-      project={perf.project}
-      eyebrow={`${t('perf.label', locale)} · ${passWhen}`}
-      dayIso={perf.performed_at.slice(0, 10)}
-      time={startTime}
-      show={perf.project?.name ?? null}
-      place={passPlace}
-      placeHref={titleHref}
-      onEditDate={canEdit ? () => (editingDate = true) : null}
-      onEditPlace={canEdit ? () => (editingPlace = true) : null}
-      dateEdit={editingDate ? dateEdit : null}
-      placeEdit={editingPlace ? placeEdit : null}
-      {saved}
-      editDateLabel={t('record.edit_when', locale)}
-      editPlaceLabel={t('record.edit_where', locale)}
-      acts={passActs}
-      boxes={passBoxes}
-      lines={passLines}
-      closed={passClosed}
-      mode={gigMode ? 'gig' : 'prep'}
-    >
-      {#snippet tag()}
+    {#snippet statusTag()}
         {#if canEdit}
           <Menu
             label={t('perf.status_menu', locale, { status: performanceStatusLabel(perf!.status, locale) })}
@@ -1472,9 +1458,9 @@
             style={`--pass-tone: ${passToneVar(performanceStatusTone(perf!.status))}`}>{performanceStatusLabel(perf!.status, locale)}</span
           >
         {/if}
-      {/snippet}
-    </RecordPass>
+    {/snippet}
 
+    {#snippet boloHeadBlock()}
     {#if boloHead || withWhom}
       <!-- S9: the bolo and who it is with, one tap each. -->
       <p class="perf__bolo-head" data-testid="perf-bolo-head">
@@ -1489,13 +1475,9 @@
           >{/if}
       </p>
     {/if}
+    {/snippet}
 
-
-    <!-- ADR-103: «quién va», con el reparto al lado. Sube: es lo que se
-         decide (ADR-139 p2); `#who-goes` es donde cae la línea de choques
-         del Día (uso #12) y el «apuntar» de «Falta». -->
-    <!-- Read-only and empty (a guest of a bolo, nobody said anything yet):
-         nothing to read and nothing to do, so no block. -->
+    {#snippet whoBlock()}
     {#if canEdit || hasTeam || (perf.commitments?.length ?? 0) > 0}
       <section class="perf__section" id="who-goes" data-slot="who">
         <WhoGoes
@@ -1511,14 +1493,13 @@
         />
       </section>
     {/if}
+    {/snippet}
 
-    <!-- G2: what the company knows of this venue and city, back on its own. -->
+    {#snippet placesBlock()}
     <PlacesHere workspaceId={perf.workspace_id} venueId={perf.venue?.id ?? perf.venue_id} city={perf.venue?.city ?? perf.city} {locale} />
+    {/snippet}
 
-    <!-- The notes are a live doc only an editor opens (`lib/do/auth.ts`,
-         `edit:performance`): whoever cannot write them cannot read them
-         either, so they are not drawn (a guest of a bolo: their board is
-         the place to talk). -->
+    {#snippet notesBlock()}
     {#if canEdit}
       <section class="perf__section" aria-label={t('perf.notes', locale)} data-slot="notes">
         <BlockHead title={t('perf.notes', locale)} />
@@ -1549,13 +1530,9 @@
         </Field>
       </section>
     {/if}
+    {/snippet}
 
-      </div>
-      <div class="pass-grid__right">
-    <!-- El día, parada a parada (ADR-213): the running order as stops, the
-         show the big one, a trip's ends and the night woven in, and the
-         address and the contact hung on their stop. One way to write an
-         hour in the whole app (ADR-090 P3). -->
+    {#snippet dayBlock()}
     <div id="running-order" data-slot="day">
       {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn))}
         <ul class="perf__other-trips" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
@@ -1650,9 +1627,9 @@
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />
     </div>
-    <!-- Lo de consulta, plegado (ADR-139 p2): la sala por dentro,
-         las fechas y los materiales. Quién programa es un hecho de la
-         cabecera («Con…», ADR-164 § 3). -->
+    {/snippet}
+
+    {#snippet foldsBlock()}
     <div data-slot="folds">
     <Fold word={t('record.details', locale)} keeps={detailsKeeps} bind:open={detailsOpen} id="details" testid="record-details">
       <!-- El dato del bolo y «Con…», que antes iban en la cabecera. -->
@@ -1759,7 +1736,9 @@
       {/if}
     </Fold>
     </div>
+    {/snippet}
 
+    {#snippet footBlock()}
     {#if canEdit}
       <!-- Al pie (ADR-213): copiar de otra función (ADR-169) y borrar la que
            se creó por error (ADR-052). -->
@@ -1784,8 +1763,163 @@
         >
       </footer>
     {/if}
+    {/snippet}
+
+    <!-- THE FICHA (ADR-307): in the sheet, the same piece as Hoy's card,
+         open, in the fixed order: what and when (whose, its hour; the day and
+         the place are doors to change them), where (the thumb's acts, the
+         room, the company's places), who (who goes, the venue's
+         conversation and the team's board), the detail (the day as stops,
+         the road sheet, the notes, the folds), what is missing in one voice,
+         and the bolo in one line. The page keeps the pass. -->
+    {#snippet fichaSubline()}
+      {#if editingDate}{@render dateEdit()}{:else if canEdit}<button
+          type="button"
+          class="ficha__door hit"
+          aria-label={t('record.edit_when', locale)}
+          data-testid="perf-when"
+          onclick={() => (editingDate = true)}>{fichaDay}</button
+        >{:else}{fichaDay}{/if}{#if passPlace && !editingPlace}{' · '}{#if canEdit}<button
+            type="button"
+            class="ficha__door hit"
+            aria-label={t('record.edit_where', locale)}
+            data-testid="perf-where"
+            onclick={() => (editingPlace = true)}>{passPlace}</button
+          >{:else}{passPlace}{/if}{/if}
+      {#if editingPlace}<div class="ficha__place-edit" data-testid="pass-place-edit">{@render placeEdit()}</div>{/if}
+    {/snippet}
+
+    {#snippet fichaWhere()}
+      <section class="ficha-section" aria-label={t('ficha.where', locale)} data-testid="perf-where-piece">
+        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.where', locale)}</h2>
+        {#if titleHref || passPlace}
+          <p class="ficha-row">
+            <span class="ficha-row__label">{t('ahora.venue', locale)}</span>
+            <span>{#if titleHref}<a class="hit" href={titleHref} data-testid="pass-venue-link">{passPlace}</a>{:else}{passPlace}{/if}</span>
+          </p>
+        {:else if canEdit}
+          <button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editingPlace = true)}>{t('ficha.add_place', locale)}</button>
+        {/if}
+        {#if whereActs.length > 0}
+          <nav class="ficha-acts" aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
+            {#each whereActs as a (a.id)}
+              {#if a.map}<MapLink class="ficha-act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink
+                >{:else}<a class="ficha-act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}>{a.label}</a>{/if}
+            {/each}
+          </nav>
+        {/if}
+      </section>
+    {/snippet}
+
+    {#snippet fichaWho()}
+      {@render whoBlock()}
+      <FichaTalk
+        performanceId={perf!.id}
+        conversation={withWhom}
+        onboard={boardView?.bolo ? () => (talkOpen = true) : null}
+        {locale}
+      />
+    {/snippet}
+
+    {#snippet fichaDetail()}
+      {@render dayBlock()}
+      {#if !missing.some((m) => m.kind === 'roadsheet_unshared')}
+        <p class="ficha-row">
+          <span class="ficha-row__label">{t('roadsheet.title', locale)}</span>
+          <button type="button" class="fact-act" data-testid="pass-share" onclick={() => (shareOpen = true)}
+            >{t(canEdit ? 'pass.share' : 'pass.see_sheet', locale)}</button
+          >
+        </p>
+      {/if}
+      {@render notesBlock()}
+      {@render foldsBlock()}
+    {/snippet}
+
+    {#snippet fichaMoney()}
+      {#if boloHead}
+        <p class="perf__bolo-head" data-testid="perf-bolo-head">
+          <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
+          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
+        </p>
+      {/if}
+    {/snippet}
+
+    {#snippet fichaView()}
+      <Ficha
+        {locale}
+        project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null } : null}
+        eye={`${t('perf.label', locale)} · ${passWhen}`}
+        title={fichaTitle}
+        at={startTime}
+        label={t('pass.label', locale)}
+        saved={headSaved}
+        tag={statusTag}
+        subline={fichaSubline}
+        where={fichaWhere}
+        who={fichaWho}
+        detail={fichaDetail}
+        missing={fichaMissing}
+        money={boloHead ? fichaMoney : undefined}
+      />
+      {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
+    {/snippet}
+
+    {#if inPeek}
+      {@render fichaView()}
+      {@render footBlock()}
+    {:else}
+    <!-- Una sola cabecera: la pieza del pase ya dice qué es y de quién, así
+         que aquí solo quedan las migas y «Invitar al público». «Abrir la hoja
+         de ruta» es el botón Hoja del pase; el bolo y «Con…» van al pliegue. -->
+    <RecordHead
+      slim
+      {crumbs}
+      {title}
+      tools={canInvite && !gigMode
+        ? [{ label: t('audience.invite_from_performance', locale), loading: $invite.isPending, onclick: () => $invite.mutate() }]
+        : []}
+    />
+    {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
+
+    <div class="pass-grid">
+      <div class="pass-grid__left">
+    <RecordPass
+      {locale}
+      project={perf.project}
+      eyebrow={`${t('perf.label', locale)} · ${passWhen}`}
+      dayIso={perf.performed_at.slice(0, 10)}
+      time={startTime}
+      show={perf.project?.name ?? null}
+      place={passPlace}
+      placeHref={titleHref}
+      onEditDate={canEdit ? () => (editingDate = true) : null}
+      onEditPlace={canEdit ? () => (editingPlace = true) : null}
+      dateEdit={editingDate ? dateEdit : null}
+      placeEdit={editingPlace ? placeEdit : null}
+      {saved}
+      editDateLabel={t('record.edit_when', locale)}
+      editPlaceLabel={t('record.edit_where', locale)}
+      acts={passActs}
+      boxes={passBoxes}
+      lines={passLines}
+      closed={passClosed}
+      mode={gigMode ? 'gig' : 'prep'}
+    >
+      {#snippet tag()}{@render statusTag()}{/snippet}
+    </RecordPass>
+
+    {@render boloHeadBlock()}
+    {@render whoBlock()}
+    {@render placesBlock()}
+    {@render notesBlock()}
+      </div>
+      <div class="pass-grid__right">
+    {@render dayBlock()}
+    {@render foldsBlock()}
+    {@render footBlock()}
       </div>
     </div>
+    {/if}
 
     {#snippet dateEdit()}
       <input

@@ -24,6 +24,7 @@ const url = (path: string) => new URL(path, ORIGIN);
 describe('formatPeek / parsePeek', () => {
   const targets: PeekTarget[] = [
     { kind: 'date', id: DATE },
+    { kind: 'day', day: '2026-11-30' },
     { kind: 'bolo', projectId: PROJECT, id: BOLO },
     { kind: 'performance', ws: 'muk-cia', slug: 'girona-2026-11-14' },
     { kind: 'conversation', ws: 'muk-cia', slug: BOLO },
@@ -38,8 +39,9 @@ describe('formatPeek / parsePeek', () => {
 
   it('spells each kind as a path the address bar can carry', () => {
     expect(formatPeek(targets[0]!)).toBe(`date/${DATE}`);
-    expect(formatPeek(targets[1]!)).toBe(`bolo/${PROJECT}/${BOLO}`);
-    expect(formatPeek(targets[2]!)).toBe('performance/muk-cia/girona-2026-11-14');
+    expect(formatPeek(targets[1]!)).toBe('day/2026-11-30');
+    expect(formatPeek(targets[2]!)).toBe(`bolo/${PROJECT}/${BOLO}`);
+    expect(formatPeek(targets[3]!)).toBe('performance/muk-cia/girona-2026-11-14');
   });
 
   it('refuses what names nothing: no value, an unknown kind, a bad id, a missing part', () => {
@@ -52,6 +54,9 @@ describe('formatPeek / parsePeek', () => {
     expect(parsePeek('performance/muk-cia')).toBeNull();
     expect(parsePeek('performance/muk-cia/a/b')).toBeNull();
     expect(parsePeek(`date/${DATE}/extra`)).toBeNull();
+    expect(parsePeek('day/30-11-2026')).toBeNull();
+    expect(parsePeek('day/2026-13-45')).toBeNull();
+    expect(parsePeek('day/2026-11-30/x')).toBeNull();
   });
 
   it('reads an id in any case and keeps it lowercase', () => {
@@ -99,6 +104,7 @@ describe('fullHref', () => {
       `/h/books#bolo-${BOLO}`,
     );
     expect(fullHref({ kind: 'date', id: DATE })).toBeNull();
+    expect(fullHref({ kind: 'day', day: '2026-11-30' })).toBeNull();
   });
 
   it('a Cuentas link with a verb (`act`) goes to Cuentas, even from the bolo peek', () => {
@@ -198,5 +204,8 @@ describe('peekOpensFrom', () => {
     expect(peekOpensFrom(person, '/h/today', true, true)).toBe(false);
     expect(opensInSheet(conv)).toBe(false);
     expect(opensInSheet(perf)).toBe(true);
+    // The day's record (ADR-307) lives in the sheet, from anywhere.
+    expect(opensInSheet({ kind: 'day', day: '2026-11-30' })).toBe(true);
+    expect(peekOpensFrom({ kind: 'day', day: '2026-11-30' }, '/h/muk-cia/project/sirena', false, true)).toBe(true);
   });
 });

@@ -230,6 +230,28 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await expect(page.locator('#who-goes')).toBeVisible();
   });
 
+  // ADR-307: the card is the day's ficha folded; its title opens the ficha
+  // of the day in the sheet, and under the pointer nothing washes the card.
+  test('the card opens the day in the sheet, with the same title', async ({ page }) => {
+    await page.goto(DESK);
+    await waitForLoaded(page);
+    const card = page.getByTestId('desk-next');
+    test.skip((await card.count()) === 0, 'Nothing today to draw the piece for.');
+    const what = card.getByTestId('desk-next-what');
+    await expect(what).toHaveAttribute('href', /peek=day%2F\d{4}-\d{2}-\d{2}/);
+    const bg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await card.hover({ position: { x: 8, y: 8 } });
+    expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(bg);
+    const title = (await what.innerText()).trim();
+    await what.click();
+    const peek = page.getByTestId('peek');
+    await expect(peek.getByTestId('day-ficha')).toBeVisible({ timeout: 15_000 });
+    await expect(peek.getByTestId('ficha-title')).toHaveText(title);
+    await expect(peek.getByTestId('peek-where')).toHaveText(/^Today · \S+ \d{1,2} \S+$/);
+    await page.keyboard.press('Escape');
+    await expect(peek).toBeHidden();
+  });
+
   // ADR-207: the headline says whose, an option leans whole (word, «?» and
   // place in one italic), and with several shows none weighs more.
   test('the piece: whose in the headline, an option leans whole, several shows weigh the same', async ({ page }) => {
