@@ -124,6 +124,7 @@ Wrangler (`build/setup.md`, `build/runbooks/test-user-setup.md`).
 | ¿Qué hacemos ahora? | `_tasks.md` |
 | ¿Qué se entregó? | `CHANGELOG.md` |
 | ¿Por qué se decidió? | `_decisions.md` |
+| Qué es Hour en una página, para quien diseña sin conocerla | `build/product-brief.md` |
 | Arquitectura, producto, pantallas | `build/architecture.md`, `build/structure-model.md`, `build/screen-data-spec.md` |
 | ¿Qué pasó antes? | `_notes/context-history.md`, `_notes/sessions-log.md` |
 | Operar producción, backup, beta | `build/runbooks/` |
