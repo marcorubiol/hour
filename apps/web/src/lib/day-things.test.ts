@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { dayAgenda } from './day-agenda';
-import { dayHolds, editHostOf, holdPast, soleThing } from './day-things';
+import { dayHolds, dayParts, editHostOf, holdPast, soleThing } from './day-things';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
 const TZ = 'Europe/Madrid';
@@ -94,5 +94,21 @@ describe('holdPast: «opción · plazo pasado» is decided where it is said', ()
   test('no deadline, no hold: nothing to decide', () => {
     expect(holdPast({ expires: null }, DAY)).toBe(false);
     expect(holdPast(null, DAY)).toBe(false);
+  });
+});
+
+describe('dayParts (ADR-310: the strip of a day of tour)', () => {
+  test('each thing once, in order, a show by its own hour', () => {
+    const withLoad = { ...show, load_in_at: iso('14:00') } as PerformanceEvent;
+    const parts = dayParts(pointsOf([withLoad], [date({ id: 'd-reh', starts_at: iso('10:00'), ends_at: iso('12:00') })]));
+    expect(parts.map((p) => p.kind)).toEqual(['rehearsal', 'show']);
+    expect(parts[1]!.at).toBe(iso('20:00'));
+    expect(parts[0]!.at).toBe(iso('10:00'));
+  });
+
+  test('a trip without its hour is a part without hour', () => {
+    const parts = dayParts(pointsOf([show], [trip]));
+    expect(parts.map((p) => p.kind)).toEqual(['travel_day', 'show']);
+    expect(parts[0]!.at).toBeNull();
   });
 });

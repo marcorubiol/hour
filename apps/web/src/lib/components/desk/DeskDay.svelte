@@ -3,26 +3,31 @@
    * THE DAY, Hoy's first block (ADR-202 § 2 to § 5, ADR-203 § 2 and § 4): the
    * one filled surface of the screen, with the day's agenda inside it.
    *
-   *   ┌ MMI Lo siguiente ─────────────────────┐
-   *   │ MaMeMi                            16h │  whose and its hour, one size
-   *   │ Prensa · Ràdio Girona       en 2 h 10 │  what, where, and the countdown
+   *   ┌ MdF AHORA ────────────────────────────┐  whose (the monogram) and when, from now
+   *   │ Función en Théâtre Garonne        21h │  THE PHRASE and the event's hour (ADR-310)
+   *   │ Toulouse                en 2 h 40 min │  what else and where; the countdown
    *   │ ───────────────────────────────────── │
-   *   │ 10h   Ensayo · Sala 2                 │  the day, gone by dimmed
-   *   │ 16h   Prensa · Ràdio Girona           │  the focus marked
+   *   │ 18h   Prueba de sonido  hasta 19h     │  the stop you are in, the next, the show
+   *   │ 19h15 Cena · 21h Función · 3 más      │  (a day of tour: a strip, Viaje · Función)
+   *   │ [        Llamar a Julien        ]     │  one big action…
+   *   │ [ Mapa · teatro ] [ Comer ]           │  …and two small
+   *   │ FALTA ◌ Hoja de ruta sin compartir    │  what is missing, one line, one touch
    *   └───────────────────────────────────────┘
    *
-   * TWO OR MORE PERFORMANCES TODAY, none weighs more (ADR-207): the headline
-   * is their project, or «2 funciones»; every hour on the right at one size
-   * («12h · 21h»), and under it when the first starts. The rows lose the
-   * focus's weight and, with several projects, a show's row says whose.
+   * The phrase says what it is and where («Viaje a Palma»), the kind light
+   * and the place with weight; the project is the monogram, never the
+   * headline (ADR-310, amends rule 19). A trip without its hour has a gap in
+   * the hour's place that opens Hour's three hours, and the big action is
+   * Hour's proposal. No state by colour alone (ADHD): «Ahora» is a step of
+   * weight, «falta» a ring, hurry amber and weight, once per screen.
    *
-   * Doing something, the big hour is until when («→ 17h») and under it how
-   * much is left. ON A GIG DAY it opens with what Ahora used to show
-   * (ADR-146, that mode is gone): the venue's contact, the load, the hotel,
-   * who goes, and Llamar, Mapa and Hoja across the whole width, for the
-   * thumb. The rest of Ahora (the past of the running order, the legs with
-   * their booking codes, the details, the board) is behind «Hoja».
+   * TWO OR MORE PERFORMANCES TODAY, none weighs more (ADR-207): the phrase
+   * is «2 funciones», every hour on the right at one size («12h · 21h»), and
+   * under it when the first starts.
    *
+   * Doing something, the big hour is still the event's and the stop you are
+   * in says «hasta 19h» (amended rule 6).
+
    * TODAY IS ALWAYS THE BIG PIECE (§ 3): with nothing left of it, the piece
    * stays in its place, hollow, says so and names what comes next, even when
    * that is also a tile of «Coming up».
@@ -69,7 +74,16 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
   import { dayHead, dayWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
-  import { holdPast, soleThing } from '$lib/day-things';
+  import { dayParts, holdPast, partKey, soleThing } from '$lib/day-things';
+  import Phrase from '$lib/components/Phrase.svelte';
+  import HourGap from '$lib/components/HourGap.svelte';
+  import CardFalta, { type FaltaItem } from '$lib/components/desk/CardFalta.svelte';
+  import { urgentClaim } from '$lib/signal.svelte';
+  import { daysTo } from '$lib/agenda-missing';
+  import { dateReadiness, isUrgentMissing, missingSoon } from '$lib/record-missing';
+  import { setCommitment } from '$lib/commitments';
+  import { invalidateDateFeeds } from '$lib/date';
+  import { savedMark } from '$lib/saved-mark.svelte';
   import HoldDecide from '$lib/components/HoldDecide.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
@@ -165,10 +179,6 @@
   let shows = $derived(agenda ? showsDay(agenda) : null);
   /** More than three (ADR-237): the piece counts the day, the rows are what is left. */
   let many = $derived(agenda ? manyDay(agenda, now) : null);
-  /** What of today has gone by: on a phone, one fold line (ADR-256). */
-  let pastN = $derived(agenda && !many ? agenda.past.filter(Boolean).length : 0);
-  let pastOpen = $state(false);
-  let pastFold = $derived(pastN > 1 && !pastOpen);
   let dayDoor = $derived(agenda && lensOn('planner') ? plannerDayHref('day', agenda.day) : null);
   /* The rows say their city only when the day goes through more than one:
      with one, the line under the title already says it. A leg is a route. */
@@ -190,21 +200,20 @@
     placeParts(p, rowsCity)
       .filter((x) => x !== rowsName)
       .join(' · ');
-  /* FOLDED, THE NEXT AND ONE OR TWO MORE (ADR-307 § 1): the card says what
-     touches now; the whole running order lives in the open ficha. Of what is
-     still ahead it keeps the next, the one after and the day's main event, and counts
-     the rest («7 cosas más», a door to the ficha); one more is just drawn. */
+  /* FOLDED, WHAT TOUCHES NOW (ADR-307 § 1, ADR-310): the stop you are in
+     («hasta 19h»), the next and the day's main event; what has gone by and
+     the rest live in the open ficha, counted («5 cosas más», a door to it);
+     one more is just drawn. */
   const FOLD_AHEAD = 2;
   let rowsShown = $derived.by(() => {
     const a = agenda;
     if (!a) return new Set<number>();
-    const ahead = a.points.map((_, i) => i).filter((i) => !a.past[i]);
-    if (ahead.length <= FOLD_AHEAD + 1) return new Set(a.points.map((_, i) => i));
+    const ahead = a.points.map((_, i) => i).filter((i) => !a.past[i] || i === a.focus);
+    if (ahead.length <= FOLD_AHEAD + 1) return new Set(ahead);
     const keep = new Set(ahead.slice(0, FOLD_AHEAD));
     const main = a.points.findIndex((p) => p.main);
     if (main >= 0 && !a.past[main]) keep.add(main);
-    if (ahead.length - [...keep].filter((i) => !a.past[i]).length < 2) return new Set(a.points.map((_, i) => i));
-    a.points.forEach((_, i) => a.past[i] && keep.add(i));
+    if (ahead.length - keep.size < 2) return new Set(ahead);
     return keep;
   });
   let rowsMore = $derived(agenda ? agenda.points.length - rowsShown.size : 0);
@@ -384,8 +393,6 @@
   let headHref = $derived(
     agenda && focus ? ((sole ? pulseSlip(sole.ref, agenda.day, slipCtx).href : null) ?? peekHref({ kind: 'day', day: agenda.day }, page.url)) : undefined,
   );
-  // Without its project (read through a bolo: a guest) nobody here edits «quién va».
-  let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
 
@@ -418,13 +425,8 @@
      first stop when the list names you. `$lib/day-head` writes it, for this
      card and for the ficha it grows into (ADR-307). */
   let head = $derived(agenda && focus ? dayHead(agenda, { locale, viewerTz, slipCtx, day: agenda.day, now, me, today }) : null);
-  /* ONE FACT, ONCE (revisión 30-11): the row the head already says («Coche ·
-     Barcelona → Girona · llega 10h45») is not said again in the running order
-     under it. With several shows the head is the day, and «tu hora» is your
-     stop: then every row stays. */
-  let headSaid = $derived(agenda && agenda.focus !== null && !showsDay(agenda) && !head?.yours ? agenda.focus : -1);
   let headEye = $derived(head?.eye ?? '');
-  let headWhat = $derived(head?.what ?? '');
+  let headPhrase = $derived(head?.phrase ?? { kind: '', place: null });
   let headAt = $derived(head?.at ?? '');
   let headSub = $derived(head?.sub ?? '');
   let headRest = $derived(head?.rest ?? '');
@@ -613,8 +615,6 @@
   });
   /** «Comer» also with only «Cerca de aquí» (the yes to the location, ADR-297). */
   let eatOn = $derived(eatTargets.length > 0 || here.on);
-  let acts = $derived(Boolean(call?.phone || map || stayMap || eatOn));
-  let actsN = $derived([call?.phone, map, stayMap, eatOn].filter(Boolean).length);
   let eatSpace = $derived((actionPerf ? perfWorkspaceId(actionPerf) : null) ?? stay.tonight?.workspace_id ?? road?.workspaceId ?? workspaces[0]?.id ?? '');
   /* Where «Quedamos aquí» puts the meal (ADR-308): the day's running order,
      its show's, else its rehearsal's (or any day that is not a trip). */
@@ -712,6 +712,133 @@
      the open ficha's, until a company chooses otherwise (`chosen`). */
   const pieces = fichaPieces('folded');
 
+  /* THE DAY OF TOUR IN A STRIP (ADR-310): with two or more things (a trip
+     and a show), the card speaks of the one you live now and a strip says
+     the rest of the day («Viaje · Función · Hotel»), what is now in ink,
+     with its thick rule and its word. One thing with its stops keeps them. */
+  let parts = $derived(agenda && !shows && !many ? dayParts(agenda.points) : []);
+  let focusKey = $derived(focus ? partKey(focus) : '');
+  let strip = $derived.by(() => {
+    if (parts.length < 2) return [];
+    const cells = parts.map((pt) => ({
+      key: pt.key,
+      word: cap(kindLabel((['show', 'rehearsal', 'residency', 'travel_day', 'press', 'day_off'].includes(pt.kind) ? pt.kind : 'other') as SlipKind, tradeFor(perfWorkspaceId(pt.point.ref.row)))),
+      h: pt.at ? hour(pt.at, pt.point.tz) : '',
+      href: rowHref(pt.point),
+      now: pt.key === focusKey,
+    }));
+    const sleep = stay.tonight;
+    if (sleep) cells.push({ key: 'hotel', word: t('ahora.hotel', locale), h: sleep.check_in === night && sleep.check_in_time ? hourMark(sleep.check_in_time) : '', href: undefined, now: false });
+    return cells;
+  });
+
+  /* THE TRIP WHOSE HOUR IS A GAP (ADR-310): the focus, while nobody has said
+     when it leaves. Its chooser lives in its `TripDeparture`. */
+  let gapTrip = $derived(head?.gap && focus?.ref.of === 'date' ? (focus.ref.row as DateEvent) : null);
+  const chooserOf = (id: string) => `card-hour-${id}`;
+  /** What each trip's `TripDeparture` gives as the big action (`onlead`). */
+  let tdepLead = $state<Record<string, 'ask' | 'now' | null>>({});
+  let tripLeads = $derived(Object.values(tdepLead).some(Boolean));
+  let gapLive = $derived(Boolean(gapTrip && tdepLead[gapTrip.id] === 'ask'));
+
+  /* ONE BIG ACTION AND TWO SMALL (ADR-310): what touches now is big (a
+     call to the venue on a gig day, the map to a rehearsal, where to eat on
+     a day off); when the trip asks its hour or says «Salimos ahora», that is
+     the big one. The rest are in the ficha. */
+  type ActKey = 'call' | 'map' | 'stay' | 'eat' | 'board' | 'expense';
+  let dayOff = $derived(focus?.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off');
+  let actKeys = $derived.by((): ActKey[] => {
+    const has: Record<ActKey, boolean> = { call: Boolean(call?.phone), map, stay: Boolean(stayMap), eat: eatOn, board: Boolean(boardHref), expense: expenseOn };
+    const order: ActKey[] = gig ? ['call', 'map', 'eat', 'board', 'stay', 'expense'] : dayOff ? ['eat', 'stay', 'map', 'board'] : ['map', 'board', 'eat', 'stay'];
+    return order.filter((k) => has[k]);
+  });
+  let leadKey = $derived(tripLeads ? null : (actKeys[0] ?? null));
+  let smallKeys = $derived(actKeys.filter((k) => k !== leadKey).slice(0, 2));
+  let leadSub = $derived.by(() => {
+    if (leadKey === 'call') return call?.phone ?? '';
+    if (leadKey === 'map') return mapParts.filter(Boolean).join(', ');
+    return '';
+  });
+
+  /* «FALTA» AT THE FOOT (ADR-310, amends ADR-307 § 1): the first thing that
+     is missing, with its verb, and «+n»; a touch settles it (say you go,
+     confirm) or takes you to its place in the ficha. */
+  const faltaSaved = savedMark();
+  let faltaBusy = $state(false);
+  async function faltaDo(run: () => Promise<void>, undo: () => Promise<void>) {
+    if (faltaBusy) return;
+    faltaBusy = true;
+    try {
+      await run();
+      faltaSaved.mark(() => void undo());
+    } catch (err) {
+      addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+    } finally {
+      faltaBusy = false;
+    }
+  }
+  const goingVerb = (target: 'performance' | 'date', id: string, href: string | undefined): FaltaItem['verb'] =>
+    me
+      ? { label: t('desk.verb_going', locale), busy: faltaBusy, onclick: () => void faltaDo(() => setCommitment(queryClient, target, id, me!, 'going'), () => setCommitment(queryClient, target, id, me!, null)) }
+      : { label: t('record.verb_open', locale), href: href ? `${href}#who-goes` : undefined };
+  async function dateStatus(id: string, status: string) {
+    await mutateJSON('PATCH', `/api/dates/${encodeURIComponent(id)}`, { status });
+    invalidateDateFeeds(queryClient);
+    await queryClient.invalidateQueries({ queryKey: ['pulse-dates'] });
+  }
+  let faltaHref = $derived(headHref);
+  let faltaDay = $derived(gig && actionPerf ? actionPerf.performed_at.slice(0, 10) : (agenda?.day ?? today));
+  let falta = $derived.by((): FaltaItem[] => {
+    if (!agenda || !focus || shows || many) return [];
+    const out: FaltaItem[] = [];
+    if (gig && actionPerf) {
+      const href = actionSlip?.href ?? undefined;
+      for (const m of missingSoon(actionPerf, today)) {
+        if (m.kind === 'no_time' || (m.kind === 'hold_deadline' && pastHold)) continue;
+        const urgent = isUrgentMissing(m, { day: faltaDay, today });
+        if (m.kind === 'nobody_going') out.push({ id: m.kind, text: t('record.missing_nobody_going', locale), urgent, verb: goingVerb('performance', actionPerf.id, href) });
+        else if (m.kind === 'roadsheet_unshared') out.push({ id: m.kind, text: t('record.missing_roadsheet', locale), urgent, verb: { label: t('record.verb_share', locale), href } });
+        else if (m.kind === 'no_bolo') out.push({ id: m.kind, text: t('record.missing_no_bolo', locale), urgent, verb: { label: t('record.verb_open', locale), href } });
+        else if (m.kind === 'hold_deadline') out.push({ id: m.kind, text: t('record.missing_hold', locale), urgent, verb: { label: t('record.verb_open', locale), href } });
+      }
+      return out;
+    }
+    if (focus.ref.of !== 'date') return out;
+    const d = focus.ref.row as DateEvent;
+    const href = rowHref(focus);
+    if (d.status === 'tentative' && d.kind !== 'travel_day') {
+      out.push({ id: 'tentative', text: t('record.missing_date_tentative', locale), urgent: false, verb: { label: t('record.verb_confirm', locale), busy: faltaBusy, onclick: () => void faltaDo(() => dateStatus(d.id, 'confirmed'), () => dateStatus(d.id, 'tentative')) } });
+    }
+    const boxes = dateReadiness(
+      {
+        kind: d.kind,
+        status: d.status,
+        day: agenda.day,
+        timed: !d.all_day,
+        stages: d.kind === 'travel_day' && d.stages ? d.stages.length : null,
+        going: d.project ? (d.commitments ?? []).some((c) => c.state === 'going') : null,
+        place: Boolean(d.venue_name || d.city || d.destination_city),
+      },
+      today,
+    );
+    for (const b of boxes) {
+      if (b.done || b.id === 'hours') continue;
+      if (b.id === 'stages') out.push({ id: b.id, text: t('record.missing_trip_no_stages', locale), urgent: false, verb: { label: t('record.verb_add', locale), href } });
+      if (b.id === 'team') out.push({ id: b.id, text: t('record.missing_nobody_going', locale), urgent: false, verb: goingVerb('date', d.id, href) });
+      if (b.id === 'place') out.push({ id: b.id, text: t('pass.line_no_place', locale), urgent: false, verb: { label: t('record.verb_open', locale), href } });
+    }
+    return out;
+  });
+
+  /* ONE AMBER PER SCREEN (ADR-284): the card claims it for the gap of a
+     trip leaving today, else for the first thing missing with hurry; never
+     while it already says «Sal ya» (that is the page's `hurry`). */
+  const cardAmber = urgentClaim(() => {
+    if (leaveNotice || !agenda) return null;
+    if (gapTrip && agenda.day === today) return 0;
+    return falta[0]?.urgent ? daysTo(faltaDay, today) : null;
+  });
+
 </script>
 
 <!-- WHOSE IT IS, at a glance: the project's monogram, glyph first (identity
@@ -745,6 +872,34 @@
     <!-- ADR-293: its stops, under its tickets: «Parada: Casa Pepe · la puso Anouk». -->
     <TripStops stops={p.what.stage.stops} workspaceId={ws} names={teamNames} {me} edits={producesIn(ws)} tz={p.tz} {viewerTz} city={p.what.stage.to_city} {locale} />
   {/if}
+{/snippet}
+
+<!-- ONE ACT (ADR-310): the big one (`big`, a step of fill and of weight,
+     with a line under its word) or a small one. One drawing per act. -->
+{#snippet act(key: ActKey, big: boolean)}
+  {@const cls = big ? 'piece__big' : 'piece__act'}
+  {#if key === 'call' && call?.phone}<a class={cls} href={telHref(call.phone)} aria-label={t('ahora.call_aria', locale, { name: call.name })}
+      >{#if !big}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+        ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
+      >{/if}<span class="piece__big-word">{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</span
+      >{#if big && leadSub}<span class="piece__big-sub">{leadSub}</span>{/if}</a
+    >{:else if key === 'map'}<MapLink class={cls} parts={mapParts} changeIn="settings"
+      >{#if !big}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+        ><path d="M8 14s4.5-4.2 4.5-7.8a4.5 4.5 0 1 0-9 0C3.5 9.8 8 14 8 14Z" /><circle cx="8" cy="6.2" r="1.4" /></svg
+      >{/if}<span class="piece__big-word">{venueMapWord}</span>{#if big && leadSub}<span class="piece__big-sub">{leadSub}</span>{/if}</MapLink
+    >{:else if key === 'stay' && stayMap}<MapLink class={cls} parts={stayMap} changeIn="settings" testid="desk-stay-map"
+      >{#if !big}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+        ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
+      >{/if}<span class="piece__big-word">{t('stay.map', locale)}</span></MapLink
+    >{:else if key === 'eat'}<button type="button" class={cls} data-testid="desk-eat" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}
+      >{#if !big}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+        ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
+      >{/if}<span class="piece__big-word">{t('eat.act', locale)}</span></button
+    >{:else if key === 'board' && boardHref}<a class={cls} href={boardHref} data-testid="desk-next-board"
+      ><span class="piece__big-word">{boardNew === 1 ? t('desk.next_board_one', locale) : t('desk.next_board', locale, { n: boardNew })}</span></a
+    >{:else if key === 'expense'}<button type="button" class={cls} data-testid="desk-add-expense" onclick={() => creation.openExpense()}
+      ><span class="piece__big-word">{t('today.add_expense', locale)}</span></button
+    >{/if}
 {/snippet}
 
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
@@ -794,15 +949,22 @@
            tapping it opens the same pieces in the sheet, in the same order.
            1 · What it is and when: the head (the same title as the ficha,
            `$lib/day-head`) and the day's running order. -->
-      <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}>{@render mark(head?.eyeProject)}{headEye}</span>
-      <!-- The headline is read again when the minute ticks: polite, never twice a minute.
-           An option leans, the headline and the line under it (design-system
-           rule 18); with several shows the headline is the day's: only a row leans. -->
+      <!-- Whose (the monogram) and when, from now: «Ahora» with a step of
+           weight, «En 1 h 20 min», «Hoy» (ADR-310). -->
+      <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}
+        >{@render mark(head?.eyeProject)}<span class="piece__rel" class:piece__rel--now={head?.eyeNow}>{headEye}</span></span
+      >
+      <!-- THE PHRASE AND ITS HOUR (ADR-310): «Viaje a Palma» and the event's
+           hour at its size; a trip without its hour has a gap in its place.
+           Read again when the minute ticks: polite, never twice a minute.
+           An option leans, the phrase and the line under it (rule 18). -->
       <div class="piece__lead" aria-live="polite" data-testid="desk-next-now">
-        <svelte:element this={headHref ? 'a' : 'span'} href={headHref} class="piece__what" class:guess={leans} data-testid="desk-next-what"
-          >{headWhat}</svelte:element
+        <svelte:element this={headHref ? 'a' : 'span'} href={headHref} class="piece__what" data-testid="desk-next-what"
+          ><Phrase phrase={headPhrase} {leans} /></svelte:element
         >
-        <span class="piece__at">{headAt}</span>
+        {#if gapTrip}<HourGap chooser={gapLive ? chooserOf(gapTrip.id) : null} urgent={gapLive && cardAmber.holds} {locale} testid="desk-hour-gap" />{:else if headAt}<span
+            class="piece__at">{headAt}</span
+          >{/if}
       </div>
       {#if sub || rest}
         <div class="piece__sub">
@@ -820,20 +982,22 @@
           {#if dayDoor}<a href={dayDoor} data-testid="desk-see-all">{t('desk.see_all_n', locale, { n: many.count })} →</a>{/if}
         </p>
       {/if}
-      {#if agenda.points.length > 1 && (!many || many.left.length > 0)}
-        <ol class="piece__day" class:piece__day--many={many} class:piece__day--folded={pastFold} data-testid="desk-agenda">
-          {#if pastN > 1}
-            <!-- On a phone what has gone by folds to one line (ADR-256), so the
-                 facts and Llamar/Mapa come up; on a desktop it never shows. -->
-            <li class="piece__row piece__row--past piece__before">
-              <span class="piece__h"></span>
-              <button type="button" class="piece__rowwhat piece__before-btn" aria-expanded={!pastFold} onclick={() => (pastOpen = !pastOpen)}
-                >{t(pastFold ? 'desk.before_n' : 'desk.before_hide', locale, { n: pastN })}</button
+      {#if strip.length > 0}
+        <!-- A DAY OF TOUR (ADR-310): the day in parts; what is now in ink, its
+             thick rule and its word, never by colour alone. -->
+        <ol class="piece__strip" aria-label={t('desk.strip_aria', locale)} data-testid="desk-strip">
+          {#each strip as c (c.key)}
+            <li>
+              <svelte:element this={c.href ? 'a' : 'span'} href={c.href} class="piece__cell" aria-current={c.now ? 'time' : undefined}
+                ><span>{c.now && doing ? t('desk.strip_now', locale, { what: c.word }) : c.word}</span><span class="piece__cell-h">{c.h}</span></svelte:element
               >
             </li>
-          {/if}
+          {/each}
+        </ol>
+      {:else if agenda.points.length > 1 && (!many || many.left.length > 0)}
+        <ol class="piece__day" class:piece__day--many={many} data-testid="desk-agenda">
           {#each agenda.points as p, i (p.key)}
-            {#if (!many || !agenda.past[i]) && rowsShown.has(i) && i !== headSaid}
+            {#if (!many || !agenda.past[i]) && rowsShown.has(i)}
             {@const href = rowHref(p)}
             {@const w = rowPlace(p)}
             <!-- Several projects' shows (ADR-207): a show's own row says whose, not «Show». -->
@@ -852,7 +1016,9 @@
                     ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
                   >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
-                >{/if}
+                >{/if}{#if !shows && i === agenda.focus && doing && agenda.until}<span class="piece__until"
+                    >{t('desk.until', locale, { time: hour(agenda.until, p.tz) })}</span
+                  >{/if}
               </svelte:element>
               {#if pieces.has('detail') && p.what.of === 'stage' && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
             </li>
@@ -892,6 +1058,10 @@
           {locale}
           variant="piece"
           said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
+          chooser={gapTrip?.id === d.trip.id ? chooserOf(d.trip.id) : null}
+          onlead={(lead) => {
+            if (tdepLead[d.trip.id] !== lead) tdepLead = { ...tdepLead, [d.trip.id]: lead };
+          }}
           onasklocation={(asks) => {
             if (locAsk[d.trip.id] !== asks) locAsk = { ...locAsk, [d.trip.id]: asks };
           }}
@@ -913,50 +1083,17 @@
         </div>
       {/if}
 
-      <!-- 3 · Where: the thumb's acts («Mapa · teatro», «Mapa · hotel»,
-           Llamar, Comer), with the board, who goes and «+ Gasto». -->
-      {#if boardHref || whoHref || expenseOn || acts}
-        <div class="piece__foot" class:piece__foot--paired={Boolean((boardHref || whoHref || expenseOn) && actsN === 1)}>
-          {#if boardHref || whoHref || expenseOn}
-            <span class="piece__links">
-              {#if boardHref}<a href={boardHref} data-testid="desk-next-board"
-                  >{boardNew === 1 ? t('desk.next_board_one', locale) : t('desk.next_board', locale, { n: boardNew })} →</a
-                >{/if}
-              {#if whoHref}<a class="hit" href={whoHref}>{t('commitment.who_goes', locale)} →</a>{/if}
-              {#if expenseOn}<button type="button" class="hit" data-testid="desk-add-expense" onclick={() => creation.openExpense()}
-                  >{t('today.add_expense', locale)}</button
-                >{/if}
-            </span>
-          {/if}
-
-          {#if acts}
-            <!-- At the thumb on a phone (design-system rule 13): equal parts across the width.
-                 On a desktop, a single action hugs its label instead of stretching 350px wide. -->
-            <nav class="piece__acts" class:piece__acts--single={actsN === 1} aria-label={t('ahora.actions', locale)} data-testid="desk-acts">
-              {#if call?.phone}<a class="piece__act" href={telHref(call.phone)} aria-label={t('ahora.call_aria', locale, { name: call.name })}
-                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-                    ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
-                  >{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</a
-                >{/if}
-              {#if map}<MapLink class="piece__act" parts={mapParts} changeIn="settings"
-                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-                    ><path d="M8 14s4.5-4.2 4.5-7.8a4.5 4.5 0 1 0-9 0C3.5 9.8 8 14 8 14Z" /><circle cx="8" cy="6.2" r="1.4" /></svg
-                  >{venueMapWord}</MapLink
-                >{/if}
-              {#if stayMap}<MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
-                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-                    ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
-                  >{t('stay.map', locale)}</MapLink
-                >{/if}
-              {#if eatOn}<button type="button" class="piece__act" data-testid="desk-eat" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}
-                  ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
-                    ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
-                  >{t('eat.act', locale)}</button
-                >{/if}
-            </nav>
-          {/if}
-        </div>
+      <!-- 3 · ONE BIG ACTION AND TWO SMALL (ADR-310), at the thumb (rule 13):
+           the big one is what touches now; the small ones, equal. -->
+      {#if leadKey}<div class="piece__lead-act" data-testid="desk-lead">{@render act(leadKey, true)}</div>{/if}
+      {#if smallKeys.length > 0}
+        <nav class="piece__acts" class:piece__acts--single={smallKeys.length === 1} aria-label={t('ahora.actions', locale)} data-testid="desk-acts">
+          {#each smallKeys as k (k)}{@render act(k, false)}{/each}
+        </nav>
       {/if}
+
+      <!-- 6 · What is missing, one line at the foot (ADR-310). -->
+      <CardFalta items={falta} moreHref={faltaHref} holds={cardAmber.holds && !gapTrip} saved={faltaSaved} {locale} />
 
       <!-- 4 and 5 · Who and the detail: in the ficha; here only when the
            company turns them on (`$lib/ficha`, a later migration). -->
@@ -1147,21 +1284,33 @@
     text-transform: uppercase;
     color: var(--surface-focus-muted);
   }
+  /* «Ahora» says so with a step of weight and the full ink, never by colour alone. */
+  .piece__rel--now {
+    color: var(--text-color);
+    font-weight: var(--today-weight);
+  }
   .piece--hollow .piece__eye {
     color: var(--text-faint);
   }
-  /* What and its hour, one size (rule 6). */
+  /* The phrase and its hour, one size (rule 6, ADR-310). The gap of a
+     missing hour drops under the phrase when the line has no room. */
   .piece__lead {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-s);
+    justify-content: space-between;
+    gap: var(--space-xs) var(--space-s);
     font-family: var(--font-display);
     font-size: var(--display-piece);
     line-height: 1.02;
   }
   .piece__what {
+    flex: 1 1 10rem; /* the phrase's least before the gap drops under it */
+    min-inline-size: 0;
     text-wrap: balance;
+  }
+  .piece__lead :global(.gap) {
+    align-self: center;
   }
   /* The whole piece is a door (desktop and mobile): clicking/tapping anywhere
      on the card opens the headline's pase; nested links and action buttons sit
@@ -1190,6 +1339,7 @@
     outline-offset: var(--focus-offset);
   }
   .piece__at {
+    flex: none;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
@@ -1313,27 +1463,6 @@
     color: var(--surface-focus-faint);
     --leg-faint: var(--surface-focus-faint);
   }
-  .piece__before-btn {
-    min-block-size: var(--touch-target);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: inherit;
-    font: inherit;
-    text-align: start;
-    cursor: pointer;
-  }
-  .piece__day--folded .piece__row--past:not(.piece__before) {
-    display: none;
-  }
-  @media (min-width: 48rem) {
-    .piece__day--folded .piece__row--past:not(.piece__before) {
-      display: grid;
-    }
-    .piece__before {
-      display: none;
-    }
-  }
   /* WHAT IS NEXT, WITHOUT A BLOCK (Marco, 29 and 30-11): no fill, no bar,
      no bold. Its hour in the piece's full ink (the others are faint) and a
      dot hung in the margin before it, so the column of hours stays exact.
@@ -1393,6 +1522,47 @@
     color: inherit;
     text-decoration-color: currentColor;
   }
+  /* «hasta 19h»: the stop you are in says until when (amended rule 6). */
+  .piece__until {
+    margin-inline-start: var(--space-xs);
+    font-size: var(--text-s);
+    color: var(--text-muted);
+  }
+  /* THE STRIP of a day of tour (ADR-310): equal cells; now is ink, a thick rule, its word. */
+  .piece__strip {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: var(--space-xs);
+    margin: 0;
+    padding: var(--space-s) 0 0;
+    list-style: none;
+    border-block-start: var(--line-hairline) solid var(--border-color-light);
+  }
+  .piece__cell {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    gap: var(--space-2xs);
+    align-content: start;
+    min-block-size: var(--touch-target);
+    padding-block-start: var(--space-xs);
+    border-block-start: var(--line) solid var(--border-color-light);
+    font-size: var(--text-s);
+    line-height: 1.3;
+    color: var(--text-muted);
+    text-decoration: none;
+  }
+  .piece__cell[aria-current] {
+    border-block-start-color: var(--text-color);
+    color: var(--text-color);
+    font-weight: var(--today-weight);
+  }
+  .piece__cell-h {
+    font-family: var(--font-mono);
+    letter-spacing: var(--mono-letter-spacing);
+    font-variant-numeric: tabular-nums;
+  }
   .piece__rowwhat {
     min-inline-size: 0;
     text-decoration: none;
@@ -1451,52 +1621,43 @@
   .piece__left-head + .piece__day--many {
     border-block-start: 0;
   }
-  .piece__foot {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-s);
-  }
-  .piece__links {
+  /* THE BIG ACTION (ADR-310): the whole width, a step of fill and of
+     weight over the small ones; what it opens said under its word. */
+  .piece__lead-act {
     position: relative;
     z-index: 2;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-xs) var(--space-s);
-    margin-inline-start: calc(-1 * var(--space-xs));
-    font-size: var(--text-s);
+    display: grid;
   }
-  .piece__links a,
-  .piece__links button {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--touch-target);
+  .piece__lead-act :global(.piece__big) {
+    display: grid;
+    justify-items: center;
+    align-content: center;
     gap: var(--space-2xs);
-    padding: var(--space-2xs) var(--space-xs);
-    border-radius: var(--radius-m);
-    color: var(--surface-focus-muted);
-    text-decoration: none;
-    transition:
-      background var(--transition),
-      color var(--transition);
-  }
-  .piece__links button {
+    min-block-size: var(--pass-act-gig);
+    padding: var(--space-s) var(--space-m);
     border: 0;
-    background: none;
+    border-radius: var(--radius-l);
+    background: var(--surface-focus-act-lead);
+    color: inherit;
     font: inherit;
+    text-align: center;
+    text-decoration: none;
     cursor: pointer;
+    transition: background var(--transition);
   }
-  @media (hover: hover) and (pointer: fine) {
-    .piece__links a:hover,
-    .piece__links button:hover {
-      background: var(--surface-focus-act);
-      color: var(--surface-focus-ink);
-      text-decoration: none;
-    }
-    .piece__links a:active,
-    .piece__links button:active {
-      background: var(--surface-focus-act-hover);
-    }
+  .piece__lead-act :global(.piece__big:hover) {
+    background: var(--surface-focus-act-hover);
+    text-decoration: none;
+  }
+  .piece__lead-act :global(.piece__big-word) {
+    font-size: var(--text-l);
+    font-weight: var(--lead-weight);
+    line-height: 1.25;
+  }
+  .piece__lead-act :global(.piece__big-sub) {
+    font-size: var(--text-s);
+    color: var(--text-muted);
+    line-height: 1.35;
   }
   .piece__acts {
     position: relative;
@@ -1507,6 +1668,9 @@
   }
   /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */
   .piece__acts :global(.piece__act) {
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1530,21 +1694,6 @@
     flex: none;
     opacity: 0.85;
   }
-  /* Desktop: a single action (Map alone, or Call alone) hugs its label and
-     pairs cleanly beside «Who goes →» instead of stretching 350px wide. */
-  @media (min-width: 48rem) {
-    .piece__foot--paired {
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-m);
-    }
-    .piece__acts--single {
-      display: flex;
-      justify-content: flex-end;
-    }
-  }
-
   .piece__late {
     position: relative;
     z-index: 2;

@@ -48,6 +48,9 @@
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import TravelStages, { stagesQuery } from '$lib/components/planner/TravelStages.svelte';
   import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import HourGap from '$lib/components/HourGap.svelte';
+  import { datePhrase, phraseText } from '$lib/phrase';
+  import { needsHour } from '$lib/departure';
   import StayBlock from '$lib/components/StayBlock.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
@@ -255,11 +258,20 @@
   let mapParts = $derived(row ? [row.venue_name, row.city] : []);
   /* THE FICHA (ADR-307): the same title as the card and the slip. A trip is
      named by its ends (ADR-257) and its own title goes under it. */
-  let fichaTitle = $derived(isTrip && passPlace ? passPlace : title);
-  let tripSubtitle = $derived(isTrip && row?.title && row.title !== fichaTitle ? row.title : null);
+  /* THE PHRASE (ADR-310): «Viaje a Palma», «Ensayo en La Nau», the same as
+     the card; the kind is in it, so the line above says when (and a trip's way). */
+  let fichaPhrase = $derived(row ? datePhrase(row, (k) => t(k, locale)) : null);
+  let fichaTitle = $derived(fichaPhrase ? phraseText(fichaPhrase) : title);
+  let tripSubtitle = $derived(isTrip && row?.title && fichaPhrase?.place !== row.title ? row.title : null);
   let eyeLine = $derived(
-    `${kindWord}${isTrip && row?.travel_direction ? ` · ${t(`create.direction_${row.travel_direction}`, locale)}` : ''} · ${passWhen}`,
+    `${passWhen ? passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1) : ''}${isTrip && row?.travel_direction ? ` · ${t(`create.direction_${row.travel_direction}`, locale)}` : ''}`,
   );
+  /* A trip without its hour: a gap in the hour's place, whose chooser is
+     its `TripDeparture` (ADR-310). */
+  let tripTz = $derived(row?.venue?.timezone || tz);
+  let gapped = $derived(Boolean(isTrip && row && $stages.isSuccess && needsHour({ ...row, stages: $stages.data.stages }, tripTz)));
+  let tdepLead = $state<'ask' | 'now' | null>(null);
+  let chooserId = $derived(`sheet-hour-${id}`);
   let whenText = $derived.by(() => {
     if (!info) return '';
     const tag = LOCALE_TAG[locale];
@@ -317,10 +329,24 @@
   >{#if passTimeEnd}{' · '}{passTimeEnd}{/if}{#if tripSubtitle}{' · '}{tripSubtitle}{/if}
 {/snippet}
 
+<!-- The hour's gap (ADR-310): live while the trip asks for it. -->
+{#snippet hourGap()}
+  <HourGap chooser={tdepLead === 'ask' ? chooserId : null} {locale} testid="ficha-hour-gap" />
+{/snippet}
+
 <!-- 2 · What touches now: «¿A qué hora salís?», «Salimos ahora» (ADR-297). -->
 {#snippet nowPiece()}
   {#if row && $stages.isSuccess}
-    <TripDeparture trip={{ ...row, stages: $stages.data.stages }} tz={row.venue?.timezone || tz} {viewerTz} now={new Date()} {locale} act />
+    <TripDeparture
+      trip={{ ...row, stages: $stages.data.stages }}
+      tz={tripTz}
+      {viewerTz}
+      now={new Date()}
+      {locale}
+      act
+      chooser={gapped ? chooserId : null}
+      onlead={(lead) => (tdepLead = lead)}
+    />
   {/if}
 {/snippet}
 
@@ -488,6 +514,8 @@
       project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null } : null}
       eye={eyeLine}
       title={fichaTitle}
+      phrase={fichaPhrase}
+      gap={gapped ? hourGap : undefined}
       at={passTime}
       subline={whenLine}
       label={t('pass.label_date', locale)}

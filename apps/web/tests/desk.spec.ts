@@ -213,21 +213,20 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await sweep(page, wsId);
   });
 
-  // ADR-133: a show on the card opens «Who goes» in its sheet. Since ADR-150
-  // the card is the moment (what you do now), so it draws no cast line.
-  test('«Next up» on a show: «Who goes» to the sheet', async ({ page }) => {
+  // ADR-310: one big action and two small; «Who goes» is the open ficha's
+  // (no link on the card), and what is missing is one line at its foot.
+  test('the card: one big action, two small, «Falta» in one line', async ({ page }) => {
     await page.goto(DESK);
     await waitForLoaded(page);
     const card = page.getByTestId('desk-next');
     test.skip((await card.count()) === 0, 'Nothing within two weeks to draw a card for.');
     await expect(card.locator('.cast-line')).toHaveCount(0);
-    const who = card.getByRole('link', { name: /^Who goes/ });
-    // Not a show (a trip, a press call): no link (the Day's law).
-    if ((await who.count()) === 0) return;
-    await expect(who).toHaveAttribute('href', /\/performance\/[^/]+#who-goes$/);
-    await who.click();
-    await page.waitForURL(/#who-goes$/);
-    await expect(page.locator('#who-goes')).toBeVisible();
+    await expect(card.getByRole('link', { name: /^Who goes/ })).toHaveCount(0);
+    expect(await card.getByTestId('desk-lead').count()).toBeLessThanOrEqual(1);
+    const small = card.getByTestId('desk-acts');
+    if (await small.count()) expect(await small.locator(':scope > a, :scope > button').count()).toBeLessThanOrEqual(2);
+    const falta = card.getByTestId('desk-falta');
+    if (await falta.count()) await expect(falta.locator('.falta__line')).toHaveCount(1);
   });
 
   // ADR-307 and ADR-309: the card is the day's ficha folded. A day of two or
@@ -262,22 +261,22 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await expect(peek).toBeHidden();
   });
 
-  // ADR-207: the headline says whose, an option leans whole (word, «?» and
-  // place in one italic), and with several shows none weighs more.
-  test('the piece: whose in the headline, an option leans whole, several shows weigh the same', async ({ page }) => {
+  // ADR-310 (amends ADR-207): the headline is the phrase, «Trip to Palma»,
+  // the kind light and the place with weight; an option leans whole (word,
+  // «?» and place in one italic); with several shows none weighs more.
+  test('the piece: the phrase in the headline, an option leans whole, several shows weigh the same', async ({ page }) => {
     await page.goto(DESK);
     await waitForLoaded(page);
     const card = page.getByTestId('desk-next');
     test.skip((await card.count()) === 0, 'Nothing today to draw the piece for.');
     const what = card.getByTestId('desk-next-what');
-    await expect(what).not.toHaveText(/^(Performance|Show|Concert)\??$/);
+    await expect(what.locator('.phrase')).toHaveCount(1);
+    await expect(what.locator('.phrase__place')).toHaveCount(1);
     for (const g of await card.locator('.piece__rowwhat .guess').all()) await expect(g).toContainText('?');
-    if (await what.evaluate((el) => el.classList.contains('guess'))) {
-      await expect(what).not.toContainText('?');
-      await expect(card.locator('.piece__sub .guess')).toContainText('?');
-    }
-    if (/^\d+ (performances|shows|performances and shows)$/.test((await what.innerText()).trim())) {
-      await expect(what).not.toHaveClass(/guess/);
+    const leaning = what.locator('.phrase.guess');
+    if (await leaning.count()) await expect(leaning).toContainText('?');
+    if (/^\d+ (performances|shows|performances and shows)( at .+)?$/.test((await what.innerText()).trim())) {
+      await expect(leaning).toHaveCount(0);
       await expect(card.locator('.piece__row--on')).toHaveCount(0);
     }
   });
