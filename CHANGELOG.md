@@ -6,6 +6,13 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Noviembre 2026 (en curso)
 
+- **La tarjeta y su ficha, 30-11** (Marco usando producción; PR #109 a #117, ADR-306 a 311):
+  - **La ficha por dentro** (#112, ADR-307): la tarjeta de Hoy y la ficha son una pieza en dos tamaños, con el mismo orden (qué y cuándo, ahora, dónde, quién, detalle, lo que falta, dinero); la cabeza oscura es la tarjeta crecida; se edita tocando el dato con «Guardado · Deshacer»; «Sitios» son los lugares del día; «Comer» se abre en la hoja; acceso directo a la conversación con la sala y al tablón del equipo.
+  - **La comida acordada** (#113, ADR-308): una parada de la escaleta de tipo comida o cena con su sitio; «Quedamos aquí» desde «Comer»; sale en la escaleta, en «Sitios» y primero en «Comer». Migración `20261130100000_meal_slot`.
+  - **La tarjeta dice una frase** (#116, #117; ADR-310, 311): «Viaje a **Palma**», «Función en **Garonne**», con la hora del evento; lo que falta es un hueco que se toca («Salida --:-- Ponla» con tres horas propuestas); «Falta» al pie se resuelve de un toque; una acción grande y dos pequeñas; ningún estado solo por color; y los tokens listos para varios temas.
+  - **Quince fallos de la revisión** (#115, ADR-309): hotel y «Quién va» en días sin función, con una sola cosa en el día se abre su ficha, confirmar o soltar una opción vencida, sin subrayado al pasar el ratón y toda la tarjeta abre la ficha, entre otros.
+  - **La isla** (#110, #111; ADR-306): la ficha «qué ves» con el monograma doble redondeado y tu cuenta al final de la cápsula; «Abrir con» de mapas con «Recordar» como interruptor (#109).
+
 - **Validación en uso del 29-11** (Marco usando producción en el móvil, mano a mano; PR #91 a #105, ADR-293 a 304):
   - **De gira** (#91, #92, #96; ADR-293, 294, 297): la parada apuntada guarda el sitio, quién la puso y su nota; mapas con OpenStreetMap (Geoapify) y TomTom, Google opcional; «¿A qué hora salís?» de un toque, «Salimos ahora», notar la salida con permiso y «Comer cerca de aquí» desde donde estás.
   - **Cuentas** (#93, #102; ADR-295, 301): emitir sin salir, con los datos fiscales que faltan completados en el sitio; un solo aviso de datos fiscales para todos los espacios, que se puede quitar y sigue a la vista donde hace falta; «Hacer factura» siempre visible; «Pagado», «Recordar» y «Hacer factura» como palabras discretas con 44 px.
