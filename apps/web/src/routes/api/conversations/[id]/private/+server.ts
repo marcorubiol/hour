@@ -13,7 +13,8 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgPatch, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
+import { jsonNoStore, UUID_RE } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 
 const BodySchema = v.object({ private: v.boolean() });
 

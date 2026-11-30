@@ -18,7 +18,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { loadThreadMessages } from '$lib/server/threads';
 import type { BoardView, BoloBoard } from '$lib/threads';
 import { json } from '$lib/server/http';

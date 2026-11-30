@@ -12,7 +12,7 @@
 import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, type SupabaseEnv } from '$lib/supabase';
-import { jwtSubject } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { privateFileKey } from '$lib/server/files';
 
 const notFound = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });

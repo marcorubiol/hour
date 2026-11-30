@@ -17,7 +17,8 @@ import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { json, jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
+import { json, jsonNoStore, UUID_RE } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { lookupPlaces, placeProviders } from '$lib/server/place-providers';
 
 const LANGS = new Set(['es', 'ca', 'en', 'fr']);

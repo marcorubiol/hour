@@ -3,7 +3,7 @@
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { allowRequest, clientIp } from '$lib/server/rate-limit';
-import { setSessionCookies, signUp, type SessionEnv } from '$lib/server/session';
+import { setSessionCookies, signUp, type SessionEnv } from '$lib/server/auth';
 import { jsonNoStore } from '$lib/server/http';
 
 const SIGNUP_RULE = { limit: 5, windowSec: 900 };
@@ -39,14 +39,7 @@ export const POST: RequestHandler = async ({ request, cookies, platform }) => {
     return jsonNoStore(
       {
         status: 'signed_in',
-        user: result.user
-          ? {
-              sub: result.user.id,
-              email: result.user.email ?? null,
-              name:
-                (result.user.user_metadata?.full_name as string | undefined) ?? null,
-            }
-          : null,
+        user: result.user,
       },
       201,
     );

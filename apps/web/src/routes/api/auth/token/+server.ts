@@ -14,7 +14,7 @@
  */
 
 import type { RequestHandler } from './$types';
-import { readValidAccessSession, refreshFreshSession, type SessionEnv } from '$lib/server/session';
+import { readValidAccessSession, refreshFreshSession, type SessionEnv } from '$lib/server/auth';
 import { allowRequest, clientIp } from '$lib/server/rate-limit';
 import { jsonNoStore } from '$lib/server/http';
 

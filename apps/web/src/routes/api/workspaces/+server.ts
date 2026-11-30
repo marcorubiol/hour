@@ -20,7 +20,7 @@ import type { Tables } from '$lib/db-types';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { withMyRole, type OwnMembership } from '$lib/workspace-role';
 
 const QuerySchema = v.object({

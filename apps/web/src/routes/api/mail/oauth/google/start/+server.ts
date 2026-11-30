@@ -14,7 +14,8 @@ import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { importMailKey, pkcePair, randomToken } from '$lib/server/mail/crypto';
 import { mailConfigured } from '$lib/server/mail/db';
 import { googleAuthUrl } from '$lib/server/mail/gmail';
-import { jwtSubject, UUID_RE } from '$lib/server/http';
+import { UUID_RE } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { FLOW_TTL_MS, safeReturnPath, withQuery, writeFlow } from '$lib/server/mail/oauth';
 
 export const GET: RequestHandler = async ({ request, url, cookies, platform }) => {

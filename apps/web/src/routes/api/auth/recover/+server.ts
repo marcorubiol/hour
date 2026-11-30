@@ -14,7 +14,7 @@
 
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
-import { requestRecovery, type SessionEnv } from '$lib/server/session';
+import { requestRecovery, type SessionEnv } from '$lib/server/auth';
 import { allowRequest, clientIp, hashKey } from '$lib/server/rate-limit';
 import { jsonNoStore } from '$lib/server/http';
 

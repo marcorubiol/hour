@@ -1,7 +1,7 @@
 # Recuperar la contraseña: lo que pide el panel de Supabase
 
 > Tarea 132 (2026-11-11). El código está en `routes/api/auth/recover`, `routes/api/auth/reset`,
-> `$lib/server/session.ts` (`requestRecovery`, `verifyRecovery`, `updatePassword`) y el modo `recover` / `reset` de
+> `$lib/server/auth` (`requestRecovery`, `verifyRecovery`, `updatePassword`) y el modo `recover` / `reset` de
 > `routes/login`. Nunca se toca `auth.users` a mano: todo pasa por Supabase Auth.
 
 ## Cómo funciona

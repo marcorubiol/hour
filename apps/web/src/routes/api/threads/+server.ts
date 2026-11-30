@@ -13,7 +13,7 @@ import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
 import { type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { loadThreadFeed } from '$lib/server/threads';
 import { json } from '$lib/server/http';
 

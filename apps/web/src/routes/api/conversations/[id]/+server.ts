@@ -32,7 +32,7 @@ import {
 import { pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { isSolo } from '$lib/organization-record';
 import { pgErrorResponse } from '$lib/server/errors';
-import { jwtSubject } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { TURN_EMBEDS, setLastTurnEmbed } from '$lib/server/conversation-overview';
 import { json } from '$lib/server/http';
 

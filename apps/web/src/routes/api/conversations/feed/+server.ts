@@ -16,7 +16,7 @@ import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
 import { type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { loadConversationFeed } from '$lib/server/conversation-feed';
 import { json } from '$lib/server/http';
 import { ALL, TAG_KEY_RE, TEAM } from '$lib/conversation-tags';

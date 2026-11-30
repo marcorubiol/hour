@@ -23,7 +23,7 @@ import { roadsheetTeam } from '$lib/roadsheet-late';
 import { PostgrestError, pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { rezoneScheduleInDoc } from '$lib/server/collab-schedule';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import {
   SCHEDULE_SLOT_EMBED,
   TIMESLOT_FIELDS,

@@ -14,7 +14,7 @@ import {
   passwordGrant,
   setSessionCookies,
   type SessionEnv,
-} from '$lib/server/session';
+} from '$lib/server/auth';
 import {
   allowNativeRequest,
   allowRequest,
@@ -77,16 +77,5 @@ export const POST: RequestHandler = async ({ request, cookies, platform }) => {
   }
 
   setSessionCookies(cookies, result.grant);
-  const user = result.grant.user
-    ? {
-        sub: result.grant.user.id,
-        email: result.grant.user.email ?? null,
-        name:
-          (result.grant.user.user_metadata?.display_name as string | undefined) ??
-          (result.grant.user.user_metadata?.full_name as string | undefined) ??
-          (result.grant.user.user_metadata?.name as string | undefined) ??
-          null,
-      }
-    : null;
-  return json({ user });
+  return json({ user: result.grant.user ?? null });
 };

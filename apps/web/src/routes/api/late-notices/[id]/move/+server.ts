@@ -20,7 +20,7 @@ import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { MomentChangedError, moveMomentInDoc } from '$lib/server/collab-schedule';
 
 const IdSchema = v.pipe(v.string(), v.uuid());

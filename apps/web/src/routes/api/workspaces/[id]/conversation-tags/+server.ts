@@ -22,7 +22,8 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgInsert, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse, type PgErrorMapEntry } from '$lib/server/errors';
-import { jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
+import { jsonNoStore, UUID_RE } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import {
   TAG_LABEL_MAX,
   newTagProblem,

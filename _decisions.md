@@ -10494,3 +10494,33 @@ agotó el presupuesto de Disk IO. Según `pg_stats` (análisis del 21-11), el 94
 
 **Cómo se revierte.** `build/runbooks/rollback-20261130-audit-log-retention.sql` y quitar la llamada del cron. Lo
 purgado vuelve solo de la copia previa.
+
+## [2026-11-30] ADR-318 · La autenticación, detrás de una interfaz propia
+
+**Contexto.** El informe del 30-11 (`research/infra/2026-11-30-coste-base-al-escalar.md`) concluye que Hour depende de
+Supabase sobre todo en Auth: el hook que mete el espacio en el token, 540 `auth.uid()` y 90 FK a `auth.users` en las
+migraciones. Inventario completo en `build/plans/2026-11-30-auth-interfaz.md`.
+
+**Decidido por Marco (30-11).** Seguir en Supabase, pero sin quedar atrapados: cambiar de proveedor de autenticación
+tiene que ser cambiar una pieza, no la app.
+1. **En la app**, todo lo de la autenticación pasa por `$lib/server/auth` (se importa `index.ts`, nunca un fichero de
+   dentro). El proveedor vive en `lib/server/auth/supabase.ts`, el único fichero que llama a `/auth/v1`; las rutas ven
+   `SessionUser { sub, email, name }`, nunca el `user_metadata` de Supabase. El navegador sigue hablando solo con
+   `/api/auth/*` (`lib/session.svelte.ts`).
+2. **En la base**, desde `20261130300000`: lo nuevo dice el usuario con `public.current_user_id()` (dentro de un
+   SELECT) y el espacio con `public.current_workspace_id()`; ni `auth.uid()` ni `auth.jwt()`. Ninguna FK nueva a
+   `auth.users`: una columna de usuario referencia `public.user_profile(user_id)`. Ninguna lectura nueva de
+   `auth.users`. Una línea que tenga que nombrar `auth.*` lleva `-- auth-directo: <motivo>`.
+3. Lo existente no se reescribe en bloque: 540 cambios sin otra razón son riesgo sin beneficio. Se cambia al tocarlo
+   por otro motivo, y el día de migrar basta con que la base nueva tenga `auth.uid()`.
+
+**La guarda.** `apps/web/src/lib/server/auth/auth-guard.test.ts` (en `test:unit`) falla con una fuga del proveedor en
+la app o una referencia directa a `auth.*` en una migración nueva.
+
+**Esquema.** `20261130300000_current_user_id_wrapper`: `public.current_user_id()` (existía sin usos) pasa a
+`SECURITY INVOKER` con `EXECUTE` para `anon`, `authenticated` y `service_role`. Sin políticas ni datos que cambien.
+Rollback en `build/runbooks/rollback-20261130-current-user-id.sql`; test RLS `current-user-id`.
+
+**Sin cambio de comportamiento.** Mismas peticiones y respuestas; `CACHE_SCHEMA` sigue igual.
+
+**Cómo se revierte.** Revertir el PR; si la migración ya está aplicada, el rollback antes.
