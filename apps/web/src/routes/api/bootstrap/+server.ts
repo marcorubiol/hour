@@ -27,7 +27,7 @@ import { TURN_EMBEDS, setLastTurnEmbed } from '$lib/server/conversation-overview
 import { fetchMissingFacts, type MissingFacts } from '$lib/server/missing-facts';
 import { fetchPerformanceRosters } from '$lib/server/rosters';
 import { jsonNoStore } from '$lib/server/http';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import type { SetAside } from '$lib/set-aside';
 
 const DAY_MS = 86_400_000;

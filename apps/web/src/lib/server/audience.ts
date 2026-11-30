@@ -5,7 +5,7 @@
  */
 
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import { jwtSubject } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import {
   alsoSubscribed,
   type AudienceAccess,

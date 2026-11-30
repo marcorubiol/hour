@@ -14,7 +14,8 @@ import { pgPostRpc, PostgrestError, type SupabaseEnv } from '$lib/supabase';
 import { encryptSecret, importMailKey, MAIL_TOKEN_KEY_VERSION, refreshTokenAad } from '$lib/server/mail/crypto';
 import { mailConfigured } from '$lib/server/mail/db';
 import { exchangeGoogleCode, googleAdapter, hasRequiredScopes } from '$lib/server/mail/gmail';
-import { jsonNoStore, jwtSubject } from '$lib/server/http';
+import { jsonNoStore } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { clearFlow, readFlow } from '$lib/server/mail/oauth';
 import { runMailSync } from '$lib/server/mail/sync';
 

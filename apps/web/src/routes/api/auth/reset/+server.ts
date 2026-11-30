@@ -14,12 +14,11 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import {
   grantFromTokens,
-  grantUser,
   setSessionCookies,
   updatePassword,
   verifyRecovery,
   type SessionEnv,
-} from '$lib/server/session';
+} from '$lib/server/auth';
 import { allowRequest, clientIp } from '$lib/server/rate-limit';
 import { jsonNoStore } from '$lib/server/http';
 
@@ -71,5 +70,5 @@ export const POST: RequestHandler = async ({ request, cookies, platform }) => {
   }
 
   setSessionCookies(cookies, grant);
-  return jsonNoStore({ user: grantUser(updated.user ?? grant.user) });
+  return jsonNoStore({ user: updated.user ?? grant.user ?? null });
 };

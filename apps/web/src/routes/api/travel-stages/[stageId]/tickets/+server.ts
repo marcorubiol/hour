@@ -20,7 +20,8 @@ import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { privateFileFromUrl } from '$lib/server/files';
-import { json, jwtSubject } from '$lib/server/http';
+import { json } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import type { TravelTicket } from '$lib/travel-stage';
 
 const Id = v.pipe(v.string(), v.uuid());

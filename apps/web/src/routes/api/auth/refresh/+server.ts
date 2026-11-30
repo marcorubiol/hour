@@ -8,7 +8,7 @@
  */
 
 import type { RequestHandler } from './$types';
-import { ensureFreshSession, type SessionEnv } from '$lib/server/session';
+import { ensureFreshSession, type SessionEnv } from '$lib/server/auth';
 import { allowRequest, clientIp } from '$lib/server/rate-limit';
 import { jsonNoStore } from '$lib/server/http';
 

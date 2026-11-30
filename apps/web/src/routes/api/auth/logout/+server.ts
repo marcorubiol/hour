@@ -11,7 +11,7 @@ import {
   clearSessionCookies,
   revokeSession,
   type SessionEnv,
-} from '$lib/server/session';
+} from '$lib/server/auth';
 
 export const POST: RequestHandler = async ({ cookies, platform }) => {
   const at = cookies.get(ACCESS_COOKIE);

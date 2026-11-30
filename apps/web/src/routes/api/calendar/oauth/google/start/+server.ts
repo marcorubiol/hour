@@ -9,7 +9,7 @@ import type { RequestHandler } from './$types';
 import { redirect } from '@sveltejs/kit';
 import { extractAccessToken } from '$lib/auth';
 import { normalizeAlarmMode } from '$lib/calendar-events';
-import { jwtSubject } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { calendarPkcePair, importCalendarKey, randomCalendarToken } from '$lib/server/calendar/crypto';
 import { googleCalendarAuthUrl } from '$lib/server/calendar/google';
 import {

@@ -49,7 +49,7 @@ import {
 } from '$lib/server/performance-bundle';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { STAY_SELECT, type Stay } from '$lib/stay';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 

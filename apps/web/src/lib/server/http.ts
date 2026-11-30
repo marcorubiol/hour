@@ -8,8 +8,6 @@
  * passes its own day-long private cache through `headers`.
  */
 
-import { decodeJwtPayload } from './session';
-
 const JSON_TYPE = 'application/json; charset=utf-8';
 
 /** A JSON answer; `headers` adds to the content type (a cache policy, mostly). */
@@ -22,12 +20,6 @@ export function json(body: unknown, status = 200, headers?: Record<string, strin
 
 export function jsonNoStore(body: unknown, status = 200): Response {
   return json(body, status, { 'cache-control': 'no-store' });
-}
-
-/** El `sub` del JWT (ya validado por PostgREST en cada llamada que importa). */
-export function jwtSubject(jwt: string): string | null {
-  const sub = decodeJwtPayload(jwt)?.sub;
-  return typeof sub === 'string' && sub ? sub : null;
 }
 
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

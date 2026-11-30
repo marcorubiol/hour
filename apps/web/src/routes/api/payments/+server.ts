@@ -15,7 +15,7 @@ import { extractAccessToken } from '$lib/auth';
 import { PaymentCreateSchema, type PaymentItem } from '$lib/money';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { json } from '$lib/server/http';
 
 const QuerySchema = v.object({

@@ -9,7 +9,8 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgGet, pgPostRpc, PostgrestError, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse, type PgErrorMapEntry } from '$lib/server/errors';
-import { jsonNoStore, jwtSubject, UUID_RE } from '$lib/server/http';
+import { jsonNoStore, UUID_RE } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { audienceAccess } from '$lib/server/audience';
 import type { AudienceAccess } from '$lib/audience';
 import {

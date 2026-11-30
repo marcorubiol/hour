@@ -7,7 +7,8 @@
 import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import { jsonNoStore, jwtSubject } from '$lib/server/http';
+import { jsonNoStore } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import {
   CALENDAR_KEY_VERSION,
   calendarCredentialAad,

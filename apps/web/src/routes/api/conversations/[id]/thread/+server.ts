@@ -16,7 +16,7 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { decodeJwtPayload } from '$lib/server/session';
+import { decodeJwtPayload } from '$lib/server/auth';
 import { loadConversationThread } from '$lib/server/threads';
 import { json } from '$lib/server/http';
 

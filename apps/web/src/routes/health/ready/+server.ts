@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import type { SupabaseEnv } from '$lib/supabase';
+import { authHealth, type SessionEnv } from '$lib/server/auth';
 
 /**
  * Readiness probe (Phase 0.9) — "can this Worker serve real traffic".
@@ -18,16 +18,8 @@ export const GET: RequestHandler = async ({ platform }) => {
     });
 
   if (!platform?.env) return json({ ok: false, checks: { platform: 'unavailable' } }, 503);
-  const env = platform.env as unknown as SupabaseEnv;
+  const env = platform.env as unknown as SessionEnv;
 
-  try {
-    const res = await fetch(`${env.PUBLIC_SUPABASE_URL}/auth/v1/health`, {
-      headers: { apikey: env.PUBLIC_SUPABASE_ANON_KEY },
-      signal: AbortSignal.timeout(3000),
-    });
-    if (!res.ok) return json({ ok: false, checks: { supabase: `status_${res.status}` } }, 503);
-    return json({ ok: true, checks: { supabase: 'ok' } }, 200);
-  } catch {
-    return json({ ok: false, checks: { supabase: 'unreachable' } }, 503);
-  }
+  const health = await authHealth(env);
+  return json({ ok: health === 'ok', checks: { supabase: health } }, health === 'ok' ? 200 : 503);
 };

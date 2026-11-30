@@ -8,7 +8,8 @@ import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
-import { jsonNoStore, jwtSubject } from '$lib/server/http';
+import { jsonNoStore } from '$lib/server/http';
+import { jwtSubject } from '$lib/server/auth';
 import { CALENDAR_ALARM_MODES } from '$lib/personal-calendar';
 import {
   CALENDAR_KEY_VERSION,

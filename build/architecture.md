@@ -128,6 +128,14 @@ roles distintos sin mezclar sus datos tenant-scoped.
   SameSite=Strict**; no en localStorage.
 - Endpoints: `/api/auth/login|signup|refresh|logout|session|token`.
 - `custom_access_token_hook` inyecta `current_workspace_id` en el JWT.
+- **Interfaz propia (ADR-318).** La app solo habla con el proveedor a través de
+  `$lib/server/auth` (`index.ts`); el único fichero que llama a `/auth/v1` es
+  `lib/server/auth/supabase.ts`, y una ruta ve `SessionUser`, nunca
+  `user_metadata`. En la base, lo nuevo usa `public.current_user_id()` y
+  `public.current_workspace_id()`, no `auth.uid()` ni `auth.jwt()`, y una
+  columna de usuario referencia `user_profile(user_id)`, no `auth.users`.
+  La guarda es `lib/server/auth/auth-guard.test.ts`; el inventario,
+  `build/plans/2026-11-30-auth-interfaz.md`.
 - El login compone el Rate Limiting nativo de Workers (10/min/IP, para
   ráfagas) con una ventana KV independiente (10/5 min/IP, para intentos
   secuenciales); refresh y Sentry tunnel conservan cuotas KV.
