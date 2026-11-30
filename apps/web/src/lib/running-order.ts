@@ -195,6 +195,69 @@ const KIND_SYNONYMS: ReadonlyArray<readonly [kind: string, word: string]> = [
 ];
 
 /**
+ * The kinds' words in every language, for recognising what is typed (30-11):
+ * loading the other three dictionaries for these nine words cost about 690 kB
+ * on the first record opened. Kept equal to the dictionaries by
+ * `running-order.test.ts`; a key with a voice (`@music`) is that trade's word.
+ */
+export const KIND_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  ca: {
+    'desk.anchor_loadin': 'càrrega',
+    'desk.anchor_soundcheck': 'prova de so',
+    'desk.anchor_show': 'funció',
+    'desk.anchor_show@music': 'concert',
+    'desk.anchor_loadout': 'desmuntatge',
+    'desk.anchor_wrap': 'fi',
+    'desk.anchor_doors': 'portes',
+    'desk.anchor_curfew': 'toc de queda',
+    'desk.anchor_lunch': 'dinar',
+    'desk.anchor_dinner': 'sopar',
+  },
+  es: {
+    'desk.anchor_loadin': 'carga',
+    'desk.anchor_soundcheck': 'prueba de sonido',
+    'desk.anchor_show': 'función',
+    'desk.anchor_show@music': 'concierto',
+    'desk.anchor_loadout': 'desmontaje',
+    'desk.anchor_wrap': 'fin',
+    'desk.anchor_doors': 'puertas',
+    'desk.anchor_curfew': 'toque de queda',
+    'desk.anchor_lunch': 'comida',
+    'desk.anchor_dinner': 'cena',
+  },
+  en: {
+    'desk.anchor_loadin': 'load-in',
+    'desk.anchor_soundcheck': 'soundcheck',
+    'desk.anchor_show': 'show',
+    'desk.anchor_show@music': 'show',
+    'desk.anchor_loadout': 'load-out',
+    'desk.anchor_wrap': 'wrap',
+    'desk.anchor_doors': 'doors',
+    'desk.anchor_curfew': 'curfew',
+    'desk.anchor_lunch': 'lunch',
+    'desk.anchor_dinner': 'dinner',
+  },
+  fr: {
+    'desk.anchor_loadin': 'montage',
+    'desk.anchor_soundcheck': 'balances',
+    'desk.anchor_show': 'représentation',
+    'desk.anchor_show@music': 'concert',
+    'desk.anchor_loadout': 'démontage',
+    'desk.anchor_wrap': 'fin',
+    'desk.anchor_doors': 'portes',
+    'desk.anchor_curfew': 'couvre-feu',
+    'desk.anchor_lunch': 'déjeuner',
+    'desk.anchor_dinner': 'dîner',
+  },
+};
+
+/** A kind's word in `locale`, in the voice's variant when it has one (as `t()` reads it). */
+export function kindWordIn(key: string, locale: string, voice: string): string {
+  const dict = KIND_WORDS[locale] ?? KIND_WORDS.en;
+  return dict[`${key}@${voice}`] ?? dict[key] ?? key;
+}
+
+/**
  * Every word that names one of the five, in every language the app speaks,
  * plus the synonyms. Writing recognises all of them: a Catalan crew member
  * typing «prova de so» in a Spanish session still writes the soundcheck.

@@ -52,7 +52,7 @@
   import { seenNames } from '$lib/place-names.svelte';
   import { normPlace } from '$lib/places';
   import { isMeal } from '$lib/meal';
-  import { loadAllLocales, LOCALES, type Locale, tHere } from '$lib/i18n';
+  import { LOCALES, type Locale, tHere, voiceHere } from '$lib/i18n';
   import { addToast } from './Toast.svelte';
   import { openCollabDoc } from '$lib/collab-doc';
   import { readSchedule, scheduleArray, writeSchedule } from '$lib/schedule-doc';
@@ -75,6 +75,7 @@
     outOfTime,
     parseClock,
     placeByTime,
+    kindWordIn,
     recognisedWords,
     replayOrder,
     slotWord,
@@ -268,10 +269,10 @@
   /** Offered while typing: the five in the reader's language. */
   let offered = $derived(NAMED_KINDS.map((k) => [k, kindWord(k)] as const));
   /** Recognised when written: the five in every language the app speaks, and synonyms. */
-  const recognised = () => recognisedWords((key, loc) => t(key, loc as Locale), LOCALES);
-  let known = $state(recognised());
-  // The other languages' dictionaries load on demand (lib/i18n).
-  void loadAllLocales().then(() => (known = recognised()));
+  /* From the kinds' own table (`KIND_WORDS`), not the four dictionaries:
+     loading them cost ~690 kB on the first record opened (30-11). */
+  const voice = voiceHere();
+  let known = $derived(recognisedWords((key, loc) => kindWordIn(key, loc, voice()), LOCALES));
 
   /** The other hour, only when the reader's clock says something else. */
   function viewerClock(iso: string): string | null {

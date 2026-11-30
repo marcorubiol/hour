@@ -51,11 +51,6 @@ export async function loadLocale(locale: Locale): Promise<void> {
   if (load) dictionaries[locale] = await load();
 }
 
-/** Every language at once, for what recognises words in all of them. */
-export function loadAllLocales(): Promise<void[]> {
-  return Promise.all(LOCALES.map(loadLocale));
-}
-
 /** BCP 47 tag each locale formats dates with (Intl). */
 export const LOCALE_TAG: Record<Locale, string> = { ca: 'ca-ES', es: 'es-ES', en: 'en-GB', fr: 'fr-FR' };
 
