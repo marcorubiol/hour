@@ -138,11 +138,6 @@ export function stayClock(t: string | null | undefined): string | null {
   return t ? t.slice(0, 5) : null;
 }
 
-/** The stays a list of rows holds that touch a window of days (inclusive). */
-export function staysTouching(stays: readonly Stay[], from: string, to: string): Stay[] {
-  return stays.filter((s) => s.check_in <= to && s.check_out >= from);
-}
-
 /** The night is not over at midnight: until this hour, the day is still yesterday's (ADR-270). */
 export const NIGHT_ENDS_HOUR = 5;
 

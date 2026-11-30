@@ -60,10 +60,6 @@ export type QuickType = EventTypeKey | 'unavailable';
 export const QUICK_PRIMARY = ['performance', 'rehearsal', 'travel_day', 'unavailable'] as const;
 export const QUICK_MORE = ['residency', 'day_off', 'press', 'other'] as const;
 
-export function isMoreType(type: QuickType): boolean {
-  return (QUICK_MORE as readonly string[]).includes(type);
-}
-
 /** La certeza tiene una sola forma en el alta: «Opción · Confirmado». */
 export type Certainty = 'option' | 'confirmed';
 export const CERTAINTIES = ['option', 'confirmed'] as const;

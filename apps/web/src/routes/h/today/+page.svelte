@@ -65,7 +65,7 @@
   import { conversationTagsQueryOptions } from '$lib/conversation-tags-query';
   import { lensOn } from '$lib/lenses.svelte';
   import { taskWorkspaces } from '$lib/workspace-role';
-  import type { DeskConversation } from '$lib/components/DeskBoard.svelte';
+  import type { Relation } from '$lib/conversation-relation';
   import { taskProjectId, type TaskItem, type TasksCache, type TaskTarget } from '$lib/task';
   import {
     buildDeskFeed,
@@ -132,7 +132,16 @@
     type MoneyInvoiceItem,
   } from '$lib/money';
 
-  type Conversation = DeskConversation & { workspace_id: string };
+  type Conversation = {
+    id: string;
+    workspace_id: string;
+    relation: Relation;
+    next_action_at: string | null;
+    next_action_note: string | null;
+    custom_fields: Record<string, unknown> | null;
+    person: { full_name: string | null; organization_name: string | null; slug: string | null } | null;
+    project: { id: string; slug: string; name: string } | null;
+  };
 
   const pins = usePins();
   const calm = useCalm();

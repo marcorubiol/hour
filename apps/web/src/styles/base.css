@@ -1764,56 +1764,6 @@
     opacity: 1;
   }
 
-  /* Tooltip skeleton — anchored to a wrapper, positioned via .tooltip--<pos>.
-     Visibility flips with [data-visible]; transitions handle fade. */
-  .tooltip-wrapper {
-    position: relative;
-    display: inline-flex;
-  }
-
-  .tooltip {
-    position: absolute;
-    z-index: var(--z-dropdown);
-    padding-block: var(--space-xs);
-    padding-inline: var(--space-s);
-    background: var(--bg-ultra-dark);
-    color: var(--text-light);
-    font-size: var(--text-xs);
-    line-height: 1.3;
-    border-radius: var(--radius-s);
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    visibility: hidden;
-    transition: opacity var(--transition), visibility var(--transition);
-  }
-
-  .tooltip[data-visible] {
-    opacity: 1;
-    visibility: visible;
-  }
-
-  .tooltip--top {
-    inset-block-end: calc(100% + var(--space-xs));
-    inset-inline-start: 50%;
-    transform: translateX(-50%);
-  }
-  .tooltip--bottom {
-    inset-block-start: calc(100% + var(--space-xs));
-    inset-inline-start: 50%;
-    transform: translateX(-50%);
-  }
-  .tooltip--left {
-    inset-inline-end: calc(100% + var(--space-xs));
-    inset-block-start: 50%;
-    transform: translateY(-50%);
-  }
-  .tooltip--right {
-    inset-inline-start: calc(100% + var(--space-xs));
-    inset-block-start: 50%;
-    transform: translateY(-50%);
-  }
-
   /* Menu skeleton — dropdown anchored to a trigger. Items use [role="menuitem"].
      Modifiers .menu--start / .menu--end pick the inline alignment. */
   .menu-wrapper {

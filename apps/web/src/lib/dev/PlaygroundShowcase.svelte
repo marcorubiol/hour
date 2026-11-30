@@ -2,7 +2,6 @@
   import Slip from '../components/planner/Slip.svelte';
   import type { Slip as SlipVM, SlipKind } from '../month-events';
   import Button from '../components/Button.svelte';
-  import LinkButton from '../components/LinkButton.svelte';
   import Input from '../components/Input.svelte';
   import Checkbox from '../components/Checkbox.svelte';
   import Radio from '../components/Radio.svelte';
@@ -14,7 +13,6 @@
   import Textarea from '../components/Textarea.svelte';
   import Dialog from '../components/Dialog.svelte';
   import Toast, { addToast } from '../components/Toast.svelte';
-  import Tooltip from '../components/Tooltip.svelte';
   import Menu, { type MenuAction } from '../components/Menu.svelte';
   import Pill from '../components/Pill.svelte';
   import TagChip from '../components/TagChip.svelte';
@@ -303,18 +301,6 @@
       <Button loading={asyncLoading} onclick={fakeAsync}>
         Async (1.2s)
       </Button>
-    </div>
-  </section>
-
-  <section class="playground__section">
-    <h2 class="h3">LinkButton</h2>
-    <div class="playground__row">
-      <LinkButton href="/login">Internal</LinkButton>
-      <LinkButton href="https://astro.build" target="_blank" variant="secondary">
-        External
-        {#snippet tail()}<span aria-hidden="true">↗</span>{/snippet}
-      </LinkButton>
-      <LinkButton href="/h/conversations">Conversations</LinkButton>
     </div>
   </section>
 
@@ -924,30 +910,6 @@
       >
         Sticky
       </Button>
-    </div>
-  </section>
-
-  <section class="playground__section">
-    <h2 class="h3">Tooltip — positions</h2>
-    <p class="text--s text--dark-muted">
-      Hover or focus a button to reveal. Default delay 300ms.
-    </p>
-    <div class="playground__row" style="padding-block: var(--space-l)">
-      <Tooltip text="Above the trigger" position="top">
-        <Button variant="secondary" size="s">Top</Button>
-      </Tooltip>
-      <Tooltip text="To the right" position="right">
-        <Button variant="secondary" size="s">Right</Button>
-      </Tooltip>
-      <Tooltip text="Below the trigger" position="bottom">
-        <Button variant="secondary" size="s">Bottom</Button>
-      </Tooltip>
-      <Tooltip text="To the left" position="left">
-        <Button variant="secondary" size="s">Left</Button>
-      </Tooltip>
-      <Tooltip text="No delay" position="top" delay={0}>
-        <Button variant="secondary" size="s">Instant</Button>
-      </Tooltip>
     </div>
   </section>
 

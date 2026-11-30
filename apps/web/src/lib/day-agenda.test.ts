@@ -4,7 +4,6 @@
  */
 import { describe, expect, test } from 'vitest';
 import { agendaDay, agendaNow, agendaPoints, agendaRows, dayAgenda, theirTrips } from './day-agenda';
-import { dayThings } from './desk-bands';
 import { buildPersonAttribution } from './people';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
@@ -187,11 +186,6 @@ describe('the headline counts the agenda’s own rows', () => {
   test('a show, a train and a rehearsal are three things: «función en Girona y 2 cosas más»', () => {
     const rows = agendaRows(agendaPoints(input, DAY));
     expect(rows.map((r) => r.id)).toEqual(['d-train', 'p-show', 'd-reh']);
-    const things = dayThings({
-      performances: rows.flatMap((r) => (r.of === 'performance' ? [r.row as PerformanceEvent] : [])),
-      dates: rows.flatMap((r) => (r.of === 'date' ? [r.row as DateEvent] : [])),
-    });
-    expect(things.map((x) => x.kind)).toEqual(['show', 'travel_day', 'rehearsal']);
   });
 
   test('a trip counts on the day its legs leave, whatever day its all-day row was stored on', () => {

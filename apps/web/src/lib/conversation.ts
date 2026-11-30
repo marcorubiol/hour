@@ -87,17 +87,8 @@ const EVENT_KIND_KEYS: Record<ConversationEventKind, string> = {
   note: 'conversations.kind_note',
 };
 
-const EVENT_DIRECTION_KEYS: Record<ConversationEventDirection, string> = {
-  outbound: 'conversations.dir_outbound',
-  inbound: 'conversations.dir_inbound',
-};
-
 export function eventKindLabel(kind: ConversationEventKind, locale: Locale): string {
   return t(EVENT_KIND_KEYS[kind], locale);
-}
-
-export function eventDirectionLabel(direction: ConversationEventDirection, locale: Locale): string {
-  return t(EVENT_DIRECTION_KEYS[direction], locale);
 }
 
 /**

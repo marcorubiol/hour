@@ -4,7 +4,7 @@
  * las RPC qué escribe. Esto solo dice a la pantalla qué ofrecer.
  */
 
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgGet, type SupabaseEnv } from '$lib/supabase';
 import { jwtSubject } from '$lib/server/auth';
 import {
   alsoSubscribed,
@@ -109,12 +109,6 @@ export async function subscriptionInvitations(
     status: r.status,
     sent_at: r.sent_at,
   }));
-}
-
-/** Admin del espacio (la prueba con IP y borrar datos). */
-export async function isWorkspaceAdmin(env: SupabaseEnv, jwt: string, workspaceId: string): Promise<boolean> {
-  const r = await pgPostRpc<boolean>(env, 'is_workspace_admin', jwt, { ws_id: workspaceId });
-  return r.data[0] === true;
 }
 
 /** La lista de una suscripción, por el nombre de su FK compuesta (`audience_id, workspace_id`), como arriba. */

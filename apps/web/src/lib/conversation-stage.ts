@@ -34,10 +34,6 @@ export const STAGE_SLUG: Record<Stage, string> = {
   not_now: 'no-esta-vez',
 };
 
-export function isStage(value: unknown): value is Stage {
-  return typeof value === 'string' && (STAGES as readonly string[]).includes(value);
-}
-
 /** `?etapa=hablando` → `talking`; cualquier otra cosa, nada. */
 export function parseStage(raw: string | null | undefined): Stage | undefined {
   return STAGES.find((s) => STAGE_SLUG[s] === raw);
