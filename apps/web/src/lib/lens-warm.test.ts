@@ -5,7 +5,7 @@ import { conversationFeedQueryOptions } from './conversation-feed-query';
 import { conversationListQueryOptions, conversationOverviewQueryOptions } from './conversation-list-query';
 import { parseListFilter } from './conversation-overview';
 import { parseOrden } from './conversation-order';
-import { emptyStageCounts } from './conversation-stage';
+import { emptyStageCounts, type Stage } from './conversation-stage';
 import { lensWarmReads, lineSparesData, warmLenses, type LensWarmInput } from './lens-warm';
 import {
   agendaFeedOptions,
@@ -74,7 +74,7 @@ describe('lensWarmReads: what the frame asks before the first tap', () => {
 describe('lensWarmReads: Conversaciones opens on the stage its figures pick', () => {
   // What the lens's page builds with nothing in its address (`filters` in
   // routes/h/conversations/+page.svelte): the warm-up must land on its key.
-  const pageFilters = (etapa: string, lineIds: string[] = []) => ({
+  const pageFilters = (etapa: Stage, lineIds: string[] = []) => ({
     projectIds: base.filterIds.projectIds,
     workspaceIds: base.filterIds.workspaceIds,
     q: undefined,

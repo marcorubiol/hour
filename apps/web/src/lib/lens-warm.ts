@@ -122,16 +122,17 @@ export function lineSparesData(nav: { onLine?: boolean; connection?: { saveData?
  */
 export async function warmLenses(client: QueryClient, reads: readonly WarmRead[], cancelled: () => boolean): Promise<void> {
   for (const first of reads) {
-    let read: WarmRead | null = first;
-    while (read) {
+    let next: WarmRead | null = first;
+    while (next) {
       if (cancelled()) return;
+      const read: WarmRead = next;
       const had = client.getQueryState(read.queryKey)?.status === 'success';
       try {
-        const data = await client.fetchQuery({ queryKey: read.queryKey, queryFn: read.queryFn, staleTime: WARM_FRESH_MS, retry: false });
-        read = read.then ? read.then(data) : null;
+        const data: unknown = await client.fetchQuery({ queryKey: read.queryKey, queryFn: read.queryFn, staleTime: WARM_FRESH_MS, retry: false });
+        next = read.then ? read.then(data) : null;
       } catch {
         if (!had) client.removeQueries({ queryKey: read.queryKey, exact: true });
-        read = null;
+        next = null;
       }
     }
   }
