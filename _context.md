@@ -33,11 +33,11 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
 ## Producción (verificado 2026-11-29)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`3876a463`**, `dirty:false`, builtAt
-  2026-11-29T22:58Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
-  del 29-11 (PR 91 a 108, ADR-293 a 305): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`bb3b195a`**, `dirty:false`, builtAt
+  2026-11-30T05:44Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
+  del 29-11 (PR 91 a 113, ADR-293 a 308): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
   «Lo que viene» en tira, el Mes que abre el día entero, la ficha como hoja (una altura), Cuentas con un solo aviso,
-  la cabecera del móvil, la isla de pulgar, el Planificador que abre la hoja y los fallos de la auditoría y del E2E. `CACHE_SCHEMA` 52. Lo entregado, en `CHANGELOG.md`.
+  la cabecera del móvil, la isla de pulgar, el Planificador que abre la hoja, la ficha «qué ves» con el monograma doble, la ficha por dentro (una pieza en dos tamaños) y la comida acordada como parada de la escaleta, y los fallos de la auditoría y del E2E. `CACHE_SCHEMA` 53. Lo entregado, en `CHANGELOG.md`.
 - Última suite: RLS contra `563ef7a1` (29-11 tarde) 682 verdes, 2 rojos y 8 saltados por espera de Supabase; los tres
   ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E completo contra `7a31019b`
   (29-11 noche, en dos tandas): 13 rojos de 250, resueltos en #108 (4 specs desfasados, 3 fallos de la app, 6 de red o
@@ -51,7 +51,7 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
   la puerta es el CI de GitHub (`web` y `collab`).
 - Supabase `hour-phase0` · ref `lqlyorlccnniybezugme` · `eu-central-1`. Plan Free con keepalive diario
   (`keepalive.yml`); Pro antes de la beta (`_tasks.md § 9`). Si falla tras días sin uso: `dig <ref>.supabase.co`.
-- **Última migración aplicada: `20261129140000`** (29-11, comprobado con la lista de migraciones de la base). Tras el repaso: `20261129100000` (parada), `110000` (mapas), `120000` (salida del viaje), `140000` (guarda NULL de paradas y billetes). Del repaso, en este orden: `20261128140000` (Cuentas; backup
+- **Última migración aplicada: `20261130100000`** (`meal_slot`, 30-11; backup 46360826598, plan 46361195419, apply 46361313150; después `hour-collab` y `hour-web`; RLS `schedule-slot-meal` 6/6). Antes, `20261129140000` (comprobado con la lista de migraciones de la base). Tras el repaso: `20261129100000` (parada), `110000` (mapas), `120000` (salida del viaje), `140000` (guarda NULL de paradas y billetes). Del repaso, en este orden: `20261128140000` (Cuentas; backup
   46173361847, apply 46183693157), `20261128130000` a `130400` (Conversaciones; backup 46185570220, apply 46186048646),
   `20261128150000` y `151000` (Hoy; backup 46189251804, apply 46190208952), `20261128180000` (gira; backup 46191459217, apply
   46191846306), `20261128170000` a `173000` (factura; backup 46192190995, apply 46192522892), `20261128200000` (concepto de

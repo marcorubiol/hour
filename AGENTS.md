@@ -26,6 +26,12 @@ Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill 
   plan, apply). Si cambia la forma de lo que guarda la caché del dispositivo (respuesta de API, clave de consulta,
   queryFn), sube `CACHE_SCHEMA` en el mismo commit (ADR-158).
 - **Repo público:** sí. No escribas en git nada que no pueda ser público (claves, estado interno de carriles).
+- **Varias sesiones, un checkout.** Marco corre más de una sesión contra el checkout principal: un fichero sucio en
+  `git status` a menudo no es tuyo. Añadir por ruta, nunca `git add -A`; los carriles trabajan en su worktree.
+- **El estado se comprueba, no se lee.** Antes de desplegar o migrar: `/health/live` (SHA, `dirty`), `gh run list
+  --workflow=production-migrate.yml` y la lista de migraciones de la base. `_tasks.md` y `_context.md` se quedan atrás, y
+  la cola tiene bloqueos fantasma (tareas `[ ]` ya hechas): antes de tratar algo como abierto, mirar el árbol, el
+  CHANGELOG y si el ADR que cita tiene su nota de sustituido.
 
 ## Producto
 - Skill: coordinador al día con: 2026-11-01.1.

@@ -340,3 +340,15 @@ _tasks.md                 cola actual
 _decisions.md             ADR append-only
 _notes/                   historia de sesiones y flux
 ```
+
+
+## Trampas conocidas (venían de la memoria de Claude, 30-11)
+
+- **`notifyOnChangeProps: 'all'` es corrección, no rendimiento.** Está como valor global del `QueryClient` en
+  `apps/web/src/routes/+layout.svelte`. Sin él, la optimización de props vigiladas de TanStack Query deja una consulta
+  hermana congelada en «Cargando» para siempre cuando la pantalla solo lee su `.data` dentro de bucles de otra (el fallo
+  de `/h/money` del 2026-07-24). No quitarlo. Las opciones reactivas pasan por `ownedStore` (ADR-304), no por `toStore`.
+- **PostgREST y `return=representation`.** El dinero de `performance` está fuera del grant de SELECT por columnas
+  (`20260720172431`). Con `Prefer: return=representation`, un UPDATE legal falla con 403 porque PostgREST relee la fila:
+  es un error de lectura disfrazado de escritura. Con `return=minimal` da 204. Al probar si una escritura está cerrada,
+  usar `return=minimal` o se esconden agujeros reales (pasó el 2026-08-28 con `performance.bolo_id` entre proyectos).

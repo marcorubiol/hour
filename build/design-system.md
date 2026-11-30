@@ -306,3 +306,22 @@ recientes del ámbito, Ahora en escritorio, y si el pulso permite contar lo tuyo
 
 Al aplicar estas reglas a la primera pantalla que no es Hoy (147, momento 2), y con el segundo tema (147, momento 3):
 lo que el tema punk no pueda decir sin tocar un componente es una regla mal escrita.
+
+
+## Reglas de oficio para cualquier agente (venían de la memoria de Claude, 30-11)
+
+- **Un valor, un sitio.** Un componente nunca escribe un color, un `px`, un tono base, una duración ni un `letter-spacing`
+  literal: lee un token de contexto (`--text-*`, `--bg-*`, `--tone-*`, `--line-*`, `--dot-*`, `--tracking-*`,
+  `--duration-*`) o lo añade a `tokens.css` con nombre de función. La guarda `apps/web/src/styles/tokens-guard.test.ts`
+  (dentro de `test:unit`) falla si no; el arreglo va en `tokens.css`, nunca en el test. Una geometría medida va en `rem`
+  con comentario; un dibujo o sombra propia lleva `/* material */`. El tema `[data-theme="stress"]` comprueba que un
+  tema cambia todo solo con tokens.
+- **Un tratamiento visual tiene un solo hogar.** Antes de dibujar algo, buscar dónde vive y consumirlo; si lo necesita un
+  segundo componente, se extrae primero y los dos apuntan ahí. Mapa: forma de evento = `Slip` (ejes como
+  `ground: 'card' | 'bare'` antes que copiar estilos); identidad = `IdentityMark.svelte`; valores = `styles/tokens.css`;
+  la frase de ausencia = `styles/absence.css`; la duda = `styles/certainty.css` (`.grain`); voz por defecto =
+  `styles/base.css`.
+- **Identidad (Marco, 2026-08-09).** Un espacio va SIEMPRE en minúscula, y lo escribe solo `spaceName()` de
+  `apps/web/src/lib/utils/identity.ts` (nunca `text-transform`). Monograma + nombre es un solo pack, con el glifo primero
+  en la dirección de lectura; lo monta solo `IdentityMark` (`variant="full"`, `run="down"` cuando gira). Nunca pintar el
+  nombre de un proyecto como hermano de un `<IdentityMark>`.
