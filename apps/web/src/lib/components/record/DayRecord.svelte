@@ -164,7 +164,9 @@
   let places = $derived.by((): Place[] => {
     const out: Place[] = [];
     for (const d of trips) {
-      const legs = (d.stages ?? []).filter((s) => s.depart_at || s.arrive_at);
+      // Its ends are its legs' even before they have an hour: a trip whose
+      // cities are only written on its legs still says where it goes.
+      const legs = d.stages ?? [];
       const first = legs[0];
       const last = legs[legs.length - 1];
       const tz = tzOf(d.id);
@@ -244,7 +246,8 @@
 
 {#snippet wherePiece()}
   <section class="ficha-section" aria-label={t('ficha.places', locale)} data-testid="day-places">
-    <h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>
+    <!-- No places, no heading: the hotel alone says «Noche» under nothing. -->
+    {#if places.length > 0 || loadAccess || call?.phone}<h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>{/if}
     {#each places as pl (pl.key)}
       <p class="ficha-row day-record__place">
         <span class="ficha-row__label" class:ficha-row__label--hour={Boolean(pl.at)}>{pl.at ?? pl.what}</span>
