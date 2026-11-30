@@ -69,6 +69,7 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
   import { dayHead, dayWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
+  import { soleThing } from '$lib/day-things';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
   import { fichaPieces } from '$lib/ficha';
   import { page } from '$app/state';
@@ -363,9 +364,13 @@
     }
     return t('ahora.map', locale);
   });
-  /** The headline's door (ADR-307, amends ADR-223): the card is the day, so it
-      opens the day's ficha, with several shows too. Each row opens its own. */
-  let headHref = $derived(agenda && focus ? peekHref({ kind: 'day', day: agenda.day }, page.url) : undefined);
+  /** The headline's door (ADR-309, amends ADR-307 § 4): a day of one thing
+      opens that thing's ficha, which edits in its place (its state, its day,
+      its place); a day of two or more opens the day's, and each row its own. */
+  let sole = $derived(agenda ? soleThing(agenda.points) : null);
+  let headHref = $derived(
+    agenda && focus ? ((sole ? pulseSlip(sole.ref, agenda.day, slipCtx).href : null) ?? peekHref({ kind: 'day', day: agenda.day }, page.url)) : undefined,
+  );
   // Without its project (read through a bolo: a guest) nobody here edits «quién va».
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */

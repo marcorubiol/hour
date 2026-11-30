@@ -47,3 +47,14 @@ export function editHostOf(h: DayHolds): { target: 'performance'; row: Performan
   const d = h.trips.find((x) => x.project) ?? h.others.find((x) => x.project) ?? null;
   return d ? { target: 'date', row: d } : null;
 }
+
+/**
+ * THE ONE THING OF THE DAY: with a single show, trip or date, its first
+ * point, so the card opens that thing's ficha, which edits in its place
+ * (its state, its day, its place); with two or more, null, and the card
+ * opens the day's ficha, from which each opens its own (ADR-300 § 3).
+ */
+export function soleThing(points: readonly AgendaPoint[]): AgendaPoint | null {
+  const ids = new Set(points.map((p) => `${p.ref.of}:${p.ref.row.id}`));
+  return ids.size === 1 ? points[0]! : null;
+}

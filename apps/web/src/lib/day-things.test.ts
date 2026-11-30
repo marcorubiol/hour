@@ -4,7 +4,7 @@
  */
 import { describe, expect, test } from 'vitest';
 import { dayAgenda } from './day-agenda';
-import { dayHolds, editHostOf } from './day-things';
+import { dayHolds, editHostOf, soleThing } from './day-things';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
 const TZ = 'Europe/Madrid';
@@ -46,8 +46,9 @@ const show: PerformanceEvent = {
 };
 const trip = date({ id: 'd-trip', kind: 'travel_day', all_day: true, starts_at: `${DAY}T00:00:00Z`, ends_at: null });
 
-const holdsOf = (performances: PerformanceEvent[], dates: DateEvent[]) =>
-  dayHolds(dayAgenda({ performances, dates, viewerTz: TZ }, DAY, new Date(iso('08:00'))).points);
+const pointsOf = (performances: PerformanceEvent[], dates: DateEvent[]) =>
+  dayAgenda({ performances, dates, viewerTz: TZ }, DAY, new Date(iso('08:00'))).points;
+const holdsOf = (performances: PerformanceEvent[], dates: DateEvent[]) => dayHolds(pointsOf(performances, dates));
 
 describe('editHostOf: what the day edits', () => {
   test('a day of a show edits through the show', () => {
@@ -64,5 +65,21 @@ describe('editHostOf: what the day edits', () => {
 
   test('a date with no project edits nothing', () => {
     expect(editHostOf(holdsOf([], [date({ project: null })]))).toBeNull();
+  });
+});
+
+describe('soleThing: which ficha the card opens', () => {
+  test('a show alone, with its moments, is one thing: the card opens it', () => {
+    const slotted = { ...show, load_in_at: iso('11:00'), soundcheck_at: iso('17:00') } as PerformanceEvent;
+    expect(soleThing(pointsOf([slotted], []))?.ref.row.id).toBe('p1');
+  });
+
+  test('a trip alone, or a rehearsal alone, is one thing', () => {
+    expect(soleThing(pointsOf([], [trip]))?.ref.row.id).toBe('d-trip');
+    expect(soleThing(pointsOf([], [date()]))?.ref.row.id).toBe('d1');
+  });
+
+  test('a trip and a show are two: the card opens the day', () => {
+    expect(soleThing(pointsOf([show], [trip]))).toBeNull();
   });
 });

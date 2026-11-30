@@ -328,7 +328,16 @@
     </section>
   {/each}
   {#each others as d (d.id)}
-    <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={kindLabel((d.kind as SlipKind) ?? 'other')} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
+    {@const href = hrefOf(pointOf(d.id))}
+    <!-- Each thing of the day opens its own ficha, second in the sheet with
+         the pill back (ADR-300 § 3): a rehearsal too, not only a trip or a show. -->
+    <section class="ficha-section" aria-label={kindLabel((d.kind as SlipKind) ?? 'other')}>
+      <h2 class="block-title block-title--s ficha-section__head">
+        <span>{kindLabel((d.kind as SlipKind) ?? 'other')}</span>
+        {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-date">{d.title || d.venue_name || d.city || t('peek.kind_date', locale)}</a>{/if}
+      </h2>
+      <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
+    </section>
   {/each}
 {/snippet}
 
