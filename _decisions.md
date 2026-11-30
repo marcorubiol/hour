@@ -10581,3 +10581,31 @@ fuera de git).
 menores de la nota sin decidir.
 
 **Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-v3`.
+
+## [2026-11-30] ADR-320 · Capa de IA sin chat: dos piezas (captura rápida y radar proactivo), TypeSafe/Jev reservado para cuando escale
+
+**Contexto.** Hour ya resuelve gran parte del seguimiento operativo con reglas deterministas; la capa de IA prevista
+en `_context.md` busca dar el «extra» proactivo y *consent-first* sin convertirse en un chat. El 30-11 se investigó
+TypeSafe AI y su modelo «System One» Jev (`research/product/2026-11-30-typesafe-jev-capa-ia.md`), especializado en
+decisiones tipadas con probabilidades calibradas y sin generación de texto.
+
+**Decidido por Marco (30-11).**
+1. **Sin chat; dos piezas separadas con propuestas clicables (aceptar / descartar):**
+   - **Captura rápida:** un único campo donde escribir o dictar una frase natural (p. ej. *«Tengo un bolo el próximo
+     jueves de MaMeMi a las 5»*) para crear un borrador/propuesta de alta y señalar qué falta. Requiere extracción de
+     entidades abiertas → **LLM clásico con *structured outputs* / *tool calling*** (TypeSafe/Jev no sirve aquí).
+   - **Radar proactivo:** el «extra» sobre las reglas deterministas para proponer acciones concretas (*contestar a tal
+     persona, hacer seguimiento, actualizar algo*) sin ruido ni falsos positivos.
+2. **Empezar con un solo proveedor LLM rápido** (detrás de una interfaz propia en servidor) para ambas piezas durante
+   Phase 0 y la beta privada, evitando la complejidad de mantener dos proveedores con volumen bajo.
+3. **Mantener TypeSafe AI (Jev) como candidato documentado para la fase de escala:** cuando el volumen de workspaces
+   y correos en *comms* haga relevante el coste, la latencia o la calibración de confianza del radar proactivo, evaluar
+   meterlo delante como capa «System One» de cribado que solo despierte al LLM clásico cuando haga falta extraer datos
+   abiertos o redactar una propuesta.
+
+**Qué no se hace ahora.** No se añade `@typesafe-ai/sdk` ni se construye todavía la capa de IA (sigue detrás de
+*comms* y la beta privada).
+
+**Cuándo se revisa.** Al abrir la construcción de la capa de IA / *comms*, o cuando el volumen de clasificación en
+segundo plano supere un umbral donde el coste o los falsos positivos de un LLM rápido empiecen a pesar.
+
