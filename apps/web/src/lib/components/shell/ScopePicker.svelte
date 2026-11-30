@@ -97,29 +97,39 @@
   {/snippet}
   {#snippet children({ close })}
     {#if isle}
+      <!-- The voice of a label puts its words in capitals; the company's
+           name stays as spaceName() wrote it (design-system, Identidad). -->
       <li role="presentation" class="pick__group">
-        {head.company ? `${t('scope.group_what', locale)} · ${head.company}` : t('scope.group_what', locale)}
+        {t('scope.group_what', locale)}{#if head.company}{' · '}<span class="space-name">{head.company}</span>{/if}
       </li>
     {/if}
     {#if !picked}
       <li role="none">
-        <button type="button" role="menuitem" class="menu__item pick__row pick__row--on" onclick={() => close()}>
+        <button
+          type="button"
+          role="menuitemradio"
+          aria-checked="true"
+          class="menu__item pick__row pick__row--on"
+          onclick={() => close()}
+        >
           <span class="pick__name">{custom}</span>
           <span class="pick__check" aria-hidden="true">✓</span>
-          <span class="visually-hidden">{t('scope.picked', locale)}</span>
         </button>
       </li>
     {/if}
-    {#each rows as r (r.key)}
+    {#each rows as r, i (r.key)}
       {@const on = picked?.key === r.key}
-      {#if r.kind === 'personal' && rows[rows.indexOf(r) - 1]?.kind !== 'personal'}
+      <!-- A rule between companies, and before your own spaces. -->
+      {#if r.kind === 'space' || (r.kind === 'personal' && rows[i - 1]?.kind !== 'personal')}
         <li role="separator" class="pick__sep"></li>
       {/if}
       <li role="none">
         <button
           type="button"
-          role="menuitem"
+          role="menuitemradio"
+          aria-checked={on}
           class="menu__item pick__row pick__row--{r.level}"
+          class:pick__row--space={r.kind === 'space'}
           class:pick__row--on={on}
           onclick={() => {
             close();
@@ -127,22 +137,28 @@
             if (next) onpick(next);
           }}
         >
-          {#if r.kind === 'project'}
+          <!-- A company with its cell, closed (the trigger's «te» opened);
+               a show with its own. The mark is drawn, the name is said once. -->
+          {#if r.kind === 'space'}
+            <span class="pick__name"
+              ><IdentityMark variant="full" space={{ name: r.label }} name={r.label} size="var(--scope-mark)" decorative
+              /><span class="visually-hidden">{r.label}</span></span
+            >
+          {:else if r.kind === 'project'}
             <span class="pick__name"
               ><IdentityMark
                 variant="full"
                 accent={r.mark?.accent ?? 'var(--text-faint)'}
                 initials={r.mark?.initials}
                 name={r.label}
-              /></span
+                size="var(--scope-mark)"
+                decorative
+              /><span class="visually-hidden">{r.label}</span></span
             >
           {:else}
             <span class="pick__name">{rowLabel(r)}</span>
           {/if}
-          {#if on}
-            <span class="pick__check" aria-hidden="true">✓</span>
-            <span class="visually-hidden">{t('scope.picked', locale)}</span>
-          {/if}
+          {#if on}<span class="pick__check" aria-hidden="true">✓</span>{/if}
         </button>
       </li>
     {/each}
@@ -222,41 +238,38 @@
   }
 
   /* THE ISLAND'S CHIP (ADR-305): a thing inside the search capsule, not half
-     of a split pill. Its own paper (--bg-light on the field's
-     --bg-ultra-light), drawn at --control-size-s; `.hit` gives it the row's
-     44px. The mark sits as far from the chip's edge as from its top, so its
-     round ends (`round`) run with the chip's (ADR-306). */
+     of a split pill. Its own paper, a step darker than the field's so it
+     reads as a thing (`--isle-chip-bg`), drawn at `--isle-chip`, close
+     round its cells (Marco, 30-11: the air was too much); `.hit` gives it
+     the row's 44px. The mark sits as far from the chip's edge as from its
+     top, so its round ends (`round`) run with the chip's (ADR-306), and the
+     company's cell keeps a grey of its own on that paper. */
   :global(.pick.pick--chip) {
+    --mark-space-bg: var(--isle-chip-space);
     position: relative;
     z-index: 1;
     max-inline-size: 100%;
-    block-size: var(--control-size-s);
-    padding-inline: var(--space-s);
+    block-size: var(--isle-chip);
+    padding-inline: var(--space-s) var(--space-xs);
     border: 0;
-    background: var(--bg-light);
+    background: var(--isle-chip-bg);
   }
   :global(.pick.pick--chip:has(.mark)) {
-    padding-inline-start: calc((var(--control-size-s) - var(--scope-mark)) / 2);
+    padding-inline-start: calc((var(--isle-chip) - var(--scope-mark)) / 2);
   }
   /* WITH A WORD («Todo», «Personal», a person), the word gets the air of a
-     word: a word alone stands --space-m from both ends; after the company's
-     cell it stands --space-s from it, and from the caret, and the chip
-     closes at --space-m. Cells alone (a show, two) keep the tight measure:
-     the mark is the chip's end. A tour's title spends that air on itself:
-     the caret keeps its --space-s and the chip closes at --space-s, so
-     «Gira de otoño 2026» still fits whole at 390px. */
+     word: --space-s from both ends, and from the company's cell before it.
+     Cells alone (a show, two) keep the tight measure: the mark is the
+     chip's end. A tour's title spends that air on itself. */
   :global(.pick.pick--chip:is(:has(.pick__what), :has(.mark--full))) {
-    gap: var(--space-s);
-    padding-inline-end: var(--space-m);
-  }
-  :global(.pick.pick--chip:has(.pick__what)) {
-    padding-inline-start: var(--space-m);
+    gap: var(--space-xs);
+    padding-inline-end: var(--space-s);
   }
   :global(.pick.pick--chip:has(.mark--full):not(:has(.mark__chip))) {
-    --mark-name-gap: var(--space-s);
+    --mark-name-gap: var(--space-xs);
   }
   :global(.pick.pick--chip:has(.mark--full .mark__chip)) {
-    padding-inline-end: var(--space-s);
+    padding-inline-end: var(--space-xs);
   }
   /* Open, it turns over, and the company's cell takes a grey of the new
      paper. */
@@ -270,6 +283,8 @@
     stroke: var(--bg);
     transform: scaleY(-1);
   }
+  /* The island's menu opens with what it is, in the label's voice; the
+     company's name inside it stays lowercase (`.space-name`, base.css). */
   .pick__group {
     padding-block: var(--space-xs) var(--space-2xs);
     padding-inline: var(--space-s);
@@ -288,8 +303,14 @@
     white-space: normal;
   }
 
-  /* THE LIST. Shows a step in from «Todo», their tours another. */
+  /* THE LIST, THE LEGEND (ADR-313). Rows touch, each drawn at --pick-row
+     (44 on a phone: the reach is the row, no neighbour's is stepped on).
+     The cells at --scope-mark, as in the trigger, with --pick-name-gap of
+     air; and a ladder: a show starts under its company's name, a tour under
+     its show's (--pick-step, one cell and that air). */
   :global(.menu:has(.pick__row)) {
+    --mark-name-gap: var(--pick-name-gap);
+    gap: 0;
     inline-size: max-content;
     max-inline-size: min(22rem, calc(100vw - 2 * var(--shell-gutter)));
     max-block-size: calc(100dvh - var(--header-height) - var(--space-l));
@@ -297,17 +318,36 @@
   }
   .pick__row {
     gap: var(--space-s);
+    min-block-size: var(--pick-row);
+    padding-block: var(--space-2xs);
   }
   .pick__row--1 {
-    padding-inline-start: var(--space-l);
+    padding-inline-start: calc(var(--space-s) + var(--pick-step));
   }
   .pick__row--2 {
-    padding-inline-start: var(--space-xl);
+    padding-inline-start: calc(var(--space-s) + 2 * var(--pick-step));
     color: var(--text-muted);
   }
-  .pick__row--on {
+  /* A company heads its group: its name in the title's ink, at 500. */
+  .pick__row--space {
+    --mark-name-ink: var(--heading-color);
+    font-weight: 500;
+  }
+  /* WHAT YOU SEE, on raised paper with its edge and its ✓ in ink: it is
+     the strongest thing in the list, stronger than a pointer passing. */
+  .pick__row--on,
+  .pick__row--on:hover {
+    --mark-name-ink: var(--heading-color);
+    background: var(--bg-ultra-light);
+    box-shadow: inset 0 0 0 var(--line-hairline) var(--border-color-dark);
     color: var(--heading-color);
     font-weight: 500;
+  }
+  /* A pointer passing is quieter (a mouse only: base.css). */
+  @media (hover: hover) {
+    .pick__row:not(.pick__row--on):hover {
+      background: var(--bg-light);
+    }
   }
   /* The chosen row says the whole name, in two lines if it needs them. */
   .pick__row--on > .pick__name {
@@ -324,9 +364,12 @@
     flex: none;
     color: var(--text-muted);
   }
+  .pick__row--on > .pick__check {
+    color: var(--heading-color);
+  }
   .pick__sep {
     block-size: 0;
-    margin-block: var(--space-2xs);
+    margin-block: var(--space-xs);
     border-block-start: var(--line-hairline) solid var(--border-color-light);
   }
   .pick__more {

@@ -159,7 +159,7 @@
       <h1>{t('invite.checking_a', locale)} <em>{t('invite.checking_b', locale)}</em></h1>
       <p class="invitation-card__lede">{t('invite.verifying', locale)}</p>
     {:else if invitation}
-      <h1>{t('invite.join', locale)} <em>{spaceName(invitation.workspace_name)}.</em></h1>
+      <h1>{t('invite.join', locale)} <em class="space-name">{spaceName(invitation.workspace_name)}.</em></h1>
       <p class="invitation-card__lede">
         {t('invite.addressed', locale, { email: invitation.email })}
       </p>

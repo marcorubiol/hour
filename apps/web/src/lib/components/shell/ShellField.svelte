@@ -152,7 +152,7 @@
        smaller gap, so a tour's title fits whole (ADR-306). */
     .field--lead {
       gap: var(--space-xs);
-      padding-inline-start: calc((var(--control-size-m) - var(--control-size-s)) / 2 - var(--line-hairline));
+      padding-inline-start: calc((var(--control-size-m) - var(--isle-chip)) / 2 - var(--line-hairline));
     }
     /* Your monogram sits as far from the capsule's end as from its top. */
     .field--trail {

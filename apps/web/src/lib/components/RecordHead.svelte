@@ -68,9 +68,12 @@
     /** Only the address and the verbs, on one line: for a page whose piece
         already says what it is (the pass), so the head is not said twice. */
     slim?: boolean;
+    /** The title is a space's name: it keeps its lowercase in a theme that
+        sets titles in capitals (ADR-313). */
+    spaceTitle?: boolean;
   }
 
-  let { crumbs, title, titleHref = null, mark, tools = [], actions, facts, band, slim = false }: Props = $props();
+  let { crumbs, title, titleHref = null, mark, tools = [], actions, facts, band, slim = false, spaceTitle = false }: Props = $props();
 
   const locale = appLocale();
 </script>
@@ -124,7 +127,7 @@
   <div class="lenshead__titlerow">
     <div class="lenshead__lead">
       {#if mark}{@render mark()}{/if}
-      <h1 class="lenshead__title">
+      <h1 class="lenshead__title" class:space-name={spaceTitle}>
         {#if titleHref}<a class="record-head__titlelink" href={titleHref}><LensTitle text={title} /></a>{:else}<LensTitle
             text={title}
           />{/if}

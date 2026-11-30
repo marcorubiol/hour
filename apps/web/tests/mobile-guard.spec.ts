@@ -150,6 +150,30 @@ test.describe('The phone (ADR-248)', () => {
     await expect(tiles.first()).toHaveAttribute('href', /^\/h\/planner\?view=day&d=\d{4}-\d{2}-\d{2}$/);
   });
 
+  test('what you see: rows drawn at 44, none on another, the chosen one in view and focused (ADR-313)', async ({ page }) => {
+    await page.goto(`/h/today?${SCOPE}`);
+    await waitForLoaded(page);
+    await page.locator('.shell__isle').getByRole('button', { name: /^What you see: / }).click();
+    const menu = page.locator('.menu:has(.pick__row)');
+    await expect(menu).toBeVisible();
+    const rows = await menu.locator('.pick__row').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, height: r.height, text: (el.textContent ?? '').trim().slice(0, 30) };
+      }),
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    for (const [i, r] of rows.entries()) {
+      expect(r.height, `«${r.text}» drawn at the finger's 44`).toBeGreaterThanOrEqual(43.5);
+      if (i > 0) expect(r.top, `«${r.text}» does not ride on the row above`).toBeGreaterThanOrEqual(rows[i - 1].bottom - 0.5);
+    }
+    // It opens on what you see: focused, and inside the list's view.
+    const chosen = menu.locator('[role="menuitemradio"][aria-checked="true"]');
+    await expect(chosen).toBeFocused();
+    await expect(chosen).toBeInViewport();
+    expect(await phoneFaults(page)).toEqual([]);
+  });
+
   test('a date opens in place: no Day screen and no Back (ADR-249)', async ({ page }) => {
     const day = new Date().toISOString().slice(0, 10);
     await page.goto(`/h/planner?view=day&d=${day}&${SCOPE}`);

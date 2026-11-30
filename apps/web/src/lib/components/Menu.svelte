@@ -41,6 +41,10 @@
     onclose,
   }: Props = $props();
 
+  /** The rows a key moves through: actions, and the choices of a menu that
+      says which one is on (`menuitemradio` with `aria-checked`). */
+  const ITEMS = ':is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):not([aria-disabled="true"])';
+
   let open = $state(false);
   let wrapperEl: HTMLElement | undefined = $state();
   let triggerEl: HTMLButtonElement | undefined = $state();
@@ -50,7 +54,8 @@
   function openMenu() {
     if (open) return;
     open = true;
-    focusedIndex = 0;
+    // Unknown until the rows are drawn: the chosen one, else the first.
+    focusedIndex = -1;
     onopen?.();
   }
 
@@ -76,11 +81,35 @@
 
   $effect(() => {
     if (!open || !menuEl) return;
-    const itemEls = menuEl.querySelectorAll<HTMLElement>(
-      '[role="menuitem"]:not([aria-disabled="true"])'
-    );
+    const itemEls = [...menuEl.querySelectorAll<HTMLElement>(ITEMS)];
+    if (focusedIndex < 0) {
+      // OPENING (ADR-313): the focus on what is chosen, and the view on its
+      // group, from the rule above it, so what is around it is seen too.
+      const at = itemEls.findIndex((el) => el.getAttribute('aria-checked') === 'true');
+      focusedIndex = Math.max(0, at);
+      const el = itemEls[focusedIndex];
+      el?.focus({ preventScroll: true });
+      if (el && at >= 0) showGroup(menuEl, el);
+      return;
+    }
     itemEls[focusedIndex]?.focus();
   });
+
+  /** Scrolls the menu so the group of `el` starts at its top: the row after
+      the nearest rule above it, or the list's start. Never past `el`. */
+  function showGroup(menu: HTMLElement, el: HTMLElement) {
+    if (menu.scrollHeight <= menu.clientHeight) return;
+    let li = el.closest('li');
+    let first = li;
+    while (li?.previousElementSibling && li.previousElementSibling.getAttribute('role') !== 'separator') {
+      li = li.previousElementSibling as HTMLLIElement;
+      first = li;
+    }
+    const pad = parseFloat(getComputedStyle(menu).paddingBlockStart) || 0;
+    const top = (first?.offsetTop ?? 0) - pad;
+    const bottom = el.offsetTop + el.offsetHeight - menu.clientHeight + pad;
+    menu.scrollTop = Math.max(bottom, top);
+  }
 
   function handleTriggerKeydown(event: KeyboardEvent) {
     if (open) return;
@@ -92,9 +121,7 @@
 
   function handleMenuKeydown(event: KeyboardEvent) {
     if (!open || !menuEl) return;
-    const itemEls = menuEl.querySelectorAll<HTMLElement>(
-      '[role="menuitem"]:not([aria-disabled="true"])'
-    );
+    const itemEls = menuEl.querySelectorAll<HTMLElement>(ITEMS);
     const max = itemEls.length - 1;
     switch (event.key) {
       case 'ArrowDown':

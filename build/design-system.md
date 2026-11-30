@@ -179,8 +179,14 @@ espectáculos son dos casillas y con tres o más dos y «+N»; «Todo» y «Pers
 los extremos redondos de la ficha), en medio la lupa y «Buscar», que se ve entero o se va entero, y al final tu monograma
 (28 px pintado, 44 de alcance, con el punto de presencia), que abre tu cuenta hacia arriba (el nombre y salir, quién más
 está, Ajustes, la ayuda, el tema). El menú de la ficha es solo «Qué ves». A la derecha, solo, el «+». Fila de 44 px; la
-cápsula y el «+» dibujados a 40, la ficha a 32. Sin raya encima: un velo corto que no guarda sitio. Al buscar, la cápsula
+cápsula y el «+» dibujados a 40, la ficha a 28, ceñida a sus casillas y en un papel un paso más oscuro que la cápsula
+(`--isle-chip-bg`) (ADR-313). Sin raya encima: un velo corto que no guarda sitio. Al buscar, la cápsula
 se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
+**El menú, la leyenda (ADR-313):** la compañía con su casilla cerrada, en minúscula, peso 500 y tinta de título; escalera
+exacta (cada nivel empieza donde empieza el texto del de arriba: un paso es una casilla y `--pick-name-gap`, 8 px); filas
+de 44 dibujadas en el móvil (32 en el escritorio) y una raya entre compañías. Lo elegido, en papel elevado con su raya y
+el ✓ en tinta, más fuerte que el hover, que solo existe con ratón. Se abre con el foco en lo elegido y la vista en su
+grupo.
 Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
 - **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
 - **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11). La isla del
@@ -353,6 +359,8 @@ de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tem
   la frase de ausencia = `styles/absence.css`; la duda = `styles/certainty.css` (`.grain`); voz por defecto =
   `styles/base.css`.
 - **Identidad (Marco, 2026-08-09).** Un espacio va SIEMPRE en minúscula, y lo escribe solo `spaceName()` de
-  `apps/web/src/lib/utils/identity.ts` (nunca `text-transform`). Monograma + nombre es un solo pack, con el glifo primero
+  `apps/web/src/lib/utils/identity.ts` (nunca `text-transform`). Precisión (Marco, 30-11, ADR-313): también dentro de
+  una voz o cabecera que pone mayúsculas (la etiqueta mono, los títulos de un tema): «QUÉ VES · testing». Ahí el nombre
+  va en un `.space-name` (`base.css`, `text-transform: none`) o con su casilla. Monograma + nombre es un solo pack, con el glifo primero
   en la dirección de lectura; lo monta solo `IdentityMark` (`variant="full"`, `run="down"` cuando gira). Nunca pintar el
   nombre de un proyecto como hermano de un `<IdentityMark>`.

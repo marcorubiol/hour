@@ -994,6 +994,22 @@
        so the lupa and your monogram always fit); on a desktop, the bar's. */
     --scope-mark: 1.25rem;
     --scope-title-max: 18rem;
+    /* On the island the selector is a chip inside the capsule, drawn close
+       round its cells (28 px, 4 of air round a 20 px mark; Marco, 30-11),
+       on a paper a step darker than the capsule's so it reads as a thing in
+       light and dark alike; the company's cell another step, so it still
+       reads as a cell on that paper. */
+    --isle-chip: var(--control-size-xs);
+    --isle-chip-bg: color-mix(in oklch, var(--text-color) 10%, var(--bg-ultra-light));
+    --isle-chip-space: color-mix(in oklch, var(--text-color) 18%, var(--bg-ultra-light));
+    /* ITS MENU, THE LEGEND (ADR-313): a row is drawn at the finger's 44 on
+       a phone (32 on a desktop), so no reach steps on its neighbour; the
+       cells keep 8 px of air from their name (0,5 rem, fixed); and each
+       level starts where the text of the one above starts: one step is a
+       cell and that air. */
+    --pick-row: max(var(--control-size-s), var(--touch-target));
+    --pick-name-gap: 0.5rem;
+    --pick-step: calc(var(--scope-mark) * 5 / 3 + var(--pick-name-gap));
     /* Hoy apart (Marco, 20-10): the portada is not a fourth lens, so a
        hairline stands between it and the three, with this air on each side,
        on a desktop and in the phone's bar alike. */

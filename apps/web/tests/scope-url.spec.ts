@@ -37,7 +37,7 @@ const searchDialog = (page: Page) => page.getByRole('dialog', { name: 'Search', 
 async function clearScope(page: Page) {
   await picker(page).click();
   // Exactly «All»: the row, never another one that starts with the word.
-  await page.getByRole('menuitem', { name: 'All', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: 'All', exact: true }).click();
 }
 
 test('Everything clears ?scope= from the URL after opening a scoped link', async ({ page }) => {
@@ -228,7 +228,7 @@ for (const width of [1440, 390] as const) {
       await pick.click();
       await expect(pick).toHaveAttribute('aria-expanded', 'true');
       // What you see only: the account has its own menu (ADR-306).
-      await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toBeVisible();
+      await expect(page.getByRole('menuitemradio', { name: 'All', exact: true })).toBeVisible();
       await expect(page.getByRole('menuitem', { name: 'All settings' })).toHaveCount(0);
       await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
       await page.keyboard.press('Escape');
