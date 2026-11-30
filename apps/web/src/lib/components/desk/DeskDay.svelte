@@ -418,6 +418,11 @@
      first stop when the list names you. `$lib/day-head` writes it, for this
      card and for the ficha it grows into (ADR-307). */
   let head = $derived(agenda && focus ? dayHead(agenda, { locale, viewerTz, slipCtx, day: agenda.day, now, me, today }) : null);
+  /* ONE FACT, ONCE (revisión 30-11): the row the head already says («Coche ·
+     Barcelona → Girona · llega 10h45») is not said again in the running order
+     under it. With several shows the head is the day, and «tu hora» is your
+     stop: then every row stays. */
+  let headSaid = $derived(agenda && agenda.focus !== null && !showsDay(agenda) && !head?.yours ? agenda.focus : -1);
   let headEye = $derived(head?.eye ?? '');
   let headWhat = $derived(head?.what ?? '');
   let headAt = $derived(head?.at ?? '');
@@ -560,7 +565,9 @@
      Google's hour when that is later), the agenda says you are driving: the
      line and its notice go, so «sal ya» never nags whoever already left. */
   let leaveUntil = $derived(road?.depart_at ? Math.max(Date.parse(road.depart_at), leaveMs + 10 * 60_000) : leaveMs + 10 * 60_000);
-  let leaveShown = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
+  /* «Salís a las…» only when it adds to the head, which already says the
+     leg's hour and arrival: the traffic, or the notice to go (revisión 30-11). */
+  let leaveOn = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
   const shortHour = (iso: string, tz: string | null) => hour(iso, tz).replace(/^0(\d)/, '$1');
   let leaveLine = $derived(
     leave && road
@@ -569,8 +576,9 @@
   );
   let leaveHow = $derived(leave ? (leave.traffic ? t('leave.traffic', locale, { dur: duration(Math.round(leave.seconds / 60)) }) : t('leave.no_traffic', locale)) : '');
   /* The active notice (Neon on G3): in the half hour before, and «sal ya». */
-  let leaveNow = $derived(leave && leaveShown ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
+  let leaveNow = $derived(leave && leaveOn ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
   let leaveNotice = $derived(leaveNow ? (leaveNow.kind === 'now' ? t('leave.now', locale) : t('leave.soon', locale, { m: leaveNow.minutes })) : '');
+  let leaveShown = $derived(leaveOn && Boolean(leave?.traffic || leaveNotice));
   $effect(() => {
     hurry = Boolean(leaveNotice);
   });
@@ -825,7 +833,7 @@
             </li>
           {/if}
           {#each agenda.points as p, i (p.key)}
-            {#if (!many || !agenda.past[i]) && rowsShown.has(i)}
+            {#if (!many || !agenda.past[i]) && rowsShown.has(i) && i !== headSaid}
             {@const href = rowHref(p)}
             {@const w = rowPlace(p)}
             <!-- Several projects' shows (ADR-207): a show's own row says whose, not «Show». -->
