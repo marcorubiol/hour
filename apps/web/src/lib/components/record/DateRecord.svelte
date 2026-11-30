@@ -72,11 +72,24 @@
   const queryClient = useQueryClient();
   const viewerTz = viewerTimeZone();
 
+  /* THE ROW IN HAND PAINTS AT ONCE (30-11): the card or the agenda row it
+     was opened from came in a feed (`pulse-dates`, `planner-dates`, the
+     same select with the trip's stages), so the head, the trip's stages and
+     its bolos ask in parallel instead of after `GET /api/dates/:id`. */
+  function fromFeeds(): { item: DateEvent } | undefined {
+    for (const prefix of ['pulse-dates', 'planner-dates'])
+      for (const [, data] of queryClient.getQueriesData<{ items?: DateEvent[] }>({ queryKey: [prefix] })) {
+        const item = data?.items?.find((d) => d.id === id);
+        if (item) return { item };
+      }
+    return undefined;
+  }
   const query = createQuery(
     ownedStore(() => ({
       // Inside `planner-dates`: the date feeds' invalidation reaches it.
       queryKey: ['planner-dates', 'one', id] as const,
       retry: retryLoad,
+      placeholderData: fromFeeds,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<{ item: DateEvent }>(`/api/dates/${encodeURIComponent(id)}`, signal),
     })),
