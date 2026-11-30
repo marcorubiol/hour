@@ -26,7 +26,7 @@
   import { dualTime, formatDayLong, hourMark, localDayISO, viewerTimeZone } from '$lib/datetime';
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
-  import { dayHead } from '$lib/day-head';
+  import { dayHead, dayWords } from '$lib/day-head';
   import { scopePulseInput } from '$lib/hoy';
   import { usePins } from '$lib/stores/pins.svelte';
   import { buildLineIndex, buildProjectIndex, resolveScope, type NavWorkspace, type RawLine } from '$lib/nav';
@@ -81,7 +81,10 @@
   let agenda = $derived(dayAgenda(input, day, now));
   const cap = (x: string) => (x ? x[0].toLocaleUpperCase() + x.slice(1) : x);
   const kindLabel = (kind: SlipKind) => cap(t(`planner.kind_${kind}`, locale));
+  /** «Lo siguiente»: the card's focus, so both mark the same stop (ADR-307 § 8). */
+  let focusPoint = $derived(agenda.focus !== null ? agenda.points[agenda.focus] : null);
   let slipCtx = $derived(pulseSlipContext(feeds.workspaces, viewerTz, (kind: SlipKind) => t(`planner.kind_${kind}`, locale)));
+  let words = $derived(dayWords({ locale, viewerTz, slipCtx, day }));
   let head = $derived(
     agenda.focus !== null ? dayHead(agenda, { locale, viewerTz, slipCtx, day, now, me: feeds.personId, today }) : null,
   );
@@ -175,7 +178,8 @@
       out.push({
         key: p.id,
         at: first?.at ? hour(first.at, first.tz) : null,
-        what: cap(t('planner.kind_show', locale)),
+        // What is done there at that hour (the load-in at 12h), not «Función».
+        what: first ? cap(words.word(first)) || cap(t('planner.kind_show', locale)) : cap(t('planner.kind_show', locale)),
         label: [venue, p.venue?.city ?? p.city].filter(Boolean).join(' · '),
         map: addr ? [addr, p.venue?.city ?? p.city] : [venue, p.venue?.city ?? p.city],
       });
@@ -298,11 +302,11 @@
         <span>{cap(t('planner.kind_show', locale))}</span>
         {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-performance">{p.venue?.name ?? p.venue_name ?? p.city ?? t('peek.kind_performance', locale)}</a>{/if}
       </h2>
-      <RunningOrder target="performance" id={p.id} dayIso={day} tz={p.venue?.timezone || tzOf(p.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} />
+      <RunningOrder target="performance" id={p.id} dayIso={day} tz={p.venue?.timezone || tzOf(p.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} next={focusPoint?.ref.row.id === p.id ? focusPoint.at : null} />
     </section>
   {/each}
   {#each others as d (d.id)}
-    <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={kindLabel((d.kind as SlipKind) ?? 'other')} />
+    <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={kindLabel((d.kind as SlipKind) ?? 'other')} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
   {/each}
 {/snippet}
 

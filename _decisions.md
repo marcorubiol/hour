@@ -10140,6 +10140,14 @@ sobre la propuesta. Capturas en `build/coordination/ficha-dentro-2911/`.
     igual. El bolo tiene también su ficha: verbos del dinero como lo que toca ahora, sala y pagador, la conversación,
     su historia y sus gastos, lo que falta y sus cifras.
 
+13. **Plegada es plegada** (revisión de las capturas, 30-11). La escaleta de la tarjeta enseña lo siguiente, la parada
+    de después y la función del día, y cuenta el resto («6 cosas más», que abre la ficha); con una sola de más, se
+    dibuja. Si todas las paradas son en el mismo sitio, el sitio va una vez en la línea del título y las filas solo
+    dicen lo que cambia. En la ficha, la escaleta marca la misma parada que la tarjeta (el foco de `$lib/day-agenda`,
+    prop `next` de `RunningOrder`) con hora en tinta y punto lleno del mismo tamaño, sin el punto grande de la función;
+    las paradas de tipo van con mayúscula inicial como las escritas («Carga», «Prueba de sonido»), y en «Sitios» la
+    sala con su primera hora dice lo que se hace allí a esa hora («12h · Carga»), no «Función».
+
 **Fuera de este PR.** «Dónde hemos quedado para comer» (una parada de la escaleta de tipo comida que apunta a un
 sitio, con su migración) va en el siguiente PR del carril. La gira como tira de días y la personalización por
 compañía de la plegada, después. En la página de la función sigue el pase; cambiar el tipo y los días de una fecha

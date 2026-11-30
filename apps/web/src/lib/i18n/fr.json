@@ -3695,6 +3695,7 @@
   "desk.left_today": "Ce qui reste aujourd'hui · {n}",
   "desk.before_n": "{n} choses avant",
   "desk.before_hide": "Masquer ce qui précède",
+  "desk.more_n": "{n} choses de plus",
   "desk.see_all_n": "voir les {n}",
   "desk.pill_calls_one": "appel",
   "desk.pill_calls_many": "appels",

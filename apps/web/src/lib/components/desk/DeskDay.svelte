@@ -155,7 +155,6 @@
   const duration = (minutes: number) => words.duration(minutes);
   const word = (p: AgendaPoint) => words.word(p);
   const placeParts = (p: AgendaPoint, city = true) => words.placeParts(p, city);
-  const place = (p: AgendaPoint, city = true) => words.place(p, city);
 
   let focus = $derived(agenda && agenda.focus !== null ? agenda.points[agenda.focus] : null);
   let doing = $derived(agenda?.headline === 'doing');
@@ -175,6 +174,37 @@
     if (!a) return false;
     return rowsSayCity(a.points.filter((p) => p.what.of !== 'stage').map((p) => pulseSlip(p.ref, a.day, slipCtx).city));
   });
+  /* One place for the whole day (every stop at the same venue, no leg): the
+     line under the title says it once and the rows only say what changes. */
+  let rowsName = $derived.by(() => {
+    const a = agenda;
+    if (!a || a.points.length < 2 || a.points.some((p) => p.what.of === 'stage')) return null;
+    const names = new Set(a.points.map((p) => pulseSlip(p.ref, a.day, slipCtx).name || ''));
+    const [only] = [...names];
+    return names.size === 1 && only ? only : null;
+  });
+  const rowPlace = (p: AgendaPoint) =>
+    placeParts(p, rowsCity)
+      .filter((x) => x !== rowsName)
+      .join(' · ');
+  /* FOLDED, THE NEXT AND ONE OR TWO MORE (ADR-307 § 1): the card says what
+     touches now; the whole running order lives in the open ficha. Of what is
+     still ahead it keeps the next, the one after and the day's main event, and counts
+     the rest («7 cosas más», a door to the ficha); one more is just drawn. */
+  const FOLD_AHEAD = 2;
+  let rowsShown = $derived.by(() => {
+    const a = agenda;
+    if (!a) return new Set<number>();
+    const ahead = a.points.map((_, i) => i).filter((i) => !a.past[i]);
+    if (ahead.length <= FOLD_AHEAD + 1) return new Set(a.points.map((_, i) => i));
+    const keep = new Set(ahead.slice(0, FOLD_AHEAD));
+    const main = a.points.findIndex((p) => p.main);
+    if (main >= 0 && !a.past[main]) keep.add(main);
+    if (ahead.length - [...keep].filter((i) => !a.past[i]).length < 2) return new Set(a.points.map((_, i) => i));
+    a.points.forEach((_, i) => a.past[i] && keep.add(i));
+    return keep;
+  });
+  let rowsMore = $derived(agenda ? agenda.points.length - rowsShown.size : 0);
   /* The piece's actions and facts are the performance's (`piecePerformance`):
      the focus when it is one, else the day's main event (on the train, the
      venue is where you are going); with several, the one on or next. */
@@ -743,9 +773,9 @@
             </li>
           {/if}
           {#each agenda.points as p, i (p.key)}
-            {#if !many || !agenda.past[i]}
+            {#if (!many || !agenda.past[i]) && rowsShown.has(i)}
             {@const href = rowHref(p)}
-            {@const w = place(p, rowsCity)}
+            {@const w = rowPlace(p)}
             <!-- Several projects' shows (ADR-207): a show's own row says whose, not «Show». -->
             {@const label = shows && !shows.oneProject && p.own && p.ref.row.project ? p.ref.row.project.name : cap(word(p))}
             <li
@@ -768,6 +798,14 @@
             </li>
             {/if}
           {/each}
+          {#if rowsMore > 0}
+            <li class="piece__row piece__more" data-testid="desk-agenda-more">
+              <span class="piece__h"></span>
+              <svelte:element this={headHref ? 'a' : 'span'} href={headHref} class="piece__rowwhat"
+                >{t('desk.more_n', locale, { n: rowsMore })}</svelte:element
+              >
+            </li>
+          {/if}
         </ol>
       {/if}
       {@render tomorrow()}

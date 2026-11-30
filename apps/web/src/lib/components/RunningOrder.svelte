@@ -120,6 +120,11 @@
     onstart?: (at: string | null) => void;
     /** Draw the hours, write none (the Day shows; the pase writes, ADR-233). */
     readonly?: boolean;
+    /** `stops` in a ficha: the stop the day calls «lo siguiente» (its hour,
+        from `$lib/day-agenda`, the card's own). Given (null included), the
+        show loses its big dot and only this stop is marked, quietly: its hour
+        in ink and a filled dot, as on the card (ADR-307 § 8). */
+    next?: string | null;
   }
 
   let {
@@ -138,6 +143,7 @@
     onwritten,
     onstart,
     readonly = false,
+    next,
   }: Props = $props();
   let stops = $derived(placing === 'stops');
   const t = tHere();
@@ -247,11 +253,20 @@
   let unsynced = $derived(live === null);
   let isToday = $derived(dayOf(new Date().toISOString(), tz) === dayIso);
 
-  /** The word for a kind, in the app's language (the strip's, Desk's). */
+  /** The word for a kind, in the app's language (the strip's, Desk's), with
+      a capital like the names people write («Carga», «Dinar»). */
   function kindWord(kind: string): string {
     const key = KIND_WORD_KEYS[kind];
-    return key ? t(key, locale) : kind.replace(/_/g, ' ');
+    const w = key ? t(key, locale) : kind.replace(/_/g, ' ');
+    return w ? w[0].toLocaleUpperCase() + w.slice(1) : w;
   }
+  /** Marking «lo siguiente» instead of the show (`next` given). */
+  let marksNext = $derived(next !== undefined);
+  let nextIndex = $derived.by(() => {
+    if (!next) return -1;
+    const at = Date.parse(next);
+    return order.findIndex((s) => s.at !== null && s.at !== undefined && Date.parse(s.at) === at);
+  });
   /** Offered while typing: the five in the reader's language. */
   let offered = $derived(NAMED_KINDS.map((k) => [k, kindWord(k)] as const));
   /** Recognised when written: the five in every language the app speaks, and synonyms. */
@@ -748,7 +763,9 @@
         {:else}
           <li
             class="hours__row"
-            class:ro__show={s.kind === 'start'}
+            class:ro__show={!marksNext && s.kind === 'start'}
+            class:ro__next={i === nextIndex}
+            aria-current={i === nextIndex ? 'time' : undefined}
             class:ro__row--drop={dragOver === i && dragFrom !== null && dragFrom !== i}
             class:ro__row--dragging={dragFrom === i}
             data-index={i}
@@ -782,7 +799,7 @@
                   >{/if}</span
               >
               <span class="hours__body">
-                <span class="hours__w" class:ro__w--show={s.kind === 'start'}>{slotWord(s, kindWord)}</span>
+                <span class="hours__w" class:ro__w--show={!marksNext && s.kind === 'start'}>{slotWord(s, kindWord)}</span>
                 {#if s.notes}<span class="hours__n">{s.notes}</span>{/if}
               </span>
               {#if canEdit && !unsynced}<span class="ro__grip" aria-hidden="true"></span>{/if}
@@ -1017,6 +1034,15 @@
       inset-block-start: 0.3em;
       inline-size: 1rem;
       block-size: 1rem;
+      border-color: var(--text-color);
+      background: var(--text-color);
+    }
+    /* «Lo siguiente» (ADR-307 § 8): the hour in ink, the dot filled, the
+       same size as the others; never the show's big dot. */
+    .ro--stops .ro__next .hours__at {
+      color: var(--text-color);
+    }
+    .ro--stops .ro__next .hours__line > .hours__body::before {
       border-color: var(--text-color);
       background: var(--text-color);
     }
