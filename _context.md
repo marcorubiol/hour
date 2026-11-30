@@ -90,7 +90,7 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 - `performance` = función: día, hora, road sheet, sin dinero (ADR-087). Nunca `show` en código vivo.
 - `bolo` = unidad de dinero: el trato con una sala, agrupa 1..N funciones; caché, cobro y factura cuelgan del bolo.
 - `date` = ensayo, viaje, prensa, day off u otro evento que no es función.
-- Lentes (ADR-088): Desk es el digest; las tres lentes son Planner · Conversations · Books (ES `Cuentas`, ruta
+- Lentes (ADR-088): Desk es el digest (en pantalla, Hoy, ruta `/h/today`, ADR-220; el código conserva `desk`); las tres lentes son Planner · Conversations · Books (ES `Cuentas`, ruta
   `/h/books`, ADR-119). Conversaciones tiene dos vistas: Conversaciones, una lista de chats con
   chips Todo · Te toca · Se enfría · Equipo, y Envíos (`?view=envios`), difusión, invitaciones, temporada y listas
   del público (ADR-176). Road sheet es una proyección de performance.
@@ -119,16 +119,29 @@ Wrangler (`build/setup.md`, `build/runbooks/test-user-setup.md`).
 
 ## Dónde vive cada verdad
 
-| Pregunta | Fuente |
-|---|---|
-| ¿Qué hacemos ahora? | `_tasks.md` |
-| ¿Qué se entregó? | `CHANGELOG.md` |
-| ¿Por qué se decidió? | `_decisions.md` |
-| Qué es Hour en una página, para quien diseña sin conocerla | `build/product-brief.md` |
-| Arquitectura, producto, pantallas | `build/architecture.md`, `build/structure-model.md`, `build/screen-data-spec.md` |
-| ¿Qué pasó antes? | `_notes/context-history.md`, `_notes/sessions-log.md` |
-| Operar producción, backup, beta | `build/runbooks/` |
-| Investigación | `research/INDEX.md` |
+Una pregunta, un fichero. Si otro documento dice otra cosa, manda el de esta tabla y el otro se corrige o se archiva.
+
+| Pregunta | Fuente canónica | No es fuente (repite o es historia) |
+|---|---|---|
+| Qué es Hour (una página, para quien diseña sin conocerla) | `build/product-brief.md` | `README.md` (portada en inglés), `vault/_context.md` |
+| Qué es Hour para un agente, fase, vocabulario, reglas | este fichero | `README.md`, `AGENTS.md` (solo carriles y puerta) |
+| Qué hay en producción ahora | `/health/live` y la lista de migraciones de Supabase; la foto, en este fichero § Producción | `vault/_context.md`, `build/coordination/STATUS.md` |
+| Qué hacemos ahora (cola y roadmap) | `_tasks.md` | `build/coordination/` (detalle de carril, fuera de git), `_notes/tasks-archive.md` (lo cerrado) |
+| Qué se entregó | `CHANGELOG.md` | `_notes/context-history.md`, `_notes/sessions-log.md` |
+| Por qué se decidió | `_decisions.md` (append-only) | planes de `build/plans/`, `build/archive/` |
+| Modelo de producto (lente, contenedor, módulo, tarea) | `build/structure-model.md` | `build/archive/2026-07-screens-inventory.md` |
+| Identidad y acceso | `build/identity-access.md` y `build/permissions-facets-plan.md` | `_notes/spec-access-comms-decisions.md` |
+| Arquitectura y seguridad | `build/architecture.md` | `build/archive/2026-07-17-architecture-snapshot.md` |
+| Schema vivo | `supabase/migrations/` y `apps/web/src/lib/db-types.ts` | `build/rls-policies.sql`, `build/migrations/` (anteriores al 20-07) |
+| Sistema de diseño | `build/design-system.md` (roles) y `apps/web/src/styles/tokens.css` (valores, con su guarda) | bocetos de claude.ai y `build/coordination/` |
+| Qué lleva cada pantalla | el código de `apps/web/src/routes`; contrato de datos de julio en `build/screen-data-spec.md` (revisiones 12 y 13) | `build/archive/2026-07-screens-inventory.md` |
+| Cómo se corren las suites | este fichero § Cómo se corren las suites; la puerta, `AGENTS.md` | `build/runbooks/test-user-setup.md` (solo los usuarios fixture) |
+| Desarrollo local y deploy | `build/setup.md`; el comando de deploy, este fichero § Producción | `README.md` § Development |
+| Operar producción, backup, beta, mapas | `build/runbooks/` (índice en `build/README.md`) | runbooks ejecutados en `build/archive/` |
+| Estado de cada plan de construcción | `build/plans/README.md` | la cabecera de cada plan (fechada) |
+| Investigación | `research/INDEX.md` | `build/competition.md` (snapshot de abril) |
+| Qué pasó antes | `_notes/context-history.md`, `_notes/sessions-log.md` | |
+| Qué hay en `build/` | `build/README.md` | |
 
 ## Siguiente paso
 

@@ -8,6 +8,9 @@
 > Estado: **expand, fase 2 y fase 3 en producción** (`20261011100000`, `20261011300000`, `20261013200000`).
 > **Contract escrito y probado en la Supabase local** (rama `claude/permissions-facets-contract`, § 9), sin aplicar
 > en staging ni en producción.
+>
+> Nota del 2026-11-30: el contract está aplicado en producción (`20261013300000_permissions_facets_contract`, en la
+> lista de migraciones de la base). El plan está ejecutado entero; la cabecera de arriba es la del 13-10.
 
 ## 1. Qué cambia y qué no
 

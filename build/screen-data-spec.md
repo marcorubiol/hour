@@ -14,7 +14,7 @@
 > `schema.sql` snapshot was deleted on 2026-10-09).
 > UI baseline: working tree 2026-07-17 (shell redesign in flight: `/h` is a greeting hall,
 > ScopeStrip removed, lens routes space-less per ADR-067).
-> Design checklist stays in `screens-inventory.md`; this doc owns the data dimension.
+> Design checklist: `archive/2026-07-screens-inventory.md` (archived 2026-11-30); this doc owns the data dimension.
 
 ## How to read this
 
