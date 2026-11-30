@@ -57,6 +57,7 @@
  */
 
 import { wallClockToInstant } from './datetime';
+import { isMeal } from './meal';
 import {
   MOMENT_KEYS,
   perfWorkspaceId,
@@ -223,7 +224,8 @@ const TERMINAL_STEPS = new Set<MomentKey>(['wrap', 'curfew']);
 export function pulseSteps(p: PerformanceEvent): Array<{ key: MomentKey; at: string }> {
   if (p.schedule?.length) {
     const named = p.schedule
-      .filter((m) => m.kind && MOMENT_KEYS.has(m.kind) && Number.isFinite(Date.parse(m.at)))
+      // A meal (ADR-308) is a moment of the day, not of the production: no segment.
+      .filter((m) => m.kind && MOMENT_KEYS.has(m.kind) && !isMeal(m.kind) && Number.isFinite(Date.parse(m.at)))
       .map((m) => ({ key: m.kind as MomentKey, at: m.at }));
     if (named.length > 0) return named.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   }

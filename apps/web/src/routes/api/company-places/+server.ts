@@ -12,6 +12,10 @@
  * keep them). `maps` says whether a search provider is configured, so
  * «Comer» knows what to offer.
  *
+ * GET ?ids=uuid,…&lang=es → `{ items, maps }`: exactly those places (RLS),
+ * with the same fresh names, whatever the context: the places the running
+ * order's meals point at (ADR-308, «Cena 21h · Le Bibent»).
+ *
  * POST `CompanyPlaceCreateSchema` → `{ place }`. A direct RLS insert
  * (`is_workspace_editor`: not a viewer); who said it defaults to the writer's
  * person (trigger). Saving the same provider's place twice keeps one row
@@ -40,20 +44,25 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   const env = platform.env as unknown as SupabaseEnv;
   const jwt = extractAccessToken(request);
   if (!jwt) return json({ error: 'missing_authorization' }, 401);
-  const spaces = [...new Set((url.searchParams.get('workspace_ids') ?? '').split(',').map((s) => s.trim()).filter((s) => UUID_RE.test(s)))];
-  if (spaces.length === 0) return json({ error: 'invalid_query' }, 400);
+  const list = (key: string) => [...new Set((url.searchParams.get(key) ?? '').split(',').map((s) => s.trim()).filter((s) => UUID_RE.test(s)))];
+  const spaces = list('workspace_ids');
+  const ids = list('ids').slice(0, 50);
+  if (spaces.length === 0 && ids.length === 0) return json({ error: 'invalid_query' }, 400);
   const lang = LANGS.has(url.searchParams.get('lang') ?? '') ? (url.searchParams.get('lang') as string) : 'es';
 
   try {
-    const search = new URLSearchParams({ select: COMPANY_PLACE_SELECT, workspace_id: `in.(${spaces.join(',')})`, order: 'created_at.asc', limit: '1000' });
+    const search = new URLSearchParams({ select: COMPANY_PLACE_SELECT, order: 'created_at.asc', limit: '1000' });
+    if (ids.length > 0) search.set('id', `in.(${ids.join(',')})`);
+    else search.set('workspace_id', `in.(${spaces.join(',')})`);
     const me = jwtSubject(jwt);
     const { data: everything } = await pgGet<CompanyPlace>(env, 'company_place', jwt, { search });
-    const data = placesToSend(everything, contextFrom((k) => url.searchParams.get(k)), me, Date.now());
+    const data = ids.length > 0 ? everything : placesToSend(everything, contextFrom((k) => url.searchParams.get(k)), me, Date.now());
+    const wsOf = [...new Set(data.map((p) => p.workspace_id))];
     // Who said it, by the name the space knows them by (`person` itself is not readable).
     const who = [...new Set(data.map((p) => p.said_by).filter((id): id is string => Boolean(id)))];
     if (who.length > 0) {
       const { data: people } = await pgGet<{ person_id: string; workspace_id: string; full_name: string }>(env, 'workspace_person', jwt, {
-        search: new URLSearchParams({ select: 'person_id,workspace_id,full_name', person_id: `in.(${who.join(',')})`, workspace_id: `in.(${spaces.join(',')})` }),
+        search: new URLSearchParams({ select: 'person_id,workspace_id,full_name', person_id: `in.(${who.join(',')})`, workspace_id: `in.(${wsOf.join(',')})` }),
       });
       const names = new Map(people.map((p) => [`${p.workspace_id}:${p.person_id}`, p.full_name]));
       for (const p of data) if (p.said_by) p.said = { full_name: names.get(`${p.workspace_id}:${p.said_by}`) ?? null };

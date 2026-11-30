@@ -4631,6 +4631,7 @@ export type Database = {
       }
       schedule_slot: {
         Row: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -4641,12 +4642,14 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
           workspace_id: string
         }
         Insert: {
+          address?: string | null
           at: string
           created_at?: string
           created_by?: string | null
@@ -4657,12 +4660,14 @@ export type Database = {
           label?: string | null
           notes?: string | null
           performance_id?: string | null
+          place_id?: string | null
           project_id: string
           sort: number
           updated_at?: string
           workspace_id: string
         }
         Update: {
+          address?: string | null
           at?: string
           created_at?: string
           created_by?: string | null
@@ -4673,6 +4678,7 @@ export type Database = {
           label?: string | null
           notes?: string | null
           performance_id?: string | null
+          place_id?: string | null
           project_id?: string
           sort?: number
           updated_at?: string
@@ -4691,6 +4697,13 @@ export type Database = {
             columns: ["performance_id"]
             isOneToOne: false
             referencedRelation: "performance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "schedule_slot_place_id_fkey"
+            columns: ["place_id"]
+            isOneToOne: false
+            referencedRelation: "company_place"
             referencedColumns: ["id"]
           },
           {

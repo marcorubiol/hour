@@ -56,8 +56,11 @@ import {
 } from './persistence-guard';
 import {
   applyHoursUpdates,
+  isMoment,
   isScheduleSeeded,
+  putMoment,
   readSchedule,
+  removeMoment,
   scheduleForRows,
   scheduleOf,
   seedSchedule,
@@ -227,6 +230,12 @@ export class RoadsheetCollab extends WithYjs {
    *   POST /schedule/hours  → `{ updates: ScheduleHoursUpdate[] }`, moves
    *                           hours compare-and-set, materializes at once,
    *                           → `{ applied, skipped, materialized }`
+   *   POST /schedule/put    → `{ moment, index }`, puts ONE moment (edits
+   *                           the one with its id, else inserts it at
+   *                           `index`; ADR-308, the agreed meal), then
+   *                           materializes → `{ result, materialized }`
+   *   POST /schedule/remove → `{ id }`, takes ONE moment out (its undo)
+   *                           → `{ removed, materialized }`
    *
    * The POST carries `x-hour-collab-user-id`, the person whose PATCH caused
    * it; their write permission is re-checked here, and the rows are written
@@ -241,32 +250,56 @@ export class RoadsheetCollab extends WithYjs {
       return json({ slots: readSchedule(this.document) });
     }
 
-    if (request.method === 'POST' && path.endsWith('/schedule/hours')) {
-      const userId = request.headers.get('x-hour-collab-user-id');
-      if (!userId) return json({ error: 'missing_user' }, 400);
-      if (!(await canUserWriteCollab(this.env, target, userId))) {
-        return json({ error: 'forbidden' }, 403);
-      }
-      const body = (await request.json().catch(() => null)) as {
-        updates?: unknown;
-      } | null;
-      const updates = Array.isArray(body?.updates)
-        ? (body.updates as unknown[]).filter(isHoursUpdate)
-        : null;
-      if (!updates) return json({ error: 'invalid_body' }, 400);
+    const isWrite =
+      request.method === 'POST' &&
+      (path.endsWith('/schedule/hours') || path.endsWith('/schedule/put') || path.endsWith('/schedule/remove'));
+    if (!isWrite) return json({ error: 'not_found' }, 404);
 
-      this.lastEditor = userId;
-      const result = applyHoursUpdates(this.document, updates, 'server');
-      if (result.applied > 0) {
-        // Persist and materialize now, not on the debounce: the PATCH that
-        // asked answers with the rows already moved.
-        await this.onSave();
-      }
-      const dirty = await this.ctx.storage.get<unknown>(STORAGE_KEYS.scheduleDirty);
-      return json({ ...result, materialized: !dirty });
+    const userId = request.headers.get('x-hour-collab-user-id');
+    if (!userId) return json({ error: 'missing_user' }, 400);
+    if (!(await canUserWriteCollab(this.env, target, userId))) {
+      return json({ error: 'forbidden' }, 403);
     }
 
-    return json({ error: 'not_found' }, 404);
+    if (path.endsWith('/schedule/put') || path.endsWith('/schedule/remove')) {
+      const body = (await request.json().catch(() => null)) as {
+        moment?: unknown;
+        index?: unknown;
+        id?: unknown;
+      } | null;
+      this.lastEditor = userId;
+      let answer: Record<string, unknown>;
+      if (path.endsWith('/schedule/put')) {
+        if (!isMoment(body?.moment)) return json({ error: 'invalid_body' }, 400);
+        const index = typeof body.index === 'number' && Number.isInteger(body.index) ? body.index : Number.MAX_SAFE_INTEGER;
+        answer = { result: putMoment(this.document, body.moment, index, 'server') };
+      } else {
+        if (typeof body?.id !== 'string') return json({ error: 'invalid_body' }, 400);
+        answer = { removed: removeMoment(this.document, body.id, 'server') };
+      }
+      // Persist and materialize now: the screen that asked refetches the rows.
+      await this.onSave();
+      const dirty = await this.ctx.storage.get<unknown>(STORAGE_KEYS.scheduleDirty);
+      return json({ ...answer, materialized: !dirty });
+    }
+
+    const body = (await request.json().catch(() => null)) as {
+      updates?: unknown;
+    } | null;
+    const updates = Array.isArray(body?.updates)
+      ? (body.updates as unknown[]).filter(isHoursUpdate)
+      : null;
+    if (!updates) return json({ error: 'invalid_body' }, 400);
+
+    this.lastEditor = userId;
+    const result = applyHoursUpdates(this.document, updates, 'server');
+    if (result.applied > 0) {
+      // Persist and materialize now, not on the debounce: the PATCH that
+      // asked answers with the rows already moved.
+      await this.onSave();
+    }
+    const dirty = await this.ctx.storage.get<unknown>(STORAGE_KEYS.scheduleDirty);
+    return json({ ...result, materialized: !dirty });
   }
 
   override async onClose(

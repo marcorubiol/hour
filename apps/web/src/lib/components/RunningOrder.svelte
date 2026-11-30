@@ -46,7 +46,12 @@
   import { tick, untrack, type Snippet } from 'svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import { fetchJSON } from '$lib/api';
+  import { scheduleQuery } from '$lib/schedule-feed';
+  import { companyPlacesQuery, placesByIdQuery } from '$lib/company-place-feed';
+  import { placeName, placesFor, type CompanyPlace, type PlaceContext } from '$lib/company-place';
+  import { seenNames } from '$lib/place-names.svelte';
+  import { normPlace } from '$lib/places';
+  import { isMeal } from '$lib/meal';
   import { loadAllLocales, LOCALES, type Locale, tHere } from '$lib/i18n';
   import { addToast } from './Toast.svelte';
   import { openCollabDoc } from '$lib/collab-doc';
@@ -55,7 +60,6 @@
     timeslotsFromSlots,
     timeslotsOrdered,
     type ScheduleSlotInput,
-    type ScheduleSlotRow,
   } from '$lib/schedule-slot';
   import type * as Y from 'yjs';
   import {
@@ -151,13 +155,7 @@
   const queryClient = useQueryClient();
   const queryKey = $derived(['schedule', target, id] as const);
 
-  type Feed = { slots: ScheduleSlotRow[]; can_edit: boolean };
-  const feedStore = ownedStore(() => ({
-    queryKey,
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchJSON<Feed>(`/api/schedule/${target}/${id}`, signal),
-  }));
-  const feed = createQuery(feedStore);
+  const feed = createQuery(ownedStore(() => scheduleQuery(target, id)));
 
   let canEdit = $derived(!readonly && ($feed.data?.can_edit ?? false));
 
@@ -389,10 +387,11 @@
       aBad = true;
       return;
     }
-    const slot: ScheduleSlotInput = { ...named, at, ends_at: null, notes: null };
+    const slot: ScheduleSlotInput = { ...named, at, ends_at: null, notes: null, ...(isMeal(named.kind) ? placeOf(aPlace) : {}) };
     if (write(placeByTime(order, slot))) {
       aClock = '';
       aWord = '';
+      aPlace = '';
       adding = false;
     }
   }
@@ -417,6 +416,7 @@
     eEnd = s.ends_at ? clockText(s.ends_at, tz) : '';
     eWord = slotWord(s, kindWord);
     eNotes = s.notes ?? '';
+    ePlace = whereOf(s) ?? '';
     eBad = false;
   }
 
@@ -446,7 +446,13 @@
       return;
     }
     const ends_at = endClock ? endFor(at, endClock, tz) : null;
-    const slot: ScheduleSlotInput = { ...prev, ...named, at, ends_at, notes: eNotes.trim() || null };
+    // A meal keeps its place when the field still says it; another kind has none.
+    const place = !isMeal(named.kind)
+      ? { place_id: null, address: null }
+      : ePlace.trim() === (whereOf(prev) ?? '')
+        ? { place_id: prev.place_id ?? null, address: prev.address ?? null }
+        : placeOf(ePlace);
+    const slot: ScheduleSlotInput = { ...prev, ...named, at, ends_at, notes: eNotes.trim() || null, ...place };
     const next = order.map((s, j) => (j === i ? slot : s));
     if (write(next)) editing = null;
   }
@@ -469,7 +475,46 @@
     node.querySelector<HTMLInputElement>('input')?.select();
   }
 
+  /* WHERE A MEAL IS (ADR-308): a lunch or a dinner points at a place, a
+     company place or a loose address. The row says it («Cena · Le
+     Bibent»); the form asks for it only on a meal, offering the company's
+     places of here (the order's venue and city). A company place's name
+     follows its RLS: a guest of the bolo reads «Cena» alone. */
+  let placeIds = $derived([...new Set(order.map((s) => s.place_id).filter((x): x is string => Boolean(x)))]);
+  const namesQuery = createQuery(ownedStore(() => placesByIdQuery(placeIds, locale)));
+  let placeById = $derived(new Map(($namesQuery.data?.items ?? []).map((p) => [p.id, p] as const)));
+  function whereOf(s: Pick<ScheduleSlotInput, 'place_id' | 'address'>): string | null {
+    if (s.place_id) {
+      const p = placeById.get(s.place_id);
+      return p ? placeName(p, seenNames.map) : null;
+    }
+    return s.address ?? null;
+  }
+  let here = $derived($feed.data?.here ?? null);
+  let hereCtx = $derived<PlaceContext>({ venueIds: here?.venue_id ? [here.venue_id] : [], cities: here?.city ? [here.city] : [] });
+  let aPlace = $state('');
+  let ePlace = $state('');
+  let aMeal = $derived(isMeal(namedSlot(aWord, null, known)?.kind));
+  let eMeal = $derived(editing !== null && isMeal(namedSlot(eWord, order[editing]?.kind ?? null, known)?.kind));
+  const hereQuery = createQuery(
+    ownedStore(() => companyPlacesQuery(here ? [here.workspace_id] : [], locale, hereCtx, canEdit && (aMeal || eMeal))),
+  );
+  let herePlaces = $derived(
+    placesFor(($hereQuery.data?.items ?? []) as CompanyPlace[], hereCtx)
+      .filter((p) => p.kind !== 'avoid')
+      .map((p) => ({ id: p.id, name: placeName(p, seenNames.map) }))
+      .filter((p): p is { id: string; name: string } => Boolean(p.name)),
+  );
+  /** What was typed as the place: one of the company's places by its name, else a loose address. */
+  function placeOf(typed: string): { place_id: string | null; address: string | null } {
+    const text = typed.trim().replace(/\s+/g, ' ').slice(0, 300);
+    if (!text) return { place_id: null, address: null };
+    const hit = herePlaces.find((p) => normPlace(p.name) === normPlace(text));
+    return hit ? { place_id: hit.id, address: null } : { place_id: null, address: text };
+  }
+
   let listId = $derived(`ro-words-${id}`);
+  let placesListId = $derived(`ro-places-${id}`);
   let lidWord = $derived(
     title ?? (name ? `${t('planner.ro_title', locale)} · ${name}` : t('planner.ro_title', locale)),
   );
@@ -599,6 +644,9 @@
     <datalist id={listId}>
       {#each offered as [k, w] (k)}<option value={w}></option>{/each}
     </datalist>
+    <datalist id={placesListId}>
+      {#each herePlaces as p (p.id)}<option value={p.name}></option>{/each}
+    </datalist>
 
     {#if canEdit && !live && pending.length > 0}
       <!-- P4: kept on this device, written when the doc arrives. -->
@@ -689,6 +737,7 @@
         {@const tomorrow = dayOf(s.at, tz) !== dayIso}
         {@const alt = viewerClock(s.at)}
         {@const off = outOfTime(order, i)}
+        {@const where = isMeal(s.kind) ? whereOf(s) : null}
         {#if editing === i}
           <li class="hours__row hours__row--edit" data-index={i}>
             <form class="hours__form" onsubmit={commitEdit} use:focusFirst>
@@ -727,6 +776,20 @@
                   onkeydown={onEditKey}
                   disabled={waiting}
                 />
+                {#if eMeal}
+                  <input
+                    class="hours__in hours__in--notes"
+                    aria-label={t('planner.ro_place', locale)}
+                    placeholder={t('planner.ro_place_ph', locale)}
+                    list={placesListId}
+                    autocomplete="off"
+                    maxlength="300"
+                    bind:value={ePlace}
+                    onkeydown={onEditKey}
+                    disabled={waiting}
+                    data-testid="ro-place"
+                  />
+                {/if}
                 <input
                   class="hours__in hours__in--notes"
                   aria-label={t('planner.ro_notes', locale)}
@@ -799,7 +862,9 @@
                   >{/if}</span
               >
               <span class="hours__body">
-                <span class="hours__w" class:ro__w--show={!marksNext && s.kind === 'start'}>{slotWord(s, kindWord)}</span>
+                <span class="hours__w" class:ro__w--show={!marksNext && s.kind === 'start'}
+                  >{slotWord(s, kindWord)}{#if where}{' · '}{where}{/if}</span
+                >
                 {#if s.notes}<span class="hours__n">{s.notes}</span>{/if}
               </span>
               {#if canEdit && !unsynced}<span class="ro__grip" aria-hidden="true"></span>{/if}
@@ -857,6 +922,19 @@
                 bind:value={aWord}
                 disabled={waiting}
               />
+              {#if aMeal}
+                <input
+                  class="hours__in hours__in--notes"
+                  aria-label={t('planner.ro_place', locale)}
+                  placeholder={t('planner.ro_place_ph', locale)}
+                  list={placesListId}
+                  autocomplete="off"
+                  maxlength="300"
+                  bind:value={aPlace}
+                  disabled={waiting}
+                  data-testid="ro-add-place"
+                />
+              {/if}
             </span>
             <span class="hours__acts">
               <button

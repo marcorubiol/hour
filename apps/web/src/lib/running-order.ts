@@ -33,10 +33,11 @@ export const LEGACY_KINDS: readonly string[] = TIMESLOT_KINDS.map(([k]) => k);
 
 /**
  * Every kind with a word, in stage order: the five plus doors and curfew
- * (ADR-146). `schedule_slot.kind` is text, so the two are vocabulary, not a
- * migration; they are offered while typing like the five.
+ * (ADR-146), and the two meals, lunch and dinner (ADR-308).
+ * `schedule_slot.kind` is text, so these are vocabulary, not a migration;
+ * they are offered while typing like the five.
  */
-export const NAMED_KINDS: readonly string[] = ['load_in', 'soundcheck', 'doors', 'start', 'loadout', 'wrap', 'curfew'];
+export const NAMED_KINDS: readonly string[] = ['load_in', 'soundcheck', 'doors', 'start', 'loadout', 'wrap', 'curfew', 'lunch', 'dinner'];
 
 /** A clock somebody typed. Minutes since midnight. */
 export type Clock = { h: number; m: number };
@@ -168,6 +169,9 @@ export const KIND_WORD_KEYS: Readonly<Record<string, string>> = {
   // ADR-146: named, not columns. Same dictionary, same words everywhere.
   doors: 'desk.anchor_doors',
   curfew: 'desk.anchor_curfew',
+  // ADR-308: the meal agreed is a moment too, with its place.
+  lunch: 'desk.anchor_lunch',
+  dinner: 'desk.anchor_dinner',
 };
 
 /**
@@ -246,7 +250,7 @@ export function namedSlot(
 export function inputsOf(rows: readonly ScheduleSlotRow[]): ScheduleSlotInput[] {
   return [...rows]
     .sort((a, b) => a.sort - b.sort)
-    .map(({ id, kind, label, at, ends_at, notes }) => ({ id, kind, label, at, ends_at, notes }));
+    .map(({ id, kind, label, at, ends_at, notes, place_id, address }) => ({ id, kind, label, at, ends_at, notes, place_id: place_id ?? null, address: address ?? null }));
 }
 
 /**

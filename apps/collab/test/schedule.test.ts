@@ -3,8 +3,11 @@ import { test } from 'node:test';
 import * as Y from 'yjs';
 import {
   applyHoursUpdates,
+  isMoment,
   isScheduleSeeded,
+  putMoment,
   readSchedule,
+  removeMoment,
   scheduleForRows,
   scheduleOf,
   seedSchedule,
@@ -23,6 +26,8 @@ const row = (id: string, at: string, extra: Partial<ScheduleSlot> = {}): Schedul
   at,
   ends_at: null,
   notes: null,
+  place_id: null,
+  address: null,
   ...extra,
 });
 
@@ -89,7 +94,7 @@ test('the rows get only what their CHECKs hold; the first copy of a duplicated i
   const { slots, dropped } = scheduleForRows(doc);
   assert.equal(dropped, 6);
   assert.deepEqual(slots, [
-    { id: A, kind: null, label: 'call', at: '2031-04-10T09:00:00Z', ends_at: null, notes: null },
+    { id: A, kind: null, label: 'call', at: '2031-04-10T09:00:00Z', ends_at: null, notes: null, place_id: null, address: null },
     {
       id: '0190a000-0000-7000-8000-0000000000d3',
       kind: 'start',
@@ -97,6 +102,8 @@ test('the rows get only what their CHECKs hold; the first copy of a duplicated i
       at: '2031-04-10T20:00:00Z',
       ends_at: null,
       notes: null,
+      place_id: null,
+      address: null,
     },
   ]);
 });
@@ -124,6 +131,46 @@ test('hours move compare-and-set: a moment somebody changed meanwhile is skipped
       ['2031-04-10T20:00:00Z', '2031-04-10T21:00:00Z'],
     ],
   );
+});
+
+test('ADR-308: a meal carries its place to the row; a bad place is dropped, not the moment', () => {
+  const doc = new Y.Doc();
+  const P = '0190a000-0000-7000-8000-0000000000f1';
+  push(doc, { id: A, kind: 'dinner', at: '2031-04-10T19:00:00Z', place_id: P, address: 'also an address' });
+  push(doc, { id: B, kind: 'lunch', at: '2031-04-10T13:00:00Z', place_id: 'nope', address: '  Plaça Major 1 ' });
+  push(doc, { id: C, kind: 'lunch', at: '2031-04-10T14:00:00Z', address: 'two\nlines' });
+  const { slots, dropped } = scheduleForRows(doc);
+  assert.equal(dropped, 0);
+  assert.deepEqual(
+    slots.map((s) => [s.id, s.place_id, s.address]),
+    [
+      [A, P, null],
+      [B, null, 'Plaça Major 1'],
+      [C, null, null],
+    ],
+  );
+});
+
+test('ADR-308: putting a moment edits the one with its id in place, else inserts it where asked', () => {
+  const doc = new Y.Doc();
+  seedSchedule(doc, [row(A, '2031-04-10T10:00:00Z'), row(B, '2031-04-10T20:00:00Z')]);
+  const meal = row(C, '2031-04-10T14:00:00Z', { kind: 'lunch', label: null, address: 'Plaça Major 1' });
+  assert.equal(putMoment(doc, meal, 1), 'inserted');
+  assert.deepEqual(readSchedule(doc).map((s) => s.id), [A, C, B]);
+  assert.equal(putMoment(doc, { ...meal, at: '2031-04-10T15:00:00Z', address: null, place_id: A }, 1), 'updated');
+  assert.deepEqual(readSchedule(doc).map((s) => [s.id, s.at, s.place_id, s.address]), [
+    [A, '2031-04-10T10:00:00Z', null, null],
+    [C, '2031-04-10T15:00:00Z', A, null],
+    [B, '2031-04-10T20:00:00Z', null, null],
+  ]);
+  // Dinner after the show: it leaves its place and comes back at its hour.
+  assert.equal(putMoment(doc, { ...meal, at: '2031-04-10T22:00:00Z' }, 2), 'moved');
+  assert.deepEqual(readSchedule(doc).map((s) => s.id), [A, B, C]);
+  assert.equal(removeMoment(doc, C), 1);
+  assert.deepEqual(readSchedule(doc).map((s) => s.id), [A, B]);
+  assert.equal(isMoment(meal), true);
+  assert.equal(isMoment({ ...meal, id: 'x' }), false);
+  assert.equal(isMoment({ ...meal, at: 'soon' }), false);
 });
 
 test('which docs carry what: a day carries its order and never its notes', () => {
