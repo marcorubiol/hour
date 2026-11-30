@@ -557,6 +557,7 @@
         min-block-size: 0;
         display: grid;
         grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+        grid-template-rows: minmax(0, 1fr);
         gap: 0;
       }
       .ficha--split .ficha__card {
@@ -574,6 +575,7 @@
         flex: 1;
         min-block-size: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: var(--space-l) var(--space-l) var(--space-l);
       }
       .ficha--split .ficha__top,
@@ -602,6 +604,7 @@
       .ficha--split .ficha__paper {
         min-block-size: 0;
         overflow-y: auto;
+        overscroll-behavior: contain;
         padding: calc(var(--sheet-close) + var(--space-s)) var(--space-xl) var(--space-xxl);
         background: var(--bg);
         gap: 0;

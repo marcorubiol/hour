@@ -1489,7 +1489,7 @@
   {#if !inPeek}<title>{docTitle(title, t('perf.label', locale))}</title>{/if}
 </svelte:head>
 
-<article class="record perf" aria-busy={loading}>
+<article class="record perf" class:perf--peek={inPeek} aria-busy={loading}>
   {#if offlineUnsaved}
     <p class="perf__pocket perf__pocket--miss" role="status" data-testid="perf-pocket-miss">{t('pocket.not_saved', locale)}</p>
     <p class="perf__pocket-back"><a class="link-arrow hit" href="/h/today" onclick={backThroughHistory}>{t('perf.back', locale)}</a></p>
@@ -2647,6 +2647,11 @@
 
 <style>
   @layer components {
+    .perf--peek {
+      flex: 1;
+      min-block-size: 0;
+      gap: 0;
+    }
     /* G5: the pocket's quiet word, under the crumbs. Never amber: without a
        network nothing is wrong, the page is what was kept. */
     .perf__pocket {

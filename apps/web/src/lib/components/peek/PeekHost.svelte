@@ -135,9 +135,11 @@
 
   let full = $derived.by(() => {
     if (!target) return null;
-    // On a phone the sheet is the record: its page stays for shared links
-    // and the offline cache, not as a second door (ADR-300). A bolo's home
-    // is another lens, and that door stays.
+    // The Open Ficha IS the record (desktop and mobile): everything lives in
+    // this sheet, so performances never show «Abrir completa». Their page stays
+    // only for shared links and offline cache. A bolo's home is another lens
+    // (Cuentas), so that door stays except when already on /h/books.
+    if (target.kind === 'performance') return null;
     if (phone.current && target.kind !== 'bolo') return null;
     // Over Cuentas a bolo is already at home (K7): no «Abrir en Cuentas».
     if (target.kind === 'bolo' && page.url.pathname.replace(/\/$/, '') === '/h/books') return null;

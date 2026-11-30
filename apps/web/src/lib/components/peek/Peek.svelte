@@ -742,6 +742,7 @@
     @media (min-width: 64rem) {
       .peek__sheet:has(:global(.ficha--split)) {
         inline-size: min(var(--sheet-wide), 100% - var(--dialog-gutter) * 2);
+        block-size: min(var(--sheet-block), 100dvh - var(--dialog-gutter) * 2);
       }
       .peek__sheet:has(:global(.ficha--split)) .peek__head {
         position: absolute;
@@ -788,6 +789,7 @@
       .peek__sheet:has(:global(.ficha--split)) .peek__body {
         padding: 0;
         overflow: hidden;
+        min-block-size: 0;
         display: flex;
         flex-direction: column;
         --ficha-bleed-inline: 0rem;
@@ -796,6 +798,8 @@
       .peek__sheet:has(:global(.ficha--split)) .peek__content {
         flex: 1;
         min-block-size: 0;
+        display: flex;
+        flex-direction: column;
         gap: 0;
       }
       .peek__sheet:has(:global(.ficha--split)) .peek__foot {

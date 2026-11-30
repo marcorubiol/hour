@@ -165,16 +165,14 @@ test.describe('el marco de un guest de un solo bolo (comms carril 2, fase 3)', (
     await expect(hollow).toContainText(new RegExp(`${venue}|Manresa`));
     await expect(page.locator(`[data-testid="desk-tile"][data-day="${inDays(3)}"]`)).toBeVisible();
 
-    // ── «Lo siguiente» abre el vistazo (ADR-139); «Abrir entera», la ficha con el tablón ──
+    // ── «Lo siguiente» abre la ficha abierta (con el tablón dentro, sin salir de la ficha) ──
     await hollow.getByRole('link').first().click();
     const peek = page.getByTestId('peek');
     await expect(peek).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/peek=performance/);
-    await peek.getByTestId('peek-full').click();
-    await page.waitForURL(new RegExp(`/h/playwright/performance/${perf!.slug}`));
-    await waitForLoaded(page);
-    // El tablón, en la hoja de «Hablar» (ADR-214).
-    await page.getByTestId('pass-talk').click();
+    await expect(peek.getByTestId('peek-full')).toHaveCount(0);
+    // El tablón, en «Hablar» dentro de la propia ficha (ADR-214).
+    await peek.getByTestId('ficha-talk-board').click();
     await expect(page.locator('section.board')).toBeVisible();
     await expect(page.locator('section.board')).toContainText(`Montaje a las 10 (${RUN}).`);
     await page.keyboard.press('Escape');

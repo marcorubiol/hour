@@ -72,26 +72,35 @@ test.describe('the sheet (ADR-300)', () => {
     await expect(page).toHaveURL(/\/h\/planner/);
   });
 
-  test('Back after closing opens it again, and «Open in full» goes to the page', async ({ page }) => {
+  test('Back after closing opens it again, stays in the sheet (no «Open in full»), and right paper column scrolls', async ({ page }) => {
     test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1280, height: 740 });
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     const link = page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
-    await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
+    const peek = page.getByTestId('peek');
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await expect(peek.locator('.ficha__paper')).toBeVisible({ timeout: 15_000 });
+    await expect(peek.getByTestId('peek-full')).toHaveCount(0);
+
+    // Desktop 2-column split: wheel over the right paper column scrolls it independently.
+    const paper = peek.locator('.ficha__paper');
+    const metrics = await paper.evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+    if (metrics.sh > metrics.ch + 20) {
+      const box = (await paper.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.wheel(0, 500);
+      await expect.poll(() => paper.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    }
 
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('peek')).toBeHidden();
+    await expect(peek).toBeHidden();
     await page.goForward();
-    await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
-
-    await page.getByTestId('peek-full').click();
-    await page.waitForURL(/\/h\/[^/]+\/performance\/[^/?#]+$/);
-    await expect(page.getByTestId('peek')).toBeHidden();
-    await waitForLoaded(page);
-    await expect(page.locator('main h1')).toBeVisible();
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    await expect(peek.getByTestId('peek-full')).toHaveCount(0);
   });
 
   test('Conversations at desktop width: the row opens beside the list, by address, never the vistazo', async ({ page }) => {
