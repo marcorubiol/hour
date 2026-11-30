@@ -479,10 +479,9 @@
       --btn-font-size: var(--text-m);
       margin-block-start: var(--space-s);
     }
+    /* La flecha va a la medida de la palabra (Marco, 30-11: «la flecha es pequeña»). */
     .login__submit-arrow {
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      opacity: 0.7;
+      font-size: 1em;
     }
 
     .login__foot {
