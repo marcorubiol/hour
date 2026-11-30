@@ -1,17 +1,19 @@
 /**
  * Lo que una ficha deja en el marco de la hoja (ADR-319): las acciones, fijas
- * al pie bajo el pulgar, y su cabeza en una línea, que la barra de arriba dice
- * cuando el título ha salido de la vista. La hoja (`Peek`) lo pone en su
- * contexto; la ficha (`Ficha`) lo rellena mientras está abierta. Fuera de una
- * hoja (una página) no hay marco y la ficha dibuja sus acciones en la cabeza.
+ * al pie bajo el pulgar (en móvil), su cabeza en una línea para la barra al
+ * hacer scroll, y el menú `···` opcional de acciones poco frecuentes.
  */
 import { getContext, setContext, type Snippet } from 'svelte';
 
 export interface PeekChrome {
-  /** Las acciones de la pieza, al pie de la hoja. */
+  /** Las acciones de la pieza, fijas al pie en móvil. */
   foot: Snippet | null;
-  /** La cabeza en una línea, para la barra al bajar. */
+  /** La cabeza en una línea, para la barra al bajar (modo heredado). */
   compact: Snippet | null;
+  /** La propia ficha fija y encoge su título al hacer scroll (sin duplicar texto). */
+  stickyHead?: boolean;
+  /** Acciones secundarias (`···`) en la barra superior de la hoja. */
+  more?: Snippet | null;
 }
 
 const KEY = Symbol('peek-chrome');

@@ -107,6 +107,8 @@
     going?: readonly string[];
     /** Quiet action rendered beside «+ leg» in the add row (e.g. «+ departure time»). */
     extraAdd?: Snippet;
+    /** Rendered inside the dark grown card (`focus`) vs paper (`paper`). */
+    surface?: 'paper' | 'focus';
   }
 
   let {
@@ -122,7 +124,9 @@
     readonly = false,
     going = [],
     extraAdd,
+    surface = 'paper',
   }: Props = $props();
+  let onFocus = $derived(surface === 'focus');
 
   const queryClient = useQueryClient();
   const queryKey = $derived(['travel-stages', id] as const);
@@ -327,6 +331,8 @@
       arrive_at,
       depart_tz: storedZone(zones.depart, tz),
       arrive_tz: storedZone(zones.arrive, tz),
+      driver_person_id: null,
+      driver_name: null,
       reference: null,
       notes: null,
     };
@@ -351,6 +357,8 @@
     fromPlace: '',
     toCity: '',
     toPlace: '',
+    driverPersonId: null as string | null,
+    driverName: '',
     reference: '',
     notes: '',
     departTz: '',
@@ -385,6 +393,8 @@
       fromPlace: s.from_place ?? '',
       toCity: s.to_city ?? '',
       toPlace: s.to_place ?? '',
+      driverPersonId: s.driver_person_id ?? null,
+      driverName: s.driver_name ?? '',
       reference: s.reference ?? '',
       notes: s.notes ?? '',
       departTz: s.from_country || s.from_venue_id ? '' : (s.depart_tz ?? ''),
@@ -455,6 +465,8 @@
       arrive_at,
       depart_tz: storedZone(dz, tz),
       arrive_tz: storedZone(az, tz),
+      driver_person_id: e.driverPersonId,
+      driver_name: e.driverName.trim() || null,
       reference: e.reference.trim() || null,
       notes: e.notes.trim() || null,
     };
@@ -515,15 +527,17 @@
 
 <!-- Empty and not yours to write: no lid (ADR-154). -->
 {#if canEdit || stages.length > 0 || $feed.isPending || $feed.isError}
-<section class="hours ts" aria-busy={$feed.isPending}>
+<section class="hours ts" class:ts--focus={onFocus} aria-busy={$feed.isPending}>
+  {#if !onFocus}
   <button type="button" class="lid" aria-expanded={open} onclick={() => (open = !open)}>
     <span class="lid__w">{lidWord}</span>
     <span class="lid__n"
       >{stages.length === 0 ? t('planner.lid_empty', locale) : stages.length}<span class="lid__sign" aria-hidden="true">{open ? '▴' : '▾'}</span></span
     >
   </button>
+  {/if}
 
-  {#if open}
+  {#if open || onFocus}
     <ol class="hours__list">
       {#each stages as s (s.id)}
         {@const zn = zoneNote(s, tz)}
@@ -624,6 +638,16 @@
                   />
                   <span class="ts__gap" aria-hidden="true"></span>
                   <input
+                    class="hours__in hours__in--notes"
+                    aria-label={t('planner.trip_driver', locale)}
+                    placeholder={t('planner.trip_driver_ph', locale)}
+                    autocomplete="off"
+                    bind:value={e.driverName}
+                    onkeydown={onEditKey}
+                    disabled={pending}
+                  />
+                  <span class="ts__gap" aria-hidden="true"></span>
+                  <input
                     class="hours__in hours__in--notes ts__note"
                     aria-label={t('planner.ro_notes', locale)}
                     placeholder={t('planner.ro_notes_ph', locale)}
@@ -704,6 +728,7 @@
               >
               <span class="hours__body">
                 <span class="hours__w"><TripLeg leg={s} {tz} {viewerTz} {locale} time={false} /></span>
+                {#if s.driver_name || (s.driver_person_id && names.get(s.driver_person_id))}<span class="hours__n">{t('planner.trip_drives', locale, { name: s.driver_name || names.get(s.driver_person_id!) || '' })}</span>{/if}
                 {#if g}<span class="hours__n">{g}</span>{/if}
               </span>
             </svelte:element>
@@ -924,6 +949,48 @@
       .ts .hours__n {
         padding-inline-start: 0;
       }
+    }
+
+    /* Dark grown-card surface (`surface="focus"`) */
+    .ts--focus {
+      padding-block-start: var(--space-s);
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .ts--focus .hours__row {
+      border-block-end-color: var(--surface-focus-rule);
+    }
+    .ts--focus .hours__at,
+    .ts--focus .hours__n {
+      color: var(--surface-focus-muted);
+    }
+    .ts--focus .hours__w,
+    .ts--focus .hours__act {
+      color: var(--surface-focus-ink);
+    }
+    .ts--focus .hours__act--quiet,
+    .ts--focus .hours__add-btn {
+      color: var(--surface-focus-muted);
+    }
+    .ts--focus .hours__line:hover {
+      background: var(--surface-focus-row-hover);
+      border-radius: var(--btn-border-radius);
+    }
+    .ts--focus .hours__row--edit,
+    .ts--focus .hours__row--add {
+      margin-block: var(--space-2xs);
+      padding: var(--space-s);
+      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border-radius: var(--radius-m);
+      background: var(--surface-focus-act);
+    }
+    .ts--focus .hours__in {
+      color-scheme: dark;
+      color: var(--surface-focus-ink);
+      border-block-end-color: var(--surface-focus-rule);
+    }
+    .ts--focus .hours__in::placeholder {
+      color: var(--surface-focus-faint);
     }
   }
 </style>

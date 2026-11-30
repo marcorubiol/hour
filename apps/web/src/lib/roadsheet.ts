@@ -185,6 +185,8 @@ export type RoadsheetStage = Pick<
   | 'arrive_at'
   | 'depart_tz'
   | 'arrive_tz'
+  | 'driver_person_id'
+  | 'driver_name'
   | 'reference'
 > & {
   /** Internal reads only (the performance's trips, ADR-291): the leg's id and

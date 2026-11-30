@@ -40,6 +40,20 @@ export const GET: RequestHandler = async ({ request, params, platform }) => {
         });
         allowed = Boolean(data[0]);
       }
+    } else if (use === 'asset') {
+      allowed = object.customMetadata?.uploaded_by === sub;
+      if (!allowed) {
+        const { data } = await pgGet<{ id: string }>(env, 'asset_version', jwt, {
+          search: {
+            url: `eq./api/files/${path}`,
+            workspace_id: `eq.${file.workspaceId}`,
+            deleted_at: 'is.null',
+            select: 'id',
+            limit: '1',
+          },
+        });
+        allowed = Boolean(data[0]);
+      }
     } else {
       allowed = object.customMetadata?.uploaded_by === sub;
       if (!allowed) {

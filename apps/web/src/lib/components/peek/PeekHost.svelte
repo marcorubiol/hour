@@ -159,7 +159,8 @@
     const next = peekFromLink(new URL(el.href, here), here);
     if (!next || !peekOpensFrom(next, here.pathname, Boolean(el.closest('.peek')), phone.current)) return;
     event.preventDefault();
-    openPeek(next, { from: el.closest('[data-peek-from]') ?? el });
+    const focus = el.dataset.peekFocus || el.closest<HTMLElement>('[data-peek-focus]')?.dataset.peekFocus || null;
+    openPeek(next, { from: el.closest('[data-peek-from]') ?? el, focus });
   }
 
   onMount(() => {

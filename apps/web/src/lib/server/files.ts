@@ -25,13 +25,14 @@
 
 import { sniffImage } from './media';
 
-export const FILE_USES = ['receipt', 'ticket'] as const;
+export const FILE_USES = ['receipt', 'ticket', 'asset'] as const;
 export type FileUse = (typeof FILE_USES)[number];
 
-/** Tope de peso por uso: una foto reducida pesa poco; un billete en PDF, algo más. */
+/** Tope de peso por uso: una foto reducida pesa poco; un billete o ficha técnica en PDF, algo más. */
 export const FILE_LIMITS: Record<FileUse, { bytes: number }> = {
   receipt: { bytes: 6_000_000 },
   ticket: { bytes: 6_000_000 },
+  asset: { bytes: 15_000_000 },
 };
 
 export interface SniffedFile {

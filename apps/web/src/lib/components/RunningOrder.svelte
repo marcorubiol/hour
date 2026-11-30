@@ -128,6 +128,14 @@
         show loses its big dot and only this stop is marked, quietly: its hour
         in ink and a filled dot, as on the card (ADR-307 § 8). */
     next?: string | null;
+    /** Rendered inside the dark grown card (`focus`) vs paper (`paper`). */
+    surface?: 'paper' | 'focus';
+    /** Slot kind or id to auto-open & scroll into view (e.g. tapped from Hoy). */
+    focusSlot?: string | null;
+    /** Increment to focus & edit the `start` slot (tapping the big header hour). */
+    editStartNonce?: number;
+    /** Opens EatSheet for a meal slot right from its inline drawer. */
+    onEat?: ((meal: 'lunch' | 'dinner') => void) | null;
   }
 
   let {
@@ -147,8 +155,13 @@
     onstart,
     readonly = false,
     next,
+    surface = 'paper',
+    focusSlot = null,
+    editStartNonce = 0,
+    onEat = null,
   }: Props = $props();
   let stops = $derived(placing === 'stops');
+  let onFocus = $derived(surface === 'focus');
   const t = tHere();
 
   const queryClient = useQueryClient();
@@ -455,6 +468,7 @@
   let eBad = $state(false);
 
   function startEdit(i: number) {
+    wake();
     const s = order[i];
     editing = i;
     eClock = clockText(s.at, tz);
@@ -464,6 +478,45 @@
     ePlace = whereOf(s) ?? '';
     eBad = false;
   }
+
+  /* Focus a specific slot when opened from a Hoy timeline row (`focusSlot`). */
+  let focusedSlotKey = '';
+  $effect(() => {
+    const want = focusSlot?.replace(/^slot:/, '') ?? '';
+    if (!want || want === focusedSlotKey || order.length === 0) return;
+    const idx = order.findIndex((s) => s.id === want || s.kind === want);
+    if (idx < 0) return;
+    focusedSlotKey = want;
+    if (canEdit) startEdit(idx);
+    void tick().then(() => {
+      listEl?.querySelector<HTMLElement>(`[data-index="${idx}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    });
+  });
+
+  /* Tapping the big header hour (`21h`) edits the show's start time in place. */
+  let seenStartNonce = 0;
+  $effect(() => {
+    if (!editStartNonce || editStartNonce === seenStartNonce) return;
+    seenStartNonce = editStartNonce;
+    if (!canEdit) return;
+    wake();
+    const idx = order.findIndex((s) => s.kind === 'start');
+    if (idx >= 0) {
+      startEdit(idx);
+      void tick().then(() => {
+        listEl?.querySelector<HTMLElement>(`[data-index="${idx}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      });
+    } else {
+      const askInput = rootEl?.querySelector<HTMLInputElement>('[data-testid="ro-ask-time"] input');
+      if (askInput) {
+        askInput.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        askInput.focus();
+      } else {
+        aWord = kindWord('start');
+        void openAdd();
+      }
+    }
+  });
 
   function cancelEdit() {
     editing = null;
@@ -671,12 +724,12 @@
 <!-- Empty and not yours to write: no lid (ADR-154). While it loads, or when
      the read fails, it is drawn, so an editor's lid does not jump in. -->
 {#if canEdit || order.length > 0 || $feed.isPending || $feed.isError || (stops && shown.length > 0)}
-<section bind:this={rootEl} class="hours" class:ro--stops={stops} class:ro--open={noHours} aria-busy={$feed.isPending} data-placing={placing}>
-  {#if stops}
+<section bind:this={rootEl} class="hours" class:ro--stops={stops} class:ro--focus={onFocus} class:ro--open={noHours} aria-busy={$feed.isPending} data-placing={placing}>
+  {#if stops && !onFocus}
     <!-- On the record the day is not a section with a lid: a word, and the
          line right under it (the drawing's «El día, parada a parada»). -->
     <h2 class="block-title block-title--s ro__label">{lidWord}</h2>
-  {:else}
+  {:else if !stops}
     <button type="button" class="lid" aria-expanded={open} onclick={() => (open = !open)}>
       <span class="lid__w">{lidWord}</span>
       <span class="lid__n"
@@ -834,6 +887,14 @@
                     disabled={waiting}
                     data-testid="ro-place"
                   />
+                  {#if onEat}
+                    <button
+                      type="button"
+                      class="hours__act ro__eat-btn"
+                      onclick={() => onEat(order[i]?.kind === 'dinner' ? 'dinner' : 'lunch')}
+                      data-testid="ro-find-eat"
+                    >{t('ficha.find_eat', locale)} ›</button>
+                  {/if}
                 {/if}
                 <input
                   class="hours__in hours__in--notes"
@@ -1284,6 +1345,96 @@
     }
     .ro__fill-w {
       color: var(--text-muted);
+    }
+
+    /* DARK GROWN CARD SURFACE (`surface="focus"`): same Hoy v4 rail & 3-ink
+       hierarchy inside `.ficha__card.on-focus`, with dark inline drawers. */
+    .ro--focus {
+      --stop-ink: var(--surface-focus-faint);
+      --stop-line: var(--surface-focus-rule);
+      padding-block-start: var(--space-s);
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .hours__row,
+    .ro--focus .ro__add-stop {
+      border-block-end-color: transparent;
+    }
+    .ro--focus .hours__at {
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .hours__w {
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .hours__n,
+    .ro--focus .ro__zone,
+    .ro--focus .ro__ask-body,
+    .ro--focus .ro__fill-w {
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .hours__line:hover {
+      background: var(--surface-focus-row-hover);
+      border-radius: var(--btn-border-radius);
+    }
+    .ro--focus .hours__line > .hours__body::before,
+    .ro--focus .ro__extra .hours__body::before,
+    .ro--focus .ro__add-stop .hours__body::before {
+      background: var(--surface-focus);
+      border-color: var(--surface-focus-faint);
+    }
+    .ro--focus .ro__show .hours__at,
+    .ro--focus .ro__next .hours__at {
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .ro__show .hours__line > .hours__body::before,
+    .ro--focus .ro__extra[data-stop='show'] .hours__body::before,
+    .ro--focus .ro__next .hours__line > .hours__body::before {
+      border-color: var(--surface-focus-ink);
+      background: var(--surface-focus-ink);
+    }
+    .ro--focus .hours__row--edit,
+    .ro--focus .hours__row--add {
+      margin-block: var(--space-2xs);
+      padding: var(--space-s);
+      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border-radius: var(--radius-m);
+      background: var(--surface-focus-act);
+    }
+    .ro--focus .hours__in {
+      color-scheme: dark;
+      color: var(--surface-focus-ink);
+      border-block-end-color: var(--surface-focus-rule);
+    }
+    .ro--focus .hours__in::placeholder {
+      color: var(--surface-focus-faint);
+    }
+    .ro--focus .hours__act {
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .hours__act--quiet,
+    .ro--focus .ro__add-open {
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .ro__add-open:hover {
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .ro__ask {
+      border-color: var(--surface-focus-rule);
+      background: var(--surface-focus-act);
+    }
+    .ro--focus .ro__ask-go {
+      background: var(--surface-focus-act-commit);
+      border-color: var(--surface-focus-act-commit);
+      color: var(--surface-focus-act-commit-ink);
+    }
+    .ro--focus .ro__ask-go--quiet {
+      background: transparent;
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .ro__eat-btn {
+      justify-self: start;
+      margin-block-start: var(--space-2xs);
     }
   }
 </style>

@@ -1,27 +1,23 @@
 <script lang="ts">
   /**
-   * Ficha: la ficha abierta de una cosa (ADR-307). La tarjeta de Hoy es la
-   * misma pieza plegada; aquí crece y enseña lo que no le cabía, siempre en
-   * el mismo orden (`$lib/ficha`):
+   * Ficha — la ficha abierta v4 ("La tarjeta que crece" en móvil + 2 columnas
+   * en escritorio).
    *
-   *   ┌ VIAJE · IDA                      [Confirmado ▾] ┐  la cabeza, oscura:
-   *   │ Girona → Zaragoza                          9h   │  1 qué es y cuándo
-   *   │ sáb 30 nov · llegáis hacia las 12h40            │
-   *   │ [ Salimos ahora ]                               │  2 lo que toca ahora
-   *   └─────────────────────────────────────────────────┘
-   *     Dónde · Quién va · el detalle                      3, 4, 5 en papel
-   *     FALTA  Nadie confirmado para ir   apuntar          6 una sola voz, al final
-   *     Bolo 2 funciones · 5.200 € ›                       7 el dinero, si se puede leer
-   *
-   * Dibuja lo que le dan y no deriva nada: cada ficha (día, viaje, función,
-   * bolo) pone su título, su acción del momento y sus bloques. Todo se edita
-   * tocando el dato, en su fila (ADR-139 p4, p7): los bloques de dentro ya
-   * guardan al elegir.
-   *
-   * En la hoja, la cabeza sangra hasta los bordes y se une con la barra de la
-   * hoja, que se oscurece con ella (`Peek`): la tarjeta oscura que crece es
-   * esta cabeza. Fuera de la hoja (una página) es una pieza con su radio. La
-   * hoja pasa cuánto sangrar por contrato (`--ficha-bleed-*`).
+   * Anatomía fiel a las Hoy Cards v4:
+   *   ┌─ Tarjeta oscura que crece (.ficha__card.on-focus) ────────────┐
+   *   │ [MK] Estado ▾                       HOY · EN 55 MIN           │
+   *   │ Función en **Toulouse**                           21h         │ ← único título; en móvil se fija y encoge al subir
+   *   │ Théâtre Garonne · sáb 30 nov                                  │
+   *   │ (aviso / salida si toca: `now`)                               │
+   *   │ ── Escaleta oscura vertical (`timeline`, 1 cajón abierto) ──  │
+   *   │ (acciones v4 al pie en escritorio; fijas en `Peek` en móvil)  │
+   *   └───────────────────────────────────────────────────────────────┘
+   *   ┌─ Papel cálido (--bg) con tarjetas elevadas (--bg-ultra-light) ┐
+   *   │ Por preparar (solo hasta la víspera)                          │
+   *   │ Gente (chips con inicial + tarjeta de contacto)               │
+   *   │ Papeles (hojas técnicas, hoja de ruta, nota compartida, etc.) │
+   *   │ Dinero y Gastos (gastos para todo el equipo; bolo con permiso)│
+   *   └───────────────────────────────────────────────────────────────┘
    */
   import type { Snippet } from 'svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -37,47 +33,53 @@
 
   interface Props {
     locale: Locale;
-    /** De quién es: su monograma, en la línea de arriba. */
+    /** De quién es: su monograma (`--mark-head`), a la izquierda de la cabecera. */
     project?: { slug: string | null; name: string; accent: string | null; initials?: string | null } | null;
-    /** La línea de arriba, la de la tarjeta: cuándo, desde ahora («Cena en 55 min», «Hoy»). */
+    /** Cuándo desde ahora («Hoy · en 55 min», «Mañana»): siempre a la derecha, sobre la hora. */
     eye?: string;
     /** «Ahora»: un paso de peso, nunca solo color. */
     eyeNow?: boolean;
-    /** La prisa de la pantalla (la de la tarjeta): ámbar y un paso de peso. */
+    /** La prisa de la pantalla: ámbar y un paso de peso. */
     eyeUrgent?: boolean;
-    /** El estado, como etiqueta (un menú para quien puede cambiarlo). */
+    /** El estado editable (menú): junto al monograma a la izquierda. */
     tag?: Snippet;
-    /** El mismo título que la tarjeta plegada, en una línea (para quien no ve y los tests). */
+    /** Menú `···` opcional para la barra superior de la hoja. */
+    more?: Snippet;
+    /** Título accesible y de respaldo. */
     title: string;
-    /** LA FRASE (ADR-310): «Viaje a **Palma**», el tipo en fino y el sitio con peso; manda sobre `title`. */
+    /** La frase v4 («Función en **Toulouse**»). */
     phrase?: PhraseWords | null;
-    /** La hora al tamaño del título, a la derecha («9h»). */
+    /** La hora grande a la derecha («21h»). */
     at?: string | null;
-    /** La hora es una puerta: cambiar cuándo, en su sitio. */
-    atDoor?: { label: string; onclick: () => void; testid?: string } | null;
-    /** Una opción se inclina: el título y su línea (regla 18). */
+    /** Puerta para cambiar la hora (tocar «21h» edita la hora, nunca la fecha). */
+    atDoor?: { label: string; onclick: () => void; testid?: string; popovertarget?: string; anchorName?: string } | null;
+    /** Editor inline de hora (cuando la hora se edita en su sitio). Pasar `undefined` cuando no se edita. */
+    timeEdit?: Snippet;
+    /** Una opción se inclina y lleva `grain` + borde discontinuo (regla 18). */
     leans?: boolean;
-    /** Cuándo y dónde en una línea, debajo del título. */
+    /** Subtítulo plano bajo el título. */
     sub?: string;
-    /** La línea de debajo con sus puertas (la fecha, el sitio), en vez de `sub`. */
+    /** Subtítulo interactivo (puertas de sala y fecha). */
     subline?: Snippet;
-    /** «Guardado · Deshacer», en la cabeza tras un cambio de lo que dice (el estado, el día). */
+    /** «Guardado · Deshacer» en la cabeza. */
     saved?: SavedMark | null;
-    /** 2 · Lo que toca ahora, en la cabeza: lo que la pregunta o el aviso dicen. */
+    /** Lo que toca ahora dentro de la tarjeta oscura (`TripDeparture`, `HoldDecide`). */
     now?: Snippet;
-    /** Las acciones de la pieza (una grande y dos pequeñas): al pie de la hoja, fijas. */
+    /** Escaleta oscura vertical integrada dentro de la tarjeta oscura que crece. */
+    timeline?: Snippet;
+    /** Acciones v4 (fijas al pie de la hoja en móvil; al pie de la tarjeta oscura en escritorio). */
     acts?: Snippet;
-    /** 3 · Dónde. */
-    where?: Snippet;
-    /** 4 · Quién va. */
-    who?: Snippet;
-    /** 5 · El detalle: tramos y billetes, escaleta, hoja de ruta, notas. */
-    detail?: Snippet;
-    /** 6 · Lo que falta: una lista corta al final, una sola voz. */
-    missing?: readonly MissingItem[];
-    /** 7 · El dinero: el bolo en una línea (solo si se puede leer). */
+    /** Nuevo orden en papel: Por preparar (pre-bolo), Gente, Papeles, Dinero. */
+    prep?: Snippet;
+    people?: Snippet;
+    papers?: Snippet;
     money?: Snippet;
-    /** El nombre de la ficha para quien no ve. */
+    /** Slots heredados (compatibilidad con BoloRecord). */
+    where?: Snippet;
+    who?: Snippet;
+    detail?: Snippet;
+    missing?: readonly MissingItem[];
+    /** Nombre accesible de la ficha. */
     label?: string;
     testid?: string;
   }
@@ -89,99 +91,161 @@
     eyeNow = false,
     eyeUrgent = false,
     tag,
+    more,
     title,
     phrase = null,
     at = null,
     atDoor = null,
+    timeEdit,
     leans = false,
     sub = '',
     subline,
     saved = null,
     now,
+    timeline,
     acts,
+    prep,
+    people,
+    papers,
+    money,
     where,
     who,
     detail,
     missing = [],
-    money,
     label,
     testid = 'ficha',
   }: Props = $props();
 
   const pieces = fichaPieces('open');
-
-  /* IN THE SHEET, the acts go to its foot and the head to its bar once it has
-     gone up (ADR-319); the ficha that leaves takes its own back. */
   const chrome = peekChrome();
+
+  let hasPaper = $derived(
+    Boolean(
+      prep ||
+        people ||
+        papers ||
+        money ||
+        (pieces.has('where') && where) ||
+        (pieces.has('who') && who) ||
+        (pieces.has('detail') && detail) ||
+        (pieces.has('missing') && missing.length > 0),
+    ),
+  );
+  /** Split 2-column mode on desktop whenever the ficha uses the grown card (`timeline`) + paper. */
+  let splitMode = $derived(Boolean(timeline && hasPaper));
+
   $effect(() => {
     if (!chrome) return;
     const foot = acts ?? null;
+    const moreMenu = more ?? null;
     chrome.foot = foot;
-    chrome.compact = compactLine;
+    chrome.compact = null;
+    chrome.stickyHead = true;
+    chrome.more = moreMenu;
     return () => {
       if (chrome.foot === foot) chrome.foot = null;
-      if (chrome.compact === compactLine) chrome.compact = null;
+      if (chrome.more === moreMenu) chrome.more = null;
+      chrome.stickyHead = false;
     };
   });
 </script>
 
 {#snippet markOf()}
   {#if project}<span class="ficha__mark"
-      ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials ?? null} /></span
+      ><IdentityMark
+        size="var(--mark-head)"
+        accent={accentVarFor(project)}
+        name={project.name}
+        initials={project.initials ?? null}
+      /></span
     >{/if}
 {/snippet}
 
-<!-- The head in one line, for the sheet's bar when the big one has gone up. -->
-{#snippet compactLine()}
-  <span class="ficha__eye ficha__compact-eye"
-    >{@render markOf()}<span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
-  >
-  <span class="ficha__compact-line"
-    ><span class="ficha__compact-phrase">{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</span
-    >{#if at}<span class="ficha__compact-at">{at}</span>{/if}</span
-  >
-{/snippet}
+<article
+  class="ficha"
+  class:ficha--split={splitMode}
+  class:ficha--in-peek={Boolean(chrome)}
+  aria-label={label}
+  data-testid={testid}
+>
+  <div class="ficha__card on-focus" class:grain={leans} class:ficha__card--hold={leans}>
+    <div class="ficha__card-scroll">
+      {#if eye || tag || saved?.current || project}
+        <div class="ficha__top on-focus" class:grain={leans} data-testid="ficha-head">
+          <div class="ficha__eyeline">
+            <span class="ficha__id">
+              {@render markOf()}
+              {#if tag}<span class="ficha__tag">{@render tag()}</span>{/if}
+            </span>
+            <span class="ficha__when-meta" data-testid="ficha-eye">
+              {#if saved}<SavedLine {saved} {locale} testid="ficha-saved" />{/if}
+              {#if eye}<span class="ficha__eye"
+                  ><span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
+                >{/if}
+            </span>
+          </div>
+        </div>
+      {/if}
 
-<article class="ficha" aria-label={label} data-testid={testid}>
-  <header class="ficha__head on-focus" data-testid="ficha-head">
-    {#if eye || tag || saved?.current || project}
-      <div class="ficha__eyeline">
-        <span class="ficha__eye" data-testid="ficha-eye"
-          >{@render markOf()}<span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
-        >
-        <span class="ficha__tag"
-          >{#if saved}<SavedLine {saved} {locale} testid="ficha-saved" />{/if}{#if tag}{@render tag()}{/if}</span
-        >
+      <header class="ficha__sticky on-focus" class:grain={leans} data-testid="peek-compact">
+        <div class="ficha__lead">
+          <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
+            >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
+          >
+          {#if timeEdit}
+            <div class="ficha__time-edit">{@render timeEdit()}</div>
+          {:else if at && atDoor}
+            <button
+              type="button"
+              class="ficha__at ficha__at--door"
+              aria-label={atDoor.label}
+              data-testid={atDoor.testid ?? 'ficha-at'}
+              popovertarget={atDoor.popovertarget}
+              style:anchor-name={atDoor.anchorName}
+              onclick={atDoor.onclick}>{at}</button
+            >
+          {:else if at}
+            <span class="ficha__at" data-testid="ficha-at">{at}</span>
+          {/if}
+        </div>
+      </header>
+
+      <div class="ficha__card-body on-focus" class:grain={leans} class:ficha__card-body--hold={leans}>
+        {#if subline}
+          <div class="ficha__sub">{@render subline()}</div>
+        {:else if sub}
+          <p class="ficha__sub" class:guess={leans}>{sub}</p>
+        {/if}
+        {#if pieces.has('now') && now}<div class="ficha__now" data-piece="now">{@render now()}</div>{/if}
+        {#if timeline}
+          <div class="ficha__timeline" data-piece="timeline">
+            {@render timeline()}
+          </div>
+        {/if}
+      </div>
+    </div>
+
+    {#if acts && (!chrome || splitMode)}
+      <div class="ficha__card-foot" class:ficha__card-foot--desktop={Boolean(chrome && splitMode)} data-piece="acts">
+        {@render acts()}
       </div>
     {/if}
-    <div class="ficha__lead">
-      <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
-        >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
-      >
-      {#if at && atDoor}<button
-          type="button"
-          class="ficha__at ficha__at--door"
-          aria-label={atDoor.label}
-          data-testid={atDoor.testid ?? 'ficha-at'}
-          onclick={atDoor.onclick}>{at}</button
-        >{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
-    </div>
-    {#if subline}
-      <div class="ficha__sub">{@render subline()}</div>
-    {:else if sub}
-      <p class="ficha__sub" class:guess={leans}>{sub}</p>
-    {/if}
-    {#if pieces.has('now') && now}<div class="ficha__now" data-piece="now">{@render now()}</div>{/if}
-    {#if acts && !chrome}<div class="ficha__now ficha__acts" data-piece="acts">{@render acts()}</div>{/if}
-  </header>
+  </div>
 
-  {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
-  {#if pieces.has('who') && who}<div class="ficha__piece" data-piece="who">{@render who()}</div>{/if}
-  {#if pieces.has('detail') && detail}<div class="ficha__piece" data-piece="detail">{@render detail()}</div>{/if}
-  {#if pieces.has('missing') && missing.length > 0}
-    <div class="ficha__piece" data-piece="missing"><MissingBand items={[...missing]} {locale} /></div>
+  {#if hasPaper}
+    <div class="ficha__paper">
+      {#if prep}<div class="ficha__piece" data-piece="prep">{@render prep()}</div>{/if}
+      {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
+      {#if people}<div class="ficha__piece" data-piece="people">{@render people()}</div>
+      {:else if pieces.has('who') && who}<div class="ficha__piece" data-piece="who">{@render who()}</div>{/if}
+      {#if papers}<div class="ficha__piece" data-piece="papers">{@render papers()}</div>{/if}
+      {#if pieces.has('detail') && detail}<div class="ficha__piece" data-piece="detail">{@render detail()}</div>{/if}
+      {#if pieces.has('missing') && missing.length > 0}
+        <div class="ficha__piece" data-piece="missing"><MissingBand items={[...missing]} {locale} /></div>
+      {/if}
+      {#if pieces.has('money') && money}<div class="ficha__piece ficha__money" data-piece="money">{@render money()}</div>{/if}
+    </div>
   {/if}
-  {#if pieces.has('money') && money}<div class="ficha__piece ficha__money" data-piece="money">{@render money()}</div>{/if}
 </article>
 
 <style>
@@ -189,18 +253,108 @@
     .ficha {
       display: flex;
       flex-direction: column;
-      gap: var(--space-l);
+      gap: 0;
+      min-inline-size: 0;
     }
-    /* THE HEAD: the card that grew. On a page, a piece with its radius; in
-       the sheet it bleeds to the edges and meets the sheet's dark bar. */
-    .ficha__head {
+
+    /* Standalone (outside Peek): regular rounded dark card + paper below */
+    .ficha__card {
+      display: flex;
+      flex-direction: column;
+      border-radius: var(--ficha-head-radius, var(--radius-xl));
+      overflow: hidden;
+    }
+    .ficha__card-scroll {
+      display: flex;
+      flex-direction: column;
+    }
+    .ficha__top {
+      padding: var(--space-m) var(--ficha-head-pad-inline, var(--space-l)) var(--space-2xs);
+    }
+    .ficha__sticky {
+      position: relative;
+      padding: var(--space-2xs) var(--ficha-head-pad-inline, var(--space-l)) var(--space-xs);
+    }
+    .ficha__card-body {
       display: grid;
       gap: var(--space-s);
-      margin-inline: calc(-1 * var(--ficha-bleed-inline, 0rem));
-      margin-block-start: calc(-1 * var(--ficha-bleed-top, 0rem));
-      padding: var(--space-s) var(--ficha-head-pad-inline, var(--space-m)) var(--space-m);
-      border-radius: var(--ficha-head-radius, var(--radius-xl));
+      padding: 0 var(--ficha-head-pad-inline, var(--space-l)) var(--space-m);
     }
+    .ficha__card-body--hold {
+      border-block-end: var(--line-hairline) dashed var(--surface-focus-rule);
+    }
+
+    /* INSIDE PEEK ON MOBILE: flatten `.ficha__card` & `.ficha__card-scroll`
+       via `display: contents` so the SINGLE real `.ficha__sticky` title bar
+       sticks across both the timeline AND the entire warm paper column! */
+    .ficha--in-peek .ficha__card,
+    .ficha--in-peek .ficha__card-scroll {
+      display: contents;
+    }
+    .ficha--in-peek .ficha__top,
+    .ficha--in-peek .ficha__sticky,
+    .ficha--in-peek .ficha__card-body {
+      margin-inline: calc(-1 * var(--ficha-bleed-inline, 0rem));
+    }
+    .ficha--in-peek .ficha__top {
+      /* Clears the floating × button in the top-right corner on initial view */
+      padding-block-start: calc(var(--sheet-close) + var(--space-xs));
+    }
+    .ficha--in-peek .ficha__sticky {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 4;
+    }
+    .ficha--in-peek .ficha__sticky::after {
+      content: '';
+      position: absolute;
+      inset-inline: 0;
+      inset-block-end: 0;
+      block-size: var(--line-hairline);
+      background: var(--surface-focus-rule);
+      opacity: var(--ficha-scroll-p, 0);
+      pointer-events: none;
+    }
+
+    /* Smooth compositor-only shrinking of the SAME real title as you scroll up */
+    @keyframes ficha-condense {
+      from {
+        transform: scale(1);
+      }
+      to {
+        transform: scale(0.72);
+      }
+    }
+    @keyframes ficha-stuck-rule {
+      from {
+        opacity: 0;
+      }
+      to {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .ficha--in-peek .ficha__lead {
+        transform-origin: left center;
+        transform: scale(calc(1 - var(--ficha-scroll-p, 0) * 0.28));
+      }
+      @supports ((animation-timeline: scroll()) and (animation-range: 0% 100%)) {
+        .ficha--in-peek .ficha__lead {
+          transform: none;
+          animation: ficha-condense linear both;
+          animation-timeline: scroll(nearest block);
+          animation-range: 0rem 4.5rem;
+        }
+        .ficha--in-peek .ficha__sticky::after {
+          opacity: 0;
+          animation: ficha-stuck-rule linear both;
+          animation-timeline: scroll(nearest block);
+          animation-range: 2.25rem 5rem;
+        }
+      }
+    }
+
     .ficha__eyeline {
       display: flex;
       flex-wrap: wrap;
@@ -208,9 +362,23 @@
       justify-content: space-between;
       gap: var(--space-xs) var(--space-s);
     }
+    .ficha__id {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-inline-size: 0;
+    }
+    .ficha__when-meta {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      margin-inline-start: auto;
+      --saved-line-ink: var(--surface-focus-muted);
+    }
     .ficha__eye {
       display: flex;
       align-items: center;
+      gap: var(--space-xs);
       min-inline-size: 0;
       font-family: var(--font-mono);
       font-size: var(--text-xs);
@@ -221,19 +389,12 @@
     .ficha__mark {
       display: inline-flex;
       flex: none;
-      margin-inline-end: var(--space-xs);
     }
     .ficha__tag {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-s);
+      gap: var(--space-xs);
     }
-    .ficha__tag {
-      --saved-line-ink: var(--surface-focus-muted);
-    }
-    /* THE STATE IS A FACT, NOT A HEADLINE (ADR-319): the word and its dot in
-       the line's quiet ink, no box; a door only by its caret and, under the
-       pointer, an underline. */
     .ficha__tag :global(.pass__tag) {
       display: inline-flex;
       align-items: center;
@@ -260,8 +421,6 @@
     .ficha__tag :global(.pass__tag .status-caret) {
       color: var(--surface-focus-faint);
     }
-    /* «Ahora» with a step of weight and the full ink; the screen's hurry in
-       amber and a step of weight: never by colour alone (rule 23). */
     .ficha__rel--now {
       color: var(--surface-focus-ink);
       font-weight: var(--today-weight);
@@ -270,31 +429,8 @@
       color: var(--signal-urgent);
       font-weight: var(--signal-urgent-weight);
     }
-    /* The head in one line, in the sheet's bar (ADR-319). */
-    .ficha__compact-line {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-s);
-      min-inline-size: 0;
-      font-family: var(--font-display);
-      font-size: var(--text-l);
-      line-height: 1.15;
-      color: var(--surface-focus-ink);
-    }
-    .ficha__compact-phrase {
-      flex: 1;
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ficha__compact-at {
-      flex: none;
-      white-space: nowrap;
-      font-variant-numeric: tabular-nums;
-    }
-    /* What and its hour, one size (rule 6), as on the card: the one
-       headline of the head. The gap of a missing hour goes under it. */
+
+    /* Lead row: Phrase + big editable hour */
     .ficha__lead {
       display: flex;
       flex-wrap: wrap;
@@ -303,10 +439,10 @@
       gap: var(--space-xs) var(--space-s);
       font-family: var(--font-display);
       font-size: var(--display-piece);
-      line-height: 1.02;
+      line-height: 1.04;
     }
     .ficha__title {
-      flex: 1 1 10rem; /* the phrase's least before its hour drops under it */
+      flex: 1 1 10rem;
       min-inline-size: 0;
       margin: 0;
       font: inherit;
@@ -322,8 +458,6 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
-    /* The hour that changes when touched: the figure itself, underlined only
-       under the pointer (no dotted line at rest, ADR-319). */
     .ficha__at--door {
       appearance: none;
       padding: 0;
@@ -335,16 +469,22 @@
     }
     @media (hover: hover) {
       .ficha__at--door:hover {
-        text-decoration: none;
+        opacity: 0.8;
       }
+    }
+    .ficha__time-edit {
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-sans);
+      font-size: var(--text-m);
     }
     .ficha__sub {
       margin: 0;
       font-size: var(--text-m);
       color: var(--surface-focus-muted);
     }
-    /* A door on the line under the title (the date, the place): the word
-       itself, underlined only under the pointer. */
     .ficha__sub :global(.ficha__door) {
       appearance: none;
       padding: 0;
@@ -358,7 +498,6 @@
     @media (hover: hover) {
       .ficha__sub :global(.ficha__door:hover) {
         color: var(--surface-focus-ink);
-        text-decoration: none;
       }
     }
     .ficha__now {
@@ -368,31 +507,122 @@
     .ficha__now:empty {
       display: none;
     }
+    .ficha__timeline {
+      min-inline-size: 0;
+    }
+    .ficha__card-foot {
+      flex: none;
+      display: grid;
+      gap: var(--space-xs);
+      padding: var(--space-s) var(--ficha-head-pad-inline, var(--space-l)) var(--space-m);
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
+    }
+    /* On mobile inside Peek, chrome.foot owns the fixed footer; show card-foot only on desktop split */
+    .ficha__card-foot--desktop {
+      display: none;
+    }
+
+    /* WARM PAPER COLUMN (--bg parchment + crisp raised --bg-ultra-light cards) */
+    .ficha__paper {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-m);
+      padding-block-start: var(--space-m);
+      min-inline-size: 0;
+    }
     .ficha__piece {
       display: flex;
       flex-direction: column;
-      gap: var(--space-l);
+      gap: var(--space-s);
       min-inline-size: 0;
+      padding: var(--space-m);
+      background: var(--bg-ultra-light);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-l);
+      box-shadow: var(--box-shadow-1);
     }
     .ficha__piece:empty {
       display: none;
     }
-    /* A block of a piece: its serif head and its rows (rule 11). */
+
+    /* DESKTOP 2-COLUMN SPLIT (Option B) */
+    @media (min-width: 64rem) {
+      .ficha--split {
+        flex: 1;
+        min-block-size: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+        gap: 0;
+      }
+      .ficha--split .ficha__card {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        border-radius: 0;
+        min-block-size: 0;
+        overflow: hidden;
+      }
+      .ficha--split .ficha__card-scroll {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
+        flex: 1;
+        min-block-size: 0;
+        overflow-y: auto;
+        padding: var(--space-l) var(--space-l) var(--space-l);
+      }
+      .ficha--split .ficha__top,
+      .ficha--split .ficha__sticky,
+      .ficha--split .ficha__card-body {
+        margin-inline: 0;
+        padding: 0;
+        background: transparent;
+      }
+      .ficha--split .ficha__sticky {
+        position: static;
+      }
+      .ficha--split .ficha__sticky::after {
+        display: none;
+      }
+      .ficha--split .ficha__lead {
+        animation: none;
+        transform: none;
+      }
+      .ficha--split .ficha__card-body--hold {
+        border-block-end: 0;
+      }
+      .ficha--split .ficha__card-foot--desktop {
+        display: grid;
+      }
+      .ficha--split .ficha__paper {
+        min-block-size: 0;
+        overflow-y: auto;
+        padding: calc(var(--sheet-close) + var(--space-m)) var(--space-l) var(--space-xxl);
+        background: var(--bg);
+        gap: var(--space-m);
+      }
+    }
+
+    /* Shared section & tactile card grammar inside Ficha paper */
     .ficha :global(.ficha-section) {
       display: flex;
       flex-direction: column;
       gap: var(--space-s);
+      padding: 0;
       min-inline-size: 0;
     }
     .ficha :global(.ficha-section__head) {
       display: flex;
-      align-items: baseline;
+      align-items: center;
       justify-content: space-between;
       gap: var(--space-s);
       margin: 0;
+      padding: 0;
     }
-    /* A ROW SAYS LABEL · VALUE · VERB (ADR-319): the verb as a word beside
-       its datum («Mapa», «Llamar»), never another box with the same act. */
+    .ficha__piece :global(.block-title) {
+      margin: 0;
+      padding: 0;
+    }
     .ficha :global(.ficha-row) {
       display: grid;
       grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
@@ -402,6 +632,10 @@
       padding-block: var(--space-xs);
       border-block-end: var(--line-hairline) solid var(--border-color-light);
       font-size: var(--text-s);
+    }
+    .ficha :global(.ficha-row:last-child) {
+      border-block-end: 0;
+      padding-block-end: 0;
     }
     .ficha :global(.ficha-row__note) {
       display: block;
@@ -414,26 +648,153 @@
       text-transform: uppercase;
       color: var(--text-faint);
     }
-    /* An hour is written as hours are (rule 22): «12h», never «12H». */
     .ficha :global(.ficha-row__label--hour) {
       text-transform: none;
       font-variant-numeric: tabular-nums;
     }
-    /* The empty thing, in its place: «+ hotel», «+ tramo». */
+
+    /* Tactile people chips & contact strips */
+    .ficha :global(.ficha-chips) {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      align-items: center;
+    }
+    .ficha :global(.ficha-person) {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-2xs) var(--space-s) var(--space-2xs) var(--space-2xs);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-pill);
+      background: var(--bg);
+      color: var(--heading-color);
+      font-size: var(--text-s);
+      line-height: 1.2;
+    }
+    .ficha :global(.ficha-avatar) {
+      display: inline-grid;
+      place-items: center;
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+      border-radius: var(--radius-circle);
+      background: var(--bg-light);
+      border: var(--line-hairline) solid var(--border-color-light);
+      color: var(--heading-color);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: 600;
+      flex: none;
+    }
+    .ficha :global(.ficha-contact) {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+    .ficha :global(.ficha-contact__who) {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      min-inline-size: 0;
+    }
+    .ficha :global(.ficha-contact__info) {
+      display: grid;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .ficha :global(.ficha-contact__name) {
+      font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--heading-color);
+    }
+    .ficha :global(.ficha-contact__role) {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .ficha :global(.ficha-call) {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-block-size: var(--control-size-s);
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-pill);
+      background: var(--bg-ultra-light);
+      color: var(--heading-color);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      text-decoration: none;
+      cursor: pointer;
+      flex: none;
+    }
+    @media (hover: hover) {
+      .ficha :global(.ficha-call:hover) {
+        background: var(--bg-box-hover);
+      }
+    }
+
+    /* Tactile Bolo / deal summary banner inside Dinero */
+    .ficha :global(.ficha-deal) {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      padding: var(--space-s) var(--space-m);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+    .ficha :global(.ficha-deal__meta) {
+      display: grid;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .ficha :global(.ficha-deal__sub) {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .ficha :global(.ficha-deal__right) {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      flex: none;
+    }
+    .ficha :global(.ficha-deal__amount) {
+      font-size: var(--text-m);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--heading-color);
+    }
+
     .ficha :global(.ficha-add) {
       appearance: none;
       justify-self: start;
-      padding: 0;
-      border: 0;
-      background: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      min-block-size: var(--control-size-s);
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) dashed var(--border-color-dark);
+      border-radius: var(--radius-pill);
+      background: transparent;
       color: var(--text-muted);
       font: inherit;
-      font-size: var(--text-s);
+      font-size: var(--text-xs);
+      font-weight: 500;
       cursor: pointer;
     }
     @media (hover: hover) {
       .ficha :global(.ficha-add:hover) {
-        color: var(--text-color);
+        border-style: solid;
+        background: var(--bg-box);
+        color: var(--heading-color);
       }
     }
     @media (pointer: coarse) {
@@ -441,9 +802,6 @@
         min-block-size: var(--touch-target);
       }
     }
-    /* THE THUMB'S ACTS (design-system rule 13): equal parts across the
-       width; on paper in the ficha's body, on the head's ink when they are
-       what touches now. */
     .ficha :global(.ficha-acts) {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(var(--ficha-act-min), 1fr));
@@ -468,18 +826,16 @@
     @media (hover: hover) {
       .ficha :global(.ficha-act:hover) {
         background: var(--bg-box-hover);
-        text-decoration: none;
       }
-      .ficha__head :global(.ficha-act:hover) {
+      .ficha__card :global(.ficha-act:hover) {
         background: var(--surface-focus-act-hover);
       }
     }
-    .ficha__head :global(.ficha-act) {
+    .ficha__card :global(.ficha-act) {
       background: var(--surface-focus-act);
       color: var(--surface-focus-ink);
     }
-    /* Changing the day or the place in place: bare fields on the head's ink. */
-    .ficha__sub :global(.pass__in) {
+    .ficha__card :global(.pass__in) {
       min-inline-size: 0;
       padding: 0 0 var(--line-hairline);
       border: 0;
@@ -490,7 +846,7 @@
       font-size: max(var(--text-field-min), 1em);
       color-scheme: dark;
     }
-    .ficha__sub :global(.pass__in:focus) {
+    .ficha__card :global(.pass__in:focus) {
       outline: none;
       border-block-end-color: var(--surface-focus-muted);
     }
@@ -501,7 +857,7 @@
       padding-block-start: var(--space-s);
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
     }
-    .ficha__sub :global(.pass__btn) {
+    .ficha__card :global(.pass__btn) {
       padding: var(--space-2xs) var(--space-s);
       border: var(--line-hairline) solid var(--surface-focus-rule);
       border-radius: var(--btn-border-radius);
@@ -511,10 +867,9 @@
       font-size: var(--text-s);
       cursor: pointer;
     }
-    .ficha__sub :global(.pass__btn:hover) {
+    .ficha__card :global(.pass__btn:hover) {
       background: var(--surface-focus-act-hover);
     }
-    /* The money line: one row with its door at the end. */
     .ficha__money {
       font-size: var(--text-s);
     }

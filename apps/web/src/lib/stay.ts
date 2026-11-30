@@ -30,18 +30,23 @@ export interface Stay {
   /** HH:MM:SS or null. */
   check_in_time: string | null;
   check_out_time: string | null;
+  rooms: string | null;
+  paid_by: string | null;
   notes: string | null;
 }
 
 /** What a road sheet carries of a stay (the public one too): what it draws, no ids nor coordinates. */
-export type RoadsheetStay = Pick<Stay, 'name' | 'address' | 'city' | 'phone' | 'check_in' | 'check_out' | 'check_in_time' | 'check_out_time' | 'notes'>;
+export type RoadsheetStay = Pick<
+  Stay,
+  'name' | 'address' | 'city' | 'phone' | 'check_in' | 'check_out' | 'check_in_time' | 'check_out_time' | 'rooms' | 'paid_by' | 'notes'
+>;
 export function roadsheetStay(s: RoadsheetStay): RoadsheetStay {
-  const { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes } = s;
-  return { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, notes };
+  const { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, rooms, paid_by, notes } = s;
+  return { name, address, city, phone, check_in, check_out, check_in_time, check_out_time, rooms, paid_by, notes };
 }
 
 export const STAY_SELECT =
-  'id,workspace_id,project_id,date_id,performance_id,name,address,city,country,lat,lng,phone,check_in,check_out,check_in_time,check_out_time,notes';
+  'id,workspace_id,project_id,date_id,performance_id,name,address,city,country,lat,lng,phone,check_in,check_out,check_in_time,check_out_time,rooms,paid_by,notes';
 
 const day = v.pipe(v.string(), v.isoDate());
 const clock = v.nullable(v.pipe(v.string(), v.regex(/^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/)));
@@ -53,6 +58,8 @@ const fields = {
   city: text(120),
   country: v.nullable(v.pipe(v.string(), v.regex(/^[A-Za-z]{2}$/), v.toUpperCase())),
   phone: text(40),
+  rooms: text(300),
+  paid_by: text(200),
   notes: text(1000),
   check_in: day,
   check_out: day,
@@ -74,6 +81,8 @@ export const StayCreateSchema = v.pipe(
     city: v.optional(fields.city),
     country: v.optional(fields.country),
     phone: v.optional(fields.phone),
+    rooms: v.optional(fields.rooms),
+    paid_by: v.optional(fields.paid_by),
     notes: v.optional(fields.notes),
     check_in: fields.check_in,
     check_out: fields.check_out,

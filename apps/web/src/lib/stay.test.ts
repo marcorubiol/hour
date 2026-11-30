@@ -20,6 +20,8 @@ const stay = (over: Partial<Stay>): Stay => ({
   check_out: '2026-11-30',
   check_in_time: '14:00:00',
   check_out_time: null,
+  rooms: null,
+  paid_by: null,
   notes: null,
   ...over,
 });

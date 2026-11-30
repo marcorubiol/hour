@@ -71,16 +71,30 @@
   }: Props = $props();
 
   /* THE PIECE'S FRAME (ADR-319): a ficha leaves its acts here, fixed at the
-     foot under the thumb, and its head in one line, which the bar says once
-     the title has scrolled out of view. */
-  const chrome = $state<PeekChrome>({ foot: null, compact: null });
+     foot under the thumb, and optionally lets its own real header stick and
+     condense on scroll (no duplicate text). */
+  const chrome = $state<PeekChrome>({ foot: null, compact: null, stickyHead: false, more: null });
   providePeekChrome(chrome);
-  /** The title has gone up out of view: the bar says the head in one line. */
+  /** The title has gone up out of view: legacy compact bar for non-sticky callers. */
   let compactOn = $state(false);
+  let supportsScrollTimeline = $state(true);
+  $effect(() => {
+    if (typeof CSS !== 'undefined') {
+      supportsScrollTimeline = CSS.supports('(animation-timeline: scroll()) and (animation-range: 0% 100%)');
+    }
+  });
   function syncCompact() {
     const body = bodyEl;
-    const h1 = body?.querySelector('h1');
-    compactOn = Boolean(body && h1 && h1.getBoundingClientRect().bottom <= body.getBoundingClientRect().top);
+    if (!body) return;
+    if (chrome.stickyHead) {
+      if (!supportsScrollTimeline) {
+        const p = Math.min(1, Math.max(0, body.scrollTop / 72));
+        body.style.setProperty('--ficha-scroll-p', p.toFixed(3));
+      }
+      return;
+    }
+    const h1 = body.querySelector('h1');
+    compactOn = Boolean(h1 && h1.getBoundingClientRect().bottom <= body.getBoundingClientRect().top);
   }
 
   let dialogEl: HTMLDialogElement | undefined = $state();
@@ -330,6 +344,7 @@
   <div
     class="peek__sheet"
     class:peek__sheet--settling={settling}
+    class:peek__sheet--sticky={Boolean(chrome.stickyHead)}
     style:--peek-y={y === null ? null : `${y}px`}
     bind:this={sheetEl}
     data-testid="peek-sheet"
@@ -346,7 +361,7 @@
     </div>
     <div
       class="peek__head"
-      class:on-focus={Boolean(chrome.compact)}
+      class:on-focus={Boolean(chrome.compact || chrome.stickyHead)}
       role="presentation"
       onpointerdown={onHeadDown}
       onpointermove={onHeadMove}
@@ -355,6 +370,8 @@
     >
       {#if back}
         <button type="button" class="peek__back" data-testid="peek-back" onclick={onback}>‹ {back}</button>
+      {:else if chrome.stickyHead}
+        <span class="visually-hidden" data-testid="peek-where">{where}</span>
       {:else if chrome.compact}
         <!-- ONE VOICE ON TOP (ADR-319): the card's own line says when; the
              bar says the head in one line only once it has gone up. -->
@@ -364,6 +381,9 @@
         <span class="peek__where" data-testid="peek-where">{where}</span>
       {/if}
       <span class="peek__tools">
+        {#if chrome.more}
+          {@render chrome.more()}
+        {/if}
         {#if full}
           <a class="block-head__act" href={full.href} data-peek="off" data-testid="peek-full">{full.label}</a>
         {/if}
@@ -479,6 +499,9 @@
       margin-block-start: calc(var(--space-s) * -1);
       touch-action: none;
     }
+    .peek__head:has(.peek__compact[data-on]) {
+      margin-block-start: 0;
+    }
     .peek__where {
       min-inline-size: 0;
       overflow: hidden;
@@ -490,28 +513,31 @@
       text-transform: uppercase;
       color: var(--text-muted);
     }
-    /* The head in one line (ADR-319): whose and when over the phrase and its hour. */
-    /* It does not appear, it fades in (Marco, 30-11: the change was abrupt):
-       always laid out, so the bar keeps its height and nothing under it
-       jumps; out of sight it is invisible and a step lower, and it rises in a
-       short fade when the title has gone up. Reduced motion: just there. */
+    /* The head in one line (ADR-319): collapses to zero height while the title
+       is visible so the dark bar never reserves an empty slab above the card,
+       and expands smoothly once the title scrolls out of view. */
     .peek__compact {
       display: grid;
       gap: var(--space-2xs);
       min-inline-size: 0;
+      max-block-size: 0;
+      overflow: hidden;
       opacity: 0;
       visibility: hidden;
       translate: 0 var(--space-xs);
       transition:
+        max-block-size var(--duration-slow) var(--ease-smooth),
         opacity var(--duration-slow) var(--ease-smooth),
         translate var(--duration-slow) var(--ease-smooth),
         visibility 0s linear var(--duration-slow);
     }
     .peek__compact[data-on] {
+      max-block-size: 4rem;
       opacity: 1;
       visibility: visible;
       translate: 0 0;
       transition:
+        max-block-size var(--duration-slow) var(--ease-smooth),
         opacity var(--duration-slow) var(--ease-smooth),
         translate var(--duration-slow) var(--ease-smooth),
         visibility 0s;
@@ -582,15 +608,60 @@
       --ficha-head-radius: 0;
     }
 
+    /* STICKY FICHA MODE (v4): on mobile, the dark grab strip sits above the
+       scroll container, the × / ··· tools float cleanly at top-right, and the
+       ficha's OWN single real title sticks and scales smoothly inside the
+       scrollport (no duplicate text, warm parchment canvas behind cards). */
+    .peek__sheet--sticky {
+      background: var(--bg);
+    }
+    .peek__sheet--sticky .peek__grab {
+      position: relative;
+      inset: auto;
+      flex: none;
+      block-size: 1.5rem;
+      background: var(--surface-focus);
+      z-index: 5;
+    }
+    .peek__sheet--sticky .peek__grip {
+      background: var(--surface-focus-faint);
+    }
+    .peek__sheet--sticky .peek__head {
+      position: absolute;
+      inset-block-start: var(--space-m);
+      inset-inline: 0;
+      z-index: 6;
+      margin: 0;
+      padding: 0 var(--space-m);
+      background: transparent;
+      pointer-events: none;
+    }
+    .peek__sheet--sticky .peek__back,
+    .peek__sheet--sticky .peek__tools {
+      pointer-events: auto;
+    }
+    .peek__sheet--sticky .peek__body {
+      padding-block-start: 0;
+      padding-inline: var(--space-m);
+      scroll-padding-top: 4.5rem;
+      --ficha-bleed-inline: var(--space-m);
+      --ficha-bleed-top: 0rem;
+      --ficha-head-pad-inline: var(--space-l);
+    }
+    .peek__sheet--sticky .peek__content {
+      overflow-anchor: none;
+      gap: 0;
+    }
+
     /* THE CARD THAT GREW (ADR-307): with a ficha inside, the sheet's bar
        takes the ficha's dark head, so the grip, where you are and the × sit
        on the same surface as the title, as on the card that was touched. */
-    .peek__sheet:has(:global(.ficha__head)) .peek__head {
+    .peek__sheet:has(:global(.ficha__head)):not(.peek__sheet--sticky) .peek__head {
       background: var(--surface-focus);
       color: var(--surface-focus-ink);
     }
     .peek__sheet:has(:global(.ficha__head)) .peek__grab {
-      z-index: 3;
+      z-index: 5;
     }
     .peek__sheet:has(:global(.ficha__head)) .peek__grip {
       background: var(--surface-focus-faint);
@@ -598,11 +669,17 @@
     .peek__sheet:has(:global(.ficha__head)) .peek__where {
       color: var(--surface-focus-muted);
     }
-    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back) {
+    .peek__sheet--sticky :is(.peek__x, .peek__back),
+    .peek__sheet--sticky .peek__tools :global(.peek__x),
+    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back),
+    .peek__sheet:has(:global(.ficha__head)) .peek__tools :global(.peek__x) {
       background: var(--surface-focus-act);
       color: var(--surface-focus-ink);
     }
-    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back):hover {
+    .peek__sheet--sticky :is(.peek__x, .peek__back):hover,
+    .peek__sheet--sticky .peek__tools :global(.peek__x:hover),
+    .peek__sheet:has(:global(.ficha__head)) :is(.peek__x, .peek__back):hover,
+    .peek__sheet:has(:global(.ficha__head)) .peek__tools :global(.peek__x:hover) {
       background: var(--surface-focus-act-hover);
     }
     .peek__sheet:has(:global(.ficha__head)) .peek__head :global(.block-head__act) {
@@ -657,13 +734,76 @@
         border: var(--border-size) solid var(--dialog-edge);
         transform: none;
       }
-      .peek__grab {
+      .peek__sheet .peek__grab {
         display: none;
+      }
+      .peek__sheet--sticky .peek__head {
+        inset-block-start: var(--space-s);
       }
       .peek__head {
         margin-block-start: 0;
         padding-block-start: var(--space-s);
         touch-action: auto;
+      }
+    }
+
+    /* Desktop 2-column open Ficha (Option B on wide viewports): left dark
+       grown card + fixed dark footer, right scrollable warm paper column.
+       The top bar floats cleanly so both columns rise flush to the top edge,
+       with tools sitting in the top-right corner on the paper surface. */
+    @media (min-width: 64rem) {
+      .peek__sheet:has(:global(.ficha--split)) {
+        inline-size: min(var(--sheet-wide), 100% - var(--dialog-gutter) * 2);
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__head {
+        position: absolute;
+        inset-block-start: 0;
+        inset-inline: 0;
+        background: transparent;
+        --text-color: var(--paper-text-color);
+        --heading-color: var(--paper-heading-color);
+        --text-muted: var(--paper-text-muted);
+        --text-faint: var(--paper-text-faint);
+        --focus-color: var(--paper-focus-color);
+        color: var(--paper-text-color);
+        padding: var(--space-s) var(--space-m);
+        pointer-events: none;
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__back,
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools {
+        pointer-events: auto;
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools .peek__x,
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.peek__x) {
+        background: var(--bg-ultra-light);
+        color: var(--paper-text-color);
+        border: var(--line-hairline) solid var(--paper-border-color-light);
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools .peek__x:hover,
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.peek__x:hover) {
+        background: var(--bg-box-hover);
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.block-head__act) {
+        color: var(--text-muted);
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__tools :global(.block-head__act:hover) {
+        color: var(--text-color);
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__body {
+        padding: 0;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        --ficha-bleed-inline: 0rem;
+        --ficha-bleed-top: 0rem;
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__content {
+        flex: 1;
+        min-block-size: 0;
+        gap: 0;
+      }
+      .peek__sheet:has(:global(.ficha--split)) .peek__foot {
+        display: none;
       }
     }
 

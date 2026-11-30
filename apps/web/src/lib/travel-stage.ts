@@ -54,6 +54,10 @@ export type TravelStageRow = Pick<
   | 'reference'
   | 'notes'
 > & {
+  /** Team person driving this leg (nullable). */
+  driver_person_id?: string | null;
+  /** Free-text driver name (nullable). */
+  driver_name?: string | null;
   /** Its tickets (ADR-291), when the read embeds them (`STAGE_SELECT` does). */
   tickets?: TravelTicket[];
   /** Its stops (ADR-293), when the read embeds them (`STAGE_SELECT` does). */
@@ -64,7 +68,7 @@ export type TravelStageRow = Pick<
 export const TICKET_SELECT = 'id,person_id,file_url,created_by';
 
 export const STAGE_SELECT =
-  `id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,reference,notes,tickets:travel_ticket(${TICKET_SELECT}),stops:travel_stop(${STOP_SELECT})`;
+  `id,position,mode,from_city,from_country,from_place,to_city,to_country,to_place,depart_at,arrive_at,depart_tz,arrive_tz,from_venue_id,to_venue_id,driver_person_id,driver_name,reference,notes,tickets:travel_ticket(${TICKET_SELECT}),stops:travel_stop(${STOP_SELECT})`;
 
 const text = (max: number) => v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max)));
 
@@ -99,6 +103,8 @@ export const StageInputSchema = v.pipe(
     /** A venue of the trip's space (the RPC refuses any other). */
     from_venue_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid())), null),
     to_venue_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid())), null),
+    driver_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid())), null),
+    driver_name: v.optional(text(120), null),
     reference: text(120),
     notes: v.nullable(v.pipe(v.string(), v.maxLength(5000))),
   }),
@@ -127,6 +133,8 @@ export function stageRpcArgs(s: StageInput): Record<string, unknown> {
     p_arrive_tz: s.arrive_tz || null,
     p_from_venue_id: s.from_venue_id || null,
     p_to_venue_id: s.to_venue_id || null,
+    p_driver_person_id: s.driver_person_id || null,
+    p_driver_name: s.driver_name || null,
     p_reference: s.reference || null,
     p_notes: s.notes?.trim() || null,
   };

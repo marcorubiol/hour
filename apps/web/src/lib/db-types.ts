@@ -2020,6 +2020,7 @@ export type Database = {
           notes: string | null
           paid_by_person_id: string | null
           paid_by_user_id: string | null
+          project_id: string | null
           receipt_url: string | null
           reimbursed: boolean
           reimbursed_on: string | null
@@ -2043,6 +2044,7 @@ export type Database = {
           notes?: string | null
           paid_by_person_id?: string | null
           paid_by_user_id?: string | null
+          project_id?: string | null
           receipt_url?: string | null
           reimbursed?: boolean
           reimbursed_on?: string | null
@@ -2066,6 +2068,7 @@ export type Database = {
           notes?: string | null
           paid_by_person_id?: string | null
           paid_by_user_id?: string | null
+          project_id?: string | null
           receipt_url?: string | null
           reimbursed?: boolean
           reimbursed_on?: string | null
@@ -5039,6 +5042,8 @@ export type Database = {
           date_id: string
           depart_at: string | null
           depart_tz: string | null
+          driver_name: string | null
+          driver_person_id: string | null
           from_city: string | null
           from_country: string | null
           from_place: string | null
@@ -5064,6 +5069,8 @@ export type Database = {
           date_id: string
           depart_at?: string | null
           depart_tz?: string | null
+          driver_name?: string | null
+          driver_person_id?: string | null
           from_city?: string | null
           from_country?: string | null
           from_place?: string | null
@@ -5089,6 +5096,8 @@ export type Database = {
           date_id?: string
           depart_at?: string | null
           depart_tz?: string | null
+          driver_name?: string | null
+          driver_person_id?: string | null
           from_city?: string | null
           from_country?: string | null
           from_place?: string | null

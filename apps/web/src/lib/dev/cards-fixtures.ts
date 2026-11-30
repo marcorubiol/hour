@@ -265,6 +265,8 @@ export function hotelTonight(): Stay {
     check_out: '2026-12-02',
     check_in_time: '15:00:00',
     check_out_time: '11:00:00',
+    rooms: '2 dobles + 1 individual',
+    paid_by: 'La sala',
   } as unknown as Stay;
 }
 

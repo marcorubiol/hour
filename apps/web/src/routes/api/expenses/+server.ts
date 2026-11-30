@@ -27,6 +27,7 @@ const QuerySchema = v.object({
   workspace_ids: v.optional(v.string()),
   line_ids: v.optional(v.string()),
   bolo_ids: v.optional(v.string()),
+  performance_ids: v.optional(v.string()),
   category: v.optional(
     v.union([v.literal('any'), v.picklist(EXPENSE_CATEGORIES)]),
     'any',
@@ -96,11 +97,12 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       400,
     );
   }
-  const { project_ids, workspace_ids, line_ids, bolo_ids, category, limit } = parsed.output;
+  const { project_ids, workspace_ids, line_ids, bolo_ids, performance_ids, category, limit } = parsed.output;
   const projectIds = parseUuidList(project_ids);
   const workspaceIds = parseUuidList(workspace_ids);
   const lineIds = parseUuidList(line_ids);
   const boloIds = parseUuidList(bolo_ids);
+  const performanceIds = parseUuidList(performance_ids);
 
   try {
     const { data } = await pgPostRpc<ExpenseItem>(env, 'list_expenses_for_scope', jwt, {
@@ -108,6 +110,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       p_workspace_ids: workspaceIds.length > 0 ? workspaceIds : null,
       p_line_ids: lineIds.length > 0 ? lineIds : null,
       p_bolo_ids: boloIds.length > 0 ? boloIds : null,
+      p_performance_ids: performanceIds.length > 0 ? performanceIds : null,
       p_category: category === 'any' ? null : category,
       p_limit: limit,
     });
@@ -149,9 +152,10 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   }
   const input = parsed.output;
 
-  if (Boolean(input.line_id) === Boolean(input.bolo_id)) {
+  const parentCount = [input.line_id, input.bolo_id, input.performance_id, input.project_id].filter(Boolean).length;
+  if (parentCount !== 1) {
     return json(
-      { error: 'invalid_body', hint: 'Send exactly one of line_id or bolo_id.' },
+      { error: 'invalid_body', hint: 'Send exactly one of line_id, bolo_id, performance_id or project_id.' },
       400,
     );
   }
@@ -160,6 +164,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     const { data } = await pgPostRpc<ExpenseItem>(env, 'create_expense', jwt, {
       p_bolo_id: input.bolo_id ?? null,
       p_line_id: input.line_id ?? null,
+      p_performance_id: input.performance_id ?? null,
+      p_project_id: input.project_id ?? null,
       p_category: input.category,
       p_description: input.description,
       p_amount: input.amount,

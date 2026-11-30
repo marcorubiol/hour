@@ -995,10 +995,10 @@
      chat button on the right (opening `BoloBoard` directly over Hoy); bottom
      slide bar strictly for team state changes («Salimos ahora»). -->
 {#snippet pieceActs(at: 'card' | 'sheet')}
-  {@const shownSmall = at === 'card' ? cardSmallKeys : sheetSmallKeys}
-  {@const showChat = at === 'card' && (canOpenBoard || Boolean(boardHref))}
+  {@const shownSmall = cardSmallKeys}
+  {@const showChat = canOpenBoard || Boolean(boardHref)}
   {#if shownSmall.length > 0 || showChat}
-    <nav class="piece__acts piece__acts--stacked" class:piece__acts--card={at === 'card'} aria-label={t('ahora.actions', locale)} data-testid={at === 'card' ? 'desk-acts' : 'sheet-acts'}>
+    <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid={at === 'card' ? 'desk-acts' : 'sheet-acts'}>
       {#each shownSmall as k (k)}{@render act(k)}{/each}
       {#if showChat}
         {#if canOpenBoard}
@@ -1122,6 +1122,8 @@
             {#each shownIndices as i, pos (agenda.points[i]!.key)}
               {@const p = agenda.points[i]!}
               {@const href = rowHref(p)}
+              {@const isMealRow = p.what.of === 'moment' && (p.what.key === 'lunch' || p.what.key === 'dinner')}
+              {@const peekFocus = p.what.of === 'moment' && !isMealRow ? `slot:${p.what.key}` : undefined}
               {@const w = rowPlace(p)}
               {@const leg = p.what.of === 'stage' ? p.what.stage : null}
               {@const legFrom = leg ? (leg.from_place?.trim() || leg.from_city?.trim() || '') : ''}
@@ -1148,17 +1150,27 @@
               >
                 <span class="piece__rail" aria-hidden="true"></span>
                 <span class="piece__h">{p.at ? hour(p.at, p.tz) : t(p.pending ? 'departure.no_hour' : 'planner.all_day', locale)}</span>
-                <svelte:element this={href ? 'a' : 'span'} {href} class="piece__rowwhat">
-                  {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if splitStage && leg}<span class:guess={p.ref.tentative}
-                      ><span class="piece__row-main">{stageMode}</span>{' '}<span class="piece__row-sub">· {legFrom}</span></span
-                    >{:else if leg}<span class:guess={p.ref.tentative}
-                      ><TripLeg {leg} tz={p.tz} {viewerTz} {locale} time={false} /></span
-                    >{:else}<span class:guess={p.ref.tentative}
+                {#if isMealRow && eatOn}
+                  <button type="button" class="piece__rowwhat piece__rowwhat--btn" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}>
+                    {#if rowMarks}{@render mark(p.ref.row.project)}{/if}<span class:guess={p.ref.tentative}
                       ><span class="piece__row-main">{rowMain}{p.ref.tentative ? '?' : ''}</span>{#if rowSub}{' '}<span class="piece__row-sub">· {rowSub}</span>{/if}</span
-                  >{/if}{#if !shows && i === agenda.current && agenda.until}<span class="piece__until"
-                      >{t('desk.until', locale, { time: hour(agenda.until, p.tz) })}</span
-                    >{/if}
-                </svelte:element>
+                    >{#if !shows && i === agenda.current && agenda.until}<span class="piece__until"
+                        >{t('desk.until', locale, { time: hour(agenda.until, p.tz) })}</span
+                      >{/if}
+                  </button>
+                {:else}
+                  <svelte:element this={href ? 'a' : 'span'} {href} data-peek-focus={peekFocus} class="piece__rowwhat">
+                    {#if rowMarks}{@render mark(p.ref.row.project)}{/if}{#if splitStage && leg}<span class:guess={p.ref.tentative}
+                        ><span class="piece__row-main">{stageMode}</span>{' '}<span class="piece__row-sub">· {legFrom}</span></span
+                      >{:else if leg}<span class:guess={p.ref.tentative}
+                        ><TripLeg {leg} tz={p.tz} {viewerTz} {locale} time={false} /></span
+                      >{:else}<span class:guess={p.ref.tentative}
+                        ><span class="piece__row-main">{rowMain}{p.ref.tentative ? '?' : ''}</span>{#if rowSub}{' '}<span class="piece__row-sub">· {rowSub}</span>{/if}</span
+                    >{/if}{#if !shows && i === agenda.current && agenda.until}<span class="piece__until"
+                        >{t('desk.until', locale, { time: hour(agenda.until, p.tz) })}</span
+                      >{/if}
+                  </svelte:element>
+                {/if}
                 {#if pieces.has('detail') && leg && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
               </li>
               {#if splitStage && leg?.arrive_at}
@@ -1841,6 +1853,16 @@
     min-inline-size: 0;
     text-decoration: none;
   }
+  button.piece__rowwhat--btn {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
   /* Schedule row hierarchy (matching «Llamar a Julien · Régie»): the what
      stands in medium weight, the place/detail steps back in muted regular. */
   .piece__row-main {
@@ -1872,7 +1894,8 @@
   /* A row opens its own ficha: the whole row lights quietly, as before
      ADR-307 § 8 (Marco, 30-11); its words never underline. */
   @media (hover: hover) and (pointer: fine) {
-    .piece__row:has(a.piece__rowwhat:hover) {
+    .piece__row:has(a.piece__rowwhat:hover),
+    .piece__row:has(button.piece__rowwhat:hover) {
       background: var(--surface-focus-row-hover);
     }
   }

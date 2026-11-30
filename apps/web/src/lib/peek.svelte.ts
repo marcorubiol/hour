@@ -55,6 +55,8 @@ export interface OpenPeekOptions {
   /** Desde dentro de la hoja, el nombre de la pastilla de vuelta («sáb 30 · Zaragoza»).
       Sin él, el título de lo que había. */
   back?: string;
+  /** Fila o momento concreto que debe abrirse al entrar en la ficha (p. ej. desde Hoy). */
+  focus?: string | null;
 }
 
 export interface ClosePeekOptions {
@@ -73,7 +75,9 @@ export const peekSheet = $state<{
   /** Closing: the sheet is drawn closed while the address catches up (`closeOnce`). */
   leaving: boolean;
   where: { key: string; text: string } | null;
-}>({ from: null, morphing: false, leaving: false, where: null });
+  /** Optional row/section id to open and scroll into view when the sheet opens. */
+  focus: { key: string; row: string } | null;
+}>({ from: null, morphing: false, leaving: false, where: null, focus: null });
 
 /** What the address bar has open now (reactive inside `$derived`). */
 export function currentPeek(): PeekTarget | null {
@@ -141,6 +145,7 @@ export function peekClosed(): void {
   unlift();
   peekSheet.from = null;
   peekSheet.where = null;
+  peekSheet.focus = null;
   if (!from) return;
   // After the sheet's own <dialog> has closed (its effect runs in this same
   // flush, and the focus was still inside it), and to a control: the row it
@@ -168,6 +173,8 @@ export function openPeek(t: PeekTarget, opts: OpenPeekOptions = {}): void {
   }
   const here = new URL(location.href);
   const current = parsePeek(here.searchParams.get(PEEK_PARAM));
+  const nextKey = formatPeek(t);
+  peekSheet.focus = opts.focus ? { key: nextKey, row: opts.focus } : null;
   if (samePeek(current, t)) return;
   const depth = depthOf(page.state);
   const next = withPeek(here, t);

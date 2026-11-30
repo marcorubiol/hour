@@ -87,6 +87,10 @@
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
   import Ficha from './Ficha.svelte';
   import FichaTalk from './FichaTalk.svelte';
+  import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
+  import FichaExpenses from './FichaExpenses.svelte';
+  import type { EatTarget } from '$lib/components/EatSheet.svelte';
+  import { peekSheet } from '$lib/peek.svelte';
   import type { MissingItem } from '$lib/components/MissingBand.svelte';
   import { savedMark } from '$lib/saved-mark.svelte';
   import { daysBetween } from '$lib/away';
@@ -204,6 +208,7 @@
         id: string;
         kind: string;
         direction: string;
+        url: string;
         notes: string | null;
         uploaded_at: string | null;
       }>;
@@ -214,6 +219,7 @@
       notes: string | null;
       person: PersonEmbed | null;
     }>;
+    line_materials?: FichaMaterial[];
   };
 
   interface Props {
@@ -1379,6 +1385,47 @@
   let talkOpen = $state(false);
   /** «Compartir» (ADR-222): the road sheet's links, as a dialog over the pass. */
   let shareOpen = $state(false);
+  let editStartNonce = $state(0);
+  let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
+  let eatOpen = $state(false);
+  async function openEat() {
+    if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
+    eatOpen = true;
+  }
+  let eatTargets = $derived.by<EatTarget[]>(() => {
+    if (!perf) return [];
+    const out: EatTarget[] = [];
+    if (nightStay) {
+      out.push({
+        near: 'hotel',
+        where: stayMapParts(nightStay),
+        city: nightStay.city ?? perf.venue?.city ?? perf.city,
+      });
+    }
+    if (venueMapParts.length > 0) {
+      out.push({
+        near: 'venue',
+        where: venueMapParts,
+        venueId: perf.venue?.id ?? perf.venue_id,
+        city: perf.venue?.city ?? perf.city,
+      });
+    }
+    return out;
+  });
+  let fichaMaterials = $derived.by<FichaMaterial[]>(() => {
+    if (!perf) return [];
+    const own: FichaMaterial[] = perf.asset_version.map((a) => ({ ...a, scope: 'performance' }));
+    const inherited: FichaMaterial[] = (bundle?.line_materials ?? []).filter((m) => !own.some((o) => o.id === m.id));
+    return [...own, ...inherited];
+  });
+  let peekFocusSlot = $derived(
+    peekSheet.focus && peekSheet.focus.key === `performance/${workspaceSlug}/${slug}` ? peekSheet.focus.row : null,
+  );
+  let showDateText = $derived(perf ? formatDay(perf.performed_at.slice(0, 10), { locale: LOCALE_TAG[locale] }) : '');
+  async function saveSharedNoteValue(next: string | null) {
+    if (!perf) return;
+    await $patchMutation.mutateAsync({ shared_note: next });
+  }
   /** The role being previewed inside «Compartir». */
   let shareRole = $state<RoadsheetRole>('full');
   /** The preview in place of the links. */
@@ -1799,108 +1846,383 @@
     {/if}
     {/snippet}
 
-    <!-- THE FICHA (ADR-307): in the sheet, the same piece as Hoy's card,
-         open, in the fixed order: what and when (whose, its hour; the day and
-         the place are doors to change them), where (the thumb's acts, the
-         room, the company's places), who (who goes, the venue's
-         conversation and the team's board), the detail (the day as stops,
-         the road sheet, the notes, the folds), what is missing in one voice,
-         and the bolo in one line. The page keeps the pass. -->
+    <!-- THE FICHA v4 ("La tarjeta que crece" en móvil + 2 columnas en escritorio):
+         1. Tarjeta oscura que crece: cabecera Hoy v4 (monograma + estado a izq.,
+            cuenta atrás + hora grande editable a dcha., sala + fecha editables
+            en la sublínea) + escaleta oscura vertical con cajones inline +
+            acciones v4 fijas al pie (Cómo llegar, Llamar, chat circular).
+         2. Papel: Por preparar (solo hasta la víspera) · Gente · Papeles (hoja
+            técnica enviada/recibida en 1 toque, hoja de ruta, nota compartida,
+            técnica/acogida/logística, notas privadas) · Dinero y Gastos (gastos
+            visibles y añadibles para todo el equipo; bolo solo con read:money). -->
     {#snippet fichaSubline()}
-      <!-- What the phrase does not say: the venue's whole name and its city,
-           a quiet door to change it. The day is the bar's (ADR-319); the
-           hour is the door to change when. -->
-      {#if editingDate}{@render dateEdit()}{/if}{#if passPlace && !editingPlace}{#if canEdit}<button
+      {#if editingDate}
+        {@render dateEdit()}
+      {:else if canEdit}
+        <button
+          type="button"
+          class="ficha__door hit"
+          aria-label={t('ficha.edit_date', locale)}
+          data-testid="perf-date-door"
+          onclick={() => (editingDate = true)}>{showDateText}</button
+        >
+      {:else}
+        <span>{showDateText}</span>
+      {/if}
+      {#if passPlace && !editingPlace}
+        <span aria-hidden="true"> · </span>
+        {#if canEdit}<button
             type="button"
             class="ficha__door hit"
             aria-label={t('record.edit_where', locale)}
             data-testid="perf-where"
             onclick={() => (editingPlace = true)}>{passPlace}</button
-          >{:else}{passPlace}{/if}{/if}
+          >{:else}{passPlace}{/if}
+      {:else if !passPlace && !editingPlace && canEdit}
+        <span aria-hidden="true"> · </span>
+        <button type="button" class="ficha__door hit" data-testid="pass-put-place" onclick={() => (editingPlace = true)}>{t('ficha.add_place', locale)}</button>
+      {/if}
       {#if editingPlace}<div class="ficha__place-edit" data-testid="pass-place-edit">{@render placeEdit()}</div>{/if}
     {/snippet}
 
-    {#snippet fichaWhere()}
-      <section class="ficha-section" aria-label={t('ficha.where', locale)} data-testid="perf-where-piece">
-        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.where', locale)}</h2>
-        {#if titleHref || passPlace}
-          <p class="ficha-row">
-            <span class="ficha-row__label">{t('ahora.venue', locale)}</span>
-            <span>{#if titleHref}<a class="hit" href={titleHref} data-testid="pass-venue-link">{passPlace}</a>{:else}{passPlace}{/if}</span>
-            {#if mapsHref(venueMapParts) !== null}<MapLink class="verb hit" parts={venueMapParts} changeIn="settings" testid="pass-load">{t('ahora.map', locale)}</MapLink>{/if}
-          </p>
-        {:else if canEdit}
-          <button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editingPlace = true)}>{t('ficha.add_place', locale)}</button>
+    {#snippet fichaTimeline()}
+      <div id="running-order" data-slot="day">
+        {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn))}
+          <ul class="perf__other-trips perf__other-trips--focus" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
+            {#each asideTrips as item (item.trip.id)}
+              <li class="perf__other-trip">
+                <a class="perf__other-trip-link" href={`/h/planner?peek=date/${item.trip.id}`}>
+                  {tripLineLabel(item.trip, item.day)}
+                </a>
+                {#if item.trip.link_source === 'suggested'}
+                  <span class="perf__other-trip-hint">{t('pass.trip_suggested', locale)}</span>
+                  {#if canBindTrips}
+                    <button
+                      type="button"
+                      class="pass__btn"
+                      data-testid="perf-trip-bind"
+                      disabled={$bindTripMutation.isPending}
+                      onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
+                    >
+                  {/if}
+                {/if}
+              </li>
+            {/each}
+            {#if canBindTrips && (!hasBoloOutbound || !hasBoloReturn)}
+              <li class="perf__other-trip perf__other-trip--add">
+                {#if !hasBoloOutbound}
+                  <button type="button" class="pass__btn" data-testid="perf-trip-add-outbound" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('outbound')}>{t('trip.add_outbound', locale)}</button>
+                {/if}
+                {#if !hasBoloReturn}
+                  <button type="button" class="pass__btn" data-testid="perf-trip-add-return" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('return')}>{t('trip.add_return', locale)}</button>
+                {/if}
+              </li>
+            {/if}
+          </ul>
         {/if}
-        {#if logistics.load_access}
-          <p class="ficha-row"><span class="ficha-row__label">{t('ahora.load_access', locale)}</span><span>{logistics.load_access}</span></p>
+        {#if dayTrips.length > 0}
+          <div class="perf__trips" data-testid="perf-trips">
+            {#each dayTrips as tr (tr.id)}
+              <TripGroup
+                title={tr.title}
+                legs={tr.stages.filter((st) => [st.depart_at, st.arrive_at].some((iso) => iso && dayOf(iso, dayTz) === dayIso))}
+                people={tr.going}
+                tz={tr.tz ?? dayTz}
+                {viewerTz}
+                {locale}
+                href={`/h/planner?peek=date/${tr.id}`}
+                route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
+                tickets={{
+                  me: myPerson,
+                  names: teamNames,
+                  workspaceId: perf!.workspace_id,
+                  day: dayIso,
+                  production: $editQuery.data?.can_edit === true,
+                  canAdd: $editQuery.data?.can_edit === true || Boolean(myPerson && tr.going_ids?.includes(myPerson)),
+                  going: tr.going_ids ?? [],
+                }}
+              />
+            {/each}
+          </div>
         {/if}
-        {#if venueCallRow?.phone}
-          <p class="ficha-row">
-            <span class="ficha-row__label">{t(`ahora.contact_${venueCallRow.by}`, locale)}</span>
-            <span>{venueCallRow.name || venueCallRow.phone}{#if venueCallRow.name}<span class="ficha-row__note">{venueCallRow.phone}</span>{/if}</span>
-            <a class="verb hit" href={telHref(venueCallRow.phone)} aria-label={t('ahora.call_aria', locale, { name: venueCallRow.name })}>{t('ahora.call', locale)}</a>
-          </p>
+        {#if perf && perfStops.length > 0}
+          <div class="perf__stops" data-testid="perf-stops">
+            <h3 class="perf__stops-head">{t('stops.day_head', locale)}</h3>
+            <TripStops stops={perfStops} workspaceId={perf.workspace_id} names={teamNames} me={myPerson} edits={$editQuery.data?.can_edit === true} tz={dayTz} {viewerTz} city={perf.venue?.city ?? perf.city} {locale} />
+          </div>
         {/if}
-        {#if nightStay}
-          <p class="ficha-row">
-            <span class="ficha-row__label">{t('ahora.hotel', locale)}</span>
-            <span>{nightStay.name}</span>
-            <MapLink class="verb hit" parts={stayMapParts(nightStay)} changeIn="settings" testid="pass-hotel">{t('ahora.map', locale)}</MapLink>
-          </p>
+        <RunningOrder
+          target="performance"
+          id={perf!.id}
+          dayIso={perf!.performed_at.slice(0, 10)}
+          tz={perf!.venue?.timezone ?? workspaceTz ?? viewerTz}
+          {viewerTz}
+          {locale}
+          placing="stops"
+          surface="focus"
+          focusSlot={peekFocusSlot}
+          {editStartNonce}
+          onEat={eatTargets.length > 0 ? () => void openEat() : null}
+          title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
+          extras={dayExtras}
+          next={card?.next ?? null}
+          onstart={(at) => (orderStart = at)}
+          extra={dayStopDark}
+          hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
+        />
+      </div>
+    {/snippet}
+
+    {#snippet dayStopDark(stop: ExtraStop)}
+      {#if stop.kind === 'show'}
+        <span class="hours__w perf__stop-show">{t('desk.anchor_show', locale)}</span>
+      {:else if stop.kind === 'night'}
+        <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
+        {#if perf!.project}
+          <StayBlock
+            compact
+            dark
+            projectId={perf!.project.id}
+            dayIso={perf!.performed_at.slice(0, 10)}
+            performanceId={perf!.id}
+            city={perf!.venue?.city ?? perf!.city}
+            country={perf!.venue?.country ?? perf!.country}
+            {canEdit}
+            {locale}
+          />
         {/if}
-      </section>
+      {:else}
+        {@const trip = stop as TripStop}
+        <span class="hours__w"
+          >{trip.place
+            ? t(trip.kind === 'depart' ? 'pass.stop_depart' : 'pass.stop_arrive', locale, { place: trip.place })
+            : t(trip.kind === 'depart' ? 'pass.stop_depart_bare' : 'pass.stop_arrive_bare', locale)}</span
+        >
+        <a class="hours__n perf__stop-link" href={`/h/planner?peek=date/${trip.tripId}`}>{t('pass.stop_trip', locale)}</a>
+      {/if}
+    {/snippet}
+
+    {#snippet fichaPrep()}
+      {#if passLines.length > 0}
+        <section class="ficha-section" aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
+          <h2 class="block-title block-title--s ficha-section__head">{t('ficha.prep', locale)}</h2>
+          {#each passLines as line (line.id)}
+            <p class="ficha-row">
+              <span class="ficha-row__label">{line.urgent ? '!' : '○'}</span>
+              <span>{line.text}{#if line.meta}<span class="ficha-row__note">{line.meta}</span>{/if}</span>
+              {#if line.verbs[0]}
+                {@const v = line.verbs[0]}
+                {#if v.href}<a class="verb hit" href={v.href}>{v.label} ›</a>
+                {:else if v.onclick}<button type="button" class="verb hit" onclick={v.onclick}>{v.label}</button>{/if}
+              {:else if line.hand}
+                <button type="button" class="verb hit" disabled={line.hand.busy} onclick={line.hand.onDone}>{t('pass.done', locale)}</button>
+              {/if}
+            </p>
+          {/each}
+        </section>
+      {/if}
     {/snippet}
 
     {#snippet fichaWho()}
-      {@render whoBlock()}
-      <FichaTalk
-        performanceId={perf!.id}
-        conversation={withWhom}
-        onboard={boardView?.bolo ? () => (talkOpen = true) : null}
-        {locale}
-      />
+      <section class="ficha-section" aria-label={t('ficha.people', locale)} data-testid="ficha-people">
+        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.people', locale)}</h2>
+        {@render whoBlock()}
+        {#if hasTeam}
+          <ul class="perf__people" role="list" aria-label={t('perf.team', locale)}>
+            {#each bundle!.cast_members as m (m.id)}
+              <li>
+                <span class="perf__person-role">{t('perf.role_cast', locale)} · {m.role}</span>
+                <span class="perf__person-name">{m.person?.full_name ?? '—'}</span>
+              </li>
+            {/each}
+            {#each perf!.cast_override as o (o.id)}
+              <li>
+                <span class="perf__person-role">{t('perf.role_cast', locale)} · {o.role}</span>
+                <span class="perf__person-name">
+                  {o.person?.full_name ?? '—'}
+                  {#if o.replaces_person}
+                    <span class="perf__person-note">
+                      {t('perf.replaces', locale, { name: o.replaces_person.full_name })}{#if o.reason} · {o.reason}{/if}
+                    </span>
+                  {/if}
+                </span>
+              </li>
+            {/each}
+            {#each perf!.crew_assignment as c (c.id)}
+              <li>
+                <span class="perf__person-role">{t('perf.role_crew', locale)} · {c.role}</span>
+                <span class="perf__person-name">
+                  {c.person?.full_name ?? '—'}
+                  {#if c.notes}<span class="perf__person-note">{c.notes}</span>{/if}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        <FichaTalk
+          performanceId={perf!.id}
+          conversation={withWhom}
+          onboard={boardView?.bolo ? () => (talkOpen = true) : null}
+          {locale}
+        />
+      </section>
     {/snippet}
 
-    {#snippet fichaDetail()}
-      {@render dayBlock()}
-      {#if !missing.some((m) => m.kind === 'roadsheet_unshared')}
-        <p class="ficha-row">
-          <span class="ficha-row__label">{t('roadsheet.title', locale)}</span>
-          <button type="button" class="fact-act" data-testid="pass-share" onclick={() => (shareOpen = true)}
-            >{t(canEdit ? 'pass.share' : 'pass.see_sheet', locale)}</button
-          >
-        </p>
-      {/if}
-      {@render notesBlock()}
-      {@render foldsBlock()}
+    {#snippet fichaPapers()}
+      <FichaPapers
+        performanceId={perf!.id}
+        workspaceId={perf!.workspace_id}
+        materials={fichaMaterials}
+        {canEdit}
+        onShare={() => (shareOpen = true)}
+        roadsheetUnshared={missing.some((m) => m.kind === 'roadsheet_unshared')}
+        sharedNote={perf!.shared_note ?? null}
+        onSaveSharedNote={canEdit ? saveSharedNoteValue : null}
+        {locale}
+      >
+        {#snippet technical()}
+          {#if canEdit && showHoldNotice}
+            <Field
+              id="f-hold-notice-peek"
+              label={t('perf.hold_notice', locale)}
+              helper={fHoldNotice === 0 ? t('perf.hold_notice_none', locale) : undefined}
+              error={holdNoticeBad ? t('perf.hold_notice_invalid', locale) : undefined}
+            >
+              <input
+                id="f-hold-notice-peek"
+                type="number"
+                min="0"
+                max="365"
+                step="1"
+                inputmode="numeric"
+                bind:value={fHoldNotice}
+                onchange={onHoldNoticeChange}
+                placeholder={String(HOLD_NOTICE_DEFAULT)}
+              />
+              {#snippet suffix()}{t('perf.hold_notice_suffix', locale)}{/snippet}
+            </Field>
+          {/if}
+          <ProductionStub
+            venue={perf!.venue}
+            venueName={perf!.venue_name}
+            city={perf!.city}
+            country={perf!.country}
+            logistics={perf!.logistics}
+            hospitality={perf!.hospitality}
+            technical={perf!.technical}
+            {viewerTz}
+            fallbackTz={workspaceTz}
+            withSchedule={false}
+            {locale}
+            saveJson={canEdit ? saveJson : undefined}
+          />
+        {/snippet}
+        {#snippet privateNotes()}
+          {#if canEdit}
+            <YNotes
+              targetTable="performance"
+              targetId={perf!.id}
+              placeholder={t('perf.notes_placeholder', locale)}
+              {locale}
+            />
+          {/if}
+        {/snippet}
+      </FichaPapers>
     {/snippet}
 
     {#snippet fichaMoney()}
-      {#if boloHead}
-        <p class="perf__bolo-head" data-testid="perf-bolo-head">
-          <span class="perf__bolo-eye">{t('perf.bolo', locale)}</span>{' '}
-          {#if boloHead.href}<a href={boloHead.href} data-testid="perf-bolo-money">{boloHead.text} ›</a>{:else}<span>{boloHead.text}</span>{/if}
-        </p>
-      {/if}
+      <section class="ficha-section" aria-label={t('ficha.money', locale)} data-testid="ficha-money">
+        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
+        {#if boloHead || (boloReadable && currentBolo && perf!.project)}
+          <div class="ficha-deal" data-testid="perf-bolo-head">
+            <div class="ficha-deal__meta">
+              <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
+              <span>{@render boloFacts()}</span>
+            </div>
+            {#if boloHead?.href}<a class="ficha-call hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a>{/if}
+          </div>
+        {/if}
+        <FichaExpenses
+          anchorKind="performance"
+          anchorId={perf!.id}
+          anchorLabel={fichaTitle}
+          workspaceId={perf!.workspace_id}
+          canManageMoney={boloReadable}
+          {locale}
+        />
+      </section>
     {/snippet}
 
-    <!-- THE PIECE'S ACTS of its own (ADR-319), when this ficha is not Hoy's
-         card: the call or the map big, the next two small; the same shapes. -->
+    {#snippet fichaMore()}
+      <Menu
+        label={t('ficha.more_actions', locale)}
+        align="end"
+        triggerClass="peek__x"
+        triggerAttrs={{ 'data-testid': 'ficha-more' }}
+      >
+        {#snippet trigger()}<span aria-hidden="true">···</span>{/snippet}
+        {#snippet children({ close })}
+          {#if perf!.project}
+            <li role="none">
+              <button type="button" role="menuitem" class="menu__item" onclick={() => { close(); copyOpen = true; }}>
+                {t('perf_copy.open', locale)}
+              </button>
+            </li>
+          {/if}
+          <li role="none">
+            <button type="button" role="menuitem" class="menu__item" onclick={() => { close(); openVenueDialog(); }}>
+              {t('pass.change_venue', locale)}
+            </button>
+          </li>
+          {#if canInvite && !gigMode}
+            <li role="none">
+              <button type="button" role="menuitem" class="menu__item" onclick={() => { close(); $invite.mutate(); }}>
+                {t('audience.invite_from_performance', locale)}
+              </button>
+            </li>
+          {/if}
+          <li class="menu-separator" role="separator"></li>
+          <li role="none">
+            <button type="button" role="menuitem" class="menu__item" onclick={() => { close(); confirmDeleteOpen = true; }}>
+              {t('perf.delete', locale)}
+            </button>
+          </li>
+        {/snippet}
+      </Menu>
+    {/snippet}
+
+    <!-- HOY CARDS v4 FOOTER: max 2 quiet 2-line utility links + circular team
+         chat button with unread badge (no retired v3 `.piece__big`). -->
     {#snippet ownActs()}
-      {@const big = whereActs[0]}
-      {#if big}
-        <div class="piece__lead-act" data-testid="sheet-lead">
-          {#if big.map}<MapLink class="piece__big" parts={big.map} changeIn={big.changeIn ?? 'settings'} ariaLabel={big.ariaLabel}><span class="piece__big-word">{big.label}</span></MapLink
-            >{:else}<a class="piece__big" href={big.href} aria-label={big.ariaLabel}><span class="piece__big-word">{big.label}</span></a>{/if}
-        </div>
-      {/if}
-      {#if whereActs.length > 1}
-        <nav class="piece__acts" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
-          {#each whereActs.slice(1, 3) as a (a.id)}
-            {#if a.map}<MapLink class="piece__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}><span class="piece__big-word">{a.label}</span></MapLink
-              >{:else}<a class="piece__act" href={a.href} aria-label={a.ariaLabel}><span class="piece__big-word">{a.label}</span></a>{/if}
+      {@const shown = whereActs.slice(0, 2)}
+      {#if shown.length > 0 || boardView?.bolo}
+        <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
+          {#each shown as a (a.id)}
+            {#if a.map}
+              <MapLink class="piece__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}>
+                <span class="piece__act-stack"><span class="piece__big-word">{a.label}</span></span>
+              </MapLink>
+            {:else}
+              <a class="piece__act" href={a.href} aria-label={a.ariaLabel}>
+                <span class="piece__act-stack"><span class="piece__big-word">{a.label}</span></span>
+              </a>
+            {/if}
           {/each}
+          {#if boardView?.bolo}
+            <button
+              type="button"
+              class="piece__chat"
+              class:piece__chat--unread={boardNew > 0}
+              aria-haspopup="dialog"
+              aria-label={boardNew > 0 ? t('pass.talk_new', locale, { n: boardNew }) : t('pass.talk', locale)}
+              data-testid="sheet-board"
+              onclick={() => (talkOpen = true)}
+            >
+              <svg class="piece__icon piece__icon--chat" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+                ><path d="M13.5 7.75a5.5 5.5 0 0 1-8.25 4.76L2.25 13.5l.99-3A5.5 5.5 0 1 1 13.5 7.75Z" /></svg
+              >{#if boardNew > 0}<span class="piece__chat-n">{boardNew}</span>{/if}
+            </button>
+          {/if}
         </nav>
       {/if}
     {/snippet}
@@ -1915,24 +2237,55 @@
         title={fichaTitle}
         phrase={fichaPhrase}
         at={startTime}
-        atDoor={canEdit ? { label: t('record.edit_when', locale), onclick: () => (editingDate = true), testid: 'perf-when' } : null}
+        atDoor={canEdit ? { label: t('ficha.edit_time', locale), onclick: () => (editStartNonce += 1), testid: 'perf-when' } : null}
+        leans={isHoldStatus(perf!.status)}
         label={t('pass.label', locale)}
         saved={headSaved}
         tag={statusTag}
+        more={canEdit ? fichaMore : undefined}
         subline={fichaSubline}
-        acts={card?.acts ?? (whereActs.length > 0 ? ownActs : undefined)}
-        where={fichaWhere}
-        who={fichaWho}
-        detail={fichaDetail}
-        missing={fichaMissing}
-        money={boloHead ? fichaMoney : undefined}
+        timeline={fichaTimeline}
+        acts={card?.acts ?? (whereActs.length > 0 || boardView?.bolo ? ownActs : undefined)}
+        prep={!gigMode && passLines.length > 0 ? fichaPrep : undefined}
+        people={fichaWho}
+        papers={fichaPapers}
+        money={fichaMoney}
       />
       {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
+      {#if canEdit && perf!.project}
+        <PerformanceCopyDialog
+          bind:open={copyOpen}
+          perf={{ ...perf!, project_id: perf!.project.id }}
+          {workspaceSlug}
+          tz={perf!.venue?.timezone ?? workspaceTz ?? viewerTz}
+          fallbackTz={workspaceTz ?? viewerTz}
+          {locale}
+          oncopied={() => {
+            void queryClient.invalidateQueries({ queryKey: ['performance'] });
+            void queryClient.invalidateQueries({ queryKey: ['schedule'] });
+          }}
+        />
+      {/if}
+      {#if Eat && eatOpen && eatTargets.length > 0}
+        <Eat
+          open={eatOpen}
+          onclose={() => (eatOpen = false)}
+          targets={eatTargets}
+          workspaceId={perf!.workspace_id}
+          workspaceIds={[perf!.workspace_id]}
+          day={perf!.performed_at.slice(0, 10)}
+          performanceId={perf!.id}
+          meal={canEdit ? { target: 'performance', id: perf!.id } : null}
+          tz={perf!.venue?.timezone ?? workspaceTz ?? viewerTz}
+          {viewerTz}
+          now={new Date()}
+          {locale}
+        />
+      {/if}
     {/snippet}
 
     {#if inPeek}
       {@render fichaView()}
-      {@render footBlock()}
     {:else}
     <!-- Una sola cabecera: la pieza del pase ya dice qué es y de quién, así
          que aquí solo quedan las migas y «Invitar al público». «Abrir la hoja

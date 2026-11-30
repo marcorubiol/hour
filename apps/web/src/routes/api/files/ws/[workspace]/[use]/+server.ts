@@ -43,8 +43,13 @@ export const POST: RequestHandler = async ({ request, params, url, platform, loc
         p_workspace_id: p.output.workspace,
       });
       if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
+    } else if (p.output.use === 'asset') {
+      const { data } = await pgPostRpc<boolean>(env, 'can_edit_workspace_performance', jwt, {
+        p_workspace_id: p.output.workspace,
+      });
+      if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);
     } else {
-      const { data } = await pgPostRpc<boolean>(env, 'can_edit_workspace_money', jwt, {
+      const { data } = await pgPostRpc<boolean>(env, 'can_add_workspace_expense', jwt, {
         p_workspace_id: p.output.workspace,
       });
       if (data[0] !== true) return jsonNoStore({ error: 'not_found' }, 404);

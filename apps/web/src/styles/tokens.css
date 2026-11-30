@@ -958,11 +958,15 @@
     --sheet-grip-block: 0.3rem;
     --sheet-close: max(var(--control-size-m), var(--touch-target)); /* the × and the way back */
     --sheet-inline: 40rem;            /* the desktop dialog */
+    --sheet-wide: 60rem;              /* the two-column open ficha on desktop */
     --sheet-block: 54rem;
     --sheet-slide: 12%;               /* another record comes in from the side */
     --morph-duration: 0.2s;           /* what was touched grows into the sheet (0.42 s until 30-11) */
     /* La ficha (ADR-307): una acción del pulgar no mide menos que esto. */
     --ficha-act-min: 7.5rem;
+    --ficha-time-col: 3.1rem;
+    --ficha-dot: 0.375rem;
+    --ficha-dot-active: 0.4375rem;
 
     /* Conversaciones como lista de chats (ADR-176): el monograma de la fila,
        la cifra de sin leer, y el ancho de la lista cuando la conversación

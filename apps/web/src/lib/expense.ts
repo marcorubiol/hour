@@ -43,14 +43,16 @@ const realIsoDate = v.pipe(
 );
 
 /**
- * POST /api/expenses body. Exactly one of line_id / bolo_id (the endpoint
- * enforces the rule; both stay optional so the error can be specific — same
- * shape as ConversationCreateSchema's person rule). ADR-087: the gig-level cost
- * anchors to the deal (bolo).
+ * POST /api/expenses body. Exactly one of line_id / bolo_id / performance_id /
+ * project_id (the endpoint enforces the rule; all stay optional so the error
+ * can be specific). `performance_id` lets any crew member without `read:money`
+ * log an expense on a performance; the RPC resolves its bolo/line/project.
  */
 export const ExpenseCreateSchema = v.object({
   line_id: v.optional(v.pipe(v.string(), v.uuid())),
   bolo_id: v.optional(v.pipe(v.string(), v.uuid())),
+  performance_id: v.optional(v.pipe(v.string(), v.uuid())),
+  project_id: v.optional(v.pipe(v.string(), v.uuid())),
   category: v.optional(v.picklist(EXPENSE_CATEGORIES), 'other'),
   description: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
   amount: v.pipe(v.number(), v.minValue(0.01), v.maxValue(9_999_999_999.99)),
@@ -106,6 +108,8 @@ export type ExpenseItem = Pick<
   | 'paid_by_person_id'
   | 'reimbursed_on'
 > & {
+  project_id?: string | null;
+  created_by?: string | null;
   /** The ticket (K6): a private file path, or a legacy link. */
   receipt_url?: string | null;
   /** The name of who advanced it, from their dossier in the expense's space

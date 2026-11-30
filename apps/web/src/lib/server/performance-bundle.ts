@@ -138,9 +138,21 @@ type PerformanceDbDetail = Omit<
 
 type CastMemberDbRow = Omit<CastMemberRow, 'person'> & { person: PersonDbEmbed | null };
 
+export interface PerformanceMaterialRow {
+  id: string;
+  kind: string;
+  direction: string;
+  url: string;
+  notes: string | null;
+  uploaded_at: string | null;
+  scope: 'performance' | 'line' | 'project';
+}
+
 export interface PerformanceBundleResult {
   performance: PerformanceDetail;
   cast_members: CastMemberRow[];
+  /** Line & project materials (e.g. show rider / ficha técnica) alongside performance assets. */
+  line_materials: PerformanceMaterialRow[];
 }
 
 const PERSON_COLS =
@@ -313,16 +325,49 @@ export async function fetchPerformanceBundle(
   castSearch.set('project_id', `eq.${performance.project_id}`);
   castSearch.set('deleted_at', 'is.null');
   castSearch.set('order', 'role.asc');
-  const { data: castRows } = await pgGet<CastMemberDbRow>(env, 'cast_member', jwt, {
-    search: castSearch,
+
+  const matOwners = [`project_id.eq.${performance.project_id}`];
+  if (performance.line_id) matOwners.push(`line_id.eq.${performance.line_id}`);
+  const matSearch = new URLSearchParams({
+    select: 'id,kind,direction,url,notes,uploaded_at,line_id,project_id',
+    or: `(${matOwners.join(',')})`,
+    deleted_at: 'is.null',
+    order: 'uploaded_at.desc',
+    limit: '100',
   });
+
+  const [{ data: castRows }, { data: rawMaterials }] = await Promise.all([
+    pgGet<CastMemberDbRow>(env, 'cast_member', jwt, { search: castSearch }),
+    pgGet<{
+      id: string;
+      kind: string;
+      direction: string;
+      url: string;
+      notes: string | null;
+      uploaded_at: string | null;
+      line_id: string | null;
+      project_id: string | null;
+    }>(env, 'asset_version', jwt, { search: matSearch }),
+  ]);
+
   const castMembers = castRows.map((member) => ({
     ...member,
     person: normalizePerson(member.person),
   }));
 
+  const lineMaterials: PerformanceMaterialRow[] = rawMaterials.map((m) => ({
+    id: m.id,
+    kind: m.kind,
+    direction: m.direction,
+    url: m.url,
+    notes: m.notes,
+    uploaded_at: m.uploaded_at,
+    scope: m.line_id ? 'line' : 'project',
+  }));
+
   return {
     performance,
     cast_members: castMembers,
+    line_materials: lineMaterials,
   };
 }

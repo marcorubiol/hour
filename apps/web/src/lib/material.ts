@@ -44,6 +44,19 @@ export function directionLabel(direction: string, locale: Locale): string {
   return key ? t(key, locale) : direction;
 }
 
+const PRIVATE_ASSET_PATH = /^\/api\/files\/ws\/[0-9a-f-]{36}\/asset\/[0-9a-f]{32}\.(jpg|png|pdf)$/;
+
+const MaterialUrlSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.minLength(1),
+  v.maxLength(2000),
+  v.check(
+    (s) => PRIVATE_ASSET_PATH.test(s) || (/^https?:\/\//i.test(s) && (() => { try { new URL(s); return true; } catch { return false; } })()),
+    'must be an http(s) URL or a private asset file',
+  ),
+);
+
 /**
  * POST /api/lines/:id/materials body. Direction is fixed 'outbound' at
  * line scope in v1 (the table CHECK forbids 'inbound' without a
@@ -51,17 +64,19 @@ export function directionLabel(direction: string, locale: Locale): string {
  */
 export const MaterialCreateSchema = v.object({
   kind: v.picklist(ASSET_KINDS),
-  // `v.url()` alone accepts `javascript:`/`data:` (it only runs `new URL()`).
-  // A material link is a where-the-file-lives pointer, so pin it to http(s)
-  // at the write boundary; the render side also guards via safeHref().
-  url: v.pipe(
-    v.string(),
-    v.trim(),
-    v.minLength(1),
-    v.maxLength(2000),
-    v.url(),
-    v.regex(/^https?:\/\//i, 'must be an http(s) URL'),
-  ),
+  url: MaterialUrlSchema,
+  notes: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(500)))),
+});
+
+/**
+ * POST /api/performances/:key/materials body — attaches a technical sheet,
+ * rider, stage plot, etc. directly to a performance (either outbound sent to
+ * the theatre, or inbound received from it).
+ */
+export const PerformanceMaterialCreateSchema = v.object({
+  kind: v.picklist(ASSET_KINDS),
+  direction: v.optional(v.picklist(['outbound', 'inbound'] as const), 'outbound'),
+  url: MaterialUrlSchema,
   notes: v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(500)))),
 });
 

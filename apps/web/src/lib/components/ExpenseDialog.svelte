@@ -221,8 +221,16 @@
     mutationFn: async () => {
       const amount = parseAmountInput(eAmount) ?? NaN;
       const [kind, id] = eAnchor.split(':');
+      const anchorField =
+        kind === 'bolo'
+          ? { bolo_id: id }
+          : kind === 'performance'
+            ? { performance_id: id }
+            : kind === 'project'
+              ? { project_id: id }
+              : { line_id: id };
       const body = await mutateJSON<{ expense?: { id?: string } }>('POST', '/api/expenses', {
-        ...(kind === 'bolo' ? { bolo_id: id } : { line_id: id }),
+        ...anchorField,
         category: eCategory,
         description: eDescription.trim() || categoryLabel(eCategory, locale),
         amount: Number(amount.toFixed(2)),

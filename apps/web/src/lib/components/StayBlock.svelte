@@ -51,10 +51,12 @@
     canEdit?: boolean;
     /** Smaller, for a stop of the running order. */
     compact?: boolean;
+    /** Rendered inside the dark grown card (e.g. a timeline drawer). */
+    dark?: boolean;
     locale: Locale;
   }
 
-  let { projectId, dayIso, performanceId = null, dateId = null, city = null, country = null, canEdit = false, compact = false, locale }: Props = $props();
+  let { projectId, dayIso, performanceId = null, dateId = null, city = null, country = null, canEdit = false, compact = false, dark = false, locale }: Props = $props();
 
   const queryClient = useQueryClient();
   const query = createQuery(ownedStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
@@ -62,7 +64,7 @@
 
   /** null closed, 'new' the add form, else the stay being edited. */
   let editing = $state<'new' | string | null>(null);
-  let f = $state({ name: '', address: '', city: '', phone: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
+  let f = $state({ name: '', address: '', city: '', phone: '', rooms: '', paid_by: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
 
   function open(s: Stay | null) {
     f = s
@@ -71,13 +73,15 @@
           address: s.address ?? '',
           city: s.city ?? '',
           phone: s.phone ?? '',
+          rooms: s.rooms ?? '',
+          paid_by: s.paid_by ?? '',
           notes: s.notes ?? '',
           check_in: s.check_in,
           nights: stayNights(s),
           in_time: stayClock(s.check_in_time) ?? '',
           out_time: stayClock(s.check_out_time) ?? '',
         }
-      : { name: '', address: '', city: city ?? '', phone: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
+      : { name: '', address: '', city: city ?? '', phone: '', rooms: '', paid_by: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
     editing = s ? s.id : 'new';
   }
 
@@ -99,6 +103,8 @@
         address: f.address.trim() || null,
         city: f.city.trim() || null,
         phone: f.phone.trim() || null,
+        rooms: f.rooms.trim() || null,
+        paid_by: f.paid_by.trim() || null,
         notes: f.notes.trim() || null,
         check_in: f.check_in || dayIso,
         check_out: stayDayPlus(f.check_in || dayIso, nights),
@@ -131,6 +137,8 @@
                 address: before.address,
                 city: before.city,
                 phone: before.phone,
+                rooms: before.rooms,
+                paid_by: before.paid_by,
                 notes: before.notes,
                 check_in: before.check_in,
                 check_out: before.check_out,
@@ -169,7 +177,7 @@
   }
 </script>
 
-<div class="stay" class:stay--compact={compact} data-testid="stay-block">
+<div class="stay" class:stay--compact={compact} class:stay--dark={dark} data-testid="stay-block">
   {#each stays as s (s.id)}
     {#if editing === s.id}
       {@render form()}
@@ -179,6 +187,7 @@
           <span class="stay__name">{s.name}</span>
           {#if s.address || s.city}<span class="stay__line">{[s.address, s.address?.includes(s.city ?? '') ? null : s.city].filter(Boolean).join(', ')}</span>{/if}
           <span class="stay__line stay__line--muted">{when(s)}</span>
+          {#if s.rooms || s.paid_by}<span class="stay__line stay__line--muted">{[s.rooms, s.paid_by].filter(Boolean).join(' · ')}</span>{/if}
           {#if s.notes}<span class="stay__line stay__line--muted">{s.notes}</span>{/if}
         </div>
         <span class="stay__acts">
@@ -222,6 +231,8 @@
     <label class="stay__field"><span>{t('stay.nights', locale)}</span><input type="number" min="1" max="60" step="1" inputmode="numeric" bind:value={f.nights} data-testid="stay-nights" /></label>
     <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
     <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
+    <label class="stay__field"><span>{t('stay.rooms', locale)}</span><input type="text" bind:value={f.rooms} maxlength="300" placeholder={t('stay.rooms_placeholder', locale)} data-testid="stay-rooms" /></label>
+    <label class="stay__field"><span>{t('stay.paid_by', locale)}</span><input type="text" bind:value={f.paid_by} maxlength="200" placeholder={t('stay.paid_by_placeholder', locale)} data-testid="stay-paid-by" /></label>
     <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input type="text" bind:value={f.notes} maxlength="1000" /></label>
     <span class="stay__form-acts">
       <Button type="submit" size="xs" disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
@@ -348,5 +359,42 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-s);
+  }
+  .stay--dark .stay__name {
+    color: var(--surface-focus-ink);
+  }
+  .stay--dark .stay__line {
+    color: var(--surface-focus-muted);
+  }
+  .stay--dark .stay__line--muted {
+    color: var(--surface-focus-faint);
+  }
+  .stay--dark .stay__acts :global(.stay__act),
+  .stay--dark .stay__act {
+    border-color: var(--surface-focus-rule);
+    color: var(--surface-focus-ink);
+  }
+  .stay--dark .stay__acts :global(.stay__act:hover),
+  .stay--dark .stay__act:hover {
+    background: var(--surface-focus-act);
+  }
+  .stay--dark .stay__act--quiet,
+  .stay--dark .stay__add {
+    color: var(--surface-focus-muted);
+  }
+  .stay--dark .stay__add:hover {
+    color: var(--surface-focus-ink);
+  }
+  .stay--dark .stay__form {
+    border-color: var(--surface-focus-rule);
+  }
+  .stay--dark .stay__field {
+    color: var(--surface-focus-muted);
+  }
+  .stay--dark .stay__field input {
+    color-scheme: dark;
+    background: var(--surface-focus-act);
+    border-color: var(--surface-focus-rule);
+    color: var(--surface-focus-ink);
   }
 </style>

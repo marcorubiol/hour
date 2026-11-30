@@ -8,7 +8,7 @@
 import { ApiError, uploadBlob } from '$lib/api';
 import { shrinkImage } from '$lib/image-shrink';
 
-export type PrivateFileUse = 'receipt' | 'ticket';
+export type PrivateFileUse = 'receipt' | 'ticket' | 'asset';
 
 /** Lo que el campo de fichero acepta: la cámara o una foto, o un PDF. */
 export const PRIVATE_FILE_ACCEPT = 'image/*,application/pdf';
