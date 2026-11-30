@@ -930,7 +930,7 @@
     --sheet-inline: 40rem;            /* the desktop dialog */
     --sheet-block: 54rem;
     --sheet-slide: 12%;               /* another record comes in from the side */
-    --morph-duration: 0.42s;          /* what was touched grows into the sheet */
+    --morph-duration: 0.2s;           /* what was touched grows into the sheet (0.42 s until 30-11) */
     /* La ficha (ADR-307): una acción del pulgar no mide menos que esto. */
     --ficha-act-min: 7.5rem;
 

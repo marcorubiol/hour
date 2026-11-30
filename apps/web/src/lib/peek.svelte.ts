@@ -70,8 +70,10 @@ export interface ClosePeekOptions {
 export const peekSheet = $state<{
   from: HTMLElement | null;
   morphing: boolean;
+  /** Closing: the sheet is drawn closed while the address catches up (`closeOnce`). */
+  leaving: boolean;
   where: { key: string; text: string } | null;
-}>({ from: null, morphing: false, where: null });
+}>({ from: null, morphing: false, leaving: false, where: null });
 
 /** What the address bar has open now (reactive inside `$derived`). */
 export function currentPeek(): PeekTarget | null {
@@ -225,18 +227,29 @@ async function closeOnce(opts: ClosePeekOptions): Promise<void> {
     await leave(here, depth);
     return;
   }
-  await morph(async () => {
-    delete document.documentElement.dataset.morph;
-    unlift();
-    await leave(here, depth);
-    await tick();
-    from.style.viewTransitionName = MORPH;
-  }, () => {
-    from.style.viewTransitionName = '';
-    if (document.activeElement === document.body) focusBackTarget(from).focus({ preventScroll: true });
-  }, () => {
-    document.documentElement.dataset.morph = 'out';
-  });
+  /* THE FRAME DOES NOT WAIT FOR THE ADDRESS (30-11): the browser holds the
+     page frozen while `update` runs, and `leave` waits for a `popstate` and
+     a turn of the router. Now the sheet is drawn closed at once
+     (`peekSheet.leaving`) and the address follows, under the animation. */
+  let left: Promise<void> | null = null;
+  try {
+    await morph(async () => {
+      delete document.documentElement.dataset.morph;
+      unlift();
+      peekSheet.leaving = true;
+      await tick();
+      from.style.viewTransitionName = MORPH;
+      left = leave(here, depth);
+    }, () => {
+      from.style.viewTransitionName = '';
+      if (document.activeElement === document.body) focusBackTarget(from).focus({ preventScroll: true });
+    }, () => {
+      document.documentElement.dataset.morph = 'out';
+    });
+    await (left ?? leave(here, depth));
+  } finally {
+    peekSheet.leaving = false;
+  }
 }
 
 /** Un paso atrás dentro de la hoja: de la segunda ficha a la primera (la pastilla). */
