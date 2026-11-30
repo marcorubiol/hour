@@ -98,6 +98,11 @@ describe('lensWarmReads: Conversaciones opens on the stage its figures pick', ()
     expect(hashKey(toWrite.queryKey)).toBe(hashKey(conversationListQueryOptions(pageFilters('to_write'), 0).queryKey));
   });
 
+  test('the figures are the read Hoy makes for its «te toca»: one key, asked once', async () => {
+    const { conversationOverviewQueryOptions: hoyOverview } = await import('./waiting-feeds');
+    expect(overviewRead().queryKey).toEqual(hoyOverview(base.filterIds, [], true).queryKey);
+  });
+
   test('the pinned lines ride in both keys', () => {
     const read = overviewRead(['l1']);
     expect(read.queryKey).toEqual(conversationOverviewQueryOptions(base.filterIds, ['l1'], null).queryKey);

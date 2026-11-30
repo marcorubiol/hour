@@ -11,7 +11,6 @@ import { fetchJSON } from './api';
 import type { MailoutPick, OverviewResponse, TempFilter } from './conversation-overview';
 import type { Relation } from './conversation-relation';
 import { DEFAULT_ORDER, type Orden } from './conversation-order';
-import { ALL } from './conversation-tags';
 import type { Stage } from './conversation-stage';
 
 export interface ConversationFilters {
@@ -109,14 +108,20 @@ export function conversationLensOpening(
   return { projectIds: filterIds.projectIds, workspaceIds: filterIds.workspaceIds, etapa, orden: DEFAULT_ORDER, lineIds, enabled: true };
 }
 
-/** The panel's read (one request, ADR-117): the stages' figures and the blocks, with the tag filter. */
+/**
+ * The panel's read (one request, ADR-117): the stages' figures and the
+ * blocks, with the tag filter. Without a tag it is the very read Hoy makes
+ * for its «te toca» (`$lib/waiting-feeds`), under one key: the lens finds
+ * what Hoy asked (30-11: two keys, the same answer asked twice).
+ */
 export function conversationOverviewQueryOptions(
   filterIds: { projectIds: string[]; workspaceIds: string[] },
   lineIds: string[],
   tag: string | null,
 ) {
+  const scope = ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds] as const;
   return {
-    queryKey: ['conversation-overview', filterIds.projectIds, filterIds.workspaceIds, lineIds, tag ?? ALL] as const,
+    queryKey: tag ? ([...scope, tag] as const) : scope,
     queryFn: ({ signal }: { signal: AbortSignal }) => {
       const p = new URLSearchParams();
       if (filterIds.projectIds.length > 0) p.set('project_ids', filterIds.projectIds.join(','));
