@@ -70,6 +70,9 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 187 Selector de compañía (compañías, espectáculos, líneas): le desconcierta un poco; mirarlo.
 - [ ] 188 Estética general de Cuentas: no le gusta; una pasada propia.
 - [ ] 189 Mirar lo fácil que es añadir información (Marco, «más tarde»).
+- [ ] 192 Temas (Marco, 30-11): al menos cinco maneras de ver la información (estándar fina, punk, blanco y negro,
+  otras especiales y una custom con el color principal de cada uno), solo redefiniendo tokens. Va cuando todo funcione;
+  mientras, todo lo nuevo se construye por tokens (guarda de tokens) y cada carril apunta los tokens que falten.
 - [ ] 190 Día de demo en `testing` (usuario `marco@zerosense.studio`): gira de Toulouse el 29 y 30-11; borrar con
   `build/coordination/seed-demo-2911/undo.sql` cuando no haga falta.
 

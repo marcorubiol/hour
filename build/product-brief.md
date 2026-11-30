@@ -53,6 +53,13 @@ cambia de contenido, no un diseño por tipo.
 
 Lo que cada compañía enseña en la resumida se podrá elegir (p. ej. «el hotel nunca»): `_tasks.md`, tarea 183.
 
+## Dirección visual: varias maneras de ver lo mismo (Marco, 2026-11-30)
+
+Cuando todo funcione, Hour tendrá al menos cinco maneras de ver la información: la estándar y fina, una muy punk, una
+especial en blanco y negro, otras especiales, y una custom en la que cada persona cambia su color principal. Por eso
+todo lo que se construye tiene que poder cambiar solo redefiniendo tokens (`build/design-system.md`, guarda de tokens):
+un tema que no se pueda decir sin tocar un componente es una regla mal escrita.
+
 ## Problemas reales que ya han salido
 
 - Un viaje sin hora se leía en grande como el nombre del destino y «sin hora», y en pequeño «Viaje»: hubo que leerlo dos
