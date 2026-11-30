@@ -10,6 +10,7 @@ import {
   doneCount,
   primaryStep,
   seesStart,
+  startInUse,
   startLaterKey,
   startPhase,
   startRows,
@@ -289,5 +290,18 @@ describe('spaceAsk: el panel del primer día, también sobre el espacio del alta
       expect(spaceAsk({ ...cached, ...freshCard, start: empty })).toBe('name');
       expect(spaceAsk({ ...cached, ...seenCard })).toBe('none');
     });
+  });
+});
+
+describe('startInUse: el espacio cuya lista no volverá (30-11)', () => {
+  const noTeam = { ...full, team: null };
+  it('los cuatro hechos: en uso', () => expect(startInUse(full, {}, WS)).toBe(true));
+  it('sin equipo y sin haber visto la lista: en uso (el equipo solo no la saca)', () =>
+    expect(startInUse(noTeam, {}, WS)).toBe(true));
+  it('sin equipo, a quien la vio con algo pendiente: no, el equipo la mantiene', () =>
+    expect(startInUse(noTeam, { [startSeenKey(WS)]: SEEN_AT }, WS)).toBe(false));
+  it('falta un paso de los tres primeros: no', () => {
+    expect(startInUse({ ...full, date: null }, {}, WS)).toBe(false);
+    expect(startInUse(empty, {}, WS)).toBe(false);
   });
 });
