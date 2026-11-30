@@ -163,7 +163,9 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     : free?.at
       ? t('desk.free_until', locale, { time: w.hour(free.at, free.tz) })
       : t(doing ? 'ahora.title' : 'desk.band_next', locale);
-  const eyeProject = shows ? (shows.oneProject ? shows.shows[0]!.ref.row.project : null) : focus.ref.row.project;
+  // A day off is the company's (P8, `dateSlip`): no show's monogram on it.
+  const companys = focus.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off';
+  const eyeProject = shows ? (shows.oneProject ? shows.shows[0]!.ref.row.project : null) : companys ? null : focus.ref.row.project;
 
   /* «TU HORA» (ADR-234): the list of who goes names you. */
   const actionPoint = piecePerformance(agenda);

@@ -67,4 +67,10 @@ describe('dayHead', () => {
     const h = headOf(date({ departed_at: at('07:30').toISOString() } as Partial<DateEvent>), at('08:00'));
     expect(h.eye).toBe(t('ahora.title', 'es'));
   });
+
+  test('a day off is the company\'s: no project\'s monogram on it', () => {
+    const h = headOf(date({ kind: 'day_off' }), at('08:00'));
+    expect(h.eyeProject).toBeNull();
+    expect(headOf(date(), at('08:00')).eyeProject?.name).toBe('Gota');
+  });
 });
