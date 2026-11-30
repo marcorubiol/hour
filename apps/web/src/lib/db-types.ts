@@ -9654,6 +9654,10 @@ export type Database = {
         }
         Returns: Json
       }
+      trip_departure_clear: {
+        Args: { p_date_id: string; p_real?: boolean }
+        Returns: Json
+      }
       trip_departure_rights: { Args: { p_date_id: string }; Returns: Json }
       trip_departure_undo: { Args: { p_date_id: string }; Returns: Json }
       update_my_calendar_feed: {

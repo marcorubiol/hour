@@ -56,6 +56,7 @@
   import TravelStages from '$lib/components/planner/TravelStages.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import StayBlock from '$lib/components/StayBlock.svelte';
+  import DayStops from '$lib/components/DayStops.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
 
@@ -105,6 +106,8 @@
   let others = $derived(holds.others);
   let perfs = $derived(holds.perfs);
   let main = $derived(holds.main);
+  /** Whose space the day's stops are read in: its first trip's, else its performance's. */
+  let stopsWs = $derived(trips[0]?.project?.workspace_id ?? (main ? perfWorkspaceId(main) : null) ?? null);
   const pointOf = (id: string) => agenda.points.find((p) => p.ref.row.id === id) ?? null;
   const tzOf = (id: string) => pointOf(id)?.tz || viewerTz;
   const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
@@ -398,6 +401,19 @@
       <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
     </section>
   {/each}
+  {#if stopsWs}
+    <!-- The day's stops without a leg, taken off here too (30-11). -->
+    <DayStops
+      workspaceId={stopsWs}
+      {day}
+      performanceIds={perfs.map((p) => p.id)}
+      edits={canEdit}
+      tz={trips[0] ? tzOf(trips[0].id) : main ? tzOf(main.id) : viewerTz}
+      {viewerTz}
+      city={trips[0]?.destination_city ?? main?.venue?.city ?? main?.city ?? null}
+      {locale}
+    />
+  {/if}
 {/snippet}
 
 {#snippet moneyPiece()}

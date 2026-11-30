@@ -11,9 +11,10 @@
    * this session saw in «Comer», else «Sitio guardado». An OpenStreetMap
    * place or the person's own words come with the stop (with OSM's credit).
    *
-   * «Quitar» for who put it or whoever edits the trip (`edits`); it goes
-   * after a moment, with «Deshacer» where it was (inside the trip's peek the
-   * app's toasts sit under its veil), as the tickets do.
+   * «Quitar» for who put it or whoever edits the trip (`edits`): one touch
+   * more to confirm, in place («¿Quitar Casa Pepe? Quitar · Cancelar», Marco
+   * 30-11), then it goes after a moment, with «Deshacer» where it was (inside
+   * the trip's peek the app's toasts sit under its veil), as the tickets do.
    *
    * Inline, it takes the host's ink: `--stop-ink` and `--stop-faint` (a dark
    * piece passes its own).
@@ -74,7 +75,10 @@
     }
   });
 
+  /** The stop whose «Quitar» waits for its confirmation. */
+  let asking = $state<string | null>(null);
   function remove(s: TravelStop) {
+    asking = null;
     failed = false;
     leaving.add(s.id);
     later.schedule(s.id);
@@ -123,6 +127,14 @@
             onclick={() => keep(s)}>{t('stops.undo', locale)}</button
           >
         </li>
+      {:else if asking === s.id}
+        <li class="stop stop--ask" role="group" aria-label={t('stops.remove_q', locale, { name })} data-testid="stop-confirm">
+          <span>{t('stops.remove_q', locale, { name })}</span>
+          <span class="stop__acts">
+            <button type="button" class="stop__act stop__act--strong hit" data-testid="stop-remove-yes" onclick={() => remove(s)}>{t('stops.remove', locale)}</button>
+            <button type="button" class="stop__act hit" data-testid="stop-remove-no" onclick={() => (asking = null)}>{t('stops.remove_no', locale)}</button>
+          </span>
+        </li>
       {:else}
         {@const who = stopWho(s, names, me)}
         {@const mine = mayChangeStop(s, { me, uid: session.user?.sub ?? null, edits })}
@@ -154,7 +166,7 @@
                 class="stop__act hit"
                 aria-label={t('stops.remove_aria', locale, { name })}
                 data-testid="stop-remove"
-                onclick={() => remove(s)}>{t('stops.remove', locale)}</button
+                onclick={() => (asking = s.id)}>{t('stops.remove', locale)}</button
               >{/if}
           </span>
           {#if editing === s.id}
@@ -283,6 +295,13 @@
     }
     .stop--gone {
       color: var(--stop-faint, var(--text-muted));
+    }
+    /* «¿Quitar Casa Pepe?»: the question in the row's place, its yes a step heavier. */
+    .stop--ask {
+      font-weight: 500;
+    }
+    .stops :global(.stop__act--strong) {
+      font-weight: 600;
     }
     .stops__attr,
     .stops__fail {

@@ -53,6 +53,7 @@
   import { datePhrase, phraseText } from '$lib/phrase';
   import { needsHour } from '$lib/departure';
   import StayBlock from '$lib/components/StayBlock.svelte';
+  import DayStops from '$lib/components/DayStops.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
   import EditDateDialog from '$lib/components/planner/EditDateDialog.svelte';
   import { TYPE_LABEL_KEYS, type DateTypeKey } from '$lib/quick-add';
@@ -456,6 +457,17 @@
           origin={row.origin_city ?? null}
           workspaceId={row.project?.workspace_id ?? null}
           going={peopleOf({ commitments: row.commitments }).personIds}
+        />
+        <!-- The day's stops without a leg (a trip without legs): taken off here too (30-11). -->
+        <DayStops
+          workspaceId={row.project?.workspace_id ?? null}
+          day={info.first ?? row.starts_at.slice(0, 10)}
+          performanceIds={[row.performance_id]}
+          edits={canEdit}
+          tz={tripTz}
+          {viewerTz}
+          city={row.destination_city ?? row.city ?? null}
+          {locale}
         />
       </section>
     {:else}
