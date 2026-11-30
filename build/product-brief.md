@@ -9,7 +9,10 @@
 
 Hour es una herramienta para compañías pequeñas y medianas de artes en vivo (teatro, circo, danza, música) que viven de
 gira. La usa el equipo (dirección, producción, técnicos, intérpretes) sobre todo en el móvil, con una mano, de pie en una
-furgoneta o en una sala, con prisa. Muchos tienen TDAH: un toque, nada de formularios, lo importante a la vista.
+furgoneta o en una sala, con prisa. **La primera versión que va a salir está pensada para personas con TDAH** (Marco,
+2026-11-30): una cosa principal por pantalla, lo siguiente siempre a la vista, lo que falta se resuelve de un toque sin
+formularios, sin ruido decorativo, estados claros que no dependan solo del color, textos cortos, y nada que obligue a
+recordar algo de una pantalla a otra.
 Sustituye Excel, WhatsApp, Drive y el correo. Un mismo usuario puede llevar varias compañías y cada compañía varios
 espectáculos.
 
