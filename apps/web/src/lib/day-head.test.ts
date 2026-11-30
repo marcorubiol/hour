@@ -56,4 +56,15 @@ describe('dayHead', () => {
     const h = headOf(date({ destination_city: 'Girona' } as Partial<DateEvent>), at('08:00'));
     expect(h.sub).toBe('Viaje · Girona');
   });
+
+  test('a trip without its hour, not yet gone, is «lo siguiente», never «ahora»', () => {
+    const h = headOf(date(), at('08:00'));
+    expect(h.eye).toBe(t('desk.band_next', 'es'));
+    expect(h.eye).not.toBe(t('ahora.title', 'es'));
+  });
+
+  test('a trip without its hour that has left is «ahora»', () => {
+    const h = headOf(date({ departed_at: at('07:30').toISOString() } as Partial<DateEvent>), at('08:00'));
+    expect(h.eye).toBe(t('ahora.title', 'es'));
+  });
 });

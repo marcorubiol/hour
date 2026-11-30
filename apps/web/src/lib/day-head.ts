@@ -107,7 +107,9 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
   const { locale, now, me, today } = o;
   const focus = agenda.focus !== null ? agenda.points[agenda.focus] : null;
   if (!focus) return { eye: '', eyeProject: null, what: '', at: '', sub: '', rest: '', leans: false, yours: false };
-  const doing = agenda.headline === 'doing';
+  // A trip still without its hour holds the card to ask it (ADR-297), but it
+  // has not begun: it is «lo siguiente» until it leaves, never «ahora».
+  const doing = agenda.headline === 'doing' && !focus.pending;
   const shows = showsDay(agenda);
   const many = manyDay(agenda, now);
 
