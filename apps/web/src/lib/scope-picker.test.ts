@@ -34,7 +34,7 @@ const line = (id: string, name: string, projectId: string, workspaceId: string, 
 
 const me = ws('me', 'Marco Rubiol');
 const cia = ws('cia', 'Cia Demo');
-const vr = proj('vr', 'Vol Ras', 'cia');
+const vr = { ...proj('vr', 'Vol Ras', 'cia'), mark: { accent: 'var(--accent-7)', initials: 'VR' } };
 const fp = proj('fp', 'Fil de Pluja', 'cia');
 const gira = line('gira', "Gira d'hivern 2026", 'vr', 'cia');
 const season = line('t27', 'Temporada 2027', 'vr', 'cia', 'season');
@@ -80,24 +80,56 @@ describe('pickerTrigger', () => {
   const W = [me, cia];
   const P = [vr, fp];
   const L = [gira];
+  const words = { marks: [], rest: 0, words: true };
   it('nothing narrowed: the company and Todo', () => {
-    expect(pickerTrigger([], W, P, L, '')).toEqual({ company: 'cia demo', what: '', all: true });
+    expect(pickerTrigger([], W, P, L, '')).toEqual({ company: 'cia demo', what: '', all: true, ...words });
   });
   it('the company pinned reads as Todo too', () => {
-    expect(pickerTrigger(['s:cia'], W, P, L, '')).toEqual({ company: 'cia demo', what: '', all: true });
+    expect(pickerTrigger(['s:cia'], W, P, L, '')).toEqual({ company: 'cia demo', what: '', all: true, ...words });
   });
-  it('a show: its company and its name', () => {
-    expect(pickerTrigger(['p:vr'], W, P, L, '')).toEqual({ company: 'cia demo', what: 'Vol Ras', all: false });
+  it('a show: its company and its name, said by its cell alone', () => {
+    expect(pickerTrigger(['p:vr'], W, P, L, '')).toEqual({
+      company: 'cia demo',
+      what: 'Vol Ras',
+      all: false,
+      marks: [{ accent: 'var(--accent-7)', initials: 'VR', name: 'Vol Ras' }],
+      rest: 0,
+      words: false,
+    });
   });
-  it('a tour: its company and its name', () => {
-    expect(pickerTrigger(['l:gira'], W, P, L, '')).toEqual({ company: 'cia demo', what: "Gira d'hivern 2026", all: false });
+  it('a show without a mark of its own: the faint cell and letters from its name', () => {
+    expect(pickerTrigger(['p:fp'], W, P, L, '').marks).toEqual([{ accent: 'var(--text-faint)', initials: 'FDP', name: 'Fil de Pluja' }]);
   });
-  it('your personal space: no company', () => {
-    expect(pickerTrigger(['s:me'], W, P, L, '')).toEqual({ company: null, what: '', all: false });
+  it('a tour: its show cell and its own name in words', () => {
+    expect(pickerTrigger(['l:gira'], W, P, L, '')).toEqual({
+      company: 'cia demo',
+      what: "Gira d'hivern 2026",
+      all: false,
+      marks: [{ accent: 'var(--accent-7)', initials: 'VR', name: 'Vol Ras' }],
+      rest: 0,
+      words: true,
+    });
   });
-  it('a combination from the palette: its label, and the company when all of it is one', () => {
-    expect(pickerTrigger(['p:vr', 'p:fp'], W, P, L, 'Vol Ras +1')).toEqual({ company: 'cia demo', what: 'Vol Ras +1', all: false });
-    expect(pickerTrigger(['pe:x'], W, P, L, 'Pau Serra')).toEqual({ company: 'cia demo', what: 'Pau Serra', all: false });
+  it('your personal space: no company, the word', () => {
+    expect(pickerTrigger(['s:me'], W, P, L, '')).toEqual({ company: null, what: '', all: false, ...words });
+  });
+  it('two shows from the palette: both cells, no words', () => {
+    const head = pickerTrigger(['p:vr', 'p:fp'], W, P, L, 'Vol Ras +1');
+    expect(head).toMatchObject({ company: 'cia demo', what: 'Vol Ras +1', rest: 0, words: false });
+    expect(head.marks.map((m) => m.initials)).toEqual(['VR', 'FDP']);
+  });
+  it('three shows or more: the first two cells and «+N»', () => {
+    const nu = proj('nu', 'Nus', 'cia');
+    const head = pickerTrigger(['p:vr', 'p:fp', 'p:nu'], W, [vr, fp, nu], L, 'Vol Ras +2');
+    expect(head.marks).toHaveLength(2);
+    expect(head).toMatchObject({ rest: 1, words: false });
+  });
+  it('a person, or shows with something else: the words, with the company when all of it is one', () => {
+    expect(pickerTrigger(['pe:x'], W, P, L, 'Pau Serra')).toEqual({ company: 'cia demo', what: 'Pau Serra', all: false, ...words });
+    expect(pickerTrigger(['p:vr', 'pe:x'], W, P, L, 'Vol Ras +1')).toMatchObject({ company: 'cia demo', marks: [], words: true });
+  });
+  it('a show the nav does not hold: words, never an empty chip', () => {
+    expect(pickerTrigger(['p:gone', 'p:vr'], W, P, L, 'Vol Ras +1')).toMatchObject({ marks: [], words: true });
   });
   it('a combination has no row', () => {
     expect(pickedRow(pickerRows(W, P, L), ['p:vr', 'p:fp'], W, P)).toBeNull();

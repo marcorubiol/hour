@@ -10,14 +10,21 @@
    * (a person, two shows, built with «Ver solo…» in the palette) is said in
    * the trigger and checked at the top of the list.
    *
-   * ON A PHONE, A CHIP INSIDE THE FIELD (ADR-305): the thumb's island passes
-   * `account`, and the selector becomes a thing of its own inside the search
-   * capsule, on its own paper: the company's mark (with the presence dot when
-   * someone else is on), what you see and its caret. Its menu opens upward
-   * and carries you on top (your name, Ajustes, help, theme, the way out);
-   * what you choose stays at the bottom, by the finger.
+   * SAID BY ITS MARK (ADR-306): the trigger draws what you see with the
+   * double monogram (`IdentityMark` with `space`): the company's cell in
+   * lowercase, touching the show's. A tour adds its title, capped at
+   * `--scope-title-max`; two shows, two cells; three or more, two and «+N».
+   * «Todo» and «Personal» stay words. The whole name goes to the screen
+   * reader and to the menu, whose chosen row may take two lines.
+   *
+   * ON A PHONE, A CHIP INSIDE THE FIELD (ADR-305, ADR-306): the thumb's island
+   * passes `isle`, and the selector becomes a thing of its own inside the
+   * search capsule, on its own paper. There a show is said by its cells
+   * alone, and the mark takes the chip's round ends (`round`). Its menu opens
+   * upward and holds what you see only: you have your own monogram at the
+   * other end of the capsule (`AccountMenu`). On a desktop the same cells
+   * carry the name beside them, as a pack.
    */
-  import type { Snippet } from 'svelte';
   import Menu from '$lib/components/Menu.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -25,7 +32,6 @@
   import { pickPins, pickedRow, pickerRows, pickerTrigger, type PickerRow } from '$lib/scope-picker';
   import type { NavLine, NavProject, NavWorkspace } from '$lib/nav';
   import { appLocale, t } from '$lib/i18n';
-  import { markText, spaceName } from '$lib/utils/identity';
 
   interface Props {
     door: ScopeDoor;
@@ -34,13 +40,11 @@
     lines: NavLine[];
     /** Choosing a row: the layout sets the pins (and remembers the old ones). */
     onpick: (pins: string[]) => void;
-    /** The island's chip (phone): your rows, drawn above what you see. */
-    account?: Snippet<[{ close: (returnFocus?: boolean) => void }]>;
-    /** The network presence count, the chip's dot (ADR-204), with the island. */
-    presence?: number | null;
+    /** The island's chip (phone): inside the search capsule, opening upward. */
+    isle?: boolean;
   }
 
-  let { door, workspaces, projects, lines, onpick, account, presence = null }: Props = $props();
+  let { door, workspaces, projects, lines, onpick, isle = false }: Props = $props();
 
   const pins = usePins();
   const locale = appLocale();
@@ -51,14 +55,12 @@
   let head = $derived(pickerTrigger(pins.pins, workspaces, projects, lines, custom));
   let what = $derived(head.all ? t('scope.all', locale) : head.what || t('scope.personal', locale));
   let name = $derived(head.company ? `${head.company} · ${what}` : what);
+  let spoken = $derived(head.company ? `${head.company}, ${what}` : what);
 
-  // The chip names what you see; the company is its mark, glyph first.
-  let mark = $derived(head.company ? spaceName(markText({ name: head.company })) : '');
-  let someoneElse = $derived(presence !== null && presence > 1);
-  let chipLabel = $derived(
-    t('scope.picker_account_aria', locale, { scope: name }) +
-      (someoneElse ? `, ${t('perf.presence_online_other', locale, { n: presence ?? 0 })}` : ''),
-  );
+  // The cells: the company's and up to two shows'. On a desktop the words
+  // always go beside them; on the island only when the cells cannot say it.
+  let marked = $derived(Boolean(head.company) || head.marks.length > 0);
+  let words = $derived(!isle || head.words);
 
   function rowLabel(r: PickerRow): string {
     if (r.kind === 'all') return t('scope.all', locale);
@@ -69,33 +71,35 @@
 
 <Menu
   align="start"
-  direction={account ? 'up' : 'down'}
-  label={account ? chipLabel : t('scope.picker_aria', locale, { scope: name })}
-  triggerClass={account ? 'pick pick--chip hit' : 'pick hit'}
+  direction={isle ? 'up' : 'down'}
+  label={t('scope.picker_aria', locale, { scope: spoken })}
+  triggerClass={isle ? 'pick pick--chip hit' : 'pick hit'}
   triggerAttrs={{
-    title: name,
+    title: isle ? undefined : name,
     'data-scoped': pins.pins.length > 0 ? '' : undefined,
-    'data-help-return': account ? '' : undefined,
   }}
 >
   {#snippet trigger()}
-    {#if account}
-      {#if mark}<span class="pick__mark" class:avatar-signal={someoneElse}
-          ><span class="avatar avatar--xs avatar--paper pick__glyph" aria-hidden="true">{mark}</span>{#if someoneElse}<span
-              class="avatar-signal__dot"
-              aria-hidden="true"
-            ></span>{/if}</span
-        >{/if}
-    {:else if head.company}<span class="pick__co">{head.company}</span><span class="pick__dot" aria-hidden="true">·</span
-      >{/if}<span class="pick__what">{what}</span><svg class="pick__caret" viewBox="0 0 10 10" aria-hidden="true"
+    {#if marked}<IdentityMark
+        variant={words ? 'full' : 'compact'}
+        accent={head.marks[0]?.accent}
+        initials={head.marks[0]?.initials}
+        name={words ? what : head.marks[0]?.name}
+        also={head.marks.slice(1)}
+        space={head.company ? { name: head.company } : null}
+        size="var(--scope-mark)"
+        round={isle}
+        decorative
+      />{#if !words && head.rest > 0}<span class="pick__rest" aria-hidden="true">+{head.rest}</span>{/if}
+    {:else}<span class="pick__what">{what}</span>{/if}<svg class="pick__caret" viewBox="0 0 10 10" aria-hidden="true"
       ><path d="M2 3.5 5 6.5 8 3.5" /></svg
     >
   {/snippet}
   {#snippet children({ close })}
-    {#if account}
-      {@render account({ close })}
-      <li role="separator" class="pick__sep"></li>
-      <li role="presentation" class="pick__group">{t('scope.group_what', locale)}</li>
+    {#if isle}
+      <li role="presentation" class="pick__group">
+        {head.company ? `${t('scope.group_what', locale)} · ${head.company}` : t('scope.group_what', locale)}
+      </li>
     {/if}
     {#if !picked}
       <li role="none">
@@ -158,11 +162,15 @@
 </Menu>
 
 <style>
-  /* THE TRIGGER. The company in the margin's ink, what you see in ink, and a
-     caret: a control in the body's face, the same height as the field. On a
-     phone that height is the bar's one control size and `.hit` gives the
-     finger its 44px (ADR-303). */
+  /* THE TRIGGER. The company's cell and the show's, what you see in ink,
+     and a caret: a control in the body's face, the same height as the field.
+     On a phone that height is the bar's one control size and `.hit` gives the
+     finger its 44px (ADR-303). The name beside the cells keeps the trigger's
+     ink and stops at the title's measure (IdentityMark's contract). */
   :global(.pick) {
+    --mark-name-ink: currentColor;
+    --mark-name-max: var(--scope-title-max);
+    --mark-name-gap: var(--space-xs);
     display: inline-flex;
     align-items: center;
     gap: var(--space-xs);
@@ -176,9 +184,14 @@
     color: var(--heading-color);
     font: inherit;
     font-size: var(--text-s);
+    font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
     transition: border-color var(--transition);
+  }
+  /* With cells, they open the trigger closer to its edge than a word. */
+  :global(.pick:has(.mark)) {
+    padding-inline-start: var(--space-s);
   }
   @media (hover: hover) {
     :global(.pick:hover) {
@@ -189,23 +202,15 @@
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
-  .pick__co {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--text-muted);
-  }
-  .pick__dot {
-    flex: none;
-    color: var(--text-faint);
-  }
   .pick__what {
     flex: 0 1 auto;
     min-inline-size: 0;
+    max-inline-size: var(--scope-title-max);
     overflow: hidden;
     text-overflow: ellipsis;
-    font-weight: 500;
+  }
+  .pick__rest {
+    flex: none;
   }
   .pick__caret {
     flex: none;
@@ -219,19 +224,24 @@
   /* THE ISLAND'S CHIP (ADR-305): a thing inside the search capsule, not half
      of a split pill. Its own paper (--bg-light on the field's
      --bg-ultra-light), drawn at --control-size-s; `.hit` gives it the row's
-     44px. It never takes more than most of the capsule, so «Buscar» keeps
-     its word. */
+     44px. The mark sits as far from the chip's edge as from its top, so its
+     round ends (`round`) run with the chip's (ADR-306). */
   :global(.pick.pick--chip) {
     position: relative;
     z-index: 1;
     max-inline-size: 100%;
     block-size: var(--control-size-s);
-    padding-inline: var(--space-2xs) var(--space-s);
+    padding-inline: var(--space-s);
     border: 0;
     background: var(--bg-light);
-    font-weight: 500;
   }
+  :global(.pick.pick--chip:has(.mark)) {
+    padding-inline-start: calc((var(--control-size-s) - var(--scope-mark)) / 2);
+  }
+  /* Open, it turns over, and the company's cell takes a grey of the new
+     paper. */
   :global(.pick.pick--chip[aria-expanded='true']) {
+    --mark-space-bg: color-mix(in oklch, var(--bg) 82%, var(--heading-color));
     background: var(--heading-color);
     color: var(--bg);
   }
@@ -239,20 +249,6 @@
   :global(.pick.pick--chip[aria-expanded='true']) .pick__caret {
     stroke: var(--bg);
     transform: scaleY(-1);
-  }
-  /* The company's mark: its letters in lowercase (a space is an address,
-     `$lib/utils/identity`), in a ring of the field's paper. */
-  .pick__mark {
-    position: relative;
-    --avatar-signal-ring: var(--bg-light);
-    flex: none;
-    display: inline-grid;
-  }
-  /* The paper avatar's ring (ADR-303), with a space's letters: mono, as
-     they come (lowercase). */
-  .pick__glyph {
-    font-family: var(--font-mono);
-    letter-spacing: 0;
   }
   .pick__group {
     padding-block: var(--space-xs) var(--space-2xs);
@@ -292,6 +288,10 @@
   .pick__row--on {
     color: var(--heading-color);
     font-weight: 500;
+  }
+  /* The chosen row says the whole name, in two lines if it needs them. */
+  .pick__row--on > .pick__name {
+    white-space: normal;
   }
   .pick__name {
     flex: 1;

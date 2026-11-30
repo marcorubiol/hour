@@ -24,11 +24,11 @@ const FIXTURE_PROJECT_TOKEN = 'p:019f21d2-7482-77e6-9ad9-27d881cff305';
 
 // What you see is the selector at the top of the frame (S10, ADR-281):
 // «<company> · All ▾», named «What you see: … Change»; on a phone the chip in
-// the thumb's island, which carries you too, «What you see and your account:
-// … Change» (ADR-305). Scoped, it carries
+// the thumb's island, with the same name and only what you see in its menu
+// (ADR-305, ADR-306: you open from your own monogram). Scoped, it carries
 // `data-scoped`. The field beside it only searches; the saved scopes and the
 // recents are the palette's first rows with nothing typed (ADR-203 § 6).
-const picker = (page: Page) => page.getByRole('button', { name: /^What you see(?: and your account)?: / });
+const picker = (page: Page) => page.getByRole('button', { name: /^What you see: / });
 const scopedPill = (page: Page) => page.locator('.pick[data-scoped]');
 const everythingPill = (page: Page) => page.locator('.pick:not([data-scoped])');
 const searchField = (page: Page) => page.locator('.field__open');
@@ -36,7 +36,7 @@ const searchDialog = (page: Page) => page.getByRole('dialog', { name: 'Search', 
 /** Back to everything: the selector's «All». */
 async function clearScope(page: Page) {
   await picker(page).click();
-  // Exactly «All»: on a phone the account's «All settings» sits above it in the same menu (ADR-305 § 3).
+  // Exactly «All»: the row, never another one that starts with the word.
   await page.getByRole('menuitem', { name: 'All', exact: true }).click();
 }
 
@@ -227,10 +227,9 @@ for (const width of [1440, 390] as const) {
 
       await pick.click();
       await expect(pick).toHaveAttribute('aria-expanded', 'true');
-      // On a phone the account lives in this menu too (ADR-305 § 3), and its
-      // «All settings» also starts with «All»: the row is named exactly.
+      // What you see only: the account has its own menu (ADR-306).
       await expect(page.getByRole('menuitem', { name: 'All', exact: true })).toBeVisible();
-      if (phone) await expect(page.getByRole('menuitem', { name: 'All settings' })).toBeVisible();
+      await expect(page.getByRole('menuitem', { name: 'All settings' })).toHaveCount(0);
       await expect(page.getByRole('menuitem', { name: /^Show only/ })).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(pick).toHaveAttribute('aria-expanded', 'false');

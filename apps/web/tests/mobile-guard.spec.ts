@@ -73,7 +73,9 @@ async function phoneFaults(page: Page): Promise<string[]> {
       }
       return { w, h };
     };
-    // The thumb's island (ADR-305) lives outside `main`, and is touched most.
+    // The thumb's island (ADR-305) lives outside `main`, and is touched most:
+    // the chip, the field, your monogram at the capsule's end (drawn at 28,
+    // ADR-306) and the «+», each with the finger's 44.
     for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary, .shell__isle button')) {
       if (!visible(el)) continue;
       const r = el.getBoundingClientRect();

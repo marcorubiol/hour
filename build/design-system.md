@@ -162,16 +162,22 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
 busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
 para combinar (una persona, dos espectáculos).
-**En el móvil, la isla del pulgar (ADR-305):** arriba solo el reloj con la fecha y calma; abajo, sobre la barra de
-secciones, dos piezas. La cápsula es el campo, con su palabra («Buscar»), y lleva dentro, al principio, la ficha de qué
-ves: un objeto con fondo propio, la marca de la compañía (con el punto de presencia), lo que ves y su ▾. A la derecha,
-solo, el «+». Fila de 44 px (el alcance); la cápsula y el «+» dibujados a 40, la ficha a 32. Sin raya encima: un velo
-corto que no guarda sitio. La ficha abre hacia arriba y lleva tu cuenta encima de lo que eliges (el nombre, Ajustes, la
-ayuda, el tema, salir). Al buscar, la cápsula se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
+**Qué ves se dice con su marca (ADR-306):** el selector dibuja el monograma doble de `IdentityMark` (la casilla de la
+compañía en minúscula, pegada a la del espectáculo); en el escritorio, con el nombre al lado, tope de 18 rem.
+**En el móvil, la isla del pulgar (ADR-305, ADR-306):** arriba solo el reloj con la fecha y calma; abajo, sobre la barra
+de secciones, dos piezas. La cápsula es el campo y lleva tres cosas, cada una en su extremo: al principio la ficha de qué
+ves (fondo propio; un espectáculo es solo su monograma doble, una línea añade su título hasta 8,5 rem con elipsis, dos
+espectáculos son dos casillas y con tres o más dos y «+N»; «Todo» y «Personal» siguen siendo palabras; el monograma toma
+los extremos redondos de la ficha), en medio la lupa y «Buscar», que se ve entero o se va entero, y al final tu monograma
+(28 px pintado, 44 de alcance, con el punto de presencia), que abre tu cuenta hacia arriba (el nombre y salir, quién más
+está, Ajustes, la ayuda, el tema). El menú de la ficha es solo «Qué ves». A la derecha, solo, el «+». Fila de 44 px; la
+cápsula y el «+» dibujados a 40, la ficha a 32. Sin raya encima: un velo corto que no guarda sitio. Al buscar, la cápsula
+se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
 Fuera de la interfaz las palabras de dentro: ámbito, acotar, operador, facetas.
 - **Por qué:** una pieza responde tres preguntas (en qué compañía estoy, qué veo, dónde se crea) y quita jerga.
 - **Decisión:** Marco, 28-11 (S10, opción A). Sustituye a la etiqueta dentro del campo (146, 13-11). La isla del
   móvil, Marco, 29-11 (la «C refinada», ADR-305): sustituye a la segunda fila de la barra (ADR-303).
+  La ficha con el monograma doble y la cuenta en tu monograma, Marco, 30-11 (la «R», ADR-306).
 
 ### 16. Lo que eliges arriba filtra todo; lo tuyo de fuera se cuenta; un aviso no se filtra. DECIDIDO
 

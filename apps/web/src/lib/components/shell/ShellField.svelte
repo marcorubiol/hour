@@ -15,6 +15,12 @@
    * sections, and inside it, at its start, what you see (`lead`, the
    * selector's chip): the «search in …» of any search box. The chip sits
    * above the field's button, which takes every other press.
+   *
+   * AND AT ITS END, YOU (ADR-306): `trail`, your monogram with the account's
+   * menu, like the avatar in a mail search bar. Three things in one shape,
+   * each at its own end, the lupa between them. To make room for a long
+   * title the word goes, but whole: «Buscar» is read entire or not at all,
+   * never «Bu…»; the lupa stays.
    */
   import type { Snippet } from 'svelte';
   import { appLocale, t } from '$lib/i18n';
@@ -22,11 +28,14 @@
   let {
     onopen,
     lead,
+    trail,
     label,
   }: {
     onopen: () => void;
     /** What the search runs in, drawn inside the field (the island's chip). */
     lead?: Snippet;
+    /** What closes the field at its end (the island's: your monogram). */
+    trail?: Snippet;
     /** The field's word, when it is not «Buscar en todo» (the island's «Buscar»). */
     label?: string;
   } = $props();
@@ -34,8 +43,8 @@
   const locale = appLocale();
 </script>
 
-<search class="field" class:field--lead={Boolean(lead)}>
-  {#if lead}{@render lead()}{/if}
+<search class="field" class:field--lead={Boolean(lead)} class:field--trail={Boolean(trail)}>
+  {#if lead}<span class="field__lead">{@render lead()}</span>{/if}
   <svg class="field__glass" viewBox="0 0 14 14" aria-hidden="true">
     <circle cx="6.2" cy="6.2" r="4.2" />
     <path d="M9.4 9.4 12 12" />
@@ -44,6 +53,7 @@
     <span class="field__label" class:visually-hidden--narrow={!lead}>{label ?? t('shell.search_everything', locale)}</span>
     <kbd class="kbd keys field__kbd" aria-hidden="true">⌘K</kbd>
   </button>
+  {#if trail}<span class="field__trail">{@render trail()}</span>{/if}
 </search>
 
 <style>
@@ -51,6 +61,7 @@
      is the frame's (`--shell-field-size`, the /h layout), its width the
      cell's. One line, always: what does not fit ellipsizes. */
   .field {
+    --field-glass: 0.875rem;
     position: relative;
     display: flex;
     align-items: center;
@@ -79,8 +90,8 @@
   }
   .field__glass {
     flex: none;
-    inline-size: 0.875rem;
-    block-size: 0.875rem;
+    inline-size: var(--field-glass);
+    block-size: var(--field-glass);
     fill: none;
     stroke: currentColor;
     stroke-width: var(--mark-stroke);
@@ -130,15 +141,22 @@
       display: none;
     }
     .field {
-      container-type: inline-size;
       flex: 1 1 auto;
       block-size: var(--control-size-m);
       padding-inline: var(--space-m);
       gap: var(--space-s);
       color: var(--text-muted);
     }
+    /* With the chip inside, the capsule's air is the chip's: it sits as far
+       from the start as from the top, and the three things share the
+       smaller gap, so a tour's title fits whole (ADR-306). */
     .field--lead {
-      padding-inline-start: var(--space-xs);
+      gap: var(--space-xs);
+      padding-inline-start: calc((var(--control-size-m) - var(--control-size-s)) / 2 - var(--line-hairline));
+    }
+    /* Your monogram sits as far from the capsule's end as from its top. */
+    .field--trail {
+      padding-inline-end: calc((var(--control-size-m) - var(--control-size-xs)) / 2 - var(--line-hairline));
     }
     /* The chip's menu lives inside the capsule: its focus is not the field's
        (the forms' underline, base.css `.field:focus-within`, would draw). */
@@ -146,11 +164,47 @@
       border-block-end-color: var(--border-color-dark);
       box-shadow: none;
     }
-    /* The chip gives way first, and never more than most of the field. */
-    .field--lead > :global(.menu-wrapper) {
-      flex: 0 1 auto;
+    /* The chip keeps its content (its title has its own measure) and never
+       takes the room of the lupa, your monogram and the gaps between them. */
+    .field__lead {
+      display: flex;
+      flex: 0 0 auto;
       min-inline-size: 0;
-      max-inline-size: 62%;
+      max-inline-size: calc(100% - var(--control-size-xs) - var(--field-glass) - 3 * var(--space-xs));
+    }
+    .field__lead > :global(.menu-wrapper) {
+      display: flex;
+      min-inline-size: 0;
+    }
+    /* Above the field's button, like the chip: its press is its own. */
+    .field__trail {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex: none;
+    }
+    /* THE WORD, WHOLE OR GONE (ADR-306). The button is one line tall and
+       wraps: an empty first item leaves the word on the first line only
+       when it fits entire; otherwise it falls to the second, which is
+       clipped. No measure to keep in step with the type. */
+    .field--lead .field__open {
+      flex-wrap: wrap;
+      align-content: flex-start;
+      gap: 0;
+      block-size: 1lh;
+      overflow: hidden;
+      font-size: var(--text-m);
+    }
+    .field--lead .field__open::after {
+      content: '';
+      flex: none;
+      block-size: 1lh;
+    }
+    /* No padding of its own: base.css's form label shares the class name. */
+    .field--lead .field__label {
+      flex: none;
+      order: 1;
+      padding-block: 0;
     }
     .field__label {
       font-size: var(--text-m);
@@ -162,19 +216,6 @@
     /* The finger's reach is the island's row, past the drawn capsule. */
     .field .field__open::before {
       inset-block: min(0em, calc((var(--control-size-m) - var(--touch-target)) / 2 - var(--line-hairline)));
-    }
-  }
-  /* Too narrow for the word beside the chip (a long name, large type): the
-     glass alone, at the end. */
-  @container (max-width: 15rem) {
-    .field--lead .field__label {
-      display: none;
-    }
-    .field--lead .field__glass {
-      margin-inline-start: auto;
-    }
-    .field--lead .field__open {
-      flex: none;
     }
   }
 </style>

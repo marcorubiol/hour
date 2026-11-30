@@ -8,9 +8,9 @@
    * The top bar is the field · the sections (LensSwitcher, ADR-140, against
    * the right edge since the 20-10 amendment). The account menu and the
    * presence live at the foot of the rail. On a phone there is no rail: the
-   * bar is one row, the clock with the date and calm (ADR-303); what you see
-   * (with you in its menu), the field and the «+» are the thumb's island over
-   * the bar of sections at the foot (ADR-305). The clock is the way home: Hoy
+   * bar is one row, the clock with the date and calm (ADR-303); what you see,
+   * the field with you at its end, and the «+» are the thumb's island over
+   * the bar of sections at the foot (ADR-305, ADR-306). The clock is the way home: Hoy
    * (ADR-137, /h redirects).
    *
    * Settings stays a "mode" of the shell: when inside /settings a slim
@@ -36,7 +36,6 @@
   import PresenceBadge from '$lib/components/PresenceBadge.svelte';
   import BrandMark from '$lib/components/BrandMark.svelte';
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
-  import AccountItems from '$lib/components/shell/AccountItems.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
   import ScopePicker from '$lib/components/shell/ScopePicker.svelte';
   import { companySpaces, defaultCreateSpace } from '$lib/scope-picker';
@@ -998,10 +997,11 @@
       </div>
     </main>
 
-    <!-- THE THUMB'S ISLAND (ADR-305), a phone's only: over the sections, two
-         pieces. The search capsule, its word and, inside it, what you see,
-         whose menu carries you too (the account left the bar); and the «+»,
-         alone. After `main`, so the skip link and the content come first. -->
+    <!-- THE THUMB'S ISLAND (ADR-305, ADR-306), a phone's only: over the
+         sections, two pieces. The search capsule, with what you see at its
+         start, its word in the middle and you at its end (your monogram, its
+         menu, the presence dot); and the «+», alone. After `main`, so the
+         skip link and the content come first. -->
     {#if phone.current}
       <div class="shell__isle" role="group" aria-label={t('shell.isle_aria', locale)}>
         <ShellField onopen={openPaletteFresh} label={t('shell.search', locale)}>
@@ -1012,19 +1012,20 @@
               projects={projectIndex}
               lines={lineIndex}
               onpick={onApplyScope}
+              isle
+            />
+          {/snippet}
+          {#snippet trail()}
+            <AccountMenu
+              {workspaceSlug}
+              {menuWorkspaceSlug}
+              {inSettings}
+              {rememberWorkingScope}
+              direction="up"
+              align="end"
               presence={networkPresence?.count ?? null}
-            >
-              {#snippet account({ close })}
-                <AccountItems
-                  {workspaceSlug}
-                  {menuWorkspaceSlug}
-                  {inSettings}
-                  {rememberWorkingScope}
-                  presence={networkPresence?.count ?? null}
-                  {close}
-                />
-              {/snippet}
-            </ScopePicker>
+              isle
+            />
           {/snippet}
         </ShellField>
         {@render addButton()}

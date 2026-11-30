@@ -1,10 +1,9 @@
 <script lang="ts">
   /**
    * YOU, AS MENU ROWS: your name with the way out, who else is on, Ajustes,
-   * the section's help and the theme. One piece in two menus: the account
-   * menu at the foot of the desktop rail, and on a phone the top of what-
-   * you-see's menu in the thumb's island (ADR-305), where the account lives
-   * since it left the bar. Rows only (`li`): the host draws the menu.
+   * the section's help and the theme. The rows of `AccountMenu`, at the foot
+   * of the desktop rail and, on a phone, at the end of the island's capsule
+   * (ADR-306). Rows only (`li`): the host draws the menu.
    */
   import { goto } from '$app/navigation';
   import Avatar from '$lib/components/Avatar.svelte';
