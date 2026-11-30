@@ -32,6 +32,9 @@ Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill 
   --workflow=production-migrate.yml` y la lista de migraciones de la base. `_tasks.md` y `_context.md` se quedan atrás, y
   la cola tiene bloqueos fantasma (tareas `[ ]` ya hechas): antes de tratar algo como abierto, mirar el árbol, el
   CHANGELOG y si el ADR que cita tiene su nota de sustituido.
+- **Despliegues agrupados (Marco, 30-11).** Un despliegue al final de cada bloque de trabajo, no uno por PR: cada
+  despliegue que toca la caché del dispositivo obliga a abrir en frío. Excepción: un arreglo urgente. Y nada de medir
+  ni correr suites largas contra producción sin tope de peticiones (el 30-11 tumbó el Disk IO).
 
 ## Producto
 - Skill: coordinador al día con: 2026-11-01.1.
