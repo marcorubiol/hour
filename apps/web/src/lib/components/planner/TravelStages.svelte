@@ -638,21 +638,21 @@
                   />
                   <span class="ts__gap" aria-hidden="true"></span>
                   <input
-                    class="hours__in hours__in--notes"
-                    aria-label={t('planner.trip_driver', locale)}
-                    placeholder={t('planner.trip_driver_ph', locale)}
-                    autocomplete="off"
-                    bind:value={e.driverName}
-                    onkeydown={onEditKey}
-                    disabled={pending}
-                  />
-                  <span class="ts__gap" aria-hidden="true"></span>
-                  <input
                     class="hours__in hours__in--notes ts__note"
                     aria-label={t('planner.ro_notes', locale)}
                     placeholder={t('planner.ro_notes_ph', locale)}
                     autocomplete="off"
                     bind:value={e.notes}
+                    onkeydown={onEditKey}
+                    disabled={pending}
+                  />
+                  <span class="ts__gap" aria-hidden="true"></span>
+                  <input
+                    class="hours__in hours__in--notes ts__driver"
+                    aria-label={t('planner.trip_driver', locale)}
+                    placeholder={t('planner.trip_driver_ph', locale)}
+                    autocomplete="off"
+                    bind:value={e.driverName}
                     onkeydown={onEditKey}
                     disabled={pending}
                   />
@@ -760,7 +760,7 @@
       {/each}
 
       {#if canEdit}
-        <li class="hours__row hours__row--add" bind:this={addRow}>
+        <li class="hours__row hours__row--add" class:ts__row--idle={!adding} bind:this={addRow}>
           {#if !adding}
           <span class="ts__add-row">
             {#if extraAdd}{@render extraAdd()}{/if}
@@ -839,6 +839,15 @@
               <button type="submit" class="hours__act" disabled={pending || !aTo.trim()}
                 >{t('planner.ro_add', locale)}</button
               >
+              <button
+                type="button"
+                class="hours__act hours__act--quiet"
+                onclick={() => {
+                  adding = false;
+                  aBad = false;
+                }}
+                disabled={pending}>{t('planner.ro_cancel', locale)}</button
+              >
             </span>
           </form>
           {/if}
@@ -861,9 +870,10 @@
 <style>
   @layer components {
     .ts__add-row {
+      grid-column: 1 / -1;
       display: inline-flex;
       flex-wrap: wrap;
-      align-items: baseline;
+      align-items: center;
       gap: var(--space-xs) var(--space-l);
     }
     /* «+ tramo»: the empty thing in its place, in grey (ADR-319). */
@@ -909,6 +919,9 @@
     .ts__mode {
       cursor: pointer;
     }
+    .ts__driver {
+      grid-column: 2 / -1;
+    }
     /* «9h – llega»: the two hours of a leg are two fields, apart (Neon M8). */
     .ts .hours__at--edit .hours__dash {
       margin-inline: var(--space-2xs);
@@ -946,6 +959,9 @@
       .ts__note {
         grid-column: 3;
       }
+      .ts__driver {
+        grid-column: 1 / -1;
+      }
       .ts .hours__n {
         padding-inline-start: 0;
       }
@@ -976,18 +992,51 @@
       background: var(--surface-focus-row-hover);
       border-radius: var(--btn-border-radius);
     }
+    .ts--focus .ts__row--idle {
+      display: block;
+      grid-column: 1 / -1;
+      padding-block: var(--space-xs);
+      border-block-start: 0;
+    }
+    .ts--focus .ts__add-open {
+      color: var(--surface-focus-muted);
+    }
+    .ts--focus .ts__add-open:hover {
+      color: var(--surface-focus-ink);
+    }
     .ts--focus .hours__row--edit,
-    .ts--focus .hours__row--add {
-      margin-block: var(--space-2xs);
-      padding: var(--space-s);
+    .ts--focus .hours__row--add:not(.ts__row--idle) {
+      display: block;
+      grid-column: 1 / -1;
+      margin-block: var(--space-xs);
+      padding: var(--space-s) var(--space-m);
       border: var(--line-hairline) solid var(--surface-focus-rule);
       border-radius: var(--radius-m);
       background: var(--surface-focus-act);
+    }
+    .ts--focus .hours__row--edit .hours__form,
+    .ts--focus .hours__row--add:not(.ts__row--idle) .hours__form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-s);
+      padding: 0;
+    }
+    .ts--focus .hours__row--edit .hours__acts,
+    .ts--focus .hours__row--add:not(.ts__row--idle) .hours__acts {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: var(--space-s) var(--space-m);
+      padding-block-start: var(--space-xs);
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
     }
     .ts--focus .hours__in {
       color-scheme: dark;
       color: var(--surface-focus-ink);
       border-block-end-color: var(--surface-focus-rule);
+    }
+    .ts--focus .hours__in:focus {
+      border-block-end-color: var(--surface-focus-ink);
     }
     .ts--focus .hours__in::placeholder {
       color: var(--surface-focus-faint);

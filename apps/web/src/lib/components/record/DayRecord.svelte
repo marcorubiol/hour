@@ -248,7 +248,7 @@
   {#if main && canEdit && mainWs}
     <Menu
       label={t('perf.status_menu', locale, { status: performanceStatusLabel(main.status, locale) })}
-      align="end"
+      align="start"
       triggerClass="pass__tag"
       triggerAttrs={{ 'data-testid': 'day-status', style: `--pass-tone: ${passToneVar(performanceStatusTone(main.status))}` }}
     >
@@ -269,7 +269,7 @@
   {:else if editHost && canEdit}
     <Menu
       label={t('perf.status_menu', locale, { status: t(`edit.status_${editHost.status}`, locale) })}
-      align="end"
+      align="start"
       triggerClass="pass__tag"
       triggerAttrs={{ 'data-testid': 'day-status', style: `--pass-tone: ${passToneVar(dateStatusTone(editHost.status))}` }}
     >

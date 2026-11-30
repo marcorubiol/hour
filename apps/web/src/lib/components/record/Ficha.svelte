@@ -834,11 +834,6 @@
         color: var(--text-color);
       }
     }
-    @media (pointer: coarse) {
-      .ficha :global(.ficha-add) {
-        min-block-size: var(--touch-target);
-      }
-    }
     .ficha :global(.ficha-acts) {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(var(--ficha-act-min), 1fr));

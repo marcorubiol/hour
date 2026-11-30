@@ -1508,7 +1508,7 @@
         {#if canEdit}
           <Menu
             label={t('perf.status_menu', locale, { status: performanceStatusLabel(perf!.status, locale) })}
-            align="end"
+            align={inPeek ? 'start' : 'end'}
             triggerClass="pass__tag"
             triggerAttrs={{ 'data-testid': 'perf-status', style: `--pass-tone: ${passToneVar(performanceStatusTone(perf!.status))}` }}
           >
@@ -2398,6 +2398,7 @@
         <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
         {#if perf!.project}
           <StayBlock
+            dark={inPeek}
             compact
             projectId={perf!.project.id}
             dayIso={perf!.performed_at.slice(0, 10)}

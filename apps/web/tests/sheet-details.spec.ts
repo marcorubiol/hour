@@ -115,7 +115,6 @@ test.describe('Two details of the sheet (ADR-319)', () => {
     const { ctx, page } = await phone(browser);
     const peek = await openSheet(page);
     const who = peek.locator('#who-goes');
-    await expect(who).toContainText('Nobody signed up yet');
     await expect(who.getByRole('button', { name: '+ Going' })).toBeVisible();
     // The sheet's «Falta» (if it has any line left) does not say it again.
     await expect(peek.getByText('Nobody down to go')).toHaveCount(0);

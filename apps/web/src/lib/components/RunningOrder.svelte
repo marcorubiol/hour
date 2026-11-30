@@ -564,7 +564,17 @@
   function onEditKey(e: KeyboardEvent) {
     if (e.key === 'Escape') {
       e.preventDefault();
+      e.stopPropagation();
       cancelEdit();
+    }
+  }
+
+  function onAddKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && stops) {
+      e.preventDefault();
+      e.stopPropagation();
+      adding = false;
+      aBad = false;
     }
   }
 
@@ -1005,6 +1015,7 @@
                 inputmode="numeric"
                 autocomplete="off"
                 bind:value={aClock}
+                onkeydown={onAddKey}
                 disabled={waiting}
               />
               {#if isToday}
@@ -1026,6 +1037,7 @@
                 list={listId}
                 autocomplete="off"
                 bind:value={aWord}
+                onkeydown={onAddKey}
                 disabled={waiting}
               />
               {#if aMeal}
@@ -1037,6 +1049,7 @@
                   autocomplete="off"
                   maxlength="300"
                   bind:value={aPlace}
+                  onkeydown={onAddKey}
                   disabled={waiting}
                   data-testid="ro-add-place"
                 />
@@ -1048,6 +1061,17 @@
                 class="hours__act"
                 disabled={waiting || !aClock.trim() || !aWord.trim()}>{t('planner.ro_add', locale)}</button
               >
+              {#if stops}
+                <button
+                  type="button"
+                  class="hours__act hours__act--quiet"
+                  onclick={() => {
+                    adding = false;
+                    aBad = false;
+                  }}
+                  disabled={waiting}>{t('planner.ro_cancel', locale)}</button
+                >
+              {/if}
             </span>
           </form>
         </li>
@@ -1392,18 +1416,51 @@
       border-color: var(--surface-focus-ink);
       background: var(--surface-focus-ink);
     }
+    /* Hide vertical timeline rail on open edit/add form rows so it never cuts through inputs. */
+    .ro--stops .hours__row--edit::before,
+    .ro--stops .hours__row--add:not(.ro__add-stop)::before {
+      display: none;
+    }
     .ro--focus .hours__row--edit,
-    .ro--focus .hours__row--add {
-      margin-block: var(--space-2xs);
-      padding: var(--space-s);
+    .ro--focus .hours__row--add:not(.ro__add-stop) {
+      display: block;
+      grid-column: 1 / -1;
+      margin-block: var(--space-xs);
+      padding: var(--space-s) var(--space-m);
       border: var(--line-hairline) solid var(--surface-focus-rule);
       border-radius: var(--radius-m);
       background: var(--surface-focus-act);
+    }
+    .ro--focus .hours__row--edit .hours__form,
+    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__form {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-s) var(--space-m);
+      align-items: baseline;
+      padding: 0;
+    }
+    .ro--focus .hours__row--edit .hours__in--word,
+    .ro--focus .hours__row--edit .hours__in--notes,
+    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__in--word,
+    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__in--notes {
+      inline-size: 100%;
+    }
+    .ro--focus .hours__row--edit .hours__acts,
+    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__acts {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+      flex-wrap: wrap;
+      gap: var(--space-s) var(--space-m);
+      padding-block-start: var(--space-xs);
+      border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
     }
     .ro--focus .hours__in {
       color-scheme: dark;
       color: var(--surface-focus-ink);
       border-block-end-color: var(--surface-focus-rule);
+    }
+    .ro--focus .hours__in:focus {
+      border-block-end-color: var(--surface-focus-ink);
     }
     .ro--focus .hours__in::placeholder {
       color: var(--surface-focus-faint);

@@ -180,16 +180,27 @@ describe('the rule of values (tokens.css)', () => {
     expect(offenders).toEqual([]);
   });
 
-  test('.on-focus redefines surface grounds and .on-focus .menu restores paper grounds', () => {
+  test('.on-focus redefines surface grounds, fills & selection, and floating paper restores them', () => {
     const base = readFileSync(join(STYLES, 'base.css'), 'utf8');
     const focusMatch = base.match(/\.on-focus\s*\{([^}]*)\}/);
-    const menuMatch = base.match(/\.on-focus\s+\.menu\s*\{([^}]*)\}/);
+    const paperMatch = base.match(/\.on-focus\s+\.menu,\s*\.on-focus\s+\.listbox\s*\{([^}]*)\}/);
     expect(focusMatch).not.toBeNull();
-    expect(menuMatch).not.toBeNull();
-    const requiredGrounds = ['--bg', '--bg-light', '--bg-ultra-light', '--bg-box', '--bg-box-hover', '--bg-hover'];
-    for (const token of requiredGrounds) {
+    expect(paperMatch).not.toBeNull();
+    const requiredTokens = [
+      '--bg',
+      '--bg-light',
+      '--bg-ultra-light',
+      '--bg-box',
+      '--bg-box-hover',
+      '--bg-hover',
+      '--fill-ink',
+      '--fill-ink-hover',
+      '--selection-bg',
+      '--selection-fg',
+    ];
+    for (const token of requiredTokens) {
       expect(focusMatch![1], `.on-focus must declare ${token}`).toMatch(new RegExp(`${token}\\s*:`));
-      expect(menuMatch![1], `.on-focus .menu must restore ${token}`).toMatch(new RegExp(`${token}\\s*:`));
+      expect(paperMatch![1], `.on-focus .menu/.listbox must restore ${token}`).toMatch(new RegExp(`${token}\\s*:`));
     }
   });
 });

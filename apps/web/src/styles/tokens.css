@@ -386,6 +386,10 @@
     --paper-bg-box: var(--bg-box);
     --paper-bg-box-hover: var(--bg-box-hover);
     --paper-bg-hover: var(--bg-hover);
+    --paper-fill-ink: var(--fill-ink);
+    --paper-fill-ink-hover: var(--fill-ink-hover);
+    --paper-selection-bg: var(--selection-bg);
+    --paper-selection-fg: var(--selection-fg);
     --surface-focus-mark-tint: 55%;
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */

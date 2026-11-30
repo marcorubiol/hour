@@ -274,7 +274,7 @@
   {#if row}
     <Menu
       label={t('perf.status_menu', locale, { status: t(`edit.status_${row.status}`, locale) })}
-      align="end"
+      align="start"
       triggerClass="pass__tag"
       triggerAttrs={{ 'data-testid': 'date-status', style: `--pass-tone: ${passToneVar(dateStatusTone(row.status))}` }}
     >
@@ -533,6 +533,7 @@
             {/if}
             <Menu
               label={tripBolo ? t('trip.bolo_menu', locale, { bolo: boloLabel(tripBolo, locale) }) : t('trip.bolo_pick', locale)}
+              align="end"
               triggerClass="fact-act"
               triggerAttrs={{ 'data-testid': 'trip-bolo-menu' }}
             >

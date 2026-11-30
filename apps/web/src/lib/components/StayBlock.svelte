@@ -378,7 +378,10 @@
   .stay--dark .stay__act:hover {
     background: var(--surface-focus-act);
   }
-  .stay--dark .stay__act--quiet,
+  .stay--dark .stay__act--quiet {
+    border-color: transparent;
+    color: var(--surface-focus-muted);
+  }
   .stay--dark .stay__add {
     color: var(--surface-focus-muted);
   }

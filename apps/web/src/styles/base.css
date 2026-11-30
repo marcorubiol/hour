@@ -2371,6 +2371,10 @@
     --bg-box: var(--surface-focus-act);
     --bg-box-hover: var(--surface-focus-act-hover);
     --bg-hover: var(--surface-focus-row-hover);
+    --fill-ink: var(--surface-focus-act-commit);
+    --fill-ink-hover: var(--surface-focus-act-commit-hover);
+    --selection-bg: var(--surface-focus-act-hover);
+    --selection-fg: var(--surface-focus-ink);
     --text-color: var(--surface-focus-ink);
     --heading-color: var(--surface-focus-ink);
     --text-muted: var(--surface-focus-muted);
@@ -2396,15 +2400,20 @@
     --leg-faint: var(--surface-focus-muted);
   }
 
-  /* Paper inside the piece (30-11): a menu that drops from the dark head
-     (the state, «Elegir bolo») is paper, with the page's ink and grounds. */
-  .on-focus .menu {
+  /* Paper inside the piece (30-11): a menu or autocomplete listbox that drops
+     from the dark head is paper, with the page's ink, grounds and selection. */
+  .on-focus .menu,
+  .on-focus .listbox {
     --bg: var(--paper-bg);
     --bg-light: var(--paper-bg-light);
     --bg-ultra-light: var(--paper-bg-ultra-light);
     --bg-box: var(--paper-bg-box);
     --bg-box-hover: var(--paper-bg-box-hover);
     --bg-hover: var(--paper-bg-hover);
+    --fill-ink: var(--paper-fill-ink);
+    --fill-ink-hover: var(--paper-fill-ink-hover);
+    --selection-bg: var(--paper-selection-bg);
+    --selection-fg: var(--paper-selection-fg);
     --text-color: var(--paper-text-color);
     --heading-color: var(--paper-heading-color);
     --text-muted: var(--paper-text-muted);
@@ -2414,6 +2423,7 @@
     --signal-urgent: var(--paper-signal-urgent);
     --focus-color: var(--paper-focus-color);
     color: var(--text-color);
+    color-scheme: normal;
   }
 
   /* Record — a record's page (ADR-139 § 4): its blocks in one column from
