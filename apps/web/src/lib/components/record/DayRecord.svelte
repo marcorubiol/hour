@@ -191,7 +191,8 @@
     }
     for (const d of others) {
       const pt = pointOf(d.id);
-      const label = [d.venue_name, d.city].filter(Boolean).join(' · ');
+      // Its name first («Ràdio Girona»), as the head says it, then its place.
+      const label = [...new Set([d.title, d.venue_name, d.city].filter(Boolean))].join(' · ');
       if (label) out.push({ key: d.id, at: pt?.at ? hour(pt.at, pt.tz) : null, what: kindLabel((d.kind as SlipKind) ?? 'other'), label, map: [d.venue_name, d.city], sort: pt?.at ?? null });
     }
     // «21h · Cena · Le Bibent», before the first place with a later hour.
