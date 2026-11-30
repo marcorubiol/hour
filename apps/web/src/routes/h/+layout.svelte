@@ -618,6 +618,10 @@
         // A failure here is only a tab that loads its code when pressed, as before.
         await preloadCode(lensHref(id)).catch(() => {});
       }
+      // The search's too (30-11): its first open waited for its code, 0.8 to
+      // 1.3 s on a slow line. Declared below; read when the timer fires.
+      if (cancelled) return;
+      await palette.load().catch(() => {});
       // Then their data ($lib/lens-warm), one read at a time: the first tap
       // on a section finds what it paints first. Only with the scope
       // resolved (the keys carry it), the page in view and a line that can
