@@ -833,7 +833,7 @@
   // AHORA'S NEXT 48 HOURS ARE ON THE PHONE BEFORE ANYONE OPENS IT (ADR-146
   // § 3): the device cache keeps what was asked, so the frame asks.
   const shellTz = viewerTimeZone();
-  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz));
+  useAhoraPreload(() => dayKeyInTz(clockNow.toISOString(), shellTz), () => painted);
   let clockTime = $derived(formatClock(clockNow, LOCALE_TAG[locale]));
 
   // The phone's clock is a piece with the date (ADR-202 § 10, design-system

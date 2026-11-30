@@ -14,13 +14,21 @@
  * trips, its hotel) so it opens without a signal, and keeps the viewer's own
  * tickets of those days on the phone (`$lib/pocket.svelte`, `pocketWants`),
  * dropping what is old.
+ *
+ * THE POCKET WAITS FOR THE SCREEN (30-11): the pocket's reads and code (the
+ * day's records, a trip's overview with its pieces, the tickets) are asked
+ * two seconds after the section on screen has painted, at an idle moment,
+ * never during the open. Asked at the same moment as the open's own reads, the trip's
+ * overview alone pulled some 350 kB of code on a 4G phone while Hoy's last
+ * reads were still arriving. A basement still finds them: a phone open for
+ * three seconds has asked for them.
  */
 import { useQueryClient } from '@tanstack/svelte-query';
 import { preloadCode } from '$app/navigation';
 import { fetchJSON } from '$lib/api';
 import { addDaysIso, dayKeyInTz } from '$lib/planner';
 import { viewerTimeZone } from '$lib/datetime';
-import { perfWorkspaceId, type PerformanceEvent } from '$lib/month-events';
+import { perfWorkspaceId, type DateEvent, type PerformanceEvent } from '$lib/month-events';
 import type { Roadsheet } from '$lib/roadsheet';
 import type { NavWorkspace } from '$lib/nav';
 import { ahoraRoadsheetRole } from '$lib/ahora';
@@ -87,72 +95,125 @@ export function performanceScheduleQuery<T>(id: string) {
 /** Code asked once per tab: the page's and the trip's, for a basement (Neon B3). */
 let codeAsked = false;
 
-/** Call synchronously from the /h frame's init. */
-export function useAhoraPreload(today: () => string) {
+/** The pocket starts this long after the paint (the open's last reads are still arriving)… */
+const POCKET_AFTER_PAINT_MS = 2_000;
+/** …and then at the first idle moment, at most this much later. */
+const POCKET_IDLE_TIMEOUT_MS = 2_000;
+
+/** `fn` a while after the paint, at an idle moment; returns its cancel. */
+export function whenIdle(fn: () => void): () => void {
+  const g = globalThis as {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  let idle: number | null = null;
+  const timer = setTimeout(() => {
+    // Safari has no requestIdleCallback: the wait alone stands in.
+    if (typeof g.requestIdleCallback === 'function') idle = g.requestIdleCallback(fn, { timeout: POCKET_IDLE_TIMEOUT_MS });
+    else fn();
+  }, POCKET_AFTER_PAINT_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== null) g.cancelIdleCallback?.(idle);
+  };
+}
+
+/**
+ * Call synchronously from the /h frame's init. `painted` says the section on
+ * screen has drawn: the pocket waits for it (and for an idle moment).
+ */
+export function useAhoraPreload(today: () => string, painted: () => boolean = () => true) {
   const queryClient = useQueryClient();
   const feeds = createPulseFeeds(today);
+  // Ahora's road sheets, as before the pocket (ADR-146): with the feeds.
   $effect(() => {
     if (!feeds.settled) return;
     const day = today();
-    const online = typeof navigator === 'undefined' || navigator.onLine;
     for (const p of feeds.performances) {
       if (p.status === 'cancelled' || !inAhoraWindow(p.performed_at.slice(0, 10), day)) continue;
       void queryClient.prefetchQuery(ahoraRoadsheetQuery(p.id, roleFor(p, feeds.workspaces)));
-      if (!online || p.performed_at.slice(0, 10) < day) continue;
-      // The day's page, ready for a basement (G5): the record, its trips, its
-      // hotel. Asked again only when ten minutes old, not on every pulse (M7).
-      const fresh = { staleTime: POCKET_PRELOAD_STALE_MS };
-      const ws = feeds.workspaces.find((w) => w.id === perfWorkspaceId(p))?.slug;
-      if (ws && p.slug) {
-        void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
-        // The page's code too: without a network a page whose code never came cannot open (Neon B3).
-        void preloadCode(`/h/${ws}/performance/${p.slug}`).catch(() => {});
-      }
-      void queryClient.prefetchQuery({ ...performanceTripsQuery(p.id), ...fresh });
-      void queryClient.prefetchQuery({ ...performanceScheduleQuery(p.id), ...fresh });
-      // `staysOfDayQuery` of StayBlock (same key and address; not imported: it would bring the component into the frame).
-      const pid = p.project?.id;
-      const pday = p.performed_at.slice(0, 10);
-      if (pid)
-        void queryClient.prefetchQuery({
-          queryKey: ['stays', 'day', pid, pday] as const,
-          ...fresh,
-          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/stays?project_ids=${pid}&from=${pday}&to=${pday}`, signal),
-        });
     }
-    // Today's and tomorrow's trips open in a peek: their answers, and its code once.
-    if (online)
-      for (const d of feeds.dates) {
-        if (d.kind !== 'travel_day' || !inAhoraWindow(dayKeyInTz(d.starts_at, viewerTimeZone()), day)) continue;
-        void queryClient.prefetchQuery({
-          queryKey: ['planner-dates', 'one', d.id] as const,
-          staleTime: POCKET_PRELOAD_STALE_MS,
-          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${encodeURIComponent(d.id)}`, signal),
-        });
-        // `stagesQuery` of TravelStages (same key and address; not imported: it would bring the component into the frame).
-        void queryClient.prefetchQuery({
-          queryKey: ['travel-stages', d.id] as const,
-          staleTime: POCKET_PRELOAD_STALE_MS,
-          queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${d.id}/stages`, signal),
-        });
-      }
-    // The trip's overview opens in a peek: its code, once.
-    if (online && !codeAsked && feeds.dates.some((d) => d.kind === 'travel_day')) {
-      codeAsked = true;
-      void import('$lib/components/record/DateRecord.svelte').catch(() => (codeAsked = false));
-    }
-    if (!online || !pocketOn()) return;
-    // Your tickets of today and tomorrow, in the pocket before the platform.
-    const days = [day, addDaysIso(day, 1)];
-    const trips = feeds.dates
-      .filter((d) => d.kind === 'travel_day' && d.status !== 'cancelled')
-      .map((d) => ({ day: dayKeyInTz(d.starts_at, viewerTimeZone()), goingIds: peopleOf({ commitments: d.commitments }).personIds, stages: d.stages ?? [] }));
-    const wants = pocketWants(trips, feeds.personId ?? null, days);
-    // A ticket no longer visible (taken off, or hung on the wrong person) leaves the phone (M2).
-    const visible = visibleTickets(trips);
-    void (async () => {
-      await prunePocket(day, visible);
-      for (const w of wants) await savePocket(w.url, w.day);
-    })();
   });
+  // The pocket (G5): after the paint, at an idle moment.
+  $effect(() => {
+    if (!feeds.settled || !painted()) return;
+    const day = today();
+    const performances = feeds.performances;
+    const dates = feeds.dates;
+    const workspaces = feeds.workspaces;
+    const personId = feeds.personId ?? null;
+    return whenIdle(() => fillPocket(queryClient, { day, performances, dates, workspaces, personId }));
+  });
+}
+
+function fillPocket(
+  queryClient: ReturnType<typeof useQueryClient>,
+  feeds: {
+    day: string;
+    performances: readonly PerformanceEvent[];
+    dates: readonly DateEvent[];
+    workspaces: readonly NavWorkspace[];
+    personId: string | null;
+  },
+) {
+  const day = feeds.day;
+  const online = typeof navigator === 'undefined' || navigator.onLine;
+  for (const p of feeds.performances) {
+    if (p.status === 'cancelled' || !inAhoraWindow(p.performed_at.slice(0, 10), day)) continue;
+    if (!online || p.performed_at.slice(0, 10) < day) continue;
+    // The day's page, ready for a basement (G5): the record, its trips, its
+    // hotel. Asked again only when ten minutes old, not on every pulse (M7).
+    const fresh = { staleTime: POCKET_PRELOAD_STALE_MS };
+    const ws = feeds.workspaces.find((w) => w.id === perfWorkspaceId(p))?.slug;
+    if (ws && p.slug) {
+      void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
+      // The page's code too: without a network a page whose code never came cannot open (Neon B3).
+      void preloadCode(`/h/${ws}/performance/${p.slug}`).catch(() => {});
+    }
+    void queryClient.prefetchQuery({ ...performanceTripsQuery(p.id), ...fresh });
+    void queryClient.prefetchQuery({ ...performanceScheduleQuery(p.id), ...fresh });
+    // `staysOfDayQuery` of StayBlock (same key and address; not imported: it would bring the component into the frame).
+    const pid = p.project?.id;
+    const pday = p.performed_at.slice(0, 10);
+    if (pid)
+      void queryClient.prefetchQuery({
+        queryKey: ['stays', 'day', pid, pday] as const,
+        ...fresh,
+        queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/stays?project_ids=${pid}&from=${pday}&to=${pday}`, signal),
+      });
+  }
+  // Today's and tomorrow's trips open in a peek: their answers, and its code once.
+  if (online)
+    for (const d of feeds.dates) {
+      if (d.kind !== 'travel_day' || !inAhoraWindow(dayKeyInTz(d.starts_at, viewerTimeZone()), day)) continue;
+      void queryClient.prefetchQuery({
+        queryKey: ['planner-dates', 'one', d.id] as const,
+        staleTime: POCKET_PRELOAD_STALE_MS,
+        queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${encodeURIComponent(d.id)}`, signal),
+      });
+      // `stagesQuery` of TravelStages (same key and address; not imported: it would bring the component into the frame).
+      void queryClient.prefetchQuery({
+        queryKey: ['travel-stages', d.id] as const,
+        staleTime: POCKET_PRELOAD_STALE_MS,
+        queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${d.id}/stages`, signal),
+      });
+    }
+  // The trip's overview opens in a peek: its code, once.
+  if (online && !codeAsked && feeds.dates.some((d) => d.kind === 'travel_day')) {
+    codeAsked = true;
+    void import('$lib/components/record/DateRecord.svelte').catch(() => (codeAsked = false));
+  }
+  if (!online || !pocketOn()) return;
+  // Your tickets of today and tomorrow, in the pocket before the platform.
+  const days = [day, addDaysIso(day, 1)];
+  const trips = feeds.dates
+    .filter((d) => d.kind === 'travel_day' && d.status !== 'cancelled')
+    .map((d) => ({ day: dayKeyInTz(d.starts_at, viewerTimeZone()), goingIds: peopleOf({ commitments: d.commitments }).personIds, stages: d.stages ?? [] }));
+  const wants = pocketWants(trips, feeds.personId, days);
+  // A ticket no longer visible (taken off, or hung on the wrong person) leaves the phone (M2).
+  const visible = visibleTickets(trips);
+  void (async () => {
+    await prunePocket(day, visible);
+    for (const w of wants) await savePocket(w.url, w.day);
+  })();
 }
