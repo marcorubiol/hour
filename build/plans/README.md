@@ -15,5 +15,6 @@ y `CHANGELOG.md`; si cambia, se cambia esta tabla, no la cabecera del plan.
 | `2026-10-22-conversations-list.md` | Ejecutado (`20261022200000_conversation_feed_list`); la lista se rehízo después (ADR-176) |
 | `2026-10-22-person-merge.md` | Ejecutado (`20261022130000_person_merge`, `20261022180000_person_merge_notices`) |
 | `2026-11-01-audience.md` | Fases 1 a 3 y 5 en producción; queda la fase 4, el envío real por SES (`_tasks.md`, 98) |
+| `2026-11-30-auth-interfaz.md` | En PR: interfaz de auth en la app y regla de la base (ADR-318); la migración `20261130300000`, sin aplicar |
 
 Los planes ejecutados son historia: explican por qué, no qué hay hoy. Para lo que hay hoy, `_context.md`.
