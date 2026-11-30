@@ -126,16 +126,9 @@ export function whenIdle(fn: () => void): () => void {
 export function useAhoraPreload(today: () => string, painted: () => boolean = () => true, ready: () => boolean = () => true) {
   const queryClient = useQueryClient();
   const feeds = createPulseFeeds(today, ready);
-  // Ahora's road sheets, as before the pocket (ADR-146): with the feeds.
-  $effect(() => {
-    if (!feeds.settled) return;
-    const day = today();
-    for (const p of feeds.performances) {
-      if (p.status === 'cancelled' || !inAhoraWindow(p.performed_at.slice(0, 10), day)) continue;
-      void queryClient.prefetchQuery(ahoraRoadsheetQuery(p.id, roleFor(p, feeds.workspaces)));
-    }
-  });
-  // The pocket (G5): after the paint, at an idle moment.
+  // Ahora's road sheets (ADR-146) and the pocket (G5): after the paint, at an
+  // idle moment. The road sheets went with the feeds, in the middle of the
+  // open's own reads (30-11); a phone open three seconds has them all the same.
   $effect(() => {
     if (!feeds.settled || !painted()) return;
     const day = today();
@@ -143,7 +136,13 @@ export function useAhoraPreload(today: () => string, painted: () => boolean = ()
     const dates = feeds.dates;
     const workspaces = feeds.workspaces;
     const personId = feeds.personId ?? null;
-    return whenIdle(() => fillPocket(queryClient, { day, performances, dates, workspaces, personId }));
+    return whenIdle(() => {
+      for (const p of performances) {
+        if (p.status === 'cancelled' || !inAhoraWindow(p.performed_at.slice(0, 10), day)) continue;
+        void queryClient.prefetchQuery(ahoraRoadsheetQuery(p.id, roleFor(p, workspaces)));
+      }
+      fillPocket(queryClient, { day, performances, dates, workspaces, personId });
+    });
   });
 }
 
@@ -184,9 +183,9 @@ function fillPocket(
       });
   }
   // Today's and tomorrow's trips open in a peek: their answers, and its code once.
+  const tripsNear = feeds.dates.filter((d) => d.kind === 'travel_day' && inAhoraWindow(dayKeyInTz(d.starts_at, viewerTimeZone()), day));
   if (online)
-    for (const d of feeds.dates) {
-      if (d.kind !== 'travel_day' || !inAhoraWindow(dayKeyInTz(d.starts_at, viewerTimeZone()), day)) continue;
+    for (const d of tripsNear) {
       void queryClient.prefetchQuery({
         queryKey: ['planner-dates', 'one', d.id] as const,
         staleTime: POCKET_PRELOAD_STALE_MS,
@@ -199,8 +198,9 @@ function fillPocket(
         queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON(`/api/dates/${d.id}/stages`, signal),
       });
     }
-  // The trip's overview opens in a peek: its code, once.
-  if (online && !codeAsked && feeds.dates.some((d) => d.kind === 'travel_day')) {
+  // The trip's overview opens in a peek: its code, once, when a trip is near
+  // (any trip in the feed brought it, 30-11).
+  if (online && !codeAsked && tripsNear.length > 0) {
     codeAsked = true;
     void import('$lib/components/record/DateRecord.svelte').catch(() => (codeAsked = false));
   }
