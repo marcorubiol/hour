@@ -594,15 +594,22 @@
   // is not subscribed yet, and a query nobody subscribes to does not fetch.
   // Short-circuited, `tasks` waited for `conversations` to come back (measured
   // 2026-10-24: 1.8 s later on every open).
+  // HOY DOES NOT WAIT FOR «NOS TOCA» (30-11, ADR-315): the overview is the
+  // slowest read of the open (1.2 to 1.4 s on a phone, the last of the
+  // cascade). «Te espera» draws what it has and keeps the replies' place
+  // (`repliesPending`, ghost rows) until they land.
   let waitingLoading = $derived.by(() => {
     const pending = [
       $conversationsQuery.isPending,
       $tasksQuery.isPending,
       $workspacesQuery.isPending,
       $accessQuery.isPending,
-      $overviewQuery.isPending,
     ];
-    return pending[0] || pending[1] || pending[2] || pending[3] || (readConversations && pending[4]);
+    return pending[0] || pending[1] || pending[2] || pending[3];
+  });
+  let repliesPending = $derived.by(() => {
+    const pending = $overviewQuery.isPending;
+    return readConversations && pending && !$overviewQuery.isError;
   });
   let waitingErrored = $derived($conversationsQuery.isError || $tasksQuery.isError);
 
@@ -1049,7 +1056,11 @@
   // «Te espera» is drawn while anything waits, or for the «+» in its head.
   // What is set aside or old keeps the block (its folds are the way back), without counting (ADR-232).
   let drawWaits = $derived(
-    blockDrawn(waitsState) || (taskSpaces.length > 0 && startPhase === 'none') || split.aside.length > 0 || split.old.length > 0,
+    blockDrawn(waitsState) ||
+      (!waitingLoading && repliesPending) ||
+      (taskSpaces.length > 0 && startPhase === 'none') ||
+      split.aside.length > 0 ||
+      split.old.length > 0,
   );
   // Primer día (tarea 137): the start list of the space just made, in the
   // welcome's place while it lives; never two cards at once.
@@ -1298,6 +1309,7 @@
           {feed}
           {later}
           loading={waitingLoading}
+          {repliesPending}
           errored={waitingErrored}
           onretry={retryFailed}
           amber={!amberTaken}
