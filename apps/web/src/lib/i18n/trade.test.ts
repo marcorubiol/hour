@@ -119,3 +119,24 @@ describe('t() with the mixed voice (tarea 142)', () => {
     }
   });
 });
+
+describe('the kind «other» is one thing (tarjeta 30-11)', () => {
+  test('singular in the four languages, never «otros» as a kind', () => {
+    expect(t('planner.kind_other', 'es')).toBe('otro');
+    expect(t('planner.kind_other', 'ca')).toBe('altre');
+    expect(t('planner.kind_other', 'en')).toBe('other');
+    expect(t('planner.kind_other', 'fr')).toBe('autre');
+    // The ficha's eyebrow and the create dialog's type say it too.
+    expect(t('create.type_other', 'es')).toBe('Otro');
+    expect(t('create.type_other', 'ca')).toBe('Altre');
+  });
+});
+
+describe('leaving, in one voice (tarjeta 30-11)', () => {
+  test('the card and the ficha speak to the company, the same person', () => {
+    expect(t('leave.line', 'es', { leave: '9h15', arrive: '10h45' })).toBe('Salís a las 9h15 para llegar a las 10h45');
+    expect(t('departure.set', 'es', { time: '9h15' })).toBe('Salís a las 9h15');
+    expect(t('leave.line', 'ca', { leave: '9h15', arrive: '10h45' }).startsWith('Sortiu')).toBe(true);
+    expect(t('departure.set', 'ca', { time: '9h15' }).startsWith('Sortiu')).toBe(true);
+  });
+});

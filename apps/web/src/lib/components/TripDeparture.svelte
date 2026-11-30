@@ -58,9 +58,12 @@
     act?: boolean;
     /** The card already says when to leave for this leg («Sales a las…», ADR-277): no second line. */
     said?: boolean;
+    /** Out: whether the one question about the location is due now. Hoy
+        asks it in a line under its card, never inside it (revisión 30-11). */
+    onasklocation?: (asks: boolean) => void;
   }
 
-  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false }: Props = $props();
+  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation }: Props = $props();
 
   type Rights = { edit: boolean; go: boolean; tz: string; day: string; today: string; undo: boolean };
   type Answer = { rights: Rights; hours: string[]; arrive_by: string | null; trip_sec: number | null; origins: Origin[] };
@@ -267,9 +270,12 @@
   /* The one question, with the button on screen (near the departure), and not
      while the hour is still asked: one question at a time on a phone. */
   let showAskLocation = $derived(piece && showNow && !showAsk && here.askable);
+  $effect(() => {
+    onasklocation?.(showAskLocation && !proposing);
+  });
 </script>
 
-{#if line || showAsk || showNow || proposing || showAskLocation || failure}
+{#if line || showAsk || showNow || proposing || failure}
   <div class="tdep" class:tdep--piece={piece} data-testid="trip-departure">
     {#if line}
       <p class="tdep__line" data-testid="trip-departure-line" aria-live="polite">
@@ -319,16 +325,6 @@
       </button>
     {/if}
 
-    {#if showAskLocation && !proposing}
-      <div class="tdep__loc" data-testid="trip-departure-location">
-        <p class="tdep__q">{t('departure.loc_q', locale)}</p>
-        <p class="tdep__why">{t('departure.loc_why', locale)}</p>
-        <div class="tdep__pair">
-          <button type="button" class="tdep__opt tdep__opt--on" onclick={() => void here.allow()}>{t('departure.loc_yes', locale)}</button>
-          <button type="button" class="tdep__opt" onclick={() => here.answer('no')}>{t('departure.loc_no', locale)}</button>
-        </div>
-      </div>
-    {/if}
   </div>
 {/if}
 
@@ -378,19 +374,13 @@
       color: var(--tdep-ink);
     }
     .tdep__ask,
-    .tdep__seems,
-    .tdep__loc {
+    .tdep__seems {
       display: grid;
       gap: var(--space-xs);
     }
     .tdep__q {
       margin: 0;
       font-weight: 500;
-    }
-    .tdep__why {
-      margin: 0;
-      font-size: var(--text-s);
-      color: var(--tdep-faint, var(--text-muted));
     }
     .tdep__opts {
       display: flex;

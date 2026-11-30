@@ -62,7 +62,18 @@ export function dayWords(ctx: DayWordsCtx) {
     const sl = pulseSlip(p.ref, day, slipCtx);
     const title = p.ref.of === 'date' ? (p.ref.row as DateEvent).title : null;
     // A trip is named by its ends and its title goes after (ADR-257).
-    return some([sl.name === title && title === word(p) ? null : sl.name, title && title !== word(p) && title !== sl.name ? title : null, city && sl.city && sl.city !== sl.name ? sl.city : null]);
+    // A date with no title, place nor end is named by its kind («viaje»):
+    // after its word that is the word again («Viaje · viaje»), so it goes.
+    const same = (a: string | null | undefined, b: string) => Boolean(a) && a!.toLocaleLowerCase() === b.toLocaleLowerCase();
+    // A rehearsal named by its title still says where it is («Pasada técnica
+    // · Nau Ivanow»), as a show says its venue.
+    const venue = p.ref.of === 'date' ? (p.ref.row as DateEvent).venue_name : null;
+    return some([
+      same(sl.name, word(p)) ? null : sl.name,
+      title && !same(title, word(p)) && title !== sl.name ? title : null,
+      venue && venue !== sl.name && venue !== title ? venue : null,
+      city && sl.city && sl.city !== sl.name ? sl.city : null,
+    ]);
   }
   const place = (p: AgendaPoint, city = true) => placeParts(p, city).join(' · ');
   /* A hold says what it is in the house word («1.ª opción · vence lun»). */
@@ -104,7 +115,9 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
   const { locale, now, me, today } = o;
   const focus = agenda.focus !== null ? agenda.points[agenda.focus] : null;
   if (!focus) return { eye: '', eyeProject: null, what: '', at: '', sub: '', rest: '', leans: false, yours: false };
-  const doing = agenda.headline === 'doing';
+  // A trip still without its hour holds the card to ask it (ADR-297), but it
+  // has not begun: it is «lo siguiente» until it leaves, never «ahora».
+  const doing = agenda.headline === 'doing' && !focus.pending;
   const shows = showsDay(agenda);
   const many = manyDay(agenda, now);
 
@@ -158,7 +171,9 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     : free?.at
       ? t('desk.free_until', locale, { time: w.hour(free.at, free.tz) })
       : t(doing ? 'ahora.title' : 'desk.band_next', locale);
-  const eyeProject = shows ? (shows.oneProject ? shows.shows[0]!.ref.row.project : null) : focus.ref.row.project;
+  // A day off is the company's (P8, `dateSlip`): no show's monogram on it.
+  const companys = focus.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off';
+  const eyeProject = shows ? (shows.oneProject ? shows.shows[0]!.ref.row.project : null) : companys ? null : focus.ref.row.project;
 
   /* «TU HORA» (ADR-234): the list of who goes names you. */
   const actionPoint = piecePerformance(agenda);

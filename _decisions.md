@@ -10212,3 +10212,47 @@ E2E (`performance-write.spec`: una cena con su dirección) se ha escrito sin cor
 **Cómo se revierte.** Revertir el PR y, en la base, lo que dice la cabecera de la migración: volver a crear
 `private.replace_schedule_slots` con el cuerpo de `20261010220000` § 4 y quitar `schedule_slot_one_place`,
 `schedule_slot_address_format`, `place_id` y `address`. Los momentos de comer se quedan, con su hora y su tipo.
+
+## [2026-11-30] ADR-309 · Con una sola cosa en el día, la tarjeta de Hoy abre la ficha de esa cosa (enmienda ADR-307 § 4, § 8 y § 13, y ADR-297 § 5)
+
+**Contexto.** Revisión de la tarjeta de Hoy y su ficha (30-11, dos informes en `build/coordination/tarjeta-revision-2911/`,
+fuera de git), validada por Marco. La ficha del día (`DayRecord`) vuelve a montar una cabeza de solo lectura: para
+confirmar una opción, cambiar la hora de un ensayo o poner su sitio había que abrir la tarjeta, buscar el enlace gris
+del bloque y abrir una segunda hoja. La ficha de la cosa (`DateRecord`, `PerformanceRecord`) ya edita todo eso en su
+cabeza, y la mayoría de los días tienen una sola cosa.
+
+**Decisión.**
+1. **Un día de una cosa abre esa cosa.** Si el día tiene una sola función, un solo viaje o una sola fecha (una función
+   con todas sus paradas cuenta como una), tocar la tarjeta abre su ficha (`?peek=date/…` o la función en la hoja),
+   que edita en su sitio. Con dos o más, la ficha del día, como decía ADR-307 § 4. Lo decide `soleThing`
+   (`$lib/day-things`, con test).
+2. **Desde la ficha del día se abre cada cosa**, segunda en la hoja con la pastilla de vuelta (ADR-300 § 3): también
+   el ensayo, la prensa o el día libre, que no tenían enlace (solo lo tenían el viaje y la función).
+3. **Lo que la ficha del día edita y quién puede sale de la cosa** (`editHostOf`): su función; si no, su viaje; si no,
+   su otra fecha con proyecto. El hotel y «quién va» cuelgan de ella, y el permiso es el del servidor para esa cosa
+   (`edit:performance` en su proyecto, leído de su escaleta). Antes salía siempre de la función: un día de viaje o de
+   ensayo no dejaba apuntar el hotel ni decir quién va.
+
+4. **La pregunta de la ubicación va debajo de la tarjeta, no dentro** (enmienda ADR-297 § 5, «sale junto al
+   botón»). Dentro doblaba la altura de la tarjeta y empujaba «Mapa» hacia abajo. Sigue siendo una sola pregunta,
+   explicada, con la misma condición (la salida cerca, a quien puede decir que han salido) y la misma respuesta
+   guardada en el dispositivo: una línea con «Sí, usar la ubicación · No, gracias» y el porqué debajo, en pequeño.
+
+5. **Un dato, una vez en la tarjeta** (enmienda ADR-307 § 13). La fila de la escaleta que la cabeza ya dice (lo
+   siguiente, con su sitio y su llegada) no se repite debajo; con varias funciones (la cabeza es el día) o con «tu
+   hora» (la cabeza es tu parada) se quedan todas. «Salís a las…» solo sale cuando añade algo a la cabeza: el tráfico
+   o el aviso de salir; sin eso, la cabeza ya dice la hora y la llegada.
+
+6. **Toda la tarjeta abre, sin marcar nada** (enmienda ADR-307 § 8, Marco 30-11). Un solo control abre (el título,
+   un enlace cuya área es la tarjeta entera, `::after`), sin interactivos anidados; por encima solo quedan los
+   botones (llamar, mapa, comer, decidir la opción, la salida) y las filas de la escaleta que abren lo suyo. Una
+   fila que no abre nada deja pasar el toque a la tarjeta. Al pasar el ratón el título no se subraya y la tarjeta no
+   cambia de color; la fila de la escaleta vuelve al resaltado sutil de antes (`--surface-focus-row-hover`), nunca
+   un subrayado.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`: las claves de consulta son las de siempre
+(`['schedule', target, id]`).
+
+**Sin probar.** El E2E afectado (`desk.spec`, «the card opens the day, or its one thing») se ha actualizado sin correr.
+
+**Cómo se revierte.** Revertir el commit: la tarjeta vuelve a abrir siempre la ficha del día.

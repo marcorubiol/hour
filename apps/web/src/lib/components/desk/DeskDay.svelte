@@ -69,6 +69,9 @@
   import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
   import { dayHead, dayWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
+  import { holdPast, soleThing } from '$lib/day-things';
+  import HoldDecide from '$lib/components/HoldDecide.svelte';
+  import { addToast } from '$lib/components/Toast.svelte';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
   import { fichaPieces } from '$lib/ficha';
   import { page } from '$app/state';
@@ -339,6 +342,12 @@
         ])
       : []),
   ]);
+  /** The focus when it is a date (not a trip) that says where it is. */
+  let placedDate = $derived.by(() => {
+    if (focus?.ref.of !== 'date') return null;
+    const d = focus.ref.row as DateEvent;
+    return d.kind !== 'travel_day' && (d.venue_name || d.city) ? d : null;
+  });
   /** Where «Mapa» goes; the link picks the app (ADR-206): the venue of the
       day's show, else the end of the leg the piece is on. */
   let mapParts = $derived.by(() => {
@@ -348,6 +357,9 @@
     }
     if (actionPerf) return [actionPerf.venue_name, actionPerf.city];
     if (focus?.what.of === 'stage') return [stagePlace(focus.what.stage.to_city, focus.what.stage.to_place)];
+    // A rehearsal, a press call, another date with its place: its map, as a show's.
+    const d = placedDate;
+    if (d) return [d.venue_name, d.city];
     return [];
   });
   let map = $derived(mapsHref(mapParts) !== null);
@@ -361,21 +373,56 @@
       const city = focus.what.stage.to_city || stagePlace(focus.what.stage.to_city, focus.what.stage.to_place);
       if (city) return t('stay.city_map', locale, { city });
     }
+    // «Mapa · Nau Ivanow»: what it opens, by its name.
+    if (placedDate) return t('stay.city_map', locale, { city: placedDate.venue_name || placedDate.city || '' });
     return t('ahora.map', locale);
   });
-  /** The headline's door (ADR-307, amends ADR-223): the card is the day, so it
-      opens the day's ficha, with several shows too. Each row opens its own. */
-  let headHref = $derived(agenda && focus ? peekHref({ kind: 'day', day: agenda.day }, page.url) : undefined);
+  /** The headline's door (ADR-309, amends ADR-307 § 4): a day of one thing
+      opens that thing's ficha, which edits in its place (its state, its day,
+      its place); a day of two or more opens the day's, and each row its own. */
+  let sole = $derived(agenda ? soleThing(agenda.points) : null);
+  let headHref = $derived(
+    agenda && focus ? ((sole ? pulseSlip(sole.ref, agenda.day, slipCtx).href : null) ?? peekHref({ kind: 'day', day: agenda.day }, page.url)) : undefined,
+  );
   // Without its project (read through a bolo: a guest) nobody here edits «quién va».
   let whoHref = $derived(gig && actionSlip?.href && actionPerf?.project ? `${actionSlip.href}#who-goes` : null);
   /* «Tablón · 3 nuevos» (plan 2026-10-22 § 3.3): only when it has news. */
   let boardHref = $derived(actionSlip?.href && boardNew > 0 ? `${actionSlip.href}#board` : null);
+
+  /* «OPCIÓN · PLAZO PASADO» (revisión 30-11): what the card says it lets you
+     decide, with one touch; «Deshacer» in a toast, as «Liberar» on Hoy. */
+  let pastHold = $derived.by(() => {
+    if (!agenda || !focus || showsDay(agenda) || focus.ref.of !== 'performance') return null;
+    const sl = pulseSlip(focus.ref, agenda.day, slipCtx);
+    return sl.cert === 'hold' && holdPast(sl.hold, today) ? (focus.ref.row as PerformanceEvent) : null;
+  });
+  function holdSaved(next: 'confirmed' | 'cancelled', undo: () => Promise<void>) {
+    addToast({
+      tone: 'success',
+      message: t(next === 'confirmed' ? 'desk.hold_confirmed' : 'desk.hold_released', locale),
+      duration: 8000,
+      action: {
+        label: t('ui.undo', locale),
+        run: () =>
+          void undo().then(
+            () => addToast({ tone: 'info', message: t('ui.undone', locale) }),
+            (err: unknown) => addToast({ tone: 'danger', title: t('ui.not_undone', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
+          ),
+      },
+    });
+  }
+  const holdFailed = (message: string) => addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message });
 
   /* THE HEAD (ADR-202 § 4, ADR-207, ADR-234, ADR-256): whose and its hour,
      the line under it and how long; with several shows the day's; your
      first stop when the list names you. `$lib/day-head` writes it, for this
      card and for the ficha it grows into (ADR-307). */
   let head = $derived(agenda && focus ? dayHead(agenda, { locale, viewerTz, slipCtx, day: agenda.day, now, me, today }) : null);
+  /* ONE FACT, ONCE (revisión 30-11): the row the head already says («Coche ·
+     Barcelona → Girona · llega 10h45») is not said again in the running order
+     under it. With several shows the head is the day, and «tu hora» is your
+     stop: then every row stays. */
+  let headSaid = $derived(agenda && agenda.focus !== null && !showsDay(agenda) && !head?.yours ? agenda.focus : -1);
   let headEye = $derived(head?.eye ?? '');
   let headWhat = $derived(head?.what ?? '');
   let headAt = $derived(head?.at ?? '');
@@ -518,7 +565,9 @@
      Google's hour when that is later), the agenda says you are driving: the
      line and its notice go, so «sal ya» never nags whoever already left. */
   let leaveUntil = $derived(road?.depart_at ? Math.max(Date.parse(road.depart_at), leaveMs + 10 * 60_000) : leaveMs + 10 * 60_000);
-  let leaveShown = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
+  /* «Salís a las…» only when it adds to the head, which already says the
+     leg's hour and arrival: the traffic, or the notice to go (revisión 30-11). */
+  let leaveOn = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
   const shortHour = (iso: string, tz: string | null) => hour(iso, tz).replace(/^0(\d)/, '$1');
   let leaveLine = $derived(
     leave && road
@@ -527,8 +576,9 @@
   );
   let leaveHow = $derived(leave ? (leave.traffic ? t('leave.traffic', locale, { dur: duration(Math.round(leave.seconds / 60)) }) : t('leave.no_traffic', locale)) : '');
   /* The active notice (Neon on G3): in the half hour before, and «sal ya». */
-  let leaveNow = $derived(leave && leaveShown ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
+  let leaveNow = $derived(leave && leaveOn ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
   let leaveNotice = $derived(leaveNow ? (leaveNow.kind === 'now' ? t('leave.now', locale) : t('leave.soon', locale, { m: leaveNow.minutes })) : '');
+  let leaveShown = $derived(leaveOn && Boolean(leave?.traffic || leaveNotice));
   $effect(() => {
     hurry = Boolean(leaveNotice);
   });
@@ -573,6 +623,9 @@
     const d = agenda?.points.find((p) => p.ref.of === 'date' && (p.ref.row as DateEvent).kind !== 'travel_day');
     return d ? { target: 'date', id: d.ref.row.id } : null;
   });
+  /** Which of the day's trips asks the location now (`TripDeparture`). */
+  let locAsk = $state<Record<string, boolean>>({});
+  let locAskShown = $derived(here.askable && dayTrips.some((d) => locAsk[d.trip.id]));
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
      the button, closed by a swipe, the ×, Esc or Back. */
@@ -780,7 +833,7 @@
             </li>
           {/if}
           {#each agenda.points as p, i (p.key)}
-            {#if (!many || !agenda.past[i]) && rowsShown.has(i)}
+            {#if (!many || !agenda.past[i]) && rowsShown.has(i) && i !== headSaid}
             {@const href = rowHref(p)}
             {@const w = rowPlace(p)}
             <!-- Several projects' shows (ADR-207): a show's own row says whose, not «Show». -->
@@ -817,8 +870,11 @@
       {/if}
       {@render tomorrow()}
 
-      <!-- 2 · What touches now: «Sales a las…», «¿A qué hora salís?» /
-           «Salimos ahora», «Llego tarde». -->
+      <!-- 2 · What touches now: an option past its deadline, decided here;
+           «Sales a las…», «¿A qué hora salís?» / «Salimos ahora», «Llego tarde». -->
+      {#if pastHold}
+        {#key pastHold.id}<HoldDecide id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
+      {/if}
       {#if leaveShown}
         <!-- G3: the morning's question, answered; with its notice on the day. -->
         <p class="piece__leave" data-testid="desk-leave">
@@ -836,6 +892,9 @@
           {locale}
           variant="piece"
           said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
+          onasklocation={(asks) => {
+            if (locAsk[d.trip.id] !== asks) locAsk = { ...locAsk, [d.trip.id]: asks };
+          }}
         />
       {/each}
       {#if lateShown && late && actionPerf}
@@ -974,6 +1033,20 @@
     </div>
   {/if}
 
+  {#if locAskShown}
+    <!-- THE ONE QUESTION ABOUT THE LOCATION (ADR-297 § 5), under the card in a
+         quiet line, never inside it: it doubled the card's height and pushed
+         «Mapa» down (revisión 30-11). Still explained, still asked once. -->
+    <div class="day__loc" data-testid="trip-departure-location">
+      <p class="day__loc-q">
+        <span>{t('departure.loc_q', locale)}</span>
+        <button type="button" class="day__loc-act hit" onclick={() => void here.allow()}>{t('departure.loc_yes', locale)}</button>
+        <button type="button" class="day__loc-act hit" onclick={() => here.answer('no')}>{t('departure.loc_no', locale)}</button>
+      </p>
+      <p class="day__loc-why">{t('departure.loc_why', locale)}</p>
+    </div>
+  {/if}
+
   {#if liked}
     <!-- G2, one touch after eating (Neon): «¿Os gustó Casa Pepe?». -->
     <div class="day__liked" data-testid="desk-liked">
@@ -1106,16 +1179,9 @@
   a.piece__what:focus-visible {
     text-decoration: none;
   }
-  /* The card opens the day (ADR-307): under the pointer its title says so
-     with a faint underline, nothing else moves. */
-  @media (hover: hover) and (pointer: fine) {
-    a.piece__what:hover {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-decoration-color: var(--surface-focus-faint);
-      text-underline-offset: 0.12em;
-    }
-  }
+  /* The whole card opens (revisión 30-11): the title is the one control and
+     the card its area (`::after`); under the pointer neither underlines nor
+     washes. Only the buttons and the rows, above it, have their own door. */
   a.piece__what:focus-visible {
     outline: none;
   }
@@ -1237,6 +1303,8 @@
     padding-block: var(--space-2xs);
     padding-inline: var(--space-xs);
     margin-inline: calc(-1 * var(--space-xs));
+    border-radius: var(--radius-s);
+    transition: background var(--transition);
   }
   .piece__row {
     --leg-faint: var(--surface-focus-muted);
@@ -1326,10 +1394,16 @@
     text-decoration-color: currentColor;
   }
   .piece__rowwhat {
-    position: relative;
-    z-index: 2;
     min-inline-size: 0;
     text-decoration: none;
+  }
+  /* Only a row with its own door stands over the card's: a row that opens
+     nothing lets the touch through to the card (revisión 30-11). */
+  a.piece__rowwhat,
+  button.piece__rowwhat,
+  .piece__day :global(a.piece__rowwhat) {
+    position: relative;
+    z-index: 2;
   }
   /* 44 px to the thumb without spacing the day out (review M8): the row's
      link reaches up and down to the touch target, invisibly. */
@@ -1339,13 +1413,11 @@
     inset-block: min(0px, calc((100% - var(--touch-target)) / 2));
     inset-inline: 0;
   }
-  /* A row opens its own ficha: its words underline, the row keeps its paper. */
+  /* A row opens its own ficha: the whole row lights quietly, as before
+     ADR-307 § 8 (Marco, 30-11); its words never underline. */
   @media (hover: hover) and (pointer: fine) {
-    a.piece__rowwhat:hover {
-      text-decoration: underline;
-      text-decoration-thickness: var(--line-hairline);
-      text-decoration-color: var(--surface-focus-faint);
-      text-underline-offset: 0.2em;
+    .piece__row:has(a.piece__rowwhat:hover) {
+      background: var(--surface-focus-row-hover);
     }
   }
   .piece__left-head {
@@ -1504,6 +1576,38 @@
     background: var(--signal-urgent-light);
     color: var(--signal-urgent-ink);
     font-weight: 600;
+  }
+  /* The location's question: a quiet line under the card (revisión 30-11). */
+  .day__loc {
+    display: grid;
+    gap: var(--space-2xs);
+    margin-block-start: var(--space-xs);
+    font-size: var(--text-s);
+  }
+  .day__loc-q {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-s);
+    margin: 0;
+    color: var(--text-color);
+  }
+  .day__loc-act {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: var(--line-hairline);
+    text-underline-offset: var(--link-underline-offset);
+    cursor: pointer;
+  }
+  .day__loc-why {
+    margin: 0;
+    color: var(--text-muted);
   }
   .day__liked {
     display: grid;

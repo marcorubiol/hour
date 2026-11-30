@@ -32,6 +32,10 @@
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
   import { dayAgenda, type AgendaPoint } from '$lib/day-agenda';
   import { dayHead, dayWords } from '$lib/day-head';
+  import { dayHolds, editHostOf, holdPast } from '$lib/day-things';
+  import { savedMark } from '$lib/saved-mark.svelte';
+  import HoldDecide from '$lib/components/HoldDecide.svelte';
+  import SavedLine from '$lib/components/SavedLine.svelte';
   import { scopePulseInput } from '$lib/hoy';
   import { usePins } from '$lib/stores/pins.svelte';
   import { buildLineIndex, buildProjectIndex, resolveScope, type NavWorkspace, type RawLine } from '$lib/nav';
@@ -95,22 +99,11 @@
   );
 
   // ── What the day holds: its trips, its performances, its other dates ───
-  function unique<T extends { id: string }>(rows: T[]): T[] {
-    const seen = new Set<string>();
-    return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
-  }
-  let datesOfDay = $derived(unique(agenda.points.filter((p) => p.ref.of === 'date').map((p) => p.ref.row as DateEvent)));
-  let trips = $derived(datesOfDay.filter((d) => d.kind === 'travel_day'));
-  let others = $derived(datesOfDay.filter((d) => d.kind !== 'travel_day'));
-  let perfs = $derived(
-    unique(
-      [...agenda.points]
-        .sort((a, b) => Number(b.main) - Number(a.main))
-        .filter((p) => p.ref.of === 'performance')
-        .map((p) => p.ref.row as PerformanceEvent),
-    ),
-  );
-  let main = $derived(perfs[0] ?? null);
+  let holds = $derived(dayHolds(agenda.points));
+  let trips = $derived(holds.trips);
+  let others = $derived(holds.others);
+  let perfs = $derived(holds.perfs);
+  let main = $derived(holds.main);
   const pointOf = (id: string) => agenda.points.find((p) => p.ref.row.id === id) ?? null;
   const tzOf = (id: string) => pointOf(id)?.tz || viewerTz;
   const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
@@ -148,8 +141,14 @@
   let loadAccess = $derived(logisticsLines(page?.logistics).load_access ?? null);
   let call = $derived(venueCall(page?.venue?.contacts));
 
-  /* Who may write the day's hotel: the running order's own answer. */
-  const editQuery = createQuery(ownedStore(() => scheduleQuery('performance', main?.id ?? '', Boolean(main))));
+  /* WHAT THE DAY EDITS, AND WHO MAY: its show, else its trip, else its other
+     date with a project. The hotel and «quién va» hang from it, and the
+     right is the server's own (`edit:performance` on its project, the rule
+     the hotel's insert and the running order's doc check), read from the
+     running order of that thing: with a trip or a rehearsal alone, too. */
+  let host = $derived(editHostOf(holds));
+  let editHost = $derived(host?.target === 'date' ? host.row : null);
+  const editQuery = createQuery(ownedStore(() => scheduleQuery(host?.target ?? 'performance', host?.row.id ?? '', Boolean(host))));
   let canEdit = $derived($editQuery.data?.can_edit === true);
   /* Where we meet to eat (ADR-308): the meals of the day's running order
      (its show's, else its first other day's), each a place with its hour. */
@@ -161,14 +160,16 @@
     ownedStore(() => placesByIdQuery(meals.map((m) => m.place_id).filter((x): x is string => Boolean(x)), locale)),
   );
   let mealPlaces = $derived(new Map(($mealNames.data?.items ?? []).map((p) => [p.id, p] as const)));
-  let stayProject = $derived(main?.project ?? trips.find((d) => d.project)?.project ?? others.find((d) => d.project)?.project ?? null);
+  let stayProject = $derived(main?.project ?? editHost?.project ?? null);
 
   // ── 3 · The places of the day, with their hour ─────────────────────────
   type Place = { key: string; at: string | null; what: string; label: string; map: (string | null | undefined)[]; sort?: string | null };
   let places = $derived.by((): Place[] => {
     const out: Place[] = [];
     for (const d of trips) {
-      const legs = (d.stages ?? []).filter((s) => s.depart_at || s.arrive_at);
+      // Its ends are its legs' even before they have an hour: a trip whose
+      // cities are only written on its legs still says where it goes.
+      const legs = d.stages ?? [];
       const first = legs[0];
       const last = legs[legs.length - 1];
       const tz = tzOf(d.id);
@@ -195,7 +196,8 @@
     }
     for (const d of others) {
       const pt = pointOf(d.id);
-      const label = [d.venue_name, d.city].filter(Boolean).join(' · ');
+      // Its name first («Ràdio Girona»), as the head says it, then its place.
+      const label = [...new Set([d.title, d.venue_name, d.city].filter(Boolean))].join(' · ');
       if (label) out.push({ key: d.id, at: pt?.at ? hour(pt.at, pt.tz) : null, what: kindLabel((d.kind as SlipKind) ?? 'other'), label, map: [d.venue_name, d.city], sort: pt?.at ?? null });
     }
     // «21h · Cena · Le Bibent», before the first place with a later hour.
@@ -217,6 +219,24 @@
     }
     return out;
   });
+
+  // ── 2 · An option past its deadline, decided here (revisión 30-11) ────
+  /* The card says «opción · plazo pasado»; the ficha lets you confirm it or
+     let it go with one touch. «Guardado · Deshacer» lives in the ficha, not
+     in the option's row: a let-go option leaves the day. */
+  let pastHolds = $derived(
+    perfs.filter((p) => {
+      const pt = pointOf(p.id);
+      const sl = pt ? pulseSlip(pt.ref, day, slipCtx) : null;
+      return sl?.cert === 'hold' && holdPast(sl.hold, today);
+    }),
+  );
+  const holdMark = savedMark();
+  let holdFail = $state('');
+  function holdSaved(_next: 'confirmed' | 'cancelled', undo: () => Promise<void>) {
+    holdFail = '';
+    holdMark.mark(() => void undo().catch((err: unknown) => (holdFail = err instanceof Error ? err.message : t('perf.unexpected', locale))));
+  }
 
   // ── 6 · What is missing, in one voice ──────────────────────────────────
   let stagesEl: HTMLElement | undefined = $state();
@@ -240,6 +260,14 @@
 </script>
 
 {#snippet nowPiece()}
+  {#each pastHolds as p (p.id)}
+    <div class="day-record__hold">
+      <p class="day-record__hold-q">{t('record.missing_hold', locale)}{perfs.length + trips.length + others.length > 1 ? ` · ${p.venue?.name ?? p.venue_name ?? p.city ?? ''}` : ''}</p>
+      <HoldDecide id={p.id} status={p.status} {locale} variant="piece" onsaved={holdSaved} onfailed={(m) => (holdFail = m)} />
+    </div>
+  {/each}
+  <SavedLine saved={holdMark} {locale} testid="day-hold-saved" />
+  {#if holdFail}<p class="day-record__hold-q" role="alert">{holdFail}</p>{/if}
   {#each trips as d (d.id)}
     <TripDeparture trip={d} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {now} {locale} act />
   {/each}
@@ -247,7 +275,8 @@
 
 {#snippet wherePiece()}
   <section class="ficha-section" aria-label={t('ficha.places', locale)} data-testid="day-places">
-    <h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>
+    <!-- No places, no heading: the hotel alone says «Noche» under nothing. -->
+    {#if places.length > 0 || loadAccess || call?.phone}<h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>{/if}
     {#each places as pl (pl.key)}
       <p class="ficha-row day-record__place">
         <span class="ficha-row__label" class:ficha-row__label--hour={Boolean(pl.at)}>{pl.at ?? pl.what}</span>
@@ -275,8 +304,8 @@
           projectId={stayProject.id}
           dayIso={day}
           performanceId={main?.id ?? null}
-          dateId={main ? null : (trips[0]?.id ?? null)}
-          city={main?.venue?.city ?? main?.city ?? trips[0]?.destination_city ?? null}
+          dateId={main ? null : (editHost?.id ?? null)}
+          city={main?.venue?.city ?? main?.city ?? (editHost ? (editHost.destination_city ?? editHost.city) : null) ?? null}
           country={main?.venue?.country ?? main?.country ?? null}
           {canEdit}
           {locale}
@@ -295,9 +324,9 @@
       </section>
     {/if}
     <FichaTalk performanceId={main.id} {conversation} boardHref={mainHref ? `${mainHref}#board` : null} {locale} />
-  {:else if trips[0]?.project}
+  {:else if editHost?.project}
     <section class="day-record__section" id="who-goes" aria-label={t('peek.who_goes', locale)}>
-      <WhoGoes target="date" id={trips[0].id} workspaceId={trips[0].project.workspace_id} commitments={trips[0].commitments} compact {locale} />
+      <WhoGoes target="date" id={editHost.id} workspaceId={editHost.project.workspace_id} commitments={editHost.commitments} compact editable={canEdit} {locale} />
     </section>
   {/if}
 {/snippet}
@@ -332,7 +361,16 @@
     </section>
   {/each}
   {#each others as d (d.id)}
-    <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={kindLabel((d.kind as SlipKind) ?? 'other')} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
+    {@const href = hrefOf(pointOf(d.id))}
+    <!-- Each thing of the day opens its own ficha, second in the sheet with
+         the pill back (ADR-300 § 3): a rehearsal too, not only a trip or a show. -->
+    <section class="ficha-section" aria-label={kindLabel((d.kind as SlipKind) ?? 'other')}>
+      <h2 class="block-title block-title--s ficha-section__head">
+        <span>{kindLabel((d.kind as SlipKind) ?? 'other')}</span>
+        {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-date">{d.title || d.venue_name || d.city || t('peek.kind_date', locale)}</a>{/if}
+      </h2>
+      <RunningOrder target="date" id={d.id} dayIso={day} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {locale} placing="stops" title={t('pass.day_title', locale)} next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null} />
+    </section>
   {/each}
 {/snippet}
 
@@ -354,9 +392,9 @@
       {sub}
       label={t('peek.kind_day', locale)}
       testid="day-ficha"
-      now={trips.length > 0 ? nowPiece : undefined}
+      now={trips.length > 0 || pastHolds.length > 0 || holdMark.current || holdFail ? nowPiece : undefined}
       where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
-      who={main || trips[0]?.project ? whoPiece : undefined}
+      who={main || editHost?.project ? whoPiece : undefined}
       detail={agenda.points.length > 0 ? detailPiece : undefined}
       {missing}
       money={main?.project ? moneyPiece : undefined}
@@ -373,6 +411,14 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-s);
+    }
+    .day-record__hold {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .day-record__hold-q {
+      margin: 0;
+      font-weight: 500;
     }
     .day-record__what {
       color: var(--text-muted);

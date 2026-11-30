@@ -230,24 +230,34 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await expect(page.locator('#who-goes')).toBeVisible();
   });
 
-  // ADR-307: the card is the day's ficha folded; its title opens the ficha
-  // of the day in the sheet, and under the pointer nothing washes the card.
-  test('the card opens the day in the sheet, with the same title', async ({ page }) => {
+  // ADR-307 and ADR-309: the card is the day's ficha folded. A day of two or
+  // more things opens the day's ficha in the sheet, with the same title; a
+  // day of one opens that thing's ficha, which edits in its place. Under the
+  // pointer nothing washes the card.
+  test('the card opens the day, or its one thing, in the sheet', async ({ page }) => {
     await page.goto(DESK);
     await waitForLoaded(page);
     const card = page.getByTestId('desk-next');
     test.skip((await card.count()) === 0, 'Nothing today to draw the piece for.');
     const what = card.getByTestId('desk-next-what');
-    await expect(what).toHaveAttribute('href', /peek=day%2F\d{4}-\d{2}-\d{2}/);
+    const href = (await what.getAttribute('href')) ?? '';
+    const ofDay = /peek=day%2F\d{4}-\d{2}-\d{2}/.test(href);
+    if (!ofDay) expect(href).toMatch(/peek=date%2F|\/performance\//);
     const bg = await card.evaluate((el) => getComputedStyle(el).backgroundColor);
     await card.hover({ position: { x: 8, y: 8 } });
     expect(await card.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(bg);
     const title = (await what.innerText()).trim();
     await what.click();
     const peek = page.getByTestId('peek');
-    await expect(peek.getByTestId('day-ficha')).toBeVisible({ timeout: 15_000 });
-    await expect(peek.getByTestId('ficha-title')).toHaveText(title);
-    await expect(peek.getByTestId('peek-where')).toHaveText(/^Today · \S+ \d{1,2} \S+$/);
+    await expect(peek).toBeVisible({ timeout: 15_000 });
+    if (ofDay) {
+      await expect(peek.getByTestId('day-ficha')).toBeVisible({ timeout: 15_000 });
+      await expect(peek.getByTestId('ficha-title')).toHaveText(title);
+      await expect(peek.getByTestId('peek-where')).toHaveText(/^Today · \S+ \d{1,2} \S+$/);
+    } else {
+      await expect(peek.getByTestId('day-ficha')).toHaveCount(0);
+      await expect(peek.getByTestId('ficha-title')).toBeVisible({ timeout: 15_000 });
+    }
     await page.keyboard.press('Escape');
     await expect(peek).toBeHidden();
   });
