@@ -99,7 +99,7 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 ## Arquitectura
 
 SvelteKit 2 + Svelte 5 + TypeScript + Vite · Cloudflare Workers + R2 + Durable Objects (`y-partyserver`) · Supabase
-Cloud (Postgres 17, Auth, RLS, Realtime, pgmq) · Valibot, TanStack Query, Vitest, Playwright, Sentry. Monorepo pnpm:
+Cloud (Postgres 17, Auth, RLS, Realtime solo para presencia; pgmq y pg_cron no instalados, comprobado el 30-11) · Valibot, TanStack Query, Vitest, Playwright, Sentry. Monorepo pnpm:
 `apps/web` y `apps/collab`. Valores públicos de Supabase en `apps/web/.env`; secretos en `.env.test`, Keychain o
 Wrangler (`build/setup.md`, `build/runbooks/test-user-setup.md`).
 

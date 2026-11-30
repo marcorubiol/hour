@@ -39,6 +39,10 @@
 
 23. [Editor de correos para invitar al público](2026-11-email-builder.md): Templatical, GrapesJS-mjml, Easy Email, EmailBuilder.js, Maily, React Email editor, Unlayer, Mosaico; MJML y react-email como motores. Licencias, actividad, encaje en Svelte 5, R2, i18n, prueba con peso medido. Recomienda Templatical; lo grande es la audiencia de público. 2026-11-01.
 
+## Infraestructura (`infra/`)
+
+- `infra/2026-11-30-coste-base-al-escalar.md`: coste de Supabase al escalar (10 a 2.000 compañías) frente a Neon, autoalojado y Postgres gestionado; qué depende de Supabase y cómo no quedar atrapados.
+
 ## Scope
 
 - Europe, centred on Spain / Catalonia. France, Germany, Benelux, UK, Nordics as touring destinations.

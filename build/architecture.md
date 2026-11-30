@@ -36,7 +36,7 @@ Road sheet es una proyección de performance y sus relaciones, no otra entidad.
 | Build/runtime web | Vite + `@sveltejs/adapter-cloudflare` + Worker `hour-web` |
 | Server state | TanStack Query |
 | Validación | Valibot en fronteras `+server.ts` |
-| Base/Auth | Supabase Cloud, Postgres 17, Auth, RLS, Realtime, pgmq |
+| Base/Auth | Supabase Cloud, Postgres 17, Auth, RLS, Realtime (solo presencia; pgmq y pg_cron no instalados, 30-11) |
 | Data access | Cliente PostgREST fino sobre `fetch`; JWT reenviado explícitamente |
 | Media | Cloudflare R2 |
 | Colaboración | Yjs + `y-partyserver` sobre Durable Object `hour-collab` |
