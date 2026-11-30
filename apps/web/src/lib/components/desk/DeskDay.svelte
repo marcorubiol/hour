@@ -1059,10 +1059,11 @@
         <svelte:element this={headHref ? 'a' : 'span'} href={headHref} class="piece__what" data-testid="desk-next-what"
           ><Phrase phrase={headPhrase} {leans} /></svelte:element
         >
-        {#if gapTrip}<HourGap chooser={gapLive ? chooserOf(gapTrip.id) : null} urgent={gapLive && cardAmber.holds} {locale} testid="desk-hour-gap" />{:else if headAt}<span
-            class="piece__at">{headAt}</span
-          >{/if}
+        {#if !gapTrip && headAt}<span class="piece__at">{headAt}</span>{/if}
       </div>
+      <!-- The gap of a missing hour, a line of text under the phrase (30-11):
+           the phrase keeps its whole line, here and in the sheet's head. -->
+      {#if gapTrip}<HourGap chooser={gapLive ? chooserOf(gapTrip.id) : null} urgent={gapLive && cardAmber.holds} {locale} testid="desk-hour-gap" />{/if}
       {#if sub || rest}
         <div class="piece__sub">
           <span class:guess={leans}>{sub}</span>
@@ -1384,8 +1385,8 @@
   .piece--hollow .piece__eye {
     color: var(--text-faint);
   }
-  /* The phrase and its hour, one size (rule 6, ADR-310). The gap of a
-     missing hour drops under the phrase when the line has no room. */
+  /* The phrase and its hour, one size (rule 6, ADR-310): the one headline
+     of the card. The gap of a missing hour goes under it, at text size. */
   .piece__lead {
     display: flex;
     flex-wrap: wrap;
@@ -1397,12 +1398,9 @@
     line-height: 1.02;
   }
   .piece__what {
-    flex: 1 1 10rem; /* the phrase's least before the gap drops under it */
+    flex: 1 1 10rem; /* the phrase's least before its hour drops under it */
     min-inline-size: 0;
     text-wrap: balance;
-  }
-  .piece__lead :global(.gap) {
-    align-self: center;
   }
   /* The whole piece is a door (desktop and mobile): clicking/tapping anywhere
      on the card opens the headline's pase; nested links and action buttons sit
@@ -1439,7 +1437,7 @@
      its place and hollow, but what waits and what comes lead the screen. */
   .piece--hollow .piece__lead {
     color: var(--heading-color);
-    font-size: var(--text-xl);
+    font-size: var(--text-xl) /* headline: the hollow piece, never beside the full one */;
   }
   .piece--hollow {
     gap: var(--space-xs);

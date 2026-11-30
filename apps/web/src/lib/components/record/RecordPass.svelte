@@ -525,7 +525,7 @@
       white-space: nowrap;
     }
     .pass__time--date {
-      font-size: var(--display-pass-day);
+      font-size: var(--display-pass-day) /* headline: the day in the hour's place, never both */;
     }
     /* The end of a range, under the figure: the date's voice, in its ink. */
     .pass__until {
@@ -544,7 +544,7 @@
     }
     .pass__show {
       font-family: var(--font-display);
-      font-size: var(--display-pass-show);
+      font-size: var(--display-pass-show) /* headline: the pass's show under its hour (brief ficha-pase) */;
       line-height: 1.05;
       text-wrap: balance;
     }

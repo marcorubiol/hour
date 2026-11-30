@@ -969,7 +969,7 @@
       padding-block-end: var(--space-2xs);
       border-block-end: var(--line-hairline) solid var(--month-rule);
       font-family: var(--font-display);
-      font-size: var(--text-xl);
+      font-size: var(--text-xl) /* headline: the month's divider, a row of its own between days */;
       font-weight: 400;
       color: var(--text-color);
     }

@@ -536,7 +536,7 @@
 
     .login__quote-text {
       font-family: var(--font-display);
-      font-size: var(--text-xxl);
+      font-size: var(--text-xxl) /* headline: the quote, on the other half of the page */;
       font-weight: 400;
       letter-spacing: var(--heading-letter-spacing);
       line-height: 1.2;

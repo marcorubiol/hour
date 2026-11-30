@@ -68,7 +68,7 @@
     font-size: var(--text-xl);
   }
   .brand--l {
-    font-size: var(--text-xxl);
+    font-size: var(--text-xxl) /* headline: a size of the mark, one per use */;
   }
 
   a.brand:hover {

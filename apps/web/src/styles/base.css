@@ -2443,6 +2443,21 @@
     --leg-faint: var(--surface-focus-muted);
   }
 
+  /* Paper inside the piece (30-11): a menu that drops from the dark head
+     (the state, «Elegir bolo») is paper, with the page's ink. Inherited, it
+     drew the piece's light ink on paper: «Hold» and «Done» unreadable. */
+  .on-focus .menu {
+    --text-color: var(--paper-text-color);
+    --heading-color: var(--paper-heading-color);
+    --text-muted: var(--paper-text-muted);
+    --text-faint: var(--paper-text-faint);
+    --border-color-light: var(--paper-border-color-light);
+    --border-color-dark: var(--paper-border-color-dark);
+    --signal-urgent: var(--paper-signal-urgent);
+    --focus-color: var(--paper-focus-color);
+    color: var(--text-color);
+  }
+
   /* Record — a record's page (ADR-139 § 4): its blocks in one column from
      the lens's own left edge and at the lens's width (both are
      .shell__content's), one rhythm between blocks. A record that keeps two

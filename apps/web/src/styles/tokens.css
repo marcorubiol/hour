@@ -363,6 +363,18 @@
     /* A row of the card that opens its own ficha, under the pointer: a quiet
        fill, never an underline (Marco, 30-11). */
     --surface-focus-row-hover: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
+    /* PAPER INSIDE THE PIECE (30-11): the page's ink, kept under other names,
+       so a menu that drops from the dark head (the state, the deal) reads as
+       paper again (`.on-focus .menu`, base.css). Resolved here, on the root,
+       after every theme: a theme moves them by moving the general tokens. */
+    --paper-text-color: var(--text-color);
+    --paper-heading-color: var(--heading-color);
+    --paper-text-muted: var(--text-muted);
+    --paper-text-faint: var(--text-faint);
+    --paper-border-color-light: var(--border-color-light);
+    --paper-border-color-dark: var(--border-color-dark);
+    --paper-signal-urgent: var(--signal-urgent);
+    --paper-focus-color: var(--focus-color);
     --surface-focus-mark-tint: 55%;
     --surface-focus-mark-ink-l: 0.96;
     /* The same piece with nothing in it: hollow, its edge only (§ 4). */
@@ -565,11 +577,21 @@
     /* Three display sizes with a role (ADR-202, design-system § Tokens):
        the clock of the frame (the largest figure outside the filled piece),
        the thing and its hour in the filled piece, the number of a day tile.
-       38 · 30 · 30 px at 390. The piece's phrase and its hour fit one
-       line at 390 («Función en Garonne · 21h», ADR-311): 30 px up to
-       533 px, the same 38.4 px as before at 1280. */
+       38 · 24 · 30 px at 390.
+       ONE THING AT HEADLINE SIZE (Marco, 30-11: «es grande, las cosas»):
+       the piece's phrase is the only headline of the card and of the head
+       of its sheet, and a step more contained than before, so «Viaje a El
+       Masnou» and its hour sit in one line at 390: 24 px there, 29.6 at
+       1280 (it was 30 and 38.4). */
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
-    --display-piece: clamp(1.875rem, 1.5rem + 1.125vw, 2.5rem);
+    --display-piece: clamp(1.5rem, 1.25rem + 0.75vw, 1.875rem);
+    /* Everything else of the piece at text size: the gap of a missing hour
+       is a line of text with its ring, and the acts reach 44 px on a touch
+       screen (40 under a pointer) with their word at body size and medium
+       weight, the big one a step of fill, not of size. */
+    --piece-text: var(--text-m);
+    --piece-control: max(var(--control-size-m), var(--touch-target));
+    --piece-act-weight: 500;
     /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
     --piece-act-min: 8.5rem;
     /* The hour column of a stop or a leg on the piece: «18h30» in mono, so
