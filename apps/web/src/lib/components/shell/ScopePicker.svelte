@@ -238,6 +238,26 @@
   :global(.pick.pick--chip:has(.mark)) {
     padding-inline-start: calc((var(--control-size-s) - var(--scope-mark)) / 2);
   }
+  /* WITH A WORD («Todo», «Personal», a person), the word gets the air of a
+     word: a word alone stands --space-m from both ends; after the company's
+     cell it stands --space-s from it, and from the caret, and the chip
+     closes at --space-m. Cells alone (a show, two) keep the tight measure:
+     the mark is the chip's end. A tour's title spends that air on itself:
+     the caret keeps its --space-s and the chip closes at --space-s, so
+     «Gira de otoño 2026» still fits whole at 390px. */
+  :global(.pick.pick--chip:is(:has(.pick__what), :has(.mark--full))) {
+    gap: var(--space-s);
+    padding-inline-end: var(--space-m);
+  }
+  :global(.pick.pick--chip:has(.pick__what)) {
+    padding-inline-start: var(--space-m);
+  }
+  :global(.pick.pick--chip:has(.mark--full):not(:has(.mark__chip))) {
+    --mark-name-gap: var(--space-s);
+  }
+  :global(.pick.pick--chip:has(.mark--full .mark__chip)) {
+    padding-inline-end: var(--space-s);
+  }
   /* Open, it turns over, and the company's cell takes a grey of the new
      paper. */
   :global(.pick.pick--chip[aria-expanded='true']) {
