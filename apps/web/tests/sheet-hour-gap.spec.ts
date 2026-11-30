@@ -71,13 +71,15 @@ test.describe('The hour gap in the sheet (ADR-319)', () => {
     const leg = await api(page, 'POST', `/api/dates/${trip}/stages`, {
       mode: 'car',
       from_city: 'Barcelona',
+      from_place: null,
       to_city: DEST,
+      to_place: null,
       depart_at: null,
       arrive_at: null,
       reference: null,
       notes: null,
     });
-    expect(leg.status).toBe(201);
+    expect(leg.status, JSON.stringify(leg.json)).toBe(201);
   });
 
   test.afterEach(async ({ page }) => {
