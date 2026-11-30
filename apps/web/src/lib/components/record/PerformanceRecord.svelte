@@ -47,6 +47,7 @@
   import type { KVObject } from '$lib/kv-lines';
   import { dayLabel, dayMonth, dayParts, dualTime, hourMark, localDayISO, viewerTimeZone, formatDay, dayInTz } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, tHere, setRecordSpace, tradeFor } from '$lib/i18n';
+  import { phraseText, showPhrase } from '$lib/phrase';
   import {
     HOLD_NOTICE_DEFAULT,
     PERFORMANCE_MENU_STATUSES,
@@ -1117,7 +1118,10 @@
      it is; without a project, the room, else the city). Where: the thumb's
      acts that take you somewhere (the dock, the hotel, the call); «Equipo»
      is in «quién» and «Compartir» in the detail. */
-  let fichaTitle = $derived(perf?.project?.name ?? perf?.venue?.name ?? perf?.venue_name ?? perf?.city ?? title);
+  /* THE PHRASE (ADR-310): «Función en Théâtre Garonne», the same as the card;
+     the project goes in the monogram, never in the headline. */
+  let fichaPhrase = $derived(perf ? showPhrase(perf, (k) => t(k, locale)) : null);
+  let fichaTitle = $derived(fichaPhrase ? phraseText(fichaPhrase) : title);
   let fichaDay = $derived(perf ? formatDay(perf.performed_at.slice(0, 10), { locale: LOCALE_TAG[locale] }) : '');
   let whereActs = $derived(passActs.filter((a) => a.id !== 'talk' && a.id !== 'team' && a.id !== 'sheet' && !a.onclick));
   /** What is missing, in the one voice of the list (`MissingBand`): a thing
@@ -1848,8 +1852,9 @@
       <Ficha
         {locale}
         project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null } : null}
-        eye={`${t('perf.label', locale)} · ${passWhen}`}
+        eye={passWhen ? passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1) : ''}
         title={fichaTitle}
+        phrase={fichaPhrase}
         at={startTime}
         label={t('pass.label', locale)}
         saved={headSaved}

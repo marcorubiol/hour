@@ -61,9 +61,17 @@
     /** Out: whether the one question about the location is due now. Hoy
         asks it in a line under its card, never inside it (revisión 30-11). */
     onasklocation?: (asks: boolean) => void;
+    /** THE GAP'S CHOOSER (ADR-310): with an id, the hour is asked from the
+        gap in the hour's place (`HourGap`, `popovertarget` this id) and the
+        big action is Hour's proposal, «Salir a las 9h»; without, the chips
+        in a row, as in the Agenda and «Mañana». */
+    chooser?: string | null;
+    /** Out: what this gives the host as its big action: the proposal
+        (`ask`, and the gap is live), «Salimos ahora» (`now`) or nothing. */
+    onlead?: (lead: 'ask' | 'now' | null) => void;
   }
 
-  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation }: Props = $props();
+  let { trip, tz, viewerTz, now, locale, variant = 'compact', act = false, said = false, onasklocation, chooser = null, onlead }: Props = $props();
 
   type Rights = { edit: boolean; go: boolean; tz: string; day: string; today: string; undo: boolean };
   type Answer = { rights: Rights; hours: string[]; arrive_by: string | null; trip_sec: number | null; origins: Origin[] };
@@ -134,6 +142,10 @@
   });
 
   let showAsk = $derived(asks && !local && rights?.edit === true);
+  /* HOUR'S PROPOSAL (ADR-310): the middle of the three (the usual hour, or
+     the one before the last on time), said in words, never by its blue alone. */
+  let proposal = $derived(ans && ans.hours.length ? ans.hours[Math.min(1, ans.hours.length - 1)]! : null);
+  let proposalWhy = $derived(ans?.arrive_by ? t('departure.proposed_arrive', locale, { time: hour(ans.arrive_by) }) : t('departure.proposed', locale));
   let showNow = $derived(acts && !local?.real && rights?.go === true && nowButtonShown(trip, zone, now.getTime()));
 
   let busy = $state(false);
@@ -273,6 +285,21 @@
   $effect(() => {
     onasklocation?.(showAskLocation && !proposing);
   });
+  $effect(() => {
+    onlead?.(chooser && showAsk && ans ? 'ask' : showNow && !proposing ? 'now' : null);
+  });
+  let chooserEl: HTMLElement | undefined = $state();
+  /* The chooser is paper: it lives under <body>, so it reads the page's
+     tokens and not the dark piece's it was opened from (the piece redefines
+     them for what sits on it, `.on-focus`). */
+  function onPaper(node: HTMLElement) {
+    document.body.appendChild(node);
+    return { destroy: () => node.remove() };
+  }
+  function pick(at: string) {
+    chooserEl?.hidePopover?.();
+    void save(at, false);
+  }
 </script>
 
 {#if line || showAsk || showNow || proposing || failure}
@@ -287,7 +314,31 @@
     {/if}
     {#if failure}<p class="tdep__fail" role="alert" data-testid="trip-departure-error">{failure}</p>{/if}
 
-    {#if showAsk && ans}
+    {#if showAsk && ans && chooser}
+      <!-- One touch: Hour's proposal is the big action; the gap opens the others. -->
+      {#if proposal}
+        <button type="button" class="tdep__lead" disabled={busy} onclick={() => void save(proposal!, false)} data-testid="trip-departure-propose">
+          <span class="tdep__lead-word">{t('departure.propose', locale, { time: hour(proposal) })}</span>
+          <span class="tdep__lead-why">{proposalWhy}</span>
+        </button>
+      {/if}
+      <div class="tdep__chooser" popover id={chooser} bind:this={chooserEl} use:onPaper style:position-anchor={`--${chooser}`} data-testid="trip-departure-chooser">
+        <p class="tdep__chooser-q">{to ? t('departure.ask_to', locale, { to }) : t('departure.ask', locale)}</p>
+        <div class="tdep__chooser-opts" role="group" aria-label={t('departure.ask_aria', locale)}>
+          {#each ans.hours as h (h)}
+            <button type="button" class="tdep__chip" class:tdep__chip--proposed={h === proposal} disabled={busy} onclick={() => pick(h)} data-testid="trip-departure-chip"
+              >{hour(h)}{#if h === proposal}<small>{t('departure.chip_proposed', locale)}</small>{/if}</button
+            >
+          {/each}
+        </div>
+        {#if proposal}<p class="tdep__chooser-note">{proposalWhy}</p>{/if}
+        <form class="tdep__other tdep__other--chooser" onsubmit={(e) => { submitOther(e); chooserEl?.hidePopover?.(); }}>
+          <label class="tdep__other-label">{t('departure.other_hour', locale)}
+            <input class="tdep__time" type="time" bind:value={otherValue} required /></label>
+          <button type="submit" class="tdep__opt tdep__opt--on" disabled={busy || !otherValue}>{t('departure.other_set', locale)}</button>
+        </form>
+      </div>
+    {:else if showAsk && ans}
       <div class="tdep__ask" role="group" aria-label={t('departure.ask_aria', locale)} data-testid="trip-departure-ask">
         <span class="tdep__q">{to ? t('departure.ask_to', locale, { to }) : t('departure.ask', locale)}</span>
         <div class="tdep__opts">
@@ -318,7 +369,7 @@
           <button type="button" class="tdep__opt" onclick={dismiss}>{t('departure.seems_no', locale)}</button>
         </div>
       </div>
-    {:else if showNow}
+    {:else if showNow && !(chooser && showAsk)}
       <button type="button" class="tdep__now" disabled={busy} onclick={() => void save(new Date().toISOString(), true)} data-testid="trip-departure-now">
         <span class="tdep__now-word">{t('departure.now', locale)}</span>
         <span class="tdep__now-hint">{t('departure.now_hint', locale)}</span>
@@ -370,7 +421,7 @@
       --tdep-rule: var(--surface-focus-rule);
       --tdep-act: var(--surface-focus-act);
       --tdep-act-hover: var(--surface-focus-act-hover);
-      --tdep-scheme: dark;
+      --tdep-scheme: var(--surface-focus-scheme);
       color: var(--tdep-ink);
     }
     .tdep__ask,
@@ -426,6 +477,124 @@
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-xs);
+    }
+    /* THE PROPOSAL, the piece's big action (ADR-310): «Propuesto» is the soft
+       blue (signal table), and it says so in words under it. */
+    .tdep__lead {
+      display: grid;
+      justify-items: center;
+      gap: var(--space-2xs);
+      inline-size: 100%;
+      min-block-size: var(--pass-act-gig);
+      padding: var(--space-s) var(--space-m);
+      border: 0;
+      border-radius: var(--radius-l);
+      background: var(--suggest-on-focus);
+      color: var(--tdep-ink, inherit);
+      font: inherit;
+      text-align: center;
+      cursor: pointer;
+    }
+    .tdep__lead:disabled {
+      opacity: 0.6;
+    }
+    .tdep__lead-word {
+      font-size: var(--text-l);
+      font-weight: var(--lead-weight);
+      line-height: 1.25;
+    }
+    .tdep__lead-why {
+      font-size: var(--text-s);
+      color: var(--tdep-faint, var(--text-muted));
+    }
+    /* THE CHOOSER: a popover over the gap (on paper, wherever it opens);
+       centred where anchors are not known. */
+    .tdep__chooser {
+      inline-size: min(var(--chooser-inline), calc(100vw - 2 * var(--gutter)));
+      padding: var(--space-m);
+      border: var(--line-hairline) solid var(--dialog-edge);
+      border-radius: var(--radius-l);
+      background: var(--dialog-paper);
+      color: var(--text-color);
+      box-shadow: var(--box-shadow-3);
+      color-scheme: normal;
+    }
+    .tdep__chooser:popover-open {
+      display: grid;
+      gap: var(--space-s);
+    }
+    @supports (position-area: block-end) {
+      .tdep__chooser {
+        inset: auto;
+        margin: var(--space-xs) 0;
+        position-area: block-end span-inline-start;
+        position-try-fallbacks: flip-block, flip-inline;
+      }
+    }
+    .tdep__chooser-q {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      line-height: 1.15;
+      color: var(--heading-color);
+    }
+    .tdep__chooser-note {
+      margin: 0;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+    }
+    .tdep__chooser-opts {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-xs);
+    }
+    .tdep__chip {
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: var(--space-2xs);
+      min-block-size: var(--pass-act-gig);
+      padding: var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: none;
+      color: var(--text-color);
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      line-height: 1;
+      cursor: pointer;
+    }
+    .tdep__chip:hover {
+      background: var(--bg-hover);
+    }
+    .tdep__chip--proposed {
+      border-width: var(--line);
+      border-color: var(--suggest-edge);
+      background: var(--suggest-wash);
+      color: var(--suggest-ink);
+    }
+    .tdep__chip small {
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+    }
+    .tdep__other--chooser {
+      align-items: end;
+    }
+    .tdep__other-label {
+      display: grid;
+      gap: var(--space-2xs);
+      font-size: var(--text-s);
+      color: var(--text-muted);
+    }
+    .tdep__other--chooser .tdep__time {
+      color-scheme: normal;
+      color: var(--text-color);
+      border-color: var(--border-color-dark);
+    }
+    .tdep__other--chooser .tdep__opt {
+      background: none;
+      color: var(--text-color);
+      border-color: var(--text-color);
     }
     .tdep__time {
       flex: 0 1 auto;

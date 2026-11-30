@@ -73,6 +73,9 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Por qué:** la hora es la mitad del hecho, no un detalle; y una cuenta atrás grande mete prisa.
 - **Decisión:** 146, pedido de Marco: «la hora al tamaño de la cosa, no solo la cuenta atrás».
 - **Enmienda (ADR-207):** a la izquierda va de quién es, no qué es; la palabra baja a la segunda línea (regla 19).
+- **Enmienda (ADR-310, Marco 30-11):** a la izquierda va la frase (regla 19), y la hora grande es siempre la del evento,
+  también mientras haces algo: el «hasta 19h» va en la parada en la que estás, y debajo de la frase, cuánto falta para el
+  evento o cuánto queda. Si falta la hora, en su sitio hay un hueco que se rellena ahí («◌ Salida --:-- Ponla»).
 
 ### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
 
@@ -137,10 +140,13 @@ S1 el tono es `--signal-urgent` y vale una vez por pantalla (regla 20).
 - **Decisión:** boceto final, cerrado por Marco. Tokens: la familia de estado que ya existe (`--warning`,
   `--tone-warning-fg`).
 
-### 13. Lo de ahora va al alcance del pulgar. DECIDIDO (por el boceto)
+### 13. Lo de ahora va al alcance del pulgar. DECIDIDO (por el boceto; ADR-310)
 
 Las acciones de la pieza llena (Llamar, Mapa, Hoja) van en una fila a todo el ancho, de igual tamaño, al pie de la
-pieza.
+pieza. **Desde ADR-310:** una acción grande y dos pequeñas. La grande es lo que toca ahora (llamar a la sala el día de
+función, el mapa del ensayo, comer un día libre, la hora que propone Hour para un viaje sin hora, «Salimos ahora»), con
+un paso más de relleno y de peso (`--surface-focus-act-lead`, `--lead-weight`); las dos pequeñas, iguales. Lo demás, en
+la ficha. Debajo, «Falta» en una línea: la primera cosa con su verbo, que se resuelve de un toque, y «+n».
 - **Por qué:** el día de bolo el teléfono se usa con una mano.
 - **Decisión:** boceto final, día de bolo; recoge las tres acciones de Ahora (ADR-146 § 1).
 
@@ -216,7 +222,14 @@ para el grano, la cursiva es la duda; con papel, el grano la acompaña. El monog
 - **Por qué:** una duda, una forma, en cualquier tamaño (del raíl a 9 px a la pieza a 39 px).
 - **Decisión:** la regla vivía en `Slip.svelte`; Marco eligió el arreglo de la pieza de Hoy el 14-11 (ADR-207).
 
-### 19. La pieza dice de quién es; con varias funciones, ninguna pesa más. DECIDIDO
+### 19. La pieza dice qué es y dónde, en una frase; con varias funciones, ninguna pesa más. DECIDIDO (enmendada por ADR-310)
+
+**Desde ADR-310 (Marco, 30-11):** el titular de la pieza llena, en la tarjeta de Hoy y en la cabeza de su ficha, es la
+frase: el tipo en peso fino y tenue y el sitio o nombre propio con peso, «Viaje a **Palma**», «Función en el **Théâtre
+Garonne**», «Ensayo en **Nave 4**», con su hora a la derecha al mismo tamaño. El proyecto lo dice el monograma, en la
+línea de arriba, nunca el titular. Sin sitio, el tipo solo. Una sola fuente para la tarjeta y la ficha (`$lib/phrase`,
+`Phrase.svelte`); el contraste de los dos pesos es de tema (`--phrase-kind-weight`, `--phrase-place-weight`). Con dos o
+más funciones, «2 funciones» (y «en {ciudad}» si es una). Lo de abajo es la regla de origen, sustituida en el titular.
 
 Con una sola función hoy, el titular de la pieza llena es el proyecto (sin proyecto, la sala y si no la ciudad); la
 palabra del momento baja a la segunda línea con la sala. Con dos o más, la pieza no elige: el titular es el proyecto si
@@ -292,6 +305,11 @@ No se tocan en esta tarea. El carril los añade en `tokens.css`, en claro, oscur
 - **Tres tamaños display con nombre:** la hora del marco, la cosa y su hora en la pieza llena, el número de la ficha.
   Hoy el reloj lee `--text-xl` (20 a 25 px) y el boceto pinta 38, 34 y 30 px a 390. Ningún token de la escala actual
   es un rol de estos.
+- **Los de la tarjeta v2 (ADR-310), ya en `tokens.css`:** `--phrase-kind-weight`, `--phrase-place-weight`,
+  `--heading-text-transform` (sin declarar en el tema estándar: los títulos heredan), `--signal-urgent-weight`,
+  `--lead-weight`, `--surface-focus-act-lead`, `--suggest-on-focus`, `--surface-focus-scheme`, `--signal-clash-style`,
+  `--step-hour` y `--chooser-inline`. Las superficies del oscuro siguen a `--base`, y `.on-focus` redefine los tokens
+  generales de texto, raya, prisa y foco: lo de dentro no necesita saber que está sobre la pieza.
 - **El grosor del trazo de una marca dibujada** (`--mark-stroke` o el nombre que el carril elija): hoy solo están las
   `--line-*` generales, y la regla 14 pide que un tema lo cambie sin tocar las rayas.
 - **El ancho de una ficha de la tira** (el boceto, 37 % del ancho, para que asome la tercera).
@@ -307,6 +325,13 @@ recientes del ámbito, Ahora en escritorio, y si el pulso permite contar lo tuyo
 Al aplicar estas reglas a la primera pantalla que no es Hoy (147, momento 2), y con el segundo tema (147, momento 3):
 lo que el tema punk no pueda decir sin tocar un componente es una regla mal escrita.
 
+
+### 23. Ningún estado solo por color. DECIDIDO (ADR-310, la primera versión es para personas con TDAH)
+
+Cada señal tiene una marca que no es color: falta = el aro punteado (`.missing-dot`); prisa = ámbar y un paso de peso
+(`--signal-urgent-weight`); ahora = la palabra «Ahora» con un paso de peso, y en la tira la raya gruesa; propuesto = la
+palabra («Propuesta de Hour», «propuesta»); equipo = candado y borde discontinuo; un choque dibujado en raya, su estilo
+de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tema en blanco y negro se lee igual.
 
 ## Reglas de oficio para cualquier agente (venían de la memoria de Claude, 30-11)
 

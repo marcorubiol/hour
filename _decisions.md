@@ -10256,3 +10256,52 @@ cabeza, y la mayoría de los días tienen una sola cosa.
 **Sin probar.** El E2E afectado (`desk.spec`, «the card opens the day, or its one thing») se ha actualizado sin correr.
 
 **Cómo se revierte.** Revertir el commit: la tarjeta vuelve a abrir siempre la ficha del día.
+
+## [2026-11-30] ADR-310 · La tarjeta de Hoy dice una frase: qué es y dónde, la hora del evento, el hueco de lo que falta y «Falta» al pie (enmienda las reglas 6, 13 y 19 del sistema de diseño, ADR-207 y ADR-307 § 1)
+
+**Contexto.** La tarjeta respondía «de quién es y a qué hora»: el titular era el proyecto («Gota · sin hora») y el tipo
+de cosa iba en lo más pequeño. Un viaje sin hora se leía dos veces. Diseño aprobado: la v2 de
+`build/coordination/tarjeta-desde-cero/` (fuera de git), con los informes de `tarjeta-revision-2911/`. Marco eligió el
+30-11 las tres opciones recomendadas de su nota. La primera versión es para personas con TDAH (`build/product-brief.md`).
+
+**Decisión.**
+1. **El titular es la frase.** El tipo en fino y el sitio o nombre propio con peso: «Viaje a **Palma**», «Función en
+   **Théâtre Garonne**», «Ensayo en **La Nau**», «Prensa con **Radio Garonne**», «Sesión de fotos en **el almacén**»
+   (lo que no tiene tipo propio habla con lo que escribió quien lo creó; nunca «Otros»). Con su hora a la derecha al
+   mismo tamaño. El proyecto lo dice el monograma, en la línea de arriba. Una fuente, `$lib/phrase` (con test), y un
+   dibujo, `Phrase.svelte`, para la tarjeta (`$lib/day-head`) y la cabeza de cada ficha (`Ficha` gana `phrase`; la usan
+   `DateRecord`, `PerformanceRecord` y `DayRecord`). Con dos o más funciones, «2 funciones» («en {ciudad}» si es una).
+   Una opción se inclina entera, con el «?» pegado a la palabra («Función? en Teatre Municipal»).
+2. **La línea de arriba dice cuándo, desde ahora:** «Ahora» (con un paso de peso), «En 1 h 20 min», «Cena en 55 min» si
+   lo siguiente es un momento de la función, «Hoy» si no hay hora; «Lo siguiente» desaparece. Debajo de la frase, lo que
+   no dice (la ciudad, «Hasta 14h», un viaje por sus modos y su llegada) y a la derecha cuánto falta para el evento.
+3. **La hora grande es la del evento**, también mientras haces algo; la parada en la que estás dice «hasta 19h».
+4. **Lo que falta es un hueco en su sitio.** Un viaje sin hora tiene en el sitio de la hora «◌ Salida --:-- Ponla»
+   (`HourGap`), que abre encima un elegidor (`popover`, anclado al hueco donde se puede) con las tres horas de Hour, la
+   propuesta en el azul de «Propuesto» y dicha en palabras («propuesta»), y «Otra hora». La acción grande ya es la
+   propuesta: «Salir a las 21h · Propuesta de Hour» (`TripDeparture`, `chooser` y `onlead`). La cabeza de la ficha del
+   viaje tiene el mismo hueco.
+5. **Una acción grande y dos pequeñas.** La grande es lo que toca ahora: llamar a la sala el día de función, el mapa de
+   un ensayo, comer un día libre, la propuesta o «Salimos ahora» de un viaje; las pequeñas, las dos siguientes. «Quién
+   va →» deja la tarjeta (está en la ficha).
+6. **«Falta» al pie de la plegada** (enmienda ADR-307 § 1): una línea con la primera cosa, su verbo y «+n» (que abre la
+   ficha). «Voy» y «confirmar» se resuelven de un toque, con «Guardado · Deshacer» en la línea; lo que pide un formulario
+   lleva a la ficha. Ámbar solo si es la prisa de la pantalla (`urgentClaim`); el hueco de un viaje de hoy la reclama
+   antes.
+7. **Un día de gira es una tira** («Viaje · Función · Hotel», `dayParts` en `$lib/day-things`, con test): lo de ahora en
+   tinta, con su raya gruesa y «Ahora ·». Un día de una sola cosa con paradas enseña la parada en la que estás, la
+   siguiente y la función, y cuenta el resto; lo pasado vive en la ficha.
+8. **Ningún estado solo por color** (regla 23 nueva): aro, peso, palabra, raya.
+9. **Tokens** (primer commit, sin cambio visual en el tema estándar, comparado píxel a píxel): `--phrase-kind-weight`,
+   `--phrase-place-weight`, `--heading-text-transform` (sin declarar en el estándar: los títulos heredan),
+   `--signal-urgent-weight`, `--lead-weight`, `--surface-focus-act-lead`, `--suggest-on-focus`, `--surface-focus-scheme`,
+   `--signal-clash-style`, `--step-hour` y `--chooser-inline`; las superficies del oscuro siguen a `--base`; `.on-focus`
+   redefine los tokens generales de texto, raya, prisa y foco.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`: las claves de consulta y lo que guardan son las de siempre.
+
+**Sin probar.** Los E2E afectados (`desk.spec`, `ahora.spec`) se han actualizado sin correr; la hoja y el elegidor en
+Safari de iPhone. Comprobado con Playwright contra la app local con sesión simulada, a 390 y 1280, claro, oscuro y el tema
+de estrés (capturas en `build/coordination/tarjeta-gramatica/`, fuera de git).
+
+**Cómo se revierte.** Revertir los commits de la rama `claude/tarjeta-gramatica`; el de tokens se puede quedar.

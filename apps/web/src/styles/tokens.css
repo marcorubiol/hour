@@ -300,7 +300,15 @@
     /* An urgent chip that must hold its own on any ground (the piece's «Sal ya»). */
     --signal-urgent-light: var(--tone-warning-bg);
     --signal-urgent-ink: var(--tone-warning-fg);
+    /* Hurry is never said by colour alone (ADHD, product brief): a step of
+       weight too. In a theme without chroma it is the only difference
+       between a hurry and a thing that is just missing. */
+    --signal-urgent-weight: 600;
     --signal-clash: var(--danger);
+    /* A clash drawn as a line (the Agenda's rule, the month's bar): its
+       style. A theme without chroma, where red turns to ink, sets `double`
+       so a clash keeps a mark of its own (never `dashed`: that is team). */
+    --signal-clash-style: solid;
     --signal-clash-strong: var(--danger-dark);
     --signal-clash-wash: color-mix(in oklch, var(--danger) 10%, var(--bg));
     --signal-error: var(--danger);
@@ -327,6 +335,9 @@
     --suggest-ink: var(--info-dark);
     --suggest-edge: color-mix(in oklch, var(--info) 30%, var(--border-color-light));
     --suggest-wash: color-mix(in oklab, var(--info) 6%, var(--bg-ultra-light));
+    /* The same «Propuesto» drawn ON the filled piece (the hour Hour
+       proposes, as the piece's big action): the soft blue mixed into it. */
+    --suggest-on-focus: color-mix(in oklch, var(--info) 38%, var(--surface-focus));
 
     /* FOCUS — the one filled surface of a screen (ADR-202 § 2, the rules
        of build/design-system.md § 1 and § 2): the piece of what is on now,
@@ -342,6 +353,13 @@
     --surface-focus-rule: color-mix(in oklch, var(--surface-focus-ink) 16%, transparent);
     --surface-focus-act: color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
     --surface-focus-act-hover: color-mix(in oklch, var(--surface-focus-ink) 24%, transparent);
+    /* THE BIG ACTION of the piece (one big, two small: v2 of the card):
+       its fill a step over the small ones, and its word a step of weight. */
+    --surface-focus-act-lead: color-mix(in oklch, var(--surface-focus-ink) 20%, transparent);
+    --lead-weight: 600;
+    /* The scheme of the native controls on the piece (a time field, a
+       select): dark on a dark piece; a theme with a light piece turns it. */
+    --surface-focus-scheme: dark;
     /* A row of the card that opens its own ficha, under the pointer: a quiet
        fill, never an underline (Marco, 30-11). */
     --surface-focus-row-hover: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
@@ -483,6 +501,16 @@
     --heading-line-height: 1.05;
     --heading-text-wrap: balance;
     --heading-letter-spacing: -0.02em;
+    /* A theme that shouts (a punk one) sets its titles in capitals with
+       --heading-text-transform (v2 of the card, 30-11). The standard theme
+       leaves it undeclared on purpose: the headings read it with `inherit`
+       as fallback, so a heading inside a capitalised block keeps inheriting
+       as it always did (a declared `none` would cut that). */
+    /* THE PHRASE of the filled piece (ADR-310): «Viaje a Palma», the kind
+       light, the place with weight. The contrast of the two is what a theme
+       most wants to move (a black-and-white theme widens it). */
+    --phrase-kind-weight: 300;
+    --phrase-place-weight: 500;
 
     /* The display title (a lens's, a record's, a dialog's): the serif at its
        largest. One line keeps the 1em box it always had (the title row does
@@ -542,6 +570,12 @@
     --display-piece: clamp(2.125rem, 2rem + 0.5vw, 2.5rem);
     /* The narrowest an action of Hoy's piece gets before the row wraps (H2: Llamar, Mapa · teatro, Mapa · hotel, Llego tarde). */
     --piece-act-min: 8.5rem;
+    /* The hour column of a stop or a leg on the piece: «18h30» in mono, so
+       the hours of the steps line up (v2 of the card). */
+    --step-hour: 3.5rem;
+    /* The chooser of an hour (a popover over the gap it fills): three
+       proposals across and «Otra hora» under them. */
+    --chooser-inline: 21rem;
     /* The pass's acts on the day of the gig (H8): big, two a row. */
     --pass-act-gig: 3.5rem;
     --display-tile: clamp(1.875rem, 1.75rem + 0.5vw, 2.125rem);
@@ -1115,14 +1149,18 @@
        side is context-shift, a near-white bg for blocks that want light/
        inverted contrast inside a dark theme. The auto-derive from
        --base shades is wrong here because color-mix(--base, --neutral)
-       INCREASES luminance once --neutral flips to light. */
+       INCREASES luminance once --neutral flips to light. They are steps of
+       lightness over --base (v2 of the card, 30-11), not literals: a theme
+       that moves --base on the dark side (a custom colour) moves them too.
+       With the --base above they land where the literals were (29, 25,
+       26 and 30 % at hue 85). */
     --bg: var(--base);
-    --bg-ultra-light: oklch(29% 0.008 85);   /* raised cards, highest elevation */
-    --bg-light: oklch(25% 0.008 85);         /* sunk panels, subtle lift */
+    --bg-ultra-light: oklch(from var(--base) calc(l + 0.08) c h); /* raised cards, highest elevation */
+    --bg-light: oklch(from var(--base) calc(l + 0.04) c h);       /* sunk panels, subtle lift */
     --bg-dark: oklch(82% 0.006 275);         /* context shift — light bg block */
     --bg-ultra-dark: oklch(92% 0.006 275);   /* context shift — deepest light */
-    --bg-hover: oklch(26% 0.008 85);         /* interaction feedback */
-    --bg-active: oklch(30% 0.008 85);        /* pressed state */
+    --bg-hover: oklch(from var(--base) calc(l + 0.05) c h);       /* interaction feedback */
+    --bg-active: oklch(from var(--base) calc(l + 0.09) c h);      /* pressed state */
 
     /* Text — heading = body (no extra glow); --text-light flips to DARK
        so callers that mean "text-on-primary-fill" still get contrast
@@ -1131,7 +1169,7 @@
        to a LIGHT ink, which would turn checkbox ticks and tooltip text
        invisible on their light fills. */
     --heading-color: var(--neutral);
-    --text-light: oklch(22% 0.008 85);
+    --text-light: oklch(from var(--base) calc(l + 0.01) c h);
     /* Muted and faint sink toward the canvas, in that order. On a dark
        canvas "lighter than ink" is louder, not quieter, so -semi-light
        (L ~88%) put the whispers above the text; and the light-mode muted
@@ -1235,6 +1273,7 @@
     /* Focus: a surface lighter than the canvas, not a white card. */
     --surface-focus: oklch(from var(--primary) 34% 0.03 h);
     --surface-focus-ink: oklch(from var(--base) 95% c h);
+    --suggest-on-focus: color-mix(in oklch, var(--info) 30%, var(--surface-focus));
     --money-invoiced-ink: 72%;
     --money-open-ink: 30%;
 
@@ -1363,7 +1402,19 @@
     --surface-focus: oklch(42% 0.12 45);
     --surface-focus-ink: oklch(97% 0.02 95);
     --surface-focus-mark-tint: 70%;
+    --surface-focus-act-lead: color-mix(in oklch, var(--surface-focus-ink) 34%, transparent);
+    --surface-focus-scheme: dark;
+    --suggest-on-focus: oklch(45% 0.15 220);
     --identity-ink-l: 0.95;
+    /* The weights a theme moves (ADR-310): pushed to their ends. */
+    --heading-text-transform: uppercase;
+    --phrase-kind-weight: 100;
+    --phrase-place-weight: 900;
+    --signal-urgent-weight: 900;
+    --lead-weight: 900;
+    --signal-clash-style: double;
+    --step-hour: 5rem;
+    --chooser-inline: 26rem;
     --box-shadow-1: 0 0 0 var(--line) color-mix(in oklch, var(--primary) 40%, transparent);
     --box-shadow-2: 0 0 0 var(--line-thick) color-mix(in oklch, var(--primary) 50%, transparent);
     --box-shadow-3: 0 0 0 var(--line-bar) color-mix(in oklch, var(--primary) 60%, transparent);

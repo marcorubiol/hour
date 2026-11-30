@@ -184,27 +184,27 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     // Ahora is no longer a screen nor a button (ADR-202 § 5).
     await expect(page.getByTestId('ahora')).toHaveCount(0);
     await expect(page.getByTestId('ahora-enter')).toHaveCount(0);
-    // At 8h30 the piece is the train, in 42 minutes: what and its hour at
-    // one size, the countdown on the second line (§ 4).
+    // At 8h30 the piece is the train, in 42 minutes: the phrase («Trip to
+    // …») and its hour at one size, the countdown on the line above (ADR-310).
     const piece = page.getByTestId('desk-next');
     await expect(page.getByTestId('desk-next-now')).toContainText('9h12', { timeout: 20_000 });
-    await expect(piece).toContainText(/42\s*min/);
-    // The day inside the piece: the show is still there, its row the day's main one.
-    await expect(page.getByTestId('desk-agenda-main')).toContainText(VENUE);
-    await expect(page.getByTestId('desk-agenda-main')).toContainText('20h30');
+    await expect(page.getByTestId('desk-next-what').locator('.phrase__kind')).toHaveText(/^Trip to$/);
+    await expect(piece.locator('.piece__eye')).toContainText(/42\s*min/i);
+    // A day of tour: a strip says the rest of the day, the show with its hour.
+    const strip = page.getByTestId('desk-strip');
+    await expect(strip).toContainText(/Performance|Show/);
+    await expect(strip).toContainText('20h30');
     // ONE FICHA, TWO SIZES (ADR-307): the folded card says what and when,
     // what touches now and where; who and the detail are the open ficha's.
     await expect(page.getByTestId('desk-facts')).toHaveCount(0);
-    // The thumb's three: a tel: link, the venue's map and the hotel's (Apple
-    // until this device picks an app, ADR-206; ADR-270 «Mapa · teatro» and
-    // «Mapa · hotel»). The road sheet left Hoy (ADR-225): it is «Compartir»
-    // inside the pase.
-    const acts = page.getByTestId('desk-acts');
-    await expect(acts.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:612000000');
-    await expect(acts.locator('a[href^="https://maps.apple.com/"]')).toHaveCount(2);
-    await expect(page.getByTestId('desk-stay-map')).toHaveAttribute('href', /Hotel%20Ult%C3%B2nia/);
-    await expect(acts.locator('a[href*="/roadsheet"]')).toHaveCount(0);
-    await expect(acts.locator('a')).toHaveCount(3);
+    // ONE BIG ACTION AND TWO SMALL (ADR-310): on a gig day the call to the
+    // venue leads (or «Salimos ahora», when the train asks it), the venue's
+    // map beside it (Apple until this device picks an app, ADR-206). The road
+    // sheet left Hoy (ADR-225).
+    await expect(piece.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:612000000');
+    await expect(piece.locator('a[href^="https://maps.apple.com/"]').first()).toBeVisible();
+    await expect(piece.locator('a[href*="/roadsheet"]')).toHaveCount(0);
+    expect(await page.getByTestId('desk-acts').locator(':scope > a, :scope > button').count()).toBeLessThanOrEqual(2);
     // A gig day, «Te espera» keeps its rows: only calm hides them (ADR-238).
     await expect(page.getByTestId('desk-waits-line')).toHaveCount(0);
 
@@ -226,13 +226,16 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     expect(order.indexOf('where')).toBeLessThan(order.indexOf('detail'));
   });
 
-  test('DOING SOMETHING, THE BIG HOUR IS UNTIL WHEN', async ({ page }) => {
+  test('DOING SOMETHING, THE BIG HOUR IS STILL THE EVENT\'S (ADR-310)', async ({ page }) => {
     test.setTimeout(90_000);
     // 12h: inside the load-in (11h), which runs until the soundcheck at 17h.
+    // The phrase is the show and its hour (20h30); the strip says «Now · Performance».
     await page.clock.setFixedTime(new Date(local('12:00')));
     await page.goto('/h/today');
     await waitForLoaded(page);
-    await expect(page.getByTestId('desk-next-now')).toContainText('→ 17h', { timeout: 20_000 });
+    await expect(page.getByTestId('desk-next-now')).toContainText('20h30', { timeout: 20_000 });
+    await expect(page.getByTestId('desk-next-now')).not.toContainText('→');
+    await expect(page.getByTestId('desk-strip').locator('[aria-current="time"]')).toContainText(/Now · (Performance|Show)/);
   });
 
   test('?mode=ahora LANDS ON HOY (ADR-203 § 7)', async ({ page }) => {

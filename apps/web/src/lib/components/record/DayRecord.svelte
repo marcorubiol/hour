@@ -387,6 +387,7 @@
       project={head?.eyeProject ? { slug: head.eyeProject.slug ?? null, name: head.eyeProject.name, accent: head.eyeProject.accent ?? null, initials: head.eyeProject.initials ?? null } : null}
       eye={head?.eye ?? ''}
       {title}
+      phrase={head?.phrase ?? null}
       at={head?.at ?? null}
       leans={head?.leans ?? false}
       {sub}

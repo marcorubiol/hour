@@ -67,3 +67,37 @@ export function soleThing(points: readonly AgendaPoint[]): AgendaPoint | null {
 export function holdPast(hold: { expires: string | null } | null | undefined, today: string): boolean {
   return Boolean(hold?.expires && hold.expires < today);
 }
+
+/** One part of a day of tour (ADR-310): a trip, a show or another date, once. */
+export interface DayPart {
+  /** `performance:id` or `date:id`: the same thing has the same key. */
+  key: string;
+  /** Its first point (what its strip cell opens). */
+  point: AgendaPoint;
+  /** A show's own hour, a trip's first departure, a date's start; null without one. */
+  at: string | null;
+  /** The kind it is said by: `show`, or the date's kind. */
+  kind: string;
+}
+
+/** The key of the thing a point belongs to. */
+export const partKey = (p: AgendaPoint) => `${p.ref.of}:${p.ref.row.id}`;
+
+/**
+ * THE DAY IN PARTS, in their order: the strip of a day of tour («Viaje ·
+ * Función · Hotel»), each thing once with its own hour. A show's hour is
+ * its own (not its load-in); a trip's, its first leg that has one.
+ */
+export function dayParts(points: readonly AgendaPoint[]): DayPart[] {
+  const parts = new Map<string, DayPart>();
+  for (const p of points) {
+    const key = partKey(p);
+    let part = parts.get(key);
+    if (!part) {
+      part = { key, point: p, at: null, kind: p.ref.of === 'performance' ? 'show' : (p.ref.row as DateEvent).kind };
+      parts.set(key, part);
+    }
+    if (p.ref.of === 'performance' ? p.own && p.at : part.at === null && p.at) part.at = p.at;
+  }
+  return [...parts.values()];
+}
