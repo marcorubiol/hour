@@ -675,7 +675,7 @@
   {#if stops}
     <!-- On the record the day is not a section with a lid: a word, and the
          line right under it (the drawing's «El día, parada a parada»). -->
-    <h2 class="ro__label">{lidWord}</h2>
+    <h2 class="block-title block-title--s ro__label">{lidWord}</h2>
   {:else}
     <button type="button" class="lid" aria-expanded={open} onclick={() => (open = !open)}>
       <span class="lid__w">{lidWord}</span>
@@ -1173,16 +1173,10 @@
       font-family: var(--font-display);
       font-size: var(--text-l);
     }
-    /* The day has no section of its own: a mono word, the line right under
-       it, no big gap above (the pass's right column starts with it). */
+    /* The day has no section of its own: its serif head (rule 11, ADR-319),
+       the line right under it, no big gap above. */
     .ro__label {
       margin: 0 0 var(--space-s);
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      font-weight: 400;
-      letter-spacing: var(--mono-letter-spacing-loose);
-      text-transform: uppercase;
-      color: var(--text-faint);
     }
     /* «Añadir un momento…»: the last stop of the line, with its own hollow dot. */
     .ro--stops .ro__add-stop {

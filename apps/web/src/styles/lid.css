@@ -31,6 +31,31 @@
        a button's text is by default. */
     text-align: start;
   }
+  /* IN A FICHA the lid is a block's head (rule 11, ADR-319): the serif of
+     «Dónde» and «Quién va», not a second, mono voice for its sibling blocks;
+     what it keeps stays a small figure on the right. */
+  :where(.ficha) .lid {
+    font-family: var(--font-display);
+    font-size: var(--text-m);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--heading-color);
+    border-block-end: 0;
+  }
+  /* «trayecto» was written for the mono caps: a head starts with its capital. */
+  :where(.ficha) .lid__w {
+    display: inline-block;
+  }
+  :where(.ficha) .lid__w::first-letter {
+    text-transform: uppercase;
+  }
+  :where(.ficha) .lid__n {
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    letter-spacing: var(--mono-letter-spacing);
+    text-transform: none;
+    color: var(--text-faint);
+  }
   .lid:hover .lid__w {
     color: var(--text-muted);
   }
