@@ -303,6 +303,45 @@ export function mayAsk(consent: Consent, opts: { api: boolean; denied: boolean }
   return consent === 'unknown' && opts.api && !opts.denied;
 }
 
+/** What the browser itself says about location for Hour; null where it cannot tell (no Permissions API). */
+export type Permission = 'granted' | 'denied' | 'prompt' | null;
+
+export function permissionFrom(raw: unknown): Permission {
+  return raw === 'granted' || raw === 'denied' || raw === 'prompt' ? raw : null;
+}
+
+/**
+ * THE ANSWER, WITH THE BROWSER'S (ADR-314). A browser that already lets Hour
+ * know where it is answers the question for it: nothing to ask, it is a yes.
+ * An explicit «No» said in Hour stays a no; a refusal is the browser's.
+ */
+export function consentWith(consent: Consent, perm: Permission): Consent {
+  return consent === 'unknown' && perm === 'granted' ? 'yes' : consent;
+}
+
+type PermissionStatusLike = { state: string; onchange: unknown };
+type PermissionsLike = { query(d: { name: 'geolocation' }): Promise<PermissionStatusLike> };
+
+/**
+ * FOLLOW THE BROWSER'S PERMISSION (ADR-314): reads it once and on every
+ * change while Hour is open (`onchange`). Without the Permissions API, or
+ * when it throws (older Safari), nothing is set and Hour asks as before.
+ */
+export async function followPermission(perms: PermissionsLike | undefined | null, set: (p: Permission) => void): Promise<void> {
+  if (!perms || typeof perms.query !== 'function') return;
+  try {
+    const status = await perms.query({ name: 'geolocation' });
+    const read = () => {
+      const p = permissionFrom(status.state);
+      if (p) set(p);
+    };
+    read();
+    status.onchange = read;
+  } catch {
+    /* no answer from the browser: Hour keeps asking its own question */
+  }
+}
+
 /** A position sent to the Worker for «Comer»: numbers on the planet, rounded to ~10 m. */
 export function sanePoint(p: { lat?: unknown; lng?: unknown } | null | undefined): Point | null {
   const lat = Number(p?.lat);

@@ -10397,3 +10397,34 @@ desplegado). Capturas de la app local con sesión simulada, a 390 y 1280, claro 
 `build/coordination/menu-que-ves-3011/construido/` (el antes de la isla en `antes/`).
 
 **Cómo se revierte.** Revertir el PR.
+
+## [2026-11-30] ADR-314 · Si el navegador ya deja ver la ubicación, Hour no pregunta (enmienda ADR-297 § 5 y § 6)
+
+**Contexto.** ADR-297 § 5 pregunta una vez «¿Miramos si ya habéis salido?» y guarda la respuesta en el dispositivo
+(`hour.location`). A quien ya dio permiso de ubicación a Hour en el navegador, la pregunta le sobra: el navegador ya
+contestó.
+
+**Decidido por Marco (30-11).**
+1. **Hour mira el permiso del navegador** (Permissions API, `navigator.permissions.query({ name: 'geolocation' })`)
+   y lo sigue mientras está abierta (`onchange`). Concedido: no pregunta y vigila la salida como si hubieran dicho que
+   sí. Denegado: no pregunta (como antes). Solo con `prompt` sale la pregunta, y no antes de que el navegador conteste
+   (así no asoma un instante a quien ya lo concedió).
+2. **Donde la Permissions API no existe o falla** (Safari antiguo), el comportamiento de ADR-297 § 5, sin cambios.
+3. **La confirmación se queda.** Al notar la salida, Hoy sigue proponiendo «Parece que habéis salido a las 9h05 · Sí ·
+   No»: nada se apunta solo. Lo mismo para «Comer» (ADR-297 § 6): con el permiso concedido, «Cerca de aquí» busca
+   alrededor del móvil sin pedir el sí.
+4. **Un «No» dicho en Hour se respeta** aunque el navegador conceda: es la respuesta a Hour, no al navegador. Un
+   rechazo del navegador ya no se guarda como «No» donde el navegador sabe decirlo: si la persona lo levanta en sus
+   ajustes, Hour lo nota al abrirse o en el momento (`onchange`).
+5. Todo lo demás de ADR-297 § 5 sigue: nada en segundo plano (ni `watchPosition` ni service worker), solo con Hoy
+   abierto y a la vista, y ninguna posición sale del móvil salvo la de la búsqueda de «Comer».
+
+**Dónde.** `consentWith`, `permissionFrom` y `followPermission` en `$lib/departure`; `Here` (`$lib/here.svelte`) guarda
+el permiso (`perm`) y la respuesta que cuenta (`answered`). Tests: `departure.test.ts` y `here.svelte.test.ts`, con la
+API simulada.
+
+**Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`; `hour.location` guarda lo mismo.
+
+**Sin probar en un navegador.** Ningún E2E pasa por la pregunta de la ubicación.
+
+**Cómo se revierte.** Revertir el PR.

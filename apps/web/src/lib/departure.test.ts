@@ -1,6 +1,9 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import {
   consentFrom,
+  consentWith,
+  followPermission,
+  permissionFrom,
   departLineText,
   legsWithEta,
   tripTo,
@@ -229,5 +232,48 @@ describe('legsWithEta and tripTo', () => {
     expect(tripTo({ destination_city: 'Zaragoza' })).toBe('Zaragoza');
     expect(tripTo({ stages: [{ ...leg(null, null, 1), to_city: 'Lleida' }, { ...leg(null, null, 2), to_city: 'Zaragoza' }] })).toBe('Zaragoza');
     expect(tripTo({})).toBeNull();
+  });
+});
+
+describe('the browser permission (ADR-314)', () => {
+  /** A Permissions API stand-in whose state the test changes. */
+  function fakePerms(state: string) {
+    const status = { state, onchange: null as (() => void) | null };
+    return { status, perms: { query: vi.fn(async () => status) } };
+  }
+
+  test('only the three states the browser has', () => {
+    expect(permissionFrom('granted')).toBe('granted');
+    expect(permissionFrom('denied')).toBe('denied');
+    expect(permissionFrom('prompt')).toBe('prompt');
+    expect(permissionFrom('weird')).toBeNull();
+    expect(permissionFrom(undefined)).toBeNull();
+  });
+  test('granted answers the question; an explicit no in Hour stays', () => {
+    expect(consentWith('unknown', 'granted')).toBe('yes');
+    expect(consentWith('no', 'granted')).toBe('no');
+    expect(consentWith('unknown', 'prompt')).toBe('unknown');
+    expect(consentWith('unknown', 'denied')).toBe('unknown');
+    expect(consentWith('unknown', null)).toBe('unknown');
+    expect(consentWith('yes', 'prompt')).toBe('yes');
+  });
+  test('reads the state once and follows each change', async () => {
+    const { status, perms } = fakePerms('prompt');
+    const seen: unknown[] = [];
+    await followPermission(perms, (p) => seen.push(p));
+    expect(perms.query).toHaveBeenCalledWith({ name: 'geolocation' });
+    expect(seen).toEqual(['prompt']);
+    status.state = 'granted';
+    status.onchange?.();
+    status.state = 'denied';
+    status.onchange?.();
+    expect(seen).toEqual(['prompt', 'granted', 'denied']);
+  });
+  test('no API, or one that throws: nothing is set', async () => {
+    const seen: unknown[] = [];
+    await followPermission(undefined, (p) => seen.push(p));
+    await followPermission({} as never, (p) => seen.push(p));
+    await followPermission({ query: async () => Promise.reject(new TypeError('geolocation')) }, (p) => seen.push(p));
+    expect(seen).toEqual([]);
   });
 });
