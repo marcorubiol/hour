@@ -60,6 +60,13 @@ setup('authenticate', async ({ page }) => {
   // they add a heading or a line inside the blocks the specs read.
   // help.spec.ts resets them and owns them. A failure here (an origin
   // without help_seen) changes nothing.
+  //
+  // NOT IN THE PRODUCTION SMOKE (PW_PRODUCTION_SMOKE=1, playwright.config.ts):
+  // there the setup only signs in; these two writes stay in hour-tests.
+  if (process.env.PW_PRODUCTION_SMOKE === '1') {
+    await page.context().storageState({ path: STORAGE_STATE });
+    return;
+  }
   await page.evaluate(async (keys) => {
     for (const key of keys) {
       await fetch('/api/me/help', {

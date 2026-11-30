@@ -1,7 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
 import { unfold } from './fold';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
 import { forgetConversationsRpc } from './forget';
 
 /**
@@ -26,8 +24,6 @@ import { forgetConversationsRpc } from './forget';
  * Contra un origen desplegado (PW_BASE_URL) o `vite dev` con su Supabase;
  * nunca contra `vite preview`.
  */
-
-if (existsSync('.env')) loadEnvFile('.env');
 
 const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;

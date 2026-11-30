@@ -1,13 +1,16 @@
 /**
  * RLS regression suite — shared helpers.
  *
- * These tests hit the live `hour-phase0` Supabase project as a real
- * authenticated user (or as anon) and assert what PostgREST returns
- * AFTER all RLS policies have applied. They are intentionally NOT
- * unit tests — they're integration tests against production. Run via
- * `pnpm test:rls` (separate Vitest project), not `pnpm test:unit`.
+ * These tests hit the LOCAL Supabase (Docker; never the production
+ * `hour-phase0`: tests/suite-target.ts aborts) as a real authenticated
+ * user (or as anon) and assert what PostgREST returns AFTER all RLS
+ * policies have applied. They are intentionally NOT unit tests — they're
+ * integration tests against a real Postgres + PostgREST + GoTrue. Run via
+ * `pnpm test:db` then `pnpm test:rls` (separate Vitest project), not
+ * `pnpm test:unit`.
  *
- * Required env vars (sourced from apps/web/.env.test or shell):
+ * Required env vars (from apps/web/.env.suites.local, written by
+ * `pnpm test:db`, or the shell):
  *   PUBLIC_SUPABASE_URL
  *   PUBLIC_SUPABASE_ANON_KEY
  *   PW_TEST_EMAIL

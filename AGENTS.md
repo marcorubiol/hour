@@ -17,12 +17,17 @@ Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill 
 - **Carriles:** máximo 3 en paralelo; dos que tocan el mismo fichero van uno detrás de otro.
 - **Rama principal:** `main` es producción; sólo el coordinador integra y empuja. Los carriles trabajan en
   `claude/<nombre>`.
-- **Entornos que se bloquean:** el E2E se corre contra un origen desplegado, no contra `vite preview` (ver `_tasks.md`,
-  tarea 21); una sola sesión a la vez contra producción.
+- **Las suites no corren contra producción** (Marco, 30-11: ese día agotaron el Disk IO de `hour-phase0` y lo
+  tumbaron). RLS y E2E van contra la Supabase local de las suites (`pnpm test:db`, `_context.md § Cómo se corren las
+  suites`), el E2E con `vite dev`; `apps/web/tests/suite-target.ts` aborta si apuntan a otra base o al origen de
+  producción. Contra producción solo corre el humo de solo lectura tras desplegar (`PW_PRODUCTION_SMOKE=1`). No quitar
+  ni rodear esa guarda.
+- **Entornos que se bloquean:** una sola sesión a la vez contra `hour-suites` (cada `pnpm test:db` la rehace) y contra
+  producción (el humo).
 - **Checkout principal:** `/Users/marcorubiol/Developer/hour`.
 - **Puerta** (verde antes de integrar y empujar): `pnpm --filter web check` 0/0 y `pnpm --filter web test:unit`;
-  si toca schema o permisos, `pnpm --filter web test:rls`; si toca pantalla, el E2E contra un origen desplegado tras
-  el deploy. Una migración a producción sigue su gate propio (`_tasks.md § 34`: backup, staging si es destructiva,
+  si toca schema o permisos, `pnpm --filter web test:rls` (local tras `pnpm test:db`, y el job `rls` del CI); si toca
+  pantalla, el E2E de lo que toca contra `vite dev` y la Supabase local, y tras el deploy a producción, el humo. Una migración a producción sigue su gate propio (`_tasks.md § 34`: backup, staging si es destructiva,
   plan, apply). Si cambia la forma de lo que guarda la caché del dispositivo (respuesta de API, clave de consulta,
   queryFn), sube `CACHE_SCHEMA` en el mismo commit (ADR-158).
 - **Repo público:** sí. No escribas en git nada que no pueda ser público (claves, estado interno de carriles).

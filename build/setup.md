@@ -71,16 +71,41 @@ pnpm run deploy
 
 Custom domain `hour.zerosense.studio` attaches automatically if zone is in same CF account.
 
-## 6. Supabase — limitación de proyecto nuevo
+## 6. Supabase local y suites
 
-No crear hoy un proyecto vacío esperando que `supabase db push` reconstruya
-Hour. El historial anterior al 2026-07-20 vive en `build/migrations/` y el primer
-checkpoint de `supabase/migrations/` exige que ese schema ya exista.
+Dos stacks locales de Docker, separados a propósito:
 
-Antes de staging hay que producir y probar un baseline reconstructivo (tarea en
-`../_tasks.md`). Para operar el proyecto existente, las migraciones nuevas sí
-deben añadirse a `supabase/migrations/`, aplicarse de forma controlada y seguidas
-de regen de tipos + RLS tests.
+- **Desarrollo** (`hour-phase0`, puertos 543xx): `pnpm db:start`. Es el que usa
+  `vite dev` por `.env.local` y el que comparten los carriles para sus capturas.
+  Tiene sus datos y deriva (migraciones metidas a mano o desordenadas): no es
+  base de pruebas. `pnpm db:reset` lo rehace desde las migraciones y borra lo
+  que haya.
+- **Suites** (`hour-suites`, puertos 553xx): `pnpm test:db`. Lo genera
+  `scripts/test-db.mjs` en `.suites-db/` (ignorado) con la `config.toml` del
+  repo, otro `project_id` y otros puertos; lo arranca o lo rehace desde cero,
+  crea los usuarios fixture por Auth Admin (contraseñas solo locales), carga
+  `supabase/fixtures/staging.sql` y `playwright-difusion.sql` y escribe
+  `apps/web/.env.suites.local`. `pnpm test:db:stop` lo para.
+
+Un proyecto vacío se reconstruye desde `supabase/migrations/`: el primer fichero
+es un baseline reconstructivo (2026-07-20) y el hook de Auth que pone el espacio
+en el token lo configura `config.toml` en local.
+
+Las suites RLS y E2E no corren contra producción desde el 2026-11-30 (ese día
+agotaron el Disk IO de `hour-phase0` y lo tumbaron); `apps/web/tests/suite-target.ts`
+aborta si apuntan a otra base que la local o al origen de producción:
+
+```bash
+pnpm test:db                                    # raíz: hour-suites limpio, con fixtures
+pnpm --filter web test:rls                      # RLS contra hour-suites (también en CI, job rls)
+cd apps/web && pnpm exec playwright test        # E2E: vite dev en el 4173 contra hour-suites
+# Tras desplegar producción, solo el humo de solo lectura:
+PW_PRODUCTION_SMOKE=1 PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test
+```
+
+No hay base hospedada de pruebas: `hour-staging` se borró el 2026-11-30.
+`staging.yml` y `restore-drill.yml` siguen en el repo, sin destino. Las
+migraciones a producción siguen su gate propio (`production-migrate.yml`).
 
 ## 7. Type generation
 

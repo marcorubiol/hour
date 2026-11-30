@@ -1,5 +1,9 @@
 # Hour — Supabase staging and restore drill
 
+> **Sin destino desde el 2026-11-30:** `hour-staging` se borró ese día. Los dos workflows siguen en el repo por si
+> vuelve a hacer falta una base hospedada; las suites ya no la necesitan (corren contra una Supabase local,
+> `build/setup.md § 6`).
+
 ## Purpose
 
 This is the executable gate for `_tasks.md` items 2 and 3. It proves two

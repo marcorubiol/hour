@@ -68,12 +68,13 @@ otro framework o proveedor.
   `supabase/fixtures/staging.sql`.
 - `.env.test` añade fixtures para e2e/RLS y nunca se versiona.
 
-### Staging
+### Staging y base de las suites
 
-Existe `hour-staging` (`slccyknqpgmzhyiyclsq`, `eu-west-1`) y se reconstruye
-desde cero con `.github/workflows/staging.yml`. El workflow crea tres identidades
-sintéticas, carga fixtures deterministas, ejecuta RLS, build y smoke sin tocar
-datos de producción. El restore drill desde R2 también está automatizado.
+`hour-staging` se borró el 2026-11-30; `.github/workflows/staging.yml` y el
+restore drill desde R2 siguen en el repo, sin destino. Las suites RLS y E2E
+corren contra una Supabase local propia (`hour-suites`, `pnpm test:db`), rehecha
+desde las migraciones con tres identidades sintéticas y fixtures deterministas,
+aquí y en el job `rls` del CI; nunca contra producción (`AGENTS.md`).
 
 ## 4. Identidad y multi-tenancy
 

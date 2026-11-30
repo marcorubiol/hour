@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
+import {
+  SUITES_ENV_FILE,
+  assertSuiteTarget,
+  loadProductionSmokeEnv,
+  loadSuiteEnv,
+} from './tests/suite-target';
 
 /**
  * Where the shared signed-in session lands. One login per run instead of
@@ -8,15 +12,30 @@ import { loadEnvFile } from 'node:process';
  */
 export const STORAGE_STATE = '.playwright/auth.json';
 
-// Keep the canonical test credentials in one place. Explicit shell values
-// still win because loadEnvFile does not overwrite existing environment vars.
-if (existsSync('.env.test')) loadEnvFile('.env.test');
-// Machine-local overrides (gitignored, no secrets) — e.g. PW_CHROMIUM when
-// the pinned chromium revision is unrecoverable in this machine's cache.
-if (existsSync('.env.test.local')) loadEnvFile('.env.test.local');
+/**
+ * THE SUITE DOES NOT RUN AGAINST PRODUCTION (Marco, 2026-11-30: that day the
+ * suites exhausted the production base's Disk IO and took it down). It runs
+ * against `vite dev` started below, pointed at the LOCAL Supabase that
+ * `pnpm test:db` prepares; the guard aborts before any test if the base is
+ * not local or the origin is production's. See tests/suite-target.ts.
+ *
+ * The one exception is the post-deploy smoke: `PW_PRODUCTION_SMOKE=1` with
+ * `PW_BASE_URL=https://hour.zerosense.studio` runs `smoke.spec.ts` alone (one
+ * login, then navigation only), with the production fixture credentials of
+ * `.env.test`, and nothing else.
+ */
+const PRODUCTION_SMOKE = process.env.PW_PRODUCTION_SMOKE === '1';
+if (PRODUCTION_SMOKE) loadProductionSmokeEnv();
+else loadSuiteEnv();
 
 const PORT = Number(process.env.PW_PORT ?? 4173);
 const BASE_URL = process.env.PW_BASE_URL ?? `http://localhost:${PORT}`;
+
+if (PRODUCTION_SMOKE) {
+  if (!process.env.PW_BASE_URL) throw new Error('PW_PRODUCTION_SMOKE=1 needs PW_BASE_URL (the deployed origin).');
+} else {
+  assertSuiteTarget({ baseUrl: BASE_URL });
+}
 
 export default defineConfig({
   testDir: 'tests',
@@ -30,9 +49,9 @@ export default defineConfig({
   /**
    * ONE WORKER, BECAUSE THERE IS ONE WORKSPACE.
    *
-   * This suite does not run against a fixture database: it signs into the
-   * LIVE `playwright` workspace and mutates it — creates gigs, edits dates,
-   * deletes them, and drives one Yjs Durable Object. `fullyParallel` over
+   * The base is a local fixture one now (2026-11-30), but there is still
+   * ONE `playwright` workspace and the suite signs into it and mutates it:
+   * creates gigs, edits dates, deletes them, and drives one Yjs Durable Object. `fullyParallel` over
    * shared mutable state is a claim of isolation that is simply not true,
    * and it showed: measured 2026-08-11 against the deployed runtime, four
    * parallel runs failed ONE test each and never the same one
@@ -80,19 +99,38 @@ export default defineConfig({
       // auth-session drives sign-in/refresh/logout itself: it must start
       // signed out, so it runs in its own project below.
       testIgnore: /auth-session\.spec\.ts/,
+      ...(PRODUCTION_SMOKE ? { testMatch: /(^|\/)smoke\.spec\.ts$/ } : {}),
     },
-    {
-      name: 'auth',
-      use: { ...devices['Desktop Chrome'] },
-      testMatch: /auth-session\.spec\.ts/,
-    },
+    ...(PRODUCTION_SMOKE
+      ? []
+      : [
+          {
+            name: 'auth',
+            use: { ...devices['Desktop Chrome'] },
+            testMatch: /auth-session\.spec\.ts/,
+          },
+        ]),
   ],
+  /**
+   * `vite dev`, not `vite preview`: preview has no `platform.env`, so no
+   * Supabase. Wrangler's platform proxy reads ONLY `.env.suites.local`
+   * (`HOUR_DEV_ENV_FILE`, svelte.config.js): neither `.env` nor the
+   * production `vars` of wrangler.jsonc reach it. The CSP is built from the
+   * same PUBLIC_SUPABASE_URL (loaded above into process.env), and Sentry
+   * stays off. Not reused: a server already on the port may be pointed
+   * elsewhere.
+   */
   webServer: process.env.PW_BASE_URL
     ? undefined
     : {
-        command: `vite preview --port ${PORT}`,
+        command: `vite dev --port ${PORT} --strictPort`,
         port: PORT,
-        reuseExistingServer: !process.env.CI,
-        timeout: 60_000,
+        reuseExistingServer: false,
+        timeout: 120_000,
+        env: {
+          HOUR_DEV_ENV_FILE: SUITES_ENV_FILE,
+          PUBLIC_SENTRY_DSN: '',
+          PUBLIC_SENTRY_ENV: 'e2e-local',
+        },
       },
 });

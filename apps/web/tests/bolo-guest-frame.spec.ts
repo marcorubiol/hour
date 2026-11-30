@@ -1,6 +1,4 @@
 import { test, expect, type Page } from '@playwright/test';
-import { existsSync } from 'node:fs';
-import { loadEnvFile } from 'node:process';
 import { waitForLoaded } from './loaded';
 
 /**
@@ -25,8 +23,6 @@ import { waitForLoaded } from './loaded';
  * Contra un origen desplegado (PW_BASE_URL), nunca contra `vite preview`.
  * Necesita desplegado el Worker de esta fase (`my_role` en /api/workspaces).
  */
-
-if (existsSync('.env')) loadEnvFile('.env');
 
 const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
