@@ -1,0 +1,94 @@
+/*
+  THE PIECE'S ACTS (ADR-310, ADR-319): one big action and two small, the same
+  three at the foot of Hoy's card and fixed at the foot of its sheet. On the
+  filled surface (`.on-focus`): the big one a step of fill and of weight, its
+  second line only when it adds; the small ones equal, at the thumb (rule 13).
+  It lived inside `DeskDay` until the sheet drew the same acts (one home).
+*/
+
+@layer components {
+  /* THE BIG ACTION (ADR-310): the whole width, a step of fill and of
+     weight over the small ones; what it opens said under its word. */
+  .piece__lead-act {
+    position: relative;
+    z-index: 2;
+    display: grid;
+  }
+  .piece__lead-act .piece__big {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: var(--space-2xs);
+    min-block-size: var(--pass-act-gig);
+    padding: var(--space-s) var(--space-m);
+    border: 0;
+    border-radius: var(--radius-l);
+    background: var(--surface-focus-act-lead);
+    color: inherit;
+    font: inherit;
+    text-align: center;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background var(--transition);
+  }
+  .piece__lead-act .piece__big:disabled {
+    opacity: var(--disabled-opacity);
+    cursor: default;
+  }
+  .piece__lead-act .piece__big:hover {
+    background: var(--surface-focus-act-hover);
+    text-decoration: none;
+  }
+  .piece__lead-act .piece__big-word {
+    font-size: var(--text-l);
+    font-weight: var(--lead-weight);
+    line-height: 1.25;
+  }
+  .piece__lead-act .piece__big-sub {
+    font-size: var(--text-s);
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+  .piece__acts {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--piece-act-min)), 1fr));
+    gap: var(--space-s);
+  }
+  .piece__acts .piece__act {
+    border: 0;
+    font-family: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-xs);
+    min-block-size: var(--touch-target);
+    padding-block: var(--space-xs);
+    padding-inline: var(--space-m);
+    border-radius: var(--radius);
+    background: var(--surface-focus-act);
+    color: inherit;
+    font-size: var(--text-s);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    /* A button never spills (30-11): a name too long ends in «…» inside it. */
+    min-inline-size: 0;
+    overflow: hidden;
+    transition: background var(--transition);
+  }
+  .piece__acts .piece__act .piece__big-word {
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .piece__acts .piece__act:hover {
+    background: var(--surface-focus-act-hover);
+  }
+  .piece__icon {
+    flex: none;
+    opacity: 0.85;
+  }
+}

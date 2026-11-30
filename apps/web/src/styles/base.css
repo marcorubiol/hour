@@ -13,6 +13,7 @@
 @import "./missing.css";
 @import "./cast.css";
 @import "./lid.css";
+@import "./piece-acts.css";
 @import "./hours.css";
 @import "./listbox.css";
 @import "./merge.css";
@@ -2310,6 +2311,27 @@
   }
   .block-head__n--alert {
     color: var(--signal-urgent-strong);
+  }
+  /* A VERB IS A WORD, NOT A BOX (ADR-301 § 4, ADR-319): beside its datum
+     («Mapa», «Llamar»), in ink and a hairline underline; its 44 px reach is
+     `.hit`'s. The quiet second verb stays `.fact-act`. */
+  .verb {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-size: var(--text-s);
+    color: var(--text-color);
+    text-decoration: underline;
+    text-decoration-thickness: var(--line-hairline);
+    text-underline-offset: var(--link-underline-offset);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .verb:disabled {
+    color: var(--text-faint);
+    cursor: default;
   }
   /* The block's action: quiet text at the end of the head line (and at the
      end of an empty block's line, EmptyLine). */

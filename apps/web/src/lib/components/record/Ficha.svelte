@@ -33,13 +33,18 @@
   import Phrase from '$lib/components/Phrase.svelte';
   import type { Phrase as PhraseWords } from '$lib/phrase';
   import type { SavedMark } from '$lib/saved-mark.svelte';
+  import { peekChrome } from '$lib/peek-chrome';
 
   interface Props {
     locale: Locale;
     /** De quién es: su monograma, en la línea de arriba. */
     project?: { slug: string | null; name: string; accent: string | null; initials?: string | null } | null;
-    /** La línea de arriba: qué clase de cosa es («Viaje · ida», «Función · mañana»). */
+    /** La línea de arriba, la de la tarjeta: cuándo, desde ahora («Cena en 55 min», «Hoy»). */
     eye?: string;
+    /** «Ahora»: un paso de peso, nunca solo color. */
+    eyeNow?: boolean;
+    /** La prisa de la pantalla (la de la tarjeta): ámbar y un paso de peso. */
+    eyeUrgent?: boolean;
     /** El estado, como etiqueta (un menú para quien puede cambiarlo). */
     tag?: Snippet;
     /** El mismo título que la tarjeta plegada, en una línea (para quien no ve y los tests). */
@@ -50,6 +55,8 @@
     gap?: Snippet;
     /** La hora al tamaño del título, a la derecha («9h»). */
     at?: string | null;
+    /** La hora es una puerta: cambiar cuándo, en su sitio. */
+    atDoor?: { label: string; onclick: () => void; testid?: string } | null;
     /** Una opción se inclina: el título y su línea (regla 18). */
     leans?: boolean;
     /** Cuándo y dónde en una línea, debajo del título. */
@@ -58,8 +65,10 @@
     subline?: Snippet;
     /** «Guardado · Deshacer», en la cabeza tras un cambio de lo que dice (el estado, el día). */
     saved?: SavedMark | null;
-    /** 2 · Lo que toca ahora: una sola acción del momento, sobre la cabeza. */
+    /** 2 · Lo que toca ahora, en la cabeza: lo que la pregunta o el aviso dicen. */
     now?: Snippet;
+    /** Las acciones de la pieza (una grande y dos pequeñas): al pie de la hoja, fijas. */
+    acts?: Snippet;
     /** 3 · Dónde. */
     where?: Snippet;
     /** 4 · Quién va. */
@@ -79,16 +88,20 @@
     locale,
     project = null,
     eye = '',
+    eyeNow = false,
+    eyeUrgent = false,
     tag,
     title,
     phrase = null,
     gap,
     at = null,
+    atDoor = null,
     leans = false,
     sub = '',
     subline,
     saved = null,
     now,
+    acts,
     where,
     who,
     detail,
@@ -99,16 +112,45 @@
   }: Props = $props();
 
   const pieces = fichaPieces('open');
+
+  /* IN THE SHEET, the acts go to its foot and the head to its bar once it has
+     gone up (ADR-319); the ficha that leaves takes its own back. */
+  const chrome = peekChrome();
+  $effect(() => {
+    if (!chrome) return;
+    const foot = acts ?? null;
+    chrome.foot = foot;
+    chrome.compact = compactLine;
+    return () => {
+      if (chrome.foot === foot) chrome.foot = null;
+      if (chrome.compact === compactLine) chrome.compact = null;
+    };
+  });
 </script>
+
+{#snippet markOf()}
+  {#if project}<span class="ficha__mark"
+      ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials ?? null} /></span
+    >{/if}
+{/snippet}
+
+<!-- The head in one line, for the sheet's bar when the big one has gone up. -->
+{#snippet compactLine()}
+  <span class="ficha__eye ficha__compact-eye"
+    >{@render markOf()}<span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
+  >
+  <span class="ficha__compact-line"
+    ><span class="ficha__compact-phrase">{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</span
+    >{#if at}<span class="ficha__compact-at">{at}</span>{/if}</span
+  >
+{/snippet}
 
 <article class="ficha" aria-label={label} data-testid={testid}>
   <header class="ficha__head on-focus" data-testid="ficha-head">
     {#if eye || tag || saved?.current || project}
       <div class="ficha__eyeline">
-        <span class="ficha__eye"
-          >{#if project}<span class="ficha__mark"
-              ><IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials ?? null} /></span
-            >{/if}{eye}</span
+        <span class="ficha__eye" data-testid="ficha-eye"
+          >{@render markOf()}<span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
         >
         <span class="ficha__tag"
           >{#if saved}<SavedLine {saved} {locale} testid="ficha-saved" />{/if}{#if tag}{@render tag()}{/if}</span
@@ -119,7 +161,13 @@
       <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
         >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
       >
-      {#if gap}{@render gap()}{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
+      {#if gap}{@render gap()}{:else if at && atDoor}<button
+          type="button"
+          class="ficha__at ficha__at--door"
+          aria-label={atDoor.label}
+          data-testid={atDoor.testid ?? 'ficha-at'}
+          onclick={atDoor.onclick}>{at}</button
+        >{:else if at}<span class="ficha__at" data-testid="ficha-at">{at}</span>{/if}
     </div>
     {#if subline}
       <div class="ficha__sub">{@render subline()}</div>
@@ -127,6 +175,7 @@
       <p class="ficha__sub" class:guess={leans}>{sub}</p>
     {/if}
     {#if pieces.has('now') && now}<div class="ficha__now" data-piece="now">{@render now()}</div>{/if}
+    {#if acts && !chrome}<div class="ficha__now ficha__acts" data-piece="acts">{@render acts()}</div>{/if}
   </header>
 
   {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
@@ -185,32 +234,69 @@
     .ficha__tag {
       --saved-line-ink: var(--surface-focus-muted);
     }
-    /* The state, a quiet tag on the head (the pass's own look). */
+    /* THE STATE IS A FACT, NOT A HEADLINE (ADR-319): the word and its dot in
+       the line's quiet ink, no box; a door only by its caret and, under the
+       pointer, an underline. */
     .ficha__tag :global(.pass__tag) {
       display: inline-flex;
       align-items: center;
       gap: var(--space-2xs);
-      padding: var(--space-2xs) var(--space-xs);
-      border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--radius);
+      padding: 0;
+      border: 0;
       background: transparent;
-      color: inherit;
+      color: var(--surface-focus-muted);
       font: inherit;
       font-size: var(--text-s);
       cursor: pointer;
     }
     .ficha__tag :global(button.pass__tag:hover) {
-      background: var(--surface-focus-act);
+      color: var(--surface-focus-ink);
+      text-decoration: underline;
+      text-decoration-thickness: var(--line-hairline);
+      text-underline-offset: var(--link-underline-offset);
     }
     .ficha__tag :global(.pass__tag::before) {
       content: '';
-      inline-size: var(--dot-m);
-      block-size: var(--dot-m);
+      inline-size: var(--dot-s);
+      block-size: var(--dot-s);
       border-radius: var(--radius-50);
-      background: var(--pass-tone, var(--surface-focus-faint));
+      background: currentColor;
     }
     .ficha__tag :global(.pass__tag .status-caret) {
       color: var(--surface-focus-faint);
+    }
+    /* «Ahora» with a step of weight and the full ink; the screen's hurry in
+       amber and a step of weight: never by colour alone (rule 23). */
+    .ficha__rel--now {
+      color: var(--surface-focus-ink);
+      font-weight: var(--today-weight);
+    }
+    .ficha__rel--urgent {
+      color: var(--signal-urgent);
+      font-weight: var(--signal-urgent-weight);
+    }
+    /* The head in one line, in the sheet's bar (ADR-319). */
+    .ficha__compact-line {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      min-inline-size: 0;
+      font-family: var(--font-display);
+      font-size: var(--text-xl);
+      line-height: 1.15;
+      color: var(--surface-focus-ink);
+    }
+    .ficha__compact-phrase {
+      flex: 1;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .ficha__compact-at {
+      flex: none;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
     /* What and its hour, one size (rule 6), as on the card. */
     /* The gap of a missing hour drops under the phrase when there is no room. */
@@ -244,6 +330,25 @@
       font-variant-numeric: tabular-nums;
       white-space: nowrap;
     }
+    /* The hour that changes when touched: the figure itself, underlined only
+       under the pointer (no dotted line at rest, ADR-319). */
+    .ficha__at--door {
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+    }
+    @media (hover: hover) {
+      .ficha__at--door:hover {
+        text-decoration: underline;
+        text-decoration-color: var(--surface-focus-faint);
+        text-decoration-thickness: var(--line-hairline);
+        text-underline-offset: var(--said-mark-offset);
+      }
+    }
     .ficha__sub {
       margin: 0;
       font-size: var(--text-m);
@@ -260,13 +365,14 @@
       font: inherit;
       text-align: inherit;
       cursor: pointer;
-      text-decoration: underline dotted var(--surface-focus-rule);
-      text-underline-offset: 0.25em;
     }
     @media (hover: hover) {
       .ficha__sub :global(.ficha__door:hover) {
         color: var(--surface-focus-ink);
-        text-decoration-color: currentColor;
+        text-decoration: underline;
+        text-decoration-color: var(--surface-focus-faint);
+        text-decoration-thickness: var(--line-hairline);
+        text-underline-offset: var(--said-mark-offset);
       }
     }
     .ficha__now {
@@ -299,13 +405,21 @@
       gap: var(--space-s);
       margin: 0;
     }
+    /* A ROW SAYS LABEL · VALUE · VERB (ADR-319): the verb as a word beside
+       its datum («Mapa», «Llamar»), never another box with the same act. */
     .ficha :global(.ficha-row) {
       display: grid;
-      grid-template-columns: var(--record-label-inline) minmax(0, 1fr);
+      grid-template-columns: var(--record-label-inline) minmax(0, 1fr) auto;
       align-items: baseline;
       gap: var(--space-2xs) var(--space-s);
       margin: 0;
+      padding-block: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
       font-size: var(--text-s);
+    }
+    .ficha :global(.ficha-row__note) {
+      display: block;
+      color: var(--text-muted);
     }
     .ficha :global(.ficha-row__label) {
       font-family: var(--font-mono);
