@@ -70,6 +70,7 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 187 Selector de compañía (compañías, espectáculos, líneas): le desconcierta un poco; mirarlo.
 - [ ] 188 Estética general de Cuentas: no le gusta; una pasada propia.
 - [ ] 189 Mirar lo fácil que es añadir información (Marco, «más tarde»).
+- [ ] 193 Tarjeta v3 (Marco, 30-11; diseño en `build/coordination/tarjeta-desde-cero/v3/`, https://claude.ai/artifact/5xorak2bvuJ8DvFTCW1MUh): las mismas tres acciones en los dos tamaños, fijas al pie de la hoja con el título en una línea arriba al bajar; la cabeza de la hoja es la tarjeta sin variantes; una sola voz para el tiempo (fuera «Salid en…» y «Salís a las…» repetidos); un solo «ahora» en raíl, tarjeta y hoja; el cuerpo de la hoja con la gramática de la cabeza; segunda línea del botón grande solo si añade algo. Va detrás del carril de velocidad.
 - [ ] 192 Temas (Marco, 30-11): al menos cinco maneras de ver la información (estándar fina, punk, blanco y negro,
   otras especiales y una custom con el color principal de cada uno), solo redefiniendo tokens. Va cuando todo funcione;
   mientras, todo lo nuevo se construye por tokens (guarda de tokens) y cada carril apunta los tokens que falten.
