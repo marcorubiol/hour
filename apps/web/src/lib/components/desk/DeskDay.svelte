@@ -49,8 +49,8 @@
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
-  import TripDeparture from '$lib/components/TripDeparture.svelte';
-  import { firstLeg } from '$lib/departure';
+  import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
+  import { piece } from '$lib/piece.svelte';
   import { here } from '$lib/here.svelte';
   import TripTickets from '$lib/components/TripTickets.svelte';
   import { legTakesTicket } from '$lib/tickets';
@@ -358,6 +358,18 @@
     const d = focus.ref.row as DateEvent;
     return d.kind !== 'travel_day' && (d.venue_name || d.city) ? d : null;
   });
+  /* A TRIP STILL WITHOUT ITS HOUR (ADR-319): its gap is the question, so its
+     big action is the next useful thing, the map: where its first leg leaves
+     from (where you meet), else where it goes. */
+  let tripEnd = $derived.by((): { parts: (string | null | undefined)[]; word: string } | null => {
+    if (focus?.ref.of !== 'date') return null;
+    const d = focus.ref.row as DateEvent;
+    if (d.kind !== 'travel_day') return null;
+    const first = (d.stages ?? [])[0];
+    if (first && (first.from_place || first.from_city)) return { parts: [first.from_place, first.from_city], word: first.from_place || first.from_city || '' };
+    const to = d.destination_city ?? d.city;
+    return to ? { parts: [to, d.country], word: to } : null;
+  });
   /** Where «Mapa» goes; the link picks the app (ADR-206): the venue of the
       day's show, else the end of the leg the piece is on. */
   let mapParts = $derived.by(() => {
@@ -370,6 +382,7 @@
     // A rehearsal, a press call, another date with its place: its map, as a show's.
     const d = placedDate;
     if (d) return [d.venue_name, d.city];
+    if (tripEnd) return tripEnd.parts;
     return [];
   });
   let map = $derived(mapsHref(mapParts) !== null);
@@ -385,7 +398,7 @@
     }
     // «Mapa · Nau Ivanow»: what it opens, by its name; a long one by its
     // short name (ADR-311), else by what it is («Mapa · ensayo», 30-11).
-    const word = placedDate ? placeWord(placedDate) : null;
+    const word = placedDate ? placeWord(placedDate) : tripEnd && tripEnd.word.length <= MAP_FIT ? tripEnd.word : null;
     return word ? t('stay.city_map', locale, { city: word }) : t('ahora.map', locale);
   });
   /** A small act holds about twelve letters after «Mapa · » at 390 px. */
@@ -587,17 +600,13 @@
   /* «Salís a las…» only when it adds to the head, which already says the
      leg's hour and arrival: the traffic, or the notice to go (revisión 30-11). */
   let leaveOn = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
-  const shortHour = (iso: string, tz: string | null) => hour(iso, tz).replace(/^0(\d)/, '$1');
-  let leaveLine = $derived(
-    leave && road
-      ? t('leave.line', locale, { leave: shortHour(new Date(leaveMs).toISOString(), road.depart_tz ?? road.tz), arrive: shortHour(leave.arrive_at, road.arrive_tz ?? road.tz) })
-      : '',
-  );
-  let leaveHow = $derived(leave ? (leave.traffic ? t('leave.traffic', locale, { dur: duration(Math.round(leave.seconds / 60)) }) : t('leave.no_traffic', locale)) : '');
   /* The active notice (Neon on G3): in the half hour before, and «sal ya». */
   let leaveNow = $derived(leave && leaveOn ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
   let leaveNotice = $derived(leaveNow ? (leaveNow.kind === 'now' ? t('leave.now', locale) : t('leave.soon', locale, { m: leaveNow.minutes })) : '');
-  let leaveShown = $derived(leaveOn && Boolean(leave?.traffic || leaveNotice));
+  /* ONE VOICE FOR TIME (ADR-319): the countdown to leave is the line above,
+     in amber and a step of weight («Salid en 20 min»), the screen's one
+     hurry; no pill, no «Salís a las…» under it: the hour is beside the
+     phrase, and with traffic the countdown already counts to its hour. */
   $effect(() => {
     hurry = Boolean(leaveNotice);
   });
@@ -757,15 +766,17 @@
      when it leaves. Its chooser lives in its `TripDeparture`. */
   let gapTrip = $derived(head?.gap && focus?.ref.of === 'date' ? (focus.ref.row as DateEvent) : null);
   const chooserOf = (id: string) => `card-hour-${id}`;
-  /** What each trip's `TripDeparture` gives as the big action (`onlead`). */
-  let tdepLead = $state<Record<string, 'ask' | 'now' | null>>({});
-  let tripLeads = $derived(Object.values(tdepLead).some(Boolean));
-  let gapLive = $derived(Boolean(gapTrip && tdepLead[gapTrip.id] === 'ask'));
+  /** «Salimos ahora» of each trip (`onlead`), and which trips ask their hour now (`onask`). */
+  let tdepLead = $state<Record<string, TripLead | null>>({});
+  let tdepAsk = $state<Record<string, boolean>>({});
+  let tripLead = $derived(Object.values(tdepLead).find((l): l is TripLead => Boolean(l)) ?? null);
+  let gapLive = $derived(Boolean(gapTrip && tdepAsk[gapTrip.id]));
 
   /* ONE BIG ACTION AND TWO SMALL (ADR-310): what touches now is big (a
      call to the venue on a gig day, the map to a rehearsal, where to eat on
-     a day off); when the trip asks its hour or says «Salimos ahora», that is
-     the big one. The rest are in the ficha. */
+     a day off); «Salimos ahora», when it is time, is the big one. While the
+     trip's hour is a gap, the gap is the only question (ADR-319): the big
+     action never repeats Hour's proposal, it is the next useful thing. */
   type ActKey = 'call' | 'map' | 'stay' | 'eat' | 'board' | 'expense';
   let dayOff = $derived(focus?.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off');
   let actKeys = $derived.by((): ActKey[] => {
@@ -773,13 +784,23 @@
     const order: ActKey[] = gig ? ['call', 'map', 'eat', 'board', 'stay', 'expense'] : dayOff ? ['eat', 'stay', 'map', 'board'] : ['map', 'board', 'eat', 'stay'];
     return order.filter((k) => has[k]);
   });
-  let leadKey = $derived(tripLeads ? null : (actKeys[0] ?? null));
+  let leadKey = $derived(tripLead ? null : (actKeys[0] ?? null));
   let smallKeys = $derived(actKeys.filter((k) => k !== leadKey).slice(0, 2));
+  /* THE BIG ACTION'S SECOND LINE ONLY WHEN IT ADDS (ADR-319): the phone under
+     «Llamar a Julien», the address under «Mapa · teatro»; never «Bilbao»
+     under «Mapa · Bilbao». */
   let leadSub = $derived.by(() => {
     if (leadKey === 'call') return call?.phone ?? '';
-    if (leadKey === 'map') return mapParts.filter(Boolean).join(', ');
+    if (leadKey === 'map') return addsTo(venueMapWord, mapParts.filter(Boolean).join(', '));
     return '';
   });
+  /** `sub` unless every part of it is already said by `word`. */
+  function addsTo(word: string, sub: string): string {
+    const w = word.toLocaleLowerCase();
+    // A country code («ES») adds nothing a person reads.
+    const parts = sub.split(/,\s*/).filter((x) => x && !/^[A-Z]{2}$/.test(x));
+    return parts.length > 0 && parts.every((x) => w.includes(x.toLocaleLowerCase())) ? '' : sub;
+  }
 
   /* «FALTA» AT THE FOOT (ADR-310, amends ADR-307 § 1): the first thing that
      is missing, with its verb, and «+n»; a touch settles it (say you go,
@@ -844,11 +865,41 @@
     );
     for (const b of boxes) {
       if (b.done || b.id === 'hours') continue;
-      if (b.id === 'stages') out.push({ id: b.id, text: t('record.missing_trip_no_stages', locale), urgent: false, verb: { label: t('record.verb_add', locale), href } });
+      // The gap already asks the trip's hour, and the ficha's route says it is empty (ADR-319).
+      if (b.id === 'stages' && !gapTrip) out.push({ id: b.id, text: t('record.missing_trip_no_stages', locale), urgent: false, verb: { label: t('record.verb_add', locale), href } });
       if (b.id === 'team') out.push({ id: b.id, text: t('record.missing_nobody_going', locale), urgent: false, verb: goingVerb('date', d.id, href) });
       if (b.id === 'place') out.push({ id: b.id, text: t('pass.line_no_place', locale), urgent: false, verb: { label: t('record.verb_open', locale), href } });
     }
     return out;
+  });
+
+  /* THE LINE ABOVE (ADR-319): the head's «when», or the countdown to leave
+     when that is the screen's hurry. The card and its sheet say the same. */
+  let eyeUrgent = $derived(Boolean(leaveNotice));
+  let eyeText = $derived(leaveNotice || headEye);
+  let eyeNow = $derived(!leaveNotice && Boolean(head?.eyeNow));
+  let hasActs = $derived(Boolean(tripLead || leadKey || smallKeys.length > 0));
+
+  /* THE CARD IN THE SHEET (ADR-319): the ficha this card opens (its day, or
+     its one thing) says the same line above, marks the same stop and keeps
+     these same three acts fixed at its foot. The card stays mounted under
+     the sheet, so this is the one source. */
+  $effect(() => {
+    if (!agenda || !focus) return;
+    const shared = {
+      day: agenda.day,
+      thing: sole ? sole.ref.row.id : null,
+      eye: eyeText,
+      eyeNow,
+      urgent: eyeUrgent,
+      next: focus.at,
+      acts: hasActs ? sheetActs : null,
+      falta,
+    };
+    piece.current = shared;
+    return () => {
+      if (piece.current === shared) piece.current = null;
+    };
   });
 
   /* ONE AMBER PER SCREEN (ADR-284): the card claims it for the gap of a
@@ -923,6 +974,25 @@
     >{/if}
 {/snippet}
 
+<!-- THE PIECE'S ACTS (ADR-310, ADR-319): the big one and two small, the same
+     three at the card's foot and fixed at the sheet's. «Salimos ahora» is the
+     trip's (`TripDeparture` runs it); the rest, `act`. -->
+{#snippet pieceActs(at: 'card' | 'sheet')}
+  {#if tripLead}
+    <div class="piece__lead-act" data-testid={at === 'card' ? 'desk-lead' : 'sheet-lead'}>
+      <button type="button" class="piece__big" disabled={tripLead.busy} onclick={tripLead.run} data-testid={at === 'card' ? 'trip-departure-now' : 'sheet-departure-now'}
+        ><span class="piece__big-word">{tripLead.word}</span>{#if tripLead.hint}<span class="piece__big-sub">{tripLead.hint}</span>{/if}</button
+      >
+    </div>
+  {:else if leadKey}<div class="piece__lead-act" data-testid={at === 'card' ? 'desk-lead' : 'sheet-lead'}>{@render act(leadKey, true)}</div>{/if}
+  {#if smallKeys.length > 0}
+    <nav class="piece__acts" aria-label={t('ahora.actions', locale)} data-testid={at === 'card' ? 'desk-acts' : 'sheet-acts'}>
+      {#each smallKeys as k (k)}{@render act(k, false)}{/each}
+    </nav>
+  {/if}
+{/snippet}
+{#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
+
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
 {#snippet tomorrow()}
   {#if tomorrowRows.length > 0}
@@ -973,7 +1043,13 @@
       <!-- Whose (the monogram) and when, from now: «Ahora» with a step of
            weight, «En 1 h 20 min», «Hoy» (ADR-310). -->
       <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}
-        >{@render mark(head?.eyeProject)}<span class="piece__rel" class:piece__rel--now={head?.eyeNow}>{headEye}</span></span
+        >{@render mark(head?.eyeProject)}<span
+          class="piece__rel"
+          class:piece__rel--now={eyeNow}
+          class:piece__rel--urgent={eyeUrgent}
+          role={eyeUrgent ? 'status' : undefined}
+          data-testid={eyeUrgent ? 'desk-leave-now' : undefined}>{eyeText}</span
+        ></span
       >
       <!-- THE PHRASE AND ITS HOUR (ADR-310): «Viaje a Palma» and the event's
            hour at its size; a trip without its hour has a gap in its place.
@@ -1037,7 +1113,7 @@
                     ><TripLeg leg={p.what.stage} tz={p.tz} {viewerTz} {locale} time={false} /></span
                   >{:else}<span class:guess={p.ref.tentative}
                   >{label}{p.ref.tentative ? '?' : ''}{#if w}{' · '}{w}{/if}</span
-                >{/if}{#if !shows && i === agenda.focus && doing && agenda.until}<span class="piece__until"
+                >{/if}{#if !shows && i === agenda.current && agenda.until}<span class="piece__until"
                     >{t('desk.until', locale, { time: hour(agenda.until, p.tz) })}</span
                   >{/if}
               </svelte:element>
@@ -1062,14 +1138,6 @@
       {#if pastHold}
         {#key pastHold.id}<HoldDecide id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
       {/if}
-      {#if leaveShown}
-        <!-- G3: the morning's question, answered; with its notice on the day. -->
-        <p class="piece__leave" data-testid="desk-leave">
-          {#if leaveNotice}<span class="piece__leave-now" role="status" data-testid="desk-leave-now">{leaveNotice}</span>{/if}
-          <span class="piece__leave-line">{leaveLine}</span>
-          <span class="piece__leave-how" data-traffic={leave?.traffic ? 'yes' : 'no'}>{leaveHow}</span>
-        </p>
-      {/if}
       {#each dayTrips as d (d.trip.id)}
         <TripDeparture
           trip={d.trip}
@@ -1078,8 +1146,10 @@
           {now}
           {locale}
           variant="piece"
-          said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
           chooser={gapTrip?.id === d.trip.id ? chooserOf(d.trip.id) : null}
+          onask={(live) => {
+            if (tdepAsk[d.trip.id] !== live) tdepAsk = { ...tdepAsk, [d.trip.id]: live };
+          }}
           onlead={(lead) => {
             if (tdepLead[d.trip.id] !== lead) tdepLead = { ...tdepLead, [d.trip.id]: lead };
           }}
@@ -1105,13 +1175,9 @@
       {/if}
 
       <!-- 3 · ONE BIG ACTION AND TWO SMALL (ADR-310), at the thumb (rule 13):
-           the big one is what touches now; the small ones, equal. -->
-      {#if leadKey}<div class="piece__lead-act" data-testid="desk-lead">{@render act(leadKey, true)}</div>{/if}
-      {#if smallKeys.length > 0}
-        <nav class="piece__acts" class:piece__acts--single={smallKeys.length === 1} aria-label={t('ahora.actions', locale)} data-testid="desk-acts">
-          {#each smallKeys as k (k)}{@render act(k, false)}{/each}
-        </nav>
-      {/if}
+           the big one is what touches now; the small ones, equal. The same
+           three at the foot of the sheet (ADR-319). -->
+      {@render pieceActs('card')}
 
       <!-- 6 · What is missing, one line at the foot (ADR-310). -->
       <CardFalta items={falta} moreHref={faltaHref} holds={cardAmber.holds && !gapTrip} saved={faltaSaved} {locale} />
@@ -1284,7 +1350,7 @@
   .piece--hollow {
     background: transparent;
     color: var(--text-color);
-    border: var(--line-hairline) dashed var(--surface-hollow-edge);
+    border: var(--line-hairline) solid var(--surface-hollow-edge);
     --identity-tint-base: var(--bg);
   }
   .piece--wait {
@@ -1309,6 +1375,11 @@
   .piece__rel--now {
     color: var(--text-color);
     font-weight: var(--today-weight);
+  }
+  /* The screen's hurry (ADR-319): amber and a step of weight, never colour alone. */
+  .piece__rel--urgent {
+    color: var(--signal-urgent);
+    font-weight: var(--signal-urgent-weight);
   }
   .piece--hollow .piece__eye {
     color: var(--text-faint);
@@ -1642,118 +1713,10 @@
   .piece__left-head + .piece__day--many {
     border-block-start: 0;
   }
-  /* THE BIG ACTION (ADR-310): the whole width, a step of fill and of
-     weight over the small ones; what it opens said under its word. */
-  .piece__lead-act {
-    position: relative;
-    z-index: 2;
-    display: grid;
-  }
-  .piece__lead-act :global(.piece__big) {
-    display: grid;
-    justify-items: center;
-    align-content: center;
-    gap: var(--space-2xs);
-    min-block-size: var(--pass-act-gig);
-    padding: var(--space-s) var(--space-m);
-    border: 0;
-    border-radius: var(--radius-l);
-    background: var(--surface-focus-act-lead);
-    color: inherit;
-    font: inherit;
-    text-align: center;
-    text-decoration: none;
-    cursor: pointer;
-    transition: background var(--transition);
-  }
-  .piece__lead-act :global(.piece__big:hover) {
-    background: var(--surface-focus-act-hover);
-    text-decoration: none;
-  }
-  .piece__lead-act :global(.piece__big-word) {
-    font-size: var(--text-l);
-    font-weight: var(--lead-weight);
-    line-height: 1.25;
-  }
-  .piece__lead-act :global(.piece__big-sub) {
-    font-size: var(--text-s);
-    color: var(--text-muted);
-    line-height: 1.35;
-  }
-  .piece__acts {
-    position: relative;
-    z-index: 2;
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--piece-act-min)), 1fr));
-    gap: var(--space-s);
-  }
-  /* `:global`: «Mapa» is a MapLink, whose <a> this file does not own. */
-  .piece__acts :global(.piece__act) {
-    border: 0;
-    font-family: inherit;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-xs);
-    min-block-size: var(--touch-target);
-    padding-block: var(--space-xs);
-    padding-inline: var(--space-m);
-    border-radius: var(--radius);
-    background: var(--surface-focus-act);
-    color: inherit;
-    font-size: var(--text-s);
-    font-weight: 500;
-    text-decoration: none;
-    white-space: nowrap;
-    /* A button never spills (30-11): a name too long ends in «…» inside it. */
-    min-inline-size: 0;
-    overflow: hidden;
-    transition: background var(--transition);
-  }
-  .piece__acts :global(.piece__act .piece__big-word) {
-    min-inline-size: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .piece__acts :global(.piece__act:hover) {
-    background: var(--surface-focus-act-hover);
-  }
-  .piece__icon {
-    flex: none;
-    opacity: 0.85;
-  }
   .piece__late {
     position: relative;
     z-index: 2;
     display: grid;
-  }
-  /* G3: the hour to leave, on its own line; its notice is the one amber of
-     the screen (what is missing and in a hurry). */
-  .piece__leave {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2xs) var(--space-xs);
-    margin: 0;
-    padding-block-start: var(--space-s);
-    border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
-    font-size: var(--text-s);
-  }
-  .piece__leave-line {
-    font-weight: 500;
-  }
-  .piece__leave-how {
-    color: var(--surface-focus-muted);
-  }
-  .piece__leave-now {
-    display: inline-flex;
-    align-items: center;
-    padding-inline: var(--space-xs);
-    border-radius: var(--radius-s);
-    background: var(--signal-urgent-light);
-    color: var(--signal-urgent-ink);
-    font-weight: 600;
   }
   /* The location's question: a quiet line under the card (revisión 30-11). */
   .day__loc {

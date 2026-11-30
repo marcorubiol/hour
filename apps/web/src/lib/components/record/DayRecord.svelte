@@ -51,7 +51,8 @@
   import FichaTalk from './FichaTalk.svelte';
   import BoloLine from './BoloLine.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
-  import TripDeparture from '$lib/components/TripDeparture.svelte';
+  import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
+  import { pieceFor } from '$lib/piece.svelte';
   import TravelStages from '$lib/components/planner/TravelStages.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
   import StayBlock from '$lib/components/StayBlock.svelte';
@@ -239,16 +240,18 @@
   }
 
   // ── 6 · What is missing, in one voice ──────────────────────────────────
-  let stagesEl: HTMLElement | undefined = $state();
-  let missing = $derived<MissingItem[]>(
-    trips
-      .filter((d) => (d.stages ?? []).length === 0 && d.status !== 'cancelled')
-      .map((d) => ({
-        id: `stages-${d.id}`,
-        text: t('record.missing_trip_no_stages', locale),
-        verbs: [{ label: t('record.verb_add', locale), onclick: () => stagesEl?.scrollIntoView({ block: 'start', behavior: 'smooth' }) }],
-      })),
+  /* WHAT IS MISSING, the card's own (ADR-319): the same things its foot says,
+     the whole list here; a trip without legs is said by its empty route. */
+  let missing = $derived.by((): MissingItem[] =>
+    (card?.falta ?? []).map((f) => ({ id: f.id, text: f.text, verbs: [{ label: f.verb.label, href: f.verb.href, onclick: f.verb.onclick, disabled: f.verb.busy }] })),
   );
+
+  /* THE CARD, GROWN (ADR-319): the same line above, the same stop marked and
+     the same three acts fixed at the sheet's foot as Hoy's card of this day. */
+  let card = $derived(pieceFor({ day }));
+  /** The day's trips' «Salimos ahora», when no card gives the acts. */
+  let tripLeads = $state<Record<string, TripLead | null>>({});
+  let ownLead = $derived(Object.values(tripLeads).find((l): l is TripLead => Boolean(l)) ?? null);
 
   let settled = $derived(feeds.settled);
   let title = $derived(head?.what || formatDayLong(day, LOCALE_TAG[locale]));
@@ -269,33 +272,56 @@
   <SavedLine saved={holdMark} {locale} testid="day-hold-saved" />
   {#if holdFail}<p class="day-record__hold-q" role="alert">{holdFail}</p>{/if}
   {#each trips as d (d.id)}
-    <TripDeparture trip={d} tz={d.venue?.timezone || tzOf(d.id)} {viewerTz} {now} {locale} act />
+    <TripDeparture
+      trip={d}
+      tz={d.venue?.timezone || tzOf(d.id)}
+      {viewerTz}
+      {now}
+      {locale}
+      act
+      onlead={(lead) => {
+        if (tripLeads[d.id] !== lead) tripLeads = { ...tripLeads, [d.id]: lead };
+      }}
+    />
   {/each}
+{/snippet}
+
+<!-- The piece's acts of its own, when no card of this day gives them. -->
+{#snippet ownActs()}
+  {#if ownLead}
+    <div class="piece__lead-act" data-testid="sheet-lead">
+      <button type="button" class="piece__big" disabled={ownLead.busy} onclick={ownLead.run} data-testid="trip-departure-now"
+        ><span class="piece__big-word">{ownLead.word}</span>{#if ownLead.hint}<span class="piece__big-sub">{ownLead.hint}</span>{/if}</button
+      >
+    </div>
+  {/if}
 {/snippet}
 
 {#snippet wherePiece()}
   <section class="ficha-section" aria-label={t('ficha.places', locale)} data-testid="day-places">
     <!-- No places, no heading: the hotel alone says «Noche» under nothing. -->
     {#if places.length > 0 || loadAccess || call?.phone}<h2 class="block-title block-title--s ficha-section__head">{t('ficha.places', locale)}</h2>{/if}
+    <!-- Label · value · verb (ADR-319): «Mapa» and «Llamar» beside their datum. -->
     {#each places as pl (pl.key)}
       <p class="ficha-row day-record__place">
         <span class="ficha-row__label" class:ficha-row__label--hour={Boolean(pl.at)}>{pl.at ?? pl.what}</span>
-        <span
-          >{#if pl.at}<span class="day-record__what">{pl.what}</span>{' · '}{/if}{#if mapsHref(pl.map) !== null}<MapLink
-              class="day-record__map hit"
-              parts={pl.map}
-              changeIn="settings">{pl.label}</MapLink
-            >{:else}{pl.label}{/if}</span
-        >
+        <span>{#if pl.at}<span class="day-record__what">{pl.what}</span>{' · '}{/if}{pl.label}</span>
+        {#if mapsHref(pl.map) !== null}<MapLink class="verb hit" parts={pl.map} changeIn="settings" ariaLabel={t('stops.map_aria', locale, { name: pl.label })}
+            >{t('ahora.map', locale)}</MapLink
+          >{/if}
       </p>
     {/each}
     {#if loadAccess}
       <p class="ficha-row"><span class="ficha-row__label">{t('ahora.load_access', locale)}</span><span>{loadAccess}</span></p>
     {/if}
     {#if call?.phone}
-      <nav class="ficha-acts" aria-label={t('ahora.actions', locale)}>
-        <a class="ficha-act" href={telHref(call.phone)} data-testid="day-call">{call.name ? t('ahora.call_aria', locale, { name: call.name.split(' ')[0] }) : t('ahora.call', locale)}</a>
-      </nav>
+      <p class="ficha-row">
+        <span class="ficha-row__label">{t('ahora.venue', locale)}</span>
+        <span>{call.name || call.phone}{#if call.name}<span class="ficha-row__note">{call.phone}</span>{/if}</span>
+        <a class="verb hit" href={telHref(call.phone)} data-testid="day-call" aria-label={call.name ? t('ahora.call_aria', locale, { name: call.name }) : t('ahora.call', locale)}
+          >{t('ahora.call', locale)}</a
+        >
+      </p>
     {/if}
     {#if stayProject}
       <div class="day-record__stay" data-testid="day-stay">
@@ -334,7 +360,7 @@
 {#snippet detailPiece()}
   {#each trips as d (d.id)}
     {@const href = hrefOf(pointOf(d.id))}
-    <section class="ficha-section" aria-label={t('peek.stages', locale)} bind:this={stagesEl}>
+    <section class="ficha-section" aria-label={t('peek.stages', locale)}>
       <h2 class="block-title block-title--s ficha-section__head">
         <span>{cap(t('planner.kind_travel_day', locale))}</span>
         {#if href}<a class="link-arrow day-record__open" {href} data-testid="day-open-trip">{[d.origin_city, d.destination_city ?? d.city].filter(Boolean).join(' → ') || t('peek.kind_date', locale)}</a>{/if}
@@ -385,7 +411,9 @@
     <Ficha
       {locale}
       project={head?.eyeProject ? { slug: head.eyeProject.slug ?? null, name: head.eyeProject.name, accent: head.eyeProject.accent ?? null, initials: head.eyeProject.initials ?? null } : null}
-      eye={head?.eye ?? ''}
+      eye={card?.eye ?? head?.eye ?? ''}
+      eyeNow={card ? card.eyeNow : (head?.eyeNow ?? false)}
+      eyeUrgent={card?.urgent ?? false}
       {title}
       phrase={head?.phrase ?? null}
       at={head?.at ?? null}
@@ -394,6 +422,7 @@
       label={t('peek.kind_day', locale)}
       testid="day-ficha"
       now={trips.length > 0 || pastHolds.length > 0 || holdMark.current || holdFail ? nowPiece : undefined}
+      acts={card?.acts ?? (ownLead ? ownActs : undefined)}
       where={places.length > 0 || stayProject || loadAccess || call?.phone ? wherePiece : undefined}
       who={main || editHost?.project ? whoPiece : undefined}
       detail={agenda.points.length > 0 ? detailPiece : undefined}
@@ -423,12 +452,6 @@
     }
     .day-record__what {
       color: var(--text-muted);
-    }
-    .day-record__place :global(.day-record__map) {
-      color: inherit;
-      text-decoration: underline;
-      text-decoration-color: var(--border-color-dark);
-      text-underline-offset: 0.2em;
     }
     .day-record__stay {
       display: grid;

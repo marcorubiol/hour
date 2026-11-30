@@ -41,6 +41,7 @@
   import ProductionStub from '$lib/components/ProductionStub.svelte';
   import PerformanceCopyDialog from './PerformanceCopyDialog.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
+  import { pieceFor } from '$lib/piece.svelte';
   import YNotes from '$lib/components/YNotes.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import type { Json } from '$lib/db-types';
@@ -75,7 +76,7 @@
   import { usePins } from '$lib/stores/pins.svelte';
   import { lensOn } from '$lib/lenses.svelte';
   import { performanceBoloQueryOptions, projectBolosQueryOptions } from '$lib/bolo-queries';
-  import { meQueryOptions, projectPreparationQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
+  import { activeProjectsQueryOptions, meQueryOptions, projectPreparationQueryOptions, teamQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { closerFirstName, readManual, readManualStates, readPreparation, thingRank, type ManualEstado, type Preparation } from '$lib/preparation';
   import { goingPersonIds, type GoingPerson } from '$lib/bolo-access';
   import RecordHead from '$lib/components/RecordHead.svelte';
@@ -1124,6 +1125,28 @@
   let fichaTitle = $derived(fichaPhrase ? phraseText(fichaPhrase) : title);
   let fichaDay = $derived(perf ? formatDay(perf.performed_at.slice(0, 10), { locale: LOCALE_TAG[locale] }) : '');
   let whereActs = $derived(passActs.filter((a) => a.id !== 'talk' && a.id !== 'team' && a.id !== 'sheet' && !a.onclick));
+  /* THE CARD IN THE SHEET (ADR-319): opened from Hoy's card (its day's one
+     thing), the line above, the stop marked and the three acts are the card's. */
+  let card = $derived(perf ? pieceFor({ thing: perf.id }) : null);
+  /* ONE MONOGRAM (ADR-319): the project's stored initials, as Hoy's card draws
+     them; the page's answer does not carry them, the nav's projects do. */
+  const projectsQuery = createQuery(activeProjectsQueryOptions());
+  let projectInitials = $derived(($projectsQuery.data?.items ?? []).find((p) => p.id === perf?.project?.id)?.initials ?? null);
+  let fichaEye = $derived.by(() => {
+    if (card) return card.eye;
+    if (!perf || !passWhen) return '';
+    const when = passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1);
+    return dayIso !== today ? `${when} · ${fichaDay}` : when;
+  });
+  /* «Dónde» as rows (ADR-319): label · value · verb, the verb a word beside
+     its datum («Mapa», «Llamar»), never another box with the same act. */
+  let venueCallRow = $derived(perf ? venueCall(perf.venue?.contacts) : null);
+  let venueMapParts = $derived.by(() => {
+    if (!perf) return [];
+    const v = perf.venue;
+    return v?.address ? [v.address, v.city ?? perf.city] : [v?.name ?? perf.venue_name, v?.city ?? perf.city];
+  });
+  let nightStay = $derived.by(() => (perf ? stayOn(dayStays, dayIso).tonight : null));
   /** What is missing, in the one voice of the list (`MissingBand`): a thing
       of the project's own keeps its two verbs as words. */
   let fichaMissing = $derived<MissingItem[]>(
@@ -1195,8 +1218,9 @@
       const d = dayKeyInTz(iso, viewerTz);
       return d === today ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day: formatDay(d, { locale }), time });
     }
-    // Any page opened is kept (Neon M3), not only today's and tomorrow's.
-    return online && deviceCacheActive() ? t('pocket.saved', locale) : '';
+    // Any page opened is kept (Neon M3), not only today's and tomorrow's; in
+    // the sheet, said only without a network (ADR-319: with one it is noise).
+    return online && !inPeek && deviceCacheActive() ? t('pocket.saved', locale) : '';
   });
 
   // ADR-242 + ADR-243: trips serving this performance (bound to its bolo,
@@ -1626,6 +1650,7 @@
         placing="stops"
         title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
+        next={inPeek ? (card?.next ?? null) : undefined}
         onstart={(at) => (orderStart = at)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
@@ -1777,13 +1802,10 @@
          the road sheet, the notes, the folds), what is missing in one voice,
          and the bolo in one line. The page keeps the pass. -->
     {#snippet fichaSubline()}
-      {#if editingDate}{@render dateEdit()}{:else if canEdit}<button
-          type="button"
-          class="ficha__door hit"
-          aria-label={t('record.edit_when', locale)}
-          data-testid="perf-when"
-          onclick={() => (editingDate = true)}>{fichaDay}</button
-        >{:else}{fichaDay}{/if}{#if passPlace && !editingPlace}{' · '}{#if canEdit}<button
+      <!-- What the phrase does not say: the venue's whole name and its city,
+           a quiet door to change it. The day is the bar's (ADR-319); the
+           hour is the door to change when. -->
+      {#if editingDate}{@render dateEdit()}{/if}{#if passPlace && !editingPlace}{#if canEdit}<button
             type="button"
             class="ficha__door hit"
             aria-label={t('record.edit_where', locale)}
@@ -1800,17 +1822,27 @@
           <p class="ficha-row">
             <span class="ficha-row__label">{t('ahora.venue', locale)}</span>
             <span>{#if titleHref}<a class="hit" href={titleHref} data-testid="pass-venue-link">{passPlace}</a>{:else}{passPlace}{/if}</span>
+            {#if mapsHref(venueMapParts) !== null}<MapLink class="verb hit" parts={venueMapParts} changeIn="settings" testid="pass-load">{t('ahora.map', locale)}</MapLink>{/if}
           </p>
         {:else if canEdit}
           <button type="button" class="ficha-add hit" data-testid="pass-put-place" onclick={() => (editingPlace = true)}>{t('ficha.add_place', locale)}</button>
         {/if}
-        {#if whereActs.length > 0}
-          <nav class="ficha-acts" aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
-            {#each whereActs as a (a.id)}
-              {#if a.map}<MapLink class="ficha-act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink
-                >{:else}<a class="ficha-act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}>{a.label}</a>{/if}
-            {/each}
-          </nav>
+        {#if logistics.load_access}
+          <p class="ficha-row"><span class="ficha-row__label">{t('ahora.load_access', locale)}</span><span>{logistics.load_access}</span></p>
+        {/if}
+        {#if venueCallRow?.phone}
+          <p class="ficha-row">
+            <span class="ficha-row__label">{t(`ahora.contact_${venueCallRow.by}`, locale)}</span>
+            <span>{venueCallRow.name || venueCallRow.phone}{#if venueCallRow.name}<span class="ficha-row__note">{venueCallRow.phone}</span>{/if}</span>
+            <a class="verb hit" href={telHref(venueCallRow.phone)} aria-label={t('ahora.call_aria', locale, { name: venueCallRow.name })}>{t('ahora.call', locale)}</a>
+          </p>
+        {/if}
+        {#if nightStay}
+          <p class="ficha-row">
+            <span class="ficha-row__label">{t('ahora.hotel', locale)}</span>
+            <span>{nightStay.name}</span>
+            <MapLink class="verb hit" parts={stayMapParts(nightStay)} changeIn="settings" testid="pass-hotel">{t('ahora.map', locale)}</MapLink>
+          </p>
         {/if}
       </section>
     {/snippet}
@@ -1848,18 +1880,42 @@
       {/if}
     {/snippet}
 
+    <!-- THE PIECE'S ACTS of its own (ADR-319), when this ficha is not Hoy's
+         card: the call or the map big, the next two small; the same shapes. -->
+    {#snippet ownActs()}
+      {@const big = whereActs[0]}
+      {#if big}
+        <div class="piece__lead-act" data-testid="sheet-lead">
+          {#if big.map}<MapLink class="piece__big" parts={big.map} changeIn={big.changeIn ?? 'settings'} ariaLabel={big.ariaLabel}><span class="piece__big-word">{big.label}</span></MapLink
+            >{:else}<a class="piece__big" href={big.href} aria-label={big.ariaLabel}><span class="piece__big-word">{big.label}</span></a>{/if}
+        </div>
+      {/if}
+      {#if whereActs.length > 1}
+        <nav class="piece__acts" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
+          {#each whereActs.slice(1, 3) as a (a.id)}
+            {#if a.map}<MapLink class="piece__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}><span class="piece__big-word">{a.label}</span></MapLink
+              >{:else}<a class="piece__act" href={a.href} aria-label={a.ariaLabel}><span class="piece__big-word">{a.label}</span></a>{/if}
+          {/each}
+        </nav>
+      {/if}
+    {/snippet}
+
     {#snippet fichaView()}
       <Ficha
         {locale}
-        project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null } : null}
-        eye={passWhen ? passWhen[0]!.toLocaleUpperCase() + passWhen.slice(1) : ''}
+        project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null, initials: projectInitials } : null}
+        eye={fichaEye}
+        eyeNow={card?.eyeNow ?? false}
+        eyeUrgent={card?.urgent ?? false}
         title={fichaTitle}
         phrase={fichaPhrase}
         at={startTime}
+        atDoor={canEdit ? { label: t('record.edit_when', locale), onclick: () => (editingDate = true), testid: 'perf-when' } : null}
         label={t('pass.label', locale)}
         saved={headSaved}
         tag={statusTag}
         subline={fichaSubline}
+        acts={card?.acts ?? (whereActs.length > 0 ? ownActs : undefined)}
         where={fichaWhere}
         who={fichaWho}
         detail={fichaDetail}
@@ -2008,7 +2064,7 @@
     {#snippet addressHang()}
       <span class="hours__n">{dayAddress}</span>
       {#if dayMap}
-        <span class="perf__hang-acts"><MapLink class="perf__hang-act" parts={dayMap} changeIn="settings">{t('ahora.map', locale)}</MapLink></span>
+        <span class="perf__hang-acts"><MapLink class="verb hit" parts={dayMap} changeIn="settings">{t('ahora.map', locale)}</MapLink></span>
       {/if}
     {/snippet}
 
@@ -2016,7 +2072,7 @@
       <span class="hours__n">{dayContact}</span>
       {#if dayCall?.phone}
         <span class="perf__hang-acts"
-          ><a class="perf__hang-act" href={telHref(dayCall.phone)}>{t('pass.call_name', locale, { name: dayCall.name })}</a></span
+          ><a class="verb hit" href={telHref(dayCall.phone)}>{t('pass.call_name', locale, { name: dayCall.name })}</a></span
         >
       {/if}
     {/snippet}
@@ -2406,23 +2462,10 @@
     }
 
     /* What hangs on a stop: a line of text and, when there is data, a verb. */
+    /* The stop's verbs are words beside its datum (ADR-319), not boxes. */
     .perf__hang-acts {
       display: flex;
       gap: var(--space-s);
-    }
-    .perf__hang-acts :global(.perf__hang-act) {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--touch-target);
-      padding: var(--space-2xs) var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius);
-      font-size: var(--text-s);
-      color: var(--text-color);
-      text-decoration: none;
-    }
-    .perf__hang-acts :global(.perf__hang-act:hover) {
-      background: var(--bg-hover);
     }
     .perf__stop-show {
       font-family: var(--font-display);

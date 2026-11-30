@@ -1,0 +1,48 @@
+/**
+ * LA PIEZA, EN LOS DOS TAMAÑOS (ADR-319, la tarjeta v3). La tarjeta de Hoy y
+ * la hoja que abre son la misma pieza: la misma etiqueta de arriba (con su
+ * cuenta atrás), la misma parada marcada y las mismas tres acciones. Lo
+ * calcula una sola vez la tarjeta (`DeskDay`, que sigue montada debajo de la
+ * hoja) y lo deja aquí; la ficha que es esa tarjeta lo lee en vez de decir
+ * otra cosa. Las acciones son el mismo snippet dibujado dos veces: al pie de
+ * la tarjeta y fijas al pie de la hoja.
+ *
+ * Una ficha es la tarjeta cuando abre su día (`day`) o, con una sola cosa en
+ * el día (ADR-309), cuando es esa cosa (`thing`, el id de su fila). Fuera de
+ * Hoy no hay tarjeta y cada ficha dice lo suyo.
+ */
+import type { Snippet } from 'svelte';
+import type { FaltaItem } from '$lib/components/desk/CardFalta.svelte';
+
+export interface PieceShared {
+  /** El día de la tarjeta (AAAA-MM-DD). */
+  day: string;
+  /** La cosa que abre la tarjeta cuando el día tiene una sola (su id), si no null. */
+  thing: string | null;
+  /** La etiqueta de arriba: «Cena en 55 min», «Salid en 20 min», «Hoy». */
+  eye: string;
+  /** «Ahora»: con un paso de peso. */
+  eyeNow: boolean;
+  /** La prisa de la pantalla: ámbar y un paso de peso, nunca solo color. */
+  urgent: boolean;
+  /** La hora de la parada que la tarjeta marca (la escaleta de la hoja marca la misma). */
+  next: string | null;
+  /** Las tres acciones de la tarjeta: la grande y las dos pequeñas. */
+  acts: Snippet | null;
+  /** Lo que falta, lo mismo que dice el pie de la tarjeta: la ficha del día lo lista entero. */
+  falta: readonly FaltaItem[];
+}
+
+export const piece = $state<{ current: PieceShared | null }>({ current: null });
+
+/** Lo que la tarjeta comparte con la ficha de `day` (la del día) o de la cosa `thing`; null si esa ficha no es la tarjeta. */
+export function pieceOf(shared: PieceShared | null, of: { day: string } | { thing: string }): PieceShared | null {
+  if (!shared) return null;
+  if ('day' in of) return shared.day === of.day ? shared : null;
+  return shared.thing !== null && shared.thing === of.thing ? shared : null;
+}
+
+/** La tarjeta de ahora para una ficha (reactivo: léelo dentro de un `$derived`). */
+export function pieceFor(of: { day: string } | { thing: string }): PieceShared | null {
+  return pieceOf(piece.current, of);
+}

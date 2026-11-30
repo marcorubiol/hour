@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
-   * THE POCKET'S QUIET WORD (G5, ADR-292) on a record: with a network and the
-   * device keeping answers, «Guardado para sin red»; without one, «Sin red ·
-   * lo guardado a las 8h30» (when the record's answer arrived). Never amber:
-   * without a network nothing is wrong, the page is what was kept.
+   * THE POCKET'S QUIET WORD (G5, ADR-292) on a record: without a network,
+   * «Sin red · lo guardado a las 8h30» (when the record's answer arrived).
+   * With one it says nothing (ADR-319: «Guardado para sin red» at the foot
+   * of every sheet was noise). Never amber: without a network nothing is
+   * wrong, the page is what was kept.
    */
   import { dualTime, formatDay, hourMark, viewerTimeZone } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
-  import { deviceCacheActive } from '$lib/offline/query-cache';
   import { dayKeyInTz } from '$lib/planner';
 
   interface Props {
@@ -34,7 +34,7 @@
 
   let line = $derived.by(() => {
     if (!updatedAt) return '';
-    if (online) return deviceCacheActive() ? t('pocket.saved', locale) : '';
+    if (online) return '';
     const iso = new Date(updatedAt).toISOString();
     const time = hourMark(dualTime(iso, null, viewerTz).primary);
     const d = dayKeyInTz(iso, viewerTz);
