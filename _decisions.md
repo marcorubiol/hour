@@ -10213,7 +10213,7 @@ E2E (`performance-write.spec`: una cena con su dirección) se ha escrito sin cor
 `private.replace_schedule_slots` con el cuerpo de `20261010220000` § 4 y quitar `schedule_slot_one_place`,
 `schedule_slot_address_format`, `place_id` y `address`. Los momentos de comer se quedan, con su hora y su tipo.
 
-## [2026-11-30] ADR-309 · Con una sola cosa en el día, la tarjeta de Hoy abre la ficha de esa cosa (enmienda ADR-307 § 4)
+## [2026-11-30] ADR-309 · Con una sola cosa en el día, la tarjeta de Hoy abre la ficha de esa cosa (enmienda ADR-307 § 4 y ADR-297 § 5)
 
 **Contexto.** Revisión de la tarjeta de Hoy y su ficha (30-11, dos informes en `build/coordination/tarjeta-revision-2911/`,
 fuera de git), validada por Marco. La ficha del día (`DayRecord`) vuelve a montar una cabeza de solo lectura: para
@@ -10232,6 +10232,11 @@ cabeza, y la mayoría de los días tienen una sola cosa.
    su otra fecha con proyecto. El hotel y «quién va» cuelgan de ella, y el permiso es el del servidor para esa cosa
    (`edit:performance` en su proyecto, leído de su escaleta). Antes salía siempre de la función: un día de viaje o de
    ensayo no dejaba apuntar el hotel ni decir quién va.
+
+4. **La pregunta de la ubicación va debajo de la tarjeta, no dentro** (enmienda ADR-297 § 5, «sale junto al
+   botón»). Dentro doblaba la altura de la tarjeta y empujaba «Mapa» hacia abajo. Sigue siendo una sola pregunta,
+   explicada, con la misma condición (la salida cerca, a quien puede decir que han salido) y la misma respuesta
+   guardada en el dispositivo: una línea con «Sí, usar la ubicación · No, gracias» y el porqué debajo, en pequeño.
 
 **Sin cambios de datos.** Sin esquema, API ni `CACHE_SCHEMA`: las claves de consulta son las de siempre
 (`['schedule', target, id]`).

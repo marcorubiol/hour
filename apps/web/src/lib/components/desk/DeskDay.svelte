@@ -615,6 +615,9 @@
     const d = agenda?.points.find((p) => p.ref.of === 'date' && (p.ref.row as DateEvent).kind !== 'travel_day');
     return d ? { target: 'date', id: d.ref.row.id } : null;
   });
+  /** Which of the day's trips asks the location now (`TripDeparture`). */
+  let locAsk = $state<Record<string, boolean>>({});
+  let locAskShown = $derived(here.askable && dayTrips.some((d) => locAsk[d.trip.id]));
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
      the button, closed by a swipe, the ×, Esc or Back. */
@@ -881,6 +884,9 @@
           {locale}
           variant="piece"
           said={leaveShown && Boolean(road) && road?.id === firstLeg(d.trip.stages)?.id}
+          onasklocation={(asks) => {
+            if (locAsk[d.trip.id] !== asks) locAsk = { ...locAsk, [d.trip.id]: asks };
+          }}
         />
       {/each}
       {#if lateShown && late && actionPerf}
@@ -1016,6 +1022,20 @@
         {/if}
       {/if}
       {@render tomorrow()}
+    </div>
+  {/if}
+
+  {#if locAskShown}
+    <!-- THE ONE QUESTION ABOUT THE LOCATION (ADR-297 § 5), under the card in a
+         quiet line, never inside it: it doubled the card's height and pushed
+         «Mapa» down (revisión 30-11). Still explained, still asked once. -->
+    <div class="day__loc" data-testid="trip-departure-location">
+      <p class="day__loc-q">
+        <span>{t('departure.loc_q', locale)}</span>
+        <button type="button" class="day__loc-act hit" onclick={() => void here.allow()}>{t('departure.loc_yes', locale)}</button>
+        <button type="button" class="day__loc-act hit" onclick={() => here.answer('no')}>{t('departure.loc_no', locale)}</button>
+      </p>
+      <p class="day__loc-why">{t('departure.loc_why', locale)}</p>
     </div>
   {/if}
 
@@ -1549,6 +1569,38 @@
     background: var(--signal-urgent-light);
     color: var(--signal-urgent-ink);
     font-weight: 600;
+  }
+  /* The location's question: a quiet line under the card (revisión 30-11). */
+  .day__loc {
+    display: grid;
+    gap: var(--space-2xs);
+    margin-block-start: var(--space-xs);
+    font-size: var(--text-s);
+  }
+  .day__loc-q {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2xs) var(--space-s);
+    margin: 0;
+    color: var(--text-color);
+  }
+  .day__loc-act {
+    appearance: none;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-thickness: var(--line-hairline);
+    text-underline-offset: var(--link-underline-offset);
+    cursor: pointer;
+  }
+  .day__loc-why {
+    margin: 0;
+    color: var(--text-muted);
   }
   .day__liked {
     display: grid;
