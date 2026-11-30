@@ -51,6 +51,16 @@ async function phoneFaults(page: Page): Promise<string[]> {
       const text = (el.textContent ?? '').trim();
       if (/^(Close|Cerrar|Tanca|Fermer)$/.test(text)) out.push(`a «${text}» on the page`);
     }
+    // The sections at the foot are fixed, so a word past the edge does not
+    // widen the page: each one is measured, whole and inside the screen.
+    for (const a of document.querySelectorAll('[data-testid="lens-nav"] a')) {
+      if (!visible(a)) continue;
+      const word = a.querySelector('.lensswitch__word') ?? a;
+      const r = word.getBoundingClientRect();
+      if (r.left < 0 || r.right > vw + 0.5 || word.scrollWidth > word.clientWidth + 1) {
+        out.push(`a section cut by the edge: ${(a.textContent ?? '').trim()}`);
+      }
+    }
     // A finger's reach (S11): the box, or the reach its ::after/::before draws.
     const reach = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -76,7 +86,8 @@ async function phoneFaults(page: Page): Promise<string[]> {
     // The thumb's island (ADR-305) lives outside `main`, and is touched most:
     // the chip, the field, your monogram at the capsule's end (drawn at 28,
     // ADR-306) and the «+», each with the finger's 44.
-    for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary, .shell__isle button')) {
+    // And the four sections under it.
+    for (const el of document.querySelectorAll('main button, main a[href], main [role="button"], main summary, .shell__isle button, [data-testid="lens-nav"] a')) {
       if (!visible(el)) continue;
       const r = el.getBoundingClientRect();
       if (r.width <= 2 || r.height <= 2) continue;
