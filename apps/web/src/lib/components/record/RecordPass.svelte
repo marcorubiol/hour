@@ -223,7 +223,7 @@
   <nav class="pass__acts" class:pass__acts--gig={mode === 'gig'} aria-label={t('ahora.actions', locale)} data-testid="pass-acts">
     {#each acts as a (a.id)}
       {#if a.map}
-        <MapLink bind:this={mapLink} class="pass__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}>{a.label}</MapLink>
+        <MapLink bind:this={mapLink} class="pass__act" parts={a.map} changeIn={a.changeIn ?? 'settings'} testid={a.testid} ariaLabel={a.ariaLabel}><span class="pass__act-word">{a.label}</span></MapLink>
       {:else if a.onclick}
         <button
           type="button"
@@ -232,10 +232,10 @@
           aria-label={a.ariaLabel}
           data-testid={a.testid}
           onclick={a.onclick}
-          >{a.label}{#if a.count}<span class="pass__count" data-testid="pass-talk-count">{a.count}</span>{/if}</button
+          ><span class="pass__act-word">{a.label}</span>{#if a.count}<span class="pass__count" data-testid="pass-talk-count">{a.count}</span>{/if}</button
         >
       {:else}
-        <a class="pass__act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}>{a.label}</a>
+        <a class="pass__act" href={a.href} aria-label={a.ariaLabel} data-testid={a.testid}><span class="pass__act-word">{a.label}</span></a>
       {/if}
     {/each}
   </nav>
@@ -983,6 +983,13 @@
       font-weight: 500;
       text-decoration: none;
       white-space: nowrap;
+      /* A button never spills (30-11): a long word ends in «…» inside it. */
+      overflow: hidden;
+    }
+    .pass__acts :global(.pass__act-word) {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .pass__acts :global(.pass__act:hover) {
       background: var(--surface-focus-act-hover);
