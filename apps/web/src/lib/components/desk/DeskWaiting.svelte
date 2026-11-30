@@ -45,6 +45,9 @@
     feed: DeskBucket[];
     later: { count: number; from: string; until: string } | null;
     loading: boolean;
+    /** The replies we owe (`/api/conversations/overview`) are on the way: the
+        rest is drawn, and their place is kept (30-11, ADR-315). */
+    repliesPending?: boolean;
     errored: boolean;
     /** «Reintentar»: read again what failed (the one voice of a failure). */
     onretry: () => void;
@@ -90,6 +93,7 @@
     feed,
     later,
     loading,
+    repliesPending = false,
     errored,
     onretry,
     locale,
@@ -154,6 +158,8 @@
   let laterOpen = $state(false);
   let feedCount = $derived(feed.reduce((n, b) => n + b.runs.reduce((m, r) => m + r.items.length, 0), 0));
   let shown = $derived(waiting.rows.slice(0, rows));
+  /* The replies' place while they come: the rows still free, never a jump down. */
+  let ghosts = $derived(repliesPending ? Math.max(0, (waiting.total === 0 ? Math.min(rows, 3) : rows) - shown.length) : 0);
 
   // A lens the space does not use (ADR-132) is no destination.
   let LENS_HREF = $derived<Record<DeskConcern, string | null>>({
@@ -434,12 +440,13 @@
           onclick={() => toggleKind(p.kind)}><b>{p.n}</b> {pillWord(p.kind, p.n)}</button
         >
       {/each}
+      {#if repliesPending}<span class="kinds__sep" aria-hidden="true">·</span><span class="ghost-line kind--ghost" aria-hidden="true">&nbsp;</span>{/if}
       {#if effectiveKind}
         <span class="kinds__sep" aria-hidden="true">·</span>
         <button type="button" class="kind" onclick={() => (activeKind = null)}>{t('desk.kinds_all', locale)}</button>
       {/if}
     </span>
-  {:else if !loading && !errored && waiting.total === 0 && !all}
+  {:else if !loading && !errored && waiting.total === 0 && !all && !repliesPending}
     <span class="kinds__none" data-testid="desk-waiting-none">{t('desk.all_quiet', locale)}</span>
   {/if}
 {/snippet}
@@ -485,7 +492,16 @@
   {/each}
 {/snippet}
 
-<section class="dband waits" aria-labelledby="desk-waits-h" aria-busy={loading}>
+{#snippet ghostRows(n: number)}
+  {#each { length: n } as _, i (i)}<li class="row row--wait" aria-hidden="true" data-ghost>
+      <div class="row__body">
+        <span class="ghost-line" style:inline-size="{60 - i * 8}%">&nbsp;</span>
+        <span class="ghost-line" style:inline-size="30%">&nbsp;</span>
+      </div>
+    </li>{/each}
+{/snippet}
+
+<section class="dband waits" aria-labelledby="desk-waits-h" aria-busy={loading} data-replies={repliesPending ? 'pending' : undefined}>
   <!-- The region is named by the words alone, not by the count beside them. -->
   <!-- The pass's voice (Marco, 23-11-2026): the title alone, no figure and no
        red note (each row says its own «due» in amber); the filter is words on
@@ -536,6 +552,7 @@
     </div>
     <button type="button" class="more" onclick={() => showAll(false)}>{t('desk.see_less', locale)}</button>
   {:else if waiting.total === 0}
+    {#if ghosts > 0}<ul class="list">{@render ghostRows(ghosts)}</ul>{/if}
     <!-- Nothing this week: the head says so on its line, once; no prize. -->
     {#if rows > 0 && feedCount > 0}
       <button type="button" class="more" onclick={() => showAll(true)}>{t('desk.see_all', locale)} →</button>
@@ -543,6 +560,7 @@
   {:else if effectiveKind || rows > 0}
     <ul class="list" data-testid="desk-waiting-rows">
       {#each grouped(filteredRows) as e (e.key)}{#if e.item}{@render row(e.item)}{:else}{@render callsRow()}{/if}{/each}
+      {#if !effectiveKind}{@render ghostRows(ghosts)}{/if}
     </ul>
     {#if effectiveKind}
       {@const lensHref = PILL_HREF[effectiveKind]}
@@ -985,6 +1003,10 @@
   }
   .kind--off {
     opacity: 0.55;
+  }
+  .kind--ghost {
+    display: inline-block;
+    inline-size: 5.5em;
   }
   .kinds__none {
     font-size: var(--text-s);

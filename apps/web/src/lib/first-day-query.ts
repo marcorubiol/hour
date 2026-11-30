@@ -21,3 +21,30 @@ export function startQueryOptions(workspaceId: string | null | undefined, enable
       fetchJSON<StartResponse>(`/api/workspaces/${workspaceId}/start`, signal),
   };
 }
+
+/** The spaces this device knows to be in use (`startInUse`): their list is never asked again. */
+const IN_USE_KEY = 'hour.start.in-use';
+
+function inUseIds(): string[] {
+  try {
+    const raw = localStorage.getItem(IN_USE_KEY);
+    const ids = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function startKnownInUse(workspaceId: string | null | undefined): boolean {
+  return Boolean(workspaceId) && inUseIds().includes(workspaceId!);
+}
+
+export function rememberStartInUse(workspaceId: string): void {
+  const ids = inUseIds();
+  if (ids.includes(workspaceId)) return;
+  try {
+    localStorage.setItem(IN_USE_KEY, JSON.stringify([...ids, workspaceId].slice(-50)));
+  } catch {
+    // Without storage, the read is asked again next time: as before.
+  }
+}

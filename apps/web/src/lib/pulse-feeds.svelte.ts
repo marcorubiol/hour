@@ -8,6 +8,11 @@
  * and the person axis (the team feed: whose project a row is) only for a
  * login that IS a person. Call it synchronously from component init; `today` is a getter so
  * the keys follow the clock across midnight.
+ *
+ * `ready` holds the reads until the session is known (the /h frame's
+ * `authChecked`): asked from the frame's init they left before the session
+ * probe and the device cache, and came back 401 to be asked again alongside
+ * `/api/bootstrap` (Neon, 30-11). Inside the frame's children it is true.
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 import { page } from '$app/state';
@@ -47,15 +52,15 @@ async function soft<T>(load: () => Promise<{ items: T[] }>): Promise<{ items: T[
   }
 }
 
-export function createPulseFeeds(today: () => string) {
+export function createPulseFeeds(today: () => string, ready: () => boolean = () => true) {
   /** `/api/dates` filters on the row's START, so the window reaches back:
       two weeks covers a residency or a tour leg. */
   const datesFrom = () =>
     new Date(Date.parse(`${today()}T00:00:00Z`) - 14 * DAY_MS).toISOString().slice(0, 10);
 
   const client = useQueryClient();
-  const me = fromStore(createQuery(meQueryOptions()));
-  const ws = fromStore(createQuery(workspacesQueryOptions()));
+  const me = fromStore(createQuery(ownedStore(() => ({ ...meQueryOptions(), enabled: ready() }))));
+  const ws = fromStore(createQuery(ownedStore(() => ({ ...workspacesQueryOptions(), enabled: ready() }))));
   const personId = $derived(me.current.data?.person_id ?? null);
   const workspaces = $derived<NavWorkspace[]>(ws.current.data?.items ?? []);
 
@@ -65,6 +70,7 @@ export function createPulseFeeds(today: () => string) {
     createQuery(
       ownedStore(() => ({
         queryKey: ['pulse-performances', today()] as const,
+        enabled: ready(),
         staleTime: 5 * 60_000,
         // A new day is a new key: the last answer shows until today's lands
         // (`newestUnder`); the pulse filters by the clock, so yesterday's
@@ -83,6 +89,7 @@ export function createPulseFeeds(today: () => string) {
     createQuery(
       ownedStore(() => ({
         queryKey: ['pulse-dates', datesFrom()] as const,
+        enabled: ready(),
         staleTime: 5 * 60_000,
         placeholderData: (prev: { items: DateEvent[] } | undefined) =>
           prev ?? newestUnder<{ items: DateEvent[] }>(client, ['pulse-dates']),

@@ -5,6 +5,8 @@ import {
   inputsOf,
   instantFor,
   kindForLabel,
+  kindWordIn,
+  KIND_WORD_KEYS,
   moveSlot,
   outOfTime,
   recognisedWords,
@@ -303,5 +305,17 @@ describe('replayOrder matches moments by id (review 1)', () => {
   test('an untouched moment is not added again', () => {
     const base = [feed('a', 'start', '19')];
     expect(replayOrder(base, base, [doc('a', 'start', '19')])).toEqual([doc('a', 'start', '19')]);
+  });
+});
+
+describe('KIND_WORDS', () => {
+  // The table stands in for the four dictionaries when a record recognises
+  // what is typed (30-11): it must say exactly what they say, in every voice.
+  test('says what the dictionaries say, in every language and voice', async () => {
+    const { LOCALES, t } = await import('./i18n');
+    for (const key of Object.values(KIND_WORD_KEYS))
+      for (const locale of LOCALES)
+        for (const voice of ['stage', 'music', 'mixed'] as const)
+          expect(kindWordIn(key, locale, voice), `${key} ${locale} ${voice}`).toBe(t(key, locale, undefined, voice));
   });
 });

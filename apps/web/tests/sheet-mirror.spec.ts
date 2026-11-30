@@ -186,6 +186,9 @@ test.describe('sheet mirror', () => {
       const deskRow = waits.getByTestId('desk-chat').filter({ hasText: SALA });
       // From 22h to 8h the block folds to its words, with no rows (H5, ADR-270 § 3):
       // a word opens its rows in place.
+      // Hoy no longer waits for «nos toca» (ADR-315): its replies land after the
+      // page has loaded, in the place kept for them.
+      await expect(page.locator('section.waits[data-replies="pending"]')).toHaveCount(0, { timeout: 15_000 });
       const words = waits.getByTestId('desk-pills').getByRole('button');
       await expect(deskRow.or(seeAll).or(words).first()).toBeVisible({ timeout: 15_000 });
       if ((await deskRow.count()) === 0 && (await seeAll.count()) > 0) await seeAll.click();

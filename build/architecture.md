@@ -352,3 +352,8 @@ _notes/                   historia de sesiones y flux
   (`20260720172431`). Con `Prefer: return=representation`, un UPDATE legal falla con 403 porque PostgREST relee la fila:
   es un error de lectura disfrazado de escritura. Con `return=minimal` da 204. Al probar si una escritura está cerrada,
   usar `return=minimal` o se esconden agujeros reales (pasó el 2026-08-28 con `performance.bolo_id` entre proyectos).
+- **Lo que el marco `/h` lee desde su init espera a la sesión.** Una consulta creada en `h/+layout.svelte` (o en algo
+  que el marco llama al iniciarse, como `useAhoraPreload` y su `createPulseFeeds`) sale antes de la sonda de sesión y
+  de leer la caché del dispositivo: en frío vuelve con 401 y se repite junto a `/api/bootstrap`, compitiendo con la
+  lectura que la llenaría. Va con `enabled: authChecked` (ADR-315 § 1). Lo que vive dentro de `{#if authChecked}` ya
+  nace con la sesión.

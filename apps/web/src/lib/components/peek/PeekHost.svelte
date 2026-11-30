@@ -36,7 +36,8 @@
   const locale = appLocale();
   const phone = new MediaQuery(MOBILE_QUERY, false);
 
-  let target = $derived(currentPeek());
+  // Closing draws the sheet closed before the address has moved (`closeOnce`).
+  let target = $derived(peekSheet.leaving ? null : currentPeek());
   let key = $derived(target ? formatPeek(target) : '');
   // What the record was opened with, kept after the sheet closes. A record's
   // props are getters: closing makes `target` null BEFORE its branch is torn

@@ -32,13 +32,14 @@
     startPhase,
     startRows,
     startSeenKey,
+    startInUse,
     startState,
     teamDoor,
     type StartPhase,
     type StartRow,
     type StartStep,
   } from '$lib/first-day';
-  import { startQueryOptions } from '$lib/first-day-query';
+  import { rememberStartInUse, startKnownInUse, startQueryOptions } from '$lib/first-day-query';
 
   interface Props {
     /** The space of the list (`startTarget`), or none. */
@@ -58,8 +59,10 @@
   });
 
   let sees = $derived(seesStart(workspace?.my_role));
-  // Not asked by whoever hid it, nor by whoever cannot see it.
-  let wanted = $derived(sees && help.ready && !Object.hasOwn(help.seen, START_HIDDEN_KEY));
+  // Not asked by whoever hid it, nor by whoever cannot see it, nor for a
+  // space this device already knows in use (`startInUse`, 30-11).
+  let inUse = $derived(startKnownInUse(workspace?.id));
+  let wanted = $derived(sees && help.ready && !inUse && !Object.hasOwn(help.seen, START_HIDDEN_KEY));
   const startQuery = createQuery(ownedStore(() => startQueryOptions(workspace?.id, wanted)));
 
   $effect(() => {
@@ -67,6 +70,10 @@
   });
 
   let made = $derived(workspace && $startQuery.data ? startState($startQuery.data, workspace.slug) : null);
+  $effect(() => {
+    const res = $startQuery.data;
+    if (workspace && res && help.ready && startInUse(res, help.seen, workspace.id)) rememberStartInUse(workspace.id);
+  });
   let rows = $derived<StartRow[] | null>(made ? startRows(made, help.seen) : null);
   let door = $derived(made ? teamDoor(made) : null);
   let sawPending = $state(false);

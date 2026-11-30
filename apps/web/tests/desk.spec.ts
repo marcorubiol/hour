@@ -324,6 +324,9 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
       expect(await tiles.count()).toBeLessThanOrEqual(10);
       await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/h/planner');
     }
+    // Hoy no longer waits for «nos toca» (ADR-315): its replies land after the
+    // page has loaded, in the place kept for them.
+    await expect(page.locator('section.waits[data-replies="pending"]')).toHaveCount(0, { timeout: 15_000 });
     const pills = page.getByTestId('desk-pills');
     if ((await pills.count()) === 0) return;
     // Pills filter «Te espera» in place and offer the lens link while active.

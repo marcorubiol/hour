@@ -166,6 +166,18 @@ export function signupSpace<T extends { kind?: string | null; my_role?: Workspac
   return only && only.kind === 'personal' && only.my_role === 'owner' ? only : null;
 }
 
+/**
+ * Un espacio en uso, cuya lista no volverá a salir (30-11): los cuatro pasos
+ * hechos, o los tres primeros sin que esta persona viera nunca la lista con
+ * algo pendiente (solo el equipo la mantendría, y solo a quien la vio,
+ * `startPhase`). Hoy deja de preguntar `/start` por él en este dispositivo:
+ * se pedía en cada visita a Hoy, de 1 a 5 s de servidor.
+ */
+export function startInUse(res: StartResponse, seen: HelpSeen, workspaceId: string): boolean {
+  if (!res.project || !res.contact || !res.date) return false;
+  return Boolean(res.team) || !hasSeen(seen, startSeenKey(workspaceId));
+}
+
 /** Nada en el espacio: ni proyecto, ni contacto, ni fecha, ni equipo. */
 export const untouched = (res: StartResponse): boolean => !res.project && !res.contact && !res.date && !res.team;
 
