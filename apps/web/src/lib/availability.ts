@@ -10,6 +10,7 @@
  */
 
 import * as v from 'valibot';
+import type { QueryClient } from '@tanstack/svelte-query';
 import type { Tables } from './db-types';
 import { realIsoDate } from './datetime';
 
@@ -74,3 +75,38 @@ export const AVAILABILITY_SELECT = [
   'id,workspace_id,person_id,starts_on,ends_on,certainty,note,created_at,updated_at',
   'person:workspace_person!availability_block_workspace_person_fkey(id:person_id,slug,full_name)',
 ].join(',');
+
+export type AvailabilityPatchInput = {
+  starts_on?: string;
+  ends_on?: string;
+  certainty?: AvailabilityCertainty;
+  note?: string | null;
+};
+
+/**
+ * Diff an edited availability draft against its stored row; returns only the
+ * changed fields for `PATCH /api/availability/:id`, or `null` when nothing moved
+ * (avoiding an `empty_patch` 400).
+ */
+export function buildAvailabilityPatch(
+  orig: Pick<AvailabilityItem, 'starts_on' | 'ends_on' | 'certainty' | 'note'>,
+  draft: { starts_on: string; ends_on: string; certainty: AvailabilityCertainty; note: string },
+): AvailabilityPatchInput | null {
+  const patch: AvailabilityPatchInput = {};
+  if (draft.starts_on !== orig.starts_on) patch.starts_on = draft.starts_on;
+  if (draft.ends_on !== orig.ends_on) patch.ends_on = draft.ends_on;
+  if (draft.certainty !== orig.certainty) patch.certainty = draft.certainty;
+  const nextNote = draft.note.trim() || null;
+  const origNote = orig.note?.trim() || null;
+  if (nextNote !== origNote) patch.note = nextNote;
+  return Object.keys(patch).length > 0 ? patch : null;
+}
+
+/** Invalidate every planner feed that reads `availability_block`. */
+export function invalidateAvailabilityFeeds(queryClient: QueryClient): Promise<void[]> {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: ['planner-availability'] }),
+    queryClient.invalidateQueries({ queryKey: ['planner-agenda-availability'] }),
+    queryClient.invalidateQueries({ queryKey: ['planner-season-availability'] }),
+  ]);
+}

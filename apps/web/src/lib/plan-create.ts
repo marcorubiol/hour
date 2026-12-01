@@ -145,5 +145,9 @@ export async function createAvailability(input: AvailabilityInput): Promise<stri
 
 export async function undoAvailability(id: string, client: Client): Promise<void> {
   await mutateJSON('DELETE', `/api/availability/${id}`);
-  await client.invalidateQueries({ queryKey: ['planner-availability'] });
+  await Promise.all([
+    client.invalidateQueries({ queryKey: ['planner-availability'] }),
+    client.invalidateQueries({ queryKey: ['planner-agenda-availability'] }),
+    client.invalidateQueries({ queryKey: ['planner-season-availability'] }),
+  ]);
 }

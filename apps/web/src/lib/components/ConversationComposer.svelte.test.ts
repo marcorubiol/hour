@@ -139,5 +139,11 @@ describe('ConversationComposer', () => {
     expect(pressed('composer-to-log')).toBe('true');
     expect(pressed('composer-to-team')).toBe('false');
     expect(reads()).toBe('No sale de hour: queda apuntado en la conversación, para quien la ve.');
+    const toggle = screen.getByTestId('composer-log-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    await fireEvent.click(toggle);
+    await settle();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByTestId('composer-log').classList.contains('composer__log--open')).toBe(true);
   });
 });

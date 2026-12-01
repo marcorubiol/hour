@@ -116,6 +116,7 @@
   import { stagesQuery, type StagesFeed } from '$lib/components/planner/TravelStages.svelte';
   import { ORDERED_DATE_KINDS, type RunningOrderTarget } from '$lib/running-order';
   import Dialog from '$lib/components/Dialog.svelte';
+  import EditAvailabilityDialog from '$lib/components/planner/EditAvailabilityDialog.svelte';
   import FeedDialog from '$lib/components/planner/FeedDialog.svelte';
   import { currentPeek, openPeek, peekBack, peekSheet, setPeekWhere } from '$lib/peek.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -2031,9 +2032,11 @@
       left: t('planner.away_left', locale, { n: '{n}' }),
       leftOne: t('planner.away_left_one', locale),
     };
-    const out: Array<{ key: string; who: string; rest: string; tentative: boolean }> = [];
+    const out: Array<{ key: string; who: string; rest: string; tentative: boolean; blackoutId?: string; subject?: string }> = [];
     [...blackoutVMs, ...awayVMs].forEach((it, i) => {
       if (!coversDay(selectedDay, it.from, it.to)) return;
+      const raw = 'id' in it ? blackoutById.get(it.id) : undefined;
+      const editableId = raw && raw.source !== 'calendar' ? raw.id : undefined;
       out.push({
         key: `${i}:${it.from}`,
         // `label`, NOT `subject`. The label is the one place an absence is
@@ -2054,6 +2057,8 @@
         // The doubt travels with the sentence. It did not, and the Day was the
         // one view where a tentative absence read exactly like a settled one.
         tentative: 'tentative' in it ? it.tentative === true : false,
+        blackoutId: editableId,
+        subject: 'subject' in it ? it.subject : undefined,
       });
     });
     return out;
@@ -3433,6 +3438,17 @@
   let feedWorkspaces = $derived(spaceWriteWorkspaces($workspacesQuery.data?.items ?? []));
   // The space of an unavailability (the scope's one, or the only one) is
   // the shell's too (`scopeCreatePresets`): a blackout never fans out.
+  let editBlackoutOpen = $state(false);
+  let editingBlackoutId = $state<string | null>(null);
+  let editingBlackoutSubject = $state('');
+  let editingBlackout = $derived(editingBlackoutId ? (blackoutById.get(editingBlackoutId) ?? null) : null);
+  function openEditBlackout(id: string, subject?: string) {
+    if (!blackoutById.has(id)) return;
+    editingBlackoutId = id;
+    editingBlackoutSubject = subject ?? '';
+    editBlackoutOpen = true;
+  }
+
   function openBlackout() {
     creation.openEvent({ date: viewCreateDay(), type: 'unavailable' });
   }
@@ -3852,9 +3868,21 @@
         <p class="dayopen__none">{t('planner.day_empty', locale)}</p>
       {/if}
       {#each dayAwayLines as a (a.key)}
-        <p class="away-line dayopen__away" class:away-line--tent={a.tentative}>
-          <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-        </p>
+        {#if a.blackoutId}
+          <button
+            type="button"
+            class="away-line dayopen__away cal__away-door hit"
+            class:away-line--tent={a.tentative}
+            data-testid="day-away-edit"
+            onclick={() => openEditBlackout(a.blackoutId!, a.subject)}
+          >
+            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
+          </button>
+        {:else}
+          <p class="away-line dayopen__away" class:away-line--tent={a.tentative}>
+            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
+          </p>
+        {/if}
       {/each}
       </div>
       <div class="dayopen__side">
@@ -3972,9 +4000,21 @@
     {#if dayAwayLines.length > 0}
       <div class="cal__dayaway">
         {#each dayAwayLines as a (a.key)}
-          <p class="away-line" class:away-line--tent={a.tentative}>
-            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-          </p>
+          {#if a.blackoutId}
+            <button
+              type="button"
+              class="away-line cal__away-door hit"
+              class:away-line--tent={a.tentative}
+              data-testid="day-away-edit"
+              onclick={() => openEditBlackout(a.blackoutId!, a.subject)}
+            >
+              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
+            </button>
+          {:else}
+            <p class="away-line" class:away-line--tent={a.tentative}>
+              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
+            </p>
+          {/if}
         {/each}
       </div>
     {/if}
@@ -4149,6 +4189,7 @@
 
 
 <FeedDialog bind:open={feedOpen} workspaces={feedWorkspaces} />
+<EditAvailabilityDialog bind:open={editBlackoutOpen} block={editingBlackout} subjectLabel={editingBlackoutSubject} />
 
 <style>
   /* EL TÍTULO DEL DÍA ES UNA PUERTA, y no debe parecer otra cosa que el
@@ -4518,6 +4559,25 @@
     .cal__dayaway {
       margin-block: var(--space-l) 0;
       padding-block-end: var(--space-2xs);
+      display: grid;
+      justify-items: start;
+      gap: var(--space-2xs);
+    }
+    .cal__away-door {
+      appearance: none;
+      padding: var(--space-2xs) var(--space-xs);
+      margin-inline: calc(-1 * var(--space-xs));
+      border: 0;
+      border-radius: var(--btn-border-radius);
+      background: none;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition);
+    }
+    .cal__away-door:hover {
+      background: var(--bg-hover);
+      color: var(--heading-color);
     }
     /* Red is conflict, and only conflict. */
     .cal__clashline {

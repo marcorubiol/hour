@@ -779,6 +779,8 @@
     onSuccess: (done, draft) => {
       if (draft.type === 'unavailable') {
         void queryClient.invalidateQueries({ queryKey: ['planner-availability'] });
+        void queryClient.invalidateQueries({ queryKey: ['planner-agenda-availability'] });
+        void queryClient.invalidateQueries({ queryKey: ['planner-season-availability'] });
         // The alta's clash line reads absences too (review 9).
         void queryClient.invalidateQueries({ queryKey: ['create-clash'] });
       }

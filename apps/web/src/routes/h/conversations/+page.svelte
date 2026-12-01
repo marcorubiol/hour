@@ -638,6 +638,29 @@
   //    under the search as chips that take it off. Each still lives in the
   //    URL and applies at once: the sheet holds nothing to save. ──
   let filtersOpen = $state(false);
+  let filterSheetEl = $state<HTMLDivElement | null>(null);
+  let filterSheetTouched = $state(false);
+  /* Task 153: if async tags/lines mount a new first select after Dialog.settle()
+     already focused a lower field and the user hasn't interacted yet, move focus
+     up to the first field cleanly. */
+  $effect(() => {
+    if (!filtersOpen) {
+      filterSheetTouched = false;
+      return;
+    }
+    const tagCount = tagOptions.length;
+    const lineCount = scopeLines.length;
+    void tagCount;
+    void lineCount;
+    if (filterSheetTouched) return;
+    void tick().then(() => {
+      if (!filtersOpen || filterSheetTouched || !filterSheetEl) return;
+      const first = filterSheetEl.querySelector<HTMLElement>('select, input');
+      if (first && document.activeElement !== first && filterSheetEl.contains(document.activeElement)) {
+        first.focus({ preventScroll: true });
+      }
+    });
+  });
   const optionLabel = (options: { value: string; label: string }[], value: string) =>
     options.find((o) => o.value === value)?.label ?? value;
   let sheetFilters = $derived(
@@ -1231,7 +1254,13 @@
          the fields apply as they change, so nothing asks on close. -->
     <Dialog bind:open={filtersOpen} title={t('conversations.filter', locale)} size="s" keepsDraft>
       {#if filtersOpen}
-        <div class="conversations__sheet">{@render filterFields()}</div>
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          class="conversations__sheet"
+          bind:this={filterSheetEl}
+          onpointerdown={() => (filterSheetTouched = true)}
+          onkeydown={() => (filterSheetTouched = true)}
+        >{@render filterFields()}</div>
       {/if}
       {#snippet lead()}
         {#if sheetFilters.length > 0}

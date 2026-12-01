@@ -85,15 +85,16 @@
   import Select from '$lib/components/Select.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { messageFailed } from '$lib/components/MessageItem.svelte';
-  import { EVENT_BODY_MAX, type ConversationEventCreate, type ConversationEventItem } from '$lib/conversation';
+  import { EVENT_BODY_MAX, eventKindLabel, type ConversationEventCreate, type ConversationEventItem } from '$lib/conversation';
   import ContactLogFields from '$lib/components/ContactLogFields.svelte';
-  import { callInFuture, contactEvent, freshContactLog, type ContactLog } from '$lib/call-log';
+  import { callInFuture, contactEvent, freshContactLog, hasWho, type ContactLog } from '$lib/call-log';
   import { MAIL_BODY_MAX, insertBlock, materialLine, replySubject, type MailAccountsResponse } from '$lib/mail';
   import { kindLabel, type MaterialItem } from '$lib/material';
   import { sortTexts, workspaceTextsQueryOptions, type WorkspaceText } from '$lib/workspace-texts';
   import { safeHref } from '$lib/utils/safe-url';
   import { MESSAGE_MAX, audienceLine, type MessageCreate, type ThreadAudience } from '$lib/threads';
-  import { senderName } from '$lib/conversation-thread';
+  import { messageAppName, senderName } from '$lib/conversation-thread';
+  import { localeDayMonth } from '$lib/datetime';
   import { session } from '$lib/session.svelte';
   import { CHANNELS } from '$lib/channels';
   import ThreadIcon, { type ThreadIconName } from '$lib/components/ThreadIcon.svelte';
@@ -322,13 +323,31 @@
   // «Llamada», saliente, hoy: lo que más se apunta a mano (la difusión que
   // sale por correo ya la trae el buzón).
   let log = $state<ContactLog>(freshContactLog());
+  /** Mobile fold for «Apuntar» (181): 1-line summary by default on phones, expanded on tap. */
+  let logDetailsOpen = $state(false);
   /** Dejar de apuntar: vuelve a donde se escribía. */
   let beforeLog: ComposerTarget = 'mail';
   function cancelLog() {
+    logDetailsOpen = false;
     target = beforeLog;
     void tick().then(() => field?.focus());
   }
   let futureDay = $derived(callInFuture(log));
+  let logSummary = $derived.by(() => {
+    const what = log.kind === 'note' ? t('thread.ev_note', locale) : eventKindLabel(log.kind, locale);
+    const via = log.kind === 'message' && log.via ? messageAppName(log.via, locale) : null;
+    const who = !hasWho(log.kind)
+      ? null
+      : log.kind === 'call'
+        ? t(log.direction === 'outbound' ? 'thread.log_dir_called' : 'thread.log_dir_they_called', locale)
+        : log.kind === 'email' || log.kind === 'message'
+          ? t(log.direction === 'outbound' ? 'thread.log_dir_wrote' : 'thread.log_dir_they_wrote', locale)
+          : log.direction === 'outbound'
+            ? t('thread.log_me', locale)
+            : (name ? firstName(name) : t('thread.log_them', locale));
+    const when = log.edited && log.day ? localeDayMonth(log.day, LOCALE_TAG[locale]) : t('thread.log_now', locale);
+    return [what, via, who, when].filter(Boolean).join(' · ');
+  });
 
   /** «Llamar» desde el teléfono del contacto: el destino pasa a apuntar la llamada. */
   export function startCall() {
@@ -343,6 +362,7 @@
       forgetUnsent(convId, 'log');
       drafts.log = '';
       log = { ...log, edited: false };
+      logDetailsOpen = false;
       target = beforeLog;
       // Sale ya en el hilo, sin esperar a la recarga (que llega después y manda).
       const item = data?.item;
@@ -568,7 +588,17 @@
   {/if}
 
   {#if target === 'log'}
-    <div class="composer__log" data-testid="composer-log">
+    <button
+      type="button"
+      class="composer__log-toggle hit"
+      aria-expanded={logDetailsOpen}
+      data-testid="composer-log-toggle"
+      onclick={() => (logDetailsOpen = !logDetailsOpen)}
+    >
+      <span class="composer__log-sum">{logSummary}</span>
+      <span class="composer__log-caret" aria-hidden="true">{logDetailsOpen ? '▴' : '▾'}</span>
+    </button>
+    <div class="composer__log" class:composer__log--open={logDetailsOpen} data-testid="composer-log">
       <ContactLogFields bind:log kinds={logFirst ? SAID_KINDS : undefined} them={name ? firstName(name) : null} locale={locale} />
     </div>
   {/if}
@@ -795,6 +825,46 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-xs);
+    }
+    /* Mobile fold for «Apuntar» (181): desktop always shows the fields inline;
+       phones collapse them into a 1-line summary above the textarea until tapped. */
+    .composer__log-toggle {
+      display: none;
+    }
+    @media (max-width: 47.999rem) {
+      .composer__log-toggle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-s);
+        inline-size: 100%;
+        padding: var(--space-2xs) var(--space-xs);
+        border: var(--line-hairline) solid var(--border-color-light);
+        border-radius: var(--btn-border-radius);
+        background: var(--bg-ultra-light);
+        color: var(--text-muted);
+        font: inherit;
+        font-size: var(--text-xs);
+        text-align: start;
+        cursor: pointer;
+      }
+      .composer__log-toggle[aria-expanded='true'] {
+        color: var(--heading-color);
+        border-color: var(--border-color-dark);
+      }
+      .composer__log-sum {
+        min-inline-size: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .composer__log-caret {
+        flex: none;
+        color: var(--text-faint);
+      }
+      .composer__log:not(.composer__log--open) {
+        display: none;
+      }
     }
     .composer__to {
       margin: 0;
