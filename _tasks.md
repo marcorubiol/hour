@@ -79,6 +79,20 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 190 Día de demo en `testing` (usuario `marco@zerosense.studio`): gira de Toulouse el 29 y 30-11; borrar con
   `build/coordination/seed-demo-2911/undo.sql` cuando no haga falta.
 
+## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
+
+Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el nivel más amplio donde sigue siendo verdad (Sala · Espectáculo · Bolo · Función · Viaje · Estancia · Otro evento · Jornada calculada). Vocabulario: **«Hilo»** (nunca «chat»). Tres voces visuales: normal (confirmado), cursiva (propuesto/opción), **azul `--suggest-*` + Aplicar** (propuesta de la app). Residencia queda como evento propio sin forzarla a bolo.
+
+- [ ] 196 Ficha abierta v5 y limpieza de lugares (Marco, 01-12):
+  - **Jornada calculada** (viaje + función + estancia en una sola escaleta el mismo día; cada línea edita su dueño).
+  - **Fuera `Producción (Logística / Acogida / Técnica)` vacío** y **fuera la capa duplicada de «Notas privadas»** → sustituidos por **Datos de Sala** (carga/parking/escenario/contacto con 1 toque), **Técnica** (rider enviado + plano en 1 toque) y **Hilos por audiencia** (`Hilo del equipo` · `Hilo de producción` · `Hilo con la sala`) con **mensajes fijados / información importante**.
+  - **Viaje** con medio explícito (coche, furgoneta, tren, avión…) y campos según medio; tipo **Otro** con título obligatorio.
+  - **Propuestas en azul (`--suggest-*` + `Aplicar`)** de forma consistente en salida, plantilla de escaleta, enlace con bolo y datos sugeridos.
+- [ ] 197 Notas ligadas al momento + anticipación contextual en Hoy (Marco, 01-12): las notas se acoplan a su hito en la escaleta (p. ej. «Descarga 9h → entrar por C/ Bailén»), y la tarjeta plegada de Hoy muestra una franja dinámica de **información importante según la hora** que además **anticipa el siguiente paso** (estando en viaje hacia la sala, junto a las notas de viaje ya enseña las de llegada/descarga; antes de dormir, las del hotel).
+- [ ] 198 Buscador y autocompletado para hoteles y cualquier lugar (Marco, 01-12; después): al añadir un hotel («Hotel Margarit Sevilla») o cualquier lugar (sala, restaurante, estación), un solo buscador trae dirección, ciudad, teléfono y mapa (Places/catálogo, y más adelante desde Booking/confirmaciones) y lo propone en azul para confirmar en 1 toque, sin rellenar 8 campos a mano.
+- [ ] 199 Rider maestro versionado, ficha pública del espectáculo e historial (Marco, 01-12; después): ficha pública sin login del espectáculo con el último rider vigente; versiones e historial de cambios del rider maestro; snapshot por sala/bolo de qué versión se envió + adaptaciones por sala con su historial; aviso en azul si el maestro cambia y una sala tiene versión antigua.
+- [ ] 200 Calendario de disponibilidad personal compartible (Marco, 01-12; después): compartir disponibilidad con quien quieras (o entre compañías) mostrando solo ocupado/libre y opcionalmente la ciudad («ocupado · Sevilla»), sin revelar qué haces ni el proyecto privado.
+
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 
 Análisis de producto y 40 propuestas, validadas enteras. Orden: tanda 1 (130 a 132, en producción desde `7c100d13`, ver CHANGELOG), tanda 2 (133 a 136, en producción desde `ebf4feda`, ver CHANGELOG), tanda 3 (137 a 139,
