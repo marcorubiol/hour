@@ -252,16 +252,6 @@
           >{venue ? t('thread.group_venue_off', locale, { venue }) : t('thread.group_venue_off_none', locale)}</strong
         >
       </p>
-      {#if perfOptions.length > 0 && performances.length > 1}
-        <label class="thread__about">
-          <span class="visually-hidden">{t('threads.about_label', locale)}</span>
-          <select bind:value={aboutPerf} aria-label={t('threads.about_label', locale)}>
-            {#each perfOptions as o (o.value)}
-              <option value={o.value}>{o.label}</option>
-            {/each}
-          </select>
-        </label>
-      {/if}
       <div class="thread__bar">
         <textarea
           rows="1"
@@ -387,14 +377,6 @@
       background: var(--group-canvas, var(--bg));
     }
     .thread__reads {
-      font-size: var(--text-xs);
-    }
-    .thread__about select {
-      inline-size: auto;
-      max-inline-size: 100%;
-      padding-block: var(--space-2xs);
-      padding-inline: var(--space-s);
-      border-radius: var(--radius-circle);
       font-size: var(--text-xs);
     }
     .thread__bar {

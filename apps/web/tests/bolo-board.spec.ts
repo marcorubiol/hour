@@ -126,7 +126,6 @@ test.describe('el tablón del bolo (ADR-106)', () => {
     await expect(group.getByTestId('group-outside')).toContainText(/\d/);
 
     await general.locator('.thread__compose textarea').fill(BODY);
-    await general.locator('.thread__compose select').selectOption(perfs[1].id);
     const posted = page.waitForResponse((r) => r.url().endsWith('/api/messages') && r.request().method() === 'POST');
     await general.getByRole('button', { name: /send|enviar|envoyer/i }).click();
     const res = await posted;
@@ -135,8 +134,6 @@ test.describe('el tablón del bolo (ADR-106)', () => {
 
     const msg = general.locator('.msg', { hasText: BODY });
     await expect(msg).toBeVisible({ timeout: 15_000 });
-    // Habla de la segunda función (14 jun 2031), no de la que se mira.
-    await expect(msg.locator('.tag-chip')).toContainText('14');
 
     // Lo propio se corrige desde su menú, y queda marcado como editado.
     await msg.locator('.kebab').click();

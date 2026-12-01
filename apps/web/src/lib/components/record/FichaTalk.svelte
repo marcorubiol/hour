@@ -23,10 +23,12 @@
   import {
     THREAD_REFRESH_MS,
     filterBoloThreads,
+    messageWhen,
     messagesByThread,
     type BoardView,
     type ThreadMessage,
   } from '$lib/threads';
+  import { viewerTimeZone } from '$lib/datetime';
 
   interface Props {
     /** The performance whose bolo's team thread it opens; null: only the conversation. */
@@ -79,14 +81,18 @@
   let visiblePinned = $derived(pinned.slice(0, 2));
   let extraPinned = $derived(Math.max(0, pinned.length - visiblePinned.length));
 
+  const viewerTz = viewerTimeZone();
+  let lastMessage = $derived<ThreadMessage | null>(teamMessages[teamMessages.length - 1] ?? null);
   let lastLine = $derived.by<string | null>(() => {
-    const last = teamMessages[teamMessages.length - 1];
-    if (!last?.body?.trim()) return null;
-    const author = last.author_id ? view?.authors?.[last.author_id] : null;
+    if (!lastMessage?.body?.trim()) return null;
+    const author = lastMessage.author_id ? view?.authors?.[lastMessage.author_id] : null;
     const first = author?.trim().split(/\s+/)[0] ?? null;
-    const body = last.body.trim();
+    const body = lastMessage.body.trim();
     return first ? `${first}: ${body}` : body;
   });
+  let lastWhen = $derived<string | null>(
+    lastMessage?.created_at ? messageWhen(lastMessage.created_at, locale, viewerTz) : null,
+  );
 
   let effectiveVenue = $derived(venueName || view?.bolo?.venue_name || null);
   let teamGuarantee = $derived(
@@ -95,6 +101,40 @@
       : t('ficha.talk_team_only_bare', locale),
   );
 </script>
+
+{#snippet teamContent()}
+  <IdentityMark
+    size="var(--chat-mono)"
+    accent={project ? accentVarFor(project) : accentVar(view?.bolo?.project_id)}
+    initials={project?.initials ?? null}
+    name={project?.name ?? t('threads.team', locale)}
+  />
+  <span class="talk__body">
+    <span class="talk__top">
+      <span class="talk__title">
+        <span>{t('threads.team', locale)}</span>
+        <svg
+          class="talk__lock"
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          ><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg
+        >
+      </span>
+      {#if lastWhen}<span class="talk__when">{lastWhen}</span>{/if}
+    </span>
+    <span class="talk__bottom">
+      <span class="talk__preview" class:talk__preview--empty={!lastLine}>{lastLine ?? teamGuarantee}</span>
+      {#if teamThread && teamThread.unread_count > 0}
+        <span class="talk__badge">{teamThread.unread_count}</span>
+      {/if}
+    </span>
+  </span>
+{/snippet}
 
 {#if conversation || hasTeam}
   <div class="talk-wrap" data-testid="ficha-talk">
@@ -132,41 +172,14 @@
               type="button"
               class="talk__row"
               data-testid="ficha-talk-board"
+              title={teamGuarantee}
               onclick={() => onboard()}
             >
-              <IdentityMark
-                size="var(--chat-mono)"
-                accent={project ? accentVarFor(project) : accentVar(view?.bolo?.project_id)}
-                initials={project?.initials ?? null}
-                name={project?.name ?? t('threads.team', locale)}
-              />
-              <span class="talk__main">
-                <span class="talk__title">{t('threads.team', locale)}</span>
-                {#if lastLine}<span class="talk__preview">{lastLine}</span>{/if}
-                <span class="talk__sub">{teamGuarantee}</span>
-              </span>
-              <span class="talk__end">
-                {#if teamThread.unread_count > 0}<span class="talk__badge">{teamThread.unread_count}</span>{/if}
-                <span class="talk__go" aria-hidden="true">›</span>
-              </span>
+              {@render teamContent()}
             </button>
           {:else if boardHref}
-            <a class="talk__row" href={boardHref} data-testid="ficha-talk-board">
-              <IdentityMark
-                size="var(--chat-mono)"
-                accent={project ? accentVarFor(project) : accentVar(view?.bolo?.project_id)}
-                initials={project?.initials ?? null}
-                name={project?.name ?? t('threads.team', locale)}
-              />
-              <span class="talk__main">
-                <span class="talk__title">{t('threads.team', locale)}</span>
-                {#if lastLine}<span class="talk__preview">{lastLine}</span>{/if}
-                <span class="talk__sub">{teamGuarantee}</span>
-              </span>
-              <span class="talk__end">
-                {#if teamThread.unread_count > 0}<span class="talk__badge">{teamThread.unread_count}</span>{/if}
-                <span class="talk__go" aria-hidden="true">›</span>
-              </span>
+            <a class="talk__row" href={boardHref} data-testid="ficha-talk-board" title={teamGuarantee}>
+              {@render teamContent()}
             </a>
           {/if}
         </li>
@@ -175,12 +188,13 @@
         <li>
           <a class="talk__row" href={conversation.href} data-testid="ficha-talk-conversation">
             <ChatMonogram name={conversation.name} />
-            <span class="talk__main">
-              <span class="talk__title">{conversation.name}</span>
-              <span class="talk__sub">{t('ficha.talk_external', locale)}</span>
-            </span>
-            <span class="talk__end">
-              <span class="talk__go" aria-hidden="true">›</span>
+            <span class="talk__body">
+              <span class="talk__top">
+                <span class="talk__title">{conversation.name}</span>
+              </span>
+              <span class="talk__bottom">
+                <span class="talk__preview talk__preview--empty">{t('ficha.talk_external', locale)}</span>
+              </span>
             </span>
           </a>
         </li>
@@ -238,70 +252,93 @@
     }
     .talk {
       display: grid;
-      gap: var(--space-xs);
       margin: 0;
       padding: 0;
       list-style: none;
+    }
+    .talk > li + li {
+      border-block-start: var(--divider-light);
     }
     .talk__row {
       appearance: none;
       display: flex;
       align-items: center;
       gap: var(--space-s);
-      inline-size: 100%;
+      inline-size: calc(100% + 2 * var(--space-xs));
+      margin-inline: calc(-1 * var(--space-xs));
       min-block-size: var(--touch-target);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg-ultra-light);
+      padding: var(--space-xs);
+      border: 0;
+      border-radius: var(--radius-s);
+      background: transparent;
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);
       text-align: start;
       text-decoration: none;
       cursor: pointer;
-      transition: background var(--transition), border-color var(--transition);
+      transition: background var(--transition);
     }
     .talk__row:hover {
       background: var(--bg-box);
-      border-color: var(--border-color-dark);
       text-decoration: none;
     }
-    .talk__main {
+    .talk__body {
       display: grid;
       flex: 1;
-      gap: var(--space-2xs);
+      gap: 0.1rem;
+      min-inline-size: 0;
+    }
+    .talk__top,
+    .talk__bottom {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-s);
       min-inline-size: 0;
     }
     .talk__title {
-      font-weight: 500;
-      color: var(--heading-color);
-    }
-    .talk__preview {
-      font-size: var(--text-xs);
-      color: var(--text-color);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .talk__sub {
-      font-size: var(--text-xs);
-      color: var(--text-faint);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .talk__end {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-xs);
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+      font-weight: 500;
+      color: var(--heading-color);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .talk__lock {
       flex: none;
+      inline-size: 0.75rem;
+      block-size: 0.75rem;
+      color: var(--text-faint);
+    }
+    .talk__when {
+      flex: none;
+      font-family: var(--font-sans);
+      font-size: var(--text-2xs);
+      font-variant-numeric: tabular-nums;
+      color: var(--text-faint);
+    }
+    .talk__preview {
+      flex: 1;
+      min-inline-size: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .talk__preview--empty {
+      color: var(--text-faint);
     }
     .talk__badge {
       display: inline-grid;
+      flex: none;
       place-items: center;
-      min-inline-size: 1.25rem;
-      block-size: 1.25rem;
+      min-inline-size: 1.2rem;
+      block-size: 1.2rem;
       padding-inline: var(--space-2xs);
       border-radius: var(--radius-circle);
       background: var(--signal-urgent);
@@ -309,10 +346,6 @@
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       font-weight: 600;
-    }
-    .talk__go {
-      flex: none;
-      color: var(--text-faint);
     }
   }
 </style>
