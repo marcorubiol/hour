@@ -53,6 +53,7 @@
   import { normPlace } from '$lib/places';
   import { isMeal } from '$lib/meal';
   import { LOCALES, type Locale, tHere, voiceHere } from '$lib/i18n';
+  import HourMark from './HourMark.svelte';
   import { addToast } from './Toast.svelte';
   import {
     timeslotsFromSlots,
@@ -136,6 +137,9 @@
     editStartNonce?: number;
     /** Opens EatSheet for a meal slot right from its inline drawer. */
     onEat?: ((meal: 'lunch' | 'dinner') => void) | null;
+    /** Chronological bookends inside the dark Ficha spine (outbound trip above; stay & return below). */
+    bookendTop?: Snippet;
+    bookendBottom?: Snippet;
   }
 
   let {
@@ -159,6 +163,8 @@
     focusSlot = null,
     editStartNonce = 0,
     onEat = null,
+    bookendTop,
+    bookendBottom,
   }: Props = $props();
   let stops = $derived(placing === 'stops');
   let onFocus = $derived(surface === 'focus');
@@ -702,6 +708,31 @@
   let fillDismissed = $state(false);
   let fillClocks = $state<Record<string, string>>({});
   let fillBad = $state(false);
+  type GhostOffer = { kind: string; at: string; clock: string; label: string };
+  let startSlot = $derived(order.find((s) => s.kind === 'start') ?? null);
+  let ghostOffers = $derived.by<GhostOffer[]>(() => {
+    if (!onFocus || !startSlot || offer.length === 0 || fillDismissed || fillOpen) return [];
+    return offer.map((m) => {
+      const at = templateAt(startSlot.at, m);
+      return { kind: m.kind, at, clock: clockText(at, tz), label: kindWord(m.kind) };
+    });
+  });
+  let ghostBefore = $derived(
+    startSlot ? ghostOffers.filter((g) => Date.parse(g.at) < Date.parse(startSlot.at)) : [],
+  );
+  let ghostAfter = $derived(
+    startSlot ? ghostOffers.filter((g) => Date.parse(g.at) >= Date.parse(startSlot.at)) : [],
+  );
+  function acceptOffer() {
+    if (waiting || ghostOffers.length === 0) return;
+    write(
+      fillDay(
+        order,
+        ghostOffers.map((g) => ({ kind: g.kind, at: g.at })),
+        placeByTime,
+      ),
+    );
+  }
   function openFill() {
     const start = order.find((s) => s.kind === 'start');
     if (!start) return;
@@ -845,6 +876,20 @@
           </span>
           {#if fillBad}<span class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</span>{/if}
         </form>
+      {:else if onFocus && ghostOffers.length > 0}
+        <div class="ro__bar ro__bar--focus">
+          <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
+          <button
+            type="button"
+            class="ro__suggest-btn"
+            data-testid="ro-fill-open"
+            disabled={waiting}
+            onclick={acceptOffer}
+          >
+            <HourMark size={13} />
+            <span>{t('ficha.use_schedule', locale)}</span>
+          </button>
+        </div>
       {:else}
         <div class="ro__bar ro__bar--offer">
           <span class="ro__offer">
@@ -855,7 +900,6 @@
               >{t('pass.fill_not_now', locale)}</button
             >
           </span>
-          {#if onFocus}{@render quietAdd()}{/if}
         </div>
       {/if}
     {:else if onFocus && stops && (order.length > 0 || shown.length > 0 || canEdit)}
@@ -864,7 +908,18 @@
         {@render quietAdd()}
       </div>
     {/if}
+    {#if bookendTop}
+      <div class="ro__bookend ro__bookend--top">{@render bookendTop()}</div>
+    {/if}
     <ol class="hours__list" bind:this={listEl}>
+      {#each ghostBefore as g (g.kind)}
+        <li class="hours__row ro__ghost" data-ghost={g.kind}>
+          <button type="button" class="hours__line ro__ghost-line" disabled={waiting} onclick={acceptOffer}>
+            <span class="hours__at">{g.clock}</span>
+            <span class="hours__body"><span class="hours__w">{g.label}</span></span>
+          </button>
+        </li>
+      {/each}
       {#each items as item (item.type === 'row' ? (order[item.index]?.id ?? `row-${item.index}`) : `x-${item.stop.key}`)}
         {#if item.type === 'extra'}
           <li class="hours__row ro__extra" data-stop={item.stop.kind}>
@@ -1107,7 +1162,18 @@
       {:else if !canEdit && order.length === 0 && !$feed.isPending && !stops}
         <li class="hours__row hours__row--empty">{t('planner.ro_empty', locale)}</li>
       {/if}
+      {#each ghostAfter as g (g.kind)}
+        <li class="hours__row ro__ghost" data-ghost={g.kind}>
+          <button type="button" class="hours__line ro__ghost-line" disabled={waiting} onclick={acceptOffer}>
+            <span class="hours__at">{g.clock}</span>
+            <span class="hours__body"><span class="hours__w">{g.label}</span></span>
+          </button>
+        </li>
+      {/each}
     </ol>
+    {#if bookendBottom}
+      <div class="ro__bookend ro__bookend--bottom">{@render bookendBottom()}</div>
+    {/if}
     {#if aBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
     {#if eBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
   {/if}
@@ -1444,9 +1510,13 @@
     .ro--focus {
       --stop-ink: var(--surface-focus-faint);
       --stop-line: var(--surface-focus-rule);
+      margin-block-start: var(--space-s);
       padding-block-start: var(--space-s);
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
       color: var(--surface-focus-ink);
+    }
+    .ro--focus .ro__bar {
+      margin-block-end: var(--space-2xs);
     }
     .ro--focus .hours__row {
       border-block-end-color: transparent;
@@ -1481,6 +1551,84 @@
     .ro--focus .ro__next .hours__line > .hours__body::before {
       border-color: var(--surface-focus-ink);
       background: var(--surface-focus-ink);
+    }
+    /* Serene elevated dark card for the anchor show inside the dark Ficha spine. */
+    .ro--focus .ro__show > .hours__line,
+    .ro--focus .ro__extra[data-stop='show'] > .ro__xline {
+      margin-block: var(--space-2xs);
+      margin-inline: calc(-1 * var(--space-xs));
+      padding-inline: var(--space-xs);
+      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklch, var(--surface-focus-ink) 7%, transparent);
+    }
+    .ro--focus .ro__show .hours__line > .hours__body::before,
+    .ro--focus .ro__extra[data-stop='show'] .hours__body::before {
+      box-shadow: 0 0 0 var(--line) color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
+    }
+    /* Ghost proposed schedule rows: whisper-quiet, neutral, never loud dashed boxes. */
+    .ro--focus .ro__ghost::before {
+      background: repeating-linear-gradient(to bottom, var(--surface-focus-rule) 0 2px, transparent 2px 5px);
+    }
+    .ro--focus .ro__ghost .hours__at,
+    .ro--focus .ro__ghost .hours__w {
+      color: var(--surface-focus-faint);
+      opacity: 0.72;
+    }
+    .ro--focus .ro__ghost .hours__line > .hours__body::before {
+      border-style: dotted;
+      border-color: var(--surface-focus-faint);
+      opacity: 0.65;
+    }
+    .ro--focus .ro__ghost-line:hover .hours__at,
+    .ro--focus .ro__ghost-line:hover .hours__w {
+      color: var(--surface-focus-muted);
+      opacity: 1;
+    }
+    /* Blue Hour suggestion pill («Usar este horario»): --suggest-on-focus + --info edge. */
+    .ro__suggest-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2xs);
+      min-block-size: var(--control-size-s);
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) solid color-mix(in oklch, var(--info) 52%, var(--surface-focus-rule));
+      border-radius: var(--radius-circle);
+      background: var(--suggest-on-focus);
+      color: var(--surface-focus-ink);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      line-height: 1;
+      cursor: pointer;
+      transition: background var(--transition), border-color var(--transition);
+    }
+    .ro__suggest-btn:hover:not(:disabled) {
+      background: color-mix(in oklch, var(--info) 48%, var(--surface-focus));
+      border-color: color-mix(in oklch, var(--info) 72%, var(--surface-focus-rule));
+    }
+    .ro__suggest-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    /* Chronological travel & stay bookends above/below the timeline (no heavy boxes). */
+    .ro__bookend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2xs) var(--space-m);
+      font-size: var(--text-xs);
+      color: var(--surface-focus-faint);
+    }
+    .ro__bookend--top {
+      padding-block-end: var(--space-2xs);
+    }
+    .ro__bookend--bottom {
+      margin-block-start: var(--space-xs);
+      padding-block-start: var(--space-xs);
+      border-block-start: var(--line-hairline) solid color-mix(in oklch, var(--surface-focus-ink) 8%, transparent);
     }
     /* Hide vertical timeline rail on open edit/add form rows so it never cuts through inputs. */
     .ro--stops .hours__row--edit::before,

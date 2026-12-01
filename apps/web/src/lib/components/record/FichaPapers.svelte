@@ -61,6 +61,12 @@
     technical?: Snippet;
     /** Private internal notes (`YNotes`). */
     privateNotes?: Snippet;
+    /** Which sub-slice to show (default 'all'; Ficha 5++ drill-in splits 'papers' vs 'roadsheet'). */
+    section?: 'all' | 'papers' | 'roadsheet';
+    /** Omit the top h2 when the parent drill-in bar already carries the title. */
+    hideHeading?: boolean;
+    /** Open the upload/link form immediately on mount (direct `+ Subir` pill). */
+    autoAdd?: boolean;
     locale: Locale;
   }
 
@@ -77,6 +83,9 @@
     onRemoveMaterial = null,
     technical,
     privateNotes,
+    section = 'all',
+    hideHeading = false,
+    autoAdd = false,
     locale,
   }: Props = $props();
 
@@ -117,6 +126,13 @@
   let uploadedName = $state('');
 
   let formEl = $state<HTMLFormElement | null>(null);
+  let didAutoAdd = false;
+  $effect(() => {
+    if (autoAdd && canEdit && !didAutoAdd) {
+      didAutoAdd = true;
+      void openAdd();
+    }
+  });
 
   /** Both doors (the head's «+ Documento», the empty line's «+ Añadir») open the same form. */
   async function openAdd() {
@@ -293,12 +309,27 @@
   }
 </script>
 
-<section class="ficha-section papers" aria-label={t('ficha.papers', locale)} data-testid="ficha-papers">
-  <div class="ficha-section__head papers__head">
-    <h2 class="block-title block-title--s papers__heading">{t('ficha.papers', locale)}</h2>
-    <span class="ficha-section__acts">
+<section class="ficha-section papers" aria-label={t(section === 'roadsheet' ? 'roadsheet.title' : 'ficha.papers', locale)} data-testid="ficha-papers">
+  {#if !hideHeading}
+    <div class="ficha-section__head papers__head">
+      <h2 class="block-title block-title--s papers__heading">{t(section === 'roadsheet' ? 'roadsheet.title' : 'ficha.papers', locale)}</h2>
+      <span class="ficha-section__acts">
+        <SavedLine saved={matSaved} {locale} testid="ficha-mat-saved" />
+        {#if section !== 'roadsheet' && canEdit && materials.length > 0 && !adding}
+          <button
+            type="button"
+            class="fact-act hit"
+            aria-label={t('ficha.add_material', locale).replace(/^\+\s*/, '')}
+            data-testid="ficha-add-material"
+            onclick={openAdd}>+ {t('books.col_doc', locale)}</button
+          >
+        {/if}
+      </span>
+    </div>
+  {:else if section !== 'roadsheet' && canEdit && materials.length > 0 && !adding}
+    <div class="ficha-section__head papers__head">
       <SavedLine saved={matSaved} {locale} testid="ficha-mat-saved" />
-      {#if canEdit && materials.length > 0 && !adding}
+      <span class="ficha-section__acts">
         <button
           type="button"
           class="fact-act hit"
@@ -306,11 +337,12 @@
           data-testid="ficha-add-material"
           onclick={openAdd}>+ {t('books.col_doc', locale)}</button
         >
-      {/if}
-    </span>
-  </div>
+      </span>
+    </div>
+  {/if}
 
   <!-- 1 · Documentos: una línea por papel, abrir a 1 toque -->
+  {#if section !== 'roadsheet'}
   <div class="papers__group" data-testid="ficha-tech-sheets">
     {#if materials.length > 0}
       <ul class="papers__list" role="list" aria-label={t('books.documents', locale)}>
@@ -496,9 +528,10 @@
       {/if}
     </div>
   {/if}
+  {/if}
 
   <!-- 2 · Hoja de ruta -->
-  {#if onShare}
+  {#if section !== 'papers' && onShare}
     <p class="ficha-kv">
       <span class="ficha-kv__key">{t('roadsheet.title', locale)}</span>
       <span class="ficha-kv__val ficha-kv__val--quiet" class:papers__missing={roadsheetUnshared}>
@@ -517,6 +550,7 @@
   {/if}
 
   <!-- 3 · Nota para la hoja: el texto cálido si lo hay; si no, una línea que lo abre en 1 toque -->
+  {#if section !== 'papers'}
   {#if sharedNote || noteEditing}
     <div class="papers__note">
       <div class="papers__subhead">
@@ -557,16 +591,17 @@
       </span>
     </p>
   {/if}
+  {/if}
 
   <!-- 4 · Técnica, acogida y logística -->
-  {#if technical}
+  {#if section !== 'roadsheet' && technical}
     <div class="papers__group papers__group--extra">
       {@render technical()}
     </div>
   {/if}
 
   <!-- 5 · Notas privadas (envueltas con FichaNote por el padre) -->
-  {#if privateNotes}
+  {#if section !== 'roadsheet' && privateNotes}
     <div class="papers__group--extra">{@render privateNotes()}</div>
   {/if}
 </section>

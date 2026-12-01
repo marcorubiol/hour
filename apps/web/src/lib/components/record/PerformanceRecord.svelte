@@ -90,6 +90,11 @@
   import FichaVenue from './FichaVenue.svelte';
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
+  import FichaDossier, { type DossierCell, type DossierSectionKey } from './FichaDossier.svelte';
+  import HourMark from '$lib/components/HourMark.svelte';
+  import ExpenseDialog from '$lib/components/ExpenseDialog.svelte';
+  import type { ExpenseAnchor, ExpenseItem } from '$lib/expense';
+  import type { RiderDiff, RiderVersion } from '$lib/rider-version';
   import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import type { EatTarget } from '$lib/components/EatSheet.svelte';
   import { peekSheet } from '$lib/peek.svelte';
@@ -1512,6 +1517,245 @@
     const inherited: FichaMaterial[] = (bundle?.line_materials ?? []).filter((m) => !own.some((o) => o.id === m.id));
     return [...own, ...inherited];
   });
+
+  // ── Dossier Sereno (5++, Marco + Opus 01-12) ────────────────────────────
+  // Shared cache keys with FichaExpenses & FichaPapers: zero duplicate network calls.
+  const perfExpensesQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['expenses', 'performance', perf?.id ?? ''] as const,
+      enabled: Boolean(perf?.id),
+      staleTime: 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: ExpenseItem[] }>(
+          `/api/expenses?performance_ids=${encodeURIComponent(perf!.id)}&limit=100`,
+          signal,
+        ),
+    })),
+  );
+  let perfExpenses = $derived<readonly ExpenseItem[]>($perfExpensesQuery.data?.items ?? []);
+  let perfExpenseTotals = $derived.by(() => {
+    const sums = new Map<string, number>();
+    for (const e of perfExpenses) sums.set(e.currency, (sums.get(e.currency) ?? 0) + Number(e.amount));
+    return [...sums.entries()].map(([cur, n]) => fmtCurrency(n, cur, locale));
+  });
+
+  interface PerfRiderSummary {
+    latest: RiderVersion | null;
+    diff: RiderDiff;
+    can_edit: boolean;
+  }
+  const perfRiderQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['performance-rider', perf?.id ?? ''] as const,
+      enabled: Boolean(perf?.id),
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<PerfRiderSummary>(`/api/performances/${encodeURIComponent(perf!.id)}/rider`, signal),
+    })),
+  );
+  let perfRider = $derived($perfRiderQuery.data ?? null);
+
+  let activeDossier = $state<DossierSectionKey | null>(null);
+  let papersAutoAdd = $state(false);
+  let whoPickerOpen = $state(false);
+  let directExpenseOpen = $state(false);
+  let expenseAnchors = $derived<ExpenseAnchor[]>(
+    perf ? [{ value: `performance:${perf.id}`, label: fichaTitle, workspaceId: perf.workspace_id }] : [],
+  );
+
+  // Reset right-column drill-in when jumping to another performance.
+  $effect(() => {
+    void perf?.id;
+    activeDossier = null;
+    papersAutoAdd = false;
+    whoPickerOpen = false;
+  });
+  $effect(() => {
+    if (activeDossier !== 'papers') papersAutoAdd = false;
+  });
+
+  // Anti-cascade attention line (Opus + Marco 01-12): closed list of real
+  // actionable blockers captured when the Ficha opens; resolving one only
+  // makes the count go down — never pops a surprise next warning.
+  interface AttnItem {
+    id: string;
+    text: string;
+    verb: string;
+    onclick?: () => void;
+    href?: string;
+  }
+  let rawAttnItems = $derived.by<AttnItem[]>(() => {
+    if (!perf || gigMode) return [];
+    const out: AttnItem[] = [];
+    const rsLine = prepLines.find((l) => l.id === 'roadsheet_unshared');
+    if (rsLine) {
+      out.push({
+        id: 'roadsheet_unshared',
+        text: rsLine.text,
+        verb: t('pass.share', locale),
+        onclick: () => (shareOpen = true),
+      });
+    }
+    if (perfRider?.diff?.status === 'outdated' && perfRider.diff.sentVersion != null && perfRider.diff.latestVersion != null) {
+      out.push({
+        id: 'rider_outdated',
+        text: t('ficha.rider_outdated_short', locale, {
+          sent: perfRider.diff.sentVersion,
+          latest: perfRider.diff.latestVersion,
+        }),
+        verb: t('ficha.papers', locale),
+        onclick: () => (activeDossier = 'papers'),
+      });
+    }
+    const holdLine = prepLines.find((l) => l.id === 'hold_deadline');
+    if (holdLine) {
+      out.push({
+        id: 'hold_deadline',
+        text: holdLine.text,
+        verb: holdLine.verbs[0]?.label ?? t('pass.done', locale),
+        onclick: holdLine.verbs[0]?.onclick,
+        href: holdLine.verbs[0]?.href,
+      });
+    }
+    return out;
+  });
+  let attnPerfId = $state<string | null>(null);
+  let attnSeenIds = $state<Set<string>>(new Set());
+  let attnLocked = $state(false);
+  $effect(() => {
+    const pid = perf?.id ?? null;
+    if (pid !== attnPerfId) {
+      attnPerfId = pid;
+      attnSeenIds = new Set();
+      attnLocked = false;
+    }
+    if (!pid) return;
+    if (!attnLocked) {
+      const next = new Set(attnSeenIds);
+      for (const item of rawAttnItems) next.add(item.id);
+      if (next.size !== attnSeenIds.size) attnSeenIds = next;
+      // Lock once shares & rider queries have had their initial read.
+      const sharesSettled = !canEdit || perf?.status !== 'confirmed' || !$sharesQuery.isPending;
+      const riderSettled = !$perfRiderQuery.isPending;
+      if (sharesSettled && riderSettled) attnLocked = true;
+    }
+  });
+  let visibleAttnItems = $derived(
+    attnLocked ? rawAttnItems.filter((item) => attnSeenIds.has(item.id)) : rawAttnItems,
+  );
+
+  // Split other-day trips into chronological outbound (before show) vs return (after show).
+  let outboundAsideTrips = $derived(
+    asideTrips.filter((item) => item.trip.travel_direction === 'outbound' || item.day < dayIso),
+  );
+  let returnAsideTrips = $derived(
+    asideTrips.filter((item) => !(item.trip.travel_direction === 'outbound' || item.day < dayIso)),
+  );
+
+  let activeShareCount = $derived(
+    ($sharesQuery.data?.items ?? []).filter((s) => !shareExpired(s.expires_at)).length,
+  );
+
+  let dossierCells = $derived.by<DossierCell[]>(() => {
+    if (!perf) return [];
+    const rsUnshared = missing.some((m) => m.kind === 'roadsheet_unshared');
+    const rsSub =
+      activeShareCount === 1
+        ? t('ficha.roadsheet_shared_one', locale)
+        : activeShareCount > 1
+          ? t('ficha.roadsheet_shared_count', locale, { n: activeShareCount })
+          : perf.shared_note?.trim()
+            ? perf.shared_note.trim()
+            : t('ficha.roadsheet_summary_empty', locale);
+
+    const venueBits = [
+      logistics.load_access,
+      perf.venue?.address,
+      venueCallRow?.name,
+    ].filter((x): x is string => Boolean(x?.trim()));
+    const venueHas = venueBits.length > 0 || Boolean(perf.venue?.capacity);
+    const venueSub = venueHas ? venueBits.slice(0, 2).join(' · ') : t('ficha.venue_summary_empty', locale);
+
+    const riderDiff = perfRider?.diff;
+    const riderBit =
+      riderDiff?.status === 'current' && riderDiff.sentVersion != null
+        ? `${t('rider.title', locale)} v${riderDiff.sentVersion}`
+        : riderDiff?.status === 'outdated' && riderDiff.sentVersion != null
+          ? `${t('rider.title', locale)} v${riderDiff.sentVersion}`
+          : null;
+    const papersBits = [
+      riderBit,
+      fichaMaterials.length > 0 ? `${fichaMaterials.length} ${t('books.documents', locale).toLocaleLowerCase()}` : null,
+    ].filter(Boolean);
+    const papersHas = papersBits.length > 0;
+    const papersSub = papersHas ? papersBits.join(' · ') : t('ficha.papers_summary_empty', locale);
+
+    const boloShort = boloHead?.text ?? (currentBolo && perf.project ? boloOf(currentBolo, locale, tradeFor(workspaceSlug)) : null);
+    const expShort = perfExpenseTotals.length > 0 ? perfExpenseTotals.join(' + ') : null;
+    const moneySub = [boloShort, expShort].filter(Boolean).join(' · ') || t('ficha.expenses', locale);
+
+    return [
+      {
+        key: 'roadsheet',
+        title: t('roadsheet.title', locale),
+        subtitle: rsSub,
+        quiet: rsUnshared && activeShareCount === 0 && !perf.shared_note?.trim(),
+        pill: null,
+      },
+      {
+        key: 'venue',
+        title: t('ficha.venue_title', locale),
+        subtitle: venueSub,
+        quiet: !venueHas,
+        pill: venueCallRow?.phone
+          ? {
+              label: t('stay.call', locale),
+              ariaLabel: venueCallRow.name ? t('ahora.call_aria', locale, { name: venueCallRow.name }) : t('stay.call', locale),
+              href: telHref(venueCallRow.phone),
+              accent: true,
+              testid: 'ficha-venue-call-direct',
+            }
+          : null,
+      },
+      {
+        key: 'papers',
+        title: t('ficha.papers', locale),
+        subtitle: papersSub,
+        quiet: !papersHas,
+        pill: canEdit
+          ? {
+              label: t('ficha.upload_short', locale),
+              ariaLabel: t('ficha.add_material', locale).replace(/^\+\s*/, ''),
+              onclick: () => {
+                papersAutoAdd = true;
+                activeDossier = 'papers';
+              },
+              testid: 'ficha-papers-upload-direct',
+            }
+          : null,
+      },
+      {
+        key: 'money',
+        title: t('ficha.money', locale),
+        subtitle: moneySub,
+        quiet: !boloShort && !expShort,
+        pill: {
+          label: t('books.add_expense_short', locale),
+          ariaLabel: t('books.add_expense', locale),
+          onclick: () => (directExpenseOpen = true),
+          testid: 'ficha-money-add-direct',
+        },
+      },
+    ];
+  });
+
+  let dossierDetailTitle = $derived.by(() => {
+    if (activeDossier === 'roadsheet') return t('roadsheet.title', locale);
+    if (activeDossier === 'venue') return perf?.venue?.name ?? perf?.venue_name ?? t('ficha.venue_title', locale);
+    if (activeDossier === 'papers') return t('ficha.papers', locale);
+    if (activeDossier === 'money') return t('ficha.money', locale);
+    return '';
+  });
   let peekFocusSlot = $derived(
     peekSheet.focus && peekSheet.focus.key === `performance/${workspaceSlug}/${slug}` ? peekSheet.focus.row : null,
   );
@@ -1985,44 +2229,78 @@
       {#if editingPlace}<div class="ficha__place-edit" data-testid="pass-place-edit">{@render placeEdit()}</div>{/if}
     {/snippet}
 
+    {#snippet fichaBookendTop()}
+      {#each outboundAsideTrips as item (item.trip.id)}
+        <span class="perf__bookend-item perf__bookend-item--done">
+          <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
+          {#if item.trip.link_source === 'suggested' && canBindTrips}
+            <button
+              type="button"
+              class="perf__bookend-confirm"
+              data-testid="perf-trip-bind"
+              disabled={$bindTripMutation.isPending}
+              onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
+            >
+          {/if}
+        </span>
+      {/each}
+      {#if canBindTrips && !hasBoloOutbound}
+        <button
+          type="button"
+          class="perf__bookend-btn"
+          data-testid="perf-trip-add-outbound"
+          disabled={$addTripMutation.isPending}
+          onclick={() => $addTripMutation.mutate('outbound')}
+        >
+          <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
+          <span>+ {t('trip.add_outbound', locale)}</span>
+        </button>
+      {/if}
+    {/snippet}
+
+    {#snippet fichaBookendBottom()}
+      {#if stayAddQuiet}
+        <button type="button" class="perf__bookend-btn" data-testid="perf-stay-add" onclick={openStayDraft}>
+          <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <path class="perf__bookend-duo" d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8z" />
+          </svg>
+          <span>{t('stay.add', locale)}</span>
+        </button>
+      {/if}
+      {#each returnAsideTrips as item (item.trip.id)}
+        <span class="perf__bookend-item perf__bookend-item--done">
+          <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></svg>
+          <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
+          {#if item.trip.link_source === 'suggested' && canBindTrips}
+            <button
+              type="button"
+              class="perf__bookend-confirm"
+              data-testid="perf-trip-bind"
+              disabled={$bindTripMutation.isPending}
+              onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
+            >
+          {/if}
+        </span>
+      {/each}
+      {#if canBindTrips && !hasBoloReturn}
+        <button
+          type="button"
+          class="perf__bookend-btn"
+          data-testid="perf-trip-add-return"
+          disabled={$addTripMutation.isPending}
+          onclick={() => $addTripMutation.mutate('return')}
+        >
+          <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></svg>
+          <span>+ {t('trip.add_return', locale)}</span>
+        </button>
+      {/if}
+    {/snippet}
+
     {#snippet fichaTimeline()}
+      {@const hasTopBookend = outboundAsideTrips.length > 0 || (canBindTrips && !hasBoloOutbound)}
+      {@const hasBottomBookend = stayAddQuiet || returnAsideTrips.length > 0 || (canBindTrips && !hasBoloReturn)}
       <div id="running-order" data-slot="day">
-        {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
-          <ul class="perf__other-trips perf__other-trips--focus" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
-            {#each asideTrips as item (item.trip.id)}
-              <li class="perf__other-trip">
-                <a class="perf__other-trip-link" href={`/h/planner?peek=date/${item.trip.id}`}>
-                  {tripLineLabel(item.trip, item.day)}
-                </a>
-                {#if item.trip.link_source === 'suggested'}
-                  <span class="perf__other-trip-hint">{t('pass.trip_suggested', locale)}</span>
-                  {#if canBindTrips}
-                    <button
-                      type="button"
-                      class="pass__btn"
-                      data-testid="perf-trip-bind"
-                      disabled={$bindTripMutation.isPending}
-                      onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
-                    >
-                  {/if}
-                {/if}
-              </li>
-            {/each}
-            {#if (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
-              <li class="perf__other-trip perf__other-trip--add">
-                {#if canBindTrips && !hasBoloOutbound}
-                  <button type="button" class="pass__btn" data-testid="perf-trip-add-outbound" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('outbound')}>{t('trip.add_outbound', locale)}</button>
-                {/if}
-                {#if canBindTrips && !hasBoloReturn}
-                  <button type="button" class="pass__btn" data-testid="perf-trip-add-return" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('return')}>{t('trip.add_return', locale)}</button>
-                {/if}
-                {#if stayAddQuiet}
-                  <button type="button" class="pass__btn" data-testid="perf-stay-add" onclick={openStayDraft}>{t('stay.add', locale)}</button>
-                {/if}
-              </li>
-            {/if}
-          </ul>
-        {/if}
         {#if dayTrips.length > 0}
           <div class="perf__trips" data-testid="perf-trips">
             {#each dayTrips as tr (tr.id)}
@@ -2056,7 +2334,7 @@
         {/if}
         {#if staySuggest}
           <p class="perf__stay-suggest" data-testid="perf-stay-suggest">
-            <span>{t('ficha.stay_suggest', locale)}</span>
+            <span class="perf__stay-suggest-label"><HourMark size={13} /><span>{t('ficha.stay_suggest', locale)}</span></span>
             <button type="button" class="perf__stay-suggest-go" onclick={openStayDraft}>{t('ficha.stay_suggest_act', locale)}</button>
           </p>
         {/if}
@@ -2078,6 +2356,8 @@
           onstart={(at) => (orderStart = at)}
           extra={dayStopDark}
           hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
+          bookendTop={hasTopBookend ? fichaBookendTop : undefined}
+          bookendBottom={hasBottomBookend ? fichaBookendBottom : undefined}
         />
       </div>
     {/snippet}
@@ -2114,85 +2394,6 @@
       {/if}
     {/snippet}
 
-    {#snippet fichaPrep()}
-      {#if prepLines.length > 0}
-        <section class="ficha-section perf__ficha-prep" aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
-          <h2 class="block-title block-title--s ficha-section__head">{t('ficha.prep', locale)}</h2>
-          {#each prepLines as line (line.id)}
-            <p class="ficha-prep">
-              <span class="ficha-prep__mark" class:ficha-prep__mark--urgent={line.urgent} aria-hidden="true">{line.urgent ? '!' : '·'}</span>
-              <span class="ficha-prep__text">{line.text}{#if line.meta}<span class="ficha-row__note">{line.meta}</span>{/if}</span>
-              {#if line.verbs[0]}
-                {@const v = line.verbs[0]}
-                <span class="ficha-kv__act">
-                  {#if v.href}<a class="verb hit ficha-prep__verb" href={v.href}>{v.label} ›</a>
-                  {:else if v.onclick}<button type="button" class="verb hit ficha-prep__verb" onclick={v.onclick}>{v.label}</button>{/if}
-                </span>
-              {:else if line.hand}
-                <span class="ficha-kv__act">
-                  <button type="button" class="verb hit ficha-prep__verb" disabled={line.hand.busy} onclick={line.hand.onDone}>{t('pass.done', locale)}</button>
-                </span>
-              {/if}
-            </p>
-          {/each}
-        </section>
-      {/if}
-    {/snippet}
-
-    {#snippet fichaWho()}
-      <section class="ficha-section perf__ficha-who" aria-label={t('ficha.people', locale)} data-testid="ficha-people">
-        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.people', locale)}</h2>
-        {#if canEdit || hasTeam || (perf?.commitments?.length ?? 0) > 0}
-          <section class="perf__section" id="who-goes" data-slot="who">
-            <WhoGoes
-              target="performance"
-              id={perf?.id ?? ''}
-              workspaceId={perf?.workspace_id ?? ''}
-              commitments={perf?.commitments}
-              roster={bundle ? performanceRoster(bundle) : null}
-              showRoster={true}
-              roles={rosterRoles}
-              fallbackNames={rosterNames}
-              compact
-              editable={canEdit}
-              {locale}
-            />
-          </section>
-        {/if}
-        {#if teamNotes.length > 0}
-          <div class="perf__team-notes">
-            {#each teamNotes as note (note.id)}
-              <p class="ficha-kv">
-                <span class="ficha-kv__key">{note.who}</span>
-                <span class="ficha-kv__val ficha-kv__val--quiet">{note.note}</span>
-              </p>
-            {/each}
-          </div>
-        {/if}
-        <FichaTalk
-          performanceId={perf!.id}
-          project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null, initials: projectInitials } : null}
-          venueName={perf!.venue?.name ?? perf!.venue_name ?? null}
-          conversation={withWhom}
-          onboard={boardView?.bolo ? (msgId) => { talkHighlight = msgId ?? null; talkOpen = true; } : null}
-          {locale}
-        />
-      </section>
-    {/snippet}
-
-    {#snippet fichaVenue()}
-      <FichaVenue
-        venue={perf!.venue}
-        logistics={perf!.logistics}
-        hospitality={perf!.hospitality}
-        technical={perf!.technical}
-        {canEdit}
-        saveJson={canEdit ? saveJson : null}
-        onChangeVenue={canEdit ? openVenueDialog : null}
-        {locale}
-      />
-    {/snippet}
-
     {#snippet fichaHoldNotice()}
       <Field
         id="f-hold-notice-peek"
@@ -2213,42 +2414,6 @@
         />
         {#snippet suffix()}{t('perf.hold_notice_suffix', locale)}{/snippet}
       </Field>
-    {/snippet}
-
-    {#snippet fichaPapers()}
-      <FichaPapers
-        performanceId={perf!.id}
-        workspaceId={perf!.workspace_id}
-        materials={fichaMaterials}
-        {canEdit}
-        onShare={() => (shareOpen = true)}
-        roadsheetUnshared={missing.some((m) => m.kind === 'roadsheet_unshared')}
-        sharedNote={perf!.shared_note ?? null}
-        onSaveSharedNote={canEdit ? saveSharedNoteValue : null}
-        technical={canEdit && showHoldNotice ? fichaHoldNotice : undefined}
-        {locale}
-      />
-    {/snippet}
-
-    {#snippet fichaMoney()}
-      <section class="ficha-section" aria-label={t('ficha.money', locale)} data-testid="ficha-money">
-        <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
-        {#if boloHead || (boloReadable && currentBolo && perf!.project)}
-          <div class="ficha-kv" data-testid="perf-bolo-head">
-            <span class="ficha-kv__key">{t('perf.bolo', locale)}</span>
-            <span class="ficha-kv__val">{@render boloFacts()}</span>
-            {#if boloHead?.href}<span class="ficha-kv__act"><a class="verb hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a></span>{/if}
-          </div>
-        {/if}
-        <FichaExpenses
-          anchorKind="performance"
-          anchorId={perf!.id}
-          anchorLabel={fichaTitle}
-          workspaceId={perf!.workspace_id}
-          canManageMoney={boloReadable}
-          {locale}
-        />
-      </section>
     {/snippet}
 
     {#snippet fichaMore()}
@@ -2353,6 +2518,172 @@
       {/if}
     {/snippet}
 
+    {#snippet dossierDetail()}
+      {#if activeDossier === 'roadsheet'}
+        <FichaPapers
+          performanceId={perf!.id}
+          workspaceId={perf!.workspace_id}
+          materials={fichaMaterials}
+          {canEdit}
+          section="roadsheet"
+          hideHeading
+          onShare={() => (shareOpen = true)}
+          roadsheetUnshared={missing.some((m) => m.kind === 'roadsheet_unshared')}
+          sharedNote={perf!.shared_note ?? null}
+          onSaveSharedNote={canEdit ? saveSharedNoteValue : null}
+          {locale}
+        />
+      {:else if activeDossier === 'venue'}
+        <FichaVenue
+          venue={perf!.venue}
+          logistics={perf!.logistics}
+          hospitality={perf!.hospitality}
+          technical={perf!.technical}
+          {canEdit}
+          hideHeading
+          saveJson={canEdit ? saveJson : null}
+          onChangeVenue={canEdit ? openVenueDialog : null}
+          {locale}
+        />
+      {:else if activeDossier === 'papers'}
+        <FichaPapers
+          performanceId={perf!.id}
+          workspaceId={perf!.workspace_id}
+          materials={fichaMaterials}
+          {canEdit}
+          section="papers"
+          hideHeading
+          autoAdd={papersAutoAdd}
+          technical={canEdit && showHoldNotice ? fichaHoldNotice : undefined}
+          {locale}
+        />
+      {:else if activeDossier === 'money'}
+        {#if boloHead || (boloReadable && currentBolo && perf!.project)}
+          <div class="ficha-kv" data-testid="perf-bolo-head">
+            <span class="ficha-kv__key">{t('perf.bolo', locale)}</span>
+            <span class="ficha-kv__val">{@render boloFacts()}</span>
+            {#if boloHead?.href}<span class="ficha-kv__act"><a class="verb hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a></span>{/if}
+          </div>
+        {/if}
+        <FichaExpenses
+          anchorKind="performance"
+          anchorId={perf!.id}
+          anchorLabel={fichaTitle}
+          workspaceId={perf!.workspace_id}
+          canManageMoney={boloReadable}
+          {locale}
+        />
+      {/if}
+    {/snippet}
+
+    {#snippet fichaDossier()}
+      {#if activeDossier}
+        <FichaDossier
+          cells={dossierCells}
+          bind:activeSection={activeDossier}
+          detailTitle={dossierDetailTitle}
+          detail={dossierDetail}
+          {locale}
+        />
+      {:else}
+        {#if visibleAttnItems.length > 0}
+          <section class="perf__attn" class:perf__attn--single={visibleAttnItems.length === 1} aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
+            {#if visibleAttnItems.length === 1}
+              {@const item = visibleAttnItems[0]!}
+              <span class="perf__attn-text"><span class="perf__attn-dot" aria-hidden="true"></span><span>{item.text}</span></span>
+              {#if item.href}
+                <a class="perf__attn-chip hit" href={item.href}>{item.verb}</a>
+              {:else if item.onclick}
+                <button type="button" class="perf__attn-chip hit" onclick={item.onclick}>{item.verb}</button>
+              {/if}
+            {:else}
+              <span class="perf__attn-head">
+                <span class="perf__attn-dot" aria-hidden="true"></span>
+                <span>{t('ficha.pending_many', locale, { n: visibleAttnItems.length })}</span>
+              </span>
+              <div class="perf__attn-chips">
+                {#each visibleAttnItems.slice(0, 2) as item (item.id)}
+                  {#if item.href}
+                    <a class="perf__attn-chip hit" href={item.href}>{item.text}</a>
+                  {:else if item.onclick}
+                    <button type="button" class="perf__attn-chip hit" onclick={item.onclick}>{item.text}</button>
+                  {/if}
+                {/each}
+              </div>
+            {/if}
+          </section>
+        {/if}
+
+        <section class="perf__team-card" id="who-goes" data-slot="who" aria-label={t('ficha.team_of_gig', locale)} data-testid="ficha-people">
+          <div class="perf__team-head">
+            <h2 class="perf__team-title">
+              <svg class="perf__team-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <circle class="perf__team-duo" cx="9" cy="8" r="3.5" />
+                <path d="M3 20a6 6 0 0 1 12 0" />
+                <circle cx="17" cy="9" r="2.5" />
+                <path d="M17 14a4.5 4.5 0 0 1 4.5 4.5" />
+              </svg>
+              <span>{t('ficha.team_of_gig', locale)}</span>
+            </h2>
+            {#if canEdit}
+              <button
+                type="button"
+                class="perf__team-add hit"
+                aria-expanded={whoPickerOpen}
+                onclick={() => (whoPickerOpen = !whoPickerOpen)}
+              >+ {t('prep.add', locale)}</button>
+            {/if}
+          </div>
+          {#if hasTeam || (perf?.commitments?.length ?? 0) > 0 || teamNotes.length > 0 || whoPickerOpen}
+            <div class="perf__team-body">
+              <WhoGoes
+                target="performance"
+                id={perf?.id ?? ''}
+                workspaceId={perf?.workspace_id ?? ''}
+                commitments={perf?.commitments}
+                roster={bundle ? performanceRoster(bundle) : null}
+                showRoster={true}
+                roles={rosterRoles}
+                fallbackNames={rosterNames}
+                collapseOver={4}
+                hideInlineAdd
+                bind:pickerOpen={whoPickerOpen}
+                compact
+                editable={canEdit}
+                {locale}
+              />
+              {#if teamNotes.length > 0}
+                <div class="perf__team-notes">
+                  {#each teamNotes as note (note.id)}
+                    <p class="ficha-kv">
+                      <span class="ficha-kv__key">{note.who}</span>
+                      <span class="ficha-kv__val ficha-kv__val--quiet">{note.note}</span>
+                    </p>
+                  {/each}
+                </div>
+              {/if}
+            </div>
+          {/if}
+          {#if boardView?.bolo || withWhom}
+            <div class="perf__team-chat">
+              <FichaTalk
+                performanceId={perf!.id}
+                project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null, initials: projectInitials } : null}
+                venueName={perf!.venue?.name ?? perf!.venue_name ?? null}
+                city={perf!.venue?.city ?? perf!.city ?? null}
+                people={goingPeople}
+                conversation={withWhom}
+                onboard={boardView?.bolo ? (msgId) => { talkHighlight = msgId ?? null; talkOpen = true; } : null}
+                {locale}
+              />
+            </div>
+          {/if}
+        </section>
+
+        <FichaDossier cells={dossierCells} bind:activeSection={activeDossier} {locale} />
+      {/if}
+    {/snippet}
+
     {#snippet fichaView()}
       <Ficha
         {locale}
@@ -2372,12 +2703,11 @@
         subline={fichaSubline}
         timeline={fichaTimeline}
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
-        prep={!gigMode && prepLines.length > 0 ? fichaPrep : undefined}
-        people={fichaWho}
-        venue={fichaVenue}
-        papers={fichaPapers}
-        money={fichaMoney}
+        dossier={fichaDossier}
       />
+      {#if perf!.workspace_id && perf!.id}
+        <ExpenseDialog bind:open={directExpenseOpen} anchors={expenseAnchors} anchor={`performance:${perf!.id}`} lockAnchor />
+      {/if}
       {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
       {#if canEdit && perf!.project}
         <PerformanceCopyDialog
@@ -3017,33 +3347,213 @@
     .perf__stay-suggest-go:hover {
       background: var(--surface-focus-act-commit-hover);
     }
-    /* «Por preparar»: same tight heading-to-hairline rhythm as Sala & Papeles. */
-    .perf__ficha-prep.ficha-section {
-      gap: 0;
+    .perf__stay-suggest-label {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
     }
-    .perf__ficha-prep .ficha-section__head {
+    /* Chronological dark-spine bookends (Ida above; Alojamiento & Vuelta below) */
+    .perf__bookend-btn,
+    .perf__bookend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      color: var(--surface-focus-faint);
+      font-size: var(--text-xs);
+    }
+    .perf__bookend-btn {
+      appearance: none;
+      padding: var(--space-2xs) 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      cursor: pointer;
+      transition: color var(--transition);
+    }
+    .perf__bookend-btn:hover:not(:disabled) {
+      color: var(--surface-focus-ink);
+    }
+    .perf__bookend-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+    .perf__bookend-item--done {
+      color: var(--surface-focus-muted);
+    }
+    .perf__bookend-link {
+      color: inherit;
+      text-decoration: none;
+    }
+    .perf__bookend-link:hover {
+      color: var(--surface-focus-ink);
+    }
+    .perf__bookend-confirm {
+      appearance: none;
+      padding: 0 var(--space-xs);
+      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border-radius: var(--radius-circle);
+      background: var(--suggest-on-focus);
+      color: var(--surface-focus-ink);
+      font: inherit;
+      font-size: var(--text-2xs);
+      cursor: pointer;
+    }
+    .perf__bookend-ico {
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .perf__bookend-duo {
+      fill: currentColor;
+      fill-opacity: 0.16;
+    }
+
+    /* Dossier Sereno (5++): single calm anti-cascade attention bar above Equipo */
+    .perf__attn {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid color-mix(in oklch, var(--signal-urgent) 22%, var(--border-color-light));
+      border-radius: var(--radius-m);
+      background: var(--signal-urgent-wash);
+      color: var(--signal-urgent-ink);
+      font-size: var(--text-xs);
+    }
+    .perf__attn--single {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+    }
+    .perf__attn-head,
+    .perf__attn-text {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-weight: 500;
+      min-inline-size: 0;
+    }
+    .perf__attn-dot {
+      inline-size: 0.4rem;
+      block-size: 0.4rem;
+      border-radius: var(--radius-circle);
+      background: var(--signal-urgent);
+      flex: none;
+    }
+    .perf__attn-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs);
+    }
+    .perf__attn-chip {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 1.65rem;
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) solid color-mix(in oklch, var(--signal-urgent) 26%, var(--border-color-light));
+      border-radius: var(--radius-circle);
+      background: var(--bg-ultra-light);
+      color: var(--signal-urgent-ink);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    @media (hover: hover) {
+      .perf__attn-chip:hover {
+        background: var(--bg);
+        text-decoration: none;
+      }
+    }
+
+    /* Dossier Sereno (5++): unified white card for «Equipo de este bolo» + chat */
+    .perf__team-card {
+      background: var(--bg-ultra-light);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-l);
+      overflow: hidden;
+    }
+    .perf__team-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding: var(--space-s) var(--space-m);
+    }
+    .perf__team-head:has(+ .perf__team-body) {
       padding-block-end: var(--space-xs);
+    }
+    .perf__team-title {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      margin: 0;
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .perf__team-ico {
+      inline-size: 0.9rem;
+      block-size: 0.9rem;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.6;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+    .perf__team-duo {
+      fill: currentColor;
+      fill-opacity: 0.14;
+    }
+    .perf__team-add {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: 1.65rem;
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-circle);
+      background: var(--bg);
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+    @media (hover: hover) {
+      .perf__team-add:hover {
+        background: var(--bg-box-hover);
+        border-color: var(--border-color-dark);
+        color: var(--heading-color);
+      }
+    }
+    .perf__team-body {
+      padding: 0 var(--space-m) var(--space-s);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
     }
     .perf__team-notes {
       display: flex;
       flex-direction: column;
     }
-    /* «+ Voy» beside the names is a quiet verb, as «+ Gasto» under «Dinero»
-       (Marco, 01-12): never a dashed empty pill. */
-    .perf__ficha-who.ficha-section :global(.ficha-add) {
-      min-block-size: max(var(--control-size-s), var(--touch-target));
-      padding-inline: 0;
-      border-color: transparent;
-      border-radius: 0;
-      background: none;
-      font-size: var(--text-s);
-      font-weight: 400;
-      color: var(--text-muted);
-    }
-    .perf__ficha-who.ficha-section :global(.ficha-add:hover) {
-      border-color: transparent;
-      background: none;
-      color: var(--text-color);
+    .perf__team-chat {
+      padding: var(--space-xs) var(--space-m);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+      background: color-mix(in oklch, var(--bg) 42%, var(--bg-ultra-light));
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {

@@ -57,6 +57,14 @@
     roles?: ReadonlyMap<string, string> | null;
     /** Optional fallback names for roster people not yet in the team feed. */
     fallbackNames?: ReadonlyMap<string, string> | null;
+    /** Optional custom label for the compact add button (defaults to «+ Voy»). */
+    addLabel?: string | null;
+    /** When > 0, collapse chips past this count into stacked avatars + «y N más». */
+    collapseOver?: number;
+    /** Hide the compact add button inside the chip row when the parent renders it in its own header. */
+    hideInlineAdd?: boolean;
+    /** Bindable toggle so a parent header button can open/close the compact picker. */
+    pickerOpen?: boolean;
     locale: Locale;
   }
 
@@ -73,6 +81,10 @@
     compact = false,
     roles = null,
     fallbackNames = null,
+    addLabel = null,
+    collapseOver = 0,
+    hideInlineAdd = false,
+    pickerOpen = $bindable(false),
     locale,
   }: Props = $props();
 
@@ -179,7 +191,7 @@
   let picked = $state(new Map<string, string>());
   const nameOf = (personId: string) => names.get(personId) ?? fallbackNames?.get(personId) ?? picked.get(personId) ?? '—';
 
-  let pickerOpen = $state(false);
+  let expandedChips = $state(false);
   const known = (personId: string) => names.get(personId) ?? fallbackNames?.get(personId) ?? picked.get(personId) ?? null;
 
   function initialsOf(name: string): string {
@@ -231,62 +243,77 @@
 <!-- Somebody can always be added (ADR-107), so the section is always there. -->
 {#if (showRoster && rosterIds.length > 0) || rows.length > 0 || (editable && workspaceId)}
 {#if compact}
+  {@const collapsed = collapseOver > 0 && !expandedChips && compactChips.length > collapseOver}
   <div class="who who--compact" aria-label={t('commitment.who_goes', locale)}>
     <div class="ficha-chips" data-testid="who-line">
-      {#each compactChips as chip (chip.personId)}
-        {#if editable && chip.kind !== 'roster'}
-          <Menu
-            label={chip.name}
-            triggerClass={`ficha-person${chip.kind === 'not_going' ? ' ficha-person--out' : chip.kind === 'open' ? ' ficha-person--open' : ''}`}
-          >
-            {#snippet trigger()}
+      {#if collapsed}
+        {@const head = compactChips.slice(0, collapseOver)}
+        {@const extraCount = compactChips.length - head.length}
+        {@const firstNames = head.slice(0, 3).map((c) => c.name.trim().split(/\s+/)[0] ?? c.name).join(', ')}
+        <button type="button" class="who__stack-btn hit" onclick={() => (expandedChips = true)}>
+          <span class="who__stack" aria-hidden="true">
+            {#each head as chip (chip.personId)}
+              <span class="ficha-avatar who__stack-av">{initialsOf(chip.name)}</span>
+            {/each}
+          </span>
+          <span class="who__stack-names">{t('ficha.and_more', locale, { names: firstNames, n: extraCount })}</span>
+        </button>
+      {:else}
+        {#each compactChips as chip (chip.personId)}
+          {#if editable && chip.kind !== 'roster'}
+            <Menu
+              label={chip.name}
+              triggerClass={`ficha-person${chip.kind === 'not_going' ? ' ficha-person--out' : chip.kind === 'open' ? ' ficha-person--open' : ''}`}
+            >
+              {#snippet trigger()}
+                <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
+                <span class="ficha-person__name">{chip.name}</span>
+                {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
+                {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
+              {/snippet}
+              {#snippet children({ close })}
+                {#if chip.kind !== 'going'}
+                  <li role="none">
+                    <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'going'); }}>
+                      {t('commitment.going', locale)}
+                    </button>
+                  </li>
+                {/if}
+                {#if chip.kind !== 'not_going' && open}
+                  <li role="none">
+                    <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'not_going'); }}>
+                      {t('commitment.not_going', locale)}
+                    </button>
+                  </li>
+                {/if}
+                <li role="none">
+                  <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, null); }}>
+                    {t('commitment.clear', locale)}
+                  </button>
+                </li>
+              {/snippet}
+            </Menu>
+          {:else}
+            <span
+              class="ficha-person"
+              class:ficha-person--out={chip.kind === 'not_going'}
+              class:ficha-person--open={chip.kind === 'open'}
+            >
               <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
               <span class="ficha-person__name">{chip.name}</span>
               {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
               {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
-            {/snippet}
-            {#snippet children({ close })}
-              {#if chip.kind !== 'going'}
-                <li role="none">
-                  <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'going'); }}>
-                    {t('commitment.going', locale)}
-                  </button>
-                </li>
-              {/if}
-              {#if chip.kind !== 'not_going' && open}
-                <li role="none">
-                  <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, 'not_going'); }}>
-                    {t('commitment.not_going', locale)}
-                  </button>
-                </li>
-              {/if}
-              <li role="none">
-                <button type="button" role="menuitem" class="menu__item" disabled={busy !== null} onclick={() => { close(); void answer(chip.personId, null); }}>
-                  {t('commitment.clear', locale)}
-                </button>
-              </li>
-            {/snippet}
-          </Menu>
-        {:else}
-          <span
-            class="ficha-person"
-            class:ficha-person--out={chip.kind === 'not_going'}
-            class:ficha-person--open={chip.kind === 'open'}
-          >
-            <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
-            <span class="ficha-person__name">{chip.name}</span>
-            {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
-            {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
-          </span>
-        {/if}
-      {/each}
-      {#if editable}
+            </span>
+          {/if}
+        {/each}
+      {/if}
+      {#if editable && !hideInlineAdd}
         <button
           type="button"
           class="ficha-add hit"
           aria-expanded={pickerOpen}
           onclick={() => (pickerOpen = !pickerOpen)}
-        >+ {t('commitment.going', locale)}</button>
+        >{addLabel ?? `+ ${t('commitment.going', locale)}`}</button>
       {/if}
     </div>
     {#if editable && pickerOpen}
@@ -474,6 +501,34 @@
       font-size: var(--text-xs);
       color: var(--text-faint);
       margin: 0;
+    }
+    .who__stack-btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .who__stack-btn:hover {
+      color: var(--heading-color);
+    }
+    .who__stack {
+      display: inline-flex;
+      align-items: center;
+    }
+    .who__stack-av {
+      border: var(--line) solid var(--bg-ultra-light);
+    }
+    .who__stack-av + .who__stack-av {
+      margin-inline-start: -0.4rem;
+    }
+    .who__stack-names {
+      font-size: var(--text-xs);
     }
   }
 </style>

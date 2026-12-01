@@ -75,6 +75,8 @@
     venue?: Snippet;
     papers?: Snippet;
     money?: Snippet;
+    /** Dossier Sereno (5++): columna derecha unificada (aviso + Equipo + matriz 2×2 con detalle en sitio). */
+    dossier?: Snippet;
     /** Slots heredados (compatibilidad con BoloRecord). */
     where?: Snippet;
     who?: Snippet;
@@ -110,6 +112,7 @@
     venue,
     papers,
     money,
+    dossier,
     where,
     who,
     detail,
@@ -123,7 +126,8 @@
 
   let hasPaper = $derived(
     Boolean(
-      prep ||
+      dossier ||
+        prep ||
         people ||
         venue ||
         papers ||
@@ -171,7 +175,13 @@
   aria-label={label}
   data-testid={testid}
 >
-  <div class="ficha__card on-focus" class:grain={leans} class:ficha__card--hold={leans}>
+  <div
+    class="ficha__card on-focus"
+    class:grain={leans}
+    class:ficha__card--hold={leans}
+    class:ficha__card--glow={Boolean(project)}
+    style:--ficha-accent={project ? accentVarFor(project) : undefined}
+  >
     <div class="ficha__card-scroll">
       {#if eye || tag || saved?.current || project}
         <div class="ficha__top on-focus" class:grain={leans} data-testid="ficha-head">
@@ -236,18 +246,22 @@
   </div>
 
   {#if hasPaper}
-    <div class="ficha__paper">
-      {#if prep}<div class="ficha__piece" data-piece="prep">{@render prep()}</div>{/if}
-      {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
-      {#if people}<div class="ficha__piece" data-piece="people">{@render people()}</div>
-      {:else if pieces.has('who') && who}<div class="ficha__piece" data-piece="who">{@render who()}</div>{/if}
-      {#if venue}<div class="ficha__piece" data-piece="venue">{@render venue()}</div>{/if}
-      {#if papers}<div class="ficha__piece" data-piece="papers">{@render papers()}</div>{/if}
-      {#if pieces.has('detail') && detail}<div class="ficha__piece" data-piece="detail">{@render detail()}</div>{/if}
-      {#if pieces.has('missing') && missing.length > 0}
-        <div class="ficha__piece" data-piece="missing"><MissingBand items={[...missing]} {locale} /></div>
+    <div class="ficha__paper" class:ficha__paper--dossier={Boolean(dossier)}>
+      {#if dossier}
+        <div class="ficha__dossier">{@render dossier()}</div>
+      {:else}
+        {#if prep}<div class="ficha__piece" data-piece="prep">{@render prep()}</div>{/if}
+        {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
+        {#if people}<div class="ficha__piece" data-piece="people">{@render people()}</div>
+        {:else if pieces.has('who') && who}<div class="ficha__piece" data-piece="who">{@render who()}</div>{/if}
+        {#if venue}<div class="ficha__piece" data-piece="venue">{@render venue()}</div>{/if}
+        {#if papers}<div class="ficha__piece" data-piece="papers">{@render papers()}</div>{/if}
+        {#if pieces.has('detail') && detail}<div class="ficha__piece" data-piece="detail">{@render detail()}</div>{/if}
+        {#if pieces.has('missing') && missing.length > 0}
+          <div class="ficha__piece" data-piece="missing"><MissingBand items={[...missing]} {locale} /></div>
+        {/if}
+        {#if pieces.has('money') && money}<div class="ficha__piece ficha__money" data-piece="money">{@render money()}</div>{/if}
       {/if}
-      {#if pieces.has('money') && money}<div class="ficha__piece ficha__money" data-piece="money">{@render money()}</div>{/if}
     </div>
   {/if}
 </article>
@@ -529,8 +543,36 @@
        «Equipo» preview already sits beside the card in the paper column, so
        the round chat icon in the card's foot would be a second door. On
        mobile the paper is scrolled below the card and the icon stays. */
+    .ficha__card--glow {
+      background:
+        radial-gradient(20rem 12rem at 8% 0%, color-mix(in oklch, var(--ficha-accent) 18%, transparent), transparent 72%),
+        var(--surface-focus);
+    }
     .ficha__card-foot--desktop :global(.piece__chat) {
       display: none;
+    }
+    .ficha__card-foot :global(.piece__acts--card) {
+      gap: var(--space-xs);
+    }
+    .ficha__card-foot :global(.piece__act) {
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid color-mix(in oklch, var(--surface-focus-ink) 10%, transparent);
+      border-radius: var(--radius-m);
+      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
+      transition: background var(--transition), border-color var(--transition);
+    }
+    @media (hover: hover) {
+      .ficha__card-foot :global(.piece__act:hover) {
+        background: color-mix(in oklch, var(--surface-focus-ink) 11%, transparent);
+        border-color: color-mix(in oklch, var(--surface-focus-ink) 18%, transparent);
+      }
+    }
+    .ficha__dossier {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+      max-inline-size: 34rem;
+      min-inline-size: 0;
     }
 
     /* «LIBRO DE GIRA»: continuous warm paper (--bg ground), one firm hairline

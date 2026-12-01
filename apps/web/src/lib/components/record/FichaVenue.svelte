@@ -38,6 +38,7 @@
     canEdit?: boolean;
     saveJson?: ((field: JsonField, next: KVObject) => Promise<void>) | null;
     onChangeVenue?: (() => void) | null;
+    hideHeading?: boolean;
     locale: Locale;
   }
 
@@ -49,6 +50,7 @@
     canEdit = false,
     saveJson = null,
     onChangeVenue = null,
+    hideHeading = false,
     locale,
   }: Props = $props();
 
@@ -172,10 +174,29 @@
 
 {#if hasContent || (canEdit && (saveJson || onChangeVenue))}
   <section class="ficha-section fvenue" aria-label={t('ficha.venue_title', locale)} data-testid="ficha-venue">
-    <div class="ficha-section__head fvenue__head">
-      <h2 class="block-title block-title--s fvenue__heading">{t('ficha.venue_title', locale)}</h2>
-      {#if canEdit && (onChangeVenue || (hasContent && saveJson && !adding))}
-        <span class="ficha-section__acts">
+    {#if !hideHeading}
+      <div class="ficha-section__head fvenue__head">
+        <h2 class="block-title block-title--s fvenue__heading">{t('ficha.venue_title', locale)}</h2>
+        {#if canEdit && (onChangeVenue || (hasContent && saveJson && !adding))}
+          <span class="ficha-section__acts">
+            {#if onChangeVenue}
+              <button type="button" class="fact-act hit" onclick={onChangeVenue}>{t('pass.change_venue', locale)}</button>
+            {/if}
+            {#if hasContent && saveJson && !adding}
+              <button
+                type="button"
+                class="fact-act hit"
+                aria-label={t('ficha.venue_add', locale).replace(/^\+\s*/, '')}
+                data-testid="ficha-venue-add"
+                onclick={openAdd}>+ {t('prep.add', locale)}</button
+              >
+            {/if}
+          </span>
+        {/if}
+      </div>
+    {:else if canEdit && (onChangeVenue || (hasContent && saveJson && !adding))}
+      <div class="ficha-section__head fvenue__head">
+        <span class="ficha-section__acts fvenue__acts-end">
           {#if onChangeVenue}
             <button type="button" class="fact-act hit" onclick={onChangeVenue}>{t('pass.change_venue', locale)}</button>
           {/if}
@@ -189,8 +210,8 @@
             >
           {/if}
         </span>
-      {/if}
-    </div>
+      </div>
+    {/if}
 
     {#if venue?.address}
       <p class="ficha-kv">
@@ -304,6 +325,9 @@
     .fvenue__head {
       flex-wrap: wrap;
       padding-block-end: var(--space-xs);
+    }
+    .fvenue__acts-end {
+      margin-inline-start: auto;
     }
     .fvenue__heading {
       margin: 0;

@@ -37,6 +37,12 @@
     project?: { slug: string | null; name: string; accent: string | null; initials?: string | null } | null;
     /** Venue name for the explicit «<Sala> no lo ve» guarantee. */
     venueName?: string | null;
+    /** City of this performance (anchors «Chat del equipo · {city}» inside the Ficha). */
+    city?: string | null;
+    /** People on this gig (renders overlapping mini-avatars instead of the project monogram inside Ficha). */
+    people?: readonly { name: string }[];
+    /** Show the project IdentityMark instead of team avatars/bubble (for non-Ficha lists). */
+    useProjectMark?: boolean;
     /** La conversación con la sala: su nombre y su enlace. */
     conversation?: { name: string; href: string } | null;
     /** Opens TeamChatSheet in place (optionally jumping to a pinned message id). */
@@ -50,6 +56,9 @@
     performanceId = null,
     project = null,
     venueName = null,
+    city = null,
+    people = [],
+    useProjectMark = false,
     conversation = null,
     onboard = null,
     boardHref = null,
@@ -100,19 +109,45 @@
       ? t('ficha.talk_team_only', locale, { venue: effectiveVenue })
       : t('ficha.talk_team_only_bare', locale),
   );
+  let teamChatTitle = $derived(
+    city?.trim()
+      ? t('ficha.talk_team_city', locale, { city: city.trim() })
+      : t('ficha.talk_team_bare', locale),
+  );
+  function initialsOf(name: string): string {
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '·';
+    if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
+    return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
+  }
+  let teamInitials = $derived(people.slice(0, 3).map((p) => initialsOf(p.name)));
 </script>
 
 {#snippet teamContent()}
-  <IdentityMark
-    size="var(--chat-mono)"
-    accent={project ? accentVarFor(project) : accentVar(view?.bolo?.project_id)}
-    initials={project?.initials ?? null}
-    name={project?.name ?? t('threads.team', locale)}
-  />
+  {#if useProjectMark}
+    <IdentityMark
+      size="var(--chat-mono)"
+      accent={project ? accentVarFor(project) : accentVar(view?.bolo?.project_id)}
+      initials={project?.initials ?? null}
+      name={project?.name ?? t('threads.team', locale)}
+    />
+  {:else if teamInitials.length >= 2}
+    <span class="talk__avatars" aria-hidden="true">
+      {#each teamInitials as ini, idx (idx)}
+        <span class="talk__av">{ini}</span>
+      {/each}
+    </span>
+  {:else}
+    <span class="talk__bubble-ico" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path fill="currentColor" fill-opacity="0.14" d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7A2.5 2.5 0 0 1 17.5 16H10l-4.5 3.5V16H6.5A2.5 2.5 0 0 1 4 13.5v-7z" />
+      </svg>
+    </span>
+  {/if}
   <span class="talk__body">
     <span class="talk__top">
       <span class="talk__title">
-        <span>{t('threads.team', locale)}</span>
+        <span>{useProjectMark ? t('threads.team', locale) : teamChatTitle}</span>
         <svg
           class="talk__lock"
           viewBox="0 0 16 16"
@@ -190,7 +225,7 @@
             <ChatMonogram name={conversation.name} />
             <span class="talk__body">
               <span class="talk__top">
-                <span class="talk__title">{conversation.name}</span>
+                <span class="talk__title">{t('ficha.talk_with_venue', locale, { venue: conversation.name })}</span>
               </span>
               <span class="talk__bottom">
                 <span class="talk__preview talk__preview--empty">{t('ficha.talk_external', locale)}</span>
@@ -346,6 +381,38 @@
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       font-weight: 600;
+    }
+    .talk__bubble-ico {
+      display: inline-grid;
+      place-items: center;
+      flex: none;
+      inline-size: var(--chat-mono);
+      block-size: var(--chat-mono);
+      border-radius: var(--radius-m);
+      border: var(--line-hairline) solid var(--border-color-light);
+      background: var(--bg-box);
+      color: var(--heading-color);
+    }
+    .talk__avatars {
+      display: inline-flex;
+      align-items: center;
+      flex: none;
+    }
+    .talk__av {
+      display: inline-grid;
+      place-items: center;
+      inline-size: 1.5rem;
+      block-size: 1.5rem;
+      border-radius: var(--radius-circle);
+      border: var(--line) solid var(--bg-ultra-light);
+      background: var(--bg-light);
+      color: var(--heading-color);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: 600;
+    }
+    .talk__av + .talk__av {
+      margin-inline-start: -0.5rem;
     }
   }
 </style>
