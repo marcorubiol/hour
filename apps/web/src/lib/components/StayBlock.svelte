@@ -258,9 +258,9 @@
     void tick().then(() => incNightsBtn?.focus());
   }
 
-  function changeHotel() {
+  function editHotel() {
     picked = false;
-    if (activeDetail === 'address') activeDetail = null;
+    activeDetail = f.address.trim() || f.phone.trim() ? 'address' : null;
     clearLookup();
     void tick().then(() => {
       nameInput?.focus();
@@ -535,8 +535,7 @@
         </div>
         <span class="stay__picked-acts">
           {#if f.phone.trim()}<a class="stay__link hit" href={telHref(f.phone)}>{t('stay.call', locale)}</a>{/if}
-          <button type="button" class="stay__link hit" onclick={changeHotel}>{t('stay.change', locale)}</button>
-          <button type="button" class="stay__link hit" onclick={() => toggleDetail('address')}>{t('stay.edit_details', locale)}</button>
+          <button type="button" class="stay__link hit" onclick={editHotel}>{t('stay.edit', locale)}</button>
         </span>
       </div>
     {:else}
@@ -967,11 +966,11 @@
       color: var(--text-color);
     }
 
-    /* ── White Dialog Form Content ── */
+    /* ── Unified White Dialog Sheet (hairline dividers, zero nested boxes) ── */
     .stay__form {
       display: flex;
       flex-direction: column;
-      gap: var(--space-s);
+      gap: 0;
       min-inline-size: 0;
     }
 
@@ -980,6 +979,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-xs);
+      padding-block-end: var(--space-m);
       min-inline-size: 0;
     }
     .stay__search {
@@ -1120,16 +1120,13 @@
       padding-inline: var(--space-2xs);
     }
 
-    /* Verified picked hotel card */
+    /* Verified picked hotel header (flat on the dialog paper) */
     .stay__picked {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
       gap: var(--space-s);
-      padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
+      padding-block-end: var(--space-m);
     }
     .stay__picked-info {
       display: grid;
@@ -1137,21 +1134,21 @@
       min-inline-size: 0;
     }
     .stay__picked-name {
-      font-size: var(--text-s);
-      font-weight: 600;
+      font-size: var(--text-m);
+      font-weight: 500;
       color: var(--heading-color);
     }
     .stay__picked-sub {
       font-size: var(--text-xs);
       color: var(--text-muted);
-      line-height: 1.35;
+      line-height: 1.4;
       overflow-wrap: anywhere;
     }
     .stay__picked-acts {
       display: inline-flex;
       flex-wrap: wrap;
       justify-content: flex-end;
-      gap: var(--space-xs);
+      gap: var(--space-s);
       flex: none;
     }
     .stay__link {
@@ -1169,17 +1166,15 @@
       color: var(--heading-color);
     }
 
-    /* Unified Airbnb-style Date + Nights Strip */
+    /* Unified Date + Nights row (flat on paper, hairline top rule) */
     .stay__strip {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: var(--space-xs) var(--space-s);
-      padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
+      padding-block: var(--space-m);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
     .stay__dates {
       display: inline-flex;
@@ -1267,6 +1262,8 @@
       display: flex;
       flex-wrap: wrap;
       gap: var(--space-2xs);
+      padding-block-start: var(--space-m);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
     .stay__chip {
       appearance: none;
@@ -1297,15 +1294,14 @@
       font-weight: 500;
     }
 
-    /* Single-accordion detail sub-panel */
+    /* Single-accordion detail sub-panel (flat on paper, hairline top rule) */
     .stay__subpanel {
       display: flex;
       flex-direction: column;
       gap: var(--space-xs);
-      padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg);
+      margin-block-start: var(--space-m);
+      padding-block-start: var(--space-m);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
     .stay__sub-head {
       display: flex;

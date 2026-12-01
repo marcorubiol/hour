@@ -884,16 +884,19 @@
       {:else if onFocus && ghostOffers.length > 0}
         <div class="ro__bar ro__bar--focus">
           <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
-          <button
-            type="button"
-            class="ro__suggest-btn"
-            data-testid="ro-fill-open"
-            disabled={waiting}
-            onclick={acceptOffer}
-          >
-            <HourMark size={13} />
-            <span>{t('ficha.use_schedule', locale)}</span>
-          </button>
+          <span class="ro__bar-acts">
+            <button
+              type="button"
+              class="ro__suggest-btn"
+              data-testid="ro-fill-open"
+              disabled={waiting}
+              onclick={acceptOffer}
+            >
+              <HourMark size={13} />
+              <span>{t('ficha.use_schedule', locale)}</span>
+            </button>
+            {@render quietAdd()}
+          </span>
         </div>
       {:else}
         <div class="ro__bar ro__bar--offer">
@@ -1139,6 +1142,19 @@
                 onkeydown={onAddKey}
                 disabled={waiting}
               />
+              {#if stops}
+                <span class="ro__kind-picks" role="group" aria-label={t('planner.ro_moment', locale)}>
+                  {#each offered as [k, w] (k)}
+                    <button
+                      type="button"
+                      class="ro__kind-pick"
+                      class:ro__kind-pick--on={aWord.trim().toLowerCase() === w.toLowerCase()}
+                      disabled={waiting}
+                      onclick={() => (aWord = w)}
+                    >{w}</button>
+                  {/each}
+                </span>
+              {/if}
               {#if aMeal}
                 <input
                   class="hours__in hours__in--notes"
@@ -1631,6 +1647,52 @@
     .ro__suggest-btn:disabled {
       opacity: 0.45;
       cursor: default;
+    }
+    .ro__bar-acts {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      flex: none;
+    }
+    .ro__kind-picks {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs);
+      margin-block-start: var(--space-2xs);
+    }
+    .ro__kind-pick {
+      appearance: none;
+      padding: var(--line) var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-circle);
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-2xs);
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+    .ro__kind-pick:hover:not(:disabled) {
+      color: var(--heading-color);
+      border-color: var(--border-color-dark);
+    }
+    .ro__kind-pick--on {
+      background: var(--heading-color);
+      border-color: var(--heading-color);
+      color: var(--bg);
+    }
+    .ro--focus .ro__kind-pick {
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .ro__kind-pick:hover:not(:disabled) {
+      color: var(--surface-focus-ink);
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
+    }
+    .ro--focus .ro__kind-pick--on {
+      background: var(--surface-focus-act-commit);
+      border-color: var(--surface-focus-act-commit);
+      color: var(--surface-focus-act-commit-ink);
     }
     /* Chronological travel & stay bookends above/below the timeline (no heavy boxes). */
     .ro__bookend {
