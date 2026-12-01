@@ -1411,9 +1411,11 @@
       openStayDraft();
       return;
     }
-    const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
-    add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    add?.click();
+    const target =
+      document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]') ??
+      document.querySelector<HTMLButtonElement>('[data-testid="stay-row"] button');
+    target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    target?.click();
   }
 
   /** In the ficha the blue proposal already asks for the stay: «Por preparar» does not ask twice (ADR-319). */
@@ -2366,7 +2368,7 @@
       {#if stop.kind === 'show'}
         <span class="hours__w perf__stop-show">{t('desk.anchor_show', locale)}</span>
       {:else if stop.kind === 'night'}
-        <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
+        {#if dayStays.length === 0}<span class="hours__w">{t('pass.stop_hotel', locale)}</span>{/if}
         {#if perf!.project}
           <StayBlock
             compact
@@ -2860,7 +2862,7 @@
       {#if stop.kind === 'show'}
         <span class="hours__w perf__stop-show">{t('desk.anchor_show', locale)}</span>
       {:else if stop.kind === 'night'}
-        <span class="hours__w">{t('pass.stop_hotel', locale)}</span>
+        {#if dayStays.length === 0}<span class="hours__w">{t('pass.stop_hotel', locale)}</span>{/if}
         {#if perf!.project}
           <StayBlock
             dark={inPeek}
@@ -3366,6 +3368,8 @@
       display: inline-flex;
       align-items: center;
       gap: var(--space-2xs);
+      min-inline-size: 0;
+      max-inline-size: 100%;
       color: var(--surface-focus-faint);
       font-size: var(--text-xs);
     }
@@ -3389,6 +3393,10 @@
       color: var(--surface-focus-muted);
     }
     .perf__bookend-link {
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
       color: inherit;
       text-decoration: none;
     }

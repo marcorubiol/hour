@@ -92,21 +92,33 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   }
   const geoKey = typeof env.GEOAPIFY_API_KEY === 'string' ? env.GEOAPIFY_API_KEY.trim() : '';
   if (geoKey) {
+    const HAS_LODGING_WORD = /\b(h[oô]tel|hostal|hostel|motel|apart|g[iî]te|auberge|pension|fonda|posada|resort|inn|b&b|chambre)\b/i;
     providers.push({
       id: 'geoapify',
       search: async () => {
         await ticket();
         const headers = { 'x-api-key': geoKey };
-        const base = { text: textQuery, format: 'json', limit: String(LIMIT), lang, apiKey: geoKey };
-        const amenityParams = new URLSearchParams({ ...base, type: 'amenity' });
-        const amenityHits = parseGeoapifyHotelResults(
-          await getJSON<unknown>(call, 'geoapify hotel', `${GEOAPIFY_AUTOCOMPLETE_URL}?${amenityParams}`, { headers }),
-        );
-        if (amenityHits.length > 0) return amenityHits;
-        const broadParams = new URLSearchParams(base);
-        return parseGeoapifyHotelResults(
-          await getJSON<unknown>(call, 'geoapify hotel broad', `${GEOAPIFY_AUTOCOMPLETE_URL}?${broadParams}`, { headers }),
-        );
+        const ask = async (text: string, withType: boolean) => {
+          const p = new URLSearchParams({ text, format: 'json', limit: '8', lang, apiKey: geoKey });
+          if (withType) p.set('type', 'amenity');
+          return getJSON<unknown>(call, 'geoapify hotel', `${GEOAPIFY_AUTOCOMPLETE_URL}?${p}`, { headers });
+        };
+        // 1. Prefer genuine lodging (`accommodation.*` / `tourism=hotel|…`), nudging with «hotel» when omitted.
+        const nudged = HAS_LODGING_WORD.test(textQuery) ? textQuery : `hotel ${textQuery}`;
+        const nudgedRaw = await ask(nudged, true);
+        const nudgedLodging = parseGeoapifyHotelResults(nudgedRaw, { lodgingOnly: true });
+        if (nudgedLodging.length > 0) return nudgedLodging;
+
+        // 2. Try the exact user text restricted to lodging (catches names without «hotel», e.g. «Ibis», «Villa…»).
+        const exactRaw = nudged === textQuery ? nudgedRaw : await ask(textQuery, true);
+        const exactLodging = parseGeoapifyHotelResults(exactRaw, { lodgingOnly: true });
+        if (exactLodging.length > 0) return exactLodging;
+
+        // 3. Last resort: broad autocomplete excluding bars/restaurants/shops.
+        const broadRaw = await ask(nudged, false);
+        const broadLodging = parseGeoapifyHotelResults(broadRaw, { lodgingOnly: true });
+        if (broadLodging.length > 0) return broadLodging;
+        return parseGeoapifyHotelResults(exactRaw, { excludeFood: true });
       },
     });
   }

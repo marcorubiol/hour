@@ -1635,9 +1635,10 @@
     /* Chronological travel & stay bookends above/below the timeline (no heavy boxes). */
     .ro__bookend {
       display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-2xs) var(--space-m);
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
       font-size: var(--text-xs);
       color: var(--surface-focus-faint);
     }

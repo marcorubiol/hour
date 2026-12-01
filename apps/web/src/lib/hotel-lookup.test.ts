@@ -91,6 +91,8 @@ describe('parseGeoapifyHotelResults', () => {
 
   test('lodging first, then the rest in their order', () => {
     expect(parseGeoapifyHotelResults(answer).map((c) => c.name)).toEqual(['Hotel Margarit', 'Hostal del Pueblo', 'Bar Margarit', 'Carrer Gran 2']);
+    expect(parseGeoapifyHotelResults(answer, { lodgingOnly: true }).map((c) => c.name)).toEqual(['Hotel Margarit', 'Hostal del Pueblo']);
+    expect(parseGeoapifyHotelResults(answer, { excludeFood: true }).map((c) => c.name)).toEqual(['Hotel Margarit', 'Hostal del Pueblo', 'Carrer Gran 2']);
   });
 
   test('street and number make the address; the first phone of several, «+» kept', () => {

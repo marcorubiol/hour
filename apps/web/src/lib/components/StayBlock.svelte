@@ -300,8 +300,10 @@
     void queryClient.invalidateQueries({ queryKey: ['ahora-roadsheet'] });
   };
   /* SAVED IN ITS ROW (ADR-307): over the sheet a toast would sit under the
-     modal; «Guardado · Deshacer» says it here for ten seconds. */
+     modal; «Guardado · Deshacer» says it here for ten seconds without moving
+     the row height (sits inline on Line 1 of the saved stay). */
   const saved = savedMark();
+  let savedForId = $state<string | null>(null);
   const fail = (err: unknown) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
 
   const save = createMutation({
@@ -334,6 +336,8 @@
     },
     onMutate: () => ({ before: editing === 'new' ? null : (stays.find((s) => s.id === editing) ?? null) }),
     onSuccess: (res, _v, ctx) => {
+      const targetId = res?.stay?.id ?? (editing && editing !== 'new' ? editing : null);
+      savedForId = targetId;
       changed();
       editing = null;
       const before = ctx?.before ?? null;
@@ -372,24 +376,46 @@
   });
 
   const day = (iso: string) => localeDayMonth(iso, LOCALE_TAG[locale]);
-  /** «28 nov → 30 nov · 2 noches · entrada 14h · salida 11h». */
-  function when(s: Stay): string {
+
+  /** Line 1 headline: «Hotel · Ciudad» when street address exists and city isn't already in the name. */
+  function stayHeadline(s: Stay): string {
+    const cityTrim = s.city?.trim() ?? '';
+    if (s.address?.trim() && cityTrim && !s.name.toLowerCase().includes(cityTrim.toLowerCase())) {
+      return `${s.name} · ${cityTrim}`;
+    }
+    return s.name;
+  }
+
+  /** Line 2 map link label: street address when present, else city. */
+  function stayAddrLabel(s: Stay): string | null {
+    return s.address?.trim() || s.city?.trim() || null;
+  }
+
+  /** Line 2 quiet facts after the address: check-in time if set, plus nights/dates ONLY when non-default (>1 night or check-in ≠ show day). */
+  function stayMetaRest(s: Stay): string | null {
+    const parts: string[] = [];
+    if (s.check_in_time) {
+      parts.push(t('stay.check_in_at', locale, { time: hourMark(s.check_in_time) }));
+    }
     const n = stayNights(s);
-    return [
-      `${day(s.check_in)} → ${day(s.check_out)}`,
-      t(n === 1 ? 'stay.nights_one' : 'stay.nights_n', locale, { n }),
-      s.check_in_time ? t('stay.check_in_at', locale, { time: hourMark(s.check_in_time) }) : null,
-      s.check_out_time ? t('stay.check_out_at', locale, { time: hourMark(s.check_out_time) }) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ');
+    if (s.check_in !== dayIso) {
+      parts.push(`${day(s.check_in)} → ${day(s.check_out)}`);
+    } else if (n > 1) {
+      parts.push(t('stay.nights_n', locale, { n }));
+    }
+    return parts.length ? parts.join(' · ') : null;
   }
 
   let checkInIso = $derived(f.check_in || dayIso);
   let safeNights = $derived(Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1))));
   let checkOutIso = $derived(stayDayPlus(checkInIso, safeNights));
   let timesSummary = $derived(
-    [f.in_time ? hourMark(f.in_time) : null, f.out_time ? hourMark(f.out_time) : null].filter(Boolean).join(' / '),
+    [
+      f.in_time ? t('stay.check_in_at', locale, { time: hourMark(f.in_time) }) : null,
+      f.out_time ? t('stay.check_out_at', locale, { time: hourMark(f.out_time) }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
   );
   let hasManualAddress = $derived(Boolean(f.address.trim() || f.phone.trim()));
   let pickedMeta = $derived(
@@ -402,6 +428,7 @@
       .filter(Boolean)
       .join(' · '),
   );
+  let savedInlineOnStay = $derived(Boolean(savedForId && stays.some((s) => s.id === savedForId)));
 </script>
 
 <div class="stay" class:stay--compact={compact} class:stay--dark={dark} data-testid="stay-block">
@@ -409,28 +436,41 @@
     {#if editing === s.id}
       {@render form()}
     {:else}
-      <div class="stay__one" data-testid="stay-row">
-        <div class="stay__text">
-          <span class="stay__name">{s.name}</span>
-          {#if s.address || s.city}<span class="stay__line">{[s.address, s.address?.includes(s.city ?? '') ? null : s.city].filter(Boolean).join(', ')}</span>{/if}
-          <span class="stay__line stay__line--muted">{when(s)}</span>
-          {#if s.rooms || s.paid_by}<span class="stay__line stay__line--muted">{[s.rooms, s.paid_by].filter(Boolean).join(' · ')}</span>{/if}
-          {#if s.notes}<span class="stay__line stay__line--muted">{s.notes}</span>{/if}
+      {@const addrLabel = stayAddrLabel(s)}
+      {@const metaRest = stayMetaRest(s)}
+      <div class="stay__one" class:stay__one--edit={canEdit} data-testid="stay-row">
+        <div class="stay__head">
+          {#if canEdit}
+            <button type="button" class="stay__open" onclick={() => open(s)}>{stayHeadline(s)}</button>
+          {:else}
+            <span class="stay__name">{stayHeadline(s)}</span>
+          {/if}
+          {#if savedForId === s.id}
+            <span class="stay__saved-slot"><SavedLine {saved} {locale} testid="stay-saved" /></span>
+          {/if}
         </div>
-        <span class="stay__acts">
-          <MapLink class="stay__act" parts={stayMapParts(s)} changeIn="settings" testid="stay-map">{t('stay.map', locale)}</MapLink>
-          {#if s.phone}<a class="stay__act" href={telHref(s.phone)}>{t('stay.call', locale)}</a>{/if}
-          {#if canEdit}<button type="button" class="stay__act stay__act--quiet" onclick={() => open(s)}>{t('stay.edit', locale)}</button>{/if}
-        </span>
+        {#if addrLabel || metaRest}
+          <div class="stay__meta">
+            {#if addrLabel}
+              <MapLink class="stay__map-link" parts={stayMapParts(s)} changeIn="settings" testid="stay-map"
+                >{addrLabel} <span class="stay__arrow" aria-hidden="true">↗</span></MapLink
+              >
+            {/if}
+            {#if addrLabel && metaRest}<span class="stay__sep" aria-hidden="true">·</span>{/if}
+            {#if metaRest}<span class="stay__meta-rest">{metaRest}</span>{/if}
+          </div>
+        {/if}
       </div>
     {/if}
   {/each}
 
-  <SavedLine {saved} {locale} testid="stay-saved" />
+  {#if !savedInlineOnStay}
+    <SavedLine {saved} {locale} testid="stay-saved" />
+  {/if}
   {#if editing === 'new'}
     {@render form()}
-  {:else if canEdit && editing === null}
-    <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t(stays.length ? 'stay.add_another' : 'stay.add', locale)}</button>
+  {:else if canEdit && editing === null && stays.length === 0}
+    <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t('stay.add', locale)}</button>
   {:else if stays.length === 0 && !canEdit && $query.isSuccess}
     <span class="stay__line stay__line--muted">{t('stay.none', locale)}</span>
   {/if}
@@ -456,6 +496,7 @@
           {#if pickedMeta}<span class="stay__picked-sub">{pickedMeta}</span>{/if}
         </div>
         <span class="stay__picked-acts">
+          {#if f.phone.trim()}<a class="stay__link hit" href={telHref(f.phone)}>{t('stay.call', locale)}</a>{/if}
           <button type="button" class="stay__link hit" onclick={changeHotel}>{t('stay.change', locale)}</button>
           <button type="button" class="stay__link hit" onclick={() => toggleDetail('address')}>{t('stay.edit_details', locale)}</button>
         </span>
@@ -776,6 +817,7 @@
         <button type="button" class="stay__cancel hit" onclick={cancel}>{t('create.cancel', locale)}</button>
         {#if editing && editing !== 'new'}
           {@const id = editing}
+          <button type="button" class="stay__cancel hit" onclick={() => open(null)} data-testid="stay-add">{t('stay.add_another', locale)}</button>
           <button type="button" class="stay__cancel stay__cancel--rm hit" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
             >{t('stay.remove', locale)}</button
           >
@@ -792,65 +834,101 @@
   @layer components {
     .stay {
       display: grid;
-      gap: var(--space-s);
+      gap: var(--space-xs);
       min-inline-size: 0;
     }
     .stay__one {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: var(--space-xs) var(--space-m);
-    }
-    .stay__text {
+      position: relative;
       display: grid;
-      gap: var(--space-2xs);
+      gap: var(--line-hairline);
+      min-inline-size: 0;
+      margin-inline: calc(-1 * var(--space-xs));
+      margin-block: calc(-1 * var(--space-2xs));
+      padding-inline: var(--space-xs);
+      padding-block: var(--space-2xs);
+      border-radius: var(--btn-border-radius);
+      transition: background var(--transition);
+    }
+    .stay__one--edit:hover {
+      background: var(--bg-hover);
+    }
+    .stay__head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-s);
       min-inline-size: 0;
     }
+    .stay__open {
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-s);
+      font-weight: 400;
+      text-align: start;
+      overflow-wrap: anywhere;
+      cursor: pointer;
+    }
+    .stay__open::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+    }
     .stay__name {
-      font-weight: 600;
+      font-size: var(--text-s);
+      font-weight: 400;
+      color: var(--text-color);
+      overflow-wrap: anywhere;
+    }
+    .stay__saved-slot {
+      position: relative;
+      z-index: 2;
+      flex: none;
+      line-height: 1;
+    }
+    .stay :global(.saved-line) {
+      font-size: var(--text-xs);
+      white-space: nowrap;
+    }
+    .stay__meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-2xs);
+      font-size: var(--text-xs);
+      color: var(--text-faint);
+      min-inline-size: 0;
+    }
+    .stay__meta :global(.stay__map-link) {
+      position: relative;
+      z-index: 2;
+      color: inherit;
+      text-decoration: none;
+      overflow-wrap: anywhere;
+      transition: color var(--transition);
+    }
+    .stay__meta :global(.stay__map-link:hover) {
       color: var(--heading-color);
+    }
+    .stay__arrow {
+      font-size: 0.9em;
+      opacity: 0.72;
+    }
+    .stay__sep {
+      opacity: 0.55;
+    }
+    .stay__meta-rest {
+      color: inherit;
     }
     .stay__line {
       font-size: var(--text-s);
       color: var(--text-color);
     }
     .stay__line--muted {
-      color: var(--text-muted);
-    }
-    .stay--compact .stay__name {
-      font-weight: 500;
-    }
-    .stay__acts {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-xs);
-    }
-    .stay__acts :global(.stay__act),
-    .stay__act {
-      display: inline-flex;
-      align-items: center;
-      min-block-size: var(--touch-target);
-      padding-inline: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--btn-border-radius);
-      background: none;
-      color: var(--text-color);
-      font: inherit;
-      font-size: var(--text-s);
-      text-decoration: none;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background var(--transition);
-    }
-    .stay__acts :global(.stay__act:hover),
-    .stay__act:hover {
-      background: var(--bg-hover);
-      text-decoration: none;
-    }
-    .stay__act--quiet {
-      border-color: transparent;
       color: var(--text-muted);
     }
     .stay__add {
@@ -1067,6 +1145,7 @@
       color: var(--text-muted);
       font: inherit;
       font-size: var(--text-xs);
+      text-decoration: none;
       cursor: pointer;
     }
     .stay__link:hover {
@@ -1359,8 +1438,9 @@
     }
     .stay__form-acts-start {
       display: inline-flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-s);
+      gap: var(--space-xs) var(--space-s);
     }
     .stay__cancel {
       appearance: none;
@@ -1398,7 +1478,20 @@
     }
 
     /* ── Dark surface overrides (`dark={true}` inside Ficha spine) ── */
+    .stay--dark {
+      --saved-line-ink: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__one--edit:hover {
+      background: var(--surface-focus-row-hover);
+    }
+    .stay--dark .stay__open,
     .stay--dark .stay__name {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__meta {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__meta :global(.stay__map-link:hover) {
       color: var(--surface-focus-ink);
     }
     .stay--dark .stay__line {
@@ -1406,19 +1499,6 @@
     }
     .stay--dark .stay__line--muted {
       color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__acts :global(.stay__act),
-    .stay--dark .stay__act {
-      border-color: var(--surface-focus-rule);
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__acts :global(.stay__act:hover),
-    .stay--dark .stay__act:hover {
-      background: var(--surface-focus-act);
-    }
-    .stay--dark .stay__act--quiet {
-      border-color: transparent;
-      color: var(--surface-focus-muted);
     }
     .stay--dark .stay__add {
       color: var(--surface-focus-muted);

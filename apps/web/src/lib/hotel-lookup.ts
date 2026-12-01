@@ -108,7 +108,10 @@ function geoapifyLodging(r: Rec): boolean {
   return typeof raw.tourism === 'string' && LODGING.test(raw.tourism);
 }
 
-export function parseGeoapifyHotelResults(data: unknown): HotelCandidate[] {
+export function parseGeoapifyHotelResults(
+  data: unknown,
+  opts: { lodgingOnly?: boolean; excludeFood?: boolean } = {},
+): HotelCandidate[] {
   const results = isRec(data) && Array.isArray(data.results) ? data.results : [];
   const lodging: HotelCandidate[] = [];
   const rest: HotelCandidate[] = [];
@@ -117,6 +120,12 @@ export function parseGeoapifyHotelResults(data: unknown): HotelCandidate[] {
     const name = text(r.name) ?? text(r.address_line1);
     if (!name) continue;
     const raw = isRec(r.datasource) && isRec(r.datasource.raw) ? r.datasource.raw : {};
+    const isLodging = geoapifyLodging(r);
+    if (opts.lodgingOnly && !isLodging) continue;
+    if (opts.excludeFood && !isLodging) {
+      const cats = Array.isArray(r.categories) ? r.categories : typeof r.category === 'string' ? [r.category] : [];
+      if (cats.some((c) => typeof c === 'string' && (c.startsWith('catering') || c.startsWith('commercial')))) continue;
+    }
     // With a name, `address_line1` is the name and `address_line2` the rest.
     const line2 = text(r.name) ? text(r.address_line2) : null;
     const c: HotelCandidate = {
@@ -127,7 +136,7 @@ export function parseGeoapifyHotelResults(data: unknown): HotelCandidate[] {
       phone: cleanPhone(raw.phone ?? raw['contact:phone'] ?? r.phone),
       source: 'geoapify',
     };
-    (geoapifyLodging(r) ? lodging : rest).push(c);
+    (isLodging ? lodging : rest).push(c);
   }
   return [...lodging, ...rest];
 }
