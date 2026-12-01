@@ -831,8 +831,16 @@
      its show's hour, a change kept offline included; until it does, the
      row's. Two hours side by side was the bug. */
   let orderStart = $state<string | null | undefined>(undefined);
+  let orderStarts = $state<string[] | undefined>(undefined);
   let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
-  let startTime = $derived(passFigure(effectiveStart, perf?.venue?.timezone ?? workspaceTz ?? viewerTz));
+  let startTime = $derived.by(() => {
+    const tz = perf?.venue?.timezone ?? workspaceTz ?? viewerTz;
+    if (orderStarts && orderStarts.length > 1) {
+      const figs = [...new Set(orderStarts.map((iso) => passFigure(iso, tz)).filter((x): x is string => Boolean(x)))];
+      if (figs.length > 0) return figs.join(' · ');
+    }
+    return passFigure(effectiveStart, tz);
+  });
 
   // Los enlaces de la hoja de ruta: la misma lectura (y caché) que su página.
   // Solo los ve quien edita la función; para el resto la respuesta es un
@@ -1370,7 +1378,16 @@
         : t('planner.kind_travel_day', locale);
     const when = dayParts(tripDayIso, LOCALE_TAG[locale]).short;
     const route = [trip.origin_city, trip.destination_city].filter(Boolean).join(' → ') || trip.title || '';
-    return [dir, when, route].filter(Boolean).join(' · ');
+    const people = (trip.going ?? []).map((n) => n.trim().split(/\s+/)[0]).filter(Boolean);
+    const who =
+      people.length > 2
+        ? `${people.slice(0, 2).join(', ')} +${people.length - 2}`
+        : people.join(', ');
+    const extraTitle =
+      !who && trip.title?.trim() && !route.toLowerCase().includes(trip.title.trim().toLowerCase())
+        ? trip.title.trim()
+        : '';
+    return [dir, when, route, who || extraTitle].filter(Boolean).join(' · ');
   }
 
   let logistics = $derived(logisticsLines(perf?.logistics));
@@ -2050,6 +2067,7 @@
         extras={dayExtras}
         next={inPeek ? (card?.next ?? null) : undefined}
         onstart={(at) => (orderStart = at)}
+        onstarts={(ats) => (orderStarts = ats)}
         extra={dayStop}
         hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
       />
@@ -2356,6 +2374,7 @@
           extras={dayExtras}
           next={card?.next ?? null}
           onstart={(at) => (orderStart = at)}
+          onstarts={(ats) => (orderStarts = ats)}
           extra={dayStopDark}
           hangs={{ address: dayAddress ? addressHang : undefined, contact: dayContact ? contactHang : undefined }}
           bookendTop={hasTopBookend ? fichaBookendTop : undefined}

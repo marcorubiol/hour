@@ -122,6 +122,8 @@
     /** The show's hour as this order has it now, a change kept offline
         included (Neon B4): the page's pase says the same hour. */
     onstart?: (at: string | null) => void;
+    /** All `start` instants when a day has multiple shows (e.g. 17h · 20h30). */
+    onstarts?: (ats: string[]) => void;
     /** Draw the hours, write none (the Day shows; the pase writes, ADR-233). */
     readonly?: boolean;
     /** `stops` in a ficha: the stop the day calls «lo siguiente» (its hour,
@@ -157,6 +159,7 @@
     title = null,
     onwritten,
     onstart,
+    onstarts,
     readonly = false,
     next,
     surface = 'paper',
@@ -303,11 +306,15 @@
   // A queue left on a device that may no longer write is not shown (review 6):
   // it would never be replayed, and the rows are the truth.
   let order = $derived(liveOrder ?? (canEdit ? pending.at(-1)?.next : undefined) ?? inputsOf($feed.data?.slots ?? []));
-  // The show's hour the order says, told to the page (Neon B4).
-  let orderStart = $derived(order.find((m) => m.kind === 'start')?.at ?? null);
+  // The show's hour(s) the order says, told to the page (Neon B4).
+  let orderStarts = $derived(order.filter((m) => m.kind === 'start').map((m) => m.at));
+  let orderStart = $derived(orderStarts[0] ?? null);
   let orderKnown = $derived(Boolean($feed.data || liveOrder || (canEdit && pending.length)));
   $effect(() => {
-    if (orderKnown) onstart?.(orderStart);
+    if (orderKnown) {
+      onstart?.(orderStart);
+      onstarts?.(orderStarts);
+    }
   });
   /** Nobody may write here (a reader): drawn, not written. */
   let waiting = $derived(!canEdit);

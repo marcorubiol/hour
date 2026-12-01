@@ -106,7 +106,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 - [ ] 160, resto: el titular de Hoy (ADR-207) está en producción desde `6084f7e4`, pero su spec (`desk:241`) y `desk:224` se saltan porque el usuario del E2E no tiene tarjeta del día; no se ha visto en producción ni con tres o más funciones el mismo día. Dar al usuario del E2E una función de hoy (fixture que se borre sola) o mirarlo Marco en un día de bolo. (14-11)
 - [ ] 162 El Planificador en tres dibujos: Agenda, Mes y Tablero; Día y Temporada como zoom; «semana» fuera de los rótulos (Marco, carril «Mejoras visuales del planificador», 16-11; encargo en `build/coordination/planner-three-views/brief.md`, dibujo https://claude.ai/artifact/FwnfMuB2nNmJbnbnW5ckRN). Enmienda ADR-117 § 2, ADR-155 § 4 y ADR-195, y toca la 148. Sin vista guardada, el Planificador abre en la Agenda (desde `48c1d394`, 17-11; Marco, 16-11). Fases, en este orden (Marco, 16-11): Mes continuo y fuera Próximas semanas (en producción desde `459af592`, con el repaso visual y la cabecera común; desde `226bf90f`, el título y los días fijos al desplazar, la barra con la vista elegida mayor y el día 1 destacado); Agenda (en producción desde `48c1d394`, ADR-211: una fila por día con algo, viaje como tramo, «Falta» en ámbar y el Planificador abre en ella sin vista guardada); Día al lado con tira; Temporada; Tablero de un nivel. La temporada empieza en septiembre por defecto, configurable por espacio (Marco, 16-11). Temporada en renglones (Marco, 16-11): cada mes, una tira de 31 días con una fila por compañía y su monograma; días numerados encima (fin de semana en tinta, hoy en rojo; en el móvil de cinco en cinco); recuento con palabras («16 confirmadas · 6 opciones»). Las franjas, descartadas. La línea de la hora actual se conserva (Marco, 16-11): en el Tablero y en la tira horaria del Día cuando es hoy, y donde más la lleve hoy el código. Esos dos retoques (números de día y recuento) los dibujó el carril tras su comentario; Marco revisa la versión 5 mientras se construye la fase 3 (18-11), antes de la fase 4. (16-11)
 - [ ] 163 Un «+» global para añadir desde cualquier pantalla (Marco, sesión «Botón para añadir información rápida», 16-11, «todas las recomendaciones»; artefacto https://claude.ai/artifact/LmVwM5fK4CKajc5RoJ4aLD). Decidido: el «+» va dentro del campo único (`ShellField`), en móvil y escritorio, y abre la paleta en una tercera puerta «Añadir» junto a buscar y acotar (ADR-178); con la consulta vacía, grupo «Aquí» (lo que crea la pantalla, con su contexto) y debajo «Cualquier cosa» en orden fijo, filtrado por permisos (`palette-create.ts`); los «+» de cada pantalla se quedan; una tecla global abre «Añadir» (la `n` del Planificador sigue creando fecha); apunte suelto con Mayús+Intro a una bandeja «Sin colocar» en Hoy. Fases: 1) el fondo: gasto, llamada, trato y nota privada como altas del shell en `creation.svelte.ts` (en producción desde `459af592`); 2) la puerta, el modo «Añadir» y el menú vacío; 3) el apunte y la bandeja, tras unas semanas de uso. Tecla global `n` (Marco, 16-11): en toda la app abre «Añadir»; en el Planificador sigue creando fecha, que es la primera fila de su «Aquí»; no dispara con el foco en un campo. El apunte es una nota privada con `on_day` opcional (Marco, 16-11): «Sin colocar» es «sin día»; pide migración (`note.on_day` nullable, gate § 34) y revisar `BodySchema` y el GET por rango de `routes/api/notes/+server.ts`, la RPC con `p_on_day` y el margen de la Agenda; sigue siendo de la fase 3. (16-11)
-- [ ] 159 Hoy: desde la tarjeta principal del día, acceso al hilo del equipo de ese bolo, con su cifra de no leídos, junto a «Quién va», Mapa y Hoja (Marco, chat 14-11: quien va de bolo vive en Hoy; «el del equipo», no la conversación con la sala). Dibujo primero; toca `DeskDay`, detrás de la 160.
+- [x] 159 Hoy: desde la tarjeta principal del día, acceso al hilo del equipo de ese bolo (hecho dentro de 201 el 01-12: `DeskDay.svelte` abre `TeamChatSheet` en 1 toque sobre Hoy).
 
 ## PRIMERO — nada. `main` == prod y las dos suites están vivas (2026-07-30, noche)
 
@@ -114,32 +114,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 > cierre escrito porque una de las dos era **falsa**, y borrarla sin decirlo
 > es cómo se repite.
 
-36. [~] **Enlazar una función a su bolo (ADR-087) — la mitad de abajo HECHA,
-    la pantalla pendiente.** El seguimiento de money v3 que la lista de
-    «Siguiente paso» llevaba como punto 5.
-    **Decidido por Marco el 2026-08-28, preguntado con los datos delante:** el
-    bolo **ya existe** cuando llegas al calendario, porque el trato se cierra
-    hablando; y un bolo lleva **1..N funciones** de verdad (residencias, dobles,
-    una tanda corta en la misma sala). O sea que el gesto primario es **colgar
-    de un bolo**, no crear uno, y añadir la segunda función a un bolo tiene que
-    ser tan normal como la primera. Crear bolo desde el Planner es el respaldo,
-    no el camino.
-    *Lo construido el 2026-08-28:* `bolo_id` abierto en `PerformancePatchSchema`
-    (PATCH y no create, como `hold_notice_days`), y el trigger
-    `performance_guard_bolo` (`20260828100000`) que exige mismo proyecto —
-    aplicado a producción, con `tests/rls/performance-bolo.test.ts` (5 casos)
-    sujetándolo. RLS 151 → **156**.
-    *Hecho después (comprobado el 2026-11-01 en el código):* el selector de bolo
-    ya está en la ficha de función (`showBoloSelect`, `PerformanceRecord.svelte`)
-    y en el alta (`bolo_id` en `PerformanceForm.svelte`). *Lo que queda:* «+
-    función» desde la ficha del bolo, para colgar la segunda. Con la **tensión de
-    producto abierta** que no me toca resolver: escribir el enlace es
-    `edit:performance` pero leer el bolo es `read:money`, así que quien coloca
-    fechas sin leer dinero puede **enlazar y no ver lo enlazado**. Es coherente
-    con la frontera que ya existe, pero la pantalla tendrá que decir algo.
-    *Dato para dibujarla:* hoy hay 15 bolos y **los 15 tienen exactamente 1
-    función**, con ~3 funciones sin bolo. Ese «todos a 1» no es prueba de nada
-    todavía — hasta hoy no había manera de enlazar la segunda.
+36. [x] **Enlazar una función a su bolo (ADR-087) — HECHO.** Comprobado el 01-12 en el árbol: `bolo_id` en alta y ficha (`PerformanceRecord.svelte`), y «+ función» desde `BoloRecord.svelte` (`addFunction()` con `boloId: id`).
 
 38. [~] **El paso barato, HECHO Y DESPLEGADO el 2026-09-26** (entró en
     `main` con `677f342`; runtime `a67e99c`). E2E después del deploy: 61/62,
