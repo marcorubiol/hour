@@ -1,12 +1,12 @@
 <script lang="ts">
   /**
-   * HourMark — marca propia de propuesta de Hour («h˙ Editorial», Marco 01-12).
+   * HourMark — marca propia de propuesta de Hour («B · h· Pulso / La hora que viene», Marco + Opus 01-12).
    *
-   * Una `h` minúscula cursiva en eco del serif de Hour con un punto elevado a
-   * la derecha: señala en toda la app lo que Hour propone y aún no está
-   * escrito (horarios fantasma, alojamiento sugerido, actualizaciones de rider,
-   * y futuras propuestas de IA). Sin contenedor circular ni cuadrado para no
-   * colisionar con el lenguaje de avatares y monogramas (ADR-177).
+   * Una `h` monolínea cuya pata derecha se detiene en el arco y termina en un
+   * punto: lo que Hour pone delante y aún no es tuyo (horarios fantasma,
+   * alojamiento sugerido, actualizaciones de rider y futuras propuestas de IA).
+   * Sin contenedor circular ni cuadrado para no colisionar con el lenguaje de
+   * avatares y monogramas (ADR-177).
    */
   interface Props {
     size?: number;
@@ -24,13 +24,12 @@
   aria-hidden="true"
 >
   <path
-    d="M4.2 2.4c-.3 3.6-.7 7.6-1 11.1M3.8 9.2c1.2-2.2 3.1-3.3 4.8-3.3 1.7 0 2.5 1.1 2.2 2.9l-.6 4.7"
+    d="M4 2.2v11.3M4 9.1a3.9 3.9 0 0 1 7.5-1.6"
     stroke="currentColor"
-    stroke-width="1.6"
+    stroke-width="1.7"
     stroke-linecap="round"
-    stroke-linejoin="round"
   />
-  <circle cx="12.6" cy="3.6" r="1.45" fill="currentColor" />
+  <circle cx="11.9" cy="12" r="1.55" fill="currentColor" />
 </svg>
 
 <style>
