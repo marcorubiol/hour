@@ -45,6 +45,7 @@
   const voice = voiceHere();
   import { viewerTimeZone } from '$lib/datetime';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { activeProjectsQueryOptions } from '$lib/nav-queries';
   import { accentVar, accentVarFor } from '$lib/utils/accent';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -159,6 +160,17 @@
     (audience?.people ?? []).map((p) => readerLabel(p, locale, voice())).filter((x): x is string => Boolean(x)),
   );
   let readers = $derived(readerList.join(', '));
+  let peopleRows = $derived(
+    (audience?.people ?? [])
+      .filter((p) => Boolean(p.name))
+      .map((p) => ({
+        id: p.user_id,
+        name: p.name!,
+        roles: (p.roles ?? [])
+          .map((r) => t(r === 'cast' ? 'thread.role_cast' : 'thread.role_crew', locale, undefined, voice()))
+          .join(' · '),
+      })),
+  );
 
   // El espectáculo del bolo: su IdentityMark. Quien entra por el bolo no lee
   // el proyecto (ADR-142): sin él, el color que le da su id y el nombre del hilo.
@@ -387,58 +399,114 @@
     {/if}
   {:else}
     <header class="group__head">
-      {#if frame === 'sheet' && onclose}
-        <button type="button" class="group__close" aria-label={t('peek.close', locale)} onclick={onclose}>
+      {#if infoOpen}
+        <button
+          type="button"
+          class="group__close"
+          aria-label={t('thread.archive_back', locale)}
+          onclick={() => (infoOpen = false)}
+        >
           <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
             ><path d="m15 18-6-6 6-6" /></svg
           >
         </button>
-      {/if}
-      {@render identity()}
-      <div class="group__who">
-        <svelte:element this={frame === 'peek' ? 'h1' : 'h2'} class="group__title">
-          {#if thread && !readonly}
-            <button
-              type="button"
-              class="group__title-btn"
-              aria-expanded={infoOpen}
-              aria-controls={infoId}
-              onclick={() => (infoOpen = !infoOpen)}>{chatTitle}</button
+        <div class="group__who">
+          <svelte:element this={frame === 'peek' ? 'h1' : 'h2'} class="group__title"
+            >{t('thread.group_info', locale)}</svelte:element
+          >
+        </div>
+        {#if thread && !readonly}{@render infoButton()}{/if}
+      {:else}
+        {#if frame === 'sheet' && onclose}
+          <button type="button" class="group__close" aria-label={t('peek.close', locale)} onclick={onclose}>
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              ><path d="m15 18-6-6 6-6" /></svg
             >
-          {:else}
-            {chatTitle}
-          {/if}
-        </svelte:element>
-        {#if board?.bolo && thread}{@render guarantee()}{/if}
-      </div>
-      {#if thread && !readonly}{@render infoButton()}{/if}
+          </button>
+        {/if}
+        {@render identity()}
+        <div class="group__who">
+          <svelte:element this={frame === 'peek' ? 'h1' : 'h2'} class="group__title">
+            {#if thread && !readonly}
+              <button
+                type="button"
+                class="group__title-btn"
+                aria-expanded={infoOpen}
+                aria-controls={infoId}
+                onclick={() => (infoOpen = !infoOpen)}>{chatTitle}</button
+              >
+            {:else}
+              {chatTitle}
+            {/if}
+          </svelte:element>
+          {#if board?.bolo && thread}{@render guarantee()}{/if}
+        </div>
+        {#if thread && !readonly}{@render infoButton()}{/if}
+      {/if}
     </header>
   {/if}
 
   {#if infoOpen && board?.bolo && thread && !readonly}
     <div class="group__info" id={infoId} data-testid="group-info-panel">
-      <section class="group__info-block">
-        <h3 class="group__info-title">
-          {audience
-            ? t(audience.count === 1 ? 'thread.group_reads_one' : 'thread.group_reads', locale, { n: audience.count })
-            : t('thread.group_info', locale)}
-        </h3>
-        {#if readerList.length > 0}
-          <ul class="group__people">
-            {#each readerList as who, i (i)}<li>{who}</li>{/each}
-          </ul>
-        {/if}
-        <p class="group__info-note">
-          {#if project}<span>{project.name}</span>{/if}
-          {#if days}<span>{t('thread.bolo', locale)} {days}</span>{/if}
-          {#if boardHref && frame === 'peek'}<span><a href={boardHref}>{t('thread.open_bolo', locale)}</a></span>{/if}
-        </p>
-      </section>
-      <BoloAccess boloId={board.bolo.id} {going} tz={workspaceTz ?? tz} {locale} />
-    </div>
-  {/if}
+      <div class="group__info-inner">
+        <div class="group__info-hero">
+          <IdentityMark
+            accent={project ? accentVarFor(project) : accentVar(board?.bolo?.project_id)}
+            initials={project?.initials}
+            name={project?.name ?? name}
+            size="3.25rem"
+          />
+          <h3 class="group__info-name">{chatTitle}</h3>
+          {#if project || days || (boardHref && frame === 'peek')}
+            <p class="group__info-meta">
+              {#if project}<span>{project.name}</span>{/if}
+              {#if days}<span>{t('thread.bolo', locale)} {days}</span>{/if}
+              {#if boardHref && frame === 'peek'}<span><a href={boardHref}>{t('thread.open_bolo', locale)}</a></span>{/if}
+            </p>
+          {/if}
+          <p class="group__info-privacy">
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden="true"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              ><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg
+            >
+            <span
+              >{venue ? t('thread.group_venue_off', locale, { venue }) : t('thread.group_venue_off_none', locale)}</span
+            >
+          </p>
+        </div>
 
-  {#if pinShown && !readonly}
+        <section class="group__info-section">
+          <h4 class="group__info-label">
+            {audience
+              ? t(audience.count === 1 ? 'thread.group_reads_one' : 'thread.group_reads', locale, { n: audience.count })
+              : t('thread.group_info', locale)}
+          </h4>
+          {#if peopleRows.length > 0}
+            <ul class="group__people" role="list">
+              {#each peopleRows as person (person.id)}
+                <li class="group__person">
+                  <Avatar name={person.name} size="s" />
+                  <span class="group__person-name">{person.name}</span>
+                  {#if person.roles}<span class="group__person-role">{person.roles}</span>{/if}
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </section>
+
+        <div class="group__info-access">
+          <BoloAccess boloId={board.bolo.id} {going} tz={workspaceTz ?? tz} {locale} />
+        </div>
+      </div>
+    </div>
+  {:else}
+    {#if pinShown && !readonly}
     <div class="group__pins" data-testid="chat-pinned-bar">
       <button type="button" class="group__pin" onclick={nextPin}>
         <span class="group__pin-count"
@@ -545,6 +613,7 @@
       <span class="group__end" bind:this={footEl}></span>
     </div>
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -639,6 +708,11 @@
     .group__close:hover {
       color: var(--heading-color);
       background: var(--bg-box-hover);
+    }
+    .group__close:focus:not(:focus-visible),
+    .group__info-btn:focus:not(:focus-visible),
+    .group__title-btn:focus:not(:focus-visible) {
+      outline: none;
     }
     .group__close svg {
       inline-size: 60%;
@@ -747,50 +821,125 @@
       padding-block: 0;
     }
 
-    /* Info: the group's people with their part, then the access. */
+    /* Info view (WhatsApp/Telegram style): clean full-height sheet pane with
+       centered hero, participant rows with avatars, and inline access/invite. */
     .group__info {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-m);
-      padding: var(--space-s) var(--space-m);
-      background: var(--bg-light);
-      border-radius: var(--radius-l);
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+      padding: var(--space-l) var(--space-m) var(--space-xl);
     }
-    .group__info-block {
+    .group__info-inner {
       display: flex;
       flex-direction: column;
+      gap: var(--space-l);
+      max-inline-size: 32rem;
+      margin-inline: auto;
+    }
+    .group__info-hero {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
       gap: var(--space-xs);
+      padding-block-end: var(--space-l);
+      border-block-end: var(--divider-light);
+      text-align: center;
     }
-    .group__info-title {
-      margin: 0;
+    .group__info-name {
+      margin: var(--space-2xs) 0 0;
       color: var(--heading-color);
       font-family: var(--font-sans);
-      font-size: var(--text-s);
+      font-size: var(--text-m);
       font-weight: 500;
       letter-spacing: normal;
     }
-    .group__people {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-2xs);
-      margin: 0;
-      padding: 0;
-      color: var(--text-color);
-      font-size: var(--text-s);
-      list-style: none;
-    }
-    .group__info-note {
+    .group__info-meta {
       display: flex;
       flex-wrap: wrap;
+      justify-content: center;
       gap: 0 var(--space-xs);
       margin: 0;
       color: var(--text-muted);
       font-size: var(--text-xs);
     }
-    .group__info-note > * + *::before {
+    .group__info-meta > * + *::before {
       content: '·';
       margin-inline-end: var(--space-xs);
       color: var(--text-faint);
+    }
+    .group__info-privacy {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      margin: var(--space-2xs) 0 0;
+      padding: var(--space-2xs) var(--space-s);
+      border-radius: var(--radius-circle);
+      background: var(--bg-light);
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+    }
+    .group__info-privacy svg {
+      flex: none;
+      inline-size: 0.85rem;
+      block-size: 0.85rem;
+      color: var(--text-faint);
+    }
+    .group__info-section {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .group__info-label {
+      margin: 0;
+      color: var(--text-faint);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: 500;
+      letter-spacing: var(--tracking-label);
+      text-transform: uppercase;
+    }
+    .group__people {
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+      padding: 0;
+      border-block-start: var(--divider-light);
+      list-style: none;
+    }
+    .group__person {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      min-block-size: var(--touch-target);
+      padding-block: var(--space-xs);
+      border-block-end: var(--divider-light);
+    }
+    .group__person-name {
+      flex: 1;
+      min-inline-size: 0;
+      color: var(--heading-color);
+      font-size: var(--text-s);
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .group__person-role {
+      flex: none;
+      color: var(--text-faint);
+      font-size: var(--text-xs);
+    }
+    .group__info-access :global(.access) {
+      gap: var(--space-s);
+    }
+    .group__info-access :global(.access__add) {
+      margin-block-start: var(--space-2xs);
+    }
+    .group__info-access :global(.access__add button) {
+      inline-size: 100%;
+      justify-content: center;
+      min-block-size: var(--touch-target);
+      border-style: dashed;
     }
     .group__info-note a {
       color: var(--text-muted);

@@ -120,7 +120,7 @@ export default defineConfig(({ mode }) => {
       // cookies and SW handling can be revisited then).
       !process.env.VITEST &&
         VitePWA({
-          registerType: 'prompt',
+          registerType: 'autoUpdate',
           injectRegister: false,
           // SvelteKit builds with a relative Vite base ('./'), so without this
           // the client registers './sw.js' with scope './': on /h/<space>/…
@@ -157,6 +157,9 @@ export default defineConfig(({ mode }) => {
             ],
           },
           workbox: {
+            skipWaiting: true,
+            clientsClaim: true,
+            cleanupOutdatedCaches: true,
             // A SHORT PRECACHE (19-11). It used to be every js/css/png of the
             // build: 443 files, 7 MB, each fetched with a cache-busting
             // revision, so the install never reused what the page had just

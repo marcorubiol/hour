@@ -32,9 +32,10 @@ export async function registerServiceWorker(): Promise<void> {
 
   const { registerSW } = await import('virtual:pwa-register');
   registerSW({
-    immediate: false,
+    immediate: true,
     onNeedRefresh() {
-      // Silent — D-PRE-13. The waiting SW will activate on next tab open.
+      // autoUpdate + skipWaiting activates the new SW immediately on deploy
+      // so open tabs never get trapped on a deleted screen after a reload.
     },
     onOfflineReady() {
       // Silent — first-install offline-ready notification suppressed.
