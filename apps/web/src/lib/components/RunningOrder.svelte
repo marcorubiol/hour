@@ -316,13 +316,13 @@
     const w = key ? t(key, locale) : kind.replace(/_/g, ' ');
     return w ? w[0].toLocaleUpperCase() + w.slice(1) : w;
   }
-  /** Marking «lo siguiente» instead of the show (`next` given). */
-  let marksNext = $derived(next !== undefined);
+  /** Marking «lo siguiente» instead of the show only when a real next stop is active. */
   let nextIndex = $derived.by(() => {
     if (!next) return -1;
     const at = Date.parse(next);
     return order.findIndex((s) => s.at !== null && s.at !== undefined && Date.parse(s.at) === at);
   });
+  let marksNext = $derived(nextIndex >= 0);
   /** Offered while typing: the five in the reader's language. */
   let offered = $derived(NAMED_KINDS.map((k) => [k, kindWord(k)] as const));
   /** Recognised when written: the five in every language the app speaks, and synonyms. */
@@ -731,6 +731,22 @@
 
 </script>
 
+{#snippet quietAdd()}
+  {#if canEdit && stops && !adding}
+    <span class="hours__row--add ro__add">
+      <button
+        type="button"
+        class="ro__add-open"
+        data-testid="ro-add-open"
+        aria-label={t('pass.add_moment', locale).replace(/^\+\s*/, '')}
+        title={t('pass.add_moment', locale).replace(/^\+\s*/, '')}
+        disabled={waiting}
+        onclick={openAdd}>+ {t('prep.add', locale)}</button
+      >
+    </span>
+  {/if}
+{/snippet}
+
 <!-- Empty and not yours to write: no lid (ADR-154). While it loads, or when
      the read fails, it is drawn, so an editor's lid does not jump in. -->
 {#if canEdit || order.length > 0 || $feed.isPending || $feed.isError || (stops && shown.length > 0)}
@@ -738,7 +754,10 @@
   {#if stops && !onFocus}
     <!-- On the record the day is not a section with a lid: a word, and the
          line right under it (the drawing's «El día, parada a parada»). -->
-    <h2 class="block-title block-title--s ro__label">{lidWord}</h2>
+    <div class="ro__bar">
+      <h2 class="block-title block-title--s ro__label">{lidWord}</h2>
+      {@render quietAdd()}
+    </div>
   {:else if !stops}
     <button type="button" class="lid" aria-expanded={open} onclick={() => (open = !open)}>
       <span class="lid__w">{lidWord}</span>
@@ -769,6 +788,12 @@
       <p class="ro__zone">{t('planner.ro_zones', locale, { tz, yours: viewerTz })}</p>
     {/if}
     {#if canAsk && !hasStart && !$feed.isPending}
+      {#if onFocus && canEdit && !adding}
+        <div class="ro__bar ro__bar--focus">
+          <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
+          {@render quietAdd()}
+        </div>
+      {/if}
       <!-- Sin horas (ADR-213): the card asks for ONE hour, the show's. -->
       <form class="ro__ask" onsubmit={putShow} data-testid="ro-ask-time">
         <p class="ro__ask-title">{t('pass.ask_time', locale)}</p>
@@ -791,6 +816,12 @@
     {:else if offer.length > 0 && !fillDismissed}
       <!-- «Rellenar el día»: proposed, never written until pressed. -->
       {#if fillOpen}
+        {#if onFocus && canEdit && !adding}
+          <div class="ro__bar ro__bar--focus">
+            <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
+            {@render quietAdd()}
+          </div>
+        {/if}
         <form class="ro__ask ro__ask--proposal" onsubmit={doFill} data-testid="ro-fill">
           <p class="ro__ask-body">{t('pass.fill_body', locale)}</p>
           <span class="ro__fill">
@@ -815,15 +846,23 @@
           {#if fillBad}<span class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</span>{/if}
         </form>
       {:else}
-        <p class="ro__offer">
-          <button type="button" class="ro__ask-go ro__ask-go--proposal" onclick={openFill} data-testid="ro-fill-open"
-            >{t('pass.fill', locale)}</button
-          >
-          <button type="button" class="hours__act hours__act--quiet" onclick={() => (fillDismissed = true)}
-            >{t('pass.fill_not_now', locale)}</button
-          >
-        </p>
+        <div class="ro__bar ro__bar--offer">
+          <span class="ro__offer">
+            <button type="button" class="ro__ask-go ro__ask-go--proposal" onclick={openFill} data-testid="ro-fill-open"
+              >{t('pass.fill', locale)}</button
+            >
+            <button type="button" class="ro__offer-no" onclick={() => (fillDismissed = true)}
+              >{t('pass.fill_not_now', locale)}</button
+            >
+          </span>
+          {#if onFocus}{@render quietAdd()}{/if}
+        </div>
       {/if}
+    {:else if onFocus && stops && (order.length > 0 || shown.length > 0 || canEdit)}
+      <div class="ro__bar ro__bar--focus">
+        <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
+        {@render quietAdd()}
+      </div>
     {/if}
     <ol class="hours__list" bind:this={listEl}>
       {#each items as item (item.type === 'row' ? (order[item.index]?.id ?? `row-${item.index}`) : `x-${item.stop.key}`)}
@@ -1069,16 +1108,6 @@
         <li class="hours__row hours__row--empty">{t('planner.ro_empty', locale)}</li>
       {/if}
     </ol>
-    {#if canEdit && stops && !adding}
-      <!-- «+ Añadir horario» (Marco, 01-12): a quiet verb under the line, not
-           a hollow dot on the rail that reads as one more moment. Its row
-           keeps `hours__row--add`: the form opens in that place. -->
-      <p class="hours__row--add ro__add">
-        <button type="button" class="ro__add-open" data-testid="ro-add-open" disabled={waiting} onclick={openAdd}
-          >{t('pass.add_moment', locale)}</button
-        >
-      </p>
-    {/if}
     {#if aBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
     {#if eBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
   {/if}
@@ -1172,7 +1201,7 @@
       position: absolute;
       grid-column: 2 / 3;
       inset-block: 0;
-      inset-inline-start: calc(0.375rem - var(--line-hairline) / 2);
+      inset-inline-start: calc(0.3125rem - var(--line-hairline) / 2);
       inline-size: var(--line-hairline);
       background: var(--stop-line);
     }
@@ -1218,9 +1247,9 @@
       content: '';
       position: absolute;
       inset-inline-start: 0;
-      inset-block-start: 0.35em;
-      inline-size: 0.75rem;
-      block-size: 0.75rem;
+      inset-block-start: 0.34rem;
+      inline-size: 0.625rem;
+      block-size: 0.625rem;
       border: var(--line-hairline) solid var(--stop-ink);
       border-radius: var(--radius-50);
       background: var(--bg);
@@ -1238,9 +1267,9 @@
     .ro--stops .ro__show .hours__line > .hours__body::before,
     .ro--stops .ro__extra[data-stop='show'] .hours__body::before {
       inset-inline-start: -0.125rem;
-      inset-block-start: 0.3em;
-      inline-size: 1rem;
-      block-size: 1rem;
+      inset-block-start: 0.42rem;
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
       border-color: var(--text-color);
       background: var(--text-color);
     }
@@ -1257,33 +1286,75 @@
       font-family: var(--font-display);
       font-size: var(--text-l);
     }
-    /* The day has no section of its own: its serif head (rule 11, ADR-319),
-       the line right under it, no big gap above. */
-    .ro__label {
-      margin: 0 0 var(--space-s);
+    /* Top bar of the schedule: label or «Rellenar el día» on the start,
+       quiet «+ Añadir» at the end so nothing hangs below the timeline. */
+    .ro__bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      margin-block-end: var(--space-xs);
     }
-    /* «+ Añadir horario»: a quiet verb under the line, off the rail. */
-    .ro__add {
+    .ro__kicker {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-xl);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
+    .ro--focus .ro__kicker {
+      color: var(--surface-focus-faint);
+    }
+    .ro__label {
       margin: 0;
-      padding-block-start: var(--space-2xs);
+    }
+    .ro__add {
+      display: inline-flex;
+      margin: 0;
+      margin-inline-start: auto;
     }
     .ro__add-open {
       appearance: none;
       display: inline-flex;
       align-items: center;
-      min-block-size: max(var(--control-size-s), var(--touch-target));
+      min-block-size: var(--control-size-s);
       padding: 0;
       border: 0;
       background: none;
       font: inherit;
-      font-size: var(--text-s);
+      font-size: var(--text-xs);
       color: var(--text-muted);
-      text-align: start;
+      white-space: nowrap;
       cursor: pointer;
       transition: color var(--transition);
     }
     .ro__add-open:hover {
       color: var(--text-color);
+    }
+    .ro__offer-no {
+      appearance: none;
+      display: inline-block;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: color var(--transition);
+    }
+    .ro__offer-no::first-letter {
+      text-transform: uppercase;
+    }
+    .ro__offer-no:hover {
+      color: var(--text-color);
+    }
+    .ro--focus .ro__offer-no {
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .ro__offer-no:hover {
+      color: var(--surface-focus-ink);
     }
     /* The night is a stop like the others (ADR-270): amber is the stub's, once, for what is missing. */
 
@@ -1348,10 +1419,10 @@
       color: var(--suggest-ink);
     }
     .ro__offer {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-m);
-      margin: var(--space-xs) 0;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      margin: 0;
     }
     .ro__fill {
       display: flex;
