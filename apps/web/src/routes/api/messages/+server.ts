@@ -34,6 +34,10 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   const parsed = v.safeParse(MessageCreateSchema, raw);
   if (!parsed.success) return json({ error: 'invalid_body' }, 400);
   const input = parsed.output;
+  // Task 201: bolo facet threads are archived read-only; only General (Equipo) accepts new messages.
+  if (input.anchor_kind === 'bolo' && input.facet_id) {
+    return json({ error: 'facet_thread_archived' }, 403);
+  }
 
   try {
     const { data } = await pgPostRpc<ThreadMessage>(env, 'post_message', jwt, {

@@ -5,13 +5,13 @@ import {
   AudienceQuerySchema,
   MessageCreateSchema,
   audienceLine,
-  boardLayout,
   boardUnread,
   boloDays,
   boloPlace,
   conversationThread,
   facetName,
   feedHref,
+  filterBoloThreads,
   groupHref,
   feedThreadName,
   feedTitle,
@@ -191,7 +191,7 @@ describe('performanceOptions', () => {
   });
 });
 
-describe('boardLayout', () => {
+describe('filterBoloThreads (Task 201)', () => {
   const th = (facet_id: string | null, message_count: number) => ({ facet_id, message_count });
   const general = th(null, 2);
   const tecnica = th('tecnica', 3);
@@ -200,25 +200,17 @@ describe('boardLayout', () => {
   const diners = th('diners', 0);
   const all = [general, materials, tecnica, logistica, diners];
 
-  test('nuevos arriba, luego con mensajes, y los vacíos plegados al final, cada grupo en su orden', () => {
-    const { open, folded } = boardLayout(all, (t) => t === logistica);
-    expect(open).toEqual([logistica, general, tecnica]);
-    expect(folded).toEqual([materials, diners]);
+  test('keeps General as the sole live team thread and drops empty facet threads', () => {
+    const { team, archived } = filterBoloThreads(all);
+    expect(team).toBe(general);
+    expect(archived).toEqual([tecnica, logistica]);
   });
-  test('General sin mensajes también se pliega', () => {
+
+  test('keeps empty General as the live team thread with no archive when facets are empty', () => {
     const emptyGeneral = th(null, 0);
-    const { open, folded } = boardLayout([emptyGeneral, tecnica], () => false);
-    expect(open).toEqual([tecnica]);
-    expect(folded).toEqual([emptyGeneral]);
-  });
-  test('un vacío que se abrió para escribir se despliega, detrás de los que tienen mensajes', () => {
-    const { open, folded } = boardLayout(all, () => false, new Set(['diners']));
-    expect(open).toEqual([general, tecnica, logistica, diners]);
-    expect(folded).toEqual([materials]);
-  });
-  test('«nuevo» sin mensajes no existe: un vacío nunca sube', () => {
-    const { open } = boardLayout([materials], () => true);
-    expect(open).toEqual([]);
+    const { team, archived } = filterBoloThreads([emptyGeneral, materials, diners]);
+    expect(team).toBe(emptyGeneral);
+    expect(archived).toEqual([]);
   });
 });
 
@@ -390,8 +382,8 @@ describe('boardUnread: the board\'s news for «Lo siguiente»', () => {
     unread_count,
     last_message_at: null,
   });
-  test('adds the threads the viewer reads', () => {
-    expect(boardUnread({ threads: [th(2), th(0), th(1)] })).toBe(3);
+  test('adds the live team threads and ignores archived legacy facet threads', () => {
+    expect(boardUnread({ threads: [th(2), th(0), { ...th(5), facet_id: 'f1', archived: true }, th(1)] })).toBe(3);
   });
   test('no board, no bolo, nothing new: 0', () => {
     expect(boardUnread(null)).toBe(0);

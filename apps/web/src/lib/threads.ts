@@ -59,6 +59,8 @@ export interface BoardThread {
   message_count: number;
   unread_count: number;
   last_message_at: string | null;
+  /** Read-only legacy facet thread kept only when it already has messages (Task 201). */
+  archived?: boolean;
 }
 
 export interface ThreadMessage {
@@ -277,30 +279,24 @@ export function performanceOptions(
 }
 
 /**
- * El orden del tablón: desplegados primero los que tienen nuevos, después los
- * que tienen mensajes, después los vacíos que quien mira abrió para escribir;
- * plegados, en una fila al final, los vacíos sin abrir. Dentro de cada grupo,
- * el orden de `bolo_board` (General primero, luego las facetas por su orden).
- *
- * «Tiene nuevos» lo decide quien llama (contra la lectura AL ABRIR la ficha):
- * así un hilo no baja de golpe en mitad de la lectura cuando se marca leído.
+ * Un solo hilo interno vivo por bolo («Equipo», `facet_id === null`).
+ * Las facetas ya no crean salas vacías: solo se conservan como archivo de solo
+ * lectura las facetas que ya tenían mensajes escritos (`message_count > 0`),
+ * únicamente para quien ya tenía permiso RLS de leerlas (Task 201).
  */
-export function boardLayout<T extends Pick<BoardThread, 'facet_id' | 'message_count'>>(
-  threads: T[],
-  hasNew: (thread: T) => boolean,
-  opened: ReadonlySet<string> = new Set(),
-): { open: T[]; folded: T[] } {
-  const fresh: T[] = [];
-  const talked: T[] = [];
-  const unfolded: T[] = [];
-  const folded: T[] = [];
+export function filterBoloThreads<T extends Pick<BoardThread, 'facet_id' | 'message_count'>>(
+  threads: readonly T[],
+): { team: T | null; archived: T[] } {
+  let team: T | null = null;
+  const archived: T[] = [];
   for (const th of threads) {
-    if (th.message_count > 0 && hasNew(th)) fresh.push(th);
-    else if (th.message_count > 0) talked.push(th);
-    else if (opened.has(threadKey(th))) unfolded.push(th);
-    else folded.push(th);
+    if (th.facet_id === null) {
+      if (!team) team = th;
+    } else if (th.message_count > 0) {
+      archived.push(th);
+    }
   }
-  return { open: [...fresh, ...talked, ...unfolded], folded };
+  return { team, archived };
 }
 
 /**
@@ -406,7 +402,10 @@ export interface ThreadFeedView {
  * «nuevo» que `bolo_board` (los suyos no cuentan). Sin bolo, 0.
  */
 export function boardUnread(view: Pick<BoloBoard, 'threads'> | null | undefined): number {
-  return (view?.threads ?? []).reduce((n, th) => n + Math.max(0, th.unread_count || 0), 0);
+  return (view?.threads ?? []).reduce(
+    (n, th) => (th.archived || th.facet_id !== null ? n : n + Math.max(0, th.unread_count || 0)),
+    0,
+  );
 }
 
 /**

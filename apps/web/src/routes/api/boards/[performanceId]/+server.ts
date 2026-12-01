@@ -20,7 +20,7 @@ import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { decodeJwtPayload } from '$lib/server/auth';
 import { loadThreadMessages } from '$lib/server/threads';
-import type { BoardView, BoloBoard } from '$lib/threads';
+import { filterBoloThreads, type BoardView, type BoloBoard } from '$lib/threads';
 import { json } from '$lib/server/http';
 
 const IdSchema = v.pipe(v.string(), v.uuid());
@@ -50,9 +50,14 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
     if (!board) return json({ error: 'not_found' }, 404);
     const workspace_slug = place.data[0]?.project?.workspace?.slug ?? null;
 
-    const threadIds = board.threads.map((th) => th.thread_id).filter((id): id is string => Boolean(id));
+    const { team, archived } = filterBoloThreads(board.threads);
+    const keptThreads = [
+      ...(team ? [team] : []),
+      ...archived.map((th) => ({ ...th, archived: true })),
+    ];
+    const threadIds = keptThreads.map((th) => th.thread_id).filter((id): id is string => Boolean(id));
     const loaded = await loadThreadMessages(env, jwt, threadIds);
-    const view: BoardView = { ...board, me, workspace_slug, ...loaded };
+    const view: BoardView = { ...board, threads: keptThreads, me, workspace_slug, ...loaded };
     return json(view);
   } catch (err) {
     return pgErrorResponse(

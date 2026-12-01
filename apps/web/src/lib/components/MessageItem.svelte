@@ -75,6 +75,10 @@
     look?: 'row' | 'note' | 'bubble';
     /** Cuándo, ya dicho por el hilo («8 oct · 10h14», o sólo la hora); sin él, el del tablón. */
     stamp?: string;
+    /** Archivo de solo lectura (un hilo de faceta anterior, tarea 201): sin menú, ni corregir, ni borrar, ni fijar. */
+    readonly?: boolean;
+    /** Se acaba de llegar a él (un fijado tocado, un enlace): se ilumina un momento. */
+    highlighted?: boolean;
     locale: Locale;
     onchange: () => void;
   }
@@ -88,6 +92,8 @@
     newBefore = false,
     look = 'row',
     stamp,
+    readonly = false,
+    highlighted = false,
     locale,
     onchange,
   }: Props = $props();
@@ -125,6 +131,7 @@
   });
 
   function startEdit() {
+    if (readonly) return;
     editing = true;
     draft = m.body;
   }
@@ -156,19 +163,69 @@
   </li>
 {/if}
 {#if m.system}
-<li class="msg msg--system" data-testid="message-system">
+<li class="msg msg--system" class:msg--highlight={highlighted} id={`msg-${m.id}`} data-testid="message-system">
   <p class="msg__system">
     {lateLineText(m.system, m.late, author, m.body, locale, viewerTz)} · <time datetime={m.created_at}>{when}</time>
   </p>
   {#if m.system === 'late_notice' && m.late?.note}<p class="msg__system-note">{m.late.note}</p>{/if}
 </li>
 {:else}
-<li class="msg msg--{look}" class:msg--mine={mine}>
+{#snippet editForm()}
+  <form
+    class="msg__edit"
+    onsubmit={(e) => {
+      e.preventDefault();
+      saveEdit();
+    }}
+  >
+    <textarea
+      rows="2"
+      maxlength={MESSAGE_MAX}
+      aria-label={t('threads.edit_label', locale)}
+      bind:value={draft}
+      onkeydown={(e) => sendOnModEnter(e, saveEdit)}
+    ></textarea>
+    <div class="msg__edit-actions">
+      <Button variant="quiet" size="xs" onclick={() => (editing = false)}>{t('threads.cancel', locale)}</Button>
+      <Button type="submit" size="xs" loading={$editMutation.isPending} disabled={!draft.trim()}>
+        {t('threads.save', locale)}
+      </Button>
+    </div>
+  </form>
+{/snippet}
+<li
+  class="msg msg--{look}"
+  class:msg--mine={mine}
+  class:msg--highlight={highlighted}
+  id={`msg-${m.id}`}
+  data-pinned={m.pinned_at ? '' : undefined}
+>
+  {#if look === 'bubble'}
+    <!-- A messaging app's bubble: who on top (theirs only), the text, and the
+         time tucked at the bottom-right corner, on the last line when it fits. -->
+    <div class="msg__bubble">
+      {#if !mine || m.pinned_at || about || mark}
+        <p class="msg__head">
+          {#if !mine}<span class="msg__by">{by}</span>{/if}
+          {#if m.pinned_at}<span class="tag-chip" data-tone="blue">{t('threads.pinned', locale)}</span>{/if}
+          {#if about}<span class="tag-chip" data-tone="blue">{about}</span>{/if}
+          {#if mark}<span class="tag-chip">{mark}</span>{/if}
+        </p>
+      {/if}
+      {#if editing}
+        {@render editForm()}
+      {:else}
+        <p class="msg__text">{quoted.text}<span class="msg__meta"
+            >{#if m.edited_at}<span>{t('threads.edited', locale)}</span>{/if}<time datetime={m.created_at}>{when}</time></span
+          ></p>
+      {/if}
+    </div>
+  {:else}
   {#if look === 'row'}<Avatar size="xs" name={by} />{/if}
   <div class="msg__main">
     <p class="msg__head">
       {#if look === 'note'}<span class="msg__by msg__by--note"><ThreadIcon name="team" />{mark ? `${by}, ${mark}` : by}</span
-        >{:else if !(look === 'bubble' && mine)}<span class="msg__by">{by}</span>{/if}
+        >{:else}<span class="msg__by">{by}</span>{/if}
       <time datetime={m.created_at}>{when}</time>
       {#if m.edited_at}<span>{t('threads.edited', locale)}</span>{/if}
       {#if m.pinned_at && look !== 'note'}<span class="tag-chip" data-tone="blue">{t('threads.pinned', locale)}</span>{/if}
@@ -176,34 +233,15 @@
       {#if mark && look !== 'note'}<span class="tag-chip">{mark}</span>{/if}
     </p>
     {#if editing}
-      <form
-        class="msg__edit"
-        onsubmit={(e) => {
-          e.preventDefault();
-          saveEdit();
-        }}
-      >
-        <textarea
-          rows="2"
-          maxlength={MESSAGE_MAX}
-          aria-label={t('threads.edit_label', locale)}
-          bind:value={draft}
-          onkeydown={(e) => sendOnModEnter(e, saveEdit)}
-        ></textarea>
-        <div class="msg__edit-actions">
-          <Button variant="quiet" size="xs" onclick={() => (editing = false)}>{t('threads.cancel', locale)}</Button>
-          <Button type="submit" size="xs" loading={$editMutation.isPending} disabled={!draft.trim()}>
-            {t('threads.save', locale)}
-          </Button>
-        </div>
-      </form>
+      {@render editForm()}
     {:else}
       {#if quoted.cite}<p class="msg__cite">{quoted.cite}</p>{/if}
       <p class="msg__text">{quoted.text}</p>
     {/if}
   </div>
-  {#if !editing && (look !== 'note' || mine)}
-    <Menu align="end" triggerClass="kebab" label={t('threads.message_actions', locale)}>
+  {/if}
+  {#if !readonly && !editing && (look !== 'note' || mine)}
+    <Menu align={look === 'bubble' ? 'start' : 'end'} triggerClass="kebab" label={t('threads.message_actions', locale)}>
       {#snippet trigger()}<span aria-hidden="true">⋯</span>{/snippet}
       {#snippet children({ close })}
         {#if look !== 'note'}
@@ -358,28 +396,106 @@
     .msg--note .msg__text {
       font-size: var(--text-m);
     }
-    /* Un grupo: cada mensaje en su lado, el texto en su globo. */
+    /* Un grupo: cada mensaje en su lado, en su globo, como una app de
+       mensajería. El rincón que apunta a quien lo dijo, más cerrado; la
+       hora dentro, abajo a la derecha. */
     .msg--bubble {
       grid-template-columns: minmax(0, auto) auto;
       justify-content: start;
+      align-items: center;
       gap: var(--space-2xs);
       max-inline-size: var(--thread-bubble-max);
+      scroll-margin-block: var(--space-xl);
     }
     .msg--bubble.msg--mine {
+      grid-template-columns: auto minmax(0, auto);
       justify-content: end;
       align-self: flex-end;
     }
-    .msg--bubble .msg__text {
+    /* Mine: the menu on the inner side, before the bubble. */
+    .msg--bubble.msg--mine > .msg__bubble {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .msg__bubble {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
       padding: var(--space-xs) var(--space-s);
       background: var(--thread-theirs-bg);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-l);
+      border: var(--line-hairline) solid var(--thread-theirs-rule);
+      border-radius: var(--thread-bubble-radius);
+      border-start-start-radius: var(--thread-bubble-tail);
+      transition: background-color var(--duration-slow) var(--ease-smooth);
     }
-    .msg--bubble.msg--mine .msg__text {
+    .msg--mine .msg__bubble {
       background: var(--thread-ours-bg);
+      border-color: var(--thread-ours-rule);
+      border-start-start-radius: var(--thread-bubble-radius);
+      border-start-end-radius: var(--thread-bubble-tail);
     }
-    .msg--bubble.msg--mine .msg__head {
-      justify-content: flex-end;
+    .msg--bubble .msg__head {
+      gap: var(--space-2xs) var(--space-xs);
+    }
+    .msg--bubble .msg__by {
+      font-size: var(--text-xs);
+    }
+    /* The time rides the last line when there is room, else drops under it,
+       always to the right (the messaging-app corner). */
+    .msg__meta {
+      float: inline-end;
+      display: inline-flex;
+      gap: var(--space-2xs);
+      margin-block-start: var(--space-2xs);
+      margin-inline-start: var(--space-s);
+      color: var(--text-faint);
+      font-size: var(--text-xs);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+    /* The ⋯ appears where a hand is: hover or focus on a mouse, always (and
+       quiet) on a touch screen. Open, it stays. */
+    .msg--bubble :global(.kebab) {
+      opacity: 0;
+      transition: opacity var(--duration-fast) var(--ease-smooth);
+    }
+    .msg--bubble:hover :global(.kebab),
+    .msg--bubble:focus-within :global(.kebab),
+    .msg--bubble :global(.kebab[aria-expanded='true']) {
+      opacity: 1;
+    }
+    @media (hover: none) {
+      .msg--bubble :global(.kebab) {
+        opacity: 0.6;
+      }
+    }
+    /* Reached from a pin or a link: a wash that fades on its own. */
+    .msg--highlight .msg__bubble,
+    .msg--row.msg--highlight,
+    .msg--note.msg--highlight,
+    .msg--system.msg--highlight {
+      animation: msg-highlight var(--duration-fresh) var(--ease-smooth);
+    }
+    .msg--row.msg--highlight {
+      border-radius: var(--radius-s);
+    }
+    @keyframes msg-highlight {
+      0%,
+      40% {
+        background-color: var(--suggest-wash);
+        box-shadow: 0 0 0 var(--line-hairline) var(--suggest-edge);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .msg--highlight .msg__bubble,
+      .msg--row.msg--highlight,
+      .msg--note.msg--highlight,
+      .msg--system.msg--highlight {
+        animation: none;
+        background-color: var(--suggest-wash);
+      }
     }
     .msg__edit {
       display: flex;

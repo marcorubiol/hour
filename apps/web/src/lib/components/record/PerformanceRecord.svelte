@@ -64,7 +64,7 @@
   import type { VenueContact } from '$lib/venue';
   import DirectoryPicker from '$lib/components/DirectoryPicker.svelte';
   import WhoGoes from '$lib/components/planner/WhoGoes.svelte';
-  import BoloBoard from '$lib/components/BoloBoard.svelte';
+  import TeamChatSheet from '$lib/components/TeamChatSheet.svelte';
   import { THREAD_REFRESH_MS, boardUnread, type BoardView } from '$lib/threads';
   import ConceptHint from '$lib/components/ConceptHint.svelte';
   import type { Commitment } from '$lib/people';
@@ -1386,7 +1386,10 @@
   let boardView = $derived($boardQuery.data ?? null);
   let boardNew = $derived(boardUnread(boardView));
   let talkOpen = $state(false);
-  let talkThread = $state<string | null>(null);
+  let talkHighlight = $state<string | null>(null);
+  $effect(() => {
+    if (!talkOpen) talkHighlight = null;
+  });
   /** «Compartir» (ADR-222): the road sheet's links, as a dialog over the pass. */
   let shareOpen = $state(false);
   let editStartNonce = $state(0);
@@ -2066,8 +2069,10 @@
         {/if}
         <FichaTalk
           performanceId={perf!.id}
+          project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null, initials: projectInitials } : null}
+          venueName={perf!.venue?.name ?? perf!.venue_name ?? null}
           conversation={withWhom}
-          onboard={boardView?.bolo ? (k) => { talkThread = k ?? null; talkOpen = true; } : null}
+          onboard={boardView?.bolo ? (msgId) => { talkHighlight = msgId ?? null; talkOpen = true; } : null}
           {locale}
         />
       </section>
@@ -2519,23 +2524,18 @@
   {/snippet}
 </Dialog>
 
-<!-- «Hablar» (ADR-214; ADR-106): el tablón del bolo como hoja, sin salir de
-     la ficha. En el teléfono, el diálogo ya es una hoja desde abajo. -->
+<!-- «Equipo» (Task 201): hilo de equipo unificado estilo WhatsApp/Telegram. -->
 {#if perf}
-  <Dialog bind:open={talkOpen} title={t('pass.talk_title', locale)} size="l" onclose={() => (talkThread = null)}>
-    {#if talkOpen}
-      <BoloBoard
-        performanceId={perf.id}
-        {workspaceSlug}
-        tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
-        workspaceTz={workspaceTz ?? viewerTz}
-        going={goingPeople}
-        initialThread={talkThread}
-        {locale}
-        placing="sheet"
-      />
-    {/if}
-  </Dialog>
+  <TeamChatSheet
+    bind:open={talkOpen}
+    performanceId={perf.id}
+    {workspaceSlug}
+    tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
+    workspaceTz={workspaceTz ?? viewerTz}
+    going={goingPeople}
+    highlightMessageId={talkHighlight}
+    {locale}
+  />
 {/if}
 
 <!-- «Compartir» (ADR-222, ADR-230): los enlaces de la hoja de ruta y la vista

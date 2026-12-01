@@ -171,10 +171,10 @@ test.describe('el marco de un guest de un solo bolo (comms carril 2, fase 3)', (
     await expect(peek).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/peek=performance/);
     await expect(peek.getByTestId('peek-full')).toHaveCount(0);
-    // El tablón, en «Hablar» dentro de la propia ficha (ADR-214).
+    // El hilo del equipo, en «Hablar» dentro de la propia ficha (Task 201).
     await peek.getByTestId('ficha-talk-board').click();
-    await expect(page.locator('section.board')).toBeVisible();
-    await expect(page.locator('section.board')).toContainText(`Montaje a las 10 (${RUN}).`);
+    await expect(page.getByTestId('bolo-group')).toBeVisible();
+    await expect(page.getByTestId('bolo-group')).toContainText(`Montaje a las 10 (${RUN}).`);
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: /edit details|editar datos|editar dades|modifier/i })).toHaveCount(0);
     await expect(page.locator('.ynotes')).toHaveCount(0);

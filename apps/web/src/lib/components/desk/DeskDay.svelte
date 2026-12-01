@@ -685,18 +685,16 @@
     if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
     openLocalSheet('eat', from instanceof Element ? from : null);
   }
-  /* TEAM CHAT SHEET OVER HOY (Marco + Opus, 30-11): 1 tap opens `BoloBoard`
-     (`placing="sheet"`) right over Hoy with the composer ready, without
+  /* TEAM CHAT SHEET OVER HOY (Task 201): 1 tap opens `TeamChatSheet`
+     (unified WhatsApp/Telegram BoloGroup sheet) right over Hoy without
      leaving Today. External venue conversations stay inside the open ficha. */
-  let Board = $state<typeof import('$lib/components/BoloBoard.svelte').default | null>(null);
-  let BoardDialog = $state<typeof import('$lib/components/Dialog.svelte').default | null>(null);
+  let ChatSheet = $state<typeof import('$lib/components/TeamChatSheet.svelte').default | null>(null);
   let boardOpen = $state(false);
   let boardSpace = $derived(actionPerf ? (workspaces.find((w) => w.id === perfWorkspaceId(actionPerf)) ?? null) : null);
   let boardSlug = $derived(boardSpace?.slug ?? slipCtx.workspaceSlug ?? '');
   let canOpenBoard = $derived(Boolean(actionPerf && boardSlug));
   async function openBoard() {
-    if (!Board) Board = (await import('$lib/components/BoloBoard.svelte')).default;
-    if (!BoardDialog) BoardDialog = (await import('$lib/components/Dialog.svelte')).default;
+    if (!ChatSheet) ChatSheet = (await import('$lib/components/TeamChatSheet.svelte')).default;
     boardOpen = true;
   }
 
@@ -1393,19 +1391,15 @@
     />
   {/if}
 
-  {#if Board && BoardDialog && actionPerf && canOpenBoard}
-    <BoardDialog bind:open={boardOpen} title={t('pass.talk_title', locale)} size="l">
-      {#if boardOpen}
-        <Board
-          performanceId={actionPerf.id}
-          workspaceSlug={boardSlug}
-          tz={actionPerf.venue?.timezone ?? boardSpace?.timezone ?? viewerTz}
-          workspaceTz={boardSpace?.timezone ?? viewerTz}
-          {locale}
-          placing="sheet"
-        />
-      {/if}
-    </BoardDialog>
+  {#if ChatSheet && actionPerf && canOpenBoard}
+    <ChatSheet
+      bind:open={boardOpen}
+      performanceId={actionPerf.id}
+      workspaceSlug={boardSlug}
+      tz={actionPerf.venue?.timezone ?? boardSpace?.timezone ?? viewerTz}
+      workspaceTz={boardSpace?.timezone ?? viewerTz}
+      {locale}
+    />
   {/if}
 
   {#if outside && settled && !errored}

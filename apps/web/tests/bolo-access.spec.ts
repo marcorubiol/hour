@@ -114,10 +114,12 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
     test.setTimeout(60_000);
     await page.goto(`/h/playwright/performance/${perf!.slug}`);
     await waitForLoaded(page);
-    // El tablón vive en la hoja de «Hablar» (ADR-214).
+    // El hilo del equipo y su acceso viven en la hoja de «Hablar» (Task 201).
     await page.getByTestId('pass-talk').click();
-    const board = page.locator('dialog[open] section.board');
-    await board.getByRole('button', { name: /add someone|añadir a alguien|afegir algú|ajouter quelqu/i }).click();
+    const group = page.locator('dialog[open] [data-testid="bolo-group"]');
+    await group.getByTestId('group-info-toggle').click();
+    const panel = group.getByTestId('group-info-panel');
+    await panel.getByRole('button', { name: /add someone|añadir a alguien|afegir algú|ajouter quelqu/i }).click();
 
     // Encima de la hoja: el último diálogo abierto.
     const dialog = page.locator('dialog[open]').last();
@@ -134,11 +136,11 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
     inviteUrl = await link.inputValue();
     await dialog.getByRole('button', { name: /cancel|cancelar|cancel·lar|annuler/i }).click();
 
-    // Pendiente bajo el tablón, con su correo.
-    await expect(board.locator('.access')).toContainText(LIMITED_EMAIL!.toLowerCase());
+    // Pendiente en el panel de info del hilo, con su correo.
+    await expect(panel.locator('.access')).toContainText(LIMITED_EMAIL!.toLowerCase());
   });
 
-  test('la fixture limitada acepta y aterriza en la función, en el tablón', async ({ browser }) => {
+  test('la fixture limitada acepta y aterriza en la función, en el hilo', async ({ browser }) => {
     test.setTimeout(90_000);
     test.skip(!inviteUrl, 'needs the link of the previous test');
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
@@ -155,7 +157,7 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
     await card.locator('.invitation-card__accept').click();
     await page.waitForURL(new RegExp(`/h/playwright/performance/${perf!.slug}`), { timeout: 30_000 });
     await waitForLoaded(page);
-    await expect(page.locator('section.board')).toBeVisible();
+    await expect(page.locator('dialog[open] [data-testid="bolo-group"]')).toBeVisible();
     await context.close();
   });
 
@@ -165,7 +167,9 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
     await page.goto(`/h/playwright/performance/${perf!.slug}`);
     await waitForLoaded(page);
     await page.getByTestId('pass-talk').click();
-    const access = page.locator('dialog[open] section.board .access');
+    const group = page.locator('dialog[open] [data-testid="bolo-group"]');
+    await group.getByTestId('group-info-toggle').click();
+    const access = group.getByTestId('group-info-panel').locator('.access');
     const row = access.locator('.access__row').first();
     await expect(row).toBeVisible();
     await expect(access.locator('.access__row--pending')).toHaveCount(0);

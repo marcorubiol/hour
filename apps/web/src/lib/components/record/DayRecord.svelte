@@ -46,6 +46,7 @@
   import Ficha from './Ficha.svelte';
   import FichaTalk from './FichaTalk.svelte';
   import FichaVenue from './FichaVenue.svelte';
+  import TeamChatSheet from '$lib/components/TeamChatSheet.svelte';
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
   import BoloLine from './BoloLine.svelte';
@@ -245,6 +246,11 @@
       : t(agenda.points.length > 0 ? 'desk.piece_done' : 'ficha.day_empty', locale),
   );
   let mainWorkspaceId = $derived(main ? perfWorkspaceId(main) : (editHost?.project?.workspace_id ?? null));
+  let talkOpen = $state(false);
+  let talkHighlight = $state<string | null>(null);
+  $effect(() => {
+    if (!talkOpen) talkHighlight = null;
+  });
 </script>
 
 {#snippet statusTag()}
@@ -458,7 +464,15 @@
       {#if ws}
         <WhoGoes target="performance" id={main.id} workspaceId={ws} commitments={main.commitments} roster={main.person_ids ?? null} showRoster={false} compact editable={canEdit} {locale} />
       {/if}
-      <FichaTalk performanceId={main.id} {conversation} boardHref={mainHref ? `${mainHref}#board` : null} {locale} />
+      <FichaTalk
+        performanceId={main.id}
+        project={head?.eyeProject ? { slug: head.eyeProject.slug ?? null, name: head.eyeProject.name, accent: head.eyeProject.accent ?? null, initials: head.eyeProject.initials ?? null } : null}
+        venueName={main.venue?.name ?? main.venue_name ?? null}
+        {conversation}
+        onboard={mainWs ? (msgId) => { talkHighlight = msgId ?? null; talkOpen = true; } : null}
+        boardHref={mainHref ? `${mainHref}#board` : null}
+        {locale}
+      />
     {:else if editHost?.project}
       <WhoGoes target="date" id={editHost.id} workspaceId={editHost.project.workspace_id} commitments={editHost.commitments} compact editable={canEdit} {locale} />
     {/if}
@@ -557,6 +571,17 @@
         tz={main ? tzOf(main.id) : viewerTz}
         {viewerTz}
         {now}
+        {locale}
+      />
+    {/if}
+    {#if main && mainWs}
+      <TeamChatSheet
+        bind:open={talkOpen}
+        performanceId={main.id}
+        workspaceSlug={mainWs}
+        tz={tzOf(main.id)}
+        workspaceTz={feeds.workspaces.find((w) => w.id === mainWorkspaceId)?.timezone ?? viewerTz}
+        highlightMessageId={talkHighlight}
         {locale}
       />
     {/if}

@@ -103,7 +103,7 @@ test.describe('el tablón del bolo (ADR-106)', () => {
     if (snapshot) await h.restoreProjectAccess(adminJwt, projectId, limitedId);
   });
 
-  test('con Equip: Técnica sí, Diners no, y lo escrito sale con su función', async ({ browser }) => {
+  test('con Equip: un solo hilo del equipo, lo escrito sale con su función y se corrige', async ({ browser }) => {
     test.setTimeout(90_000);
     const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
     const page = await context.newPage();
@@ -111,36 +111,29 @@ test.describe('el tablón del bolo (ADR-106)', () => {
 
     await page.goto(`/h/playwright/performance/${perfs[0].slug}`);
     await waitForLoaded(page);
-    // «Hablar» abre el tablón como hoja, sin salir de la ficha (ADR-214).
+    // «Hablar» abre el hilo único del equipo como hoja, sin salir de la ficha (Task 201).
     await page.getByTestId('pass-talk').click();
-    const board = page.locator('dialog[open] section.board');
-    await expect(board).toBeVisible();
+    const group = page.locator('dialog[open] [data-testid="bolo-group"]');
+    await expect(group).toBeVisible();
 
-    // Arriba, los hilos que quien mira puede leer, para elegir. Diners ni
-    // aparece: ausente, no bloqueado.
-    await expect(board.locator('.board__pick [data-facet="general"]')).toBeVisible();
-    const tabTecnica = board.locator('.board__pick [data-facet="tecnica"]');
-    await expect(tabTecnica).toBeVisible();
-    await expect(board.locator('[data-facet="diners"]'), 'Diners: ausente, no bloqueado').toHaveCount(0);
+    // Un solo hilo vivo del equipo (General); las facetas vacías no se listan.
+    await expect(group.getByTestId('chat-archive-bar')).toHaveCount(0);
+    const general = group.locator('article[data-facet="general"]');
+    await expect(general.locator('.thread__compose textarea')).toBeVisible();
+    // La hoja no enfoca el compositor al abrir, para no levantar el teclado móvil.
+    await expect(general.locator('.thread__compose textarea')).not.toBeFocused();
+    // La garantía de audiencia y exclusión de sala va en la cabecera.
+    await expect(group.getByTestId('group-outside')).toContainText(/\d/);
 
-    // Al elegirlo, el hilo se abre debajo sin enfocar el compositor: un
-    // compositor enfocado crece y encogía la hoja bajo el dedo (fase 3).
-    await tabTecnica.click();
-    const tecnica = board.locator('article[data-facet="tecnica"]');
-    await expect(tecnica.locator('.thread__compose textarea')).toBeVisible();
-    await expect(tecnica.locator('.thread__compose textarea')).not.toBeFocused();
-    // La línea de audiencia va en el hilo abierto, sin plegar.
-    await expect(tecnica.locator('.thread__audience')).toContainText(/\d/);
-
-    await tecnica.locator('.thread__compose textarea').fill(BODY);
-    await tecnica.locator('.thread__compose select').selectOption(perfs[1].id);
+    await general.locator('.thread__compose textarea').fill(BODY);
+    await general.locator('.thread__compose select').selectOption(perfs[1].id);
     const posted = page.waitForResponse((r) => r.url().endsWith('/api/messages') && r.request().method() === 'POST');
-    await tecnica.getByRole('button', { name: /send|enviar|envoyer/i }).click();
+    await general.getByRole('button', { name: /send|enviar|envoyer/i }).click();
     const res = await posted;
     expect(res.status()).toBe(201);
     messageId = ((await res.json()) as { message: { id: string } }).message.id;
 
-    const msg = tecnica.locator('.msg', { hasText: BODY });
+    const msg = general.locator('.msg', { hasText: BODY });
     await expect(msg).toBeVisible({ timeout: 15_000 });
     // Habla de la segunda función (14 jun 2031), no de la que se mira.
     await expect(msg.locator('.tag-chip')).toContainText('14');
@@ -149,14 +142,14 @@ test.describe('el tablón del bolo (ADR-106)', () => {
     await msg.locator('.kebab').click();
     await page.getByRole('menuitem', { name: /edit|editar|modifier/i }).click();
     // En edición el cuerpo es un textarea, y `msg` (que se busca por su texto) deja de casar.
-    const edit = tecnica.locator('.msg__edit');
+    const edit = general.locator('.msg__edit');
     await edit.locator('textarea').fill(`${BODY} (corregido)`);
     await edit.getByRole('button', { name: /save|guardar|desar|enregistrer/i }).click();
-    await expect(tecnica.locator('.msg__text', { hasText: `${BODY} (corregido)` })).toBeVisible({ timeout: 15_000 });
+    await expect(general.locator('.msg__text', { hasText: `${BODY} (corregido)` })).toBeVisible({ timeout: 15_000 });
     await context.close();
   });
 
-  test('el admin, desde la función hermana, lo ve nuevo en el mismo hilo y ve Diners', async ({ page }) => {
+  test('el admin, desde la función hermana, lo ve nuevo en el mismo hilo', async ({ page }) => {
     test.setTimeout(60_000);
     test.skip(!messageId, 'needs the message of the previous test');
     await page.goto(`/h/playwright/performance/${perfs[1].slug}`);
@@ -164,12 +157,10 @@ test.describe('el tablón del bolo (ADR-106)', () => {
     // «Hablar» dice cuántos nuevos hay antes de abrirlo.
     await expect(page.getByTestId('pass-talk-count')).toBeVisible({ timeout: 15_000 });
     await page.getByTestId('pass-talk').click();
-    const board = page.locator('dialog[open] section.board');
-    const tecnica = board.locator('article[data-facet="tecnica"]');
-    // El hilo con nuevos es el que se abre; Diners, vacío, es otra pestaña.
-    await expect(tecnica.locator('.msg', { hasText: BODY })).toBeVisible();
-    await expect(tecnica.locator('.thread__new')).toBeVisible();
-    await expect(board.locator('article').first()).toHaveAttribute('data-facet', 'tecnica');
-    await expect(board.locator('.board__pick [data-facet="diners"]')).toBeVisible();
+    const group = page.locator('dialog[open] [data-testid="bolo-group"]');
+    const general = group.locator('article[data-facet="general"]');
+    await expect(general.locator('.msg', { hasText: BODY })).toBeVisible();
+    await expect(general.locator('.thread__new')).toBeVisible();
+    await expect(group.getByTestId('chat-archive-bar')).toHaveCount(0);
   });
 });

@@ -46,6 +46,8 @@
         back on reopen, with its own «Descartar»), so Esc and a click outside
         simply close: there is nothing to lose, nothing to ask. */
     keepsDraft?: boolean;
+    /** Do not auto-focus the first input on open (e.g. reading a chat or jumping to a pinned message). */
+    noAutoFocus?: boolean;
     onclose?: () => void;
     children?: Snippet;
     actions?: Snippet;
@@ -60,6 +62,7 @@
     closeOnBackdrop = true,
     dirty = false,
     keepsDraft = false,
+    noAutoFocus = false,
     onclose,
     children,
     actions,
@@ -102,7 +105,7 @@
     snapshot = snapshotControls(panelEl);
     const active = document.activeElement;
     const autofocused = active instanceof HTMLElement && active.hasAttribute('autofocus');
-    if (!autofocused) firstField(panelEl.querySelector<HTMLElement>('.dialog__body') ?? panelEl)?.focus();
+    if (!autofocused && !noAutoFocus) firstField(panelEl.querySelector<HTMLElement>('.dialog__body') ?? panelEl)?.focus();
   }
 
   $effect(() => {

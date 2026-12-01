@@ -190,10 +190,9 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     await expect(page).toHaveURL(/[?&]grupo=playwright(%2F|\/)/);
     const group = page.getByTestId('conversation-pane').getByTestId('bolo-group');
     await expect(group.locator('.msg', { hasText: NEW_BODY })).toBeVisible({ timeout: 30_000 });
-    // Quién lo lee, con nombres, y que la sala no está (ADR-177 § 6).
-    await expect(group.getByTestId('group-readers')).toContainText("Only the night's team");
-    await expect(group.getByTestId('group-outside')).toContainText('is not in this group');
-    // At rest the composer is only its box; its button comes out with the focus inside (ThreadBlock).
+    // Quién lo lee y garantía de que la sala no lo ve (ADR-177 § 6, Task 201).
+    await expect(group.getByTestId('group-readers')).toContainText(/team|Only you/i);
+    await expect(group.getByTestId('group-outside')).toContainText(/won’t see it|won't see it|is not in this group/i);
     await group.getByRole('textbox', { name: 'Write to the team…' }).focus();
     await expect(group.getByRole('button', { name: 'Send to the team' })).toBeVisible();
     expect((await read).status()).toBe(200);

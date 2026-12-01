@@ -24,6 +24,7 @@
   import FichaExpenses from './FichaExpenses.svelte';
   import FichaNote from './FichaNote.svelte';
   import FichaTalk from './FichaTalk.svelte';
+  import TeamChatSheet from '$lib/components/TeamChatSheet.svelte';
   import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
@@ -245,10 +246,17 @@
 
   let editOpen = $state(false);
   let noteOpen = $state(false);
+  let talkOpen = $state(false);
+  let talkHighlight = $state<string | null>(null);
   let showNote = $derived(noteOpen || Boolean(row?.notes?.trim()));
   $effect(() => {
     void id;
     noteOpen = false;
+    talkOpen = false;
+    talkHighlight = null;
+  });
+  $effect(() => {
+    if (!talkOpen) talkHighlight = null;
   });
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
@@ -489,7 +497,14 @@
       </div>
       <WhoGoes target="date" {id} workspaceId={row.project.workspace_id} commitments={row.commitments} compact editable={canEdit} {locale} />
       {#if row.performance_id && workspaceSlug}
-        <FichaTalk performanceId={row.performance_id} boardHref={`/h/${workspaceSlug}/performance/${row.performance_id}#board`} {locale} />
+        <FichaTalk
+          performanceId={row.performance_id}
+          project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null, initials: row.project.initials ?? null } : null}
+          venueName={row.venue_name ?? null}
+          onboard={(msgId) => { talkHighlight = msgId ?? null; talkOpen = true; }}
+          boardHref={`/h/${workspaceSlug}/performance/${row.performance_id}#board`}
+          {locale}
+        />
       {/if}
     </section>
   {/if}
@@ -645,6 +660,17 @@
     {#if isTrip}<PocketLine updatedAt={$query.dataUpdatedAt} {locale} testid="trip-pocket" />{/if}
 
     <EditDateDialog bind:open={editOpen} date={row} inSeries={Boolean(row.series_id)} />
+    {#if row.performance_id && workspaceSlug}
+      <TeamChatSheet
+        bind:open={talkOpen}
+        performanceId={row.performance_id}
+        {workspaceSlug}
+        {tz}
+        workspaceTz={space?.timezone ?? viewerTz}
+        highlightMessageId={talkHighlight}
+        {locale}
+      />
+    {/if}
     {#if Eat && eatOpen && eatTargets.length > 0 && row.project?.workspace_id}
       <Eat
         open={eatOpen}

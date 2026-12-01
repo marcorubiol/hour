@@ -71,6 +71,12 @@
     look?: 'board' | 'group';
     /** En un grupo, la sala que no lo lee (ADR-177 § 6); null, «la sala». */
     venue?: string | null;
+    /** Archivo de solo lectura (un hilo de faceta anterior, tarea 201): sin compositor ni menú. */
+    readonly?: boolean;
+    /** El mensaje al que se acaba de llegar (un fijado, un enlace): se ilumina un momento. */
+    highlightMessageId?: string | null;
+    /** En un grupo, la cabecera ya dice quién lo lee (siempre a la vista): la línea del pie queda solo para el lector de pantalla. */
+    readsInHead?: boolean;
     locale: Locale;
     onchange: () => void;
   }
@@ -91,6 +97,9 @@
     heading = 'name',
     look = 'board',
     venue = null,
+    readonly = false,
+    highlightMessageId = null,
+    readsInHead = false,
     locale,
     onchange,
   }: Props = $props();
@@ -143,9 +152,15 @@
     onError: (err) => messageFailed(err, 'threads.not_sent', locale),
   });
 
-  /** En un grupo Intro envía, como en una app de mensajería; en el tablón, ⌘/Ctrl+Intro. */
+  /**
+   * En un grupo, como en una app de mensajería: con teclado, Intro envía y
+   * Mayús+Intro salta de línea; en una pantalla táctil Intro salta de línea y
+   * envía el botón. En el tablón, ⌘/Ctrl+Intro.
+   */
+  let isTouch = $derived(typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches);
+
   function onKey(e: KeyboardEvent) {
-    if (look === 'group' && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    if (look === 'group' && !isTouch && e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
       return;
@@ -213,9 +228,11 @@
           message={m}
           author={(m.author_id && authors[m.author_id]) || ''}
           mine={m.author_id === me}
-          about={perf ? performanceTag(perf, locale, tz) : undefined}
+          about={performances.length > 1 && perf ? performanceTag(perf, locale, tz) : undefined}
           newBefore={m.id === dividerId}
           look={look === 'group' ? 'bubble' : 'row'}
+          {readonly}
+          highlighted={highlightMessageId === m.id}
           {locale}
           {onchange}
         />
@@ -223,40 +240,79 @@
     </ol>
   {/if}
 
-  <form class="thread__compose" class:thread__compose--filled={body.trim() !== ''} onsubmit={send}>
-    {#if look === 'group'}
+  {#if readonly}
+    <!-- An archive is read, not written (tarea 201). -->
+  {:else if look === 'group'}
+    <form class="thread__compose thread__compose--bar" onsubmit={send}>
       <!-- Quién lo lee, antes de escribir (ADR-177 § 6). -->
-      <p class="thread__reads" id={`${headingId}-reads`} data-testid="group-reads">
+      <p class="thread__reads" class:visually-hidden={readsInHead} id={`${headingId}-reads`} data-testid="group-reads">
         {#if audience}{audience.count === 1
             ? t('thread.group_reads_one', locale)
             : t('thread.group_reads', locale, { n: audience.count })}{' '}{/if}<strong
           >{venue ? t('thread.group_venue_off', locale, { venue }) : t('thread.group_venue_off_none', locale)}</strong
         >
       </p>
-    {/if}
-    <textarea
-      rows="1"
-      maxlength={MESSAGE_MAX}
-      placeholder={look === 'group' ? t('thread.team_placeholder', locale) : t('threads.write_in', locale, { name })}
-      aria-label={look === 'group' ? t('thread.team_placeholder', locale) : t('threads.write_in', locale, { name })}
-      aria-describedby={look === 'group' ? `${headingId}-reads` : undefined}
-      bind:value={body}
-      bind:this={composer}
-      onkeydown={onKey}
-    ></textarea>
-    <div class="thread__compose-row">
-      {#if perfOptions.length > 0}
-        <select bind:value={aboutPerf} aria-label={t('threads.about_label', locale)}>
-          {#each perfOptions as o (o.value)}
-            <option value={o.value}>{o.label}</option>
-          {/each}
-        </select>
+      {#if perfOptions.length > 0 && performances.length > 1}
+        <label class="thread__about">
+          <span class="visually-hidden">{t('threads.about_label', locale)}</span>
+          <select bind:value={aboutPerf} aria-label={t('threads.about_label', locale)}>
+            {#each perfOptions as o (o.value)}
+              <option value={o.value}>{o.label}</option>
+            {/each}
+          </select>
+        </label>
       {/if}
-      <Button type="submit" size="xs" loading={$postMutation.isPending} disabled={!body.trim()}>
-        {look === 'group' ? t('thread.group_send', locale) : t('threads.send', locale)}
-      </Button>
-    </div>
-  </form>
+      <div class="thread__bar">
+        <textarea
+          rows="1"
+          maxlength={MESSAGE_MAX}
+          placeholder={t('thread.team_placeholder', locale)}
+          aria-label={t('thread.team_placeholder', locale)}
+          aria-describedby={`${headingId}-reads`}
+          enterkeyhint={isTouch ? 'enter' : 'send'}
+          bind:value={body}
+          bind:this={composer}
+          onkeydown={onKey}
+        ></textarea>
+        <button
+          type="submit"
+          class="btn--primary thread__send"
+          aria-label={t('thread.group_send', locale)}
+          title={t('thread.group_send', locale)}
+          aria-busy={$postMutation.isPending || undefined}
+          disabled={!body.trim() || $postMutation.isPending}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
+            ><path d="M12 19V5" /><path d="m5 12 7-7 7 7" /></svg
+          >
+        </button>
+      </div>
+    </form>
+  {:else}
+    <form class="thread__compose" class:thread__compose--filled={body.trim() !== ''} onsubmit={send}>
+      <textarea
+        rows="1"
+        maxlength={MESSAGE_MAX}
+        placeholder={t('threads.write_in', locale, { name })}
+        aria-label={t('threads.write_in', locale, { name })}
+        bind:value={body}
+        bind:this={composer}
+        onkeydown={onKey}
+      ></textarea>
+      <div class="thread__compose-row">
+        {#if perfOptions.length > 0}
+          <select bind:value={aboutPerf} aria-label={t('threads.about_label', locale)}>
+            {#each perfOptions as o (o.value)}
+              <option value={o.value}>{o.label}</option>
+            {/each}
+          </select>
+        {/if}
+        <Button type="submit" size="xs" loading={$postMutation.isPending} disabled={!body.trim()}>
+          {t('threads.send', locale)}
+        </Button>
+      </div>
+    </form>
+  {/if}
 </article>
 
 <style>
@@ -290,7 +346,11 @@
       font-size: var(--text-xs);
     }
 
-    .thread__audience,
+    .thread__audience {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+    }
 
     .thread__list {
       display: flex;
@@ -315,12 +375,60 @@
       color: var(--heading-color);
       font-weight: 500;
     }
+    /* The group's composer: a messaging app's bar pinned at the foot, the
+       field growing up to five lines and the round send button beside it. */
     .thread--group .thread__compose {
       margin-block-start: auto;
       position: sticky;
-      inset-block-end: var(--shell-foot);
-      padding-block: var(--space-s);
-      background: var(--bg);
+      inset-block-end: var(--group-compose-foot, var(--shell-foot));
+      z-index: 1;
+      gap: var(--space-2xs);
+      padding-block: var(--space-xs) var(--group-compose-pad-end, var(--space-s));
+      background: var(--group-canvas, var(--bg));
+    }
+    .thread__reads {
+      font-size: var(--text-xs);
+    }
+    .thread__about select {
+      inline-size: auto;
+      max-inline-size: 100%;
+      padding-block: var(--space-2xs);
+      padding-inline: var(--space-s);
+      border-radius: var(--radius-circle);
+      font-size: var(--text-xs);
+    }
+    .thread__bar {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--space-xs);
+    }
+    .thread--group .thread__bar textarea {
+      flex: 1;
+      min-inline-size: 0;
+      min-block-size: var(--field-size);
+      max-block-size: calc(5lh + 2 * var(--space-xs));
+      padding-block: var(--space-xs);
+      padding-inline: var(--space-m);
+      overflow-y: auto;
+      border-radius: calc(var(--field-size) / 2);
+      field-sizing: content;
+      resize: none;
+    }
+    .thread__send {
+      display: inline-grid;
+      flex: none;
+      place-items: center;
+      inline-size: var(--field-size);
+      block-size: var(--field-size);
+      padding: 0;
+      border-radius: var(--radius-circle);
+    }
+    .thread__send svg {
+      inline-size: 55%;
+      block-size: 55%;
+    }
+    .thread__send:disabled {
+      opacity: 0.35;
     }
     .thread__compose {
       display: flex;
