@@ -12,11 +12,23 @@
 (function () {
   try {
     var root = document.documentElement;
-    // One style (tarea 132): only the crash test `stress` is set by hand; a
-    // style that was removed is not applied, and its key goes.
+    // Token themes (tarea 192): five user themes plus the hidden crash test `stress`.
     var theme = localStorage.getItem('hour_theme');
-    if (theme === 'stress') root.setAttribute('data-theme', theme);
-    else if (theme) localStorage.removeItem('hour_theme');
+    if (
+      theme === 'monocromo' ||
+      theme === 'punk' ||
+      theme === 'teatro' ||
+      theme === 'custom' ||
+      theme === 'stress'
+    ) {
+      root.setAttribute('data-theme', theme);
+      if (theme === 'custom') {
+        var hue = Number(localStorage.getItem('hour_theme_hue'));
+        if (isFinite(hue)) root.style.setProperty('--theme-hue', String(((Math.round(hue) % 360) + 360) % 360));
+      }
+    } else if (theme) {
+      localStorage.removeItem('hour_theme');
+    }
     var saved = localStorage.getItem('hour_mode');
     var mode = saved === 'light' || saved === 'dark' ? saved : 'system';
     var dark =

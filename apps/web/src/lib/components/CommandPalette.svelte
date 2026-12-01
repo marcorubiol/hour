@@ -91,6 +91,8 @@
     onPickAction: (action: CreateAction) => void;
     /** A «crear» row: the shell opens its dialog. */
     onCreate: (create: PaletteCreate) => void;
+    /** ⇧↵ in Añadir mode (163 fase 3): save typed text directly as an unplaced note. */
+    onJot?: (body: string) => void;
     /** What the spaces on screen take from the person (`$lib/workspace-role`):
         a guest of a bolo makes no task, no project and no line there. */
     canTask?: boolean;
@@ -106,6 +108,7 @@
     onApplyScope,
     onPickAction,
     onCreate,
+    onJot,
     canTask = true,
     canProject = true,
     canLine = true,
@@ -830,6 +833,12 @@
       }
     } else if (e.key === 'Enter') {
       e.preventDefault();
+      if (mode === 'add' && e.shiftKey && can.note && onJot && query.trim()) {
+        const text = query.trim();
+        open = false;
+        onJot(text);
+        return;
+      }
       const r = flatRows[cur];
       // ↵ does what the click does; ⌘↵ opens; ⇧↵ narrows (search) or
       // applies the built scope (filter). See `enterAct`.
@@ -1033,6 +1042,22 @@
             <span class="keys"><b>⇧↵</b> {t('palette.hint_apply', locale)}</span>
           {:else if mode === 'add'}
             <span class="keys"><b>↵</b> {t('palette.add_hint', locale)}</span>
+            {#if can.note && onJot && query.trim()}
+              <button
+                type="button"
+                class="cmdk__jot"
+                onclick={() => {
+                  const text = query.trim();
+                  open = false;
+                  onJot(text);
+                }}
+                data-testid="palette-jot"
+              >
+                <b>⇧↵</b> {t('palette.jot_hint', locale)}
+              </button>
+            {:else if can.note && onJot}
+              <span class="keys"><b>⇧↵</b> {t('palette.jot_hint', locale)}</span>
+            {/if}
           {:else}
             <span class="keys"><b>↵</b> {t('palette.open', locale)}</span>
             <span class="keys"><b>⇧↵</b> {t('palette.narrow', locale)}</span>
@@ -1060,6 +1085,22 @@
     block-size: 1rem;
     font-size: var(--text-s);
     color: var(--text-faint);
+  }
+  .cmdk__jot {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    padding-block: var(--line-hairline);
+    padding-inline: var(--space-xs);
+    border: var(--line-hairline) solid var(--border-color-dark);
+    border-radius: var(--btn-border-radius);
+    background: none;
+    color: var(--text-color);
+    font: inherit;
+    cursor: pointer;
+  }
+  .cmdk__jot:hover {
+    background: var(--bg-hover);
   }
 
   /* The top layer's box, and nothing of its own: the scrim draws. */

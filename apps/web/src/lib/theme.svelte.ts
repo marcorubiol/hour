@@ -29,11 +29,23 @@
 import { getContext, onDestroy, setContext } from 'svelte';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
+export type ThemeId = 'editorial-sobrio' | 'monocromo' | 'punk' | 'teatro' | 'custom' | 'stress';
 type ResolvedMode = 'light' | 'dark';
 
 const MODE_KEY = 'hour_mode';
 const THEME_KEY = 'hour_theme';
-const DEFAULT_THEME = 'editorial-sobrio';
+const HUE_KEY = 'hour_theme_hue';
+export const DEFAULT_THEME: ThemeId = 'editorial-sobrio';
+export const DEFAULT_THEME_HUE = 275;
+
+/** Themes offered in settings (192). `stress` stays hidden for testing. */
+export const USER_THEMES: readonly Exclude<ThemeId, 'stress'>[] = [
+	'editorial-sobrio',
+	'monocromo',
+	'punk',
+	'teatro',
+	'custom',
+];
 
 function systemPrefersDark(): boolean {
 	if (typeof matchMedia === 'undefined') return false;
@@ -48,19 +60,33 @@ function readSavedMode(): ThemeMode {
 }
 
 /** The styles that exist. Anything else saved is a style that was removed. */
-const THEMES = new Set([DEFAULT_THEME, 'stress']);
+const THEMES = new Set<string>([...USER_THEMES, 'stress']);
 
 /** A saved style that no longer exists is the default; its key goes. */
-export function knownTheme(saved: string | null): string {
-	return saved && THEMES.has(saved) ? saved : DEFAULT_THEME;
+export function knownTheme(saved: string | null): ThemeId {
+	return saved && THEMES.has(saved) ? (saved as ThemeId) : DEFAULT_THEME;
 }
 
-function readSavedTheme(): string {
+export function normalizeHue(raw: number | string | null | undefined): number {
+	if (raw === null || raw === undefined || raw === '') return DEFAULT_THEME_HUE;
+	const n = typeof raw === 'number' ? raw : Number(raw);
+	if (!Number.isFinite(n)) return DEFAULT_THEME_HUE;
+	const mod = Math.round(n) % 360;
+	return mod < 0 ? mod + 360 : mod;
+}
+
+function readSavedTheme(): ThemeId {
 	if (typeof localStorage === 'undefined') return DEFAULT_THEME;
 	const saved = localStorage.getItem(THEME_KEY);
 	const theme = knownTheme(saved);
 	if (saved && theme !== saved) localStorage.removeItem(THEME_KEY);
 	return theme;
+}
+
+function readSavedHue(): number {
+	if (typeof localStorage === 'undefined') return DEFAULT_THEME_HUE;
+	const saved = localStorage.getItem(HUE_KEY);
+	return saved === null ? DEFAULT_THEME_HUE : normalizeHue(saved);
 }
 
 function resolveMode(mode: ThemeMode): ResolvedMode {
@@ -76,13 +102,18 @@ function applyMode(resolved: ResolvedMode): void {
 	}
 }
 
-function applyTheme(theme: string): void {
+function applyTheme(theme: ThemeId): void {
 	if (typeof document === 'undefined') return;
 	if (theme && theme !== DEFAULT_THEME) {
 		document.documentElement.setAttribute('data-theme', theme);
 	} else {
 		document.documentElement.removeAttribute('data-theme');
 	}
+}
+
+function applyHue(hue: number): void {
+	if (typeof document === 'undefined') return;
+	document.documentElement.style.setProperty('--theme-hue', String(hue));
 }
 
 function startSwap(fn: () => void): void {
@@ -98,12 +129,14 @@ function startSwap(fn: () => void): void {
 
 class ThemeStore {
 	mode = $state<ThemeMode>('system');
-	theme = $state<string>(DEFAULT_THEME);
+	theme = $state<ThemeId>(DEFAULT_THEME);
+	hue = $state<number>(DEFAULT_THEME_HUE);
 	resolvedMode = $derived<ResolvedMode>(resolveMode(this.mode));
 
-	constructor(initialMode: ThemeMode, initialTheme: string) {
+	constructor(initialMode: ThemeMode, initialTheme: ThemeId, initialHue: number) {
 		this.mode = initialMode;
 		this.theme = initialTheme;
+		this.hue = initialHue;
 	}
 
 	setMode(mode: ThemeMode): void {
@@ -121,7 +154,22 @@ class ThemeStore {
 			if (theme === DEFAULT_THEME) localStorage.removeItem(THEME_KEY);
 			else localStorage.setItem(THEME_KEY, theme);
 		}
-		startSwap(() => applyTheme(theme));
+		startSwap(() => {
+			applyTheme(theme);
+			if (theme === 'custom') applyHue(this.hue);
+		});
+	}
+
+	setHue(next: number): void {
+		const hue = normalizeHue(next);
+		this.hue = hue;
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem(HUE_KEY, String(hue));
+		}
+		applyHue(hue);
+		if (this.theme !== 'custom') {
+			this.setTheme('custom');
+		}
 	}
 
 	/** Flip light ↔ dark based on what's currently visible (ignores 'system' saved state). */
@@ -133,7 +181,7 @@ class ThemeStore {
 const KEY = Symbol('theme');
 
 export function provideTheme(): ThemeStore {
-	const store = new ThemeStore(readSavedMode(), readSavedTheme());
+	const store = new ThemeStore(readSavedMode(), readSavedTheme(), readSavedHue());
 	setContext(KEY, store);
 
 	// When mode === 'system', subscribe to OS changes so the app flips live.

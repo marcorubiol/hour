@@ -24,7 +24,7 @@ const NOTE_SELECT =
 
 const BodySchema = v.object({
   body: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(4000)),
-  on_day: v.pipe(v.string(), v.isoDate()),
+  on_day: v.optional(v.nullable(v.pipe(v.string(), v.isoDate()))),
   workspace_id: v.optional(v.pipe(v.string(), v.uuid())),
   project_id: v.optional(v.pipe(v.string(), v.uuid())),
   line_id: v.optional(v.pipe(v.string(), v.uuid())),
@@ -42,20 +42,28 @@ export const GET: RequestHandler = async ({ url, request, platform, locals }) =>
   const jwt = extractAccessToken(request);
   if (!jwt) return json({ error: 'missing_authorization' }, 401);
 
+  const unplaced = url.searchParams.get('unplaced') === '1';
   const from = url.searchParams.get('from') ?? '';
   const to = url.searchParams.get('to') ?? '';
-  if (!ISO_DAY.test(from) || !ISO_DAY.test(to) || to < from) {
+  if (!unplaced && (!ISO_DAY.test(from) || !ISO_DAY.test(to) || to < from)) {
     return json({ error: 'invalid_range' }, 400);
   }
 
   try {
-    const search = new URLSearchParams({
-      select: NOTE_SELECT,
-      on_day: `gte.${from}`,
-      deleted_at: 'is.null',
-      order: 'on_day.asc,created_at.asc',
-    });
-    search.append('on_day', `lte.${to}`);
+    const search = unplaced
+      ? new URLSearchParams({
+          select: NOTE_SELECT,
+          on_day: 'is.null',
+          deleted_at: 'is.null',
+          order: 'created_at.desc',
+        })
+      : new URLSearchParams({
+          select: NOTE_SELECT,
+          on_day: `gte.${from}`,
+          deleted_at: 'is.null',
+          order: 'on_day.asc,created_at.asc',
+        });
+    if (!unplaced) search.append('on_day', `lte.${to}`);
     // Lo que trae una importación de contactos (138) vive en la ficha de cada
     // persona, no en el margen del día en que se importó. Mientras la base no
     // tenga la columna (migración 20261113100000 sin aplicar), sin el filtro.
@@ -105,7 +113,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
   try {
     const { data } = await pgPostRpc(env, 'create_note', jwt, {
       p_body: input.body,
-      p_on_day: input.on_day,
+      p_on_day: input.on_day ?? null,
       p_workspace_id: input.workspace_id ?? null,
       p_project_id: input.project_id ?? null,
       p_line_id: input.line_id ?? null,

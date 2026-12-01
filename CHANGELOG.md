@@ -6,6 +6,11 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Retirar aviso en «Llego tarde», apuntes «Sin colocar» y cinco temas por tokens, 01-12** (tareas 181, 163 fase 3, 192; migraciones aditivas `20261202100000_late_notice_withdraw.sql` y `20261202110000_note_unplaced.sql`):
+  - **Retirar aviso en «Llego tarde» (181):** quien avisó desde la app o desde su hoja pública personal puede retirar el aviso (`Retirar aviso`) si ya no llega tarde o pulsó por error; desaparece de la banda de Hoy y de la hoja sin borrar el rastro de auditoría (`withdrawn_at`).
+  - **Apunte suelto y bandeja «Sin colocar» (163 fase 3):** en la puerta «Añadir» (`+` / `n`), pulsar `⇧↵` (o el botón «Apunte suelto») guarda lo escrito como nota privada sin día (`on_day = null`); también puede dejarse la fecha vacía en «Nueva nota privada». Aparecen en la bandeja **«Sin colocar»** de Hoy (oculta cuando está vacía) para colocarlas en Hoy, elegir día o borrarlas.
+  - **Temas por tokens (192):** en Ajustes › Perfil › Apariencia hay cinco estilos construidos solo por tokens —**Estándar**, **Blanco y negro**, **Punk**, **Escena** y **A tu color** (con selector de tono principal `0°–359°`)— combinables con claro, oscuro o sistema.
+
 - **Dossier Sereno 5++, marca `h·`, alojamiento en hoja blanca y doble pase en la escaleta, 01-12** (ADR-322; sin migración):
   - **Dossier Sereno 5++ y marca `h·` (Pulso):** columna derecha editorial con matriz 2×2 (Hoja de ruta · Sala · Papeles · Cuentas) y detalle en el sitio sin cambiar de pantalla; nueva marca `h·` adoptada como icono de Hour (favicon, PWA y sugerencias de la app).
   - **Alojamiento:** fila guardada estricta de dos líneas en la escaleta (`Noche` + hotel al mismo tamaño que el resto de paradas; dirección clicable `↗` al mapa + entrada/noches solo si aportan), tocar la fila abre un diálogo limpio en papel blanco sin cajas anidadas (un solo botón `Editar`, fechas Entrada → Salida clicables sincronizadas con `− 1 noche +`, chips estructurados de habitaciones Individual/Doble/Triple, quién paga, horarios y notas, y buscador Geoapify filtrado a alojamientos).

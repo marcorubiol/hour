@@ -64,11 +64,19 @@
   let minutes = $state<number | null>(null);
   let note = $state('');
   let sending = $state(false);
+  let withdrawing = $state(false);
   let failed = $state<string | null>(null);
   /** What this page just sent, before the sheet is read again. */
   let sent = $state<PublicLateNotice | null>(null);
+  /** Optimistic hide right after withdrawing, until `late.last` refreshes to null. */
+  let withdrawnId = $state<string | null>(null);
 
-  let last = $derived(sent ?? late.last);
+  let last = $derived.by(() => {
+    const cur = sent ?? late.last;
+    if (!cur) return null;
+    const key = cur.id ?? cur.created_at;
+    return withdrawnId !== null && withdrawnId === key ? null : cur;
+  });
   let milestone = $derived(nextMilestone(moments, now ?? new Date()));
   let eta = $derived(lateEta(milestone?.at, minutes));
 
@@ -127,12 +135,48 @@
         const body = (await res.json()) as { notice: PublicLateNotice };
         sent = body.notice;
       }
+      withdrawnId = null;
       open = false;
       onsent();
     } catch {
       failed = 'late.error';
     } finally {
       sending = false;
+    }
+  }
+
+  async function withdraw() {
+    if (withdrawing || !last) return;
+    withdrawing = true;
+    failed = null;
+    const target = last;
+    try {
+      if (performanceId && target.id) {
+        const ok = await mutateJSON('POST', `/api/late-notices/${encodeURIComponent(target.id)}/withdraw`, {})
+          .then(() => true)
+          .catch(() => false);
+        if (!ok) {
+          failed = 'late.withdraw_failed';
+          return;
+        }
+      } else if (token) {
+        const res = await fetch(`/api/public/roadsheet/${encodeURIComponent(token)}/late/withdraw`, {
+          method: 'POST',
+        });
+        if (!res.ok) {
+          failed = 'late.withdraw_failed';
+          return;
+        }
+      } else {
+        return;
+      }
+      withdrawnId = target.id ?? target.created_at;
+      sent = null;
+      onsent();
+    } catch {
+      failed = 'late.withdraw_failed';
+    } finally {
+      withdrawing = false;
     }
   }
 </script>
@@ -208,8 +252,16 @@
             : t('late.seen_someone', locale)
           : t('late.not_seen', locale)}
       </p>
+      {#if failed}<p class="late__fail" role="alert">{t(failed, locale)}</p>{/if}
       {#if late.open}
-        <Button size="xs" variant="secondary" onclick={start}>{t('late.change', locale)}</Button>
+        <div class="late__acts" data-testid="roadsheet-late-acts">
+          <Button size="xs" variant="secondary" onclick={start}>{t('late.change', locale)}</Button>
+          {#if token || (performanceId && last.id)}
+            <Button size="xs" variant="quiet" loading={withdrawing} onclick={withdraw}>
+              {t('late.withdraw', locale)}
+            </Button>
+          {/if}
+        </div>
       {/if}
       {@render outs(last.minutes, last.milestone)}
     </div>

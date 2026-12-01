@@ -63,6 +63,10 @@
   import { bootDone } from '$lib/boot';
   import { SPACE_ASKED_KEY, signupSpace, spaceAsk, untouched } from '$lib/first-day';
   import { hasSeen } from '$lib/help';
+  import { mutateJSON } from '$lib/api';
+  import { addToast } from '$lib/components/Toast.svelte';
+  import { toastCreated } from '$lib/created';
+  import { noteFallback, noteFallbackBody } from '$lib/note';
   import { help, ensureHelp, markHelpSeen } from '$lib/help-seen.svelte';
   import { createEventType, scopeCreatePresets, scopeTaskTarget, type PaletteCreate } from '$lib/palette-create';
   import type { CreatedPerformance } from '$lib/plan-create';
@@ -816,6 +820,36 @@
     else if (c.kind === 'note') creation.openNote({ body: c.title });
     else creation.openEvent({ type: createEventType(c.kind), title: c.title });
   }
+  /** 163 fase 3: ⇧↵ in Añadir mode saves a loose note directly into «Sin colocar». */
+  async function onJot(body: string) {
+    const trimmed = body.trim();
+    if (!trimmed) return;
+    const first = wsItems.filter((w) => w.id === createPresets.workspaceId);
+    const fb = noteFallback(createScope, [...first, ...wsItems.filter((w) => w.id !== createPresets.workspaceId)], locale);
+    try {
+      const res = await mutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
+        body: trimmed,
+        on_day: null,
+        ...noteFallbackBody(fb),
+      });
+      await shellQueryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+      const id = res?.note?.id;
+      const away = page.url.pathname !== '/h/today';
+      toastCreated({
+        open: away ? () => void goto('/h/today') : undefined,
+        locale,
+        message: t('note.saved_unplaced', locale),
+        undo: id
+          ? async () => {
+              await mutateJSON('DELETE', `/api/notes/${encodeURIComponent(id)}`);
+              await shellQueryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+            }
+          : undefined,
+      });
+    } catch (err) {
+      addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('planner.note_save_error', locale) });
+    }
+  }
   /** Adding stays where you are (ADR-139 p3); the notice's «Abrir» goes to
       the new performance's page, only when asked. */
   async function openCreatedPerformance(perf: CreatedPerformance) {
@@ -1047,6 +1081,7 @@
       {onApplyScope}
       {onPickAction}
       {onCreate}
+      {onJot}
       {canTask}
       {canProject}
       {canLine}

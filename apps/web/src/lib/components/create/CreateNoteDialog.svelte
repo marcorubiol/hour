@@ -68,6 +68,7 @@
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ['planner-agenda-notes'] }),
       queryClient.invalidateQueries({ queryKey: ['planner-day-notes'] }),
+      queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] }),
     ]);
   }
 
@@ -75,20 +76,19 @@
     mutationFn: () =>
       mutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
         body: text.trim(),
-        on_day: onDay,
+        on_day: onDay || null,
         ...noteFallbackBody(fallback),
       }),
     onSuccess: (res) => {
       open = false;
       void refresh();
       const id = res?.note?.id;
-      // Inside the Planner the note is already on screen: no «Abrir».
       const day = onDay;
-      const away = !page.url.pathname.startsWith('/h/planner');
+      const away = day ? !page.url.pathname.startsWith('/h/planner') : page.url.pathname !== '/h/today';
       toastCreated({
-        open: away ? () => void goto(plannerDayHref('day', day)) : undefined,
+        open: away ? () => void goto(day ? plannerDayHref('day', day) : '/h/today') : undefined,
         locale,
-        message: t('note.saved', locale),
+        message: t(day ? 'note.saved' : 'note.saved_unplaced', locale),
         undo: id
           ? async () => {
               await mutateJSON('DELETE', `/api/notes/${encodeURIComponent(id)}`);
@@ -105,7 +105,6 @@
     if ($create.isPending) return;
     formErrors.clear();
     if (!text.trim()) formErrors.set(bodyId, t('form.required', locale));
-    if (!onDay) formErrors.set(dayId, t('form.required', locale));
     if (formErrors.any) return void formErrors.focusFirst();
     $create.mutate();
   }
@@ -134,7 +133,14 @@
       helper={t('note.about', locale, { name: fallback.label })}
       error={formErrors.of(bodyId)}
     />
-    <Input id={dayId} label={t('perf.date', locale)} type="date" bind:value={onDay} required error={formErrors.of(dayId)} />
+    <Input
+      id={dayId}
+      label={t('perf.date', locale)}
+      type="date"
+      bind:value={onDay}
+      helper={t('note.day_optional_hint', locale)}
+      error={formErrors.of(dayId)}
+    />
     <button type="submit" hidden aria-hidden="true"></button>
   </form>
   {#snippet actions()}

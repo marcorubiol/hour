@@ -36,6 +36,7 @@ export interface LateMilestone {
 
 /** The last notice of the holder today, as the public sheet gets it. */
 export interface PublicLateNotice {
+  id?: string;
   created_at: string;
   minutes: number | null;
   milestone: LateMilestone | null;

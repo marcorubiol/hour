@@ -1388,6 +1388,132 @@
   }
 
   /* ============================================================ */
+  /* THEMES (192) — pure token overrides, light & dark orthogonal */
+  /* ============================================================ */
+
+  :root {
+    --theme-hue: 275;
+    --swatch-editorial: oklch(35% 0.13 275);
+    --swatch-monocromo: oklch(22% 0 0);
+    --swatch-punk: oklch(54% 0.24 5);
+    --swatch-teatro: oklch(42% 0.14 20);
+    --swatch-custom: oklch(46% 0.16 var(--theme-hue));
+  }
+
+  /* ── Blanco y negro (monocromo) ─────────────────────────────── */
+  :root[data-theme="monocromo"] {
+    --primary: oklch(20% 0 0);
+    --base: oklch(99% 0 0);
+    --neutral: oklch(18% 0 0);
+    --info: oklch(32% 0 0);
+    --success: oklch(30% 0 0);
+    --warning: oklch(38% 0 0);
+    --danger: oklch(26% 0 0);
+    --surface-focus: oklch(15% 0 0);
+    --surface-focus-ink: oklch(98% 0 0);
+    --radius: 0.125rem;
+    --radius-s: 0.125rem;
+    --radius-m: 0.25rem;
+    --radius-l: 0.25rem;
+    --btn-border-radius: 0.125rem;
+    --accent-custom-c: 0;
+    --accent-track-c: 0;
+    --tag-amber-bg: oklch(93% 0 0); --tag-amber-fg: oklch(22% 0 0);
+    --tag-blue-bg: oklch(93% 0 0); --tag-blue-fg: oklch(22% 0 0);
+    --tag-teal-bg: oklch(93% 0 0); --tag-teal-fg: oklch(22% 0 0);
+    --tag-green-bg: oklch(93% 0 0); --tag-green-fg: oklch(22% 0 0);
+    --tag-purple-bg: oklch(93% 0 0); --tag-purple-fg: oklch(22% 0 0);
+    --tag-red-bg: oklch(90% 0 0); --tag-red-fg: oklch(15% 0 0);
+  }
+  :root[data-theme="monocromo"][data-mode="dark"] {
+    --primary: oklch(92% 0 0);
+    --base: oklch(14% 0 0);
+    --neutral: oklch(90% 0 0);
+    --bg-dark: oklch(90% 0 0);
+    --bg-ultra-dark: oklch(96% 0 0);
+    --info: oklch(84% 0 0);
+    --success: oklch(84% 0 0);
+    --warning: oklch(88% 0 0);
+    --danger: oklch(92% 0 0);
+    --surface-focus: oklch(22% 0 0);
+    --surface-focus-ink: oklch(98% 0 0);
+    --tag-amber-bg: oklch(24% 0 0); --tag-amber-fg: oklch(88% 0 0);
+    --tag-blue-bg: oklch(24% 0 0); --tag-blue-fg: oklch(88% 0 0);
+    --tag-teal-bg: oklch(24% 0 0); --tag-teal-fg: oklch(88% 0 0);
+    --tag-green-bg: oklch(24% 0 0); --tag-green-fg: oklch(88% 0 0);
+    --tag-purple-bg: oklch(24% 0 0); --tag-purple-fg: oklch(88% 0 0);
+    --tag-red-bg: oklch(28% 0 0); --tag-red-fg: oklch(94% 0 0);
+  }
+
+  /* ── Punk (fanzine / cartel de sala) ────────────────────────── */
+  :root[data-theme="punk"] {
+    --primary: oklch(52% 0.24 5);
+    --base: oklch(96% 0.016 95);
+    --neutral: oklch(16% 0.015 30);
+    --surface-focus: oklch(18% 0.04 5);
+    --surface-focus-ink: oklch(97% 0.012 95);
+    --heading-text-transform: uppercase;
+    --heading-letter-spacing: 0.03em;
+    --font-display: var(--font-mono);
+    --radius: 0px;
+    --radius-s: 0px;
+    --radius-m: 0px;
+    --radius-l: 0px;
+    --btn-border-radius: 0px;
+    --border-color-dark: color-mix(in oklch, var(--neutral) 45%, transparent);
+    --border-color-light: color-mix(in oklch, var(--neutral) 22%, transparent);
+    --box-shadow-1: 2px 2px 0 0 color-mix(in oklch, var(--neutral) 35%, transparent);
+    --box-shadow-2: 3px 3px 0 0 color-mix(in oklch, var(--neutral) 45%, transparent);
+  }
+  :root[data-theme="punk"][data-mode="dark"] {
+    --primary: oklch(68% 0.23 5);
+    --base: oklch(16% 0.012 30);
+    --neutral: oklch(92% 0.014 95);
+    --surface-focus: oklch(24% 0.075 5);
+    --surface-focus-ink: oklch(98% 0.01 95);
+    --border-color-dark: color-mix(in oklch, var(--primary) 55%, transparent);
+    --border-color-light: color-mix(in oklch, var(--neutral) 24%, transparent);
+    --box-shadow-1: 2px 2px 0 0 color-mix(in oklch, var(--primary) 45%, transparent);
+    --box-shadow-2: 3px 3px 0 0 color-mix(in oklch, var(--primary) 55%, transparent);
+  }
+
+  /* ── Escena (teatro / terciopelo cálido) ────────────────────── */
+  :root[data-theme="teatro"] {
+    --primary: oklch(42% 0.14 20);
+    --base: oklch(96.5% 0.014 75);
+    --neutral: oklch(26% 0.02 35);
+    --surface-focus: oklch(24% 0.055 20);
+    --surface-focus-ink: oklch(96% 0.015 75);
+    --radius: 0.5rem;
+    --radius-m: 0.75rem;
+    --radius-l: 1rem;
+    --btn-border-radius: 0.5rem;
+  }
+  :root[data-theme="teatro"][data-mode="dark"] {
+    --primary: oklch(72% 0.13 28);
+    --base: oklch(19% 0.018 30);
+    --neutral: oklch(86% 0.014 70);
+    --surface-focus: oklch(26% 0.06 20);
+    --surface-focus-ink: oklch(96% 0.012 75);
+  }
+
+  /* ── A tu color (custom, driven by --theme-hue 0..360) ──────── */
+  :root[data-theme="custom"] {
+    --primary: oklch(40% 0.16 var(--theme-hue));
+    --base: oklch(97.5% 0.008 var(--theme-hue));
+    --neutral: oklch(26% 0.016 var(--theme-hue));
+    --surface-focus: oklch(25% 0.06 var(--theme-hue));
+    --surface-focus-ink: oklch(97% 0.008 var(--theme-hue));
+  }
+  :root[data-theme="custom"][data-mode="dark"] {
+    --primary: oklch(72% 0.14 var(--theme-hue));
+    --base: oklch(20% 0.016 var(--theme-hue));
+    --neutral: oklch(85% 0.01 var(--theme-hue));
+    --surface-focus: oklch(27% 0.065 var(--theme-hue));
+    --surface-focus-ink: oklch(97% 0.008 var(--theme-hue));
+  }
+
+  /* ============================================================ */
   /* THEME — stress (the crash test, never offered in the UI)       */
   /* ============================================================ */
   /* Everything exaggerated at once, so that whatever does NOT       */

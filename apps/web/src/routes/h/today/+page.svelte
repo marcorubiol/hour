@@ -39,6 +39,7 @@
   import { peekHref } from '$lib/peek';
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
+  import DeskUnplaced, { type UnplacedNote } from '$lib/components/desk/DeskUnplaced.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
   import { booksHref } from '$lib/bolo-pick';
@@ -318,6 +319,57 @@
       (s) => (!s.date_id || !notMine.has(s.date_id)) && (scope.isEmpty || scopedProjectIds.has(s.project_id) || scope.workspaceIds.includes(s.workspace_id)),
     );
   });
+
+  // 163 fase 3 · «Sin colocar»: loose private notes saved with on_day = null.
+  const unplacedQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['notes', 'unplaced'] as const,
+      enabled: lensOn('planner'),
+      staleTime: 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: UnplacedNote[] }>('/api/notes?unplaced=1', signal).catch(() => ({ items: [] })),
+    })),
+  );
+  let unplacedNotes = $derived(
+    ($unplacedQuery.data?.items ?? []).filter((n) => byProject(n.project_id, n.workspace_id)),
+  );
+  let unplacedBusyId = $state<string | null>(null);
+  let workspaceNameById = $derived(new Map(workspaces.map((w) => [w.id, spaceName(w.name)])));
+  const unplacedSpaceLabel = (wsId: string) => (scope.isEmpty && workspaces.length > 1 ? (workspaceNameById.get(wsId) ?? null) : null);
+
+  async function placeUnplacedNote(id: string, day: string) {
+    unplacedBusyId = id;
+    try {
+      await mutateJSON('PATCH', `/api/notes/${encodeURIComponent(id)}`, { on_day: day });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] }),
+        queryClient.invalidateQueries({ queryKey: ['planner-agenda-notes'] }),
+        queryClient.invalidateQueries({ queryKey: ['planner-day-notes'] }),
+      ]);
+      addToast({
+        tone: 'success',
+        message: t('desk.unplaced_placed', locale),
+        action: { label: t('ui.open', locale), run: () => void goto(plannerDayHref('day', day)) },
+      });
+    } catch (err) {
+      addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('planner.note_save_error', locale) });
+    } finally {
+      unplacedBusyId = null;
+    }
+  }
+
+  async function removeUnplacedNote(id: string) {
+    unplacedBusyId = id;
+    try {
+      await mutateJSON('DELETE', `/api/notes/${encodeURIComponent(id)}`);
+      await queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+      addToast({ tone: 'info', message: t('desk.unplaced_deleted', locale) });
+    } catch (err) {
+      addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('planner.note_save_error', locale) });
+    } finally {
+      unplacedBusyId = null;
+    }
+  }
   /* LA GIRA EN HOY (tarea 184): inside a tour, a strip of its days above the
      piece («día 3 de 5») and a step onto a day to come; outside one, null and
      nothing drawn. The pulse reads performances from today on, so the days
@@ -1406,6 +1458,19 @@
           oncalendarproposal={handleCalendarProposal}
         />
       </div>
+      {/if}
+      {#if !calm.on && unplacedNotes.length > 0}
+        <div class="desk__slot" data-slot="unplaced">
+          <DeskUnplaced
+            items={unplacedNotes}
+            {today}
+            spaceLabel={unplacedSpaceLabel}
+            onplace={placeUnplacedNote}
+            onremove={removeUnplacedNote}
+            busyId={unplacedBusyId}
+            {locale}
+          />
+        </div>
       {/if}
       {#if !besidePass}{@render sideBlocks()}{/if}
     </div>

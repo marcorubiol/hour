@@ -15,6 +15,7 @@
   import { SaveFlash } from '$lib/save-flash.svelte';
   import ViewScopeSetting from './ViewScopeSetting.svelte';
   import MapsAppSetting from './MapsAppSetting.svelte';
+  import AppearanceSetting from './AppearanceSetting.svelte';
 
   const locale = appLocale();
 
@@ -271,6 +272,8 @@
     {/if}
   </div>
 </section>
+
+<AppearanceSetting />
 
 <ViewScopeSetting />
 

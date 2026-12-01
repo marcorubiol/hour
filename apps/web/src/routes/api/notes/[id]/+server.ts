@@ -17,6 +17,50 @@ import { json } from '$lib/server/http';
 
 const IdSchema = v.pipe(v.string(), v.uuid());
 
+const PatchSchema = v.object({
+  on_day: v.pipe(v.string(), v.isoDate()),
+});
+
+export const PATCH: RequestHandler = async ({ request, params, platform, locals }) => {
+  if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
+  const env = platform.env as unknown as SupabaseEnv;
+
+  const jwt = extractAccessToken(request);
+  if (!jwt) return json({ error: 'missing_authorization' }, 401);
+
+  const idParsed = v.safeParse(IdSchema, params.id);
+  if (!idParsed.success) return json({ error: 'invalid_id' }, 400);
+
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    return json({ error: 'invalid_body' }, 400);
+  }
+  const parsed = v.safeParse(PatchSchema, raw);
+  if (!parsed.success) return json({ error: 'invalid_body' }, 400);
+
+  try {
+    const { data } = await pgPostRpc(env, 'place_note', jwt, {
+      p_note_id: idParsed.output,
+      p_on_day: parsed.output.on_day,
+    });
+    if (data.length === 0) return json({ error: 'forbidden_or_not_found' }, 403);
+    return json({ note: data[0] });
+  } catch (err) {
+    return pgErrorResponse(
+      err,
+      { route: 'PATCH /api/notes/[id]', requestId: locals.requestId },
+      {
+        codes: {
+          '22023': { status: 400, error: 'invalid_input' },
+          '42501': { status: 403, error: 'forbidden_or_not_found' },
+        },
+      },
+    );
+  }
+};
+
 export const DELETE: RequestHandler = async ({ request, params, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
   const env = platform.env as unknown as SupabaseEnv;
