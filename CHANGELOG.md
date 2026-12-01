@@ -6,6 +6,12 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Endurecimiento de seguridad, velocidad de RLS (InitPlan), Realtime sin congelarse y retirada de datos fiscales, 01-12** (tarea 149 resto; migraciones `20261202120000_person_rpc_readable_and_rls_initplan.sql` y `20261202130000_retire_fiscal_identity.sql`):
+  - **Realtime estable pasado 1 h:** `client.ts` llama a `setAuth()` en modo callback en lugar de fijar un token manual, manteniendo la reautenticación en cada latido y reconexión al rotar el JWT.
+  - **Privacidad de fichas del directorio (149 resto):** `update_workspace_person` y `set_workspace_person_organization` comprueban `workspace_person_readable_by_caller` antes de tocar o devolver una ficha.
+  - **Velocidad de RLS (InitPlan):** 16 políticas calientes de Planificador, Hoy, Cuentas y Conversaciones (`bolo`, `invoice`, `payment`, `performance`, `date`, `line`, `cast_member`, `commitment_person`, `schedule_slot`, `stay`, `travel_stage`, `travel_stop`, `travel_ticket`, `roadsheet_late_notice`, `project_rider_version` y `conversation_update`) calculan `accessible_project_ids(...)` una vez por consulta en lugar de fila a fila.
+  - **Retirar datos fiscales (`retire_fiscal_identity`):** nueva RPC y `DELETE /api/organizations/[id]/fiscal` para borrar en blando identidades fiscales y soltar sus punteros vivos sin alterar facturas emitidas.
+
 - **Planificador — Temporada en renglones por compañía, 01-12** (tarea 162; sin migración):
   - **Zoom Temporada junto a «Hoy»:** vista de los 12 meses de la temporada (desde `season_start_month`, septiembre por defecto) con navegación `‹ ›` entre temporadas, una tira de 31 días por mes con una fila y monograma por compañía, números de día arriba (fin de semana en tinta, hoy en rojo, de cinco en cinco en móvil), recuento en palabras («N confirmadas · M opciones») y salto directo al Mes al tocar un mes o al Día al tocar cualquier casilla.
 

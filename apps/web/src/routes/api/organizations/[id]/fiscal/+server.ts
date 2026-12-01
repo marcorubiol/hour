@@ -99,3 +99,43 @@ export const PUT: RequestHandler = async ({ request, params, platform, locals })
     );
   }
 };
+
+export const DELETE: RequestHandler = async ({ request, params, platform, locals }) => {
+  if (!platform?.env) return jsonNoStore({ error: 'platform_unavailable' }, 500);
+  const env = platform.env as unknown as SupabaseEnv;
+  const jwt = extractAccessToken(request);
+  if (!jwt) return jsonNoStore({ error: 'missing_authorization' }, 401);
+  if (!UUID_RE.test(params.id)) return jsonNoStore({ error: 'invalid_id' }, 400);
+
+  try {
+    const search = new URLSearchParams({
+      select: 'id,fiscal_identity_id',
+      id: `eq.${params.id}`,
+      deleted_at: 'is.null',
+    });
+    const { data } = await pgGet<{ id: string; fiscal_identity_id: string | null }>(
+      env,
+      'workspace_organization',
+      jwt,
+      { search },
+    );
+    const org = data[0];
+    if (!org) return jsonNoStore({ error: 'not_found' }, 404);
+    if (!org.fiscal_identity_id) return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+
+    await pgPostRpc(env, 'retire_fiscal_identity', jwt, {
+      p_fiscal_identity_id: org.fiscal_identity_id,
+    });
+    return new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+  } catch (err) {
+    return pgErrorResponse(
+      err,
+      { route: 'DELETE /api/organizations/[id]/fiscal', requestId: locals.requestId },
+      {
+        codes: {
+          '42501': { status: 403, error: 'forbidden_or_not_found' },
+        },
+      },
+    );
+  }
+};

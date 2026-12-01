@@ -107,14 +107,12 @@ export function createRealtimeClient(env: RealtimeEnv, auth: RealtimeAuth): Real
     accessToken: async () => (await auth.getToken()) ?? env.PUBLIC_SUPABASE_ANON_KEY,
   });
   client.connect();
-  void auth
-    .getToken()
-    .then((token) => {
-      if (token) client.setAuth(token);
-    })
-    // A failed /api/auth/token here must not surface as an unhandled rejection:
-    // the accessToken supplier above re-fetches on (re)connect, so the socket
-    // still authenticates lazily. Log and continue.
+  // Call setAuth() with NO arguments so RealtimeClient stays in accessToken
+  // callback mode (`_manuallySetToken = false`): passing an explicit token
+  // string disables the callback in realtime-js, causing the socket to freeze
+  // when the 1h JWT expires.
+  void client
+    .setAuth()
     .catch((err) => console.warn('[realtime] initial setAuth skipped:', err));
 
   const channels = new Map<string, RealtimeChannel>();

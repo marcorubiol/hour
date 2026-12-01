@@ -1,0 +1,4 @@
+-- Rollback for 20261202120000_person_rpc_readable_and_rls_initplan.sql
+-- Restore prior definitions of update_workspace_person (20261014200000),
+-- set_workspace_person_organization (20261111130000), and the altered RLS
+-- policies using direct has_permission(project_id, ...) predicates if needed.
