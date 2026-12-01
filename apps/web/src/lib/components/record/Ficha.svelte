@@ -525,8 +525,17 @@
     .ficha__card-foot--desktop {
       display: none;
     }
+    /* One door to the team thread per screen: on the desktop split the
+       «Equipo» preview already sits beside the card in the paper column, so
+       the round chat icon in the card's foot would be a second door. On
+       mobile the paper is scrolled below the card and the icon stays. */
+    .ficha__card-foot--desktop :global(.piece__chat) {
+      display: none;
+    }
 
-    /* CONTINUOUS WARM EDITORIAL PAPER (--bg ground, hairline dividers, no card boxes) */
+    /* «LIBRO DE GIRA»: continuous warm paper (--bg ground), one firm hairline
+       between sections (as in Cuentas), light hairlines between the rows of a
+       section, no boxes, no dashed pills. */
     .ficha__paper {
       display: flex;
       flex-direction: column;
@@ -544,7 +553,7 @@
       border: 0;
       border-radius: 0;
       box-shadow: none;
-      border-block-start: var(--line-hairline) solid var(--border-color-light);
+      border-block-start: var(--line-hairline) solid var(--border-color-dark);
     }
     .ficha__piece:first-child {
       border-block-start: 0;
@@ -615,6 +624,10 @@
       }
       .ficha--split .ficha__piece {
         max-inline-size: 34rem;
+        padding-block: var(--space-xl);
+      }
+      .ficha--split .ficha__piece:first-child {
+        padding-block-start: var(--space-s);
       }
     }
 
@@ -633,6 +646,16 @@
       gap: var(--space-s);
       margin: 0;
       padding: 0;
+    }
+    /* Quiet verbs at the end of a section's head («Cambiar de sala…», «+ Añadir»). */
+    .ficha :global(.ficha-section__acts) {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: var(--space-2xs) var(--space-m);
+      min-inline-size: 0;
+      font-size: var(--text-s);
     }
     .ficha :global(.ficha-section__meta) {
       font-family: var(--font-mono);
@@ -681,6 +704,51 @@
     .ficha :global(.ficha-row__label--hour) {
       text-transform: none;
       font-variant-numeric: tabular-nums;
+    }
+
+    /* The editorial key-value line of the paper («Libro de gira»): the key
+       muted at the start, the value in ink at the end, an optional quiet verb
+       after it; a light hairline above each line. Used by Sala, Papeles and
+       Gastos for facts and for the one quiet «+ …» line an empty part keeps. */
+    .ficha :global(.ficha-kv) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: var(--space-2xs) var(--space-s);
+      margin: 0;
+      padding-block: var(--space-xs);
+      border-block-start: var(--divider-light);
+      font-size: var(--text-s);
+      line-height: 1.4;
+    }
+    /* A mono `.ficha-row` followed by a kv line (Dinero: the bolo, then
+       Gastos) keeps one hairline between them, not two. */
+    .ficha :global(.ficha-row:has(+ .ficha-kv, + * > .ficha-kv:first-child)) {
+      border-block-end: 0;
+    }
+    .ficha :global(.ficha-kv__key) {
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .ficha :global(.ficha-kv__val) {
+      min-inline-size: 0;
+      text-align: end;
+      font-weight: 500;
+      color: var(--heading-color);
+      overflow-wrap: anywhere;
+    }
+    .ficha :global(.ficha-kv__val--quiet) {
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .ficha :global(.ficha-kv__act) {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-s);
+      white-space: nowrap;
+    }
+    .ficha :global(.ficha-kv__act:empty) {
+      display: none;
     }
 
     /* Tactile people chips & contact rows */

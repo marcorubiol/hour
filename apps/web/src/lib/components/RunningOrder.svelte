@@ -993,17 +993,7 @@
         {/if}
       {/each}
 
-      {#if canEdit && stops && !adding}
-        <!-- «Añadir un momento…»: the last stop of the line, not a loose row. -->
-        <li class="hours__row hours__row--add ro__add-stop">
-          <span class="hours__at" aria-hidden="true"></span>
-          <span class="hours__body">
-            <button type="button" class="ro__add-open" data-testid="ro-add-open" disabled={waiting} onclick={openAdd}
-              >{t('pass.add_moment', locale)}</button
-            >
-          </span>
-        </li>
-      {:else if canEdit}
+      {#if canEdit && (adding || !stops)}
         <li class="hours__row hours__row--add">
           <form class="hours__form" onsubmit={add}>
             <span class="hours__at hours__at--edit">
@@ -1075,10 +1065,20 @@
             </span>
           </form>
         </li>
-      {:else if order.length === 0 && !$feed.isPending && !stops}
+      {:else if !canEdit && order.length === 0 && !$feed.isPending && !stops}
         <li class="hours__row hours__row--empty">{t('planner.ro_empty', locale)}</li>
       {/if}
     </ol>
+    {#if canEdit && stops && !adding}
+      <!-- «+ Añadir horario» (Marco, 01-12): a quiet verb under the line, not
+           a hollow dot on the rail that reads as one more moment. Its row
+           keeps `hours__row--add`: the form opens in that place. -->
+      <p class="hours__row--add ro__add">
+        <button type="button" class="ro__add-open" data-testid="ro-add-open" disabled={waiting} onclick={openAdd}
+          >{t('pass.add_moment', locale)}</button
+        >
+      </p>
+    {/if}
     {#if aBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
     {#if eBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
   {/if}
@@ -1182,13 +1182,12 @@
     .ro--stops .hours__list > .hours__row:first-child::before {
       inset-block-start: var(--stop-mid);
     }
-    .ro--stops .ro__add-stop::before,
     .ro--stops .hours__list > .hours__row:not(.hours__row--add):last-child::before {
       inset-block-end: auto;
       block-size: var(--stop-mid);
     }
     .ro--stops .hours__list > .hours__row:only-child::before,
-    .ro--stops .hours__row--add:not(.ro__add-stop)::before {
+    .ro--stops .hours__row--add:not(.ro__add)::before {
       display: none;
     }
     .ro--stops .hours__row + .hours__row {
@@ -1263,41 +1262,28 @@
     .ro__label {
       margin: 0 0 var(--space-s);
     }
-    /* «Añadir un momento…»: the last stop of the line, with its own hollow dot. */
-    .ro--stops .ro__add-stop {
-      display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-      align-items: baseline;
-      padding-block: var(--space-xs);
-    }
-    .ro--stops .ro__add-stop .hours__body {
-      position: relative;
-      padding-inline-start: 1.5rem;
-    }
-    .ro--stops .ro__add-stop .hours__body::before {
-      content: '';
-      position: absolute;
-      inset-inline-start: 0;
-      inset-block-start: 0.35em;
-      inline-size: 0.75rem;
-      block-size: 0.75rem;
-      border: var(--line-hairline) solid var(--stop-ink);
-      border-radius: var(--radius-50);
-      background: var(--bg);
+    /* «+ Añadir horario»: a quiet verb under the line, off the rail. */
+    .ro__add {
+      margin: 0;
+      padding-block-start: var(--space-2xs);
     }
     .ro__add-open {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      min-block-size: max(var(--control-size-s), var(--touch-target));
       padding: 0;
       border: 0;
       background: none;
       font: inherit;
-      color: var(--text-color);
+      font-size: var(--text-s);
+      color: var(--text-muted);
       text-align: start;
       cursor: pointer;
+      transition: color var(--transition);
     }
     .ro__add-open:hover {
-      text-decoration: none;
+      color: var(--text-color);
     }
     /* The night is a stop like the others (ADR-270): amber is the stub's, once, for what is missing. */
 
@@ -1391,8 +1377,7 @@
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
       color: var(--surface-focus-ink);
     }
-    .ro--focus .hours__row,
-    .ro--focus .ro__add-stop {
+    .ro--focus .hours__row {
       border-block-end-color: transparent;
     }
     .ro--focus .hours__at {
@@ -1412,8 +1397,7 @@
       border-radius: var(--btn-border-radius);
     }
     .ro--focus .hours__line > .hours__body::before,
-    .ro--focus .ro__extra .hours__body::before,
-    .ro--focus .ro__add-stop .hours__body::before {
+    .ro--focus .ro__extra .hours__body::before {
       background: var(--surface-focus);
       border-color: var(--surface-focus-faint);
     }
@@ -1429,11 +1413,11 @@
     }
     /* Hide vertical timeline rail on open edit/add form rows so it never cuts through inputs. */
     .ro--stops .hours__row--edit::before,
-    .ro--stops .hours__row--add:not(.ro__add-stop)::before {
+    .ro--stops .hours__row--add:not(.ro__add)::before {
       display: none;
     }
     .ro--focus .hours__row--edit,
-    .ro--focus .hours__row--add:not(.ro__add-stop) {
+    .ro--focus .hours__row--add:not(.ro__add) {
       display: block;
       grid-column: 1 / -1;
       margin-block: var(--space-xs);
@@ -1443,7 +1427,7 @@
       background: var(--surface-focus-act);
     }
     .ro--focus .hours__row--edit .hours__form,
-    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__form {
+    .ro--focus .hours__row--add:not(.ro__add) .hours__form {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr);
       gap: var(--space-s) var(--space-m);
@@ -1452,12 +1436,12 @@
     }
     .ro--focus .hours__row--edit .hours__in--word,
     .ro--focus .hours__row--edit .hours__in--notes,
-    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__in--word,
-    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__in--notes {
+    .ro--focus .hours__row--add:not(.ro__add) .hours__in--word,
+    .ro--focus .hours__row--add:not(.ro__add) .hours__in--notes {
       inline-size: 100%;
     }
     .ro--focus .hours__row--edit .hours__acts,
-    .ro--focus .hours__row--add:not(.ro__add-stop) .hours__acts {
+    .ro--focus .hours__row--add:not(.ro__add) .hours__acts {
       grid-column: 1 / -1;
       justify-content: flex-start;
       flex-wrap: wrap;
@@ -1479,12 +1463,14 @@
     .ro--focus .hours__act {
       color: var(--surface-focus-ink);
     }
-    .ro--focus .hours__act--quiet,
-    .ro--focus .ro__add-open {
+    .ro--focus .hours__act--quiet {
       color: var(--surface-focus-muted);
     }
+    .ro--focus .ro__add-open {
+      color: var(--surface-focus-faint);
+    }
     .ro--focus .ro__add-open:hover {
-      color: var(--surface-focus-ink);
+      color: var(--surface-focus-muted);
     }
     .ro--focus .ro__ask {
       border-color: var(--surface-focus-rule);

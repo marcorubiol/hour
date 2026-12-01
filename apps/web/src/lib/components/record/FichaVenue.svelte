@@ -6,8 +6,11 @@
    *   - Solo dibuja los datos reales que existen (dirección, acceso de carga,
    *     parking, escenario/rigging, acogida, contactos con botón de llamar a 1 toque).
    *   - Nunca imprime bloques vacíos diciendo «Nada apuntado · + añadir línea».
-   *   - Con permiso de edición, ofrece un único `+ Añadir dato de sala` discreto
-   *     con accesos rápidos (Acceso de carga, Parking, Escenario / suelo, Camerinos).
+   *   - Con permiso de edición, un `+ Añadir` discreto en la cabecera (junto a
+   *     «Cambiar de sala…») y, si aún no hay nada, una sola línea fina
+   *     «Acceso de carga · Parking   + Apuntar»; los dos abren el mismo
+   *     formulario con accesos rápidos (Acceso de carga, Parking, Escenario, Camerinos).
+   *   - Los datos son líneas clave-valor del «Libro de gira» (`.ficha-kv`, en Ficha).
    */
   import type { Json } from '$lib/db-types';
   import { telHref, venueCall } from '$lib/ahora';
@@ -169,33 +172,56 @@
 
 {#if hasContent || (canEdit && (saveJson || onChangeVenue))}
   <section class="ficha-section fvenue" aria-label={t('ficha.venue_title', locale)} data-testid="ficha-venue">
-    <div class="ficha-section__head">
+    <div class="ficha-section__head fvenue__head">
       <h2 class="block-title block-title--s fvenue__heading">{t('ficha.venue_title', locale)}</h2>
-      {#if canEdit && onChangeVenue}
-        <button type="button" class="fact-act hit" onclick={onChangeVenue}>{t('pass.change_venue', locale)}</button>
+      {#if canEdit && (onChangeVenue || (saveJson && !adding))}
+        <span class="ficha-section__acts">
+          {#if onChangeVenue}
+            <button type="button" class="fact-act hit" onclick={onChangeVenue}>{t('pass.change_venue', locale)}</button>
+          {/if}
+          {#if saveJson && !adding}
+            <button
+              type="button"
+              class="fact-act hit"
+              aria-label={t('ficha.venue_add', locale).replace(/^\+\s*/, '')}
+              data-testid="ficha-venue-add"
+              onclick={openAdd}>+ {t('prep.add', locale)}</button
+            >
+          {/if}
+        </span>
       {/if}
     </div>
 
     {#if venue?.address}
-      <p class="ficha-row">
-        <span class="ficha-row__label">{t('stay.address', locale)}</span>
-        <span class="fvenue__val">{venue.address}{#if venue.city && !venue.address.includes(venue.city)}{', '}{venue.city}{/if}</span>
+      <p class="ficha-kv">
+        <span class="ficha-kv__key">{t('stay.address', locale)}</span>
+        <span class="ficha-kv__val">{venue.address}{#if venue.city && !venue.address.includes(venue.city)}{', '}{venue.city}{/if}</span>
       </p>
     {/if}
 
     {#if venue?.capacity}
-      <p class="ficha-row">
-        <span class="ficha-row__label">{t('ficha.venue_capacity', locale)}</span>
-        <span class="fvenue__val">{venue.capacity}</span>
+      <p class="ficha-kv">
+        <span class="ficha-kv__key">{t('ficha.venue_capacity', locale)}</span>
+        <span class="ficha-kv__val fvenue__num">{venue.capacity}</span>
+      </p>
+    {/if}
+
+    {#if call}
+      <p class="ficha-kv" data-testid="ficha-venue-contact">
+        <span class="ficha-kv__key">{call.role || t('ahora.contact_main', locale)}</span>
+        <span class="ficha-kv__val">{call.name}</span>
+        {#if call.phone}
+          <span class="ficha-kv__act"><a class="verb hit" href={telHref(call.phone)}>{t('stay.call', locale)}</a></span>
+        {/if}
       </p>
     {/if}
 
     {#each rows as row (row.id)}
-      <p class="ficha-row" data-testid="ficha-venue-row">
-        <span class="ficha-row__label">{row.label}</span>
-        <span class="fvenue__val">{row.value}</span>
+      <p class="ficha-kv" data-testid="ficha-venue-row">
+        <span class="ficha-kv__key">{row.label}</span>
+        <span class="ficha-kv__val">{row.value}</span>
         {#if canEdit && saveJson}
-          <span class="ficha-row__act">
+          <span class="ficha-kv__act">
             <button
               type="button"
               class="fvenue__rm hit"
@@ -207,21 +233,6 @@
         {/if}
       </p>
     {/each}
-
-    {#if call}
-      <div class="ficha-contact" data-testid="ficha-venue-contact">
-        <div class="ficha-contact__who">
-          <span class="ficha-avatar" aria-hidden="true">{call.name.slice(0, 2).toUpperCase()}</span>
-          <div class="ficha-contact__info">
-            <span class="ficha-contact__name">{call.name}</span>
-            {#if call.role}<span class="ficha-contact__role">{call.role}</span>{/if}
-          </div>
-        </div>
-        {#if call.phone}
-          <a class="ficha-call hit" href={telHref(call.phone)}>{t('stay.call', locale)}</a>
-        {/if}
-      </div>
-    {/if}
 
     {#if canEdit && saveJson}
       {#if adding}
@@ -265,10 +276,15 @@
             <button type="button" class="fvenue__cancel" onclick={() => (adding = false)}>{t('create.cancel', locale)}</button>
           </div>
         </form>
-      {:else}
-        <button type="button" class="ficha-add hit" data-testid="ficha-venue-add" onclick={openAdd}>
-          {t('ficha.venue_add', locale)}
-        </button>
+      {:else if !hasContent}
+        <!-- Nothing written yet: one quiet line, never a dashed drop zone. -->
+        <p class="ficha-kv">
+          <span class="ficha-kv__key">{t('ficha.venue_load_access', locale)} · {t('ficha.venue_parking', locale)}</span>
+          <span class="ficha-kv__val"></span>
+          <span class="ficha-kv__act">
+            <button type="button" class="fact-act hit" data-testid="ficha-venue-add-inline" onclick={openAdd}>+ {t('eat.add', locale)}</button>
+          </span>
+        </p>
       {/if}
     {/if}
   </section>
@@ -277,15 +293,17 @@
 <style>
   @layer components {
     .fvenue {
-      gap: var(--space-xs);
+      gap: 0;
+    }
+    .fvenue__head {
+      flex-wrap: wrap;
+      padding-block-end: var(--space-xs);
     }
     .fvenue__heading {
       margin: 0;
     }
-    .fvenue__val {
-      min-inline-size: 0;
-      color: var(--heading-color);
-      overflow-wrap: anywhere;
+    .fvenue__num {
+      font-variant-numeric: tabular-nums;
     }
     .fvenue__rm {
       appearance: none;
@@ -295,6 +313,7 @@
       color: var(--text-faint);
       font: inherit;
       font-size: var(--text-m);
+      line-height: 1;
       cursor: pointer;
     }
     .fvenue__rm:hover {
@@ -303,10 +322,9 @@
     .fvenue__form {
       display: grid;
       gap: var(--space-xs);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-m);
-      background: var(--bg-ultra-light);
+      margin-block-start: var(--space-xs);
+      padding-block-start: var(--space-s);
+      border-block-start: var(--divider-light);
     }
     .fvenue__presets {
       display: flex;
@@ -336,7 +354,7 @@
       padding: 0 var(--space-s);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius-s);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);

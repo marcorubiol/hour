@@ -12,9 +12,13 @@
 
 <script lang="ts">
   /**
-   * FichaPapers — «Papeles» en la ficha abierta v4:
-   *   1. Hoja técnica y documentos (enviados al teatro, recibidos del teatro o
-   *      del espectáculo): tarjetas táctiles a 1 toque + alta inline (PDF/imagen o enlace).
+   * FichaPapers — «Papeles» en la ficha abierta («Libro de gira»): una sola
+   * tabla editorial de líneas clave-valor (`.ficha-kv`, en Ficha), con
+   * `+ Documento` discreto en la cabecera y, para lo vacío, una línea fina con
+   * su verbo («Documentos · + Añadir», «Nota para la hoja · + Escribir»),
+   * nunca una cápsula discontinua.
+   *   1. Documentos (enviados al teatro, recibidos del teatro o del
+   *      espectáculo): una línea por papel, abrir a 1 toque + alta inline (PDF/imagen o enlace).
    *   1b. Rider (tarea 199): qué versión del rider maestro tiene esta sala, el
    *      aviso azul (--suggest-*) cuando el maestro tiene una más nueva con
    *      «Marcar vN enviado» a 1 toque, y las adaptaciones de sala con su historial.
@@ -111,6 +115,15 @@
   let mNotes = $state('');
   let uploading = $state(false);
   let uploadedName = $state('');
+
+  let formEl = $state<HTMLFormElement | null>(null);
+
+  /** Both doors (the head's «+ Documento», the empty line's «+ Añadir») open the same form. */
+  async function openAdd() {
+    adding = true;
+    await tick();
+    formEl?.querySelector<HTMLElement>('select')?.focus();
+  }
 
   function resetAdd() {
     mKind = 'tech_sheet';
@@ -281,113 +294,107 @@
 </script>
 
 <section class="ficha-section papers" aria-label={t('ficha.papers', locale)} data-testid="ficha-papers">
-  <div class="ficha-section__head">
+  <div class="ficha-section__head papers__head">
     <h2 class="block-title block-title--s papers__heading">{t('ficha.papers', locale)}</h2>
-    <SavedLine saved={matSaved} {locale} testid="ficha-mat-saved" />
+    <span class="ficha-section__acts">
+      <SavedLine saved={matSaved} {locale} testid="ficha-mat-saved" />
+      {#if canEdit && !adding}
+        <button
+          type="button"
+          class="fact-act hit"
+          aria-label={t('ficha.add_material', locale).replace(/^\+\s*/, '')}
+          data-testid="ficha-add-material"
+          onclick={openAdd}>+ {t('books.col_doc', locale)}</button
+        >
+      {/if}
+    </span>
   </div>
 
-  <!-- 1 · Hoja técnica y documentos (tarjetas táctiles a 1 toque) -->
+  <!-- 1 · Documentos: una línea por papel, abrir a 1 toque -->
   <div class="papers__group" data-testid="ficha-tech-sheets">
-    <span class="ficha-row__label">{t('ficha.tech_sheets', locale)}</span>
-
     {#if materials.length > 0}
-      <ul class="papers__list" role="list">
+      <ul class="papers__list" role="list" aria-label={t('books.documents', locale)}>
         {#each materials as m (m.id)}
           {@const href = hrefOf(m.url)}
-          <li class="papers__tile" data-testid="ficha-material-row">
+          <li class="ficha-kv papers__file" data-testid="ficha-material-row">
             {#if href}
-              <a class="papers__link" {href} target="_blank" rel="noopener">
-                <span class="papers__icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9.5 2H4.25A1.25 1.25 0 0 0 3 3.25v9.5A1.25 1.25 0 0 0 4.25 14h7.5A1.25 1.25 0 0 0 13 12.75V5.5L9.5 2Z" />
-                    <path d="M9.5 2v3.5H13" />
-                    <path d="M5.5 8.5h5M5.5 11h3.2" />
-                  </svg>
-                </span>
-                <span class="papers__main">
-                  <span class="papers__top">
-                    <span class="papers__kind">{kindLabel(m.kind, locale)}</span>
-                    <span class="papers__pill">{sourceTag(m)}</span>
-                  </span>
-                  <span class="papers__meta">{hostTag(m.url)}{#if m.notes}{' · '}{m.notes}{/if}</span>
-                </span>
-                <span class="papers__open" aria-hidden="true">↗</span>
-              </a>
+              <a class="ficha-kv__key papers__kind" {href} target="_blank" rel="noopener"
+                >{kindLabel(m.kind, locale)} <span class="papers__open" aria-hidden="true">↗</span></a
+              >
+              <span class="ficha-kv__val ficha-kv__val--quiet papers__file-meta"
+                >{sourceTag(m)} · {hostTag(m.url)}{#if m.notes}{' · '}{m.notes}{/if}</span
+              >
             {:else}
-              <div class="papers__link">
-                <span class="papers__icon" aria-hidden="true">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9.5 2H4.25A1.25 1.25 0 0 0 3 3.25v9.5A1.25 1.25 0 0 0 4.25 14h7.5A1.25 1.25 0 0 0 13 12.75V5.5L9.5 2Z" />
-                    <path d="M9.5 2v3.5H13" />
-                  </svg>
-                </span>
-                <span class="papers__main">
-                  <span class="papers__top">
-                    <span class="papers__kind">{kindLabel(m.kind, locale)}</span>
-                    <span class="papers__pill">{directionLabel(m.direction, locale)}</span>
-                  </span>
-                  {#if m.notes}<span class="papers__meta">{m.notes}</span>{/if}
-                </span>
-              </div>
+              <span class="ficha-kv__key papers__kind">{kindLabel(m.kind, locale)}</span>
+              <span class="ficha-kv__val ficha-kv__val--quiet papers__file-meta"
+                >{directionLabel(m.direction, locale)}{#if m.notes}{' · '}{m.notes}{/if}</span
+              >
             {/if}
-            {#if canEdit && m.scope === 'performance'}
-              <button
-                type="button"
-                class="papers__rm"
-                disabled={$removeMaterial.isPending}
-                onclick={() => handleRemove(m.id)}
-                aria-label={t('ficha.material_remove', locale)}
-              >×</button>
-            {/if}
+            <span class="ficha-kv__act"
+              >{#if canEdit && m.scope === 'performance'}<button
+                  type="button"
+                  class="papers__rm hit"
+                  disabled={$removeMaterial.isPending}
+                  onclick={() => handleRemove(m.id)}
+                  aria-label={t('ficha.material_remove', locale)}
+                >×</button
+                >{/if}</span
+            >
           </li>
         {/each}
       </ul>
     {:else if !adding}
-      <p class="papers__empty">{t('ficha.tech_sheets_none', locale)}</p>
+      <p class="ficha-kv">
+        <span class="ficha-kv__key">{t('books.documents', locale)}</span>
+        {#if canEdit}
+          <span class="ficha-kv__val"></span>
+          <span class="ficha-kv__act">
+            <button type="button" class="fact-act hit" data-testid="ficha-add-material-inline" onclick={openAdd}
+              >+ {t('prep.add', locale)}</button
+            >
+          </span>
+        {:else}
+          <span class="ficha-kv__val ficha-kv__val--quiet papers__empty">{t('ficha.tech_sheets_none', locale)}</span>
+        {/if}
+      </p>
     {/if}
 
-    {#if canEdit}
-      {#if adding}
-        <form class="papers__form" data-testid="ficha-material-form" onsubmit={submitMaterial}>
-          <div class="papers__form-row">
-            <select class="papers__in" aria-label={t('perf.assets', locale)} bind:value={mKind}>
-              {#each ASSET_KINDS as k (k)}<option value={k}>{kindLabel(k, locale)}</option>{/each}
-            </select>
-            <select class="papers__in" aria-label={t('ficha.material_sent', locale)} bind:value={mDirection}>
-              <option value="outbound">{t('ficha.material_sent', locale)}</option>
-              <option value="inbound">{t('ficha.material_received', locale)}</option>
-            </select>
-          </div>
-          <label class="papers__upload">
-            <input type="file" accept={PRIVATE_FILE_ACCEPT} onchange={pickAssetFile} disabled={uploading} />
-            <span>{uploading ? t('expense.photo_uploading', locale) : uploadedName || t('ficha.material_upload', locale)}</span>
-          </label>
-          <input
-            type="text"
-            class="papers__in"
-            aria-label={t('ficha.material_or_link', locale)}
-            placeholder={t('ficha.material_or_link', locale)}
-            bind:value={mUrl}
-            required
-          />
-          <input
-            type="text"
-            class="papers__in"
-            aria-label={t('stay.notes', locale)}
-            placeholder={t('stay.notes', locale)}
-            bind:value={mNotes}
-            maxlength="500"
-          />
-          <div class="papers__form-acts">
-            <Button type="submit" size="xs" disabled={!mUrl.trim() || uploading} loading={$addMaterial.isPending}>{t('ui.save', locale)}</Button>
-            <button type="button" class="papers__cancel" onclick={() => { adding = false; resetAdd(); }}>{t('create.cancel', locale)}</button>
-          </div>
-        </form>
-      {:else}
-        <button type="button" class="ficha-add hit" data-testid="ficha-add-material" onclick={() => (adding = true)}>
-          {t('ficha.add_material', locale)}
-        </button>
-      {/if}
+    {#if canEdit && adding}
+      <form class="papers__form" data-testid="ficha-material-form" bind:this={formEl} onsubmit={submitMaterial}>
+        <div class="papers__form-row">
+          <select class="papers__in" aria-label={t('perf.assets', locale)} bind:value={mKind}>
+            {#each ASSET_KINDS as k (k)}<option value={k}>{kindLabel(k, locale)}</option>{/each}
+          </select>
+          <select class="papers__in" aria-label={t('ficha.material_sent', locale)} bind:value={mDirection}>
+            <option value="outbound">{t('ficha.material_sent', locale)}</option>
+            <option value="inbound">{t('ficha.material_received', locale)}</option>
+          </select>
+        </div>
+        <label class="papers__upload">
+          <input type="file" accept={PRIVATE_FILE_ACCEPT} onchange={pickAssetFile} disabled={uploading} />
+          <span>{uploading ? t('expense.photo_uploading', locale) : uploadedName || t('ficha.material_upload', locale)}</span>
+        </label>
+        <input
+          type="text"
+          class="papers__in"
+          aria-label={t('ficha.material_or_link', locale)}
+          placeholder={t('ficha.material_or_link', locale)}
+          bind:value={mUrl}
+          required
+        />
+        <input
+          type="text"
+          class="papers__in"
+          aria-label={t('stay.notes', locale)}
+          placeholder={t('stay.notes', locale)}
+          bind:value={mNotes}
+          maxlength="500"
+        />
+        <div class="papers__form-acts">
+          <Button type="submit" size="xs" disabled={!mUrl.trim() || uploading} loading={$addMaterial.isPending}>{t('ui.save', locale)}</Button>
+          <button type="button" class="papers__cancel" onclick={() => { adding = false; resetAdd(); }}>{t('create.cancel', locale)}</button>
+        </div>
+      </form>
     {/if}
   </div>
 
@@ -395,9 +402,9 @@
   {#if rider}
     {@const d = rider.diff}
     <div class="papers__group" data-testid="ficha-rider">
-      <p class="ficha-row">
-        <span class="ficha-row__label">{t('rider.title', locale)}</span>
-        <span class="papers__meta" data-testid="ficha-rider-status">
+      <p class="ficha-kv">
+        <span class="ficha-kv__key">{t('rider.title', locale)}</span>
+        <span class="ficha-kv__val" class:ficha-kv__val--quiet={d.status === 'none'} data-testid="ficha-rider-status">
           {#if d.status === 'none'}
             {t('rider.none_short', locale)}
           {:else if d.status === 'unsent'}
@@ -406,17 +413,16 @@
             {t('rider.sent_on', locale, { v: riderV(d.sentVersion), date: riderDay(d.sentAt) })}
           {/if}
         </span>
-        {#if riderEdit && d.status === 'unsent'}
-          <span class="ficha-row__act">
-            <button
+        <span class="ficha-kv__act"
+          >{#if riderEdit && d.status === 'unsent'}<button
               type="button"
               class="fact-act hit"
               data-testid="ficha-rider-mark-sent"
               disabled={$riderEvent.isPending}
               onclick={() => $riderEvent.mutate({ kind: 'sent' })}
-            >{t('rider.mark_sent', locale, { v: riderV(d.latestVersion) })}</button>
-          </span>
-        {/if}
+            >{t('rider.mark_sent', locale, { v: riderV(d.latestVersion) })}</button
+            >{/if}</span
+        >
       </p>
 
       {#if d.status === 'outdated'}
@@ -435,66 +441,70 @@
         </div>
       {/if}
 
-      {#if d.adaptations.length > 0}
-        <details class="papers__adapts" open={d.adaptations.length <= 2}>
-          <summary class="papers__adapts-sum hit">{t('rider.adaptations', locale)} · {d.adaptations.length}</summary>
-          <ul class="papers__adapt-list" role="list">
-            {#each d.adaptations as a (a.id)}
-              <li class="papers__adapt">
-                <span class="papers__adapt-note">{a.note}</span>
-                <span class="papers__meta">
-                  {#if a.version_number != null}{riderV(a.version_number)} · {/if}{riderDay(a.created_at)}
-                </span>
-              </li>
-            {/each}
-          </ul>
-        </details>
-      {/if}
+      {#if d.adaptations.length > 0 || (riderEdit && d.status !== 'none')}
+        <div class="papers__tuck">
+          {#if d.adaptations.length > 0}
+            <details class="papers__adapts" open={d.adaptations.length <= 2}>
+              <summary class="papers__adapts-sum hit">{t('rider.adaptations', locale)} · {d.adaptations.length}</summary>
+              <ul class="papers__adapt-list" role="list">
+                {#each d.adaptations as a (a.id)}
+                  <li class="papers__adapt">
+                    <span class="papers__adapt-note">{a.note}</span>
+                    <span class="papers__meta">
+                      {#if a.version_number != null}{riderV(a.version_number)} · {/if}{riderDay(a.created_at)}
+                    </span>
+                  </li>
+                {/each}
+              </ul>
+            </details>
+          {/if}
 
-      {#if riderEdit && d.status !== 'none'}
-        {#if adaptOpen}
-          <form class="papers__adapt-form" onsubmit={submitAdaptation}>
-            <input
-              type="text"
-              class="papers__in"
-              bind:this={adaptEl}
-              bind:value={adaptNote}
-              maxlength="1000"
-              aria-label={t('rider.adaptations', locale)}
-              placeholder={t('rider.adaptation_ph', locale)}
-              data-testid="ficha-rider-adaptation"
-            />
-            <Button type="submit" size="xs" disabled={!adaptNote.trim()} loading={$riderEvent.isPending}>{t('ui.save', locale)}</Button>
-            <button type="button" class="papers__cancel" onclick={() => { adaptOpen = false; adaptNote = ''; }}>{t('create.cancel', locale)}</button>
-          </form>
-        {:else}
-          <button
-            type="button"
-            class="ficha-add hit"
-            data-testid="ficha-rider-add-adaptation"
-            onclick={async () => {
-              adaptOpen = true;
-              await tick();
-              adaptEl?.focus();
-            }}
-          >+ {t('rider.add_adaptation', locale)}</button>
-        {/if}
+          {#if riderEdit && d.status !== 'none'}
+            {#if adaptOpen}
+              <form class="papers__adapt-form" onsubmit={submitAdaptation}>
+                <input
+                  type="text"
+                  class="papers__in"
+                  bind:this={adaptEl}
+                  bind:value={adaptNote}
+                  maxlength="1000"
+                  aria-label={t('rider.adaptations', locale)}
+                  placeholder={t('rider.adaptation_ph', locale)}
+                  data-testid="ficha-rider-adaptation"
+                />
+                <Button type="submit" size="xs" disabled={!adaptNote.trim()} loading={$riderEvent.isPending}>{t('ui.save', locale)}</Button>
+                <button type="button" class="papers__cancel" onclick={() => { adaptOpen = false; adaptNote = ''; }}>{t('create.cancel', locale)}</button>
+              </form>
+            {:else}
+              <button
+                type="button"
+                class="fact-act hit papers__tuck-act"
+                data-testid="ficha-rider-add-adaptation"
+                onclick={async () => {
+                  adaptOpen = true;
+                  await tick();
+                  adaptEl?.focus();
+                }}
+              >+ {t('rider.add_adaptation', locale)}</button>
+            {/if}
+          {/if}
+        </div>
       {/if}
     </div>
   {/if}
 
-  <!-- 2 · Hoja de ruta (fila alineada en la gramática de papel) -->
+  <!-- 2 · Hoja de ruta -->
   {#if onShare}
-    <p class="ficha-row">
-      <span class="ficha-row__label">{t('roadsheet.title', locale)}</span>
-      <span class="papers__meta" class:papers__missing={roadsheetUnshared}>
+    <p class="ficha-kv">
+      <span class="ficha-kv__key">{t('roadsheet.title', locale)}</span>
+      <span class="ficha-kv__val ficha-kv__val--quiet" class:papers__missing={roadsheetUnshared}>
         {#if roadsheetUnshared}
           <span class="papers__ring" aria-hidden="true"></span>{t('record.missing_roadsheet', locale)}
         {:else}
           {t('roadsheet.hint_venue', locale)}
         {/if}
       </span>
-      <span class="ficha-row__act">
+      <span class="ficha-kv__act">
         <button type="button" class="fact-act hit" data-testid="pass-share" onclick={onShare}>
           {t(canEdit ? 'pass.share' : 'pass.see_sheet', locale)} ›
         </button>
@@ -502,17 +512,18 @@
     </p>
   {/if}
 
-  <!-- 3 · Aviso en hoja de ruta (oculto cuando está vacío; se abre en 1 toque) -->
+  <!-- 3 · Nota para la hoja: el texto cálido si lo hay; si no, una línea que lo abre en 1 toque -->
   {#if sharedNote || noteEditing}
-    <div class="papers__callout">
+    <div class="papers__note">
       <div class="papers__subhead">
-        <span class="ficha-row__label">{t('ficha.shared_note', locale)}</span>
+        <span class="ficha-kv__key">{t('ficha.shared_note', locale)}</span>
         <SavedLine saved={noteSaved} {locale} testid="ficha-shared-note-saved" />
       </div>
       {#if canEdit && onSaveSharedNote}
         <textarea
           class="papers__textarea"
           rows="2"
+          aria-label={t('ficha.shared_note', locale)}
           placeholder={t('ficha.shared_note_ph', locale)}
           bind:this={noteEl}
           bind:value={noteDraft}
@@ -525,48 +536,63 @@
       {/if}
     </div>
   {:else if canEdit && onSaveSharedNote}
-    <button
-      type="button"
-      class="ficha-add hit"
-      data-testid="ficha-add-shared-note"
-      onclick={async () => {
-        noteEditing = true;
-        await tick();
-        noteEl?.focus();
-      }}
-    >+ {t('ficha.shared_note', locale)}</button>
+    <p class="ficha-kv">
+      <span class="ficha-kv__key">{t('ficha.shared_note', locale)}</span>
+      <span class="ficha-kv__val"></span>
+      <span class="ficha-kv__act">
+        <button
+          type="button"
+          class="fact-act hit"
+          data-testid="ficha-add-shared-note"
+          onclick={async () => {
+            noteEditing = true;
+            await tick();
+            noteEl?.focus();
+          }}
+        >+ {t('mailout.tab_write', locale)}</button>
+      </span>
+    </p>
   {/if}
 
   <!-- 4 · Técnica, acogida y logística -->
   {#if technical}
-    <div class="papers__group">
+    <div class="papers__group papers__group--extra">
       {@render technical()}
     </div>
   {/if}
 
   <!-- 5 · Notas privadas (envueltas con FichaNote por el padre) -->
   {#if privateNotes}
-    {@render privateNotes()}
+    <div class="papers__group--extra">{@render privateNotes()}</div>
   {/if}
 </section>
 
 <style>
   @layer components {
     .papers {
-      gap: var(--space-m);
+      gap: 0;
+    }
+    .papers__head {
+      flex-wrap: wrap;
+      padding-block-end: var(--space-xs);
     }
     .papers__heading {
       margin: 0;
     }
     .papers__group {
       display: grid;
-      gap: var(--space-xs);
+      gap: 0;
+      min-inline-size: 0;
+    }
+    .papers__group--extra {
+      margin-block-start: var(--space-m);
     }
     .papers__subhead {
       display: flex;
-      align-items: center;
+      align-items: baseline;
       justify-content: space-between;
       gap: var(--space-s);
+      font-size: var(--text-s);
     }
     .papers__list {
       list-style: none;
@@ -574,115 +600,58 @@
       padding: 0;
       display: grid;
     }
-    .papers__tile {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      border-radius: var(--radius-m);
-      border-block-end: var(--line-hairline) solid var(--border-color-light);
-      transition: background var(--transition);
-    }
-    .papers__tile:last-child {
-      border-block-end: 0;
-    }
-    @media (hover: hover) {
-      .papers__tile:hover {
-        background: var(--bg-box);
-      }
-    }
-    .papers__link {
-      flex: 1;
-      min-inline-size: 0;
-      display: flex;
-      align-items: center;
-      gap: var(--space-s);
-      min-block-size: var(--touch-target);
-      padding: var(--space-xs) var(--space-xs);
+
+    /* One line per document: the kind in ink opens it, where it came from at the end. */
+    .papers__file .papers__kind {
       color: var(--heading-color);
       text-decoration: none;
     }
-    .papers__icon {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 1.75rem;
-      block-size: 1.75rem;
-      border-radius: var(--radius-s);
-      background: var(--bg-ultra-light);
-      border: var(--line-hairline) solid var(--border-color-light);
-      color: var(--text-muted);
-      flex: none;
+    @media (hover: hover) {
+      .papers__file a.papers__kind:hover {
+        color: var(--text-color);
+      }
+      .papers__file a.papers__kind:hover .papers__open {
+        color: var(--heading-color);
+      }
     }
-    .papers__main {
-      flex: 1;
-      display: grid;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
+    .papers__open {
+      color: var(--text-faint);
+      font-size: var(--text-xs);
     }
-    .papers__top {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-xs);
-    }
-    .papers__kind {
-      font-size: var(--text-s);
-      font-weight: 500;
-      color: var(--heading-color);
-    }
-    .papers__pill {
-      display: inline-flex;
-      align-items: center;
-      padding: 0 var(--space-xs);
-      block-size: 1.15rem;
-      border-radius: var(--radius-circle);
-      background: var(--bg-ultra-light);
-      border: var(--line-hairline) solid var(--border-color-light);
-      font-size: var(--text-2xs);
-      color: var(--text-muted);
-      white-space: nowrap;
+    .papers__file-meta {
+      font-size: var(--text-xs);
     }
     .papers__meta {
       font-size: var(--text-xs);
       color: var(--text-muted);
       overflow-wrap: anywhere;
     }
-    .papers__open {
-      color: var(--text-muted);
-      font-size: var(--text-s);
-      flex: none;
-    }
     .papers__rm {
       appearance: none;
-      flex: none;
-      inline-size: var(--control-size-s);
-      block-size: var(--control-size-s);
-      margin-inline-end: var(--space-2xs);
+      padding: 0 var(--space-2xs);
       border: 0;
-      border-radius: var(--radius-circle);
-      background: transparent;
+      background: none;
       color: var(--text-faint);
       font: inherit;
+      font-size: var(--text-m);
+      line-height: 1;
       cursor: pointer;
     }
-    @media (hover: hover) {
-      .papers__rm:hover {
-        background: var(--bg-box-hover);
-        color: var(--text-color);
-      }
+    .papers__rm:hover {
+      color: var(--text-color);
     }
     .papers__empty {
-      margin: 0;
       font-size: var(--text-s);
-      color: var(--text-muted);
     }
     .papers__missing {
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: flex-end;
       gap: var(--space-xs);
-      color: var(--text-muted);
     }
     .papers__ring {
       display: inline-block;
+      flex: none;
       inline-size: var(--ficha-dot);
       block-size: var(--ficha-dot);
       border-radius: var(--radius-circle);
@@ -696,6 +665,7 @@
       align-items: center;
       justify-content: space-between;
       gap: var(--space-xs) var(--space-s);
+      margin-block-end: var(--space-xs);
       padding: var(--space-xs) var(--space-s);
       border: var(--line-hairline) solid var(--suggest-edge);
       border-radius: var(--radius-m);
@@ -706,6 +676,16 @@
       font-size: var(--text-s);
       font-weight: 500;
       color: var(--suggest-ink);
+    }
+    /* The venue's adaptations, tucked under the rider's line. */
+    .papers__tuck {
+      display: grid;
+      justify-items: start;
+      gap: var(--space-2xs);
+      padding-block-end: var(--space-xs);
+    }
+    .papers__adapts {
+      justify-self: stretch;
     }
     .papers__adapts-sum {
       font-size: var(--text-xs);
@@ -722,7 +702,7 @@
       display: grid;
       gap: var(--space-2xs);
       padding-block: var(--space-xs);
-      border-block-end: var(--line-hairline) solid var(--border-color-light);
+      border-block-end: var(--divider-light);
     }
     .papers__adapt:last-child {
       border-block-end: 0;
@@ -733,7 +713,11 @@
       color: var(--heading-color);
       white-space: pre-wrap;
     }
+    .papers__tuck-act {
+      font-size: var(--text-xs);
+    }
     .papers__adapt-form {
+      justify-self: stretch;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -744,48 +728,46 @@
       inline-size: auto;
     }
 
-    /* Shared note warm editorial callout */
-    .papers__callout {
+    /* Shared note: its line, then the warm text itself, editable in place */
+    .papers__note {
       display: grid;
       gap: var(--space-xs);
-      padding: var(--space-s) var(--space-m);
-      background: var(--bg-light);
-      border-inline-start: calc(var(--line-hairline) * 2) solid var(--border-color-dark);
-      border-start-end-radius: var(--radius-m);
-      border-end-end-radius: var(--radius-m);
+      padding-block: var(--space-xs);
+      border-block-start: var(--divider-light);
     }
-    .papers__textarea {
+    .papers__textarea,
+    .papers__text {
       box-sizing: border-box;
       inline-size: 100%;
-      padding: 0;
+      margin: 0;
+      padding: var(--space-xs) var(--space-s);
       border: 0;
-      background: transparent;
+      border-inline-start: calc(var(--line-hairline) * 2) solid var(--border-color-dark);
+      background: var(--bg-light);
       color: var(--heading-color);
       font: inherit;
       font-size: var(--text-s);
       line-height: 1.45;
+    }
+    .papers__textarea {
       field-sizing: content;
       resize: none;
     }
     .papers__textarea:focus {
       outline: none;
+      border-inline-start-color: var(--text-muted);
     }
     .papers__text {
-      margin: 0;
-      font-size: var(--text-s);
-      line-height: 1.45;
-      color: var(--heading-color);
       white-space: pre-wrap;
     }
 
-    /* Add document form */
+    /* Add document form: under its line, no box of its own */
     .papers__form {
       display: grid;
       gap: var(--space-xs);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-dark);
-      border-radius: var(--radius-m);
-      background: var(--bg-ultra-light);
+      margin-block-start: var(--space-xs);
+      padding-block: var(--space-s) var(--space-xs);
+      border-block-start: var(--divider-light);
     }
     .papers__form-row {
       display: grid;
@@ -799,7 +781,7 @@
       padding: var(--space-2xs) var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--btn-border-radius);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
       color: var(--text-color);
       font: inherit;
       font-size: var(--text-s);
@@ -811,9 +793,9 @@
       justify-content: center;
       min-block-size: var(--touch-target);
       padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) dashed var(--border-color-dark);
+      border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--btn-border-radius);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
       color: var(--text-color);
       font-size: var(--text-s);
       cursor: pointer;

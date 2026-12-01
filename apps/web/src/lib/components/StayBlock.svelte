@@ -17,7 +17,7 @@
   /**
    * THE HOTEL OF A DAY (H2, ADR-270): the stays of the project that touch
    * this day, each with its address, its nights and «Mapa · hotel», and,
-   * for whoever edits, «Apuntar hotel» in three taps (the button, the name,
+   * for whoever edits, «+ Alojamiento» in three taps (the button, the name,
    * «Guardar»). Written from a performance, the stay hangs from it; from a
    * trip, from the trip. Check-in is the day, one night unless said.
    *
@@ -25,6 +25,7 @@
    *   Calle Espoz y Mina 33, Zaragoza
    *   28 nov → 30 nov · 2 noches · entrada 14h
    */
+  import { tick, untrack } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
@@ -56,10 +57,28 @@
     dark?: boolean;
     /** The space, for «Buscar hotel» on a new stay (task 198); without it, no search. */
     workspaceId?: string | null;
+    /** Opened on purpose («+ Alojamiento», «Buscar»): the add form opens on mount, on its search. */
+    autoOpen?: boolean;
+    /** The add form closed with no stay written: whoever opened the block may fold it again. */
+    onempty?: () => void;
     locale: Locale;
   }
 
-  let { projectId, dayIso, performanceId = null, dateId = null, city = null, country = null, canEdit = false, compact = false, dark = false, workspaceId = null, locale }: Props = $props();
+  let {
+    projectId,
+    dayIso,
+    performanceId = null,
+    dateId = null,
+    city = null,
+    country = null,
+    canEdit = false,
+    compact = false,
+    dark = false,
+    workspaceId = null,
+    autoOpen = false,
+    onempty,
+    locale,
+  }: Props = $props();
 
   const queryClient = useQueryClient();
   const query = createQuery(ownedStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
@@ -97,6 +116,8 @@
   let found = $state<HotelCandidate[]>([]);
   let searching = $state(false);
   let nightsInput = $state<HTMLInputElement | null>(null);
+  let lookupInput = $state<HTMLInputElement | null>(null);
+  let nameInput = $state<HTMLInputElement | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inflight: AbortController | null = null;
 
@@ -161,6 +182,23 @@
     if (timer) clearTimeout(timer);
     inflight?.abort();
   });
+
+  /* Asked for (`autoOpen`): once, the add form and the cursor in its search. */
+  let autoOpened = false;
+  $effect(() => {
+    if (!autoOpen || !canEdit || autoOpened) return;
+    autoOpened = true;
+    untrack(() => open(null));
+    void tick().then(() => (lookupInput ?? nameInput)?.focus({ preventScroll: true }));
+  });
+
+  function cancel() {
+    const wasNew = editing === 'new';
+    clearLookup();
+    pickedCountry = null;
+    editing = null;
+    if (wasNew && stays.length === 0) onempty?.();
+  }
 
   /* The road sheet carries the stays too (`ahora-roadsheet`): it reads again. */
   const changed = () => {
@@ -303,6 +341,7 @@
           ><span>{t('stay.lookup_label', locale)}</span><input
             type="search"
             bind:value={lookup}
+            bind:this={lookupInput}
             oninput={onLookup}
             onkeydown={(e) => {
               if (e.key === 'Enter') e.preventDefault();
@@ -341,7 +380,7 @@
       </div>
     {/if}
     <label class="stay__field stay__field--wide"
-      ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
+      ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} bind:this={nameInput} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
     >
     <label class="stay__field stay__field--wide"
       ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
@@ -362,7 +401,7 @@
     </details>
     <span class="stay__form-acts">
       <Button type="submit" size="xs" disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
-      <button type="button" class="stay__act stay__act--quiet" onclick={() => { clearLookup(); pickedCountry = null; editing = null; }}>{t('create.cancel', locale)}</button>
+      <button type="button" class="stay__act stay__act--quiet" onclick={cancel}>{t('create.cancel', locale)}</button>
       {#if editing && editing !== 'new'}
         {@const id = editing}
         <button type="button" class="stay__act stay__act--quiet stay__act--end" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}

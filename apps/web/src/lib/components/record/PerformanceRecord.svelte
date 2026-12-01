@@ -1057,7 +1057,7 @@
           .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)))
           .concat(
             hotelAsked && !projectHotelThing && !sleepsHere
-              ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('stay.add', locale).replace(/^\+\s*/, ''), onclick: writeHotel }] }]
+              ? [{ id: 'no_hotel', text: t('pass.line_hotel', locale), verbs: [{ label: t('ficha.stay_suggest_act', locale), onclick: writeHotel }] }]
               : [],
           )
           // ONE AMBER per screen: the first thing with hurry keeps it, the rest are open and neutral.
@@ -1133,7 +1133,6 @@
   let fichaPhrase = $derived(perf ? showPhrase(perf, (k) => t(k, locale)) : null);
   let fichaTitle = $derived(fichaPhrase ? phraseText(fichaPhrase) : title);
   let fichaDay = $derived(perf ? formatDay(perf.performed_at.slice(0, 10), { locale: LOCALE_TAG[locale] }) : '');
-  let whereActs = $derived(passActs.filter((a) => a.id !== 'talk' && a.id !== 'team' && a.id !== 'sheet' && !a.onclick));
   /* THE CARD IN THE SHEET (ADR-319): opened from Hoy's card (its day's one
      thing), the line above, the stop marked and the three acts are the card's. */
   let card = $derived(perf ? pieceFor({ thing: perf.id }) : null);
@@ -1345,17 +1344,38 @@
   );
   /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
   let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => isHotelThing(m.name)));
+  /* THE NIGHT ON DEMAND (Marco, 01-12): the night is a stop of the line only
+     when a stay touches the day or someone asked to write one; Hour does not
+     assume you sleep away. The draft belongs to one performance: moving to
+     the next one folds it. */
+  let stayDraftFor = $state<string | null>(null);
+  let stayDraftOpen = $derived(Boolean(perf?.id) && stayDraftFor === perf?.id);
+  function openStayDraft() {
+    stayDraftFor = perf?.id ?? null;
+  }
+  /** A trip of this performance leaves or returns another day and no stay is written: the blue proposal asks once. */
+  let staySuggest = $derived(Boolean(perf?.project) && hotelAsked && !sleepsHere && dayStays.length === 0 && !stayDraftOpen);
+  /** Neither a stay nor a reason to ask: «+ Alojamiento» stays one quiet tap away. */
+  let stayAddQuiet = $derived(Boolean(canEdit && perf?.project && $staysQuery.isSuccess) && dayStays.length === 0 && !hotelAsked && !stayDraftOpen);
   function writeHotel() {
+    // No night stop yet: open it, and its form opens itself (`autoOpen`).
+    if (dayStays.length === 0) {
+      openStayDraft();
+      return;
+    }
     const add = document.querySelector<HTMLButtonElement>('[data-testid="stay-add"]');
     add?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     add?.click();
   }
 
+  /** In the ficha the blue proposal already asks for the stay: «Por preparar» does not ask twice (ADR-319). */
+  let prepLines = $derived(staySuggest ? passLines.filter((l) => l.id !== 'no_hotel') : passLines);
+
   let dayExtras = $derived<ExtraStop[]>([
     // The show without an hour: a stop with a dash (the running order drops
     // it once a row is the show).
     { key: 'show', kind: 'show', at: null },
-    ...((dayStays.length > 0 || canEdit) && perf?.project ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
+    ...((dayStays.length > 0 || stayDraftOpen) && perf?.project ? [{ key: 'night', kind: 'night' as const, at: null }] : []),
   ]);
 
   // What hangs on the stops: the address and the load access on the arrival,
@@ -1418,6 +1438,30 @@
       });
     }
     return out;
+  });
+  /* THE FOOT OF THE OPEN FICHA (Marco, 01-12): Hoy's card grammar, word for
+     word (`DeskDay` act()): a constant verb over today's datum («Cómo llegar
+     · Théâtre Garonne», «Dónde comer · Cerca del teatro», «Llamar · Julien ·
+     Régie»), the same icon per act, at most two, in Hoy's order. */
+  type FootKey = 'map' | 'call' | 'eat' | 'stay';
+  let footCall = $derived(venueCallRow?.phone ? venueCallRow : null);
+  let footKeys = $derived.by<FootKey[]>(() => {
+    if (!perf) return [];
+    const has: Record<FootKey, boolean> = {
+      map: mapsHref(venueMapParts) !== null,
+      call: footCall !== null,
+      eat: eatTargets.length > 0,
+      stay: nightStay !== null,
+    };
+    const order: FootKey[] = gigMode ? ['map', 'call', 'eat', 'stay'] : ['map', 'eat', 'stay', 'call'];
+    return order.filter((k) => has[k]).slice(0, 2);
+  });
+  let footMapSub = $derived(perf?.venue?.name ?? perf?.venue_name ?? null);
+  let footEatSub = $derived.by(() => {
+    const near = eatTargets[0]?.near;
+    if (near === 'hotel') return t('eat.near_hotel', locale);
+    if (near === 'venue') return t('eat.near_venue', locale);
+    return null;
   });
   let fichaMaterials = $derived.by<FichaMaterial[]>(() => {
     if (!perf) return [];
@@ -1624,7 +1668,7 @@
 
     {#snippet dayBlock()}
     <div id="running-order" data-slot="day">
-      {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn))}
+      {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
         <ul class="perf__other-trips" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
           {#each asideTrips as item (item.trip.id)}
             <li class="perf__other-trip">
@@ -1645,9 +1689,9 @@
               {/if}
             </li>
           {/each}
-          {#if canBindTrips && (!hasBoloOutbound || !hasBoloReturn)}
+          {#if (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
             <li class="perf__other-trip perf__other-trip--add">
-              {#if !hasBoloOutbound}
+              {#if canBindTrips && !hasBoloOutbound}
                 <button
                   type="button"
                   class="fact-act"
@@ -1656,7 +1700,7 @@
                   onclick={() => $addTripMutation.mutate('outbound')}>{t('trip.add_outbound', locale)}</button
                 >
               {/if}
-              {#if !hasBoloReturn}
+              {#if canBindTrips && !hasBoloReturn}
                 <button
                   type="button"
                   class="fact-act"
@@ -1664,6 +1708,9 @@
                   disabled={$addTripMutation.isPending}
                   onclick={() => $addTripMutation.mutate('return')}>{t('trip.add_return', locale)}</button
                 >
+              {/if}
+              {#if stayAddQuiet}
+                <button type="button" class="fact-act" data-testid="perf-stay-add" onclick={openStayDraft}>{t('stay.add', locale)}</button>
               {/if}
             </li>
           {/if}
@@ -1897,7 +1944,7 @@
 
     {#snippet fichaTimeline()}
       <div id="running-order" data-slot="day">
-        {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn))}
+        {#if asideTrips.length > 0 || (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
           <ul class="perf__other-trips perf__other-trips--focus" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
             {#each asideTrips as item (item.trip.id)}
               <li class="perf__other-trip">
@@ -1918,13 +1965,16 @@
                 {/if}
               </li>
             {/each}
-            {#if canBindTrips && (!hasBoloOutbound || !hasBoloReturn)}
+            {#if (canBindTrips && (!hasBoloOutbound || !hasBoloReturn)) || stayAddQuiet}
               <li class="perf__other-trip perf__other-trip--add">
-                {#if !hasBoloOutbound}
+                {#if canBindTrips && !hasBoloOutbound}
                   <button type="button" class="pass__btn" data-testid="perf-trip-add-outbound" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('outbound')}>{t('trip.add_outbound', locale)}</button>
                 {/if}
-                {#if !hasBoloReturn}
+                {#if canBindTrips && !hasBoloReturn}
                   <button type="button" class="pass__btn" data-testid="perf-trip-add-return" disabled={$addTripMutation.isPending} onclick={() => $addTripMutation.mutate('return')}>{t('trip.add_return', locale)}</button>
+                {/if}
+                {#if stayAddQuiet}
+                  <button type="button" class="pass__btn" data-testid="perf-stay-add" onclick={openStayDraft}>{t('stay.add', locale)}</button>
                 {/if}
               </li>
             {/if}
@@ -1960,6 +2010,12 @@
             <h3 class="perf__stops-head">{t('stops.day_head', locale)}</h3>
             <TripStops stops={perfStops} workspaceId={perf.workspace_id} names={teamNames} me={myPerson} edits={$editQuery.data?.can_edit === true} tz={dayTz} {viewerTz} city={perf.venue?.city ?? perf.city} {locale} />
           </div>
+        {/if}
+        {#if staySuggest}
+          <p class="perf__stay-suggest" data-testid="perf-stay-suggest">
+            <span>{t('ficha.stay_suggest', locale)}</span>
+            <button type="button" class="perf__stay-suggest-go" onclick={openStayDraft}>{t('ficha.stay_suggest_act', locale)}</button>
+          </p>
         {/if}
         <RunningOrder
           target="performance"
@@ -1999,6 +2055,8 @@
             city={perf!.venue?.city ?? perf!.city}
             country={perf!.venue?.country ?? perf!.country}
             {canEdit}
+            autoOpen={stayDraftOpen}
+            onempty={() => (stayDraftFor = null)}
             {locale}
           />
         {/if}
@@ -2014,10 +2072,10 @@
     {/snippet}
 
     {#snippet fichaPrep()}
-      {#if passLines.length > 0}
+      {#if prepLines.length > 0}
         <section class="ficha-section" aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
           <h2 class="block-title block-title--s ficha-section__head">{t('ficha.prep', locale)}</h2>
-          {#each passLines as line (line.id)}
+          {#each prepLines as line (line.id)}
             <p class="ficha-row">
               <span class="ficha-row__label">{line.urgent ? '!' : '○'}</span>
               <span>{line.text}{#if line.meta}<span class="ficha-row__note">{line.meta}</span>{/if}</span>
@@ -2035,7 +2093,7 @@
     {/snippet}
 
     {#snippet fichaWho()}
-      <section class="ficha-section" aria-label={t('ficha.people', locale)} data-testid="ficha-people">
+      <section class="ficha-section perf__ficha-who" aria-label={t('ficha.people', locale)} data-testid="ficha-people">
         <h2 class="block-title block-title--s ficha-section__head">{t('ficha.people', locale)}</h2>
         {@render whoBlock()}
         {#if hasTeam}
@@ -2135,10 +2193,10 @@
       <section class="ficha-section" aria-label={t('ficha.money', locale)} data-testid="ficha-money">
         <h2 class="block-title block-title--s ficha-section__head">{t('ficha.money', locale)}</h2>
         {#if boloHead || (boloReadable && currentBolo && perf!.project)}
-          <div class="ficha-row" data-testid="perf-bolo-head">
-            <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
-            <span>{@render boloFacts()}</span>
-            {#if boloHead?.href}<span class="ficha-row__act"><a class="fact-act hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a></span>{/if}
+          <div class="ficha-kv" data-testid="perf-bolo-head">
+            <span class="ficha-kv__key">{t('perf.bolo', locale)}</span>
+            <span class="ficha-kv__val">{@render boloFacts()}</span>
+            {#if boloHead?.href}<span class="ficha-kv__act"><a class="verb hit" href={boloHead.href} data-testid="perf-bolo-money">{t('peek.open_books', locale)} ›</a></span>{/if}
           </div>
         {/if}
         <FichaExpenses
@@ -2190,21 +2248,49 @@
       </Menu>
     {/snippet}
 
+    {#snippet footIcon(key: FootKey)}
+      {#if key === 'call'}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+          ><path d="M3.5 2.5h3l1.2 3-1.8 1.2a8 8 0 0 0 3.4 3.4l1.2-1.8 3 1.2v3a1.5 1.5 0 0 1-1.6 1.5A11.5 11.5 0 0 1 2 4.1 1.5 1.5 0 0 1 3.5 2.5Z" /></svg
+        >{:else if key === 'map'}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"
+          ><path d="M8.7 1.8a1 1 0 0 0-1.4 0L1.8 7.3a1 1 0 0 0 0 1.4l5.5 5.5a1 1 0 0 0 1.4 0l5.5-5.5a1 1 0 0 0 0-1.4L8.7 1.8Z" /><path d="M6.2 9.8V7.5h3.5M8.3 6l1.5 1.5L8.3 9" /></svg
+        >{:else if key === 'stay'}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+          ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
+        >{:else if key === 'eat'}<svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
+          ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
+        >{/if}
+    {/snippet}
+
     <!-- HOY CARDS v4 FOOTER: max 2 quiet 2-line utility links + circular team
          chat button with unread badge (no retired v3 `.piece__big`). -->
     {#snippet ownActs()}
-      {@const shown = whereActs.slice(0, 2)}
-      {#if shown.length > 0 || boardView?.bolo}
+      {#if footKeys.length > 0 || boardView?.bolo}
         <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid="sheet-acts">
-          {#each shown as a (a.id)}
-            {#if a.map}
-              <MapLink class="piece__act" parts={a.map} route changeIn={a.changeIn ?? 'settings'} ariaLabel={a.ariaLabel}>
-                <span class="piece__act-stack"><span class="piece__big-word">{a.label}</span></span>
-              </MapLink>
-            {:else}
-              <a class="piece__act" href={a.href} aria-label={a.ariaLabel}>
-                <span class="piece__act-stack"><span class="piece__big-word">{a.label}</span></span>
-              </a>
+          {#each footKeys as k (k)}
+            {#if k === 'call' && footCall?.phone}
+              {@const callWho = [footCall.name ? footCall.name.split(' ')[0] : '', footCall.role || t(`ahora.contact_${footCall.by}`, locale)].filter(Boolean).join(' · ')}
+              <a class="piece__act" href={telHref(footCall.phone)} aria-label={footCall.name ? t('ahora.call_aria', locale, { name: footCall.name }) : t('ahora.call', locale)}
+                >{@render footIcon('call')}<span class="piece__act-stack"
+                  ><span class="piece__big-word">{t('ahora.call', locale)}</span>{#if callWho}<span class="piece__act-sub">{callWho}</span>{/if}</span
+                ></a
+              >
+            {:else if k === 'map'}
+              <MapLink class="piece__act" parts={venueMapParts} route changeIn="settings" ariaLabel={footMapSub ? t('stops.map_aria', locale, { name: footMapSub }) : undefined} testid="pass-load"
+                >{@render footIcon('map')}<span class="piece__act-stack"
+                  ><span class="piece__big-word">{t('ahora.directions', locale)}</span>{#if footMapSub}<span class="piece__act-sub">{footMapSub}</span>{/if}</span
+                ></MapLink
+              >
+            {:else if k === 'stay' && nightStay}
+              <MapLink class="piece__act" parts={stayMapParts(nightStay)} route changeIn="settings" testid="pass-hotel"
+                >{@render footIcon('stay')}<span class="piece__act-stack"
+                  ><span class="piece__big-word">{t('ahora.directions', locale)}</span><span class="piece__act-sub">{nightStay.name}</span></span
+                ></MapLink
+              >
+            {:else if k === 'eat'}
+              <button type="button" class="piece__act" data-testid="sheet-eat" aria-haspopup="dialog" onclick={() => void openEat()}
+                >{@render footIcon('eat')}<span class="piece__act-stack"
+                  ><span class="piece__big-word">{t('eat.act', locale)}</span>{#if footEatSub}<span class="piece__act-sub">{footEatSub}</span>{/if}</span
+                ></button
+              >
             {/if}
           {/each}
           {#if boardView?.bolo}
@@ -2244,8 +2330,8 @@
         more={canEdit ? fichaMore : undefined}
         subline={fichaSubline}
         timeline={fichaTimeline}
-        acts={card?.acts ?? (whereActs.length > 0 || boardView?.bolo ? ownActs : undefined)}
-        prep={!gigMode && passLines.length > 0 ? fichaPrep : undefined}
+        acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
+        prep={!gigMode && prepLines.length > 0 ? fichaPrep : undefined}
         people={fichaWho}
         venue={fichaVenue}
         papers={fichaPapers}
@@ -2407,6 +2493,8 @@
             city={perf!.venue?.city ?? perf!.city}
             country={perf!.venue?.country ?? perf!.country}
             {canEdit}
+            autoOpen={stayDraftOpen}
+            onempty={() => (stayDraftFor = null)}
             {locale}
           />
         {/if}
@@ -2855,6 +2943,55 @@
       letter-spacing: var(--tracking-xl);
       text-transform: uppercase;
       color: var(--text-faint);
+    }
+    /* «Dormís fuera · ¿Añadir alojamiento?» (Marco, 01-12): a trip of this
+       performance sleeps away and no stay is written. A blue proposal in the
+       dark card (--suggest-*): nothing is written until «Buscar» opens the form. */
+    .perf__stay-suggest {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      margin: 0 0 var(--space-s);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid var(--surface-focus-rule);
+      border-radius: var(--btn-border-radius);
+      background: var(--suggest-on-focus);
+      color: var(--surface-focus-ink);
+      font-size: var(--text-s);
+    }
+    .perf__stay-suggest-go {
+      min-block-size: max(var(--control-size-s), var(--touch-target));
+      padding-inline: var(--space-m);
+      border: var(--line-hairline) solid var(--surface-focus-act-commit);
+      border-radius: var(--btn-border-radius);
+      background: var(--surface-focus-act-commit);
+      color: var(--surface-focus-act-commit-ink);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .perf__stay-suggest-go:hover {
+      background: var(--surface-focus-act-commit-hover);
+    }
+    /* «+ Voy» beside the names is a quiet verb, as «+ Gasto» under «Dinero»
+       (Marco, 01-12): never a dashed empty pill. */
+    .perf__ficha-who.ficha-section :global(.ficha-add) {
+      min-block-size: max(var(--control-size-s), var(--touch-target));
+      padding-inline: 0;
+      border-color: transparent;
+      border-radius: 0;
+      background: none;
+      font-size: var(--text-s);
+      font-weight: 400;
+      color: var(--text-muted);
+    }
+    .perf__ficha-who.ficha-section :global(.ficha-add:hover) {
+      border-color: transparent;
+      background: none;
+      color: var(--text-color);
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {
