@@ -15,20 +15,21 @@
 
 <script lang="ts">
   /**
-   * THE HOTEL OF A DAY (H2, ADR-270): the stays of the project that touch
-   * this day, each with its address, its nights and «Mapa · hotel», and,
-   * for whoever edits, «+ Alojamiento» in three taps (the button, the name,
-   * «Guardar»). Written from a performance, the stay hangs from it; from a
-   * trip, from the trip. Check-in is the day, one night unless said.
-   *
-   *   Hotel Sauce                      [Mapa · hotel] [Llamar]
-   *   Calle Espoz y Mina 33, Zaragoza
-   *   28 nov → 30 nov · 2 noches · entrada 14h
+   * THE HOTEL OF A DAY (H2, ADR-270 · redesigned 01-12 Propuesta 1):
+   *   - Unified search-or-type hotel input (no duplicate Buscar + Hotel fields,
+   *     no native browser validation popup). Typing queries `/api/maps/hotel`
+   *     (extensible to future Booking/Airbnb providers) and shows blue `h·`
+   *     proposals; picking one collapses address/city/phone into a verified
+   *     compact card with «Cambiar» & «Editar datos».
+   *   - Unified Airbnb-style date strip («Entrada → Salida» with live computed
+   *     check-out date) paired with a tactile «− 1 noche +» stepper.
+   *   - Progressive optional chips (+ Habitaciones, + Quién paga, + Horarios,
+   *     + Notas, + Dirección) so only the fields actually needed ever open.
    */
   import { tick, untrack } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import Button from '$lib/components/Button.svelte';
+  import HourMark from '$lib/components/HourMark.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
@@ -55,7 +56,7 @@
     compact?: boolean;
     /** Rendered inside the dark grown card (e.g. a timeline drawer). */
     dark?: boolean;
-    /** The space, for «Buscar hotel» on a new stay (task 198); without it, no search. */
+    /** The space, for hotel proposals on a stay (task 198); without it, manual entry. */
     workspaceId?: string | null;
     /** Opened on purpose («+ Alojamiento», «Buscar»): the add form opens on mount, on its search. */
     autoOpen?: boolean;
@@ -88,6 +89,14 @@
   let editing = $state<'new' | string | null>(null);
   let f = $state({ name: '', address: '', city: '', phone: '', rooms: '', paid_by: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
 
+  /** Progressive UI state inside the open form. */
+  let picked = $state(false);
+  let showAddress = $state(false);
+  let showRooms = $state(false);
+  let showPaidBy = $state(false);
+  let showTimes = $state(false);
+  let showNotes = $state(false);
+
   function open(s: Stay | null) {
     f = s
       ? {
@@ -105,19 +114,24 @@
         }
       : { name: '', address: '', city: city ?? '', phone: '', rooms: '', paid_by: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
     editing = s ? s.id : 'new';
+    picked = Boolean(s && (s.address || s.phone));
+    showAddress = false;
+    showRooms = Boolean(s?.rooms);
+    showPaidBy = Boolean(s?.paid_by);
+    showTimes = Boolean(s?.check_in_time || s?.check_out_time);
+    showNotes = Boolean(s?.notes);
     clearLookup();
   }
 
-  /* «BUSCAR HOTEL» (task 198): on a new stay, the words typed ask
-     `api/maps/hotel` after a pause; each answer is a blue proposal
-     (--suggest-*) and «Aplicar» fills the form, which the person still
-     saves. One ask at a time: a new keystroke cancels the one in flight. */
-  let lookup = $state('');
+  /* UNIFIED SEARCH & PROPOSALS (ready for Maps + future Booking / Airbnb):
+     typing in the single hotel field updates `f.name` directly and queries
+     `/api/maps/hotel` after a short pause. Picking a result collapses the
+     hotel metadata into a verified card; typing freehand always saves cleanly
+     with zero browser validation traps. */
   let found = $state<HotelCandidate[]>([]);
   let searching = $state(false);
-  let nightsInput = $state<HTMLInputElement | null>(null);
-  let lookupInput = $state<HTMLInputElement | null>(null);
   let nameInput = $state<HTMLInputElement | null>(null);
+  let incNightsBtn = $state<HTMLButtonElement | null>(null);
   let timer: ReturnType<typeof setTimeout> | null = null;
   let inflight: AbortController | null = null;
 
@@ -126,16 +140,15 @@
     timer = null;
     inflight?.abort();
     inflight = null;
-    lookup = '';
     found = [];
     searching = false;
   }
 
-  function onLookup() {
+  function onQueryInput() {
     if (timer) clearTimeout(timer);
     inflight?.abort();
     inflight = null;
-    const q = lookup.trim();
+    const q = f.name.trim();
     if (q.length < 3 || !workspaceId) {
       found = [];
       searching = false;
@@ -153,7 +166,6 @@
           if (inflight === ctrl) found = res.items ?? [];
         })
         .catch(() => {
-          // A failed or cancelled search shows nothing: the form is still typed by hand.
           if (inflight === ctrl) found = [];
         })
         .finally(() => {
@@ -162,7 +174,7 @@
             searching = false;
           }
         });
-    }, 280);
+    }, 260);
   }
 
   let pickedCountry = $state<string | null>(null);
@@ -173,9 +185,29 @@
     f.city = (c.city ?? f.city).slice(0, 120);
     f.phone = (c.phone ?? '').slice(0, 40);
     pickedCountry = c.country && /^[A-Za-z]{2}$/.test(c.country) ? c.country.toUpperCase() : null;
+    picked = true;
+    showAddress = false;
     clearLookup();
-    // What the search cannot know is next: how many nights.
-    nightsInput?.focus();
+    void tick().then(() => incNightsBtn?.focus());
+  }
+
+  function useTypedName() {
+    clearLookup();
+    void tick().then(() => incNightsBtn?.focus());
+  }
+
+  function changeHotel() {
+    picked = false;
+    showAddress = false;
+    clearLookup();
+    void tick().then(() => {
+      nameInput?.focus();
+      nameInput?.select();
+    });
+  }
+
+  function bumpNights(delta: number) {
+    f.nights = Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1) + delta));
   }
 
   $effect(() => () => {
@@ -189,7 +221,7 @@
     if (!autoOpen || !canEdit || autoOpened) return;
     autoOpened = true;
     untrack(() => open(null));
-    void tick().then(() => (lookupInput ?? nameInput)?.focus({ preventScroll: true }));
+    void tick().then(() => nameInput?.focus({ preventScroll: true }));
   });
 
   function cancel() {
@@ -238,7 +270,6 @@
       }
       return mutateJSON<{ stay?: Stay }>('PATCH', `/api/stays/${editing}`, body);
     },
-    // What was there, to take it back from the row (ADR-307).
     onMutate: () => ({ before: editing === 'new' ? null : (stays.find((s) => s.id === editing) ?? null) }),
     onSuccess: (res, _v, ctx) => {
       changed();
@@ -291,6 +322,20 @@
       .filter(Boolean)
       .join(' · ');
   }
+
+  let checkInIso = $derived(f.check_in || dayIso);
+  let safeNights = $derived(Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1))));
+  let checkOutIso = $derived(stayDayPlus(checkInIso, safeNights));
+  let pickedMeta = $derived(
+    [
+      f.address.trim()
+        ? [f.address.trim(), f.city.trim() && !f.address.includes(f.city.trim()) ? f.city.trim() : null].filter(Boolean).join(', ')
+        : f.city.trim() || null,
+      f.phone.trim() || null,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
 </script>
 
 <div class="stay" class:stay--compact={compact} class:stay--dark={dark} data-testid="stay-block">
@@ -328,358 +373,842 @@
 {#snippet form()}
   <form
     class="stay__form"
+    novalidate
     data-testid="stay-form"
     {@attach reveal}
     onsubmit={(e) => {
       e.preventDefault();
       if (f.name.trim()) $save.mutate();
+      else nameInput?.focus();
     }}
   >
-    {#if editing === 'new' && workspaceId}
-      <div class="stay__lookup stay__field--wide">
-        <label class="stay__field"
-          ><span>{t('stay.lookup_label', locale)}</span><input
-            type="search"
-            bind:value={lookup}
-            bind:this={lookupInput}
-            oninput={onLookup}
+    <!-- 1 · Unified hotel search / verified hotel card -->
+    {#if picked}
+      <div class="stay__picked" data-testid="stay-picked">
+        <div class="stay__picked-info">
+          <span class="stay__picked-name">{f.name}</span>
+          {#if pickedMeta}<span class="stay__picked-sub">{pickedMeta}</span>{/if}
+        </div>
+        <span class="stay__picked-acts">
+          <button type="button" class="stay__link hit" onclick={changeHotel}>{t('stay.change', locale)}</button>
+          <button type="button" class="stay__link hit" onclick={() => (showAddress = !showAddress)}>{t('stay.edit_details', locale)}</button>
+        </span>
+      </div>
+    {:else}
+      <div class="stay__search-block">
+        <div class="stay__search">
+          <svg class="stay__search-ico" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="M20 20l-3.5-3.5" />
+          </svg>
+          <input
+            type="text"
+            class="stay__search-in"
+            bind:value={f.name}
+            bind:this={nameInput}
+            oninput={onQueryInput}
             onkeydown={(e) => {
-              if (e.key === 'Enter') e.preventDefault();
-              if (e.key === 'Escape' && (lookup || found.length)) {
+              if (e.key === 'Escape' && found.length > 0) {
                 e.preventDefault();
                 e.stopPropagation();
                 clearLookup();
               }
             }}
-            maxlength="160"
+            maxlength="200"
             autocomplete="off"
             spellcheck="false"
-            placeholder={t('stay.lookup_placeholder', locale)}
-            data-testid="stay-lookup"
-          /></label
-        >
-        {#if found.length}
+            aria-label={t('stay.lookup_label', locale)}
+            placeholder={workspaceId ? t('stay.lookup_placeholder', locale) : t('stay.name_placeholder', locale)}
+            data-testid="stay-name"
+          />
+          {#if f.city.trim()}
+            <span class="stay__city-pill">{f.city.trim()}</span>
+          {/if}
+        </div>
+
+        {#if found.length > 0}
           <div class="stay__proposals" data-testid="stay-lookup-results">
-            <span class="stay__proposals-eyebrow">{t('stay.lookup_proposal', locale)}</span>
-            <ul class="stay__proposal-list">
+            <span class="stay__proposals-head">
+              <HourMark size={12} />
+              <span>{t('stay.lookup_proposal', locale)}{#if f.city.trim()}{' · '}{f.city.trim()}{/if}</span>
+            </span>
+            <ul class="stay__proposal-list" role="list">
               {#each found as c, i (`${c.name}|${c.city}|${i}`)}
-                <li class="stay__proposal" data-testid="stay-lookup-item">
-                  <span class="stay__proposal-text">
-                    <span class="stay__proposal-name">{c.name}</span>
-                    {#if c.address || c.city}<span class="stay__proposal-line">{[c.address, c.city && c.address?.includes(c.city) ? null : c.city].filter(Boolean).join(', ')}</span>{/if}
-                    {#if c.phone}<span class="stay__proposal-line">{c.phone}</span>{/if}
-                  </span>
-                  <button type="button" class="stay__proposal-apply" onclick={() => apply(c)} data-testid="stay-lookup-apply">{t('stay.lookup_apply', locale)}</button>
+                <li data-testid="stay-lookup-item">
+                  <button type="button" class="stay__proposal-row" onclick={() => apply(c)} data-testid="stay-lookup-apply">
+                    <span class="stay__proposal-text">
+                      <span class="stay__proposal-name">{c.name}</span>
+                      {#if c.address || c.city || c.phone}
+                        <span class="stay__proposal-line"
+                          >{[c.address, c.city && c.address?.includes(c.city) ? null : c.city, c.phone].filter(Boolean).join(' · ')}</span
+                        >
+                      {/if}
+                    </span>
+                    <span class="stay__proposal-act">{t('stay.lookup_apply', locale)}</span>
+                  </button>
                 </li>
               {/each}
+              {#if f.name.trim()}
+                <li>
+                  <button type="button" class="stay__proposal-row stay__proposal-row--manual" onclick={useTypedName}>
+                    <span>+ {t('stay.use_manual', locale, { name: f.name.trim() })}</span>
+                  </button>
+                </li>
+              {/if}
             </ul>
           </div>
         {:else if searching}
-          <span class="stay__line stay__line--muted" aria-live="polite">{t('stay.lookup_searching', locale)}</span>
+          <span class="stay__searching" aria-live="polite">
+            <HourMark size={12} />
+            <span>{t('stay.lookup_searching', locale)}</span>
+          </span>
         {/if}
       </div>
     {/if}
-    <label class="stay__field stay__field--wide"
-      ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} bind:this={nameInput} required maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
-    >
-    <label class="stay__field stay__field--wide"
-      ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
-    >
-    <label class="stay__field"><span>{t('create.city', locale)}</span><input type="text" bind:value={f.city} maxlength="120" /></label>
-    <label class="stay__field"><span>{t('stay.phone', locale)}</span><input type="tel" bind:value={f.phone} maxlength="40" /></label>
-    <label class="stay__field"><span>{t('stay.check_in', locale)}</span><input type="date" bind:value={f.check_in} required /></label>
-    <label class="stay__field"><span>{t('stay.nights', locale)}</span><input type="number" min="1" max="60" step="1" inputmode="numeric" bind:value={f.nights} bind:this={nightsInput} data-testid="stay-nights" /></label>
-    <details class="stay__more stay__field--wide" open={Boolean(f.in_time || f.out_time || f.rooms || f.paid_by || f.notes)}>
-      <summary class="stay__more-toggle">{t('record.details', locale)}</summary>
-      <div class="stay__more-grid">
-        <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
-        <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
-        <label class="stay__field"><span>{t('stay.rooms', locale)}</span><input type="text" bind:value={f.rooms} maxlength="300" placeholder={t('stay.rooms_placeholder', locale)} data-testid="stay-rooms" /></label>
-        <label class="stay__field"><span>{t('stay.paid_by', locale)}</span><input type="text" bind:value={f.paid_by} maxlength="200" placeholder={t('stay.paid_by_placeholder', locale)} data-testid="stay-paid-by" /></label>
-        <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input type="text" bind:value={f.notes} maxlength="1000" /></label>
-      </div>
-    </details>
-    <span class="stay__form-acts">
-      <Button type="submit" size="xs" disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
-      <button type="button" class="stay__act stay__act--quiet" onclick={cancel}>{t('create.cancel', locale)}</button>
-      {#if editing && editing !== 'new'}
-        {@const id = editing}
-        <button type="button" class="stay__act stay__act--quiet stay__act--end" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
-          >{t('stay.remove', locale)}</button
+
+    <!-- Optional manual address / city / phone (progressive disclosure) -->
+    {#if showAddress}
+      <div class="stay__extra-grid">
+        {#if picked}
+          <label class="stay__field stay__field--wide"
+            ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
+          >
+        {/if}
+        <label class="stay__field stay__field--wide"
+          ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
         >
+        <label class="stay__field"><span>{t('create.city', locale)}</span><input type="text" bind:value={f.city} maxlength="120" /></label>
+        <label class="stay__field"><span>{t('stay.phone', locale)}</span><input type="tel" inputmode="tel" bind:value={f.phone} maxlength="40" /></label>
+      </div>
+    {/if}
+
+    <!-- 2 · Unified Airbnb-style Date + Nights Strip -->
+    <div class="stay__strip">
+      <div class="stay__dates">
+        <label class="stay__date-btn">
+          <span class="stay__date-kicker">{t('stay.check_in', locale)}</span>
+          <span class="stay__date-val">{day(checkInIso)}</span>
+          <input type="date" class="stay__date-native" bind:value={f.check_in} aria-label={t('stay.check_in', locale)} />
+        </label>
+        <span class="stay__date-arrow" aria-hidden="true">→</span>
+        <div class="stay__date-out">
+          <span class="stay__date-kicker">{t('stay.check_out', locale)}</span>
+          <span class="stay__date-val">{day(checkOutIso)}</span>
+        </div>
+      </div>
+      <div class="stay__stepper" role="group" aria-label={t('stay.nights', locale)}>
+        <button
+          type="button"
+          class="stay__step-btn"
+          disabled={safeNights <= 1}
+          aria-label={t('stay.fewer_nights', locale)}
+          onclick={() => bumpNights(-1)}>−</button
+        >
+        <span class="stay__step-val" data-testid="stay-nights">{t(safeNights === 1 ? 'stay.nights_one' : 'stay.nights_n', locale, { n: safeNights })}</span>
+        <button
+          type="button"
+          class="stay__step-btn"
+          bind:this={incNightsBtn}
+          disabled={safeNights >= 60}
+          aria-label={t('stay.more_nights', locale)}
+          onclick={() => bumpNights(1)}>+</button
+        >
+      </div>
+    </div>
+
+    <!-- 3 · Progressive optional detail chips -->
+    <div class="stay__chips">
+      <button type="button" class="stay__chip" class:stay__chip--on={showRooms} aria-pressed={showRooms} onclick={() => (showRooms = !showRooms)}>+ {t('stay.rooms', locale)}</button>
+      <button type="button" class="stay__chip" class:stay__chip--on={showPaidBy} aria-pressed={showPaidBy} onclick={() => (showPaidBy = !showPaidBy)}>+ {t('stay.paid_by', locale)}</button>
+      <button type="button" class="stay__chip" class:stay__chip--on={showTimes} aria-pressed={showTimes} onclick={() => (showTimes = !showTimes)}>+ {t('stay.times', locale)}</button>
+      <button type="button" class="stay__chip" class:stay__chip--on={showNotes} aria-pressed={showNotes} onclick={() => (showNotes = !showNotes)}>+ {t('stay.notes', locale)}</button>
+      {#if !picked}
+        <button type="button" class="stay__chip" class:stay__chip--on={showAddress} aria-pressed={showAddress} onclick={() => (showAddress = !showAddress)}>+ {t('stay.address', locale)}</button>
       {/if}
-    </span>
+    </div>
+
+    {#if showRooms || showPaidBy || showTimes || showNotes}
+      <div class="stay__extra-grid">
+        {#if showRooms}
+          <label class="stay__field"><span>{t('stay.rooms', locale)}</span><input type="text" bind:value={f.rooms} maxlength="300" placeholder={t('stay.rooms_placeholder', locale)} data-testid="stay-rooms" /></label>
+        {/if}
+        {#if showPaidBy}
+          <label class="stay__field"><span>{t('stay.paid_by', locale)}</span><input type="text" bind:value={f.paid_by} maxlength="200" placeholder={t('stay.paid_by_placeholder', locale)} data-testid="stay-paid-by" /></label>
+        {/if}
+        {#if showTimes}
+          <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
+          <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
+        {/if}
+        {#if showNotes}
+          <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input type="text" bind:value={f.notes} maxlength="1000" /></label>
+        {/if}
+      </div>
+    {/if}
+
+    <!-- 4 · Calm cancel + high-contrast primary Save -->
+    <div class="stay__form-acts">
+      <div class="stay__form-acts-start">
+        <button type="button" class="stay__cancel hit" onclick={cancel}>{t('create.cancel', locale)}</button>
+        {#if editing && editing !== 'new'}
+          {@const id = editing}
+          <button type="button" class="stay__cancel stay__cancel--rm hit" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
+            >{t('stay.remove', locale)}</button
+          >
+        {/if}
+      </div>
+      <button type="submit" class="stay__commit" disabled={!f.name.trim() || $save.isPending}>
+        {t('ui.save', locale)}
+      </button>
+    </div>
   </form>
 {/snippet}
 
 <style>
-  .stay {
-    display: grid;
-    gap: var(--space-s);
-    min-inline-size: 0;
-  }
-  .stay__one {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--space-xs) var(--space-m);
-  }
-  .stay__text {
-    display: grid;
-    gap: var(--space-2xs);
-    min-inline-size: 0;
-  }
-  .stay__name {
-    font-weight: 600;
-    color: var(--heading-color);
-  }
-  .stay__line {
-    font-size: var(--text-s);
-    color: var(--text-color);
-  }
-  .stay__line--muted {
-    color: var(--text-muted);
-  }
-  .stay--compact .stay__name {
-    font-weight: 500;
-  }
-  .stay__acts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-xs);
-  }
-  .stay__acts :global(.stay__act),
-  .stay__act {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--touch-target);
-    padding-inline: var(--space-s);
-    border: var(--line-hairline) solid var(--border-color-dark);
-    border-radius: var(--btn-border-radius);
-    background: none;
-    color: var(--text-color);
-    font: inherit;
-    font-size: var(--text-s);
-    text-decoration: none;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background var(--transition);
-  }
-  .stay__acts :global(.stay__act:hover),
-  .stay__act:hover {
-    background: var(--bg-hover);
-    text-decoration: none;
-  }
-  .stay__act--quiet {
-    border-color: transparent;
-    color: var(--text-muted);
-  }
-  .stay__act--end {
-    margin-inline-start: auto;
-  }
-  .stay__add {
-    justify-self: start;
-    min-block-size: var(--touch-target);
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--text-muted);
-    font: inherit;
-    font-size: var(--text-s);
-    cursor: pointer;
-  }
-  .stay__add:hover {
-    color: var(--text-color);
-  }
-  .stay__form {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-    gap: var(--space-s);
-    padding: var(--space-s);
-    border: var(--line-hairline) solid var(--border-color-dark);
-    border-radius: var(--radius-m);
-  }
-  .stay__field {
-    display: grid;
-    gap: var(--space-2xs);
-    min-inline-size: 0;
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-  }
-  .stay__field--wide {
-    grid-column: 1 / -1;
-  }
-  .stay__field input {
-    box-sizing: border-box;
-    inline-size: 100%;
-    min-inline-size: 0;
-    min-block-size: var(--touch-target);
-    font-size: var(--text-s);
-  }
-  .stay__lookup {
-    display: grid;
-    gap: var(--space-xs);
-    min-inline-size: 0;
-  }
-  .stay__proposals {
-    display: grid;
-    gap: var(--space-2xs);
-    padding: var(--space-xs);
-    border: var(--line-hairline) solid var(--suggest-edge);
-    border-radius: var(--btn-border-radius);
-    background: var(--suggest-wash);
-    color: var(--suggest-ink);
-  }
-  .stay__proposals-eyebrow {
-    padding-inline: var(--space-2xs);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    color: var(--suggest-ink);
-  }
-  .stay__proposal-list {
-    display: grid;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .stay__proposal {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-s);
-    padding: var(--space-2xs);
-  }
-  .stay__proposal + .stay__proposal {
-    border-block-start: var(--line-hairline) solid var(--suggest-edge);
-  }
-  .stay__proposal-text {
-    display: grid;
-    gap: var(--space-2xs);
-    min-inline-size: 0;
-  }
-  .stay__proposal-name {
-    font-size: var(--text-s);
-    font-weight: 600;
-    color: var(--heading-color);
-  }
-  .stay__proposal-line {
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    overflow-wrap: anywhere;
-  }
-  .stay__proposal-apply {
-    flex: none;
-    min-block-size: var(--touch-target);
-    padding-inline: var(--space-s);
-    border: var(--line-hairline) solid var(--suggest-edge);
-    border-radius: var(--btn-border-radius);
-    background: var(--bg-ultra-light);
-    color: var(--suggest-ink);
-    font: inherit;
-    font-size: var(--text-s);
-    font-weight: 600;
-    cursor: pointer;
-    transition: background var(--transition);
-  }
-  .stay__proposal-apply:hover {
-    background: color-mix(in oklch, var(--suggest-wash), var(--suggest-ink) 10%);
-  }
-  .stay__more {
-    min-inline-size: 0;
-  }
-  .stay__more-toggle {
-    display: inline-flex;
-    align-items: center;
-    min-block-size: var(--control-size-s);
-    font-size: var(--text-xs);
-    color: var(--text-muted);
-    cursor: pointer;
-    user-select: none;
-  }
-  .stay__more-toggle:hover {
-    color: var(--text-color);
-  }
-  .stay__more-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
-    gap: var(--space-s);
-    padding-block-start: var(--space-xs);
-  }
-  .stay__form-acts {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-s);
-  }
-  .stay--dark .stay__name {
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__line {
-    color: var(--surface-focus-muted);
-  }
-  .stay--dark .stay__line--muted {
-    color: var(--surface-focus-faint);
-  }
-  .stay--dark .stay__acts :global(.stay__act),
-  .stay--dark .stay__act {
-    border-color: var(--surface-focus-rule);
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__acts :global(.stay__act:hover),
-  .stay--dark .stay__act:hover {
-    background: var(--surface-focus-act);
-  }
-  .stay--dark .stay__act--quiet {
-    border-color: transparent;
-    color: var(--surface-focus-muted);
-  }
-  .stay--dark .stay__add {
-    color: var(--surface-focus-muted);
-  }
-  .stay--dark .stay__add:hover {
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__form {
-    border-color: var(--surface-focus-rule);
-  }
-  .stay--dark .stay__field,
-  .stay--dark .stay__more-toggle {
-    color: var(--surface-focus-muted);
-  }
-  .stay--dark .stay__more-toggle:hover {
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__proposals {
-    border-color: var(--surface-focus-rule);
-    background: var(--suggest-on-focus);
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__proposals-eyebrow,
-  .stay--dark .stay__proposal-name {
-    color: var(--surface-focus-ink);
-  }
-  .stay--dark .stay__proposal + .stay__proposal {
-    border-block-start-color: var(--surface-focus-rule);
-  }
-  .stay--dark .stay__proposal-line {
-    color: var(--surface-focus-ink);
-    opacity: 0.85;
-  }
-  .stay--dark .stay__proposal-apply {
-    border-color: var(--surface-focus-act-commit);
-    background: var(--surface-focus-act-commit);
-    color: var(--surface-focus-act-commit-ink);
-  }
-  .stay--dark .stay__proposal-apply:hover {
-    opacity: 0.9;
-  }
-  .stay--dark .stay__field input {
-    color-scheme: dark;
-    background: var(--surface-focus-act);
-    border-color: var(--surface-focus-rule);
-    color: var(--surface-focus-ink);
+  @layer components {
+    .stay {
+      display: grid;
+      gap: var(--space-s);
+      min-inline-size: 0;
+    }
+    .stay__one {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-m);
+    }
+    .stay__text {
+      display: grid;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .stay__name {
+      font-weight: 600;
+      color: var(--heading-color);
+    }
+    .stay__line {
+      font-size: var(--text-s);
+      color: var(--text-color);
+    }
+    .stay__line--muted {
+      color: var(--text-muted);
+    }
+    .stay--compact .stay__name {
+      font-weight: 500;
+    }
+    .stay__acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .stay__acts :global(.stay__act),
+    .stay__act {
+      display: inline-flex;
+      align-items: center;
+      min-block-size: var(--touch-target);
+      padding-inline: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--btn-border-radius);
+      background: none;
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-s);
+      text-decoration: none;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .stay__acts :global(.stay__act:hover),
+    .stay__act:hover {
+      background: var(--bg-hover);
+      text-decoration: none;
+    }
+    .stay__act--quiet {
+      border-color: transparent;
+      color: var(--text-muted);
+    }
+    .stay__add {
+      justify-self: start;
+      min-block-size: var(--touch-target);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-s);
+      cursor: pointer;
+    }
+    .stay__add:hover {
+      color: var(--text-color);
+    }
+
+    /* ── Propuesta 1 Form Card ── */
+    .stay__form {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+      padding: var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-l);
+      background: var(--bg-ultra-light);
+      min-inline-size: 0;
+    }
+
+    /* Unified hotel search input */
+    .stay__search-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      min-inline-size: 0;
+    }
+    .stay__search {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-block-size: var(--touch-target);
+      padding: 0 var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+      transition: border-color var(--transition), background var(--transition);
+    }
+    .stay__search:focus-within {
+      border-color: var(--info);
+    }
+    .stay__search-ico {
+      inline-size: 0.95rem;
+      block-size: 0.95rem;
+      flex: none;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 1.75;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      color: var(--text-faint);
+    }
+    .stay__search-in {
+      flex: 1;
+      min-inline-size: 0;
+      padding: var(--space-xs) 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      color: var(--heading-color);
+      font: inherit;
+      font-size: var(--text-s);
+      outline: none;
+    }
+    .stay__search-in:focus,
+    .stay__search-in:focus-visible {
+      outline: none;
+      box-shadow: none;
+      border: 0;
+    }
+    .stay__search-in::placeholder {
+      color: var(--text-faint);
+    }
+    .stay__city-pill {
+      flex: none;
+      max-inline-size: 9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: var(--line) var(--space-xs);
+      border-radius: var(--radius-circle);
+      background: var(--bg-box);
+      color: var(--text-muted);
+      font-size: var(--text-2xs);
+    }
+
+    /* Proposals dropdown (blue Hour h· suggestion grammar) */
+    .stay__proposals {
+      border: var(--line-hairline) solid var(--suggest-edge);
+      border-radius: var(--radius-m);
+      background: var(--bg-ultra-light);
+      overflow: hidden;
+    }
+    .stay__proposals-head {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      padding: var(--space-2xs) var(--space-s);
+      background: var(--suggest-wash);
+      color: var(--suggest-ink);
+      font-size: var(--text-2xs);
+      font-weight: 500;
+    }
+    .stay__proposal-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .stay__proposal-list li + li {
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .stay__proposal-row {
+      appearance: none;
+      inline-size: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding: var(--space-xs) var(--space-s);
+      border: 0;
+      background: transparent;
+      color: var(--text-color);
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .stay__proposal-row:hover {
+      background: var(--suggest-wash);
+    }
+    .stay__proposal-row--manual {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .stay__proposal-text {
+      display: grid;
+      gap: var(--line-hairline);
+      min-inline-size: 0;
+    }
+    .stay__proposal-name {
+      font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--heading-color);
+    }
+    .stay__proposal-line {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+    .stay__proposal-act {
+      flex: none;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--suggest-ink);
+    }
+    .stay__searching {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-2xs);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      padding-inline: var(--space-2xs);
+    }
+
+    /* Verified picked hotel card */
+    .stay__picked {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+    .stay__picked-info {
+      display: grid;
+      gap: var(--line-hairline);
+      min-inline-size: 0;
+    }
+    .stay__picked-name {
+      font-size: var(--text-s);
+      font-weight: 600;
+      color: var(--heading-color);
+    }
+    .stay__picked-sub {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+    .stay__picked-acts {
+      display: inline-flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: var(--space-xs);
+      flex: none;
+    }
+    .stay__link {
+      appearance: none;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs);
+      cursor: pointer;
+    }
+    .stay__link:hover {
+      color: var(--heading-color);
+    }
+
+    /* Unified Airbnb-style Date + Nights Strip */
+    .stay__strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+    .stay__dates {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .stay__date-btn {
+      position: relative;
+      display: inline-flex;
+      flex-direction: column;
+      gap: var(--line-hairline);
+      cursor: pointer;
+    }
+    .stay__date-out {
+      display: inline-flex;
+      flex-direction: column;
+      gap: var(--line-hairline);
+    }
+    .stay__date-kicker {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
+    .stay__date-val {
+      font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--heading-color);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .stay__date-btn:hover .stay__date-val {
+      opacity: 0.8;
+    }
+    .stay__date-native {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      inline-size: 100%;
+      block-size: 100%;
+      cursor: pointer;
+    }
+    .stay__date-arrow {
+      color: var(--text-faint);
+      font-size: var(--text-xs);
+      margin-block-start: var(--space-xs);
+    }
+    .stay__stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .stay__step-btn {
+      appearance: none;
+      inline-size: 1.75rem;
+      block-size: 1.75rem;
+      padding: 0;
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-circle);
+      background: var(--bg-ultra-light);
+      color: var(--heading-color);
+      font: inherit;
+      font-size: var(--text-m);
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background var(--transition), border-color var(--transition);
+    }
+    .stay__step-btn:hover:not(:disabled) {
+      background: var(--bg-box-hover);
+    }
+    .stay__step-btn:disabled {
+      opacity: 0.32;
+      cursor: default;
+    }
+    .stay__step-val {
+      font-size: var(--text-xs);
+      font-weight: 500;
+      color: var(--heading-color);
+      font-variant-numeric: tabular-nums;
+      min-inline-size: 3.8rem;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    /* Progressive optional detail chips */
+    .stay__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs);
+    }
+    .stay__chip {
+      appearance: none;
+      padding: var(--space-2xs) var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-circle);
+      background: transparent;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs);
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+    .stay__chip:hover {
+      color: var(--heading-color);
+      border-color: var(--border-color-dark);
+    }
+    .stay__chip--on {
+      background: var(--bg-box);
+      border-color: var(--border-color-dark);
+      color: var(--heading-color);
+      font-weight: 500;
+    }
+
+    /* Optional revealed inputs */
+    .stay__extra-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5rem), 1fr));
+      gap: var(--space-xs) var(--space-s);
+    }
+    .stay__field {
+      display: grid;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .stay__field--wide {
+      grid-column: 1 / -1;
+    }
+    .stay__field input {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-inline-size: 0;
+      min-block-size: var(--control-size-s);
+      padding: var(--space-2xs) var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--btn-border-radius);
+      background: var(--bg);
+      color: var(--heading-color);
+      font: inherit;
+      font-size: var(--text-s);
+    }
+
+    /* Footer actions */
+    .stay__form-acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding-block-start: var(--space-2xs);
+    }
+    .stay__form-acts-start {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+    }
+    .stay__cancel {
+      appearance: none;
+      padding: var(--space-2xs) 0;
+      border: 0;
+      background: none;
+      color: var(--text-muted);
+      font: inherit;
+      font-size: var(--text-xs);
+      cursor: pointer;
+    }
+    .stay__cancel:hover {
+      color: var(--heading-color);
+    }
+    .stay__commit {
+      appearance: none;
+      min-block-size: var(--control-size-s);
+      padding: 0 var(--space-m);
+      border: 0;
+      border-radius: var(--radius-circle);
+      background: var(--heading-color);
+      color: var(--bg);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity var(--transition);
+    }
+    .stay__commit:hover:not(:disabled) {
+      opacity: 0.9;
+    }
+    .stay__commit:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    /* ── Dark surface overrides (`dark={true}` inside Ficha spine) ── */
+    .stay--dark .stay__name {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__line {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__line--muted {
+      color: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__acts :global(.stay__act),
+    .stay--dark .stay__act {
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__acts :global(.stay__act:hover),
+    .stay--dark .stay__act:hover {
+      background: var(--surface-focus-act);
+    }
+    .stay--dark .stay__act--quiet {
+      border-color: transparent;
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__add {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__add:hover {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__form {
+      border-color: var(--surface-focus-rule);
+      background: color-mix(in oklch, var(--surface-focus-ink) 4%, transparent);
+    }
+    .stay--dark .stay__search {
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 18%, transparent);
+      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
+    }
+    .stay--dark .stay__search:focus-within {
+      border-color: color-mix(in oklch, var(--info) 72%, var(--surface-focus-rule));
+      background: color-mix(in oklch, var(--surface-focus-ink) 9%, transparent);
+    }
+    .stay--dark .stay__search-ico {
+      color: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__search-in {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__search-in::placeholder {
+      color: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__city-pill {
+      background: color-mix(in oklch, var(--surface-focus-ink) 9%, transparent);
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__proposals {
+      border-color: color-mix(in oklch, var(--info) 40%, var(--surface-focus-rule));
+      background: color-mix(in oklch, var(--surface-focus) 82%, black);
+    }
+    .stay--dark .stay__proposals-head {
+      background: var(--suggest-on-focus);
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__proposal-list li + li {
+      border-block-start-color: var(--surface-focus-rule);
+    }
+    .stay--dark .stay__proposal-row {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__proposal-row:hover {
+      background: color-mix(in oklch, var(--suggest-on-focus) 55%, transparent);
+    }
+    .stay--dark .stay__proposal-row--manual {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__proposal-name {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__proposal-line {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__proposal-act {
+      color: var(--surface-focus-ink);
+      opacity: 0.85;
+    }
+    .stay--dark .stay__searching {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__picked {
+      border-color: var(--surface-focus-rule);
+      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
+    }
+    .stay--dark .stay__picked-name {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__picked-sub,
+    .stay--dark .stay__link {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__link:hover {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__strip {
+      border-color: var(--surface-focus-rule);
+      background: color-mix(in oklch, var(--surface-focus-ink) 5%, transparent);
+    }
+    .stay--dark .stay__date-kicker,
+    .stay--dark .stay__date-arrow {
+      color: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__date-val,
+    .stay--dark .stay__step-val {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__date-native {
+      color-scheme: dark;
+    }
+    .stay--dark .stay__step-btn {
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 24%, transparent);
+      background: color-mix(in oklch, var(--surface-focus-ink) 7%, transparent);
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__step-btn:hover:not(:disabled) {
+      background: color-mix(in oklch, var(--surface-focus-ink) 15%, transparent);
+    }
+    .stay--dark .stay__chip {
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__chip:hover {
+      color: var(--surface-focus-ink);
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
+    }
+    .stay--dark .stay__chip--on {
+      background: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__field {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__field input {
+      color-scheme: dark;
+      background: var(--surface-focus-act);
+      border-color: var(--surface-focus-rule);
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__cancel {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__cancel:hover {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__commit {
+      background: var(--surface-focus-act-commit);
+      color: var(--surface-focus-act-commit-ink);
+    }
   }
 </style>
