@@ -11,7 +11,7 @@
   import type { PlannerView } from '$lib/planner';
 
   interface Props {
-    view: Extract<PlannerView, 'day' | 'board'>;
+    view: Extract<PlannerView, 'day' | 'board' | 'season'>;
     locale: Locale;
     /** `shift` = una muesca literal, no un salto a plan: el mismo gesto que
         `Shift+← →` en el Planner, con el ratón. La pantalla no lo anuncia
@@ -29,7 +29,9 @@
       ? { prev: 'planner.prev_planned', next: 'planner.next_planned' }
       : view === 'board'
         ? { prev: 'planner.pan_back', next: 'planner.pan_next' }
-        : { prev: 'planner.prev_month', next: 'planner.next_month' },
+        : view === 'season'
+          ? { prev: 'planner.prev_season', next: 'planner.next_season' }
+          : { prev: 'planner.prev_month', next: 'planner.next_month' },
   );
 </script>
 

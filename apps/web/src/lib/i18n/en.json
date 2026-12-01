@@ -4593,5 +4593,10 @@
   "settings.theme_punk": "Punk",
   "settings.theme_stage": "Stage",
   "settings.theme_custom": "Your colour",
-  "settings.theme_hue": "Primary hue"
+  "settings.theme_hue": "Primary hue",
+  "planner.view_season": "Season",
+  "planner.season_close": "Close season",
+  "planner.prev_season": "Previous season",
+  "planner.next_season": "Next season",
+  "planner.season_empty": "No companies in this view."
 }

@@ -96,10 +96,10 @@ export interface PlannerCalmFacts {
  * only say that the options wait outside.
  */
 export function plannerCalmFacts(
-  view: 'day' | 'agenda' | 'month' | 'board',
+  view: 'day' | 'agenda' | 'month' | 'board' | 'season',
   stats: { confirmed: number; holds: number },
 ): PlannerCalmFacts {
-  if (view === 'month') return { confirmed: stats.confirmed, options: stats.holds };
+  if (view === 'month' || view === 'season') return { confirmed: stats.confirmed, options: stats.holds };
   return { confirmed: null, options: null };
 }
 

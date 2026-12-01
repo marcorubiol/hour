@@ -4593,5 +4593,10 @@
   "settings.theme_punk": "Punk",
   "settings.theme_stage": "Escena",
   "settings.theme_custom": "Al teu color",
-  "settings.theme_hue": "To principal"
+  "settings.theme_hue": "To principal",
+  "planner.view_season": "Temporada",
+  "planner.season_close": "Tancar temporada",
+  "planner.prev_season": "Temporada anterior",
+  "planner.next_season": "Temporada següent",
+  "planner.season_empty": "No hi ha companyies en aquesta vista."
 }

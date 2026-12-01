@@ -771,7 +771,7 @@ function makeBand(
  * is a week · Board — a row is an entity, and its `lanes` dial only ever
  * relabels the entity.
  */
-export type PlannerView = 'day' | 'month' | 'agenda' | 'board';
+export type PlannerView = 'day' | 'month' | 'agenda' | 'board' | 'season';
 
 /**
  * Legacy view tokens, translated ONCE on entry and never written back — a
@@ -806,7 +806,7 @@ export function normalizePlannerView(v: string | null | undefined): PlannerView 
 }
 /** The token as written, without the phone's say: what storage holds. */
 function plannerViewToken(v: string | null | undefined): PlannerView | null {
-  if (v === 'day' || v === 'month' || v === 'agenda' || v === 'board') return v;
+  if (v === 'day' || v === 'month' || v === 'agenda' || v === 'board' || v === 'season') return v;
   return (v && VIEW_ALIASES[v]) || null;
 }
 

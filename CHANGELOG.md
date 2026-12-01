@@ -6,6 +6,9 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Planificador — Temporada en renglones por compañía, 01-12** (tarea 162; sin migración):
+  - **Zoom Temporada junto a «Hoy»:** vista de los 12 meses de la temporada (desde `season_start_month`, septiembre por defecto) con navegación `‹ ›` entre temporadas, una tira de 31 días por mes con una fila y monograma por compañía, números de día arriba (fin de semana en tinta, hoy en rojo, de cinco en cinco en móvil), recuento en palabras («N confirmadas · M opciones») y salto directo al Mes al tocar un mes o al Día al tocar cualquier casilla.
+
 - **Retirar aviso en «Llego tarde», apuntes «Sin colocar» y cinco temas por tokens, 01-12** (tareas 181, 163 fase 3, 192; migraciones aditivas `20261202100000_late_notice_withdraw.sql` y `20261202110000_note_unplaced.sql`):
   - **Retirar aviso en «Llego tarde» (181):** quien avisó desde la app o desde su hoja pública personal puede retirar el aviso (`Retirar aviso`) si ya no llega tarde o pulsó por error; desaparece de la banda de Hoy y de la hoja sin borrar el rastro de auditoría (`withdrawn_at`).
   - **Apunte suelto y bandeja «Sin colocar» (163 fase 3):** en la puerta «Añadir» (`+` / `n`), pulsar `⇧↵` (o el botón «Apunte suelto») guarda lo escrito como nota privada sin día (`on_day = null`); también puede dejarse la fecha vacía en «Nueva nota privada». Aparecen en la bandeja **«Sin colocar»** de Hoy (oculta cuando está vacía) para colocarlas en Hoy, elegir día o borrarlas.

@@ -90,7 +90,7 @@
   <div
     class="cal__views"
     class:cal__views--calm={!views}
-    class:cal__views--lens={view === 'day'}
+    class:cal__views--lens={view === 'day' || view === 'season'}
     role="group"
     aria-label={t('planner.view_label', locale)}
     data-help-step="planner-views"
@@ -105,19 +105,21 @@
         onclick={() => onSetView(v)}>{t(`planner.view_${v}`, locale)}</button
       >
     {/each}
-    {#if view === 'day'}
+    {#if view === 'day' || view === 'season'}
       <span class="cal__lens">
-        <!-- On a phone the Day's way out is «‹ Back», top left, as on every
+        <!-- On a phone the zoom's way out is «‹ Back», top left, as on every
              page (ADR-248); the × stays for a desktop's row of views. -->
         <button type="button" class="cal__lens-back" data-testid="day-back" onclick={onCloseDay}
           >{t('ui.back', locale)}</button
         >
-        <span class="cal__lens-word" aria-current="page">{t('planner.view_day', locale)}</span>
+        <span class="cal__lens-word" aria-current="page"
+          >{t(view === 'season' ? 'planner.view_season' : 'planner.view_day', locale)}</span
+        >
         <button
           type="button"
           class="cal__lens-close hit"
-          aria-label={t('planner.day_close', locale)}
-          title={t('planner.day_close', locale)}
+          aria-label={t(view === 'season' ? 'planner.season_close' : 'planner.day_close', locale)}
+          title={t(view === 'season' ? 'planner.season_close' : 'planner.day_close', locale)}
           onclick={onCloseDay}>×</button
         >
       </span>

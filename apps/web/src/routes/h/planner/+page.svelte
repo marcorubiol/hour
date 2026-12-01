@@ -176,7 +176,11 @@
   } from '$lib/planner-feeds.svelte';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import PlannerStatus from '$lib/components/planner/PlannerStatus.svelte';
+  import SeasonRows from '$lib/components/planner/SeasonRows.svelte';
   import { clashesInSeason, closedGapWindows } from '$lib/season';
+  import { seasonAt, seasonYearOf } from '$lib/season-year';
+  import { screenSeasonStart } from '$lib/season-start.svelte';
+  import { buildSeasonRows } from '$lib/season-rows';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
@@ -432,8 +436,8 @@
     url.searchParams.set('view', view);
     if (view === 'board') url.searchParams.set('lanes', laneAxis);
     else url.searchParams.delete('lanes');
-    // A horizon has no month: the two book-window drawings carry no ym.
-    if (view === 'agenda' || view === 'board') url.searchParams.delete('ym');
+    // A horizon has no month: the book-window drawings and Season carry no ym.
+    if (view === 'agenda' || view === 'board' || view === 'season') url.searchParams.delete('ym');
     else url.searchParams.set('ym', `${ym.year}-${String(ym.month).padStart(2, '0')}`);
     if (view === 'day') url.searchParams.set('d', dayIso ?? todayIso);
     // A day open in place is in the address too, except today (the Month's
@@ -449,13 +453,10 @@
   }
   function setView(v: PlannerView) {
     if (view === v) return;
-    // THE DAY IS A LENS, NOT A WORD OF THE ROW (ADR-155): its entry remembers
-    // the drawing it was opened from, so its × goes back there.
-    const from = v === 'day' ? view : undefined;
+    // THE DAY AND SEASON ARE ZOOMS, NOT WORDS OF THE ROW (ADR-155, task 162):
+    // remember the drawing they were opened from, so × goes back there.
+    const from = v === 'day' || v === 'season' ? view : undefined;
     view = v;
-    // The address bar is the truth: shallow routing never updates the
-    // reactive page.url (see tests/scope-url.spec.ts), so both read and
-    // write go through location.href.
     syncUrl('push', from);
   }
   /** The Day's × (a phone's «‹ Back»). Opened from a drawing of this page, it
@@ -759,6 +760,11 @@
   // (grid + team + decisions window + agenda book). Reactive inputs are
   // passed as getters so the option stores keep tracking this page's
   // state; called synchronously so the query-client context resolves. ──
+  // ── Season zoom (task 162): 12 months from workspace.season_start_month ──
+  let seasonStartMonth = $derived(screenSeasonStart());
+  let seasonYear = $state<number>(seasonYearOf(todayIso, screenSeasonStart()));
+  let activeSeason = $derived(seasonAt(seasonYear, seasonStartMonth));
+
   const {
     perfQuery,
     datesQuery,
@@ -770,12 +776,16 @@
     agendaAvailabilityQuery,
     agendaNotesQuery,
     dayNotesQuery,
+    seasonPerfQuery,
+    seasonDatesQuery,
   } = createPlannerFeeds({
     view: () => view,
     gridFrom: () => gridFrom,
     gridTo: () => gridTo,
     agendaFrom: () => agendaFromIso,
     agendaTo: () => agendaToIso,
+    seasonFrom: () => activeSeason.start,
+    seasonTo: () => activeSeason.end,
     scopeUnresolved: () => scopeUnresolved,
     filterIds: () => filterIds,
     teamWorkspaceIds: () => ($workspacesQuery.data?.items ?? []).map((w) => w.id),
@@ -787,9 +797,11 @@
   // isLoading (isPending && isFetching) — a disabled query is pending but
   // not loading, so an unresolved selection reads as empty, not stuck.
   let loading = $derived(
-    view === 'agenda' || view === 'board'
-      ? $agendaPerfQuery.isLoading || $agendaDatesQuery.isLoading || $agendaAvailabilityQuery.isLoading
-      : $perfQuery.isLoading || $datesQuery.isLoading,
+    view === 'season'
+      ? $seasonPerfQuery.isLoading || $seasonDatesQuery.isLoading
+      : view === 'agenda' || view === 'board'
+        ? $agendaPerfQuery.isLoading || $agendaDatesQuery.isLoading || $agendaAvailabilityQuery.isLoading
+        : $perfQuery.isLoading || $datesQuery.isLoading,
   );
   // aria-busy: wider than `loading` on purpose. Every feed the current view
   // has enabled (a disabled one is not loading), plus the indexes the pins
@@ -810,20 +822,49 @@
         $agendaAvailabilityQuery,
         $agendaNotesQuery,
         $dayNotesQuery,
+        $seasonPerfQuery,
+        $seasonDatesQuery,
       ].some((q) => q.isLoading),
   );
   let errorMsg = $derived(
-    view === 'agenda' || view === 'board'
-      ? $agendaPerfQuery.error instanceof Error
-        ? $agendaPerfQuery.error.message
-        : $agendaDatesQuery.error instanceof Error
-          ? $agendaDatesQuery.error.message
+    view === 'season'
+      ? $seasonPerfQuery.error instanceof Error
+        ? $seasonPerfQuery.error.message
+        : $seasonDatesQuery.error instanceof Error
+          ? $seasonDatesQuery.error.message
           : ''
-      : $perfQuery.error instanceof Error
-        ? $perfQuery.error.message
-        : $datesQuery.error instanceof Error
-          ? $datesQuery.error.message
-          : '',
+      : view === 'agenda' || view === 'board'
+        ? $agendaPerfQuery.error instanceof Error
+          ? $agendaPerfQuery.error.message
+          : $agendaDatesQuery.error instanceof Error
+            ? $agendaDatesQuery.error.message
+            : ''
+        : $perfQuery.error instanceof Error
+          ? $perfQuery.error.message
+          : $datesQuery.error instanceof Error
+            ? $datesQuery.error.message
+            : '',
+  );
+
+  let seasonWorkspaces = $derived.by(() => {
+    const all = ($workspacesQuery.data?.items ?? []) as NavWorkspace[];
+    if (scope.isEmpty) return all;
+    const allowed = new Set<string>(scope.workspaceIds);
+    for (const p of scope.projects) allowed.add(p.workspaceId);
+    for (const l of scope.lines) allowed.add(l.workspaceId);
+    return all.filter((w) => allowed.has(w.id));
+  });
+  let seasonModel = $derived(
+    buildSeasonRows({
+      year: seasonYear,
+      startMonth: seasonStartMonth,
+      todayIso,
+      viewerTz,
+      calm: calm.on,
+      workspaces: seasonWorkspaces,
+      performances: ($seasonPerfQuery.data?.items ?? []).filter(perfInScope),
+      dates: ($seasonDatesQuery.data?.items ?? []).filter(dateInScope),
+    }),
   );
 
   // Exact-line narrowing: the endpoint returns the whole project of a
@@ -2975,6 +3016,8 @@
     if (view === 'day') {
       if (shift) return stepDayByOne(-1);
       void stepDayToPlanned(-1);
+    } else if (view === 'season') {
+      seasonYear -= 1;
     } else if (view === 'agenda') scrollAgendaMonth(-1);
     else if (view === 'board') panBoard(-1);
     else prevMonth();
@@ -2983,6 +3026,8 @@
     if (view === 'day') {
       if (shift) return stepDayByOne(1);
       void stepDayToPlanned(1);
+    } else if (view === 'season') {
+      seasonYear += 1;
     } else if (view === 'agenda') scrollAgendaMonth(1);
     else if (view === 'board') panBoard(1);
     else nextMonth();
@@ -3209,6 +3254,7 @@
 
   function goToday() {
     if (view === 'agenda') scrollToToday();
+    else if (view === 'season') seasonYear = seasonYearOf(todayIso, seasonStartMonth);
     else if (view === 'day') {
       dayIso = todayIso;
       syncUrl();
@@ -3509,14 +3555,14 @@
             syncUrl();
           }}
         />
-      {:else}<span class="cal__month">{titleMonth}</span> <small class="cal__yr" class:cal__yr--now={titleYm.year === Number(todayIso.slice(0, 4))}>{titleYm.year}</small>{/if}
+      {:else if view === 'season'}<span class="cal__month">{t('planner.view_season', locale)}</span> <small class="cal__yr">{activeSeason.label}</small>{:else}<span class="cal__month">{titleMonth}</span> <small class="cal__yr" class:cal__yr--now={titleYm.year === Number(todayIso.slice(0, 4))}>{titleYm.year}</small>{/if}
     {/snippet}
-    <!-- Only the Day keeps ‹ › beside its title (CalNav says why). -->
+    <!-- Day and Season keep ‹ › beside their title (CalNav). -->
     {#snippet titleAside()}
-      {#if view === 'day'}<CalNav {view} {locale} onStepBack={stepBack} onStepNext={stepNext} />{/if}
+      {#if view === 'day' || view === 'season'}<CalNav {view} {locale} onStepBack={stepBack} onStepNext={stepNext} />{/if}
     {/snippet}
     <!-- The head's acts at the end of the title row, as drawn. «Temporada»
-         (fase 4) goes here, before «Hoy». The button is `Now` in English,
+         goes here, before «Hoy». The button is `Now` in English,
          not `Today`: a view is called Today. -->
     {#snippet tools()}
       {#if view === 'month' && shows('planner', 'blackouts', calm.on)}
@@ -3530,6 +3576,13 @@
           onclick={toggleWhoOut}>{t('planner.who_out', locale)}</button
         >
       {/if}
+      <button
+        type="button"
+        class="cal__now cal__whoout hit"
+        aria-pressed={view === 'season'}
+        data-testid="planner-season-toggle"
+        onclick={() => (view === 'season' ? closeDay() : setView('season'))}
+      >{t('planner.view_season', locale)}</button>
       <button type="button" class="cal__now hit" onclick={goToday}>{t('planner.now', locale)}</button>
     {/snippet}
   </LensHeader>
@@ -3572,7 +3625,10 @@
              many options wait outside; a window that grows only says that they
              do. The way back is on the line. -->
         {#if !shows('planner', 'census', calm.on)}
-          {@const cf = plannerCalmFacts(view, stats)}
+          {@const cf = plannerCalmFacts(
+            view,
+            view === 'season' ? { confirmed: seasonModel.confirmed, holds: seasonModel.options } : stats,
+          )}
           {#if cf.confirmed !== null && cf.options !== null}
             <!-- Nothing confirmed is said, not counted (ADR-154). -->
             {#if figuresKnown && cf.confirmed === 0}
@@ -3644,28 +3700,26 @@
              and counts them (2026-11-02). The agenda and the board have no
              last day, so they name where they begin and count
              nothing. -->
-        {#if view === 'month' && shows('planner', 'census', calm.on)}
+        {#if (view === 'month' || view === 'season') && shows('planner', 'census', calm.on)}
+        {@const winConfirmed = view === 'season' ? seasonModel.confirmed : stats.confirmed}
+        {@const winHolds = view === 'season' ? seasonModel.options : stats.holds}
+        {@const winKnown = view === 'season' ? !$seasonPerfQuery.isLoading : figuresKnown}
         <!-- A FIGURE AT ZERO IS NOT SAID (ADR-229): «0 opciones» counted an
              absence. Unknown figures still print their dash. -->
-        {#if !(figuresKnown && stats.confirmed === 0)}
+        {#if !(winKnown && winConfirmed === 0)}
         <span class="cal__stat" data-testid="planner-stat-confirmed"
-          ><b>{fig(stats.confirmed)}</b>
-          {t(figOne(stats.confirmed) ? 'planner.stat_confirmed_one' : 'planner.stat_confirmed', locale)}</span
+          ><b>{winKnown ? winConfirmed : '—'}</b>
+          {t(winKnown && winConfirmed === 1 ? 'planner.stat_confirmed_one' : 'planner.stat_confirmed', locale)}</span
         >
         {/if}
         <!-- `1 holds` was printing on every single-hold month. The design's own
              word for this counter is `option`, and it agrees in number. -->
-        {#if !(figuresKnown && stats.holds === 0)}
+        {#if !(winKnown && winHolds === 0)}
         <span class="cal__stat" data-testid="planner-stat-holds"
-          ><b>{fig(stats.holds)}</b>
-          {t(figOne(stats.holds) ? 'planner.stat_holds_one' : 'planner.stat_holds', locale)}</span
+          ><b>{winKnown ? winHolds : '—'}</b>
+          {t(winKnown && winHolds === 1 ? 'planner.stat_holds_one' : 'planner.stat_holds', locale)}</span
         >
         {/if}
-        <!-- FOUR FIGURES AND NO MORE (tarea 165, Marco «Sí, las siete»):
-             por decidir and choques lead the line, and the month counts what
-             is confirmed and what is an option. Nights free, people away and
-             trips left it: the gaps are said on the sheet where they start,
-             the absences are «Quién falta», the trips are on their days. -->
         {/if}
         <!-- NOT a window count: it counts the rows actually DRAWN, so it is
              true on every view, horizon or no horizon. -->
@@ -3914,6 +3968,18 @@
       <span>{t('planner.load_error', locale)}</span>
       <Button variant="secondary" size="xs" onclick={retryFailed}>{t('ui.retry', locale)}</Button>
     </p>
+  {:else if view === 'season'}
+    <SeasonRows
+      model={seasonModel}
+      {loading}
+      {locale}
+      onMonth={(m) => {
+        ym = m;
+        openMonthsAt(m);
+        setView('month');
+      }}
+      onDay={showDay}
+    />
   {:else if view === 'day'}
     <!-- A CLASH IS ABOUT WHAT IS *IN* THE DAY, so it goes above the drawing:
          a rule on two rows says THAT they relate, never why — the why is a

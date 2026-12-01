@@ -44,6 +44,7 @@ export function planAccessQueryOptions(projectId?: string) {
 /** Every feed that draws a performance. */
 export const PERF_FEEDS = [
   'planner-performances',
+  'planner-season-performances',
   'line-performances',
   'line-money-fees',
   'money-bolos',

@@ -423,6 +423,9 @@ interface PlannerFeedInputs {
   /** Agenda book window (multi-month, independent of the grid). */
   agendaFrom: () => string;
   agendaTo: () => string;
+  /** Season zoom window (12 months, independent of grid & agenda). */
+  seasonFrom?: () => string;
+  seasonTo?: () => string;
   /** Pins exist but their caches haven't resolved ids yet — hold feeds. */
   scopeUnresolved: () => boolean;
   /** Scope filter the endpoints understand (project_ids ∪ workspace_ids). */
@@ -440,7 +443,7 @@ interface PlannerFeedInputs {
 
 /** Views that read a window of their own instead of the month grid's. */
 function onOwnWindow(view: PlannerView): boolean {
-  return view === 'agenda' || view === 'board';
+  return view === 'agenda' || view === 'board' || view === 'season';
 }
 
 export function createPlannerFeeds(inputs: PlannerFeedInputs) {
@@ -568,6 +571,49 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
     };
   });
 
+  // ── Season feed (12 months, task 162) ─────────────────────────────────
+  const seasonFeedKey = $derived({
+    from: inputs.seasonFrom?.() ?? '',
+    to: inputs.seasonTo?.() ?? '',
+    unresolved: inputs.scopeUnresolved(),
+    ...inputs.filterIds(),
+  });
+  const seasonPerfOptions = ownedStore(() => {
+    const k = seasonFeedKey;
+    return {
+      queryKey: ['planner-season-performances', k] as const,
+      enabled: inputs.view() === 'season' && !k.unresolved && Boolean(k.from && k.to),
+      placeholderData: keepPreviousData,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        pagedFeed<PerformanceEvent>(
+          (from) => `/api/performances?status=any&${feedParams(k, from, k.to)}`,
+          (r) => r.performed_at.slice(0, 10),
+          k.from,
+          signal,
+        ),
+    };
+  });
+  const seasonDatesOptions = ownedStore(() => {
+    const k = seasonFeedKey;
+    return {
+      queryKey: ['planner-season-dates', k] as const,
+      enabled: inputs.view() === 'season' && !k.unresolved && Boolean(k.from && k.to),
+      placeholderData: keepPreviousData,
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        try {
+          return await pagedFeed<DateEvent>(
+            (from) => `/api/dates?${feedParams(k, from, k.to)}`,
+            (r) => r.starts_at.slice(0, 10),
+            k.from,
+            signal,
+          );
+        } catch (err) {
+          return absentFeed<DateEvent>('season dates', err, signal);
+        }
+      },
+    };
+  });
+
   return {
     perfQuery: createQuery(perfOptions),
     datesQuery: createQuery(datesOptions),
@@ -579,5 +625,7 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
     agendaAvailabilityQuery: createQuery(agendaAvailabilityOptions),
     agendaNotesQuery: createQuery(agendaNotesOptions),
     dayNotesQuery: createQuery(dayNotesOptions),
+    seasonPerfQuery: createQuery(seasonPerfOptions),
+    seasonDatesQuery: createQuery(seasonDatesOptions),
   };
 }

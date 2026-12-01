@@ -4593,5 +4593,10 @@
   "settings.theme_punk": "Punk",
   "settings.theme_stage": "Scène",
   "settings.theme_custom": "À votre couleur",
-  "settings.theme_hue": "Teinte principale"
+  "settings.theme_hue": "Teinte principale",
+  "planner.view_season": "Saison",
+  "planner.season_close": "Fermer la saison",
+  "planner.prev_season": "Saison précédente",
+  "planner.next_season": "Saison suivante",
+  "planner.season_empty": "Aucune compagnie dans cette vue."
 }

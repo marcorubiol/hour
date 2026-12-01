@@ -49,12 +49,13 @@ describe('invalidateDateFeeds', () => {
       expect.arrayContaining([
         'planner-dates',
         'planner-agenda-dates',
+        'planner-season-dates',
         'line-dates',
         'desk-dates',
         'performance-trips',
       ]),
     );
-    expect(keys).toHaveLength(5);
+    expect(keys).toHaveLength(6);
   });
 });
 

@@ -141,6 +141,7 @@ export const DatePatchSchema = v.object({
 const DATE_FEED_KEYS = [
   ['planner-dates'],
   ['planner-agenda-dates'],
+  ['planner-season-dates'],
   ['line-dates'],
   ['desk-dates'],
   ['performance-trips'],
