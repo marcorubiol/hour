@@ -183,7 +183,7 @@ describe('the rule of values (tokens.css)', () => {
   test('.on-focus redefines surface grounds, fills & selection, and floating paper restores them', () => {
     const base = readFileSync(join(STYLES, 'base.css'), 'utf8');
     const focusMatch = base.match(/\.on-focus\s*\{([^}]*)\}/);
-    const paperMatch = base.match(/\.on-focus\s+\.menu,\s*\.on-focus\s+\.listbox\s*\{([^}]*)\}/);
+    const paperMatch = base.match(/\.on-focus\s+\.menu,\s*\.on-focus\s+\.listbox,\s*\.on-focus\s+\.dialog\s*\{([^}]*)\}/);
     expect(focusMatch).not.toBeNull();
     expect(paperMatch).not.toBeNull();
     const requiredTokens = [

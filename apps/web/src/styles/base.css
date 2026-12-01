@@ -1476,8 +1476,14 @@
     overflow: visible;
   }
 
+  .dialog:modal {
+    overscroll-behavior: contain;
+  }
+
   .dialog::backdrop {
     background: var(--dialog-backdrop);
+    overflow: hidden;
+    overscroll-behavior: contain;
   }
 
   .dialog__panel {
@@ -2400,10 +2406,11 @@
     --leg-faint: var(--surface-focus-muted);
   }
 
-  /* Paper inside the piece (30-11): a menu or autocomplete listbox that drops
-     from the dark head is paper, with the page's ink, grounds and selection. */
+  /* Paper inside the piece (30-11): a menu, autocomplete listbox or dialog that
+     opens from the dark head is paper, with the page's ink, grounds and selection. */
   .on-focus .menu,
-  .on-focus .listbox {
+  .on-focus .listbox,
+  .on-focus .dialog {
     --bg: var(--paper-bg);
     --bg-light: var(--paper-bg-light);
     --bg-ultra-light: var(--paper-bg-ultra-light);

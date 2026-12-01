@@ -143,9 +143,10 @@ test.describe('Two details of the sheet (ADR-319)', () => {
       await opener.evaluate((el) => el.scrollIntoView({ block: 'end' }));
       await opener.tap();
       await expect(form).toBeVisible();
-      // Whole above the fixed acts (or the sheet's bottom when it has none).
+      // Whole above the fixed acts (or within the viewport when the form opens in its own top-layer dialog).
       const foot = peek.getByTestId('peek-foot');
-      const limit = (await foot.count()) ? (await foot.boundingBox())!.y : page.viewportSize()!.height;
+      const inModal = which === 'hotel';
+      const limit = !inModal && (await foot.count()) ? (await foot.boundingBox())!.y : page.viewportSize()!.height;
       await expect
         .poll(async () => {
           const b = (await form.boundingBox())!;

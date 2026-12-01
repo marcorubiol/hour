@@ -30,6 +30,8 @@
   import { tick, untrack } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
+  import Button from '$lib/components/Button.svelte';
+  import Dialog from '$lib/components/Dialog.svelte';
   import HourMark from '$lib/components/HourMark.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -49,7 +51,6 @@
     type StayRoomLabels,
     type StayRoomsBreakdown,
   } from '$lib/stay';
-  import { reveal } from '$lib/reveal';
   import type { HotelCandidate } from '$lib/hotel-lookup';
 
   interface Props {
@@ -115,6 +116,8 @@
 
   /** null closed, 'new' the add form, else the stay being edited. */
   let editing = $state<'new' | string | null>(null);
+  let dialogOpen = $state(false);
+  let initialSnapshot = $state('');
   let f = $state({ name: '', address: '', city: '', phone: '', paid_by: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
   let rooms = $state<StayRoomsBreakdown>({ single: 0, double: 0, triple: 0, other: '' });
 
@@ -124,6 +127,11 @@
   let paidOtherOpen = $state(false);
 
   let roomsText = $derived(formatStayRooms(rooms, roomLabels));
+
+  function draftKey(): string {
+    return JSON.stringify([f, rooms]);
+  }
+  let isDirty = $derived(editing !== null && initialSnapshot !== '' && draftKey() !== initialSnapshot);
 
   function open(s: Stay | null) {
     f = s
@@ -146,6 +154,8 @@
     activeDetail = null;
     paidOtherOpen = Boolean(s?.paid_by?.trim() && !payerPresets.includes(s.paid_by.trim()));
     clearLookup();
+    initialSnapshot = draftKey();
+    dialogOpen = true;
   }
 
   function toggleDetail(panel: DetailPanel) {
@@ -277,20 +287,26 @@
     inflight?.abort();
   });
 
-  /* Asked for (`autoOpen`): once, the add form and the cursor in its search. */
+  /* Asked for (`autoOpen`): once, the add dialog opens on mount. */
   let autoOpened = false;
   $effect(() => {
     if (!autoOpen || !canEdit || autoOpened) return;
     autoOpened = true;
     untrack(() => open(null));
-    void tick().then(() => nameInput?.focus({ preventScroll: true }));
   });
+
+  function submitStay() {
+    if (f.name.trim()) $save.mutate();
+    else nameInput?.focus();
+  }
 
   function cancel() {
     const wasNew = editing === 'new';
     clearLookup();
     pickedCountry = null;
     editing = null;
+    dialogOpen = false;
+    initialSnapshot = '';
     if (wasNew && stays.length === 0) onempty?.();
   }
 
@@ -340,6 +356,8 @@
       savedForId = targetId;
       changed();
       editing = null;
+      dialogOpen = false;
+      initialSnapshot = '';
       const before = ctx?.before ?? null;
       const madeId = res?.stay?.id ?? null;
       saved.mark(
@@ -371,6 +389,8 @@
     onSuccess: () => {
       changed();
       editing = null;
+      dialogOpen = false;
+      initialSnapshot = '';
     },
     onError: fail,
   });
@@ -433,59 +453,77 @@
 
 <div class="stay" class:stay--compact={compact} class:stay--dark={dark} data-testid="stay-block">
   {#each stays as s (s.id)}
-    {#if editing === s.id}
-      {@render form()}
-    {:else}
-      {@const addrLabel = stayAddrLabel(s)}
-      {@const metaRest = stayMetaRest(s)}
-      <div class="stay__one" class:stay__one--edit={canEdit} data-testid="stay-row">
-        <div class="stay__head">
-          {#if canEdit}
-            <button type="button" class="stay__open" onclick={() => open(s)}>{stayHeadline(s)}</button>
-          {:else}
-            <span class="stay__name">{stayHeadline(s)}</span>
-          {/if}
-          {#if savedForId === s.id}
-            <span class="stay__saved-slot"><SavedLine {saved} {locale} testid="stay-saved" /></span>
-          {/if}
-        </div>
-        {#if addrLabel || metaRest}
-          <div class="stay__meta">
-            {#if addrLabel}
-              <MapLink class="stay__map-link" parts={stayMapParts(s)} changeIn="settings" testid="stay-map"
-                >{addrLabel} <span class="stay__arrow" aria-hidden="true">↗</span></MapLink
-              >
-            {/if}
-            {#if addrLabel && metaRest}<span class="stay__sep" aria-hidden="true">·</span>{/if}
-            {#if metaRest}<span class="stay__meta-rest">{metaRest}</span>{/if}
-          </div>
+    {@const addrLabel = stayAddrLabel(s)}
+    {@const metaRest = stayMetaRest(s)}
+    <div class="stay__one" class:stay__one--edit={canEdit} data-testid="stay-row">
+      <div class="stay__head">
+        {#if canEdit}
+          <button type="button" class="stay__open" onclick={() => open(s)}>{stayHeadline(s)}</button>
+        {:else}
+          <span class="stay__name">{stayHeadline(s)}</span>
+        {/if}
+        {#if savedForId === s.id}
+          <span class="stay__saved-slot"><SavedLine {saved} {locale} testid="stay-saved" /></span>
         {/if}
       </div>
-    {/if}
+      {#if addrLabel || metaRest}
+        <div class="stay__meta">
+          {#if addrLabel}
+            <MapLink class="stay__map-link" parts={stayMapParts(s)} changeIn="settings" testid="stay-map"
+              >{addrLabel} <span class="stay__arrow" aria-hidden="true">↗</span></MapLink
+            >
+          {/if}
+          {#if addrLabel && metaRest}<span class="stay__sep" aria-hidden="true">·</span>{/if}
+          {#if metaRest}<span class="stay__meta-rest">{metaRest}</span>{/if}
+        </div>
+      {/if}
+    </div>
   {/each}
 
   {#if !savedInlineOnStay}
     <SavedLine {saved} {locale} testid="stay-saved" />
   {/if}
-  {#if editing === 'new'}
-    {@render form()}
-  {:else if canEdit && editing === null && stays.length === 0}
+  {#if canEdit && stays.length === 0}
     <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t('stay.add', locale)}</button>
   {:else if stays.length === 0 && !canEdit && $query.isSuccess}
     <span class="stay__line stay__line--muted">{t('stay.none', locale)}</span>
   {/if}
 </div>
 
+<Dialog
+  bind:open={dialogOpen}
+  title={t('pass.stop_hotel', locale)}
+  size="m"
+  dirty={isDirty}
+  noAutoFocus={picked}
+  onclose={cancel}
+>
+  {#if editing !== null}
+    {@render form()}
+  {/if}
+  {#snippet lead()}
+    {#if editing && editing !== 'new'}
+      {@const id = editing}
+      <button type="button" class="stay__cancel hit" onclick={() => open(null)} data-testid="stay-add">{t('stay.add_another', locale)}</button>
+      <button type="button" class="stay__cancel stay__cancel--rm hit" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
+        >{t('stay.remove', locale)}</button
+      >
+    {/if}
+  {/snippet}
+  {#snippet actions()}
+    <Button variant="quiet" onclick={cancel}>{t('create.cancel', locale)}</Button>
+    <Button onclick={submitStay} disabled={!f.name.trim()} loading={$save.isPending}>{t('ui.save', locale)}</Button>
+  {/snippet}
+</Dialog>
+
 {#snippet form()}
   <form
     class="stay__form"
     novalidate
     data-testid="stay-form"
-    {@attach reveal}
     onsubmit={(e) => {
       e.preventDefault();
-      if (f.name.trim()) $save.mutate();
-      else nameInput?.focus();
+      submitStay();
     }}
   >
     <!-- 1 · Unified hotel search / verified hotel card -->
@@ -810,23 +848,6 @@
         </div>
       </div>
     {/if}
-
-    <!-- 4 · Calm cancel + high-contrast primary Save -->
-    <div class="stay__form-acts">
-      <div class="stay__form-acts-start">
-        <button type="button" class="stay__cancel hit" onclick={cancel}>{t('create.cancel', locale)}</button>
-        {#if editing && editing !== 'new'}
-          {@const id = editing}
-          <button type="button" class="stay__cancel hit" onclick={() => open(null)} data-testid="stay-add">{t('stay.add_another', locale)}</button>
-          <button type="button" class="stay__cancel stay__cancel--rm hit" disabled={$remove.isPending} onclick={() => $remove.mutate(id)}
-            >{t('stay.remove', locale)}</button
-          >
-        {/if}
-      </div>
-      <button type="submit" class="stay__commit" disabled={!f.name.trim() || $save.isPending}>
-        {t('ui.save', locale)}
-      </button>
-    </div>
   </form>
 {/snippet}
 
@@ -946,15 +967,11 @@
       color: var(--text-color);
     }
 
-    /* ── Propuesta 1 Form Card ── */
+    /* ── White Dialog Form Content ── */
     .stay__form {
       display: flex;
       flex-direction: column;
       gap: var(--space-s);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--border-color-light);
-      border-radius: var(--radius-l);
-      background: var(--bg-ultra-light);
       min-inline-size: 0;
     }
 
@@ -1427,21 +1444,7 @@
       font-size: var(--text-s);
     }
 
-    /* Footer actions */
-    .stay__form-acts {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-s);
-      padding-block-start: var(--space-2xs);
-    }
-    .stay__form-acts-start {
-      display: inline-flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-xs) var(--space-s);
-    }
+    /* Dialog lead word actions (+ Otro alojamiento, Quitar el hotel) */
     .stay__cancel {
       appearance: none;
       padding: var(--space-2xs) 0;
@@ -1455,29 +1458,8 @@
     .stay__cancel:hover {
       color: var(--heading-color);
     }
-    .stay__commit {
-      appearance: none;
-      min-block-size: var(--control-size-s);
-      padding: 0 var(--space-m);
-      border: 0;
-      border-radius: var(--radius-circle);
-      background: var(--heading-color);
-      color: var(--bg);
-      font: inherit;
-      font-size: var(--text-xs);
-      font-weight: 600;
-      cursor: pointer;
-      transition: opacity var(--transition);
-    }
-    .stay__commit:hover:not(:disabled) {
-      opacity: 0.9;
-    }
-    .stay__commit:disabled {
-      opacity: 0.38;
-      cursor: default;
-    }
 
-    /* ── Dark surface overrides (`dark={true}` inside Ficha spine) ── */
+    /* ── Dark surface overrides (`dark={true}` read row inside Ficha spine) ── */
     .stay--dark {
       --saved-line-ink: var(--surface-focus-faint);
     }
@@ -1505,177 +1487,6 @@
     }
     .stay--dark .stay__add:hover {
       color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__form {
-      border-color: var(--surface-focus-rule);
-      background: color-mix(in oklch, var(--surface-focus-ink) 4%, transparent);
-    }
-    .stay--dark .stay__search {
-      border-color: color-mix(in oklch, var(--surface-focus-ink) 18%, transparent);
-      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
-    }
-    .stay--dark .stay__search:focus-within {
-      border-color: color-mix(in oklch, var(--info) 72%, var(--surface-focus-rule));
-      background: color-mix(in oklch, var(--surface-focus-ink) 9%, transparent);
-    }
-    .stay--dark .stay__search-ico {
-      color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__search-in {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__search-in::placeholder {
-      color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__city-pill {
-      background: color-mix(in oklch, var(--surface-focus-ink) 9%, transparent);
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__proposals {
-      border-color: color-mix(in oklch, var(--info) 40%, var(--surface-focus-rule));
-      background: color-mix(in oklch, var(--surface-focus) 82%, black);
-    }
-    .stay--dark .stay__proposals-head {
-      background: var(--suggest-on-focus);
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__proposal-list li + li {
-      border-block-start-color: var(--surface-focus-rule);
-    }
-    .stay--dark .stay__proposal-row {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__proposal-row:hover {
-      background: color-mix(in oklch, var(--suggest-on-focus) 55%, transparent);
-    }
-    .stay--dark .stay__proposal-row--manual {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__proposal-name {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__proposal-line {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__proposal-act {
-      color: var(--surface-focus-ink);
-      opacity: 0.85;
-    }
-    .stay--dark .stay__searching {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__picked {
-      border-color: var(--surface-focus-rule);
-      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
-    }
-    .stay--dark .stay__picked-name {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__picked-sub,
-    .stay--dark .stay__link {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__link:hover {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__strip {
-      border-color: var(--surface-focus-rule);
-      background: color-mix(in oklch, var(--surface-focus-ink) 5%, transparent);
-    }
-    .stay--dark .stay__date-kicker,
-    .stay--dark .stay__date-arrow {
-      color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__date-val,
-    .stay--dark .stay__step-val {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__date-native {
-      color-scheme: dark;
-    }
-    .stay--dark .stay__step-btn {
-      border-color: color-mix(in oklch, var(--surface-focus-ink) 24%, transparent);
-      background: color-mix(in oklch, var(--surface-focus-ink) 7%, transparent);
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__step-btn:hover:not(:disabled) {
-      background: color-mix(in oklch, var(--surface-focus-ink) 15%, transparent);
-    }
-    .stay--dark .stay__chip {
-      border-color: var(--surface-focus-rule);
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__chip:hover {
-      color: var(--surface-focus-ink);
-      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
-    }
-    .stay--dark .stay__chip--on {
-      background: color-mix(in oklch, var(--surface-focus-ink) 12%, transparent);
-      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__chip--filled {
-      background: var(--suggest-on-focus);
-      border-color: color-mix(in oklch, var(--info) 48%, var(--surface-focus-rule));
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__subpanel {
-      border-color: var(--surface-focus-rule);
-      background: color-mix(in oklch, var(--surface-focus-ink) 4%, transparent);
-    }
-    .stay--dark .stay__sub-head,
-    .stay--dark .stay__room-hint {
-      color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__sub-preview {
-      color: var(--surface-focus-ink);
-      opacity: 0.85;
-    }
-    .stay--dark .stay__room-row + .stay__room-row {
-      border-block-start-color: var(--surface-focus-rule);
-    }
-    .stay--dark .stay__room-name,
-    .stay--dark .stay__room-count {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__preset {
-      border-color: var(--surface-focus-rule);
-      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__preset:hover {
-      color: var(--surface-focus-ink);
-      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
-    }
-    .stay--dark .stay__preset--on {
-      background: var(--surface-focus-act-commit);
-      border-color: var(--surface-focus-act-commit);
-      color: var(--surface-focus-act-commit-ink);
-    }
-    .stay--dark .stay__field,
-    .stay--dark .stay__field-lbl {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__field input,
-    .stay--dark .stay__mini-in {
-      color-scheme: dark;
-      background: var(--surface-focus-act);
-      border-color: var(--surface-focus-rule);
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__field input::placeholder,
-    .stay--dark .stay__mini-in::placeholder {
-      color: var(--surface-focus-faint);
-    }
-    .stay--dark .stay__cancel {
-      color: var(--surface-focus-muted);
-    }
-    .stay--dark .stay__cancel:hover {
-      color: var(--surface-focus-ink);
-    }
-    .stay--dark .stay__commit {
-      background: var(--surface-focus-act-commit);
-      color: var(--surface-focus-act-commit-ink);
     }
   }
 </style>
