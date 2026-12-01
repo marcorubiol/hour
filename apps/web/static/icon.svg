@@ -1,21 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <style>
     .bg { fill: #f7f5ef; }
-    .fg { fill: #2b251f; }
+    .fg { color: #232631; }
     @media (prefers-color-scheme: dark) {
-      .bg { fill: #2b251f; }
-      .fg { fill: #f7f5ef; }
+      .bg { fill: #232631; }
+      .fg { color: #f7f5ef; }
     }
   </style>
-  <rect class="bg" width="512" height="512" rx="96" />
-  <text
-    class="fg"
-    x="256"
-    y="372"
-    font-family="Newsreader, Georgia, 'Times New Roman', serif"
-    font-style="italic"
-    font-weight="400"
-    font-size="380"
-    text-anchor="middle"
-  >h</text>
+  <rect class="bg" width="512" height="512" rx="112" />
+  <g class="fg" transform="translate(56.8 67.6) scale(24)">
+    <path
+      d="M4 2.2v11.3M4 9.1a3.9 3.9 0 0 1 7.5-1.6"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.7"
+      stroke-linecap="round"
+    />
+    <circle cx="11.9" cy="12" r="1.55" fill="currentColor" />
+  </g>
 </svg>

@@ -1,28 +1,21 @@
 <script lang="ts">
   /**
-   * BrandMark — pure wordmark, no glyph.
+   * BrandMark — Hour's mark (`h·` Pulso) + Newsreader italic wordmark.
    *
-   * Phase 0 brand strategy: maximum minimalism. The typography (italic
-   * Newsreader) + the editorial voice carry the identity; no logo lives
-   * here until one is designed. When the real logo lands, this is the
-   * one component to swap.
-   *
-   * In compact mode (collapsed sidebar) renders the lowercase initial
-   * "h" italic — same typography, same voice, just truncated to fit
-   * the rail.
-   *
+   * In compact mode (collapsed sidebar) renders the `h·` mark alone.
    * If `href` is set the mark renders as a link; otherwise it's a
    * plain inline element.
    */
 
   import { appLocale, t } from '$lib/i18n';
+  import HourMark from '$lib/components/HourMark.svelte';
 
   type Size = 's' | 'm' | 'l';
 
   interface Props {
     href?: string;
     size?: Size;
-    /** Truncates to the initial "h" — for collapsed sidebar rails. */
+    /** Renders the `h·` mark alone — for collapsed sidebar rails. */
     compact?: boolean;
     ariaLabel?: string;
   }
@@ -34,7 +27,7 @@
     ariaLabel = t('ui.brand_home', appLocale()),
   }: Props = $props();
 
-  let label = $derived(compact ? 'h' : 'hour');
+  let markSize = $derived(size === 'l' ? 28 : size === 'm' ? 22 : 18);
   let classes = $derived(
     ['brand', `brand--${size}`, compact && 'brand--compact']
       .filter(Boolean)
@@ -42,16 +35,22 @@
   );
 </script>
 
+{#snippet inner()}
+  <HourMark size={markSize} class="brand__glyph" />
+  {#if !compact}<span>hour</span>{/if}
+{/snippet}
+
 {#if href}
-  <a class={classes} {href} aria-label={ariaLabel}>{label}</a>
+  <a class={classes} {href} aria-label={ariaLabel}>{@render inner()}</a>
 {:else}
-  <span class={classes} aria-label={ariaLabel}>{label}</span>
+  <span class={classes} aria-label={ariaLabel}>{@render inner()}</span>
 {/if}
 
 <style>
   .brand {
     display: inline-flex;
     align-items: center;
+    gap: var(--space-2xs);
     color: var(--text-color);
     text-decoration: none;
     font-family: var(--font-display);
