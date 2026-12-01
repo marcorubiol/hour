@@ -776,6 +776,49 @@
       (perf?.cast_override.length ?? 0) > 0 ||
       (perf?.crew_assignment.length ?? 0) > 0,
   );
+  /* Roster roles & fallback names for the open Ficha's unified «Gente» chips
+     (no duplicate `perf__people` list underneath the chips). */
+  let rosterNames = $derived.by(() => {
+    const map = new Map<string, string>();
+    for (const m of bundle?.cast_members ?? []) if (m.person) map.set(m.person.id, m.person.full_name);
+    for (const o of perf?.cast_override ?? []) if (o.person) map.set(o.person.id, o.person.full_name);
+    for (const c of perf?.crew_assignment ?? []) if (c.person) map.set(c.person.id, c.person.full_name);
+    return map;
+  });
+  let rosterRoles = $derived.by(() => {
+    const map = new Map<string, string[]>();
+    const add = (pid: string, role: string | null | undefined) => {
+      const r = role?.trim();
+      if (!r) return;
+      const list = map.get(pid) ?? [];
+      if (!list.includes(r)) list.push(r);
+      map.set(pid, list);
+    };
+    const replaced = new Set(
+      (perf?.cast_override ?? []).flatMap((o) => (o.replaces_person ? [o.replaces_person.id] : [])),
+    );
+    for (const m of bundle?.cast_members ?? []) if (m.person && !replaced.has(m.person.id)) add(m.person.id, m.role);
+    for (const o of perf?.cast_override ?? []) if (o.person) add(o.person.id, o.role);
+    for (const c of perf?.crew_assignment ?? []) if (c.person) add(c.person.id, c.role);
+    return new Map([...map].map(([k, v]) => [k, v.join(' · ')]));
+  });
+  let teamNotes = $derived.by<Array<{ id: string; who: string; note: string }>>(() => {
+    const out: Array<{ id: string; who: string; note: string }> = [];
+    for (const o of perf?.cast_override ?? []) {
+      if (o.replaces_person) {
+        const who = o.person?.full_name ?? '—';
+        const note =
+          t('perf.replaces', locale, { name: o.replaces_person.full_name }) + (o.reason ? ` · ${o.reason}` : '');
+        out.push({ id: `ov:${o.id}`, who, note });
+      }
+    }
+    for (const c of perf?.crew_assignment ?? []) {
+      if (c.notes?.trim()) {
+        out.push({ id: `cr:${c.id}`, who: c.person?.full_name ?? c.role, note: c.notes.trim() });
+      }
+    }
+    return out;
+  });
 
   // ── Hechos y «Falta» (ADR-139 p2 A) ────────────────────────────────────
   // La hora de la función, en el reloj de la sala (regla de zona horaria).
@@ -2073,18 +2116,22 @@
 
     {#snippet fichaPrep()}
       {#if prepLines.length > 0}
-        <section class="ficha-section" aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
+        <section class="ficha-section perf__ficha-prep" aria-label={t('ficha.prep', locale)} data-testid="ficha-prep">
           <h2 class="block-title block-title--s ficha-section__head">{t('ficha.prep', locale)}</h2>
           {#each prepLines as line (line.id)}
-            <p class="ficha-row">
-              <span class="ficha-row__label">{line.urgent ? '!' : '○'}</span>
-              <span>{line.text}{#if line.meta}<span class="ficha-row__note">{line.meta}</span>{/if}</span>
+            <p class="ficha-prep">
+              <span class="ficha-prep__mark" class:ficha-prep__mark--urgent={line.urgent} aria-hidden="true">{line.urgent ? '!' : '·'}</span>
+              <span class="ficha-prep__text">{line.text}{#if line.meta}<span class="ficha-row__note">{line.meta}</span>{/if}</span>
               {#if line.verbs[0]}
                 {@const v = line.verbs[0]}
-                {#if v.href}<a class="verb hit" href={v.href}>{v.label} ›</a>
-                {:else if v.onclick}<button type="button" class="verb hit" onclick={v.onclick}>{v.label}</button>{/if}
+                <span class="ficha-kv__act">
+                  {#if v.href}<a class="verb hit ficha-prep__verb" href={v.href}>{v.label} ›</a>
+                  {:else if v.onclick}<button type="button" class="verb hit ficha-prep__verb" onclick={v.onclick}>{v.label}</button>{/if}
+                </span>
               {:else if line.hand}
-                <button type="button" class="verb hit" disabled={line.hand.busy} onclick={line.hand.onDone}>{t('pass.done', locale)}</button>
+                <span class="ficha-kv__act">
+                  <button type="button" class="verb hit ficha-prep__verb" disabled={line.hand.busy} onclick={line.hand.onDone}>{t('pass.done', locale)}</button>
+                </span>
               {/if}
             </p>
           {/each}
@@ -2095,38 +2142,32 @@
     {#snippet fichaWho()}
       <section class="ficha-section perf__ficha-who" aria-label={t('ficha.people', locale)} data-testid="ficha-people">
         <h2 class="block-title block-title--s ficha-section__head">{t('ficha.people', locale)}</h2>
-        {@render whoBlock()}
-        {#if hasTeam}
-          <ul class="perf__people" role="list" aria-label={t('perf.team', locale)}>
-            {#each bundle!.cast_members as m (m.id)}
-              <li>
-                <span class="perf__person-role">{t('perf.role_cast', locale)} · {m.role}</span>
-                <span class="perf__person-name">{m.person?.full_name ?? '—'}</span>
-              </li>
+        {#if canEdit || hasTeam || (perf?.commitments?.length ?? 0) > 0}
+          <section class="perf__section" id="who-goes" data-slot="who">
+            <WhoGoes
+              target="performance"
+              id={perf?.id ?? ''}
+              workspaceId={perf?.workspace_id ?? ''}
+              commitments={perf?.commitments}
+              roster={bundle ? performanceRoster(bundle) : null}
+              showRoster={true}
+              roles={rosterRoles}
+              fallbackNames={rosterNames}
+              compact
+              editable={canEdit}
+              {locale}
+            />
+          </section>
+        {/if}
+        {#if teamNotes.length > 0}
+          <div class="perf__team-notes">
+            {#each teamNotes as note (note.id)}
+              <p class="ficha-kv">
+                <span class="ficha-kv__key">{note.who}</span>
+                <span class="ficha-kv__val ficha-kv__val--quiet">{note.note}</span>
+              </p>
             {/each}
-            {#each perf!.cast_override as o (o.id)}
-              <li>
-                <span class="perf__person-role">{t('perf.role_cast', locale)} · {o.role}</span>
-                <span class="perf__person-name">
-                  {o.person?.full_name ?? '—'}
-                  {#if o.replaces_person}
-                    <span class="perf__person-note">
-                      {t('perf.replaces', locale, { name: o.replaces_person.full_name })}{#if o.reason} · {o.reason}{/if}
-                    </span>
-                  {/if}
-                </span>
-              </li>
-            {/each}
-            {#each perf!.crew_assignment as c (c.id)}
-              <li>
-                <span class="perf__person-role">{t('perf.role_crew', locale)} · {c.role}</span>
-                <span class="perf__person-name">
-                  {c.person?.full_name ?? '—'}
-                  {#if c.notes}<span class="perf__person-note">{c.notes}</span>{/if}
-                </span>
-              </li>
-            {/each}
-          </ul>
+          </div>
         {/if}
         <FichaTalk
           performanceId={perf!.id}
@@ -2975,6 +3016,17 @@
     }
     .perf__stay-suggest-go:hover {
       background: var(--surface-focus-act-commit-hover);
+    }
+    /* «Por preparar»: same tight heading-to-hairline rhythm as Sala & Papeles. */
+    .perf__ficha-prep.ficha-section {
+      gap: 0;
+    }
+    .perf__ficha-prep .ficha-section__head {
+      padding-block-end: var(--space-xs);
+    }
+    .perf__team-notes {
+      display: flex;
+      flex-direction: column;
     }
     /* «+ Voy» beside the names is a quiet verb, as «+ Gasto» under «Dinero»
        (Marco, 01-12): never a dashed empty pill. */

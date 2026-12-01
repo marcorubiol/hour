@@ -174,12 +174,12 @@
   <section class="ficha-section fvenue" aria-label={t('ficha.venue_title', locale)} data-testid="ficha-venue">
     <div class="ficha-section__head fvenue__head">
       <h2 class="block-title block-title--s fvenue__heading">{t('ficha.venue_title', locale)}</h2>
-      {#if canEdit && (onChangeVenue || (saveJson && !adding))}
+      {#if canEdit && (onChangeVenue || (hasContent && saveJson && !adding))}
         <span class="ficha-section__acts">
           {#if onChangeVenue}
             <button type="button" class="fact-act hit" onclick={onChangeVenue}>{t('pass.change_venue', locale)}</button>
           {/if}
-          {#if saveJson && !adding}
+          {#if hasContent && saveJson && !adding}
             <button
               type="button"
               class="fact-act hit"
@@ -282,7 +282,13 @@
           <span class="ficha-kv__key">{t('ficha.venue_load_access', locale)} · {t('ficha.venue_parking', locale)}</span>
           <span class="ficha-kv__val"></span>
           <span class="ficha-kv__act">
-            <button type="button" class="fact-act hit" data-testid="ficha-venue-add-inline" onclick={openAdd}>+ {t('eat.add', locale)}</button>
+            <button
+              type="button"
+              class="fact-act hit"
+              aria-label={t('ficha.venue_add', locale).replace(/^\+\s*/, '')}
+              data-testid="ficha-venue-add"
+              onclick={openAdd}>+ {t('eat.add', locale)}</button
+            >
           </span>
         </p>
       {/if}

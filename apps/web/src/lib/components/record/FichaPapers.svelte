@@ -298,7 +298,7 @@
     <h2 class="block-title block-title--s papers__heading">{t('ficha.papers', locale)}</h2>
     <span class="ficha-section__acts">
       <SavedLine saved={matSaved} {locale} testid="ficha-mat-saved" />
-      {#if canEdit && !adding}
+      {#if canEdit && materials.length > 0 && !adding}
         <button
           type="button"
           class="fact-act hit"
@@ -349,8 +349,12 @@
         {#if canEdit}
           <span class="ficha-kv__val"></span>
           <span class="ficha-kv__act">
-            <button type="button" class="fact-act hit" data-testid="ficha-add-material-inline" onclick={openAdd}
-              >+ {t('prep.add', locale)}</button
+            <button
+              type="button"
+              class="fact-act hit"
+              aria-label={t('ficha.add_material', locale).replace(/^\+\s*/, '')}
+              data-testid="ficha-add-material"
+              onclick={openAdd}>+ {t('prep.add', locale)}</button
             >
           </span>
         {:else}

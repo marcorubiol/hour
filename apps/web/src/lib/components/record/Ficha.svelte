@@ -548,7 +548,7 @@
       flex-direction: column;
       gap: var(--space-s);
       min-inline-size: 0;
-      padding: var(--space-l) 0;
+      padding: var(--space-m) 0;
       background: none;
       border: 0;
       border-radius: 0;
@@ -557,7 +557,7 @@
     }
     .ficha__piece:first-child {
       border-block-start: 0;
-      padding-block-start: var(--space-m);
+      padding-block-start: var(--space-s);
     }
     .ficha__piece:empty {
       display: none;
@@ -624,10 +624,10 @@
       }
       .ficha--split .ficha__piece {
         max-inline-size: 34rem;
-        padding-block: var(--space-xl);
+        padding-block: var(--space-m);
       }
       .ficha--split .ficha__piece:first-child {
-        padding-block-start: var(--space-s);
+        padding-block-start: var(--space-2xs);
       }
     }
 
@@ -721,6 +721,9 @@
       font-size: var(--text-s);
       line-height: 1.4;
     }
+    .ficha :global(.ficha-kv:not(:has(> .ficha-kv__act:not(:empty)))) {
+      grid-template-columns: auto minmax(0, 1fr);
+    }
     /* A mono `.ficha-row` followed by a kv line (Dinero: the bolo, then
        Gastos) keeps one hairline between them, not two. */
     .ficha :global(.ficha-row:has(+ .ficha-kv, + * > .ficha-kv:first-child)) {
@@ -749,6 +752,41 @@
     }
     .ficha :global(.ficha-kv__act:empty) {
       display: none;
+    }
+
+    /* Compact preparation checklist row: tight status mark next to the text
+       (never a wide mono column leaving a gap after `!`). */
+    .ficha :global(.ficha-prep) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: var(--space-2xs) var(--space-xs);
+      margin: 0;
+      padding-block: var(--space-xs);
+      border-block-start: var(--divider-light);
+      font-size: var(--text-s);
+      line-height: 1.4;
+    }
+    .ficha :global(.ficha-prep__mark) {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      font-weight: 600;
+      color: var(--text-faint);
+      min-inline-size: 1ch;
+      text-align: center;
+    }
+    .ficha :global(.ficha-prep__mark--urgent) {
+      color: var(--signal-urgent);
+    }
+    .ficha :global(.ficha-prep__text) {
+      min-inline-size: 0;
+      color: var(--heading-color);
+    }
+    .ficha :global(.ficha-prep__verb) {
+      display: inline-block;
+    }
+    .ficha :global(.ficha-prep__verb::first-letter) {
+      text-transform: uppercase;
     }
 
     /* Tactile people chips & contact rows */
@@ -787,6 +825,10 @@
     }
     .ficha :global(.ficha-person--out .ficha-person__name) {
       text-decoration: line-through;
+    }
+    .ficha :global(.ficha-person__role) {
+      color: var(--text-muted);
+      font-size: var(--text-xs);
     }
     .ficha :global(.ficha-person--open) {
       border-style: dashed;

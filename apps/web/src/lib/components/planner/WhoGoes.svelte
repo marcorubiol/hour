@@ -53,6 +53,10 @@
     /** The pass's quiet row: the names in one line and a button; the list
         and the picker open only when the button is pressed. */
     compact?: boolean;
+    /** Optional role per person (shown softly inside compact chips). */
+    roles?: ReadonlyMap<string, string> | null;
+    /** Optional fallback names for roster people not yet in the team feed. */
+    fallbackNames?: ReadonlyMap<string, string> | null;
     locale: Locale;
   }
 
@@ -67,6 +71,8 @@
     editable = true,
     changed = $bindable(false),
     compact = false,
+    roles = null,
+    fallbackNames = null,
     locale,
   }: Props = $props();
 
@@ -171,10 +177,10 @@
   /** Names picked here: a person created in the picker is on no team feed
       until their «voy» is written (deferred: until the dialog saves). */
   let picked = $state(new Map<string, string>());
-  const nameOf = (personId: string) => names.get(personId) ?? picked.get(personId) ?? '—';
+  const nameOf = (personId: string) => names.get(personId) ?? fallbackNames?.get(personId) ?? picked.get(personId) ?? '—';
 
   let pickerOpen = $state(false);
-  const known = (personId: string) => names.get(personId) ?? picked.get(personId) ?? null;
+  const known = (personId: string) => names.get(personId) ?? fallbackNames?.get(personId) ?? picked.get(personId) ?? null;
 
   function initialsOf(name: string): string {
     const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -183,36 +189,40 @@
     return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
   }
 
-  type CompactChip = { personId: string; name: string; kind: 'roster' | 'going' | 'not_going' | 'open' };
+  type CompactChip = { personId: string; name: string; role: string | null; kind: 'roster' | 'going' | 'not_going' | 'open' };
   let compactChips = $derived.by<CompactChip[]>(() => {
     const a = attendance({ roster: rosterIds, commitments: words });
     const out: CompactChip[] = [];
     const seen = new Set<string>();
+    const rosterSet = new Set(rosterIds);
+    const roleOf = (pid: string) => roles?.get(pid) ?? null;
     if (showRoster) {
       for (const pid of rosterIds) {
         const name = known(pid);
         if (!name || seen.has(pid)) continue;
         seen.add(pid);
-        out.push({ personId: pid, name, kind: 'roster' });
+        out.push({ personId: pid, name, role: roleOf(pid), kind: 'roster' });
       }
     }
     for (const pid of a.going) {
+      if (!showRoster && rosterSet.has(pid)) continue;
       const name = known(pid);
       if (!name || seen.has(pid)) continue;
       seen.add(pid);
-      out.push({ personId: pid, name, kind: 'going' });
+      out.push({ personId: pid, name, role: roleOf(pid), kind: 'going' });
     }
     for (const pid of a.out.keys()) {
       const name = known(pid);
       if (!name || seen.has(pid)) continue;
       seen.add(pid);
-      out.push({ personId: pid, name, kind: 'not_going' });
+      out.push({ personId: pid, name, role: roleOf(pid), kind: 'not_going' });
     }
     for (const pid of a.open) {
+      if (!showRoster && rosterSet.has(pid)) continue;
       const name = known(pid);
       if (!name || seen.has(pid)) continue;
       seen.add(pid);
-      out.push({ personId: pid, name, kind: 'open' });
+      out.push({ personId: pid, name, role: roleOf(pid), kind: 'open' });
     }
     return out;
   });
@@ -232,6 +242,7 @@
             {#snippet trigger()}
               <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
               <span class="ficha-person__name">{chip.name}</span>
+              {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
               {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
             {/snippet}
             {#snippet children({ close })}
@@ -264,6 +275,7 @@
           >
             <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
             <span class="ficha-person__name">{chip.name}</span>
+            {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
             {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
           </span>
         {/if}
