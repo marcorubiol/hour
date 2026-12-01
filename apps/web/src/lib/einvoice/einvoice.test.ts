@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import * as v from 'valibot';
 import { buildFacturae, facturaeTaxId, personType } from './facturae';
 import { buildUbl } from './ubl';
-import { splitNumber } from './common';
+import { parsePeppolEndpoint, resolveFrenchCompanyId, resolvePeppolEndpoint, splitNumber } from './common';
 import { countryCode, euVatId } from './country';
 import { isIntraEu, needsReverseCharge } from '$lib/proforma';
+import { IssuerFiscalSchema, ReceiverFiscalSchema } from '$lib/server/fiscal';
 import { creditDoc, frenchDoc, sampleDoc, theatre } from './fixtures';
 
 describe('country and VAT id', () => {
@@ -120,6 +122,99 @@ describe('review B7 and M7', () => {
     expect(u.ok && u.xml).toContain('IRPF retenido: 360.00 EUR');
     const f = buildFacturae(creditDoc());
     expect(f.ok && f.xml).not.toContain('<PaymentDetails>');
+  });
+});
+
+describe('ADR-271: DIR3 (FACe) and SIREN / EndpointID (Peppol France)', () => {
+  it('Facturae emits AdministrativeCentres (01, 02, 03) on BuyerParty before LegalEntity', () => {
+    const r = buildFacturae(
+      sampleDoc({
+        payer: {
+          state: 'ok',
+          name: 'Ajuntament de Girona',
+          fiscal: {
+            ...theatre,
+            dir3_accounting_office: 'L01170792',
+            dir3_managing_body: 'LA0003121',
+            dir3_processing_unit: 'LA0003122',
+          },
+        },
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.xml).toContain(
+      '<AdministrativeCentres><AdministrativeCentre><CentreCode>L01170792</CentreCode><RoleTypeCode>01</RoleTypeCode><AddressInSpain>',
+    );
+    expect(r.xml).toContain('<CentreCode>LA0003121</CentreCode><RoleTypeCode>02</RoleTypeCode>');
+    expect(r.xml).toContain('<CentreCode>LA0003122</CentreCode><RoleTypeCode>03</RoleTypeCode>');
+    const buyerXml = r.xml.slice(r.xml.indexOf('<BuyerParty>'), r.xml.indexOf('</BuyerParty>'));
+    expect(buyerXml.indexOf('<AdministrativeCentres>')).toBeGreaterThan(buyerXml.indexOf('</TaxIdentification>'));
+    expect(buyerXml.indexOf('<AdministrativeCentres>')).toBeLessThan(buyerXml.indexOf('<LegalEntity>'));
+  });
+
+  it('Facturae omits AdministrativeCentres when no DIR3 codes are stored', () => {
+    const r = buildFacturae(sampleDoc());
+    expect(r.ok && r.xml).not.toContain('<AdministrativeCentres>');
+  });
+
+  it('UBL emits EndpointID (9920 for ES, 0002/0009 for FR SIREN/SIRET, or explicit Peppol override)', () => {
+    // French VAT FR40303265045 automatically yields SIREN 303265045 (scheme 0002) and Spanish seller gets 9920
+    const fr = buildUbl(frenchDoc());
+    expect(fr.ok).toBe(true);
+    if (!fr.ok) return;
+    expect(fr.xml).toContain('<cbc:EndpointID schemeID="9920">ESB12345678</cbc:EndpointID>');
+    expect(fr.xml).toContain('<cbc:EndpointID schemeID="0002">303265045</cbc:EndpointID>');
+    expect(fr.xml).toContain('<cac:PartyLegalEntity><cbc:RegistrationName>Théâtre de la Ville</cbc:RegistrationName><cbc:CompanyID schemeID="0002">303265045</cbc:CompanyID></cac:PartyLegalEntity>');
+
+    // Explicit SIRET (14 digits -> 0009) and explicit Peppol override win
+    const base = frenchDoc();
+    const withSiret = buildUbl({
+      ...base,
+      payer: {
+        ...base.payer,
+        fiscal: { ...base.payer.fiscal!, siren: '30326504500018', peppol_endpoint: '0225:303265045_00001' },
+      },
+    });
+    expect(withSiret.ok).toBe(true);
+    if (!withSiret.ok) return;
+    expect(withSiret.xml).toContain('<cbc:EndpointID schemeID="0225">303265045_00001</cbc:EndpointID>');
+    expect(withSiret.xml).toContain('<cbc:CompanyID schemeID="0009">30326504500018</cbc:CompanyID>');
+  });
+
+  it('parses Peppol endpoints and resolves French company IDs cleanly', () => {
+    expect(parsePeppolEndpoint('0002:403032650')).toEqual({ scheme: '0002', value: '403032650' });
+    expect(parsePeppolEndpoint('bad')).toBeNull();
+    expect(resolveFrenchCompanyId({ siren: '403032650', taxId: 'FR40303265045', country: 'FR' })).toEqual({
+      scheme: '0002',
+      value: '403032650',
+    });
+    expect(resolvePeppolEndpoint({ peppolEndpoint: null, siren: null, taxId: 'B12345678', country: 'ES' })).toEqual({
+      scheme: '9920',
+      value: 'ESB12345678',
+    });
+  });
+
+  it('fiscal schemas validate and normalize SIREN, Peppol endpoint, and DIR3 codes', () => {
+    const ok = v.safeParse(ReceiverFiscalSchema, {
+      legal_name: 'Ayuntamiento',
+      siren: '403 032 650-00018',
+      peppol_endpoint: ' 0009:40303265000018 ',
+      dir3_accounting_office: ' l01080193 ',
+      dir3_managing_body: '',
+      dir3_processing_unit: null,
+    });
+    expect(ok.success).toBe(true);
+    if (ok.success) {
+      expect(ok.output.siren).toBe('40303265000018');
+      expect(ok.output.peppol_endpoint).toBe('0009:40303265000018');
+      expect(ok.output.dir3_accounting_office).toBe('L01080193');
+    }
+
+    expect(v.safeParse(ReceiverFiscalSchema, { legal_name: 'X', siren: '12345' }).success).toBe(false);
+    expect(v.safeParse(ReceiverFiscalSchema, { legal_name: 'X', peppol_endpoint: 'no-scheme' }).success).toBe(false);
+    expect(v.safeParse(ReceiverFiscalSchema, { legal_name: 'X', dir3_accounting_office: 'L01-BAD!' }).success).toBe(false);
+    expect(v.safeParse(IssuerFiscalSchema, { legal_name: 'Cia', siren: '403032650', peppol_endpoint: '0002:403032650' }).success).toBe(true);
   });
 });
 

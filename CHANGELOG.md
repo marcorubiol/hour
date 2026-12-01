@@ -6,6 +6,11 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Factura electrónica España y Francia — códigos DIR3 (FACe) y SIREN / `EndpointID` (Peppol), 01-12** (tarea 180, ADR-271; migración aditiva `20261202140000_einvoice_siren_dir3.sql`; `CACHE_SCHEMA` 59):
+  - **Datos fiscales opcionales de e-factura (`FiscalIdentity.svelte`):** bloque plegable «Factura electrónica (FACe · Peppol)» en emisor y organizaciones pagadoras con `SIREN / SIRET` (9 o 14 dígitos), dirección electrónica Peppol explícita (`scheme:value`) y, para clientes públicos en España, los tres códigos DIR3 (`01` Oficina Contable, `02` Órgano Gestor, `03` Unidad Tramitadora), congelados en el snapshot al emitir factura (`fiscal_identity_snapshot`).
+  - **Facturae 3.2.2 (FACe / e-FACT):** cuando el comprador tiene códigos DIR3, `buildFacturae` emite `<AdministrativeCentres>` con los centros `01`/`02`/`03` en el orden exacto del XSD 3.2.2 antes de `<LegalEntity>`.
+  - **UBL 2.1 / EN 16931 (Peppol BIS 3.0 / Francia):** `buildUbl` emite `<cbc:EndpointID schemeID="...">` en emisor y comprador (priorizando la dirección explícita, luego SIREN `0002` / SIRET `0009` —también derivado del IVA francés— y después el esquema EAS del país como `9920` en España) y `CompanyID` con `schemeID="0002|0009"` en `<cac:PartyLegalEntity>`.
+
 - **Envío en bloque — selección en módulo de línea y selector de buzón de respuestas, 01-12** (ADR-115; sin migración; `CACHE_SCHEMA` 58):
   - **Modo selección en Conversaciones de una línea:** el módulo de conversaciones de cada línea (`ConversationsModule.svelte`) permite seleccionar filas (o todas las que coinciden) para aplicar acciones en bloque (no esta vez, etiquetar, tipo, próximo paso, ya está), crear una invitación o iniciar un envío de difusión asociado a esa línea (`line_id` en `POST /api/mailout`).
   - **Buzón de respuestas elegible en el borrador del envío:** cuando la persona dispone de más de un buzón conectado activo (común y personal), la pantalla del envío permite elegir a cuál volverán las respuestas (`reply_to_mail_account_id` en `PATCH /api/mailout/[id]`, usado también en pruebas y congelado en `queue_mailout`).

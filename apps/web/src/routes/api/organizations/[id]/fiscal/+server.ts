@@ -12,7 +12,7 @@
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
-import type { OrganizationFiscalResponse, ReceiverFiscal } from '$lib/fiscal';
+import { RECEIVER_FISCAL_FIELDS, type OrganizationFiscalResponse, type ReceiverFiscal } from '$lib/fiscal';
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore, UUID_RE } from '$lib/server/http';
@@ -23,7 +23,7 @@ type OrganizationRow = OrganizationFiscalResponse['organization'] & {
 };
 
 const FISCAL_SELECT =
-  'id,workspace_id,name,fiscal:fiscal_identity!workspace_organization_fiscal_identity_id_fkey(id,legal_name,tax_id,address_line_1,address_line_2,postal_code,city,region,country)';
+  `id,workspace_id,name,fiscal:fiscal_identity!workspace_organization_fiscal_identity_id_fkey(id,${RECEIVER_FISCAL_FIELDS.join(',')})`;
 
 export const GET: RequestHandler = async ({ request, params, platform, locals }) => {
   if (!platform?.env) return jsonNoStore({ error: 'platform_unavailable' }, 500);

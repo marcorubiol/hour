@@ -15,7 +15,15 @@
  * las reglas Schematron de EN 16931 no se han pasado [pendiente].
  */
 
-import { dec, eInvoice, xmlEscape as x, type EInvoice, type EParty } from './common';
+import {
+  dec,
+  eInvoice,
+  resolveFrenchCompanyId,
+  resolvePeppolEndpoint,
+  xmlEscape as x,
+  type EInvoice,
+  type EParty,
+} from './common';
 import type { ProformaDocument } from '$lib/proforma';
 
 const CUSTOMIZATION = 'urn:cen.eu:en16931:2017';
@@ -32,7 +40,15 @@ function vatId(p: EParty): string {
 }
 
 function partyXml(tag: 'AccountingSupplierParty' | 'AccountingCustomerParty', p: EParty): string {
-  return `<cac:${tag}><cac:Party><cac:PostalAddress>${p.address ? `<cbc:StreetName>${x(p.address)}</cbc:StreetName>` : ''}${p.city ? `<cbc:CityName>${x(p.city)}</cbc:CityName>` : ''}${p.postalCode ? `<cbc:PostalZone>${x(p.postalCode)}</cbc:PostalZone>` : ''}${p.region ? `<cbc:CountrySubentity>${x(p.region)}</cbc:CountrySubentity>` : ''}<cac:Country><cbc:IdentificationCode>${p.country}</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyTaxScheme><cbc:CompanyID>${x(vatId(p))}</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>${x(p.name)}</cbc:RegistrationName><cbc:CompanyID>${x(p.taxId)}</cbc:CompanyID></cac:PartyLegalEntity></cac:Party></cac:${tag}>`;
+  const endpoint = resolvePeppolEndpoint(p);
+  const endpointXml = endpoint
+    ? `<cbc:EndpointID schemeID="${x(endpoint.scheme)}">${x(endpoint.value)}</cbc:EndpointID>`
+    : '';
+  const frId = resolveFrenchCompanyId(p);
+  const legalCompanyId = frId
+    ? `<cbc:CompanyID schemeID="${frId.scheme}">${x(frId.value)}</cbc:CompanyID>`
+    : `<cbc:CompanyID>${x(p.taxId)}</cbc:CompanyID>`;
+  return `<cac:${tag}><cac:Party>${endpointXml}<cac:PostalAddress>${p.address ? `<cbc:StreetName>${x(p.address)}</cbc:StreetName>` : ''}${p.city ? `<cbc:CityName>${x(p.city)}</cbc:CityName>` : ''}${p.postalCode ? `<cbc:PostalZone>${x(p.postalCode)}</cbc:PostalZone>` : ''}${p.region ? `<cbc:CountrySubentity>${x(p.region)}</cbc:CountrySubentity>` : ''}<cac:Country><cbc:IdentificationCode>${p.country}</cbc:IdentificationCode></cac:Country></cac:PostalAddress><cac:PartyTaxScheme><cbc:CompanyID>${x(vatId(p))}</cbc:CompanyID><cac:TaxScheme><cbc:ID>VAT</cbc:ID></cac:TaxScheme></cac:PartyTaxScheme><cac:PartyLegalEntity><cbc:RegistrationName>${x(p.name)}</cbc:RegistrationName>${legalCompanyId}</cac:PartyLegalEntity></cac:Party></cac:${tag}>`;
 }
 
 export type UblResult = { ok: true; xml: string; filename: string } | { ok: false; reason: 'draft' | 'proforma' | 'seller' | 'buyer' };

@@ -16,6 +16,7 @@
   import { ownedStore } from '$lib/owned-store.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import {
+    EINVOICE_FISCAL_FIELD_SET,
     RECEIVER_FISCAL_FIELDS,
     receiverFiscalSummary,
     type FiscalBlockResponse,
@@ -102,7 +103,10 @@
   let visible = $derived(Boolean(data && (data.can_edit || fiscal || data.hidden)));
 
   let editing = $state(false);
+  let einvoiceOpen = $state(false);
   let draft = $state<Record<FiscalField, string>>(blank());
+  let coreFields = $derived(fields.filter((f) => !EINVOICE_FISCAL_FIELD_SET.has(f)));
+  let einvoiceFields = $derived(fields.filter((f) => EINVOICE_FISCAL_FIELD_SET.has(f)));
 
   function blank(): Record<FiscalField, string> {
     return Object.fromEntries(fields.map((k) => [k, ''])) as Record<FiscalField, string>;
@@ -112,6 +116,8 @@
     const next = blank();
     for (const k of fields) next[k] = fiscal?.[k] ?? '';
     draft = next;
+    einvoiceOpen = einvoiceFields.some((k) => Boolean(next[k]?.trim()));
+    fieldErrors = {};
     editing = true;
   }
 
@@ -127,12 +133,36 @@
     }
   });
 
-  /** «France», «España» or «FR»: the code, or null when it is not a country we know. */
-  let countryError = $state<string | undefined>();
+  let fieldErrors = $state<Partial<Record<FiscalField, string>>>({});
   $effect(() => {
     void draft.country;
-    countryError = undefined;
+    void draft.siren;
+    void draft.peppol_endpoint;
+    void draft.dir3_accounting_office;
+    void draft.dir3_managing_body;
+    void draft.dir3_processing_unit;
+    fieldErrors = {};
   });
+
+  function placeholderFor(field: FiscalField): string | undefined {
+    if (field === 'country') return t('fiscal.country_ph', locale);
+    if (field === 'siren') return t('fiscal.siren_ph', locale);
+    if (field === 'peppol_endpoint') return t('fiscal.peppol_endpoint_ph', locale);
+    if (field === 'dir3_accounting_office' || field === 'dir3_managing_body' || field === 'dir3_processing_unit') {
+      return t('fiscal.dir3_ph', locale);
+    }
+    return undefined;
+  }
+
+  function errorForIssue(path: string | undefined): { field: FiscalField; message: string } | null {
+    if (path === 'country') return { field: 'country', message: t('fiscal.country_invalid', locale) };
+    if (path === 'siren') return { field: 'siren', message: t('fiscal.siren_invalid', locale) };
+    if (path === 'peppol_endpoint') return { field: 'peppol_endpoint', message: t('fiscal.peppol_endpoint_invalid', locale) };
+    if (path === 'dir3_accounting_office' || path === 'dir3_managing_body' || path === 'dir3_processing_unit') {
+      return { field: path, message: t('fiscal.dir3_invalid', locale) };
+    }
+    return null;
+  }
 
   const save = createMutation({
     mutationFn: () =>
@@ -154,12 +184,16 @@
       onsaved?.(!incomplete);
     },
     onError: (err) => {
-      // A refused country is said under its field, in words (B8).
+      // A refused field is said under its field, in words (B8, ADR-271).
       const issues = err instanceof ApiError ? (err.body?.issues as { path?: string }[] | undefined) : undefined;
-      if (issues?.some((i) => i.path === 'country')) {
-        countryError = t('fiscal.country_invalid', locale);
-        document.getElementById(`${idPrefix}-country`)?.focus();
-        return;
+      for (const issue of issues ?? []) {
+        const hit = errorForIssue(issue.path);
+        if (hit) {
+          fieldErrors = { ...fieldErrors, [hit.field]: hit.message };
+          if (EINVOICE_FISCAL_FIELD_SET.has(hit.field)) einvoiceOpen = true;
+          document.getElementById(`${idPrefix}-${hit.field}`)?.focus();
+          return;
+        }
       }
       addToast({
         tone: 'danger',
@@ -187,7 +221,7 @@
       const raw = (draft.country ?? '').trim();
       const code = raw ? countryCode(raw) : '';
       if (code === null) {
-        countryError = t('fiscal.country_invalid', locale);
+        fieldErrors = { ...fieldErrors, country: t('fiscal.country_invalid', locale) };
         document.getElementById(`${idPrefix}-country`)?.focus();
         return;
       }
@@ -218,16 +252,32 @@
 
     {#if editing}
       <form class="org-fiscal__form" onsubmit={submit}>
-        {#each fields as field (field)}
+        {#each coreFields as field (field)}
           <Input
             id={`${idPrefix}-${field}`}
             label={t(`fiscal.${field}`, locale)}
             bind:value={draft[field]}
             required={field === 'legal_name'}
-            error={field === 'legal_name' ? legalNameError : field === 'country' ? countryError : undefined}
-            placeholder={field === 'country' ? t('fiscal.country_ph', locale) : undefined}
+            error={field === 'legal_name' ? legalNameError : fieldErrors[field]}
+            placeholder={placeholderFor(field)}
           />
         {/each}
+        {#if einvoiceFields.length > 0}
+          <details class="org-fiscal__einvoice" bind:open={einvoiceOpen}>
+            <summary class="org-fiscal__einvoice-head">{t('fiscal.einvoice_toggle', locale)}</summary>
+            <div class="org-fiscal__einvoice-fields">
+              {#each einvoiceFields as field (field)}
+                <Input
+                  id={`${idPrefix}-${field}`}
+                  label={t(`fiscal.${field}`, locale)}
+                  bind:value={draft[field]}
+                  error={fieldErrors[field]}
+                  placeholder={placeholderFor(field)}
+                />
+              {/each}
+            </div>
+          </details>
+        {/if}
         <p class="org-fiscal__hint">{hint ?? t('fiscal.hint', locale)}</p>
         <div class="org-fiscal__actions">
           {#if !embedded}<Button size="xs" variant="quiet" onclick={() => (editing = false)}>{t('create.cancel', locale)}</Button>{/if}
@@ -271,6 +321,20 @@
     .org-fiscal__hint {
       font-size: var(--text-xs);
       color: var(--text-faint);
+    }
+    .org-fiscal__einvoice {
+      margin-block-start: var(--space-xs);
+    }
+    .org-fiscal__einvoice-head {
+      cursor: pointer;
+      padding-block: var(--space-xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .org-fiscal__einvoice-fields {
+      display: flex;
+      flex-direction: column;
     }
   }
 </style>

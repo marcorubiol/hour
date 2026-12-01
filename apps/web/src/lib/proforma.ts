@@ -29,6 +29,14 @@ export interface FiscalPrint {
   country: string | null;
   iban: string | null;
   swift_bic: string | null;
+  /** ADR-271 (Francia / Peppol): SIREN (9 dígitos) o SIRET (14 dígitos). */
+  siren?: string | null;
+  /** ADR-271 (Peppol BIS 3.0): dirección electrónica explícita `scheme:value`. */
+  peppol_endpoint?: string | null;
+  /** ADR-271 (FACe España): códigos DIR3 del comprador público. */
+  dir3_accounting_office?: string | null;
+  dir3_managing_body?: string | null;
+  dir3_processing_unit?: string | null;
 }
 
 export const FISCAL_PRINT_FIELDS = [
@@ -42,6 +50,11 @@ export const FISCAL_PRINT_FIELDS = [
   'country',
   'iban',
   'swift_bic',
+  'siren',
+  'peppol_endpoint',
+  'dir3_accounting_office',
+  'dir3_managing_body',
+  'dir3_processing_unit',
 ] as const;
 
 /**

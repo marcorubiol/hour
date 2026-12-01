@@ -40,9 +40,7 @@ y C (original): https://claude.ai/artifact/7FKjH3sNmQT4YFz8BVhpcM (las eleccione
     se registra en local).
   - [ ] 179 Clave de Google Maps (Marco): `build/runbooks/google-maps.md`. Sin ella, «Comer» abre la app de mapas y «Sales a las»
     va sin tráfico.
-  - [ ] 180 Factura electrónica, lo que falta: SIREN y `EndpointID` para Peppol (Francia), códigos DIR3 para FACe, y antes de
-    2028 la firma XAdES y el registro de eventos de Verifactu (ADR-271). Confirmar con la gestoría si el IRPF queda fuera de la
-    cuota en el registro.
+  - [ ] 180 Factura electrónica, lo que falta: ~~SIREN y `EndpointID` para Peppol (Francia), códigos DIR3 para FACe~~ (hecho el 01-12, migración `20261202140000_einvoice_siren_dir3.sql` + `AdministrativeCentres` en `facturae.ts` + `EndpointID`/SIREN-SIRET en `ubl.ts` + bloque plegable en `FiscalIdentity.svelte`, `CACHE_SCHEMA` 59); queda para antes de 2028 la firma XAdES y el registro de eventos de Verifactu (ADR-271). Confirmar con la gestoría si el IRPF queda fuera de la cuota en el registro.
   - [x] 181 Restos apuntados en los ficheros de carril (cerrado entero el 01-12: `pageerror` de `WhoGoes`/`PlacesHere`, abrir ausencia desde Agenda, opción que nacía «plazo pasado», horas en `DayStrip`, toque 44 px de «+ Apuntar» en Conversaciones, hoja de edición directa de ausencias `EditAvailabilityDialog`, plegado móvil de «Apuntar» en `ConversationComposer`, y «Retirar aviso» en «Llego tarde» con migración `20261202100000_late_notice_withdraw.sql` — `withdrawn_at`, `withdraw_roadsheet_late`, `withdraw_public_roadsheet_late` y botón en `RoadsheetLate.svelte`).
 
 ## Validación en uso del 2026-11-29 (Marco en producción, móvil; lo entregado en `CHANGELOG.md`)
@@ -241,13 +239,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 
 ## Después de money v3 — planner, lo que quedó pendiente
 
-16b. [ ] ~~histórico~~ **Multi-día para PERFORMANCES.** Hoy `performance.performed_at` es un
-    solo día. Es simétrico a lo que ya existe para `date`: `performance.series_id`
-    + índice, RPC `create_performance_series` atómica calcada de
-    `create_date_series` (mismo gate `edit:performance`, conversión día a día
-    porque el DST muerde), conmutador «varios días» reusando `BlockDays.svelte`,
-    y agrupación en `MonthGrid`. **Dos funciones DISTINTAS el mismo día no se
-    colapsan nunca** — los dos nombres tienen que verse.
+16b. [x] **Multi-día para PERFORMANCES** (cerrado el 01-12 tras verificar el árbol: `performance.series_id` y `create_performance_series` en producción desde `20260829100000_performance_series.sql`, con `BlockDays.svelte` y `seriesDayMap` en `month-events.ts`).
 
 ## EN CURSO: Travel v2, el viaje como trayecto multi-etapa (ADR-089)
 

@@ -13,6 +13,8 @@ const FULL = {
   country: 'ES',
   iban: null,
   swift_bic: null,
+  siren: null,
+  peppol_endpoint: null,
 };
 
 describe('issuerReadiness', () => {

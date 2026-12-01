@@ -23,11 +23,9 @@ interface InvoicingModeInfo {
 const TAX_ID = /^[A-Za-z]{0,2}[-\s]?[0-9A-Za-z]{7,10}$/;
 
 /**
- * A receiver's fiscal data as `set_organization_fiscal_identity` writes it
- * (ADR-102 phase 2b): what a factura prints for the payer. Every field is
- * written; a blank one clears it. `legal_name` is required.
+ * Core fields shared by every fiscal party (ADR-102 phase 2b, ADR-168).
  */
-export const RECEIVER_FISCAL_FIELDS = [
+const BASE_FISCAL_FIELDS = [
 	'legal_name',
 	'tax_id',
 	'address_line_1',
@@ -37,16 +35,36 @@ export const RECEIVER_FISCAL_FIELDS = [
 	'region',
 	'country',
 ] as const;
+
+/** Optional e-invoice routing fields (ADR-271): Peppol/France and FACe DIR3 (Spain). */
+export const ISSUER_EINVOICE_FIELDS = ['siren', 'peppol_endpoint'] as const;
+export const RECEIVER_EINVOICE_FIELDS = [
+	...ISSUER_EINVOICE_FIELDS,
+	'dir3_accounting_office',
+	'dir3_managing_body',
+	'dir3_processing_unit',
+] as const;
+
+/**
+ * A receiver's fiscal data as `set_organization_fiscal_identity` writes it
+ * (ADR-102 phase 2b, ADR-271): what a factura prints for the payer. Every
+ * field is written; a blank one clears it. `legal_name` is required.
+ */
+export const RECEIVER_FISCAL_FIELDS = [...BASE_FISCAL_FIELDS, ...RECEIVER_EINVOICE_FIELDS] as const;
 type ReceiverFiscalField = (typeof RECEIVER_FISCAL_FIELDS)[number];
 export type ReceiverFiscal = Record<ReceiverFiscalField, string | null>;
 
 /**
- * The issuer's: the receiver's fields plus the bank account a proforma prints
- * under «Forma de pago» (ADR-168). Same order, banking last.
+ * The issuer's: core fields plus the bank account a proforma prints under
+ * «Forma de pago» (ADR-168) and French/Peppol identifiers (ADR-271).
  */
-export const ISSUER_FISCAL_FIELDS = [...RECEIVER_FISCAL_FIELDS, 'iban', 'swift_bic'] as const;
-export type FiscalField = (typeof ISSUER_FISCAL_FIELDS)[number];
-export type IssuerFiscal = Record<FiscalField, string | null>;
+export const ISSUER_FISCAL_FIELDS = [...BASE_FISCAL_FIELDS, 'iban', 'swift_bic', ...ISSUER_EINVOICE_FIELDS] as const;
+type IssuerFiscalField = (typeof ISSUER_FISCAL_FIELDS)[number];
+export type FiscalField = ReceiverFiscalField | IssuerFiscalField;
+export type IssuerFiscal = Record<IssuerFiscalField, string | null>;
+
+/** E-invoice fields tucked under the form's optional disclosure so everyday forms stay brief. */
+export const EINVOICE_FISCAL_FIELD_SET: ReadonlySet<FiscalField> = new Set<FiscalField>(RECEIVER_EINVOICE_FIELDS);
 
 /**
  * What a fiscal block reads, whoever the party is: the record (null when
@@ -54,7 +72,7 @@ export type IssuerFiscal = Record<FiscalField, string | null>;
  * and `hidden` when a record exists that this caller cannot read.
  */
 export interface FiscalBlockResponse {
-	fiscal: (Partial<IssuerFiscal> & { id: string }) | null;
+	fiscal: (Partial<Record<FiscalField, string | null>> & { id: string }) | null;
 	can_edit: boolean;
 	hidden?: boolean;
 }

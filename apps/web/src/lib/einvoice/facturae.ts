@@ -4,10 +4,9 @@
  * una administración, un teatro o un festival públicos. ADR-271.
  *
  * Hour genera el fichero sin firmar: FACe pide firma XAdES, que se pone con
- * AutoFirma (o, más adelante, el proveedor). Tampoco lleva los códigos DIR3
- * del órgano (oficina contable, órgano gestor, unidad tramitadora): Hour aún
- * no los guarda, y FACe los pide; van en `AdministrativeCentres` del
- * comprador cuando existan.
+ * AutoFirma (o, más adelante, el proveedor). Cuando el comprador guarda sus
+ * códigos DIR3 (oficina contable 01, órgano gestor 02, unidad tramitadora 03),
+ * se escriben en `AdministrativeCentres` del `BuyerParty` según el XSD 3.2.2.
  *
  * Validado contra el XSD oficial (`facturae.test.ts` comprueba la estructura;
  * la validación con xmllint está en el fichero del carril).
@@ -79,15 +78,32 @@ function address(p: EParty): string {
   return `<OverseasAddress><Address>${x(p.address)}</Address><PostCodeAndTown>${x(`${p.postalCode} ${p.city}`.trim())}</PostCodeAndTown><Province>${x(p.region ?? p.city)}</Province><CountryCode>${code}</CountryCode></OverseasAddress>`;
 }
 
+function administrativeCentres(p: EParty): string {
+  if (!p.dir3) return '';
+  const entries: [string, string, string][] = [];
+  if (p.dir3.accountingOffice) entries.push([p.dir3.accountingOffice, '01', 'Oficina Contable']);
+  if (p.dir3.managingBody) entries.push([p.dir3.managingBody, '02', 'Órgano Gestor']);
+  if (p.dir3.processingUnit) entries.push([p.dir3.processingUnit, '03', 'Unidad Tramitadora']);
+  if (entries.length === 0) return '';
+  const addr = address(p);
+  return `<AdministrativeCentres>${entries
+    .map(
+      ([code, role, desc]) =>
+        `<AdministrativeCentre><CentreCode>${x(code)}</CentreCode><RoleTypeCode>${role}</RoleTypeCode>${addr}<CentreDescription>${x(desc)}</CentreDescription></AdministrativeCentre>`,
+    )
+    .join('')}</AdministrativeCentres>`;
+}
+
 function partyXml(tag: 'SellerParty' | 'BuyerParty', p: EParty): string {
   const type = personType(p.taxId);
   const tax = `<TaxIdentification><PersonTypeCode>${type}</PersonTypeCode><ResidenceTypeCode>${residence(p.country)}</ResidenceTypeCode><TaxIdentificationNumber>${x(prefixedId(p))}</TaxIdentificationNumber></TaxIdentification>`;
+  const centres = tag === 'BuyerParty' ? administrativeCentres(p) : '';
   if (type === 'J') {
-    return `<${tag}>${tax}<LegalEntity><CorporateName>${x(p.name)}</CorporateName>${address(p)}</LegalEntity></${tag}>`;
+    return `<${tag}>${tax}${centres}<LegalEntity><CorporateName>${x(p.name)}</CorporateName>${address(p)}</LegalEntity></${tag}>`;
   }
   // An individual: Hour keeps one name; the first word is the name, the rest the surnames.
   const [first, ...rest] = p.name.split(/\s+/);
-  return `<${tag}>${tax}<Individual><Name>${x(first ?? p.name)}</Name><FirstSurname>${x(rest.join(' ') || first || p.name)}</FirstSurname>${address(p)}</Individual></${tag}>`;
+  return `<${tag}>${tax}${centres}<Individual><Name>${x(first ?? p.name)}</Name><FirstSurname>${x(rest.join(' ') || first || p.name)}</FirstSurname>${address(p)}</Individual></${tag}>`;
 }
 
 function taxesOutputs(e: EInvoice, base: number): string {

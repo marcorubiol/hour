@@ -8,7 +8,43 @@ import { countryCode } from '$lib/einvoice/country';
 
 const text = (max: number) => v.optional(v.nullable(v.pipe(v.string(), v.trim(), v.maxLength(max))), null);
 
-export const ReceiverFiscalSchema = v.object({
+/** SIREN (9 digits) or SIRET (14 digits), stripped of spaces and hyphens (ADR-271). */
+const sirenField = v.optional(
+  v.nullable(
+    v.pipe(
+      v.string(),
+      v.transform((s) => s.replace(/[\s-]+/g, '')),
+      v.regex(/^([0-9]{9}([0-9]{5})?)?$/, 'siren'),
+    ),
+  ),
+  null,
+);
+
+/** Explicit Peppol BIS 3.0 electronic address `scheme:value` (4-digit EAS scheme, ADR-271). */
+const peppolField = v.optional(
+  v.nullable(
+    v.pipe(
+      v.string(),
+      v.trim(),
+      v.regex(/^([0-9]{4}:[^\s]{1,120})?$/, 'peppol_endpoint'),
+    ),
+  ),
+  null,
+);
+
+/** FACe / e-FACT DIR3 centre code (uppercase alphanumeric, up to 20 chars, ADR-271). */
+const dir3Field = v.optional(
+  v.nullable(
+    v.pipe(
+      v.string(),
+      v.transform((s) => s.replace(/\s+/g, '').toUpperCase()),
+      v.regex(/^([A-Z0-9]{1,20})?$/, 'dir3'),
+    ),
+  ),
+  null,
+);
+
+const baseEntries = {
   legal_name: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(300)),
   tax_id: text(60),
   address_line_1: text(300),
@@ -29,10 +65,19 @@ export const ReceiverFiscalSchema = v.object({
     ),
     null,
   ),
+  siren: sirenField,
+  peppol_endpoint: peppolField,
+};
+
+export const ReceiverFiscalSchema = v.object({
+  ...baseEntries,
+  dir3_accounting_office: dir3Field,
+  dir3_managing_body: dir3Field,
+  dir3_processing_unit: dir3Field,
 });
 
 export const IssuerFiscalSchema = v.object({
-  ...ReceiverFiscalSchema.entries,
+  ...baseEntries,
   iban: text(34),
   swift_bic: text(11),
 });
