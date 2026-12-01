@@ -59,6 +59,8 @@
     fallbackNames?: ReadonlyMap<string, string> | null;
     /** Optional custom label for the compact add button (defaults to «+ Voy»). */
     addLabel?: string | null;
+    /** Optional custom placeholder for the compact PersonPicker input. */
+    pickerPlaceholder?: string | null;
     /** When > 0, collapse chips past this count into stacked avatars + «y N más». */
     collapseOver?: number;
     /** Hide the compact add button inside the chip row when the parent renders it in its own header. */
@@ -82,6 +84,7 @@
     roles = null,
     fallbackNames = null,
     addLabel = null,
+    pickerPlaceholder = null,
     collapseOver = 0,
     hideInlineAdd = false,
     pickerOpen = $bindable(false),
@@ -245,6 +248,7 @@
 {#if compact}
   {@const collapsed = collapseOver > 0 && !expandedChips && compactChips.length > collapseOver}
   <div class="who who--compact" aria-label={t('commitment.who_goes', locale)}>
+    {#if compactChips.length > 0 || (editable && !hideInlineAdd)}
     <div class="ficha-chips" data-testid="who-line">
       {#if collapsed}
         {@const head = compactChips.slice(0, collapseOver)}
@@ -316,13 +320,14 @@
         >{addLabel ?? `+ ${t('commitment.going', locale)}`}</button>
       {/if}
     </div>
+    {/if}
     {#if editable && pickerOpen}
       <div class="who__add" {@attach reveal}>
         <PersonPicker
           options={addable}
           {workspaceId}
-          label={t('commitment.going', locale)}
-          placeholder={`+ ${t('commitment.going', locale)}…`}
+          label={pickerPlaceholder ?? t('commitment.going', locale)}
+          placeholder={pickerPlaceholder ?? `+ ${t('commitment.going', locale)}…`}
           showLabel={false}
           disabled={busy !== null}
           {locale}

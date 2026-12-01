@@ -1692,7 +1692,7 @@
 
     const boloShort = boloHead?.text ?? (currentBolo && perf.project ? boloOf(currentBolo, locale, tradeFor(workspaceSlug)) : null);
     const expShort = perfExpenseTotals.length > 0 ? perfExpenseTotals.join(' + ') : null;
-    const moneySub = [boloShort, expShort].filter(Boolean).join(' · ') || t('ficha.expenses', locale);
+    const moneySub = [boloShort, expShort].filter(Boolean).join(' · ') || t('ficha.money_summary_empty', locale);
 
     return [
       {
@@ -2542,7 +2542,7 @@
           {canEdit}
           hideHeading
           saveJson={canEdit ? saveJson : null}
-          onChangeVenue={canEdit ? openVenueDialog : null}
+          onChangeVenue={null}
           {locale}
         />
       {:else if activeDossier === 'papers'}
@@ -2576,12 +2576,19 @@
       {/if}
     {/snippet}
 
+    {#snippet dossierDetailAct()}
+      {#if activeDossier === 'venue' && canEdit}
+        <button type="button" class="fact-act hit" onclick={openVenueDialog}>{t('pass.change_venue', locale)}</button>
+      {/if}
+    {/snippet}
+
     {#snippet fichaDossier()}
       {#if activeDossier}
         <FichaDossier
           cells={dossierCells}
           bind:activeSection={activeDossier}
           detailTitle={dossierDetailTitle}
+          detailAct={activeDossier === 'venue' && canEdit ? dossierDetailAct : undefined}
           detail={dossierDetail}
           {locale}
         />
@@ -2647,6 +2654,7 @@
                 fallbackNames={rosterNames}
                 collapseOver={4}
                 hideInlineAdd
+                pickerPlaceholder={t('ficha.add_person_ph', locale)}
                 bind:pickerOpen={whoPickerOpen}
                 compact
                 editable={canEdit}
@@ -3478,6 +3486,8 @@
 
     /* Dossier Sereno (5++): unified white card for «Equipo de este bolo» + chat */
     .perf__team-card {
+      padding: 0;
+      gap: 0;
       background: var(--bg-ultra-light);
       border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--radius-l);

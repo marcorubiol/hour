@@ -44,6 +44,7 @@
     cells: readonly DossierCell[];
     activeSection?: DossierSectionKey | null;
     detailTitle?: string;
+    detailAct?: Snippet;
     detail?: Snippet;
     locale: Locale;
   }
@@ -52,6 +53,7 @@
     cells,
     activeSection = $bindable<DossierSectionKey | null>(null),
     detailTitle = '',
+    detailAct,
     detail,
     locale,
   }: Props = $props();
@@ -94,6 +96,9 @@
         <span class="dossier__back-root">{t('ficha.back_to_sheet', locale)} ·</span>
         <span>{detailTitle}</span>
       </button>
+      {#if detailAct}
+        <span class="dossier__drill-act">{@render detailAct()}</span>
+      {/if}
     </div>
     <div class="dossier__drill-body">
       {@render detail()}
@@ -297,9 +302,18 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: var(--space-s);
       padding: var(--space-s) var(--space-m);
       border-block-end: var(--line-hairline) solid var(--border-color-light);
       background: color-mix(in oklch, var(--bg) 55%, var(--bg-ultra-light));
+    }
+    .dossier__drill-act {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-s);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      flex: none;
     }
     .dossier__back {
       appearance: none;
@@ -321,6 +335,11 @@
     }
     .dossier__drill-body {
       padding: var(--space-s) var(--space-m) var(--space-m);
+    }
+    .dossier__drill-body :global(.ficha-kv:first-child),
+    .dossier__drill-body :global(.ficha-section > .ficha-kv:first-child) {
+      border-block-start: 0;
+      padding-block-start: 0;
     }
   }
 </style>

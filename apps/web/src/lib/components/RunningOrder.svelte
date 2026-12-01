@@ -723,6 +723,11 @@
   let ghostAfter = $derived(
     startSlot ? ghostOffers.filter((g) => Date.parse(g.at) >= Date.parse(startSlot.at)) : [],
   );
+  let firstNightKey = $derived(
+    items.find((it) => it.type === 'extra' && it.stop.kind === 'night')?.type === 'extra'
+      ? (items.find((it) => it.type === 'extra' && it.stop.kind === 'night') as { type: 'extra'; stop: ExtraStop }).stop.key
+      : null,
+  );
   function acceptOffer() {
     if (waiting || ghostOffers.length === 0) return;
     write(
@@ -921,6 +926,16 @@
         </li>
       {/each}
       {#each items as item (item.type === 'row' ? (order[item.index]?.id ?? `row-${item.index}`) : `x-${item.stop.key}`)}
+        {#if item.type === 'extra' && item.stop.key === firstNightKey}
+          {#each ghostAfter as g (g.kind)}
+            <li class="hours__row ro__ghost" data-ghost={g.kind}>
+              <button type="button" class="hours__line ro__ghost-line" disabled={waiting} onclick={acceptOffer}>
+                <span class="hours__at">{g.clock}</span>
+                <span class="hours__body"><span class="hours__w">{g.label}</span></span>
+              </button>
+            </li>
+          {/each}
+        {/if}
         {#if item.type === 'extra'}
           <li class="hours__row ro__extra" data-stop={item.stop.kind}>
             <div class="ro__xline">
@@ -1162,14 +1177,16 @@
       {:else if !canEdit && order.length === 0 && !$feed.isPending && !stops}
         <li class="hours__row hours__row--empty">{t('planner.ro_empty', locale)}</li>
       {/if}
-      {#each ghostAfter as g (g.kind)}
-        <li class="hours__row ro__ghost" data-ghost={g.kind}>
-          <button type="button" class="hours__line ro__ghost-line" disabled={waiting} onclick={acceptOffer}>
-            <span class="hours__at">{g.clock}</span>
-            <span class="hours__body"><span class="hours__w">{g.label}</span></span>
-          </button>
-        </li>
-      {/each}
+      {#if !firstNightKey}
+        {#each ghostAfter as g (g.kind)}
+          <li class="hours__row ro__ghost" data-ghost={g.kind}>
+            <button type="button" class="hours__line ro__ghost-line" disabled={waiting} onclick={acceptOffer}>
+              <span class="hours__at">{g.clock}</span>
+              <span class="hours__body"><span class="hours__w">{g.label}</span></span>
+            </button>
+          </li>
+        {/each}
+      {/if}
     </ol>
     {#if bookendBottom}
       <div class="ro__bookend ro__bookend--bottom">{@render bookendBottom()}</div>
@@ -1510,8 +1527,10 @@
     .ro--focus {
       --stop-ink: var(--surface-focus-faint);
       --stop-line: var(--surface-focus-rule);
+      gap: var(--space-xs);
       margin-block-start: var(--space-s);
-      padding-block-start: var(--space-s);
+      padding-block: var(--space-s) 0;
+      padding-inline: 0;
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
       color: var(--surface-focus-ink);
     }

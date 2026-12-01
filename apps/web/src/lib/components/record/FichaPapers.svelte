@@ -533,10 +533,10 @@
   <!-- 2 · Hoja de ruta -->
   {#if section !== 'papers' && onShare}
     <p class="ficha-kv">
-      <span class="ficha-kv__key">{t('roadsheet.title', locale)}</span>
+      <span class="ficha-kv__key">{t(section === 'roadsheet' ? 'ficha.roadsheet_status' : 'roadsheet.title', locale)}</span>
       <span class="ficha-kv__val ficha-kv__val--quiet" class:papers__missing={roadsheetUnshared}>
         {#if roadsheetUnshared}
-          <span class="papers__ring" aria-hidden="true"></span>{t('record.missing_roadsheet', locale)}
+          <span class="papers__ring" aria-hidden="true"></span>{t(section === 'roadsheet' ? 'ficha.roadsheet_unshared_short' : 'record.missing_roadsheet', locale)}
         {:else}
           {t('roadsheet.hint_venue', locale)}
         {/if}
@@ -691,10 +691,10 @@
     .papers__ring {
       display: inline-block;
       flex: none;
-      inline-size: var(--ficha-dot);
-      block-size: var(--ficha-dot);
+      inline-size: var(--dot-s);
+      block-size: var(--dot-s);
       border-radius: var(--radius-circle);
-      border: var(--line-hairline) dashed var(--text-muted);
+      background: var(--signal-urgent);
     }
 
     /* Rider (tarea 199): the blue proposal when the master moved on */

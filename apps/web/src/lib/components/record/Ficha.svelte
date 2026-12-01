@@ -416,7 +416,7 @@
     .ficha__tag :global(.pass__tag) {
       display: inline-flex;
       align-items: center;
-      gap: var(--space-2xs);
+      gap: var(--space-xs);
       padding: 0;
       border: 0;
       background: transparent;
@@ -437,6 +437,9 @@
       background: currentColor;
     }
     .ficha__tag :global(.pass__tag .status-caret) {
+      font-size: 0.72em;
+      line-height: 1;
+      margin-inline-start: calc(-1 * var(--space-2xs));
       color: var(--surface-focus-faint);
     }
     .ficha__rel--now {
@@ -555,6 +558,7 @@
       gap: var(--space-xs);
     }
     .ficha__card-foot :global(.piece__act) {
+      margin: 0;
       padding: var(--space-xs) var(--space-s);
       border: var(--line-hairline) solid color-mix(in oklch, var(--surface-focus-ink) 10%, transparent);
       border-radius: var(--radius-m);
