@@ -23,6 +23,7 @@
   import Ficha from './Ficha.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
   import FichaNote from './FichaNote.svelte';
+  import FichaTalk from './FichaTalk.svelte';
   import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
@@ -243,6 +244,12 @@
   const STATUS_MENU = DATE_STATUSES;
 
   let editOpen = $state(false);
+  let noteOpen = $state(false);
+  let showNote = $derived(noteOpen || Boolean(row?.notes?.trim()));
+  $effect(() => {
+    void id;
+    noteOpen = false;
+  });
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
   async function openEat() {
@@ -459,6 +466,7 @@
           dark
           compact
           projectId={row.project.id}
+          workspaceId={row.project.workspace_id}
           dayIso={info.last ?? row.starts_at.slice(0, 10)}
           dateId={row.id}
           city={row.destination_city ?? row.city ?? null}
@@ -480,6 +488,9 @@
         {#if goingCount > 0}<span class="ficha-section__meta">{goingCount}</span>{/if}
       </div>
       <WhoGoes target="date" {id} workspaceId={row.project.workspace_id} commitments={row.commitments} compact editable={canEdit} {locale} />
+      {#if row.performance_id && workspaceSlug}
+        <FichaTalk performanceId={row.performance_id} boardHref={`/h/${workspaceSlug}/performance/${row.performance_id}#board`} {locale} />
+      {/if}
     </section>
   {/if}
 {/snippet}
@@ -498,7 +509,13 @@
         </p>
       {/if}
       {#if canEdit}
-        <FichaNote targetTable="date" targetId={id} placeholder={t('planner.ro_notes_ph', locale)} {locale} />
+        {#if showNote}
+          <FichaNote targetTable="date" targetId={id} placeholder={t('planner.ro_notes_ph', locale)} {locale} />
+        {:else}
+          <button type="button" class="ficha-add hit" data-testid="date-note-add" onclick={() => (noteOpen = true)}>
+            + {t('perf.notes', locale)}
+          </button>
+        {/if}
       {/if}
     </section>
   {/if}
@@ -512,7 +529,7 @@
         <SavedLine saved={moneySaved} {locale} testid="trip-bolo-saved" />
       </div>
       {#if showTripBolo}
-        <div class="ficha-row" data-slot="bolo" data-testid="trip-bolo">
+        <div class="ficha-row" class:date-record__bolo--suggested={!tripBolo && Boolean(suggestedBolo)} data-slot="bolo" data-testid="trip-bolo">
           <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
           <span class="date-record__bolo-val" class:date-record__bolo-val--suggested={!tripBolo && Boolean(suggestedBolo)}>
             {#if tripBolo}
@@ -654,6 +671,12 @@
     .date-record__bolo-val {
       min-inline-size: 0;
       color: var(--heading-color);
+    }
+    .date-record__bolo--suggested {
+      padding-inline: var(--space-s);
+      border-radius: var(--radius-m);
+      border: var(--line-hairline) solid var(--suggest-edge);
+      background: var(--suggest-wash);
     }
     .date-record__bolo-val--suggested {
       color: var(--suggest-ink);

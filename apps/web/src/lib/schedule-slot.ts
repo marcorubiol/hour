@@ -94,16 +94,30 @@ export function withTimeslots<T extends { schedule_slot?: ScheduleSlotRow[] | nu
 
 /**
  * One moment of the running order as the READ surfaces need it (the day
- * strip, the road sheet): what it is called and when, in its order. No id,
- * no notes: those are the editor's, and it reads `/api/schedule`.
+ * strip, the road sheet, Hoy): what it is called and when, in its order, and
+ * its note when it has one (task 197: «Entrar por C/ Bailén» travels with the
+ * load-in, so Hoy can say it one step ahead). No id: that is the editor's, and
+ * it reads `/api/schedule`.
  */
-export type ScheduleMoment = Pick<ScheduleSlotRow, 'kind' | 'label' | 'at' | 'ends_at'>;
+export type ScheduleMoment = Pick<ScheduleSlotRow, 'kind' | 'label' | 'at' | 'ends_at'> & {
+  /** Trimmed; absent when the slot has none. */
+  notes?: string | null;
+};
+
+/** A note as the read side carries it: trimmed, empty is none. */
+export function cleanNote(note: string | null | undefined): string | null {
+  const t = note?.trim();
+  return t ? t : null;
+}
 
 /** The whole order, compacted for a feed. */
 export function scheduleOf(slots: readonly ScheduleSlotRow[] | null | undefined): ScheduleMoment[] {
   return [...(slots ?? [])]
     .sort((a, b) => a.sort - b.sort)
-    .map(({ kind, label, at, ends_at }) => ({ kind, label, at, ends_at }));
+    .map(({ kind, label, at, ends_at, notes }) => {
+      const note = cleanNote(notes);
+      return { kind, label, at, ends_at, ...(note ? { notes: note } : {}) };
+    });
 }
 
 /**

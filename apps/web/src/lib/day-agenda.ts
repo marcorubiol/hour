@@ -28,6 +28,7 @@ import { pulseRef, pulseRows, timedStages, type PulseInputRows, type PulseRef, t
 import type { TransportMode, TravelStageRow } from './travel-stage';
 import { peopleOf } from './people';
 import { legsWithEta, needsHour } from './departure';
+import { cleanNote } from './schedule-slot';
 
 /** What a point is, as vocabulary: the caller owns the words. */
 export type AgendaWhat =
@@ -57,6 +58,8 @@ export interface AgendaPoint {
   /** A trip still without its hour (ADR-297): «sin hora», never what you are
       doing nor what comes next, until somebody says when it leaves. */
   pending?: boolean;
+  /** Its note (task 197): the slot's, the stage's or the date's, trimmed; absent when none. */
+  notes?: string | null;
 }
 
 export interface DayAgenda {
@@ -119,6 +122,7 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
       hard: written || Boolean(next) || terminal,
       main: i === own,
       own: i === own,
+      ...(m.notes ? { notes: m.notes } : {}),
     };
   });
 }
@@ -140,6 +144,7 @@ function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string):
         const nextDepart = stages[stages.indexOf(s) + 1]?.depart_at;
         const arrive = s.arrive_at ? Date.parse(s.arrive_at) : NaN;
         const to = Number.isFinite(arrive) ? arrive : nextDepart ? Date.parse(nextDepart) : endOf(day, zone);
+        const note = cleanNote(s.notes);
         return {
           key: `d:${d.id}:${i}`,
           ref,
@@ -151,20 +156,23 @@ function datePoints(d: DateEvent, ref: PulseRef, day: string, viewerTz: string):
           hard: Number.isFinite(arrive) || Boolean(nextDepart),
           main: false,
           own: false,
+          ...(note ? { notes: note } : {}),
         };
       });
   }
   const what: AgendaWhat = { of: 'date', kind: d.kind, label: d.label ?? null };
+  const note = cleanNote(d.notes);
+  const noted = note ? { notes: note } : {};
   if (d.all_day) {
     // A trip without its hour is not «todo el día»: it waits for one, and the
     // day's headline goes on to what has an hour (ADR-297).
     const pending = d.kind === 'travel_day' && needsHour(d, zone);
-    return [{ key: `d:${d.id}`, ref, what, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: false, own: false, ...(pending ? { pending } : {}) }];
+    return [{ key: `d:${d.id}`, ref, what, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: false, own: false, ...(pending ? { pending } : {}), ...noted }];
   }
   const from = Number.isFinite(gone) ? Math.min(Date.parse(d.starts_at), gone) : Date.parse(d.starts_at);
   const to = d.ends_at ? Date.parse(d.ends_at) : endOf(dayKeyInTz(d.starts_at, zone), zone);
   const writtenEnd = Boolean(d.ends_at && Number.isFinite(to) && to > from);
-  return [{ key: `d:${d.id}`, ref, what, at: d.starts_at, ...(writtenEnd ? { endsAt: d.ends_at } : {}), tz: ref.tz, from, to: Math.max(to, from), hard: Boolean(d.ends_at), main: false, own: false }];
+  return [{ key: `d:${d.id}`, ref, what, at: d.starts_at, ...(writtenEnd ? { endsAt: d.ends_at } : {}), tz: ref.tz, from, to: Math.max(to, from), hard: Boolean(d.ends_at), main: false, own: false, ...noted }];
 }
 
 /**

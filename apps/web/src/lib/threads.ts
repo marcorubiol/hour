@@ -69,6 +69,9 @@ export interface ThreadMessage {
   body: string;
   created_at: string;
   edited_at: string | null;
+  /** Task 196: pinned as important info for this thread/ficha. */
+  pinned_at?: string | null;
+  pinned_by?: string | null;
   /** 121 B (ADR-183): a line the system wrote in a bolo group; `body` is its Spanish fallback. */
   system?: 'late_notice' | 'late_moved' | null;
   /** Its «llego tarde», when the reader may read the performance (else null: say `body`). */

@@ -57,7 +57,7 @@ describe('withSchedule', () => {
     });
     expect(row.start_at).toBe(at('20:00'));
     expect(row.schedule).toEqual([
-      { kind: null, label: 'photo call', at: at('17:00'), ends_at: null },
+      { kind: null, label: 'photo call', at: at('17:00'), ends_at: null, notes: 'not in a feed' },
       { kind: 'start', label: null, at: at('20:00'), ends_at: null },
     ]);
     expect('schedule_slot' in row).toBe(false);

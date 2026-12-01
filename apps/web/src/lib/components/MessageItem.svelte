@@ -118,6 +118,12 @@
     onError: (err) => messageFailed(err, 'threads.not_deleted', locale),
   });
 
+  const pinMutation = createMutation({
+    mutationFn: (pinned: boolean) => mutateJSON('POST', `/api/messages/${m.id}/pin`, { pinned }),
+    onSuccess: () => onchange(),
+    onError: (err) => messageFailed(err, 'threads.not_saved', locale),
+  });
+
   function startEdit() {
     editing = true;
     draft = m.body;
@@ -165,6 +171,7 @@
         >{:else if !(look === 'bubble' && mine)}<span class="msg__by">{by}</span>{/if}
       <time datetime={m.created_at}>{when}</time>
       {#if m.edited_at}<span>{t('threads.edited', locale)}</span>{/if}
+      {#if m.pinned_at && look !== 'note'}<span class="tag-chip" data-tone="blue">{t('threads.pinned', locale)}</span>{/if}
       {#if about}<span class="tag-chip" data-tone="blue">{about}</span>{/if}
       {#if mark && look !== 'note'}<span class="tag-chip">{mark}</span>{/if}
     </p>
@@ -195,20 +202,38 @@
       <p class="msg__text">{quoted.text}</p>
     {/if}
   </div>
-  {#if mine && !editing}
+  {#if !editing && (look !== 'note' || mine)}
     <Menu align="end" triggerClass="kebab" label={t('threads.message_actions', locale)}>
       {#snippet trigger()}<span aria-hidden="true">⋯</span>{/snippet}
       {#snippet children({ close })}
-        <li role="none">
-          <button type="button" role="menuitem" class="menu__item" onclick={() => { close(false); startEdit(); }}>
-            {t('threads.edit', locale)}
-          </button>
-        </li>
-        <li role="none">
-          <button type="button" role="menuitem" class="menu__item menu__item--danger" onclick={() => { close(false); remove(); }}>
-            {t('threads.delete', locale)}
-          </button>
-        </li>
+        {#if look !== 'note'}
+          <li role="none">
+            <button
+              type="button"
+              role="menuitem"
+              class="menu__item"
+              disabled={$pinMutation.isPending}
+              onclick={() => {
+                close(false);
+                $pinMutation.mutate(!m.pinned_at);
+              }}
+            >
+              {t(m.pinned_at ? 'threads.unpin' : 'threads.pin', locale)}
+            </button>
+          </li>
+        {/if}
+        {#if mine}
+          <li role="none">
+            <button type="button" role="menuitem" class="menu__item" onclick={() => { close(false); startEdit(); }}>
+              {t('threads.edit', locale)}
+            </button>
+          </li>
+          <li role="none">
+            <button type="button" role="menuitem" class="menu__item menu__item--danger" onclick={() => { close(false); remove(); }}>
+              {t('threads.delete', locale)}
+            </button>
+          </li>
+        {/if}
       {/snippet}
     </Menu>
   {/if}

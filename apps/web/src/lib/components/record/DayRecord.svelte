@@ -45,6 +45,7 @@
   import type { Json } from '$lib/db-types';
   import Ficha from './Ficha.svelte';
   import FichaTalk from './FichaTalk.svelte';
+  import FichaVenue from './FichaVenue.svelte';
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
   import BoloLine from './BoloLine.svelte';
@@ -118,7 +119,9 @@
       status: string;
       shared_note?: string | null;
       logistics?: Json | null;
-      venue: { address?: string | null; city?: string | null; contacts?: Json | null } | null;
+      hospitality?: Json | null;
+      technical?: Json | null;
+      venue: { name?: string | null; address?: string | null; city?: string | null; capacity?: number | null; contacts?: Json | null } | null;
       conversation?: {
         id: string;
         slug: string | null;
@@ -433,6 +436,7 @@
           dark
           compact
           projectId={stayProject.id}
+          workspaceId={mainWorkspaceId}
           dayIso={day}
           performanceId={main?.id ?? null}
           dateId={main ? null : (editHost?.id ?? null)}
@@ -459,6 +463,19 @@
       <WhoGoes target="date" id={editHost.id} workspaceId={editHost.project.workspace_id} commitments={editHost.commitments} compact editable={canEdit} {locale} />
     {/if}
   </section>
+{/snippet}
+
+{#snippet venuePiece()}
+  {#if perfPage}
+    <FichaVenue
+      venue={perfPage.venue}
+      logistics={perfPage.logistics}
+      hospitality={perfPage.hospitality}
+      technical={perfPage.technical}
+      canEdit={false}
+      {locale}
+    />
+  {/if}
 {/snippet}
 
 {#snippet papersPiece()}
@@ -523,6 +540,7 @@
       timeline={agenda.points.length > 0 || stayProject ? timelinePiece : undefined}
       acts={card?.acts ?? ownActs}
       people={main || editHost?.project ? peoplePiece : undefined}
+      venue={perfPage ? venuePiece : undefined}
       papers={main && mainWorkspaceId ? papersPiece : undefined}
       money={main?.project || (stayProject && mainWorkspaceId) ? moneyPiece : undefined}
     />

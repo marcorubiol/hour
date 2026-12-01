@@ -969,6 +969,7 @@
 
     /* Dark grown-card surface (`surface="focus"`) */
     .ts--focus {
+      --leg-faint: var(--surface-focus-muted);
       padding-block-start: var(--space-s);
       border-block-start: var(--line-hairline) solid var(--surface-focus-rule);
       color: var(--surface-focus-ink);

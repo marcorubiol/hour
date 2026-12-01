@@ -4,7 +4,14 @@ Lo que ha llegado a producción, contado para quien usa Hour. Hour no tiene vers
 arriba. El cómo de cada cambio está en `_context.md`, `_decisions.md` y git. Empezado el 2026-10-09 con lo entregado
 hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está solo resumido.
 
-## Noviembre 2026 (en curso)
+## Diciembre 2026 (en curso)
+
+- **Ficha abierta v5, notas por momento y buscador de hotel, 01-12** (tareas 196–198, revisado con Opus + Neon):
+  - **Sala e Hilos con mensajes fijados (196)**: fuera las cajas vacías de «Producción (Logística / Acogida / Técnica)» y las cajas duplicadas de «Notas privadas» en la ficha abierta; entran **Sala** (`FichaVenue`: solo datos reales de dirección, aforo, acceso de carga, parking, escenario, camerinos y contacto con llamada a 1 toque) e **Hilos por audiencia** (`Hilo del equipo`, `Hilo de producción`, `Hilo con la sala`) con **mensajes fijados** como «Información importante» (`pin_message`, migración `20261201200000_message_pin.sql`). El tipo **Otro** exige título al crear y editar, el medio de transporte se lee claro en tarjeta oscura y las propuestas de la app (rellenar escaleta, bolo sugerido, hoteles) comparten el lenguaje azul `--suggest-*`.
+  - **Notas ligadas al momento con anticipación en Hoy (197)**: la tarjeta plegada de Hoy muestra hasta dos líneas dinámicas con la nota del momento actual y **anticipa un paso** (en viaje hacia la sala ya enseña la nota de descarga o el acceso de carga; de noche o al terminar, la nota del hotel, incluso cuando el día ya cerró). `CACHE_SCHEMA` 55.
+  - **Autocompletado de hoteles (198)**: buscador «Buscar hotel» arriba del alta de estancia (`GET /api/maps/hotel`, Google Places → Geoapify) con propuestas azules `--suggest-*` y botón `Aplicar` en 1 toque que rellena nombre, dirección, ciudad, país y teléfono, manteniendo los detalles opcionales plegados.
+
+## Noviembre 2026
 
 - **La tarjeta y su ficha, 30-11** (Marco usando producción; PR #109 a #117, ADR-306 a 311):
   - **La ficha por dentro** (#112, ADR-307): la tarjeta de Hoy y la ficha son una pieza en dos tamaños, con el mismo orden (qué y cuándo, ahora, dónde, quién, detalle, lo que falta, dinero); la cabeza oscura es la tarjeta crecida; se edita tocando el dato con «Guardado · Deshacer»; «Sitios» son los lugares del día; «Comer» se abre en la hoja; acceso directo a la conversación con la sala y al tablón del equipo.

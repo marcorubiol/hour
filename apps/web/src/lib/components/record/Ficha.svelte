@@ -69,9 +69,10 @@
     timeline?: Snippet;
     /** Acciones v4 (fijas al pie de la hoja en móvil; al pie de la tarjeta oscura en escritorio). */
     acts?: Snippet;
-    /** Nuevo orden en papel: Por preparar (pre-bolo), Gente, Papeles, Dinero. */
+    /** Nuevo orden en papel: Por preparar (pre-bolo), Gente y Hilos, Sala, Papeles, Dinero. */
     prep?: Snippet;
     people?: Snippet;
+    venue?: Snippet;
     papers?: Snippet;
     money?: Snippet;
     /** Slots heredados (compatibilidad con BoloRecord). */
@@ -106,6 +107,7 @@
     acts,
     prep,
     people,
+    venue,
     papers,
     money,
     where,
@@ -123,6 +125,7 @@
     Boolean(
       prep ||
         people ||
+        venue ||
         papers ||
         money ||
         (pieces.has('where') && where) ||
@@ -238,6 +241,7 @@
       {#if pieces.has('where') && where}<div class="ficha__piece" data-piece="where">{@render where()}</div>{/if}
       {#if people}<div class="ficha__piece" data-piece="people">{@render people()}</div>
       {:else if pieces.has('who') && who}<div class="ficha__piece" data-piece="who">{@render who()}</div>{/if}
+      {#if venue}<div class="ficha__piece" data-piece="venue">{@render venue()}</div>{/if}
       {#if papers}<div class="ficha__piece" data-piece="papers">{@render papers()}</div>{/if}
       {#if pieces.has('detail') && detail}<div class="ficha__piece" data-piece="detail">{@render detail()}</div>{/if}
       {#if pieces.has('missing') && missing.length > 0}

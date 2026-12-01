@@ -54,9 +54,11 @@
     locale: Locale;
     /** `page`: el bloque de la ficha; `sheet`: la hoja de «Hablar» (ADR-214). */
     placing?: 'page' | 'sheet';
+    /** Thread key (`general` or facet id) to open directly when opened from a specific Hilo row. */
+    initialThread?: string | null;
   }
 
-  let { performanceId, workspaceSlug, tz, workspaceTz, going = [], locale, placing = 'page' }: Props = $props();
+  let { performanceId, workspaceSlug, tz, workspaceTz, going = [], locale, placing = 'page', initialThread = null }: Props = $props();
   let sheet = $derived(placing === 'sheet');
   const t = tHere();
 
@@ -128,6 +130,9 @@
   // ── la hoja: un hilo a la vez, elegido arriba ───────────────────────────
   /** El elegido: a mano, o al llegar el tablón el primero con nuevos, si no el primero. */
   let picked = $state<string | null>(null);
+  $effect(() => {
+    if (initialThread) picked = initialThread;
+  });
   // The first choice is made once, when the board arrives, and kept: were it
   // read live, marking the shown thread read would hand the sheet to the next
   // unread one, and that one would be marked too, never seen.

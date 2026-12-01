@@ -9,7 +9,7 @@ import { hourMark, formatMonth } from '$lib/datetime';
 import { appLocaleTag, tradeFor, type Voice } from '$lib/i18n';
 import { decideBy, performanceStatusFamily, type StatusFamily } from '$lib/performance';
 import { dateStatusFamily } from '$lib/date';
-import type { ScheduleMoment } from '$lib/schedule-slot';
+import { cleanNote, type ScheduleMoment } from '$lib/schedule-slot';
 import type { Commitment } from '$lib/people';
 import type { TravelStageRow } from '$lib/travel-stage';
 
@@ -112,6 +112,8 @@ export type DateEvent = {
   departed_at?: string | null;
   arrive_eta?: string | null;
   label?: string | null;
+  /** The date's own note, when a feed carries it (task 197). */
+  notes?: string | null;
   /** ADR-090 P3 — a rehearsal's running order (see `dayMoments`). */
   schedule?: ScheduleMoment[] | null;
   /** ADR-103 — each person's «voy / no voy» on it. Without any, nobody in
@@ -698,7 +700,14 @@ export function runSheetSteps(p: PerformanceEvent): RunSheetStep[] {
  * keeps its key and carries its label too. `ends` is the end somebody wrote
  * («Dinar 15–16h»), null when the moment only runs until the next one.
  */
-export type DayMoment = { key: MomentKey | null; label: string | null; at: string; ends: string | null };
+export type DayMoment = {
+  key: MomentKey | null;
+  label: string | null;
+  at: string;
+  ends: string | null;
+  /** Its slot's note (task 197), trimmed; absent when it has none. */
+  notes?: string | null;
+};
 
 /**
  * The moments with a NAME in the vocabulary: the five, plus doors and curfew
@@ -738,12 +747,16 @@ export function dayMoments(e: PerformanceEvent | DateEvent): DayMoment[] {
   // An empty array is truthy: only a schedule WITH moments wins over the five
   // fields (the API derives those from the same rows, so both agree there).
   if (e.schedule?.length) {
-    return e.schedule.map((m) => ({
-      key: m.kind && MOMENT_KEYS.has(m.kind) ? (m.kind as MomentKey) : null,
-      label: m.label,
-      at: m.at,
-      ends: m.ends_at ?? null,
-    }));
+    return e.schedule.map((m) => {
+      const note = cleanNote(m.notes);
+      return {
+        key: m.kind && MOMENT_KEYS.has(m.kind) ? (m.kind as MomentKey) : null,
+        label: m.label,
+        at: m.at,
+        ends: m.ends_at ?? null,
+        ...(note ? { notes: note } : {}),
+      };
+    });
   }
   if (!('performed_at' in e)) return [];
   return runSheetSteps(e).map((s) => ({ key: s.key, label: null, at: s.at, ends: null }));

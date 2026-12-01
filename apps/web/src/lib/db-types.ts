@@ -3603,6 +3603,8 @@ export type Database = {
           id: string
           late_notice_id: string | null
           performance_id: string | null
+          pinned_at: string | null
+          pinned_by: string | null
           system: string | null
           thread_id: string
           updated_at: string
@@ -3617,6 +3619,8 @@ export type Database = {
           id?: string
           late_notice_id?: string | null
           performance_id?: string | null
+          pinned_at?: string | null
+          pinned_by?: string | null
           system?: string | null
           thread_id: string
           updated_at?: string
@@ -3631,6 +3635,8 @@ export type Database = {
           id?: string
           late_notice_id?: string | null
           performance_id?: string | null
+          pinned_at?: string | null
+          pinned_by?: string | null
           system?: string | null
           thread_id?: string
           updated_at?: string
@@ -8805,6 +8811,31 @@ export type Database = {
           p_year: number
         }
         Returns: string
+      }
+      pin_message: {
+        Args: { p_message_id: string; p_pinned: boolean }
+        Returns: {
+          author_id: string | null
+          body: string
+          created_at: string
+          deleted_at: string | null
+          edited_at: string | null
+          id: string
+          late_notice_id: string | null
+          performance_id: string | null
+          pinned_at: string | null
+          pinned_by: string | null
+          system: string | null
+          thread_id: string
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "message"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       post_message: {
         Args: {

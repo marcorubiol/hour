@@ -92,6 +92,12 @@
   /** The form's own words for what is wrong, under the field (ADR-139 p7). */
   let errStart = $state<string | undefined>();
   let errEnd = $state<string | undefined>();
+  let errTitle = $state<string | undefined>();
+  $effect(() => {
+    void dTitle;
+    void kind;
+    errTitle = undefined;
+  });
   $effect(() => {
     void dDay;
     void dStartWall;
@@ -312,6 +318,10 @@
   /** Runs from the form's submit, after the native constraints passed. */
   async function submit() {
     if (!date) return;
+    if (kind === 'other' && !dTitle.trim()) {
+      errTitle = tr('create.other_title_required');
+      return;
+    }
     const startsAt = dAllDay
       ? dDay && `${dDay}T00:00:00.000Z`
       : dStartWall && wallClockToInstant(dStartWall, entryTz);
@@ -397,6 +407,7 @@
 
       <form
         class="edd__form"
+        novalidate
         bind:this={formEl}
         onsubmit={(e) => {
           e.preventDefault();
@@ -427,7 +438,12 @@
         {/if}
 
         {#if kind !== 'day_off'}
-          <Input label={tr('create.event_title')} bind:value={dTitle} />
+          <Input
+            label={tr('create.event_title')}
+            bind:value={dTitle}
+            required={kind === 'other'}
+            error={errTitle}
+          />
           <Input label={tr('create.venue')} bind:value={dVenue} />
         {/if}
         {#if kind === 'travel_day'}

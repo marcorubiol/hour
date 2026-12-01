@@ -180,7 +180,7 @@
   let panel = $state<Panel | null>(null);
   /** The person tried to save: now the span's limit and the errors speak. */
   let checked = $state(false);
-  let errors = $state<Partial<Record<'project' | 'workspace' | 'day' | 'until' | 'end' | 'repeat', string>>>({});
+  let errors = $state<Partial<Record<'title' | 'project' | 'workspace' | 'day' | 'until' | 'end' | 'repeat', string>>>({});
 
   let sk = $derived(skeletonFor(d.type));
   /** Something was typed or picked here since the draft began: a guess
@@ -735,6 +735,14 @@
     });
   });
   $effect(() => {
+    void d.said;
+    void d.title;
+    void d.type;
+    untrack(() => {
+      errors.title = undefined;
+    });
+  });
+  $effect(() => {
     void d.project;
     void d.workspace;
     untrack(() => {
@@ -810,6 +818,13 @@
   async function submit() {
     checked = true;
     errors = {};
+    if (d.type === 'other' && !d.title.trim()) {
+      errors.title = tr('create.other_title_required');
+      panel = null;
+      await tick();
+      titleEl?.focus();
+      return;
+    }
     // A project the list does not know (a stale pick) is no project either (neon A8).
     if (sk.owner === 'project' && (!d.project || (projects.length > 0 && !project))) {
       errors.project = tr('create.pick_project');
@@ -899,6 +914,7 @@
         autocomplete="off"
         spellcheck="false"
         aria-label={tr('qa.what')}
+        aria-invalid={Boolean(errors.title)}
         aria-describedby="{uid}-line-hint"
         placeholder={titlePlaceholder}
         bind:value={d.said}
@@ -908,6 +924,9 @@
         onselect={syncSaid}
       />
     </div>
+    {#if errors.title}
+      <p class="qa__note qa__clash qa__clash--hard" role="alert" data-testid="qa-title-error">{errors.title}</p>
+    {/if}
     <p id="{uid}-line-hint" class="visually-hidden">{tr('qa.line_hint')}</p>
     <p class="visually-hidden" aria-live="polite">{announced}</p>
 

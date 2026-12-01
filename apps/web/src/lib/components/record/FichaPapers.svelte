@@ -20,7 +20,7 @@
    *   4. Técnica / acogida / logística (`technical`).
    *   5. Notas privadas (`privateNotes`) en borde discontinuo de equipo (regla 20).
    */
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { createMutation, useQueryClient } from '@tanstack/svelte-query';
   import { mutateJSON } from '$lib/api';
   import { ASSET_KINDS, directionLabel, kindLabel } from '$lib/material';
@@ -77,6 +77,7 @@
   // ── Shared note inline edit (saves on blur) ────────────────────────────
   let noteDraft = $state('');
   let noteEditing = $state(false);
+  let noteEl = $state<HTMLTextAreaElement | null>(null);
   $effect(() => {
     if (!noteEditing) noteDraft = sharedNote ?? '';
   });
@@ -348,8 +349,8 @@
     </p>
   {/if}
 
-  <!-- 3 · Nota para la hoja (bloque editorial cálido editable inline) -->
-  {#if onSaveSharedNote || sharedNote}
+  <!-- 3 · Aviso en hoja de ruta (oculto cuando está vacío; se abre en 1 toque) -->
+  {#if sharedNote || noteEditing}
     <div class="papers__callout">
       <div class="papers__subhead">
         <span class="ficha-row__label">{t('ficha.shared_note', locale)}</span>
@@ -360,6 +361,7 @@
           class="papers__textarea"
           rows="2"
           placeholder={t('ficha.shared_note_ph', locale)}
+          bind:this={noteEl}
           bind:value={noteDraft}
           onfocus={() => (noteEditing = true)}
           onblur={commitSharedNote}
@@ -369,6 +371,17 @@
         <p class="papers__text">{sharedNote}</p>
       {/if}
     </div>
+  {:else if canEdit && onSaveSharedNote}
+    <button
+      type="button"
+      class="ficha-add hit"
+      data-testid="ficha-add-shared-note"
+      onclick={async () => {
+        noteEditing = true;
+        await tick();
+        noteEl?.focus();
+      }}
+    >+ {t('ficha.shared_note', locale)}</button>
   {/if}
 
   <!-- 4 · Técnica, acogida y logística -->

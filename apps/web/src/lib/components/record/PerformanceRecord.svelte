@@ -87,9 +87,9 @@
   import RecordPass, { passToneVar, type PassAct, type PassBox, type PassClosed, type PassLine } from './RecordPass.svelte';
   import Ficha from './Ficha.svelte';
   import FichaTalk from './FichaTalk.svelte';
+  import FichaVenue from './FichaVenue.svelte';
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
-  import FichaNote from './FichaNote.svelte';
   import MoreGlyph from '$lib/components/MoreGlyph.svelte';
   import type { EatTarget } from '$lib/components/EatSheet.svelte';
   import { peekSheet } from '$lib/peek.svelte';
@@ -330,6 +330,7 @@
       { [field]: next } satisfies PerformancePatch,
     );
     void queryClient.invalidateQueries({ queryKey: ['performance'] });
+    void queryClient.invalidateQueries({ queryKey: ['ahora-roadsheet'] });
   }
 
   /* CANCELAR SE CONFIRMA (Marco, 2026-10-18). Es la única puerta para
@@ -1385,6 +1386,7 @@
   let boardView = $derived($boardQuery.data ?? null);
   let boardNew = $derived(boardUnread(boardView));
   let talkOpen = $state(false);
+  let talkThread = $state<string | null>(null);
   /** «Compartir» (ADR-222): the road sheet's links, as a dialog over the pass. */
   let shareOpen = $state(false);
   let editStartNonce = $state(0);
@@ -1985,6 +1987,7 @@
             compact
             dark
             projectId={perf!.project.id}
+            workspaceId={perf!.workspace_id}
             dayIso={perf!.performed_at.slice(0, 10)}
             performanceId={perf!.id}
             city={perf!.venue?.city ?? perf!.city}
@@ -2064,10 +2067,45 @@
         <FichaTalk
           performanceId={perf!.id}
           conversation={withWhom}
-          onboard={boardView?.bolo ? () => (talkOpen = true) : null}
+          onboard={boardView?.bolo ? (k) => { talkThread = k ?? null; talkOpen = true; } : null}
           {locale}
         />
       </section>
+    {/snippet}
+
+    {#snippet fichaVenue()}
+      <FichaVenue
+        venue={perf!.venue}
+        logistics={perf!.logistics}
+        hospitality={perf!.hospitality}
+        technical={perf!.technical}
+        {canEdit}
+        saveJson={canEdit ? saveJson : null}
+        onChangeVenue={canEdit ? openVenueDialog : null}
+        {locale}
+      />
+    {/snippet}
+
+    {#snippet fichaHoldNotice()}
+      <Field
+        id="f-hold-notice-peek"
+        label={t('perf.hold_notice', locale)}
+        helper={fHoldNotice === 0 ? t('perf.hold_notice_none', locale) : undefined}
+        error={holdNoticeBad ? t('perf.hold_notice_invalid', locale) : undefined}
+      >
+        <input
+          id="f-hold-notice-peek"
+          type="number"
+          min="0"
+          max="365"
+          step="1"
+          inputmode="numeric"
+          bind:value={fHoldNotice}
+          onchange={onHoldNoticeChange}
+          placeholder={String(HOLD_NOTICE_DEFAULT)}
+        />
+        {#snippet suffix()}{t('perf.hold_notice_suffix', locale)}{/snippet}
+      </Field>
     {/snippet}
 
     {#snippet fichaPapers()}
@@ -2080,56 +2118,9 @@
         roadsheetUnshared={missing.some((m) => m.kind === 'roadsheet_unshared')}
         sharedNote={perf!.shared_note ?? null}
         onSaveSharedNote={canEdit ? saveSharedNoteValue : null}
+        technical={canEdit && showHoldNotice ? fichaHoldNotice : undefined}
         {locale}
-      >
-        {#snippet technical()}
-          {#if canEdit && showHoldNotice}
-            <Field
-              id="f-hold-notice-peek"
-              label={t('perf.hold_notice', locale)}
-              helper={fHoldNotice === 0 ? t('perf.hold_notice_none', locale) : undefined}
-              error={holdNoticeBad ? t('perf.hold_notice_invalid', locale) : undefined}
-            >
-              <input
-                id="f-hold-notice-peek"
-                type="number"
-                min="0"
-                max="365"
-                step="1"
-                inputmode="numeric"
-                bind:value={fHoldNotice}
-                onchange={onHoldNoticeChange}
-                placeholder={String(HOLD_NOTICE_DEFAULT)}
-              />
-              {#snippet suffix()}{t('perf.hold_notice_suffix', locale)}{/snippet}
-            </Field>
-          {/if}
-          <ProductionStub
-            venue={perf!.venue}
-            venueName={perf!.venue_name}
-            city={perf!.city}
-            country={perf!.country}
-            logistics={perf!.logistics}
-            hospitality={perf!.hospitality}
-            technical={perf!.technical}
-            {viewerTz}
-            fallbackTz={workspaceTz}
-            withSchedule={false}
-            {locale}
-            saveJson={canEdit ? saveJson : undefined}
-          />
-        {/snippet}
-        {#snippet privateNotes()}
-          {#if canEdit}
-            <FichaNote
-              targetTable="performance"
-              targetId={perf!.id}
-              placeholder={t('perf.notes_placeholder', locale)}
-              {locale}
-            />
-          {/if}
-        {/snippet}
-      </FichaPapers>
+      />
     {/snippet}
 
     {#snippet fichaMoney()}
@@ -2248,6 +2239,7 @@
         acts={card?.acts ?? (whereActs.length > 0 || boardView?.bolo ? ownActs : undefined)}
         prep={!gigMode && passLines.length > 0 ? fichaPrep : undefined}
         people={fichaWho}
+        venue={fichaVenue}
         papers={fichaPapers}
         money={fichaMoney}
       />
@@ -2401,6 +2393,7 @@
             dark={inPeek}
             compact
             projectId={perf!.project.id}
+            workspaceId={perf!.workspace_id}
             dayIso={perf!.performed_at.slice(0, 10)}
             performanceId={perf!.id}
             city={perf!.venue?.city ?? perf!.city}
@@ -2529,7 +2522,7 @@
 <!-- «Hablar» (ADR-214; ADR-106): el tablón del bolo como hoja, sin salir de
      la ficha. En el teléfono, el diálogo ya es una hoja desde abajo. -->
 {#if perf}
-  <Dialog bind:open={talkOpen} title={t('pass.talk_title', locale)} size="l">
+  <Dialog bind:open={talkOpen} title={t('pass.talk_title', locale)} size="l" onclose={() => (talkThread = null)}>
     {#if talkOpen}
       <BoloBoard
         performanceId={perf.id}
@@ -2537,6 +2530,7 @@
         tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
         workspaceTz={workspaceTz ?? viewerTz}
         going={goingPeople}
+        initialThread={talkThread}
         {locale}
         placing="sheet"
       />

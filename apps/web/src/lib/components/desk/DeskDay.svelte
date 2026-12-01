@@ -87,6 +87,7 @@
   import { plusDays } from '$lib/set-aside';
   import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
   import { operativeDay, stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
+  import { contextualNotes, type ContextualNote } from '$lib/moment-notes';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
   import { teamQueryOptions } from '$lib/nav-queries';
   import type { NavWorkspace } from '$lib/nav';
@@ -283,6 +284,19 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
+  /* THE NOTE OF THE MOMENT (task 197): what somebody wrote on a moment, said
+     one step ahead («Entrar por C/ Bailén» while still on the road), then
+     tonight's hotel and the sheet's note for everyone. Two lines at most. */
+  let dayNotes = $derived(
+    contextualNotes({ agenda, stays, now, tz: viewerTz, loadAccess: lines.load_access ?? null, sharedNote: sheet?.shared_note ?? null }),
+  );
+  function noteTag(n: ContextualNote): string {
+    if (n.source === 'stay') return n.stayName ?? t('pass.stop_hotel', locale);
+    if (n.source === 'pinned') return t('desk.note_important', locale);
+    const p = agenda && n.pointIndex !== null ? agenda.points[n.pointIndex] : null;
+    if (!p) return '';
+    return p.at ? `${word(p)} ${hour(p.at, p.tz)}` : word(p);
+  }
   /* THE HOTEL AS DATA (H2, ADR-270): tonight's, from the days and not from
      a performance, so it is there at midnight and on the second of several
      nights; and the one you leave this morning, until you have left it. */
@@ -1194,6 +1208,17 @@
           </ol>
         </div>
       {/if}
+      {#if dayNotes.length > 0}
+        <!-- Task 197: the note of the moment, one step ahead; at most two lines. -->
+        <ul class="piece__notes" data-testid="desk-notes">
+          {#each dayNotes as n (n.id)}
+            <li class="piece__note" data-source={n.source}>
+              <span class="piece__note-tag">{noteTag(n)}</span>
+              <span class="piece__note-text">{n.text}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
       {@render tomorrow()}
 
       <!-- 2 · What touches now: an option past its deadline, decided here;
@@ -1292,9 +1317,19 @@
         <!-- H2: the hotel does not vanish when the day is over. -->
         <dl class="piece__facts piece__facts--hollow" data-testid="desk-facts">
           {#each stayFacts as f (f.k)}<dt>{f.k}</dt><dd>{f.v}</dd>{/each}
-          <!-- At night, where you sleep: «abre hasta la 1» is news now (review M8). -->
         </dl>
-        {#if stayMap}
+      {/if}
+      {#if dayNotes.length > 0}
+        <ul class="piece__notes piece__notes--hollow" data-testid="desk-notes">
+          {#each dayNotes as n (n.id)}
+            <li class="piece__note" data-source={n.source}>
+              <span class="piece__note-tag">{noteTag(n)}</span>
+              <span class="piece__note-text">{n.text}</span>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      {#if stayFacts.length > 0 && stayMap}
           <nav class="piece__acts" class:piece__acts--single={!eatOn} aria-label={t('ahora.actions', locale)}>
             <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
               ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
@@ -1307,7 +1342,6 @@
                 >{t('eat.act', locale)}</button
               >{/if}
           </nav>
-        {/if}
       {/if}
       {@render tomorrow()}
     </div>
@@ -1603,6 +1637,44 @@
   .piece__fresh {
     font-size: var(--text-xs);
     color: var(--surface-focus-faint);
+  }
+  /* THE NOTE OF THE MOMENT (task 197): a quiet mono tag and the note, in the
+     piece's ink, no box nor rule; two lines each at most. */
+  .piece__notes {
+    display: grid;
+    gap: var(--space-xs);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .piece__note {
+    display: grid;
+    gap: var(--space-2xs);
+    min-width: 0;
+  }
+  .piece__note-tag {
+    font-family: var(--font-mono);
+    font-size: var(--text-2xs);
+    letter-spacing: var(--mono-letter-spacing-loose);
+    text-transform: uppercase;
+    color: var(--surface-focus-muted);
+  }
+  .piece__note-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--text-s);
+    line-height: var(--text-line-height);
+    color: var(--surface-focus-ink);
+    overflow-wrap: anywhere;
+  }
+  .piece__notes--hollow .piece__note-tag {
+    color: var(--text-faint);
+  }
+  .piece__notes--hollow .piece__note-text {
+    color: var(--heading-color);
   }
   /* A leg's tickets (G4), under its line in the day's column, in the piece's ink. */
   /* Over the piece's door and the row's link (Neon B1): a tap on a ticket
