@@ -15,16 +15,17 @@
 
 <script lang="ts">
   /**
-   * THE HOTEL OF A DAY (H2, ADR-270 · redesigned 01-12 Propuesta 1):
+   * THE HOTEL OF A DAY (H2, ADR-270 · Propuesta 1 + structured detail chips):
    *   - Unified search-or-type hotel input (no duplicate Buscar + Hotel fields,
    *     no native browser validation popup). Typing queries `/api/maps/hotel`
-   *     (extensible to future Booking/Airbnb providers) and shows blue `h·`
-   *     proposals; picking one collapses address/city/phone into a verified
-   *     compact card with «Cambiar» & «Editar datos».
-   *   - Unified Airbnb-style date strip («Entrada → Salida» with live computed
-   *     check-out date) paired with a tactile «− 1 noche +» stepper.
-   *   - Progressive optional chips (+ Habitaciones, + Quién paga, + Horarios,
-   *     + Notas, + Dirección) so only the fields actually needed ever open.
+   *     (extensible to Booking/Airbnb providers) and shows blue `h·` proposals;
+   *     picking one collapses address/city/phone into a verified compact card.
+   *   - Unified Airbnb-style date strip («Entrada → Salida», both clickable as
+   *     date pickers) synced bidirectionally with the «− 1 noche +» stepper.
+   *   - Single-accordion progressive detail chips with structured controls:
+   *     Habitaciones (Individual / Doble / Triple steppers + optional text),
+   *     Quién paga (La sala / Compañía / Cada uno / Otro…), Horarios (quick
+   *     presets + exact time), Notas, and Dirección (manual mode).
    */
   import { tick, untrack } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
@@ -38,7 +39,16 @@
   import { hourMark, localeDayMonth } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { telHref } from '$lib/ahora';
-  import { stayClock, stayDayPlus, stayMapParts, stayNights } from '$lib/stay';
+  import {
+    formatStayRooms,
+    parseStayRooms,
+    stayClock,
+    stayDayPlus,
+    stayMapParts,
+    stayNights,
+    type StayRoomLabels,
+    type StayRoomsBreakdown,
+  } from '$lib/stay';
   import { reveal } from '$lib/reveal';
   import type { HotelCandidate } from '$lib/hotel-lookup';
 
@@ -85,17 +95,35 @@
   const query = createQuery(ownedStore(() => ({ ...staysOfDayQuery(projectId, dayIso), enabled: Boolean(projectId && dayIso) })));
   let stays = $derived($query.data?.items ?? []);
 
+  type DetailPanel = 'rooms' | 'paid' | 'times' | 'notes' | 'address';
+  const IN_PRESETS = ['14:00', '15:00', '16:00'] as const;
+  const OUT_PRESETS = ['10:00', '11:00', '12:00'] as const;
+
+  let roomLabels = $derived<StayRoomLabels>({
+    singleOne: t('stay.room_single_one', locale),
+    singleMany: t('stay.room_single_many', locale),
+    doubleOne: t('stay.room_double_one', locale),
+    doubleMany: t('stay.room_double_many', locale),
+    tripleOne: t('stay.room_triple_one', locale),
+    tripleMany: t('stay.room_triple_many', locale),
+  });
+  let payerPresets = $derived([
+    t('stay.payer_venue', locale),
+    t('stay.payer_company', locale),
+    t('stay.payer_self', locale),
+  ]);
+
   /** null closed, 'new' the add form, else the stay being edited. */
   let editing = $state<'new' | string | null>(null);
-  let f = $state({ name: '', address: '', city: '', phone: '', rooms: '', paid_by: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
+  let f = $state({ name: '', address: '', city: '', phone: '', paid_by: '', notes: '', check_in: '', nights: 1, in_time: '', out_time: '' });
+  let rooms = $state<StayRoomsBreakdown>({ single: 0, double: 0, triple: 0, other: '' });
 
-  /** Progressive UI state inside the open form. */
+  /** Progressive UI state: at most ONE detail sub-panel open at a time. */
   let picked = $state(false);
-  let showAddress = $state(false);
-  let showRooms = $state(false);
-  let showPaidBy = $state(false);
-  let showTimes = $state(false);
-  let showNotes = $state(false);
+  let activeDetail = $state<DetailPanel | null>(null);
+  let paidOtherOpen = $state(false);
+
+  let roomsText = $derived(formatStayRooms(rooms, roomLabels));
 
   function open(s: Stay | null) {
     f = s
@@ -104,7 +132,6 @@
           address: s.address ?? '',
           city: s.city ?? '',
           phone: s.phone ?? '',
-          rooms: s.rooms ?? '',
           paid_by: s.paid_by ?? '',
           notes: s.notes ?? '',
           check_in: s.check_in,
@@ -112,18 +139,43 @@
           in_time: stayClock(s.check_in_time) ?? '',
           out_time: stayClock(s.check_out_time) ?? '',
         }
-      : { name: '', address: '', city: city ?? '', phone: '', rooms: '', paid_by: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
+      : { name: '', address: '', city: city ?? '', phone: '', paid_by: '', notes: '', check_in: dayIso, nights: 1, in_time: '', out_time: '' };
+    rooms = parseStayRooms(s?.rooms);
     editing = s ? s.id : 'new';
     picked = Boolean(s && (s.address || s.phone));
-    showAddress = false;
-    showRooms = Boolean(s?.rooms);
-    showPaidBy = Boolean(s?.paid_by);
-    showTimes = Boolean(s?.check_in_time || s?.check_out_time);
-    showNotes = Boolean(s?.notes);
+    activeDetail = null;
+    paidOtherOpen = Boolean(s?.paid_by?.trim() && !payerPresets.includes(s.paid_by.trim()));
     clearLookup();
   }
 
-  /* UNIFIED SEARCH & PROPOSALS (ready for Maps + future Booking / Airbnb):
+  function toggleDetail(panel: DetailPanel) {
+    activeDetail = activeDetail === panel ? null : panel;
+  }
+
+  function bumpRoom(kind: 'single' | 'double' | 'triple', delta: number) {
+    rooms[kind] = Math.max(0, Math.min(40, rooms[kind] + delta));
+  }
+
+  function pickPayer(val: string) {
+    if (f.paid_by.trim() === val && !paidOtherOpen) {
+      f.paid_by = '';
+      return;
+    }
+    paidOtherOpen = false;
+    f.paid_by = val;
+  }
+
+  function openOtherPayer() {
+    if (paidOtherOpen) {
+      paidOtherOpen = false;
+      if (!payerPresets.includes(f.paid_by.trim())) f.paid_by = '';
+      return;
+    }
+    paidOtherOpen = true;
+    if (payerPresets.includes(f.paid_by.trim())) f.paid_by = '';
+  }
+
+  /* UNIFIED SEARCH & PROPOSALS (Geoapify / Google Places; extensible to Booking / Airbnb):
      typing in the single hotel field updates `f.name` directly and queries
      `/api/maps/hotel` after a short pause. Picking a result collapses the
      hotel metadata into a verified card; typing freehand always saves cleanly
@@ -149,7 +201,7 @@
     inflight?.abort();
     inflight = null;
     const q = f.name.trim();
-    if (q.length < 3 || !workspaceId) {
+    if (q.length < 2 || !workspaceId) {
       found = [];
       searching = false;
       return;
@@ -174,7 +226,7 @@
             searching = false;
           }
         });
-    }, 260);
+    }, 240);
   }
 
   let pickedCountry = $state<string | null>(null);
@@ -186,7 +238,7 @@
     f.phone = (c.phone ?? '').slice(0, 40);
     pickedCountry = c.country && /^[A-Za-z]{2}$/.test(c.country) ? c.country.toUpperCase() : null;
     picked = true;
-    showAddress = false;
+    if (activeDetail === 'address') activeDetail = null;
     clearLookup();
     void tick().then(() => incNightsBtn?.focus());
   }
@@ -198,7 +250,7 @@
 
   function changeHotel() {
     picked = false;
-    showAddress = false;
+    if (activeDetail === 'address') activeDetail = null;
     clearLookup();
     void tick().then(() => {
       nameInput?.focus();
@@ -208,6 +260,16 @@
 
   function bumpNights(delta: number) {
     f.nights = Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1) + delta));
+  }
+
+  function onCheckOutChange(nextOut: string) {
+    if (!nextOut || !/^\d{4}-\d{2}-\d{2}$/.test(nextOut)) return;
+    if (nextOut <= checkInIso) {
+      f.nights = 1;
+      return;
+    }
+    const diff = stayNights({ check_in: checkInIso, check_out: nextOut });
+    f.nights = Math.max(1, Math.min(60, diff));
   }
 
   $effect(() => () => {
@@ -250,7 +312,7 @@
         address: f.address.trim() || null,
         city: f.city.trim() || null,
         phone: f.phone.trim() || null,
-        rooms: f.rooms.trim() || null,
+        rooms: roomsText.trim().slice(0, 300) || null,
         paid_by: f.paid_by.trim() || null,
         notes: f.notes.trim() || null,
         check_in: f.check_in || dayIso,
@@ -326,6 +388,10 @@
   let checkInIso = $derived(f.check_in || dayIso);
   let safeNights = $derived(Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1))));
   let checkOutIso = $derived(stayDayPlus(checkInIso, safeNights));
+  let timesSummary = $derived(
+    [f.in_time ? hourMark(f.in_time) : null, f.out_time ? hourMark(f.out_time) : null].filter(Boolean).join(' / '),
+  );
+  let hasManualAddress = $derived(Boolean(f.address.trim() || f.phone.trim()));
   let pickedMeta = $derived(
     [
       f.address.trim()
@@ -391,7 +457,7 @@
         </div>
         <span class="stay__picked-acts">
           <button type="button" class="stay__link hit" onclick={changeHotel}>{t('stay.change', locale)}</button>
-          <button type="button" class="stay__link hit" onclick={() => (showAddress = !showAddress)}>{t('stay.edit_details', locale)}</button>
+          <button type="button" class="stay__link hit" onclick={() => toggleDetail('address')}>{t('stay.edit_details', locale)}</button>
         </span>
       </div>
     {:else}
@@ -466,23 +532,7 @@
       </div>
     {/if}
 
-    <!-- Optional manual address / city / phone (progressive disclosure) -->
-    {#if showAddress}
-      <div class="stay__extra-grid">
-        {#if picked}
-          <label class="stay__field stay__field--wide"
-            ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
-          >
-        {/if}
-        <label class="stay__field stay__field--wide"
-          ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
-        >
-        <label class="stay__field"><span>{t('create.city', locale)}</span><input type="text" bind:value={f.city} maxlength="120" /></label>
-        <label class="stay__field"><span>{t('stay.phone', locale)}</span><input type="tel" inputmode="tel" bind:value={f.phone} maxlength="40" /></label>
-      </div>
-    {/if}
-
-    <!-- 2 · Unified Airbnb-style Date + Nights Strip -->
+    <!-- 2 · Unified Airbnb-style Date + Nights Strip (both dates clickable + stepper) -->
     <div class="stay__strip">
       <div class="stay__dates">
         <label class="stay__date-btn">
@@ -491,10 +541,20 @@
           <input type="date" class="stay__date-native" bind:value={f.check_in} aria-label={t('stay.check_in', locale)} />
         </label>
         <span class="stay__date-arrow" aria-hidden="true">→</span>
-        <div class="stay__date-out">
+        <label class="stay__date-btn">
           <span class="stay__date-kicker">{t('stay.check_out', locale)}</span>
           <span class="stay__date-val">{day(checkOutIso)}</span>
-        </div>
+          <input
+            type="date"
+            class="stay__date-native"
+            value={checkOutIso}
+            min={stayDayPlus(checkInIso, 1)}
+            max={stayDayPlus(checkInIso, 60)}
+            aria-label={t('stay.check_out', locale)}
+            onchange={(e) => onCheckOutChange(e.currentTarget.value)}
+            data-testid="stay-check-out"
+          />
+        </label>
       </div>
       <div class="stay__stepper" role="group" aria-label={t('stay.nights', locale)}>
         <button
@@ -516,32 +576,197 @@
       </div>
     </div>
 
-    <!-- 3 · Progressive optional detail chips -->
+    <!-- 3 · Progressive optional detail chips (live summaries, 1 panel open at a time) -->
     <div class="stay__chips">
-      <button type="button" class="stay__chip" class:stay__chip--on={showRooms} aria-pressed={showRooms} onclick={() => (showRooms = !showRooms)}>+ {t('stay.rooms', locale)}</button>
-      <button type="button" class="stay__chip" class:stay__chip--on={showPaidBy} aria-pressed={showPaidBy} onclick={() => (showPaidBy = !showPaidBy)}>+ {t('stay.paid_by', locale)}</button>
-      <button type="button" class="stay__chip" class:stay__chip--on={showTimes} aria-pressed={showTimes} onclick={() => (showTimes = !showTimes)}>+ {t('stay.times', locale)}</button>
-      <button type="button" class="stay__chip" class:stay__chip--on={showNotes} aria-pressed={showNotes} onclick={() => (showNotes = !showNotes)}>+ {t('stay.notes', locale)}</button>
+      <button
+        type="button"
+        class="stay__chip"
+        class:stay__chip--on={activeDetail === 'rooms'}
+        class:stay__chip--filled={Boolean(roomsText)}
+        aria-expanded={activeDetail === 'rooms'}
+        onclick={() => toggleDetail('rooms')}
+      >{roomsText || `+ ${t('stay.rooms', locale)}`}</button>
+
+      <button
+        type="button"
+        class="stay__chip"
+        class:stay__chip--on={activeDetail === 'paid'}
+        class:stay__chip--filled={Boolean(f.paid_by.trim())}
+        aria-expanded={activeDetail === 'paid'}
+        onclick={() => toggleDetail('paid')}
+      >{f.paid_by.trim() || `+ ${t('stay.paid_by', locale)}`}</button>
+
+      <button
+        type="button"
+        class="stay__chip"
+        class:stay__chip--on={activeDetail === 'times'}
+        class:stay__chip--filled={Boolean(timesSummary)}
+        aria-expanded={activeDetail === 'times'}
+        onclick={() => toggleDetail('times')}
+      >{timesSummary || `+ ${t('stay.times', locale)}`}</button>
+
+      <button
+        type="button"
+        class="stay__chip"
+        class:stay__chip--on={activeDetail === 'notes'}
+        class:stay__chip--filled={Boolean(f.notes.trim())}
+        aria-expanded={activeDetail === 'notes'}
+        onclick={() => toggleDetail('notes')}
+      >{f.notes.trim() ? t('stay.notes', locale) : `+ ${t('stay.notes', locale)}`}</button>
+
       {#if !picked}
-        <button type="button" class="stay__chip" class:stay__chip--on={showAddress} aria-pressed={showAddress} onclick={() => (showAddress = !showAddress)}>+ {t('stay.address', locale)}</button>
+        <button
+          type="button"
+          class="stay__chip"
+          class:stay__chip--on={activeDetail === 'address'}
+          class:stay__chip--filled={hasManualAddress}
+          aria-expanded={activeDetail === 'address'}
+          onclick={() => toggleDetail('address')}
+        >{hasManualAddress ? t('stay.address', locale) : `+ ${t('stay.address', locale)}`}</button>
       {/if}
     </div>
 
-    {#if showRooms || showPaidBy || showTimes || showNotes}
-      <div class="stay__extra-grid">
-        {#if showRooms}
-          <label class="stay__field"><span>{t('stay.rooms', locale)}</span><input type="text" bind:value={f.rooms} maxlength="300" placeholder={t('stay.rooms_placeholder', locale)} data-testid="stay-rooms" /></label>
+    <!-- Active detail sub-panel (at most one mounted at a time) -->
+    {#if activeDetail === 'rooms'}
+      <div class="stay__subpanel" data-testid="stay-panel-rooms">
+        <div class="stay__sub-head">
+          <span>{t('stay.rooms', locale)}</span>
+          {#if roomsText}<span class="stay__sub-preview">{roomsText}</span>{/if}
+        </div>
+        <div class="stay__room-row">
+          <div class="stay__room-meta">
+            <span class="stay__room-name">{t('stay.room_single', locale)}</span>
+            <span class="stay__room-hint">{t('stay.room_single_hint', locale)}</span>
+          </div>
+          <div class="stay__stepper">
+            <button type="button" class="stay__step-btn" disabled={rooms.single <= 0} aria-label={`${t('stay.room_single', locale)} −`} onclick={() => bumpRoom('single', -1)}>−</button>
+            <span class="stay__room-count">{rooms.single}</span>
+            <button type="button" class="stay__step-btn" disabled={rooms.single >= 40} aria-label={`${t('stay.room_single', locale)} +`} onclick={() => bumpRoom('single', 1)}>+</button>
+          </div>
+        </div>
+        <div class="stay__room-row">
+          <div class="stay__room-meta">
+            <span class="stay__room-name">{t('stay.room_double', locale)}</span>
+            <span class="stay__room-hint">{t('stay.room_double_hint', locale)}</span>
+          </div>
+          <div class="stay__stepper">
+            <button type="button" class="stay__step-btn" disabled={rooms.double <= 0} aria-label={`${t('stay.room_double', locale)} −`} onclick={() => bumpRoom('double', -1)}>−</button>
+            <span class="stay__room-count">{rooms.double}</span>
+            <button type="button" class="stay__step-btn" disabled={rooms.double >= 40} aria-label={`${t('stay.room_double', locale)} +`} onclick={() => bumpRoom('double', 1)}>+</button>
+          </div>
+        </div>
+        <div class="stay__room-row">
+          <div class="stay__room-meta">
+            <span class="stay__room-name">{t('stay.room_triple', locale)}</span>
+            <span class="stay__room-hint">{t('stay.room_triple_hint', locale)}</span>
+          </div>
+          <div class="stay__stepper">
+            <button type="button" class="stay__step-btn" disabled={rooms.triple <= 0} aria-label={`${t('stay.room_triple', locale)} −`} onclick={() => bumpRoom('triple', -1)}>−</button>
+            <span class="stay__room-count">{rooms.triple}</span>
+            <button type="button" class="stay__step-btn" disabled={rooms.triple >= 40} aria-label={`${t('stay.room_triple', locale)} +`} onclick={() => bumpRoom('triple', 1)}>+</button>
+          </div>
+        </div>
+        <input
+          type="text"
+          class="stay__mini-in"
+          bind:value={rooms.other}
+          maxlength="200"
+          aria-label={t('stay.rooms', locale)}
+          placeholder={t('stay.room_other_ph', locale)}
+          data-testid="stay-rooms"
+        />
+      </div>
+    {:else if activeDetail === 'paid'}
+      <div class="stay__subpanel" data-testid="stay-panel-paid">
+        <div class="stay__sub-head"><span>{t('stay.paid_by', locale)}</span></div>
+        <div class="stay__presets">
+          {#each payerPresets as preset (preset)}
+            <button
+              type="button"
+              class="stay__preset"
+              class:stay__preset--on={!paidOtherOpen && f.paid_by.trim() === preset}
+              onclick={() => pickPayer(preset)}
+            >{preset}</button>
+          {/each}
+          <button
+            type="button"
+            class="stay__preset"
+            class:stay__preset--on={paidOtherOpen}
+            onclick={openOtherPayer}
+          >{t('stay.payer_other', locale)}</button>
+        </div>
+        {#if paidOtherOpen}
+          <input
+            type="text"
+            class="stay__mini-in"
+            bind:value={f.paid_by}
+            maxlength="200"
+            aria-label={t('stay.paid_by', locale)}
+            placeholder={t('stay.paid_by_placeholder', locale)}
+            data-testid="stay-paid-by"
+          />
         {/if}
-        {#if showPaidBy}
-          <label class="stay__field"><span>{t('stay.paid_by', locale)}</span><input type="text" bind:value={f.paid_by} maxlength="200" placeholder={t('stay.paid_by_placeholder', locale)} data-testid="stay-paid-by" /></label>
-        {/if}
-        {#if showTimes}
-          <label class="stay__field"><span>{t('stay.in_time', locale)}</span><input type="time" bind:value={f.in_time} /></label>
-          <label class="stay__field"><span>{t('stay.out_time', locale)}</span><input type="time" bind:value={f.out_time} /></label>
-        {/if}
-        {#if showNotes}
-          <label class="stay__field stay__field--wide"><span>{t('stay.notes', locale)}</span><input type="text" bind:value={f.notes} maxlength="1000" /></label>
-        {/if}
+      </div>
+    {:else if activeDetail === 'times'}
+      <div class="stay__subpanel" data-testid="stay-panel-times">
+        <div class="stay__time-grid">
+          <div class="stay__time-col">
+            <span class="stay__field-lbl">{t('stay.in_time', locale)}</span>
+            <div class="stay__presets">
+              {#each IN_PRESETS as hh (hh)}
+                <button
+                  type="button"
+                  class="stay__preset stay__preset--sm"
+                  class:stay__preset--on={f.in_time === hh}
+                  onclick={() => (f.in_time = f.in_time === hh ? '' : hh)}
+                >{hourMark(hh)}</button>
+              {/each}
+            </div>
+            <input type="time" class="stay__mini-in" bind:value={f.in_time} aria-label={t('stay.in_time', locale)} />
+          </div>
+          <div class="stay__time-col">
+            <span class="stay__field-lbl">{t('stay.out_time', locale)}</span>
+            <div class="stay__presets">
+              {#each OUT_PRESETS as hh (hh)}
+                <button
+                  type="button"
+                  class="stay__preset stay__preset--sm"
+                  class:stay__preset--on={f.out_time === hh}
+                  onclick={() => (f.out_time = f.out_time === hh ? '' : hh)}
+                >{hourMark(hh)}</button>
+              {/each}
+            </div>
+            <input type="time" class="stay__mini-in" bind:value={f.out_time} aria-label={t('stay.out_time', locale)} />
+          </div>
+        </div>
+      </div>
+    {:else if activeDetail === 'notes'}
+      <div class="stay__subpanel" data-testid="stay-panel-notes">
+        <div class="stay__sub-head"><span>{t('stay.notes', locale)}</span></div>
+        <input
+          type="text"
+          class="stay__mini-in"
+          bind:value={f.notes}
+          maxlength="1000"
+          aria-label={t('stay.notes', locale)}
+          placeholder={t('stay.notes_ph', locale)}
+        />
+      </div>
+    {:else if activeDetail === 'address'}
+      <div class="stay__subpanel" data-testid="stay-panel-address">
+        <div class="stay__sub-head"><span>{t('stay.address', locale)}</span></div>
+        <div class="stay__extra-grid">
+          {#if picked}
+            <label class="stay__field stay__field--wide"
+              ><span>{t('stay.name', locale)}</span><input type="text" bind:value={f.name} maxlength="200" placeholder={t('stay.name_placeholder', locale)} data-testid="stay-name" /></label
+            >
+          {/if}
+          <label class="stay__field stay__field--wide"
+            ><span>{t('stay.address', locale)}</span><input type="text" bind:value={f.address} maxlength="300" placeholder={t('stay.address_placeholder', locale)} data-testid="stay-address" /></label
+          >
+          <label class="stay__field"><span>{t('create.city', locale)}</span><input type="text" bind:value={f.city} maxlength="120" /></label>
+          <label class="stay__field"><span>{t('stay.phone', locale)}</span><input type="tel" inputmode="tel" bind:value={f.phone} maxlength="40" /></label>
+        </div>
       </div>
     {/if}
 
@@ -872,11 +1097,6 @@
       gap: var(--line-hairline);
       cursor: pointer;
     }
-    .stay__date-out {
-      display: inline-flex;
-      flex-direction: column;
-      gap: var(--line-hairline);
-    }
     .stay__date-kicker {
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
@@ -974,6 +1194,129 @@
       color: var(--heading-color);
       font-weight: 500;
     }
+    .stay__chip--filled {
+      background: var(--suggest-wash);
+      border-color: var(--suggest-edge);
+      color: var(--suggest-ink);
+      font-weight: 500;
+    }
+
+    /* Single-accordion detail sub-panel */
+    .stay__subpanel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-m);
+      background: var(--bg);
+    }
+    .stay__sub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
+    .stay__sub-preview {
+      font-family: var(--font-sans);
+      font-size: var(--text-xs);
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--suggest-ink);
+      font-weight: 500;
+    }
+    .stay__room-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-s);
+      padding-block: var(--space-2xs);
+    }
+    .stay__room-row + .stay__room-row {
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+    }
+    .stay__room-meta {
+      display: grid;
+      gap: var(--line-hairline);
+    }
+    .stay__room-name {
+      font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--heading-color);
+    }
+    .stay__room-hint {
+      font-size: var(--text-2xs);
+      color: var(--text-faint);
+    }
+    .stay__room-count {
+      font-size: var(--text-s);
+      font-weight: 600;
+      color: var(--heading-color);
+      min-inline-size: 1.4rem;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .stay__presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2xs);
+    }
+    .stay__preset {
+      appearance: none;
+      padding: var(--space-2xs) var(--space-s);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-circle);
+      background: var(--bg-ultra-light);
+      color: var(--text-color);
+      font: inherit;
+      font-size: var(--text-xs);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background var(--transition), color var(--transition), border-color var(--transition);
+    }
+    .stay__preset--sm {
+      padding: var(--line) var(--space-xs);
+      font-size: var(--text-2xs);
+    }
+    .stay__preset--on {
+      background: var(--heading-color);
+      border-color: var(--heading-color);
+      color: var(--bg);
+      font-weight: 600;
+    }
+    .stay__time-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+      gap: var(--space-s);
+    }
+    .stay__time-col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .stay__field-lbl {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .stay__mini-in {
+      box-sizing: border-box;
+      inline-size: 100%;
+      min-inline-size: 0;
+      min-block-size: var(--control-size-s);
+      padding: var(--space-2xs) var(--space-xs);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--btn-border-radius);
+      background: var(--bg-ultra-light);
+      color: var(--heading-color);
+      font: inherit;
+      font-size: var(--text-s);
+    }
 
     /* Optional revealed inputs */
     .stay__extra-grid {
@@ -999,7 +1342,7 @@
       padding: var(--space-2xs) var(--space-xs);
       border: var(--line-hairline) solid var(--border-color-light);
       border-radius: var(--btn-border-radius);
-      background: var(--bg);
+      background: var(--bg-ultra-light);
       color: var(--heading-color);
       font: inherit;
       font-size: var(--text-s);
@@ -1191,14 +1534,58 @@
       border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
       color: var(--surface-focus-ink);
     }
-    .stay--dark .stay__field {
+    .stay--dark .stay__chip--filled {
+      background: var(--suggest-on-focus);
+      border-color: color-mix(in oklch, var(--info) 48%, var(--surface-focus-rule));
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__subpanel {
+      border-color: var(--surface-focus-rule);
+      background: color-mix(in oklch, var(--surface-focus-ink) 4%, transparent);
+    }
+    .stay--dark .stay__sub-head,
+    .stay--dark .stay__room-hint {
+      color: var(--surface-focus-faint);
+    }
+    .stay--dark .stay__sub-preview {
+      color: var(--surface-focus-ink);
+      opacity: 0.85;
+    }
+    .stay--dark .stay__room-row + .stay__room-row {
+      border-block-start-color: var(--surface-focus-rule);
+    }
+    .stay--dark .stay__room-name,
+    .stay--dark .stay__room-count {
+      color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__preset {
+      border-color: var(--surface-focus-rule);
+      background: color-mix(in oklch, var(--surface-focus-ink) 6%, transparent);
       color: var(--surface-focus-muted);
     }
-    .stay--dark .stay__field input {
+    .stay--dark .stay__preset:hover {
+      color: var(--surface-focus-ink);
+      border-color: color-mix(in oklch, var(--surface-focus-ink) 28%, transparent);
+    }
+    .stay--dark .stay__preset--on {
+      background: var(--surface-focus-act-commit);
+      border-color: var(--surface-focus-act-commit);
+      color: var(--surface-focus-act-commit-ink);
+    }
+    .stay--dark .stay__field,
+    .stay--dark .stay__field-lbl {
+      color: var(--surface-focus-muted);
+    }
+    .stay--dark .stay__field input,
+    .stay--dark .stay__mini-in {
       color-scheme: dark;
       background: var(--surface-focus-act);
       border-color: var(--surface-focus-rule);
       color: var(--surface-focus-ink);
+    }
+    .stay--dark .stay__field input::placeholder,
+    .stay--dark .stay__mini-in::placeholder {
+      color: var(--surface-focus-faint);
     }
     .stay--dark .stay__cancel {
       color: var(--surface-focus-muted);

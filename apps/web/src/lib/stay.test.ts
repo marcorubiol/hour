@@ -102,3 +102,34 @@ describe('the day you are living (ADR-270)', async () => {
     expect(stayOn([stay({ check_out: '2026-11-29' })], day)).toMatchObject({ leaving: null, night: { n: 1, of: 1 } });
   });
 });
+
+describe('structured rooms breakdown', async () => {
+  const { parseStayRooms, formatStayRooms } = await import('./stay');
+  const esLabels = {
+    singleOne: 'individual',
+    singleMany: 'individuales',
+    doubleOne: 'doble',
+    doubleMany: 'dobles',
+    tripleOne: 'triple',
+    tripleMany: 'triples',
+  };
+  test('parses legacy free text and keeps unrecognized notes intact', () => {
+    expect(parseStayRooms('2 dobles + 1 individual, camas separadas')).toEqual({
+      single: 1,
+      double: 2,
+      triple: 0,
+      other: 'camas separadas',
+    });
+    expect(parseStayRooms('1 single · 2 doubles · 1 triple')).toEqual({
+      single: 1,
+      double: 2,
+      triple: 1,
+      other: '',
+    });
+  });
+  test('formats cleanly and round-trips losslessly', () => {
+    const text = formatStayRooms({ single: 1, double: 2, triple: 0, other: 'apartamento' }, esLabels);
+    expect(text).toBe('2 dobles · 1 individual · apartamento');
+    expect(parseStayRooms(text)).toEqual({ single: 1, double: 2, triple: 0, other: 'apartamento' });
+  });
+});

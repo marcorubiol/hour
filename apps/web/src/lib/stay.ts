@@ -158,3 +158,64 @@ export const NIGHT_ENDS_HOUR = 5;
 export function operativeDay(now: Date, tz: string): string {
   return new Date(now.getTime() - NIGHT_ENDS_HOUR * 3_600_000).toLocaleDateString('en-CA', { timeZone: tz });
 }
+
+export interface StayRoomsBreakdown {
+  single: number;
+  double: number;
+  triple: number;
+  other: string;
+}
+
+export interface StayRoomLabels {
+  singleOne: string;
+  singleMany: string;
+  doubleOne: string;
+  doubleMany: string;
+  tripleOne: string;
+  tripleMany: string;
+}
+
+const SINGLE_RE = /^(\d+)\s*(?:individual(?:es|s)?|individuelle?s?|single?s?)$/i;
+const DOUBLE_RE = /^(\d+)\s*(?:dobles?|doubles?)$/i;
+const TRIPLE_RE = /^(\d+)\s*(?:triples?)$/i;
+
+/**
+ * Lossless parser for `stay.rooms` text (e.g. «2 dobles · 1 individual»,
+ * «2 dobles + 1 individual, camas separadas») into structured steppers +
+ * optional free text. Works across ES / EN / CA / FR with zero schema change.
+ */
+export function parseStayRooms(raw: string | null | undefined): StayRoomsBreakdown {
+  const out: StayRoomsBreakdown = { single: 0, double: 0, triple: 0, other: '' };
+  if (!raw?.trim()) return out;
+  const extras: string[] = [];
+  for (const part of raw.split(/[·+,]/).map((s) => s.trim()).filter(Boolean)) {
+    const mSingle = SINGLE_RE.exec(part);
+    if (mSingle) {
+      out.single = Math.min(40, out.single + Number(mSingle[1]));
+      continue;
+    }
+    const mDouble = DOUBLE_RE.exec(part);
+    if (mDouble) {
+      out.double = Math.min(40, out.double + Number(mDouble[1]));
+      continue;
+    }
+    const mTriple = TRIPLE_RE.exec(part);
+    if (mTriple) {
+      out.triple = Math.min(40, out.triple + Number(mTriple[1]));
+      continue;
+    }
+    extras.push(part);
+  }
+  out.other = extras.join(' · ');
+  return out;
+}
+
+/** Formats structured room steppers + optional text into a single calm line. */
+export function formatStayRooms(r: StayRoomsBreakdown, labels: StayRoomLabels): string {
+  const parts: string[] = [];
+  if (r.double > 0) parts.push(`${r.double} ${r.double === 1 ? labels.doubleOne : labels.doubleMany}`);
+  if (r.single > 0) parts.push(`${r.single} ${r.single === 1 ? labels.singleOne : labels.singleMany}`);
+  if (r.triple > 0) parts.push(`${r.triple} ${r.triple === 1 ? labels.tripleOne : labels.tripleMany}`);
+  if (r.other.trim()) parts.push(r.other.trim());
+  return parts.join(' · ');
+}

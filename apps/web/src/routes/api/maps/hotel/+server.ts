@@ -96,11 +96,16 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       id: 'geoapify',
       search: async () => {
         await ticket();
-        const params = new URLSearchParams({ text: textQuery, type: 'amenity', format: 'json', limit: String(LIMIT), lang });
+        const headers = { 'x-api-key': geoKey };
+        const base = { text: textQuery, format: 'json', limit: String(LIMIT), lang, apiKey: geoKey };
+        const amenityParams = new URLSearchParams({ ...base, type: 'amenity' });
+        const amenityHits = parseGeoapifyHotelResults(
+          await getJSON<unknown>(call, 'geoapify hotel', `${GEOAPIFY_AUTOCOMPLETE_URL}?${amenityParams}`, { headers }),
+        );
+        if (amenityHits.length > 0) return amenityHits;
+        const broadParams = new URLSearchParams(base);
         return parseGeoapifyHotelResults(
-          await getJSON<unknown>(call, 'geoapify hotel', `${GEOAPIFY_AUTOCOMPLETE_URL}?${params}`, {
-            headers: { 'x-api-key': geoKey },
-          }),
+          await getJSON<unknown>(call, 'geoapify hotel broad', `${GEOAPIFY_AUTOCOMPLETE_URL}?${broadParams}`, { headers }),
         );
       },
     });
