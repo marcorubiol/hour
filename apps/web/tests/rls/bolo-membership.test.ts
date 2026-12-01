@@ -300,6 +300,58 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: el equipo de una noche 
     }
   });
 
+  test('techo del delegante: con Equip en el bolo invita con Equip y Mínim, nunca Coordinació ni en otro bolo', async () => {
+    await grant(boloA, 'equip');
+    try {
+      const access = await pgRpc<Access & { can_extend: boolean }>('bolo_access', limitedJwt, { p_bolo_id: boloA });
+      expect(access.status, access.error).toBe(200);
+      expect(access.data!.can_invite).toEqual({ minim: true, equip: true });
+      // Sigue sin estar por encima del bolo: invita hasta su techo pero no mueve fechas.
+      expect(access.data!.can_extend).toBe(false);
+
+      // Puede invitar con Equip en su bolo.
+      const equipInv = await pgRpc<Invitation[]>('create_bolo_invitation', limitedJwt, {
+        p_bolo_id: boloA,
+        p_email: `rls-equip-${RUN}@example.test`,
+        p_preset: 'equip',
+      });
+      expect(equipInv.status, equipInv.error).toBe(200);
+      expect(one(equipInv.data)).toMatchObject({ bolo_id: boloA, bolo_preset: 'equip' });
+
+      // También con Mínim (por debajo de su techo).
+      const minimInv = await pgRpc<Invitation[]>('create_bolo_invitation', limitedJwt, {
+        p_bolo_id: boloA,
+        p_email: `rls-equip-minim-${RUN}@example.test`,
+        p_preset: 'minim',
+      });
+      expect(minimInv.status, minimInv.error).toBe(200);
+      expect(one(minimInv.data)).toMatchObject({ bolo_id: boloA, bolo_preset: 'minim' });
+
+      // Nunca por encima ni fuera de su bolo.
+      const coord = await pgRpc('create_bolo_invitation', limitedJwt, {
+        p_bolo_id: boloA,
+        p_email: `rls-equip-up-${RUN}@example.test`,
+        p_preset: 'coordinacio',
+      });
+      expect(coord.status).toBe(400);
+      const elsewhere = await pgRpc('create_bolo_invitation', limitedJwt, {
+        p_bolo_id: boloB,
+        p_email: `rls-equip-other-${RUN}@example.test`,
+        p_preset: 'equip',
+      });
+      expect(elsewhere.status).toBe(403);
+
+      // Quien la creó puede revocarla.
+      for (const inv of [one(equipInv.data)!, one(minimInv.data)!]) {
+        const rev = await pgRpc('revoke_workspace_invitation', limitedJwt, { p_invitation_id: inv.id });
+        expect(rev.status, rev.error).toBeLessThan(300);
+      }
+      expect((await pgRpc<Access>('bolo_access', limitedJwt, { p_bolo_id: boloA })).data!.invitations).toHaveLength(0);
+    } finally {
+      await revokeBoloMemberships();
+    }
+  });
+
   test('una invitación de bolo es Mínim o Equip, con un email válido', async () => {
     for (const preset of ['coordinacio', 'direccio', 'nada']) {
       const res = await pgRpc('create_bolo_invitation', adminJwt, {

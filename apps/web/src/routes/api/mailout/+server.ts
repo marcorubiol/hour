@@ -54,6 +54,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
     });
     const created = await pgPostRpc<MailoutItem>(env, 'create_mailout', jwt, {
       p_project_id: body.project_id,
+      p_line_id: body.line_id ?? null,
       p_mail_domain_id: domains.data[0]?.id ?? null,
     });
     const m = created.data[0];

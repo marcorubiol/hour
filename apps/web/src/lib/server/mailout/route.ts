@@ -15,6 +15,7 @@ import { audienceAccess } from '$lib/server/audience';
 import type { AudienceAccess } from '$lib/audience';
 import {
   recipientState,
+  resolveReplyAccount,
   MAIL_DOMAIN_SELECT,
   MAILOUT_SELECT,
   type MailDomainItem,
@@ -24,6 +25,7 @@ import {
   type MailoutDetail,
   type MailoutItem,
   type MailoutRecipientRow,
+  type MailoutReplyAccount,
 } from '$lib/mailout';
 import type { ComposeContext } from '$lib/mailout-compose';
 import { defaultProviderKind, type MailoutEnv } from './index';
@@ -309,11 +311,12 @@ export async function loadDetail(env: MailoutEnv, jwt: string, id: string): Prom
         ...(invitation ? {} : { purpose: 'eq.outreach' }),
       },
     }),
-    // Las respuestas, como `queue_mailout`: el buzón común activo, si no el
-    // personal de quien envía (la RLS solo deja ver el propio).
-    pgGet<{ address: string; scope: 'personal' | 'workspace' }>(env, 'mail_account', jwt, {
+    // Las respuestas, como `queue_mailout`: el elegido si sigue activo, si no
+    // el buzón común activo, si no el personal de quien envía (la RLS solo
+    // deja ver el propio).
+    pgGet<MailoutReplyAccount>(env, 'mail_account', jwt, {
       search: {
-        select: 'address,scope',
+        select: 'id,address,scope',
         workspace_id: `eq.${mailout.workspace_id}`,
         status: 'eq.active',
         order: 'scope.desc,created_at.asc',
@@ -327,7 +330,7 @@ export async function loadDetail(env: MailoutEnv, jwt: string, id: string): Prom
   const outreach = domains.data.filter((d) => d.purpose === 'outreach' && d.verified_at);
   const domain = outreach.find((d) => d.id === mailout.mail_domain_id);
   const audienceDomain = invitation ? (domains.data.find((d) => d.id === mailout.audience_mail_domain_id) ?? null) : null;
-  const reply = accounts.data.find((a) => a.scope === 'workspace') ?? accounts.data[0] ?? null;
+  const reply = resolveReplyAccount(accounts.data, mailout.reply_to_mail_account_id);
   const mine = editing.access;
   const canEdit = editing.edit;
   const [lists, block] = invitation
@@ -359,6 +362,7 @@ export async function loadDetail(env: MailoutEnv, jwt: string, id: string): Prom
     project: project.data[0] ?? null,
     domains: outreach,
     reply_to: reply,
+    reply_accounts: accounts.data,
     recipients: rows.recipients,
     compose: rows.compose,
     simulated: providers.length === 0 ? defaultProviderKind(env) === 'simulator' : providers.includes('simulator'),

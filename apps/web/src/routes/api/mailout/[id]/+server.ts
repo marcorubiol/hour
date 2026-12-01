@@ -124,7 +124,7 @@ export const PATCH: RequestHandler = (event) =>
       p_from_local_part: body.from_local_part,
       p_from_name: body.from_name ?? null,
       p_mail_domain_id: body.mail_domain_id,
-      p_reply_to_mail_account_id: null,
+      p_reply_to_mail_account_id: body.reply_to_mail_account_id ?? null,
     });
     // La imagen del espectáculo (ADR-172), solo si vino: ausente no la toca.
     if (body.image !== undefined) {

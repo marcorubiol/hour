@@ -62,6 +62,7 @@
   import {
     recipientCounts,
     recipientState,
+    resolveReplyAccount,
     senderAddress,
     type AudiencePreview,
     type MailoutDetail,
@@ -127,6 +128,7 @@
   let body = $state('');
   let language = $state<string>(locale);
   let domainId = $state('');
+  let replyToId = $state('');
   let localPart = $state('difusion');
   let fromName = $state('');
   // La imagen del espectáculo (ADR-172): se manda solo cuando cambia.
@@ -153,6 +155,7 @@
     body = mo.body ?? '';
     language = mo.language;
     domainId = mo.mail_domain_id ?? d?.domains[0]?.id ?? '';
+    replyToId = resolveReplyAccount(d?.reply_accounts ?? [], mo.reply_to_mail_account_id)?.id ?? '';
     localPart = mo.from_local_part;
     fromName = mo.from_name ?? '';
     imageUrl = mo.image_url ?? '';
@@ -218,6 +221,7 @@
         body,
         language,
         mail_domain_id: domainId || null,
+        reply_to_mail_account_id: replyToId || null,
         from_local_part: localPart,
         from_name: fromName.trim() || null,
         ...(sendsImage
@@ -616,6 +620,12 @@
   // ── Palabras ──────────────────────────────────────────────────────────
   const languageOptions = MAILOUT_LANGUAGES.map((l) => ({ value: l, label: t(`mailout.lang_${l}`, locale) }));
   let domainOptions = $derived((d?.domains ?? []).map((x) => ({ value: x.id, label: `@${x.domain}` })));
+  let replyAccountOptions = $derived(
+    (d?.reply_accounts ?? []).map((a) => ({
+      value: a.id,
+      label: `${a.address} · ${t(a.scope === 'workspace' ? 'mail.shared_mailbox' : 'mail.personal_mailbox', locale)}`,
+    })),
+  );
   let basisOptions = $derived(
     (
       [
@@ -767,19 +777,30 @@
                 {/if}
               </div>
             {/if}
-            <p class="mo__reply">
-              <span>{t('mailout.reply_to', locale)}</span>
-              {#if d.reply_to}
-                {d.reply_to.address}
-              {:else}
-                <span class="mo__warn-inline"
-                  >{domain
-                    ? t('mailout.reply_to_none', locale, { address: senderAddress(localPart, domain.domain) })
-                    : t('mailout.reply_to_none_nodomain', locale)}</span
-                >
-                <a class="link-arrow" href={`/h/${workspaceSlug}/settings?section=mail`}>{t('mailout.to_settings', locale)}</a>
-              {/if}
-            </p>
+            {#if replyAccountOptions.length > 1}
+              <div class="mo__row">
+                <Select
+                  label={t('mailout.reply_to', locale)}
+                  options={replyAccountOptions}
+                  bind:value={replyToId}
+                  onchange={touch}
+                />
+              </div>
+            {:else}
+              <p class="mo__reply">
+                <span>{t('mailout.reply_to', locale)}</span>
+                {#if d.reply_to}
+                  {d.reply_to.address}
+                {:else}
+                  <span class="mo__warn-inline"
+                    >{domain
+                      ? t('mailout.reply_to_none', locale, { address: senderAddress(localPart, domain.domain) })
+                      : t('mailout.reply_to_none_nodomain', locale)}</span
+                  >
+                  <a class="link-arrow" href={`/h/${workspaceSlug}/settings?section=mail`}>{t('mailout.to_settings', locale)}</a>
+                {/if}
+              </p>
+            {/if}
             <div class="mo__row">
               <Select label={t('mailout.language', locale)} options={languageOptions} bind:value={language} onchange={touch} />
             </div>

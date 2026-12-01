@@ -1704,28 +1704,7 @@
     .conversations__rest-open:hover {
       opacity: 0.75;
     }
-    .action-bar__more,
-    .action-bar__acts {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: var(--space-xs);
-    }
-    .action-bar__caret {
-      margin-inline-start: var(--space-2xs);
-    }
-    .action-bar__keep {
-      margin-inline-start: var(--space-s);
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-decoration: none;
-      cursor: pointer;
-    }
     @media (pointer: coarse) {
-      .action-bar__keep,
       .conversations__filter-open {
         min-block-size: var(--touch-target);
       }

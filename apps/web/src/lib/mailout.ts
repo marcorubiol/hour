@@ -152,6 +152,7 @@ export interface MailoutItem {
   from_local_part: string;
   from_name: string | null;
   from_address: string | null;
+  reply_to_mail_account_id: string | null;
   reply_to_address: string | null;
   language: string;
   subject: string | null;
@@ -174,7 +175,7 @@ export interface MailoutItem {
 }
 
 export const MAILOUT_SELECT =
-  'id,workspace_id,kind,project_id,audience_id,audience_mail_domain_id,performance_id,created_by,line_id,mail_domain_id,from_local_part,from_name,from_address,reply_to_address,language,subject,body,image_url,image_alt,image_link_url,design,design_html,status,status_reason,queued_at,finished_at,created_at';
+  'id,workspace_id,kind,project_id,audience_id,audience_mail_domain_id,performance_id,created_by,line_id,mail_domain_id,from_local_part,from_name,from_address,reply_to_mail_account_id,reply_to_address,language,subject,body,image_url,image_alt,image_link_url,design,design_html,status,status_reason,queued_at,finished_at,created_at';
 
 /** Una fila de `mailout_preview`. */
 export interface MailoutRecipientRow {
@@ -224,6 +225,29 @@ export interface InvitationPerformance {
   timezone: string | null;
 }
 
+/** Un buzón conectado del espacio (común o personal de quien redacta) al que pueden volver las respuestas. */
+export interface MailoutReplyAccount {
+  id: string;
+  address: string;
+  scope: 'personal' | 'workspace';
+}
+
+/**
+ * Qué buzón recibe las respuestas, con la misma prioridad que `queue_mailout`:
+ * el elegido en el borrador si sigue activo, si no el común del espacio, si no
+ * el primero personal disponible.
+ */
+export function resolveReplyAccount(
+  accounts: readonly MailoutReplyAccount[],
+  chosenId: string | null | undefined,
+): MailoutReplyAccount | null {
+  if (chosenId) {
+    const picked = accounts.find((a) => a.id === chosenId);
+    if (picked) return picked;
+  }
+  return accounts.find((a) => a.scope === 'workspace') ?? accounts[0] ?? null;
+}
+
 /** GET /api/mailout/[id]. */
 export interface MailoutDetail {
   mailout: MailoutItem;
@@ -250,7 +274,9 @@ export interface MailoutDetail {
   /** Los dominios verificados de la difusión del espacio: de dónde sale (y un profesional de una invitación). */
   domains: MailDomainItem[];
   /** A dónde irán las respuestas si se envía ahora (buzón conectado) o null: aviso. */
-  reply_to: { address: string; scope: 'personal' | 'workspace' } | null;
+  reply_to: MailoutReplyAccount | null;
+  /** Buzones activos que quien redacta puede elegir para recibir las respuestas. */
+  reply_accounts: MailoutReplyAccount[];
   recipients: MailoutRecipientRow[];
   /** Lo que monta cada correo (mailout-compose.ts), por destinatario visible. */
   compose: ComposeContext[];
@@ -317,6 +343,7 @@ export function recipientCounts(states: RecipientState[]): Record<RecipientState
 
 export const MailoutCreateSchema = v.object({
   project_id: v.pipe(v.string(), v.uuid()),
+  line_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   conversation_ids: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1), v.maxLength(2000)),
 });
 
@@ -341,6 +368,7 @@ export const MailoutUpdateSchema = v.object({
   body: v.pipe(v.string(), v.maxLength(20000)),
   language: v.picklist(['es', 'ca', 'en', 'fr']),
   mail_domain_id: v.nullable(v.pipe(v.string(), v.uuid())),
+  reply_to_mail_account_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   from_local_part: localPart,
   from_name: fromName,
   /** Solo cuando cambia: ausente no la toca, null la quita. */

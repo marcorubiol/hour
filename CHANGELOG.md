@@ -6,6 +6,11 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Envío en bloque — selección en módulo de línea y selector de buzón de respuestas, 01-12** (ADR-115; sin migración; `CACHE_SCHEMA` 58):
+  - **Modo selección en Conversaciones de una línea:** el módulo de conversaciones de cada línea (`ConversationsModule.svelte`) permite seleccionar filas (o todas las que coinciden) para aplicar acciones en bloque (no esta vez, etiquetar, tipo, próximo paso, ya está), crear una invitación o iniciar un envío de difusión asociado a esa línea (`line_id` en `POST /api/mailout`).
+  - **Buzón de respuestas elegible en el borrador del envío:** cuando la persona dispone de más de un buzón conectado activo (común y personal), la pantalla del envío permite elegir a cuál volverán las respuestas (`reply_to_mail_account_id` en `PATCH /api/mailout/[id]`, usado también en pruebas y congelado en `queue_mailout`).
+  - **Regresión RLS del techo `Equip` en bolos:** verificado en base y cubierto explícitamente en `tests/rls/bolo-membership.test.ts` (un invitado con `Equip` en un bolo puede invitar con `Equip` y `Mínim`, nunca por encima ni a otro bolo).
+
 - **Endurecimiento de seguridad, velocidad de RLS (InitPlan), Realtime sin congelarse y retirada de datos fiscales, 01-12** (tarea 149 resto; migraciones `20261202120000_person_rpc_readable_and_rls_initplan.sql` y `20261202130000_retire_fiscal_identity.sql`):
   - **Realtime estable pasado 1 h:** `client.ts` llama a `setAuth()` en modo callback en lugar de fijar un token manual, manteniendo la reautenticación en cada latido y reconexión al rotar el JWT.
   - **Privacidad de fichas del directorio (149 resto):** `update_workspace_person` y `set_workspace_person_organization` comprueban `workspace_person_readable_by_caller` antes de tocar o devolver una ficha.
