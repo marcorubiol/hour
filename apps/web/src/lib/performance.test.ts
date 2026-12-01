@@ -11,6 +11,7 @@ import {
   PerformanceCreateSchema,
   PerformancePatchSchema,
   PerformanceSeriesCreateSchema,
+  bornHoldNotice,
   decideBy,
   holdDeadlineLabel,
   isHoldStatus,
@@ -203,6 +204,29 @@ describe('decideBy (ADR-080 §2)', () => {
   it('accepts a full instant and crosses month/year boundaries', () => {
     expect(decideBy('2031-08-15T20:30:00.000Z', 15)).toBe('2031-07-31');
     expect(decideBy('2031-01-10', 30)).toBe('2030-12-11');
+  });
+});
+
+describe('bornHoldNotice (181: no option is born «plazo pasado»)', () => {
+  it('the standard stays when its day is still ahead', () => {
+    expect(bornHoldNotice('2031-08-15', '2031-07-16')).toBeUndefined();
+    expect(bornHoldNotice('2031-08-15', '2031-06-01')).toBeUndefined();
+  });
+
+  it('inside the window, halfway to the gig, so the deadline is ahead', () => {
+    expect(bornHoldNotice('2026-12-27', '2026-11-28')).toBe(14);
+    expect(decideBy('2026-12-27', 14)! >= '2026-11-28').toBe(true);
+    expect(bornHoldNotice('2031-08-15T20:00:00Z', '2031-08-12')).toBe(1);
+  });
+
+  it('a gig tomorrow is decided today, never «no deadline»', () => {
+    expect(bornHoldNotice('2031-08-15', '2031-08-14')).toBe(1);
+    expect(decideBy('2031-08-15', 1)).toBe('2031-08-14');
+  });
+
+  it('a gig today or past has no deadline to save', () => {
+    expect(bornHoldNotice('2031-08-15', '2031-08-15')).toBeUndefined();
+    expect(bornHoldNotice('2031-08-15', '2031-09-01')).toBeUndefined();
   });
 });
 

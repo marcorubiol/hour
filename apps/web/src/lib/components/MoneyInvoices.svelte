@@ -629,17 +629,26 @@
 
 <style>
   @layer components {
+    /* The documents as the book's rows (tarea 188): a head rule in the darker
+       hairline, each document ruled in the light one, the same quiet hover
+       and the open one a step deeper, never a colour of its own. */
     .mny__invoices {
       display: flex;
       flex-direction: column;
+      border-block-start: var(--line-hairline) solid var(--border-color-dark);
     }
 
     .mny__invoices > li {
       border-block-end: var(--line-hairline) solid var(--border-color-light);
+      transition: background-color var(--duration-fast) var(--transition-timing);
+    }
+
+    .mny__invoices > li:hover {
+      background: var(--bg-box);
     }
 
     .mny__invoices > li.expanded {
-      background: color-mix(in oklch, var(--bg-light) 68%, transparent);
+      background: var(--bg-box-hover);
     }
 
     .mny-inv__row {
@@ -647,7 +656,7 @@
       grid-template-columns: minmax(5rem, 0.55fr) minmax(10rem, 1.5fr) minmax(8rem, 0.9fr) auto auto;
       gap: var(--space-m);
       align-items: center;
-      padding: var(--space-s) var(--space-xs);
+      padding: var(--space-s);
     }
 
     .mny-inv__number,
@@ -664,12 +673,17 @@
       color: var(--text-faint);
     }
 
-    .mny-inv__main { font-size: var(--text-s); }
+    /* Who pays in ink and a step of weight; the show after it, muted. */
+    .mny-inv__main { min-inline-size: 0; font-size: var(--text-s); font-weight: 500; color: var(--text-color); overflow-wrap: anywhere; }
+    .mny-inv__main .mny-inv__muted { font-weight: 400; }
     /* What a draft lacks (ADR-295): in ink and said, never a faint aside. */
     .mny-inv__need { font-weight: 500; }
     .mny-inv__total {
       font-variant-numeric: tabular-nums;
       font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--text-color);
+      text-align: end;
       white-space: nowrap;
     }
     .mny-inv__age { color: var(--text-muted); }
@@ -703,7 +717,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-m);
-      padding: var(--space-m);
+      padding: var(--space-m) var(--space-m) var(--space-l);
       border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
 
@@ -790,24 +804,38 @@
       color: var(--text-color);
       font-weight: 500;
       font-variant-numeric: tabular-nums;
+      text-align: end;
     }
 
+    /* The document's sum as a ledger column (the same form as «Ha quedado»,
+       ResultSum): one ruled line per term, the figures to the right, the
+       total under a rule in ink. At the end of the row on a desk, where an
+       invoice prints it; the full width in a hand. 22 rem: the longest
+       label («Retención IRPF 15 %») and a five-figure amount on one line. */
     .mny-inv__tax {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-      gap: var(--space-s);
+      inline-size: 100%;
+      max-inline-size: 22rem;
       margin: 0;
+      margin-inline-start: auto;
+      font-size: var(--text-xs);
     }
     .mny-inv__tax div {
       display: flex;
+      align-items: baseline;
       justify-content: space-between;
       gap: var(--space-s);
-      padding: var(--space-xs);
-      background: var(--bg-light);
-      font-size: var(--text-xs);
+      padding-block: var(--space-xs);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
-    .mny-inv__tax dt { color: var(--text-faint); }
-    .mny-inv__tax dd { margin: 0; font-variant-numeric: tabular-nums; }
+    .mny-inv__tax dt { color: var(--text-muted); }
+    .mny-inv__tax dd { margin: 0; color: var(--text-color); font-variant-numeric: tabular-nums; text-align: end; }
+    .mny-inv__tax div:last-child {
+      border-block-start-color: var(--text-color);
+      font-size: var(--text-s);
+      font-weight: 500;
+    }
+    .mny-inv__tax div:last-child :is(dt, dd) { color: var(--heading-color); }
 
     .mny-inv__payment-form {
       display: flex;
@@ -826,7 +854,7 @@
       .mny-inv__age { grid-column: 1; }
       .mny-inv__total { grid-column: 2; grid-row: 1; }
       .mny-inv__actions { grid-column: 1 / -1; flex-wrap: wrap; }
-      .mny-inv__tax { grid-template-columns: 1fr; }
+      .mny-inv__tax { max-inline-size: none; }
       .mny-inv__payments li {
         grid-template-columns: 1fr auto;
       }

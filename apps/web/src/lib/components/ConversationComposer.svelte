@@ -517,7 +517,7 @@
       <!-- Apuntar no es escribir a nadie: deja constancia de algo que ya pasó (ADR-185). -->
       <button
         type="button"
-        class="composer__log-btn"
+        class="composer__log-btn hit"
         aria-pressed={target === 'log'}
         data-testid="composer-to-log"
         onclick={() => (target === 'log' ? cancelLog() : focus('log'))}><ThreadIcon name="plus" />{t('thread.log_open', locale)}</button

@@ -80,7 +80,8 @@
   import HoldDecide from '$lib/components/HoldDecide.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
-  import { fichaPieces } from '$lib/ficha';
+  import { cardPrefsKey, resolveCardPrefs, type CardPrefsResponse } from '$lib/card-prefs';
+  import { spaceName } from '$lib/utils/identity';
   import { page } from '$app/state';
   import { lensOn } from '$lib/lenses.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
@@ -110,6 +111,9 @@
     errored: boolean;
     onretry: () => void;
     today: string;
+    /** The day the piece shows (a tour day picked in the strip, task 184), when
+        not today: the day's stops and «Comer» read it; the clock stays `today`. */
+    day?: string;
     viewerTz: string;
     /** The viewer's clock (the page's minute tick). */
     now: Date;
@@ -141,6 +145,7 @@
     errored,
     onretry,
     today,
+    day,
     viewerTz,
     now,
     updatedAt = null,
@@ -284,11 +289,43 @@
   let sheet = $derived(actionPerf ? (($sheetQuery.data as AhoraRoadsheet | undefined)?.roadsheet ?? null) : null);
   let call = $derived(venueCall(sheet?.venue?.contacts));
   let lines = $derived(logisticsLines(sheet?.logistics));
+  /* THE FOLDED FICHA (ADR-307) AND WHAT A COMPANY CHOOSES FOR IT (task
+     183): the company's standard («el hotel nunca»), then the bolo's own,
+     over the card as it always was (`$lib/card-prefs`). The company is the
+     day's main thing's; the bolo, its performance's (read through it: the
+     bolo id is money's door). */
+  let cardSpace = $derived(
+    (actionPerf ? perfWorkspaceId(actionPerf) : null) ?? focus?.ref.row.project?.workspace_id ?? stays[0]?.workspace_id ?? workspaces[0]?.id ?? null,
+  );
+  let cardPerf = $derived(gig ? (actionPerf?.id ?? null) : null);
+  const cardPrefsQ = createQuery(
+    ownedStore(() => ({
+      queryKey: cardPrefsKey(cardSpace ?? '', cardPerf),
+      enabled: settled && Boolean(cardSpace),
+      staleTime: 5 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<CardPrefsResponse>(`/api/card-prefs?workspaceId=${cardSpace}${cardPerf ? `&performanceId=${cardPerf}` : ''}`, signal),
+    })),
+  );
+  let cardPrefs = $derived(($cardPrefsQ.data as CardPrefsResponse | undefined) ?? null);
+  let show = $derived(cardPrefs?.effective ?? resolveCardPrefs());
+  let canTune = $derived(Boolean(cardPrefs && (cardPrefs.canEditWorkspace || (cardPrefs.canEditBolo && cardPrefs.boloId))));
+  let cardSpaceName = $derived(spaceName(workspaces.find((w) => w.id === cardSpace)?.name));
+  let PrefsDialog = $state<typeof import('$lib/components/desk/CardPrefsDialog.svelte').default | null>(null);
+  let prefsOpen = $state(false);
+  async function openPrefs() {
+    if (!PrefsDialog) PrefsDialog = (await import('$lib/components/desk/CardPrefsDialog.svelte')).default;
+    prefsOpen = true;
+  }
   /* THE NOTE OF THE MOMENT (task 197): what somebody wrote on a moment, said
      one step ahead («Entrar por C/ Bailén» while still on the road), then
      tonight's hotel and the sheet's note for everyone. Two lines at most. */
   let dayNotes = $derived(
-    contextualNotes({ agenda, stays, now, tz: viewerTz, loadAccess: lines.load_access ?? null, sharedNote: sheet?.shared_note ?? null }),
+    show.notes
+      ? contextualNotes({ agenda, stays, now, tz: viewerTz, loadAccess: lines.load_access ?? null, sharedNote: sheet?.shared_note ?? null }).filter(
+          (n) => show.hotel || n.source !== 'stay',
+        )
+      : [],
   );
   function noteTag(n: ContextualNote): string {
     if (n.source === 'stay') return n.stayName ?? t('pass.stop_hotel', locale);
@@ -314,14 +351,14 @@
   });
   let stayFacts = $derived(
     [
-      stay.tonight
+      show.hotel && stay.tonight
         ? {
             k: t('ahora.hotel', locale),
             v: [stay.tonight.name, stay.night && stay.night.of > 1 ? t('stay.night_of', locale, stay.night) : null].filter(Boolean).join(' · '),
             map: stayMapParts(stay.tonight),
           }
         : null,
-      leaving
+      show.hotel && leaving
         ? {
             k: t('stay.leaving', locale),
             v: [leaving.name, leaving.check_out_time ? hourMark(leaving.check_out_time) : null].filter(Boolean).join(' · '),
@@ -331,7 +368,7 @@
     ].filter((f): f is { k: string; v: string; map: string[] | null } => f !== null),
   );
   /** «Mapa · hotel»: tonight's, else the one you are leaving. */
-  let stayMap = $derived(stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
+  let stayMap = $derived(!show.hotel ? null : stay.tonight ? stayMapParts(stay.tonight) : leaving ? stayMapParts(leaving) : null);
   /* «LLEGO TARDE» (H3, ADR-270): on the performance's day, for who goes or
      produces; the base says whether (`late_state`). A notice is for now:
      never from a device's old copy. */
@@ -393,14 +430,14 @@
   /* The venue, then where you sleep, then who goes (H2: the hotel is a fact
      of any day, not only a gig's). */
   let facts = $derived([
-    ...(gig
+    ...(gig && show.venue
       ? some([
           call ? { k: t('ahora.venue', locale), v: [call.name, t(`ahora.contact_${call.by}`, locale)].filter(Boolean).join(', ') } : null,
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
         ])
       : []),
-    ...stayFacts,
-    ...(gig
+    ...(show.venue || show.crew ? stayFacts : []),
+    ...(gig && show.crew
       ? some([
           going.said ? { k: t('ahora.going', locale), v: going.said } : null,
           going.open ? { k: t('ahora.unanswered', locale), v: going.open } : null,
@@ -501,11 +538,11 @@
   let tomorrowRows = $derived.by((): TomorrowRow[] => {
     if (!next || !tomorrowInPiece(agenda, next, today)) return [];
     const rows: TomorrowRow[] = [];
-    const out = stay.tonight && stay.tonight.check_out === next.day ? stay.tonight : null;
+    const out = show.hotel && stay.tonight && stay.tonight.check_out === next.day ? stay.tonight : null;
     if (out) rows.push({ key: 'out', h: out.check_out_time ? hourMark(out.check_out_time) : '', what: `${t('stay.leaving', locale)} · ${out.name}` });
     rows.push({ key: 'first', ...firstTomorrow(next), href: nextHref });
     const sleep = stayOn(stays, next.day).tonight;
-    if (sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
+    if (show.hotel && sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
     return rows;
   });
   /** Tomorrow's first thing, as a row: a train at its hour, your call, or what it is and where. */
@@ -700,7 +737,9 @@
 
   const queryClient = useQueryClient();
   /* THE DAY'S STOPS WITHOUT A LEG (ADR-293): today's show's and your own. */
-  const dayStopsQ = createQuery(ownedStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: today }, settled)));
+  /** The day on the card: a tour day picked in the strip, else today. */
+  let shownDay = $derived(day ?? agenda?.day ?? today);
+  const dayStopsQ = createQuery(ownedStore(() => dayStopsQuery(workspaces.map((w) => w.id), { day: shownDay }, settled)));
   let todayStops = $derived(dayStops($dayStopsQ.data?.items ?? [], [gig ? actionPerf?.id : null]));
   /** What «Comer» shows as already put, from the data (Neon B3): the legs' stops and the day's. */
   let eatStops = $derived([
@@ -807,10 +846,6 @@
   /** A row's own address: its record, else the day in the Planner. */
   const rowHref = (p: AgendaPoint) => pulseSlip(p.ref, agenda!.day, slipCtx).href ?? undefined;
 
-  /* THE FOLDED FICHA (ADR-307): what this card shows, in the anatomy's
-     order: what and when, what touches now, where. Who and the detail are
-     the open ficha's, until a company chooses otherwise (`chosen`). */
-  const pieces = fichaPieces('folded');
 
   /** «Salimos ahora» of each trip (`onlead`). */
   let tdepLead = $state<Record<string, TripLead | null>>({});
@@ -1009,9 +1044,29 @@
 {#snippet pieceActs(at: 'card' | 'sheet')}
   {@const shownSmall = cardSmallKeys}
   {@const showChat = canOpenBoard || Boolean(boardHref)}
-  {#if shownSmall.length > 0 || showChat}
+  {@const tune = at === 'card' && canTune}
+  {#if shownSmall.length > 0 || showChat || tune}
     <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid={at === 'card' ? 'desk-acts' : 'sheet-acts'}>
       {#each shownSmall as k (k)}{@render act(k)}{/each}
+      {#if tune || showChat}
+      <!-- Tune and chat travel as one right-aligned pair: their 44px hit
+           areas sit side by side, never over each other. -->
+      <span class="piece__end">
+      {#if tune}
+        <!-- Task 183: what this card shows, for whoever may choose it. -->
+        <button
+          type="button"
+          class="piece__tune"
+          aria-haspopup="dialog"
+          aria-label={t('card_prefs.open', locale)}
+          title={t('card_prefs.open', locale)}
+          data-testid="desk-card-prefs"
+          onclick={() => void openPrefs()}
+          ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"
+            ><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></svg
+          ></button
+        >
+      {/if}
       {#if showChat}
         {#if canOpenBoard}
           <button
@@ -1032,6 +1087,8 @@
             data-testid="desk-next-board"
           >{@render actIcon('board')}{#if boardNew > 0}<span class="piece__chat-n">{boardNew}</span>{/if}</a>
         {/if}
+      {/if}
+      </span>
       {/if}
     </nav>
   {/if}
@@ -1183,7 +1240,7 @@
                       >{/if}
                   </svelte:element>
                 {/if}
-                {#if pieces.has('detail') && leg && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
+                {#if show.travel && leg && !agenda.past[i]}<div class="piece__tickets">{@render legTickets(p)}</div>{/if}
               </li>
               {#if splitStage && leg?.arrive_at}
                 {@const arrEst = Boolean((leg as { arrive_estimated?: boolean }).arrive_estimated)}
@@ -1262,8 +1319,8 @@
       {@render pieceActs('card')}
 
       <!-- 4 and 5 · Who and the detail: in the ficha; here only when the
-           company turns them on (`$lib/ficha`, a later migration). -->
-      {#if pieces.has('detail')}
+           company or the bolo turns them on (`$lib/card-prefs`, task 183). -->
+      {#if show.travel}
       {#if focus.what.of === 'stage' && agenda.points.length <= 1}<div class="piece__tickets piece__tickets--lead">{@render legTickets(focus)}</div>{/if}
       {#if todayStops.length > 0}
         <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
@@ -1283,14 +1340,12 @@
       {/if}
       {#if alsoLine}<p class="piece__fresh" data-testid="desk-also">{alsoLine}</p>{/if}
       {/if}
-      {#if pieces.has('who') || pieces.has('detail')}
       {#if facts.length > 0}
         <dl class="piece__facts" data-testid="desk-facts">
           {#each facts as f (f.k)}<dt>{f.k}</dt><dd
               >{#if f.map}<MapLink class="piece__factlink" parts={f.map} changeIn="settings">{f.v}</MapLink>{:else}{f.v}{/if}</dd
             >{/each}
         </dl>
-      {/if}
       {/if}
     </div>
   {:else}
@@ -1378,7 +1433,7 @@
       targets={eatTargets}
       workspaceId={eatSpace}
       workspaceIds={workspaces.map((w) => w.id)}
-      day={today}
+      day={shownDay}
       performanceId={gig ? (actionPerf?.id ?? null) : null}
       meal={eatOrder}
       stops={eatStops}
@@ -1400,6 +1455,10 @@
       workspaceTz={boardSpace?.timezone ?? viewerTz}
       {locale}
     />
+  {/if}
+
+  {#if PrefsDialog && cardPrefs && canTune}
+    <PrefsDialog bind:open={prefsOpen} prefs={cardPrefs} workspaceName={cardSpaceName} {locale} />
   {/if}
 
   {#if outside && settled && !errored}
@@ -1891,6 +1950,51 @@
   .piece--hollow .piece__acts :global(.piece__act:hover) {
     background: var(--bg-hover);
     color: var(--heading-color);
+  }
+  /* The right end of the acts row: «qué enseña» and the team chat as a pair.
+     The gap is what each 44px hit area overhangs its 32px icon, so the two
+     touch targets meet edge to edge without overlapping; on a desk
+     (no touch target) a micro-gap. */
+  .piece__end {
+    flex: none;
+    margin-inline-start: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: max(var(--space-2xs), calc(var(--touch-target) - var(--control-size-s)));
+  }
+  .piece__end :global(.piece__chat) {
+    margin-inline-start: 0;
+  }
+  /* «Qué enseña esta tarjeta» (task 183): the quietest thing on the card, an
+     icon at the right of the acts row, before the team chat; 44px to touch. */
+  .piece__tune {
+    position: relative;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    inline-size: var(--control-size-s);
+    block-size: var(--control-size-s);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-circle);
+    background: transparent;
+    color: var(--surface-focus-faint);
+    cursor: pointer;
+    transition:
+      background var(--transition),
+      color var(--transition);
+  }
+  .piece__tune::after {
+    content: '';
+    position: absolute;
+    /* Centred, never smaller than the touch target (each axis against its
+       own side of the box: a wide unread capsule keeps its width). */
+    inset: min(0px, calc((100% - var(--touch-target)) / 2));
+  }
+  .piece__tune:hover {
+    background: var(--surface-focus-act);
+    color: var(--surface-focus-ink);
   }
   .piece__facts dd {
     margin: 0;

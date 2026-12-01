@@ -45,6 +45,7 @@
   import { boloLine, bolosBySala, projectFacts } from '$lib/sheet-mirror';
   import MirrorRows, { type MirrorRow } from '$lib/components/MirrorRows.svelte';
   import ProjectAudience from '$lib/components/audience/ProjectAudience.svelte';
+  import ProjectRiderSection from '$lib/components/ProjectRiderSection.svelte';
 
   const locale = appLocale();
 
@@ -257,6 +258,17 @@
       <EmptyLine label={t('project.lines', locale)} text={t('project.no_lines', locale)} />
     {/if}
   </section>
+
+  {#if project}
+    <!-- Rider maestro y ficha pública (tarea 199): versions, history and the revocable public link. -->
+    <section class="project__block" id="rider" aria-label={t('rider.title', locale)}>
+      <BlockHead title={t('rider.title', locale)} />
+      <!-- Keyed: another show starts with a fresh form, never the last one's draft or upload. -->
+      {#key project.id}
+        <ProjectRiderSection projectId={project.id} workspaceId={project.workspace_id} {locale} />
+      {/key}
+    </section>
+  {/if}
 
   {#if project}
     <!-- Público (C9, ADR-269): its lists and invitations live with the show, not in Conversaciones. -->

@@ -146,6 +146,20 @@ function daysBetween(from: string, to: string): number {
   );
 }
 
+/**
+ * The notice a hold is born with when nobody typed one (181, Neon M11). The
+ * standard, unless its day has already gone: an option created 29 days out
+ * read «plazo pasado» on its first render. Then halfway to the gig, so the
+ * deadline is still ahead; a gig tomorrow is decided today. Never 0, which
+ * means «no deadline». `undefined` = the standard holds (NULL stays NULL);
+ * a gig today or past has no deadline to save.
+ */
+export function bornHoldNotice(gigDay: string, today: string): number | undefined {
+  const left = daysBetween(today, gigDay.slice(0, 10));
+  if (left <= 0 || left >= HOLD_NOTICE_DEFAULT) return undefined;
+  return Math.max(1, Math.floor(left / 2));
+}
+
 /** How far a weekday still reads as «this one coming»: six days ahead. */
 export const DEADLINE_WEEKDAY_DAYS = 6;
 

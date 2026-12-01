@@ -188,3 +188,44 @@ describe('Te espera: in-place filter pills', () => {
     expect(screen.queryByText('Teatro Arriaga')).toBeNull();
   });
 });
+
+describe('Te espera: each row opens with what it asks (186)', () => {
+  afterEach(cleanup);
+
+  function draw(rows: DeskItem[]) {
+    render(DeskWaiting, {
+      waiting: { rows, total: rows.length, asking: rows.length, overdue: rows.filter((r) => r.overdue).length },
+      rows: 5,
+      today: '2026-11-20',
+      feed: [],
+      later: null,
+      loading: false,
+      errored: false,
+      onretry: () => {},
+      locale: 'en',
+      contextPath: () => '',
+      conversationHref: () => null,
+      money: (n: number) => String(n),
+      isGhost: () => false,
+      ontoggle: () => {},
+      onremove: () => {},
+      onaccept: () => {},
+    });
+    return [...document.querySelectorAll('[data-testid="desk-waiting-rows"] > li')];
+  }
+
+  it('the cue says the act; a late row says «overdue» there, once, and the rest stand apart', () => {
+    const [late, reply, task] = draw([
+      item({ id: 'pay', subject: 'Factura Vic', concern: 'money', verbKey: 'remind', overdue: true, day: '2026-11-10' }),
+      item({ id: 'rep', subject: 'Teatro Arriaga', repliedAt: '2026-11-19T10:00:00Z' }),
+      item({ id: 'tsk', subject: 'Send rider', concern: 'task', verbKey: null, dueDay: '2026-11-22' }),
+    ]);
+    expect(late!.querySelector('.row__cue')!.textContent).toBe('chase · overdue');
+    expect(late!.querySelector('.row__meta')?.textContent ?? '').not.toContain('overdue');
+    expect(late!.classList.contains('row--over')).toBe(true);
+    expect(reply!.querySelector('.row__cue')!.textContent).toBe('reply');
+    expect(reply!.classList.contains('row--split')).toBe(true);
+    expect(task!.querySelector('.row__cue')!.textContent).toBe('task');
+    expect(task!.classList.contains('row--split')).toBe(false);
+  });
+});

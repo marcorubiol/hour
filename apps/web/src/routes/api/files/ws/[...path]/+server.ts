@@ -54,6 +54,15 @@ export const GET: RequestHandler = async ({ request, params, platform }) => {
         });
         allowed = Boolean(data[0]);
       }
+      // A master rider's file (tarea 199): whoever reads the show's riders (RLS, `read:performance`).
+      // Safe to grant on the row alone: `publish_project_rider_version` refuses a file another
+      // show holds (as rider or material), and the Worker only lets its uploader or a reader hang it.
+      if (!allowed) {
+        const { data } = await pgGet<{ id: string }>(env, 'project_rider_version', jwt, {
+          search: { file_url: `eq./api/files/${path}`, workspace_id: `eq.${file.workspaceId}`, select: 'id', limit: '1' },
+        });
+        allowed = Boolean(data[0]);
+      }
     } else {
       allowed = object.customMetadata?.uploaded_by === sub;
       if (!allowed) {

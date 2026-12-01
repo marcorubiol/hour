@@ -1565,14 +1565,17 @@
     {/snippet}
 
     {#snippet whoBlock()}
-    {#if canEdit || hasTeam || (perf.commitments?.length ?? 0) > 0}
+    <!-- Null-safe on purpose: jumping from one performance to the next drops
+         `perf` to null for a tick, and a child's effect may read its props
+         before the branch is gone (the `pageerror` of 29-11, 181). -->
+    {#if canEdit || hasTeam || (perf?.commitments?.length ?? 0) > 0}
       <section class="perf__section" id="who-goes" data-slot="who">
         <WhoGoes
           target="performance"
-          id={perf.id}
-          workspaceId={perf.workspace_id}
-          commitments={perf.commitments}
-          roster={performanceRoster(bundle!)}
+          id={perf?.id ?? ''}
+          workspaceId={perf?.workspace_id ?? ''}
+          commitments={perf?.commitments}
+          roster={bundle ? performanceRoster(bundle) : null}
           showRoster={false}
           compact
           editable={canEdit}
@@ -1583,7 +1586,7 @@
     {/snippet}
 
     {#snippet placesBlock()}
-    <PlacesHere workspaceId={perf.workspace_id} venueId={perf.venue?.id ?? perf.venue_id} city={perf.venue?.city ?? perf.city} {locale} />
+    <PlacesHere workspaceId={perf?.workspace_id ?? ''} venueId={perf?.venue?.id ?? perf?.venue_id} city={perf?.venue?.city ?? perf?.city} {locale} />
     {/snippet}
 
     {#snippet notesBlock()}

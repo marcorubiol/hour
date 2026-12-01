@@ -24,7 +24,8 @@
  *   3. Se niega a seguir si la API que da `supabase status` no es local.
  *   4. Crea los tres usuarios fixture por Auth Admin
  *      (`supabase/fixtures/provision-auth.mjs`) con contraseñas solo locales.
- *   5. Carga los fixtures sintéticos (`staging.sql` y `playwright-difusion.sql`).
+ *   5. Carga los fixtures sintéticos (`staging.sql`, `playwright-difusion.sql` y,
+ *      solo aquí, `playwright-e2e.sql`: lo que el E2E pide del espacio `playwright`).
  *   6. Escribe `apps/web/.env.suites.local` (ignorado por git), de donde lo
  *      leen `test:rls`, Playwright y el `vite dev` del E2E
  *      (apps/web/tests/suite-target.ts).
@@ -140,7 +141,11 @@ execFileSync(process.execPath, ['supabase/fixtures/provision-auth.mjs'], {
 });
 
 // 5. Fixtures sintéticos, por el psql del contenedor (no hace falta psql aquí).
-for (const file of ['supabase/fixtures/staging.sql', 'supabase/fixtures/playwright-difusion.sql']) {
+for (const file of [
+  'supabase/fixtures/staging.sql',
+  'supabase/fixtures/playwright-difusion.sql',
+  'supabase/fixtures/playwright-e2e.sql',
+]) {
   console.log(`→ ${file}`);
   const run = spawnSync(
     'docker',

@@ -10,6 +10,8 @@
    *   · Plegado (`<details>`): qué calendarios cuentan como ocupado (Fase 3),
    *     qué espacios entran («Lo mío · Todo · Nada») y el enlace de suscripción
    *     personal `.ics` de 1 clic (Fase 1, también para Outlook o sin contraseña).
+   *   · «Compartir disponibilidad» (tarea 200): un enlace público y revocable
+   *     que enseña solo ocupado / libre y, si se quiere, la ciudad.
    */
 
   import { onMount } from 'svelte';
@@ -22,6 +24,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import SavedMark from '$lib/components/SavedMark.svelte';
   import Segmented from '$lib/components/Segmented.svelte';
+  import Switch from '$lib/components/Switch.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
@@ -40,6 +43,7 @@
     type PersonalCalendarFeedItem,
   } from '$lib/personal-calendar';
   import type { NavWorkspace } from '$lib/nav';
+  import type { AvailabilityShare } from '$lib/availability-share';
 
   interface RemoteCalendar {
     id: string;
@@ -86,12 +90,20 @@
 
   const workspacesQuery = createQuery(workspacesQueryOptions());
 
+  const SHARE_KEY = ['my-availability-share'] as const;
+  const shareQuery = createQuery({
+    queryKey: SHARE_KEY,
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      fetchJSON<{ share: AvailabilityShare | null }>('/api/calendar/availability-share', signal),
+  });
+
   let connections = $derived<CalendarConnectionItem[]>($connectionsQuery.data?.items ?? []);
   let icloudConn = $derived(connections.find((c) => c.provider === 'icloud') ?? null);
   let googleConn = $derived(connections.find((c) => c.provider === 'google') ?? null);
   let configured = $derived($connectionsQuery.data?.configured ?? { icloud: true, google: true });
   let feed = $derived<PersonalCalendarFeedItem | null>($feedQuery.data?.feed ?? null);
   let workspaces = $derived<NavWorkspace[]>($workspacesQuery.data?.items ?? []);
+  let share = $derived<AvailabilityShare | null>($shareQuery.data?.share ?? null);
 
   // Apple guided modal state
   let appleOpen = $state(false);
@@ -106,6 +118,10 @@
   let confirmRenew = $state(false);
   let pendingFeedAlarm = $state<CalendarAlarmMode>('none');
   let activeFeedAlarm = $derived<CalendarAlarmMode>(feed ? feed.alarm_mode : pendingFeedAlarm);
+  let confirmShareRevoke = $state(false);
+  let confirmShareRotate = $state(false);
+  let pendingShowCity = $state(false);
+  let showCity = $derived(share ? share.show_city : pendingShowCity);
 
   function invalidateConnections() {
     void queryClient.invalidateQueries({ queryKey: ['calendar-connections'] });
@@ -327,6 +343,61 @@
       });
     },
   });
+
+  // Tarea 200: disponibilidad compartible (ocupado / libre, ciudad opcional)
+  function shareFailed(err: unknown) {
+    addToast({
+      tone: 'danger',
+      title: t('calendar.action_failed', locale),
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+
+  const createShare = createMutation({
+    mutationFn: (show_city: boolean) =>
+      mutateJSON<{ share: AvailabilityShare }>('POST', '/api/calendar/availability-share', { show_city }),
+    onSuccess: (res) => {
+      if (res?.share) queryClient.setQueryData(SHARE_KEY, { share: res.share });
+      addToast({ tone: 'success', message: t('availability_share.created', locale) });
+    },
+    onError: shareFailed,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: SHARE_KEY }),
+  });
+
+  const toggleShareCity = createMutation({
+    mutationFn: (show_city: boolean) =>
+      mutateJSON<{ share: AvailabilityShare }>('PATCH', '/api/calendar/availability-share', { show_city }),
+    onSuccess: (res) => {
+      if (res?.share) queryClient.setQueryData(SHARE_KEY, { share: res.share });
+      saved.show('share-city');
+    },
+    onError: shareFailed,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: SHARE_KEY }),
+  });
+
+  const revokeShare = createMutation({
+    mutationFn: () => mutateJSON('DELETE', '/api/calendar/availability-share'),
+    onSuccess: () => {
+      queryClient.setQueryData(SHARE_KEY, { share: null });
+      addToast({ tone: 'success', message: t('availability_share.revoked', locale) });
+    },
+    onError: shareFailed,
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: SHARE_KEY }),
+  });
+
+  function chooseShowCity(next: boolean) {
+    pendingShowCity = next;
+    if (share) $toggleShareCity.mutate(next);
+  }
+
+  async function copyShareUrl(url: string) {
+    const ok = await copyText(url);
+    addToast(
+      ok
+        ? { tone: 'success', message: t('availability_share.copied', locale) }
+        : { tone: 'danger', message: t('availability_share.copy_error', locale) },
+    );
+  }
 
   type ScopeVars = { id: string; scope: CalendarScope | null };
   const saveScope = createMutation({
@@ -619,6 +690,105 @@
   </details>
 </section>
 
+<!-- Tarea 200: compartir disponibilidad (solo ocupado / libre, ciudad opcional) -->
+<section class="set-group" data-testid="availability-share">
+  <BlockHead title={t('availability_share.kicker', locale)} />
+  <div class="set-group__body">
+    <p class="set-row__hint cal-spaces__lead">{t('availability_share.lead', locale)}</p>
+
+    <div class="set-row">
+      <div class="set-row__lead">
+        <div class="set-row__label">{t('availability_share.link_label', locale)}</div>
+        <div class="set-row__hint">{t('availability_share.link_hint', locale)}</div>
+      </div>
+      <div class="set-row__ctrl cal-ctrl">
+        {#if $shareQuery.isPending}
+          <span class="cal-status">{t('calendar.loading', locale)}</span>
+        {:else if $shareQuery.isError && !$shareQuery.data}
+          <!-- Sin leer el enlace no se ofrece crear: crear rota y mataría el vivo. -->
+          <p class="cal-status">{t('availability_share.load_error', locale)}</p>
+          <div class="cal-actions">
+            <Button variant="secondary" size="xs" onclick={() => $shareQuery.refetch()}>
+              {t('ui.retry', locale)}
+            </Button>
+          </div>
+        {:else if share}
+          <div class="cal-share">
+            <input
+              class="cal-input cal-share__url"
+              type="text"
+              readonly
+              value={share.url}
+              aria-label={t('availability_share.url_label', locale)}
+              onfocus={(e) => e.currentTarget.select()}
+            />
+            <Button variant="secondary" size="xs" onclick={() => copyShareUrl(share.url)}>
+              {t('availability_share.copy', locale)}
+            </Button>
+          </div>
+          <div class="cal-actions">
+            <a class="cal-open" href={share.url} target="_blank" rel="noopener noreferrer">
+              {t('availability_share.open', locale)}
+            </a>
+            <Button
+              variant="quiet"
+              size="xs"
+              onclick={() => (confirmShareRotate = true)}
+              disabled={$createShare.isPending}
+            >
+              {t('availability_share.rotate', locale)}
+            </Button>
+            <Button
+              variant="quiet"
+              size="xs"
+              tone="warn"
+              onclick={() => (confirmShareRevoke = true)}
+              disabled={$revokeShare.isPending}
+            >
+              {t('availability_share.revoke', locale)}
+            </Button>
+          </div>
+          <p class="cal-status">
+            {t('availability_share.status_active', locale, { date: dayMonthYear(share.expires_at) })}
+          </p>
+        {:else}
+          <div class="cal-actions">
+            <Button
+              variant="secondary"
+              onclick={() => $createShare.mutate(pendingShowCity)}
+              disabled={$createShare.isPending}
+            >
+              {t('availability_share.create', locale)}
+            </Button>
+          </div>
+          <p class="cal-status">{t('availability_share.status_inactive', locale)}</p>
+        {/if}
+      </div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-row__lead">
+        <div class="set-row__label">{t('availability_share.show_city', locale)}</div>
+        <div class="set-row__hint">{t('availability_share.show_city_hint', locale)}</div>
+      </div>
+      <div class="set-row__ctrl">
+        <Switch
+          checked={showCity}
+          label={t('availability_share.show_city', locale)}
+          testid="availability-share-city"
+          disabled={$shareQuery.isPending ||
+            $shareQuery.isError ||
+            $revokeShare.isPending ||
+            $createShare.isPending ||
+            $toggleShareCity.isPending}
+          onchange={chooseShowCity}
+        />
+        <SavedMark shown={saved.is('share-city')} />
+      </div>
+    </div>
+  </div>
+</section>
+
 <!-- Guided 2-step Apple Calendar dialog -->
 <Dialog bind:open={appleOpen} title={t('calendar.connect_apple', locale)} size="m">
   <div class="cal-modal">
@@ -729,6 +899,32 @@
   }}
 />
 
+<ConfirmDialog
+  bind:open={confirmShareRevoke}
+  title={t('availability_share.revoke_confirm_title', locale)}
+  body={t('availability_share.revoke_confirm_body', locale)}
+  confirm={t('availability_share.revoke', locale)}
+  busy={$revokeShare.isPending}
+  {locale}
+  onconfirm={() => {
+    confirmShareRevoke = false;
+    $revokeShare.mutate();
+  }}
+/>
+
+<ConfirmDialog
+  bind:open={confirmShareRotate}
+  title={t('availability_share.rotate_confirm_title', locale)}
+  body={t('availability_share.rotate_confirm_body', locale)}
+  confirm={t('availability_share.rotate', locale)}
+  busy={$createShare.isPending}
+  {locale}
+  onconfirm={() => {
+    confirmShareRotate = false;
+    $createShare.mutate(showCity);
+  }}
+/>
+
 <style>
   .cal-ctrl {
     flex-direction: column;
@@ -764,6 +960,21 @@
   }
   .cal-open:hover {
     opacity: 0.9;
+  }
+
+  .cal-share {
+    display: flex;
+    align-items: center;
+    gap: var(--space-xs);
+    inline-size: 100%;
+    max-inline-size: 28rem;
+  }
+  .cal-share__url {
+    flex: 1;
+    min-inline-size: 0;
+    font-family: var(--font-mono);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
   }
 
   .cal-status {

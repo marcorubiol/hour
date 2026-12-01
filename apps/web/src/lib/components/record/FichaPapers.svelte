@@ -15,19 +15,25 @@
    * FichaPapers — «Papeles» en la ficha abierta v4:
    *   1. Hoja técnica y documentos (enviados al teatro, recibidos del teatro o
    *      del espectáculo): tarjetas táctiles a 1 toque + alta inline (PDF/imagen o enlace).
+   *   1b. Rider (tarea 199): qué versión del rider maestro tiene esta sala, el
+   *      aviso azul (--suggest-*) cuando el maestro tiene una más nueva con
+   *      «Marcar vN enviado» a 1 toque, y las adaptaciones de sala con su historial.
    *   2. Hoja de ruta: bloque de acción completo (sin envolver texto en columnas estrechas).
    *   3. Nota para la hoja: bloque editorial cálido editable inline con Guardado · Deshacer.
    *   4. Técnica / acogida / logística (`technical`).
    *   5. Notas privadas (`privateNotes`) en borde discontinuo de equipo (regla 20).
    */
   import { tick, type Snippet } from 'svelte';
-  import { createMutation, useQueryClient } from '@tanstack/svelte-query';
-  import { mutateJSON } from '$lib/api';
+  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { fetchJSON, mutateJSON } from '$lib/api';
+  import { ownedStore } from '$lib/owned-store.svelte';
+  import type { RiderDiff, RiderVersion } from '$lib/rider-version';
+  import { localDayISO, localeDayMonthNear } from '$lib/datetime';
   import { ASSET_KINDS, directionLabel, kindLabel } from '$lib/material';
   import { materialHost } from '$lib/roadsheet';
   import { PRIVATE_FILE_ACCEPT, uploadPrivateFile } from '$lib/upload';
   import { safeHref } from '$lib/utils/safe-url';
-  import { t, type Locale } from '$lib/i18n';
+  import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import Button from '$lib/components/Button.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
   import { savedMark } from '$lib/saved-mark.svelte';
@@ -210,6 +216,61 @@
     return t('ficha.material_from_show', locale);
   }
 
+  // ── Rider (tarea 199): what this venue has of the master ──────────────
+  interface PerformanceRider {
+    latest: RiderVersion | null;
+    diff: RiderDiff;
+    can_edit: boolean;
+  }
+  const riderQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['performance-rider', performanceId] as const,
+      // A workbench fixture (local handlers) has no API to ask.
+      enabled: Boolean(performanceId) && !onAddMaterial,
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<PerformanceRider>(`/api/performances/${encodeURIComponent(performanceId)}/rider`, signal),
+    })),
+  );
+  let rider = $derived($riderQuery.data ?? null);
+  let riderEdit = $derived(canEdit && (rider?.can_edit ?? false));
+  const riderToday = localDayISO();
+  const riderDay = (iso: string) => localeDayMonthNear(localDayISO(new Date(iso)), riderToday, LOCALE_TAG[locale]);
+  const riderV = (n: number | null) => (n == null ? '' : t('rider.version', locale, { n }));
+
+  let adaptOpen = $state(false);
+  let adaptNote = $state('');
+  let adaptEl = $state<HTMLInputElement | null>(null);
+
+  // Another performance in the same ficha: its venue starts with no half-typed adaptation.
+  $effect(() => {
+    void performanceId;
+    adaptOpen = false;
+    adaptNote = '';
+  });
+
+  const riderEvent = createMutation({
+    mutationFn: (body: { kind: 'sent' } | { kind: 'adaptation'; note: string }) =>
+      mutateJSON('POST', `/api/performances/${encodeURIComponent(performanceId)}/rider`, body),
+    onSuccess: (_res, body) => {
+      if (body.kind === 'adaptation') {
+        adaptNote = '';
+        adaptOpen = false;
+      }
+      matSaved.mark();
+      void queryClient.invalidateQueries({ queryKey: ['performance-rider', performanceId] });
+    },
+    onError: (err) => addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
+  });
+
+  function submitAdaptation(e: Event) {
+    e.preventDefault();
+    const note = adaptNote.trim();
+    // Enter submits too: one adaptation at a time, never the same note twice.
+    if (!note || $riderEvent.isPending) return;
+    $riderEvent.mutate({ kind: 'adaptation', note });
+  }
+
   function hostTag(url: string): string {
     if (url.startsWith('/api/files/')) {
       const ext = url.split('.').pop()?.toUpperCase();
@@ -329,6 +390,98 @@
       {/if}
     {/if}
   </div>
+
+  <!-- 1b · Rider: la versión que tiene esta sala, el aviso si hay una nueva y las adaptaciones -->
+  {#if rider}
+    {@const d = rider.diff}
+    <div class="papers__group" data-testid="ficha-rider">
+      <p class="ficha-row">
+        <span class="ficha-row__label">{t('rider.title', locale)}</span>
+        <span class="papers__meta" data-testid="ficha-rider-status">
+          {#if d.status === 'none'}
+            {t('rider.none_short', locale)}
+          {:else if d.status === 'unsent'}
+            {t('rider.unsent', locale)} · {t('rider.latest_is', locale, { v: riderV(d.latestVersion) })}
+          {:else if d.sentAt}
+            {t('rider.sent_on', locale, { v: riderV(d.sentVersion), date: riderDay(d.sentAt) })}
+          {/if}
+        </span>
+        {#if riderEdit && d.status === 'unsent'}
+          <span class="ficha-row__act">
+            <button
+              type="button"
+              class="fact-act hit"
+              data-testid="ficha-rider-mark-sent"
+              disabled={$riderEvent.isPending}
+              onclick={() => $riderEvent.mutate({ kind: 'sent' })}
+            >{t('rider.mark_sent', locale, { v: riderV(d.latestVersion) })}</button>
+          </span>
+        {/if}
+      </p>
+
+      {#if d.status === 'outdated'}
+        <div class="papers__suggest" role="status" data-testid="ficha-rider-outdated">
+          <span class="papers__suggest-text">
+            {t('rider.outdated', locale, { latest: riderV(d.latestVersion), sent: riderV(d.sentVersion) })}
+          </span>
+          {#if riderEdit}
+            <Button
+              variant="secondary"
+              size="xs"
+              loading={$riderEvent.isPending}
+              onclick={() => $riderEvent.mutate({ kind: 'sent' })}
+            >{t('rider.mark_sent', locale, { v: riderV(d.latestVersion) })}</Button>
+          {/if}
+        </div>
+      {/if}
+
+      {#if d.adaptations.length > 0}
+        <details class="papers__adapts" open={d.adaptations.length <= 2}>
+          <summary class="papers__adapts-sum hit">{t('rider.adaptations', locale)} · {d.adaptations.length}</summary>
+          <ul class="papers__adapt-list" role="list">
+            {#each d.adaptations as a (a.id)}
+              <li class="papers__adapt">
+                <span class="papers__adapt-note">{a.note}</span>
+                <span class="papers__meta">
+                  {#if a.version_number != null}{riderV(a.version_number)} · {/if}{riderDay(a.created_at)}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+
+      {#if riderEdit && d.status !== 'none'}
+        {#if adaptOpen}
+          <form class="papers__adapt-form" onsubmit={submitAdaptation}>
+            <input
+              type="text"
+              class="papers__in"
+              bind:this={adaptEl}
+              bind:value={adaptNote}
+              maxlength="1000"
+              aria-label={t('rider.adaptations', locale)}
+              placeholder={t('rider.adaptation_ph', locale)}
+              data-testid="ficha-rider-adaptation"
+            />
+            <Button type="submit" size="xs" disabled={!adaptNote.trim()} loading={$riderEvent.isPending}>{t('ui.save', locale)}</Button>
+            <button type="button" class="papers__cancel" onclick={() => { adaptOpen = false; adaptNote = ''; }}>{t('create.cancel', locale)}</button>
+          </form>
+        {:else}
+          <button
+            type="button"
+            class="ficha-add hit"
+            data-testid="ficha-rider-add-adaptation"
+            onclick={async () => {
+              adaptOpen = true;
+              await tick();
+              adaptEl?.focus();
+            }}
+          >+ {t('rider.add_adaptation', locale)}</button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
 
   <!-- 2 · Hoja de ruta (fila alineada en la gramática de papel) -->
   {#if onShare}
@@ -534,6 +687,61 @@
       block-size: var(--ficha-dot);
       border-radius: var(--radius-circle);
       border: var(--line-hairline) dashed var(--text-muted);
+    }
+
+    /* Rider (tarea 199): the blue proposal when the master moved on */
+    .papers__suggest {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      padding: var(--space-xs) var(--space-s);
+      border: var(--line-hairline) solid var(--suggest-edge);
+      border-radius: var(--radius-m);
+      background: var(--suggest-wash);
+      color: var(--suggest-ink);
+    }
+    .papers__suggest-text {
+      font-size: var(--text-s);
+      font-weight: 500;
+      color: var(--suggest-ink);
+    }
+    .papers__adapts-sum {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .papers__adapt-list {
+      list-style: none;
+      margin: var(--space-2xs) 0 0;
+      padding: 0;
+      display: grid;
+    }
+    .papers__adapt {
+      display: grid;
+      gap: var(--space-2xs);
+      padding-block: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
+    }
+    .papers__adapt:last-child {
+      border-block-end: 0;
+    }
+    .papers__adapt-note {
+      font-size: var(--text-s);
+      line-height: 1.45;
+      color: var(--heading-color);
+      white-space: pre-wrap;
+    }
+    .papers__adapt-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .papers__adapt-form .papers__in {
+      flex: 1 1 14rem;
+      inline-size: auto;
     }
 
     /* Shared note warm editorial callout */

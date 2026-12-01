@@ -60,7 +60,7 @@
   import { moneyAccessQueryOptions, projectBolosQueryOptions } from '$lib/bolo-queries';
   import { lensOn } from '$lib/lenses.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
-  import { HOLD_NOTICE_DEFAULT } from '$lib/performance';
+  import { HOLD_NOTICE_DEFAULT, bornHoldNotice } from '$lib/performance';
   import { TRAVEL_DIRECTIONS, invalidateDateFeeds, type TravelDirection } from '$lib/date';
   import { spaceName } from '$lib/utils/identity';
   import {
@@ -767,7 +767,7 @@
         return { what, day, undo: async () => (id ? undoAvailability(id, queryClient) : undefined), made: [] };
       }
       if (draft.type === 'performance') {
-        const { rows, noticeFailed, startFailed } = await createPerformances(performanceBody(draft, plan), draft.notice);
+        const { rows, noticeFailed, startFailed } = await createPerformances(performanceBody(draft, plan), draft.notice, todayIso());
         if (noticeFailed) addToast({ tone: 'warning', message: tr('perf.hold_notice_not_saved') });
         if (startFailed) addToast({ tone: 'warning', message: tr('perf.start_not_saved') });
         const made = rows.map((r) => r.id);
@@ -1232,7 +1232,7 @@
                 step="1"
                 inputmode="numeric"
                 bind:value={d.notice}
-                placeholder={String(HOLD_NOTICE_DEFAULT)}
+                placeholder={String((d.when.day && bornHoldNotice(d.when.day, todayIso())) || HOLD_NOTICE_DEFAULT)}
               />
               {#snippet suffix()}{tr('perf.hold_notice_suffix')}{/snippet}
             </Field>

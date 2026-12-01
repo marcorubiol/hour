@@ -12,7 +12,7 @@
 import { fetchJSON, mutateJSON } from './api';
 import { invalidateDateFeeds } from './date';
 import type { PerformanceCreate, PerformanceSeriesCreate } from './performance';
-import { isHoldStatus, isValidHoldNotice } from './performance';
+import { bornHoldNotice, isHoldStatus, isValidHoldNotice } from './performance';
 
 type Client = {
   invalidateQueries: (filters: { queryKey: readonly unknown[] }) => Promise<void>;
@@ -57,12 +57,19 @@ export async function invalidatePerformanceFeeds(client: Client): Promise<void> 
 
 /**
  * The notice to send after create, or undefined: only a hold carries one, and
- * an empty field means «the standard default», which NULL already says.
+ * an empty field means «the standard default», which NULL already says,
+ * unless the standard's day is already behind (`bornHoldNotice`, from the
+ * first day of a run: the later days' deadlines fall later still).
  */
-export function holdNoticeToSend(status: string | undefined, notice: number | null): number | undefined {
+export function holdNoticeToSend(
+  status: string | undefined,
+  notice: number | null,
+  firstDay?: string | null,
+  today?: string | null,
+): number | undefined {
   if (!status || !isHoldStatus(status)) return undefined;
-  if (notice == null || !isValidHoldNotice(notice)) return undefined;
-  return notice;
+  if (notice != null) return isValidHoldNotice(notice) ? notice : undefined;
+  return firstDay && today ? bornHoldNotice(firstDay, today) : undefined;
 }
 
 /**
@@ -73,6 +80,7 @@ export function holdNoticeToSend(status: string | undefined, notice: number | nu
 export async function createPerformances(
   input: PerformanceCreate | PerformanceSeriesCreate,
   notice: number | null,
+  today?: string,
 ): Promise<{ rows: CreatedPerformance[]; noticeFailed: boolean; startFailed: boolean }> {
   let rows: CreatedPerformance[];
   // P4, review 4: an hour asked for and not kept is said, not swallowed.
@@ -87,7 +95,8 @@ export async function createPerformances(
     startFailed = Boolean('start_at' in input && input.start_at && body?.performance && !body.performance.start_at);
   }
   if (rows.length === 0) throw new Error('Malformed response');
-  const send = holdNoticeToSend(input.status, notice);
+  const firstDay = Array.isArray(input.performed_at) ? [...input.performed_at].sort()[0] : input.performed_at;
+  const send = holdNoticeToSend(input.status, notice, firstDay, today);
   let noticeFailed = false;
   if (send !== undefined) {
     try {

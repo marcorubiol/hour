@@ -1891,17 +1891,22 @@
     .mny__income-total { color: var(--text-color); font-variant-numeric: tabular-nums; }
 
     /* ── 1 · the four questions (K1, ADR-259) ── */
-    /* Four soft boxes, two by two on a desk, one under the other in a hand:
-       a question, its figure, at most three rows with one verb each. */
-    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-m); align-items: start; }
+    /* What waits sits on the page, without a box (design-system rule 2;
+       tarea 188, Marco 29-11: «Cuentas, estética, una pasada propia»): a
+       ruled sheet, two by two on a desk, one under the other in a hand. Each
+       question opens under a hairline, then its figure, at most three rows
+       with one verb each. */
+    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-xl); align-items: start; }
     .cards[aria-busy='true'] { min-block-size: 14rem; }
-    .card { display: flex; flex-direction: column; gap: var(--space-2xs); min-inline-size: 0; padding: var(--space-m); border-radius: var(--radius-m); background: var(--bg-box); }
-    .card :global(.block-head) { margin-block-end: var(--space-2xs); }
-    .card__num { margin: 0; white-space: nowrap; }
-    .card__rest { font-size: var(--text-s); color: var(--text-muted); }
+    .card { display: flex; flex-direction: column; gap: var(--space-2xs); min-inline-size: 0; padding-block-start: var(--space-s); border-block-start: var(--line-hairline) solid var(--border-color-dark); }
+    .card :global(.block-head) { margin-block-end: var(--space-xs); }
+    /* The card's one headline (rule 24): the figure, set tight on its line. */
+    .card__num { margin: 0; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums lining-nums; }
+    .card__rest { font-family: var(--font-sans); font-size: var(--text-s); color: var(--text-muted); }
     .card__note, .card__sub { margin: 0; font-size: var(--text-xs); color: var(--text-muted); }
-    /* The one amber of the screen (S1): what is late and asks for a hand. */
-    .card__urgent { color: var(--signal-urgent-strong); }
+    .card__num + .card__note, .card__num + .card__sub { margin-block-start: var(--space-xs); }
+    /* The one amber of the screen (S1), with its step of weight (rule 23): what is late and asks for a hand. */
+    .card__urgent { color: var(--signal-urgent-strong); font-weight: var(--signal-urgent-weight); }
     /* The company's fiscal data missing (ADR-295): one line on top, its verb beside it. */
     .fiscal-notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-xs) var(--space-m); padding: var(--space-s) var(--space-m); border-inline-start: var(--line-bar) solid var(--text-color); border-radius: var(--radius-m); background: var(--bg-ultra-light); }
     .fiscal-notice--urgent { border-inline-start-color: var(--signal-urgent); }
@@ -1914,14 +1919,15 @@
     .card__season { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: var(--space-xs); }
     .card__empty { margin: var(--space-xs) 0 0; font-size: var(--text-s); color: var(--text-muted); }
     /* One grid for the rows of a card (rows are subgrids): amounts and verbs in columns. */
-    .card__rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-s); margin: var(--space-s) 0 0; padding: 0; list-style: none; }
-    .card__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    .card__rows { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: var(--space-m); margin: var(--space-m) 0 0; padding: 0; list-style: none; }
+    .card__row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; padding-block: var(--space-s); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    .card__row:last-child { border-block-end: var(--line-hairline) solid var(--border-color-light); }
     .card__what { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: start; cursor: pointer; display: flex; flex-direction: column; min-inline-size: 0; }
     .card__what:hover .card__who { opacity: 0.75; }
     .card__who { font-size: var(--text-s); font-weight: 500; color: var(--text-color); overflow-wrap: anywhere; }
     .card__city { font-weight: 400; color: var(--text-muted); }
     .card__why { font-size: var(--text-xs); color: var(--text-muted); }
-    .card__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+    .card__amt { font-size: var(--text-s); font-weight: 500; color: var(--text-color); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
     .card__acts { display: inline-flex; gap: var(--space-s); justify-content: flex-end; }
     /* A row's verb is a word, not a box (Marco, 29-11: «Ha pagado» was huge
        in a hand). Drawn small, the same in every row of Cuentas; the 44 px
@@ -1942,7 +1948,7 @@
       --btn-text-decoration: none;
       --btn-text-decoration-hover: none;
     }
-    .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-xs); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: none;}
+    .card__more { appearance: none; border: 0; background: none; padding: 0; margin-block-start: var(--space-s); font: inherit; font-size: var(--text-xs); color: var(--text-muted); text-align: start; cursor: pointer; text-decoration: none;}
     .card__more:hover { color: var(--text-color); }
     .card__sum { margin-block-start: var(--space-s); }
     /* ── 3 · by tour and show ── */
@@ -1950,13 +1956,20 @@
     .res__season { font-size: var(--text-xs); color: var(--text-muted); margin-inline-start: auto; }
     .res__wrap { overflow-x: auto; }
     .res__table { inline-size: 100%; border-collapse: collapse; font-size: var(--text-s); }
-    .res__table th, .res__table td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); text-align: start; font-weight: 400; }
-    .res__table thead th { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); }
+    /* A ledger page: the head ruled in the darker hairline, each show a ruled
+       line, its lines (tours) indented and muted under it, «Queda» the column
+       in ink. */
+    .res__table th, .res__table td { padding: var(--space-s); border-block-end: var(--line-hairline) solid var(--border-color-light); text-align: start; font-weight: 400; }
+    .res__table :is(th, td):first-child { padding-inline-start: 0; }
+    .res__table :is(th, td):last-child { padding-inline-end: 0; }
+    .res__table thead th { padding-block: var(--space-xs); font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); border-block-end-color: var(--border-color-dark); }
     .res__table .res__num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
     .res__row th { font-family: var(--font-sans); font-size: var(--text-s); letter-spacing: 0; text-transform: none; font-weight: 500; color: var(--text-color); }
-    .res__row--line th { padding-inline-start: var(--space-m); font-weight: 400; }
-    .res__row--line td { color: var(--text-muted); }
-    .res__left { font-weight: 500; }
+    .res__row td { color: var(--text-muted); }
+    .res__table .res__row--line th { padding-inline-start: var(--space-m); font-weight: 400; color: var(--text-muted); }
+    .res__row--line :is(th, td) { padding-block: var(--space-xs); }
+    .res__table .res__row .res__left { font-weight: 500; color: var(--heading-color); }
+    .res__table .res__row--line .res__left { font-weight: 400; color: var(--text-color); }
     .res__link { color: inherit; text-decoration: none; }
     .res__link:hover { opacity: 0.75; }
     /* Calm (S8, ADR-283): one column at the reading measure, centred, as in every lens. */
@@ -1973,7 +1986,7 @@
     .att__who:hover { opacity: 0.75; }
     .att__ctx { font-size: var(--text-s); color: var(--text-muted); }
     .att__why { inline-size: 100%; font-size: var(--text-xs); color: var(--text-muted); }
-    .att__amt { font-size: var(--text-s); font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
+    .att__amt { font-size: var(--text-s); font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text-color); white-space: nowrap; text-align: end; }
 
     /* ── 4 · the ledger ── */
     .ledger { display: flex; flex-direction: column; gap: var(--space-s); scroll-margin-block-start: var(--space-l); }
@@ -1985,14 +1998,21 @@
     .ledger__filters :global(button) { white-space: nowrap; flex-shrink: 0; }
     .ledger__scope { align-self: center; font-size: var(--text-xs); color: var(--text-muted); }
     .ledger__count { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-faint); margin-inline-start: var(--space-2xs); }
+    /* The book: a head ruled in the darker hairline, rows ruled in the light
+       one, air enough that two lines of a row never touch the next. Money
+       in the body face, tabular and to the right (the same figures as the
+       cards above); what is still owed in ink and a step of weight. */
     .book { inline-size: 100%; border-collapse: collapse; font-size: var(--text-s); }
-    .book th { text-align: start; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); padding: var(--space-2xs) var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); }
-    .book td { padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
+    .book th { text-align: start; font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 400; letter-spacing: var(--tracking-m); text-transform: uppercase; color: var(--text-faint); padding: var(--space-xs) var(--space-s); border-block-end: var(--line-hairline) solid var(--border-color-dark); }
+    .book td { padding: var(--space-s); border-block-end: var(--line-hairline) solid var(--border-color-light); vertical-align: baseline; }
     .book .book__collect { padding-inline-start: var(--space-m); white-space: nowrap; }
     .book__acts { display: inline-flex; gap: var(--space-s); margin-inline-start: var(--space-xs); vertical-align: middle; }
-    .book .book__num { text-align: end; font-family: var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; }
-    .book__row:hover, .book__row.is-open { background: color-mix(in oklch, var(--bg-light) 55%, transparent); }
+    .book .book__num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .book td.book__num { color: var(--text-muted); }
+    .book td.book__owed { color: var(--text-color); font-weight: 500; }
+    .book__row { scroll-margin-block: var(--space-xl); cursor: pointer; transition: background-color var(--duration-fast) var(--transition-timing); }
+    .book__row:hover { background: var(--bg-box); }
+    .book__row.is-open { background: var(--bg-box-hover); }
     .book__date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
     .book__fns, .book__city, .book__faint { color: var(--text-faint); }
     .book__toggle { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); font-weight: 500; cursor: pointer; text-align: start; }
@@ -2005,17 +2025,21 @@
     .book__chip { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
     .book__fee { appearance: none; border: 0; background: none; padding: 0; font: inherit; color: var(--text-color); cursor: pointer; }
     .book__fee:hover { opacity: 0.75; }
-    .book__group th { padding-block-start: var(--space-m); text-transform: none; letter-spacing: 0; }
-    .book__obra { display: inline-flex; align-items: center; gap: var(--space-xs); border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-sans); font-size: var(--text-s); color: var(--text-color); cursor: pointer; }
+    .book__group th { padding-block: var(--space-l) var(--space-xs); text-transform: none; letter-spacing: 0; border-block-end-color: var(--border-color-dark); }
+    .book__obra { display: inline-flex; align-items: center; gap: var(--space-xs); border: 0; background: none; padding: 0; font: inherit; font-family: var(--font-sans); font-size: var(--text-s); font-weight: 500; color: var(--heading-color); cursor: pointer; }
+    .book__obra:not(:disabled):hover { opacity: 0.75; }
     .book__obra:disabled { cursor: default; }
     .book__dot { inline-size: 0.5rem; block-size: 0.5rem; border-radius: var(--radius-circle); background: var(--c); }
 
     .mny__expense-totals { display: flex; flex-wrap: wrap; gap: var(--space-m); font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); }
     .mny__expenses { display: flex; flex-direction: column; }
-    .mny__expenses li { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto; gap: var(--space-m); align-items: baseline; padding: var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); font-size: var(--text-s); }
+    .mny__expenses { border-block-start: var(--line-hairline) solid var(--border-color-dark); }
+    .mny__expenses li { display: grid; grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto; gap: var(--space-m); align-items: baseline; padding: var(--space-s) var(--space-xs); border-block-end: var(--line-hairline) solid var(--border-color-light); font-size: var(--text-s); transition: background-color var(--duration-fast) var(--transition-timing); }
+    .mny__expenses li:hover { background: var(--bg-box); }
     /* An expense is money out in ink, not in red (S1: red is a clash). */
     .mny__expenses--rm li { grid-template-columns: minmax(8rem, 0.8fr) minmax(12rem, 2fr) minmax(6rem, 0.7fr) auto auto; }
-    .mny__expenses strong { font-family: var(--font-mono); font-size: var(--text-xs); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text-color); }
+    /* The amount as the book's: body face, tabular, to the right, in ink. */
+    .mny__expenses strong { font-size: var(--text-s); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; color: var(--text-color); }
     .mny__income-amt::before { content: "+ "; }
     .mny__expense-category { color: var(--text-faint); font-family: var(--font-mono); font-size: var(--text-xs); text-transform: lowercase; }
     .mny__expense-description { color: var(--text-color); }
@@ -2023,7 +2047,7 @@
     .mny__owed { display: flex; flex-direction: column; gap: var(--space-s); margin-block-end: var(--space-l); }
     .mny__owed-person { display: flex; flex-direction: column; }
     .mny__owed-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-s); margin: 0; padding-inline: var(--space-xs); font-size: var(--text-s); }
-    .mny__owed-total { font-family: var(--font-mono); font-size: var(--text-xs); font-variant-numeric: tabular-nums; color: var(--text-muted); }
+    .mny__owed-total { font-size: var(--text-s); font-variant-numeric: tabular-nums; color: var(--text-muted); }
     .mny__cell-date { font-family: var(--font-mono); font-size: var(--text-xs); color: var(--text-muted); white-space: nowrap; }
 
 .mny__dialog-who { font-size: var(--text-s); color: var(--text-muted); }
@@ -2044,10 +2068,10 @@
       .res__table .res__row th, .res__table .res__row td { padding: 0; border: 0; }
       .res__row th { grid-column: 1 / 3; grid-row: 1; overflow-wrap: anywhere; }
       .res__table .res__row .res__left { grid-column: 3; grid-row: 1; }
+      .res__row--line { padding-inline-start: var(--space-s); }
       .res__table .res__row td:not(.res__left) { grid-row: 2; text-align: start; font-size: var(--text-xs); color: var(--text-muted); }
       .res__table .res__row td:not(.res__left)::before { content: attr(data-label); display: block; color: var(--text-faint); }
-      .res__row--line th { padding-inline-start: var(--space-s); }
-      .card { padding: var(--space-s); }
+      .cards { gap: var(--space-l); }
       /* In a hand the verb goes under the amount, at the row's end (ADR-248). */
       .card__rows, .att__list { grid-template-columns: minmax(0, 1fr) auto; }
       .card__what, .att__what { grid-row: span 2; }
@@ -2067,12 +2091,7 @@
       .book__date { grid-column: 1; grid-row: 2; }
       /* In a hand the deal's certainty stays (review M2), and the amount says what it is. */
       .book__row .book__status { display: block; grid-column: 2; grid-row: 2; justify-self: start; }
-      .book__row .book__num[data-label]::before { content: attr(data-label) "\00a0"; font-size: var(--text-xs); color: var(--text-muted); }
-      /* With the phone scale (ADR-145 § 4) a row's amount went mono at 14 and
-         outweighed the venue beside it. It reads in the body face, in
-         tabular figures, at the row's size; the date stays mono at the label
-         step (fase 2). */
-      .book .book__num { font-family: var(--font-sans); font-variant-numeric: tabular-nums; }
+      .book__row .book__num[data-label]::before { content: attr(data-label) "\00a0"; font-size: var(--text-xs); font-weight: 400; color: var(--text-muted); }
       .book__collect { grid-column: 3; grid-row: 2; justify-self: end; }
       .book .book__collect { padding-inline-start: 0; }
       .book__doc, .book__row .book__num:nth-of-type(6), .book__owed { display: none; }

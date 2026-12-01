@@ -71,7 +71,7 @@
   }: Props = $props();
 
   const queryClient = useQueryClient();
-  const teamQuery = createQuery(ownedStore(() => teamQueryOptions([workspaceId])));
+  const teamQuery = createQuery(ownedStore(() => teamQueryOptions(workspaceId ? [workspaceId] : [])));
 
   /** The words as this sheet last saw them: the feed row is a snapshot the
       dialog holds, so a write updates the copy here instead of waiting for it. */

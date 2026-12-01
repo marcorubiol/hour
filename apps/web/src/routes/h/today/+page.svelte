@@ -34,6 +34,9 @@
   import StartList from '$lib/components/desk/StartList.svelte';
   import { startTarget, type StartPhase } from '$lib/first-day';
   import DeskDay from '$lib/components/desk/DeskDay.svelte';
+  import TourStrip from '$lib/components/desk/TourStrip.svelte';
+  import { tourDayShown, tourMarks, tourStrip, type TourLine, type TourStripDay } from '$lib/tour-strip';
+  import { peekHref } from '$lib/peek';
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
@@ -104,7 +107,7 @@
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
   import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
-  import { perfDayKey, perfWorkspaceId, type SlipKind } from '$lib/month-events';
+  import { perfDayKey, perfWorkspaceId, type PerformanceEvent, type SlipKind } from '$lib/month-events';
   import { clashesInSeason, seasonWindow } from '$lib/season';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import { seasonAvailabilityQueryOptions } from '$lib/planner-feeds.svelte';
@@ -315,6 +318,45 @@
       (s) => (!s.date_id || !notMine.has(s.date_id)) && (scope.isEmpty || scopedProjectIds.has(s.project_id) || scope.workspaceIds.includes(s.workspace_id)),
     );
   });
+  /* LA GIRA EN HOY (tarea 184): inside a tour, a strip of its days above the
+     piece («día 3 de 5») and a step onto a day to come; outside one, null and
+     nothing drawn. The pulse reads performances from today on, so the days
+     already lived of the tour are one more read, two weeks back, asked only
+     when today or tomorrow has something (a tour cannot hold today
+     otherwise). Same params as the pulse's (rosters for the person axis). */
+  let tourNear = $derived(todayPoints.length > 0 || agendaPoints(pulseInput, plusDays(today, 1)).length > 0);
+  const tourPastQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['tour-past-performances', today] as const,
+      enabled: tourNear && !scopeUnresolved,
+      staleTime: 30 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: PerformanceEvent[] }>(
+          `/api/performances?status=any&from=${plusDays(today, -13)}&to=${plusDays(today, -1)}&limit=200&rosters=1`,
+          signal,
+        ),
+    })),
+  );
+  let tourLines = $derived<TourLine[]>(lineIndex.filter((l) => l.kind === 'tour').map((l) => ({ id: l.id, name: l.name, projectId: l.projectId })));
+  /** The day of the tour the piece shows instead of today; null is today. */
+  let selectedTourDay = $state<string | null>(null);
+  let tour = $derived.by(() => {
+    if (scopeUnresolved || !feeds.settled || !tourNear) return null;
+    const past = scopePulseInput({ ...rawPulseInput, performances: $tourPastQuery.data?.items ?? [], dates: [] }, scope).performances;
+    const { marks, names } = tourMarks({ ...pulseInput, performances: [...past, ...pulseInput.performances] }, { tourLines, stays: hoyStays });
+    return tourStrip(marks, today, selectedTourDay, names);
+  });
+  /** A day to come steps the piece when it has something to draw; else its day sheet opens. */
+  const tourSteps = (d: TourStripDay) => d.isToday || (!d.past && agendaPoints(pulseInput, d.iso).length > 0);
+  let shownDay = $derived.by(() => {
+    const d = tourDayShown(tour, selectedTourDay);
+    return d && agendaPoints(pulseInput, d).length > 0 ? d : null;
+  });
+  /* The day shown, drawn by the same piece: its agenda on the viewer's real
+     clock (what comes is counted from now), its own trips that are not
+     yours; today's hotel, board and «mañana» stay with today. */
+  let shownAgenda = $derived(shownDay ? dayAgenda(pulseInput, shownDay, clockNow) : null);
+  let shownAlso = $derived(shownDay ? theirTrips(pulseInput, shownDay) : []);
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -1239,6 +1281,34 @@
   <div class="desk__grid">
     <div class="desk__col desk__col--pass">
       <div class="slot slot--next" data-slot="day" data-help-step="desk-next">
+        {#if tour}
+          <TourStrip
+            strip={tour}
+            onselect={(iso) => (selectedTourDay = iso)}
+            steps={tourSteps}
+            dayHref={(iso) => peekHref({ kind: 'day', day: iso }, page.url)}
+            {today}
+            {locale}
+          />
+        {/if}
+        {#if shownDay && shownAgenda}
+          <DeskDay
+            agenda={shownAgenda}
+            day={shownDay}
+            now={clockNow}
+            workspaces={feeds.workspaces}
+            settled={feeds.settled && !scopeUnresolved}
+            errored={feeds.errored}
+            onretry={retryFailed}
+            {today}
+            {viewerTz}
+            updatedAt={feeds.updatedAt || null}
+            {slipCtx}
+            {me}
+            also={shownAlso}
+            {locale}
+          />
+        {:else}
         <DeskDay
           {agenda}
           todayHad={hadToday}
@@ -1261,6 +1331,7 @@
           bind:hurry
           {locale}
         />
+        {/if}
       </div>
       {#if closeBolo?.bolo.project && closeBolo.money.fee !== null}
         <div class="desk__slot" data-slot="day">
@@ -1363,6 +1434,13 @@
     }
     .desk__composer {
       margin-block-end: var(--space-s);
+    }
+    /* The tour's strip (tarea 184) sits right above the piece; alone, the piece. */
+    .slot--next {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+      min-inline-size: 0;
     }
     .desk--calm .desk__composer {
       max-inline-size: var(--calm-measure);

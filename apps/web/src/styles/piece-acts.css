@@ -152,7 +152,9 @@
   .piece__chat::after {
     content: '';
     position: absolute;
-    inset: calc(-1 * var(--space-xs));
+    /* Centred, never smaller than the touch target (each axis against its
+       own side of the box: a wide unread capsule keeps its width). */
+    inset: min(0px, calc((100% - var(--touch-target)) / 2));
   }
   .piece__chat:hover {
     background: var(--surface-focus-act-hover);

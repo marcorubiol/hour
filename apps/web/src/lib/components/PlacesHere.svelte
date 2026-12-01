@@ -32,7 +32,7 @@
   let { workspaceId, venueId = null, city = null, locale }: Props = $props();
 
   let ctx = $derived({ venueIds: [venueId], cities: [city] });
-  const query = createQuery(ownedStore(() => companyPlacesQuery([workspaceId], locale, ctx)));
+  const query = createQuery(ownedStore(() => companyPlacesQuery(workspaceId ? [workspaceId] : [], locale, ctx)));
   let here = $derived(placesFor(($query.data?.items ?? []) as CompanyPlace[], ctx));
 
   const said = (p: CompanyPlace) => {

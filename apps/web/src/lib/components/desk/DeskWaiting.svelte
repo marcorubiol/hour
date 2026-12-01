@@ -15,6 +15,14 @@
    * with one name. The red is the block's, once (ADR-139 § 6): «3
    * vencidas» in the head; a row says «vencido» in its own ink. The «+» of
    * Hoy lives in this head (ADR-203 § 1), where what it makes appears.
+   *
+   * THE CUE (186; Marco, 29-11: hard to read at a glance, why a row is here
+   * and what it wants). Every row opens with what it asks of you, one word
+   * on the titles' left edge («Responder», «Reclamar», «Decidir», «Tarea»),
+   * so the list reads down as a list of acts; a late row says «vencido»
+   * there, carries an ink rule, and the late ones stand apart from the rest.
+   * The faint verb that closed the row said the cue again: gone, the row is
+   * still the door.
    */
   import type { Snippet } from 'svelte';
   import { lensOn } from '$lib/lenses.svelte';
@@ -194,7 +202,7 @@
     effectiveKind ? waiting.rows.filter((i) => waitingKind(i) === effectiveKind) : shown,
   );
   /* Only what is drawn claims it: a hidden overdue row cannot hold it. */
-  let firstOverId = $derived(filteredRows.find((i) => i.overdue)?.id ?? null);
+  let firstOverId = $derived(filteredRows.find((i) => isLate(i))?.id ?? null);
   const urgent = urgentClaim(() => (amber && firstOverId ? -1 : null));
   const pillWord = (kind: WaitingKind, n: number) => t(`desk.pill_${kind}_${n === 1 ? 'one' : 'many'}`, locale);
   const runHref = (run: DeskRun) => run.items[0]?.href ?? LENS_HREF[run.concern];
@@ -225,6 +233,15 @@
     if (i.overdue) return t('desk.due_overdue', locale);
     return forDay(i.day);
   }
+  /** What the row asks of you, in one word (186): a task is a task; the rest say their verb. */
+  function cueOf(i: DeskItem): string {
+    if (i.concern === 'task') return t('desk.concern_task', locale);
+    if (i.verbKey) return t(`desk.verb_${i.verbKey}`, locale);
+    return t(`desk.concern_${i.concern}`, locale);
+  }
+  /** Late, as `whenOf` says «vencido»: then the cue says it, and the meta does not repeat it. */
+  const isLate = (i: DeskItem) =>
+    i.concern === 'task' ? i.dueLabel === 'overdue' : !i.repliedAt && !i.isProposal && Boolean(i.day) && i.overdue;
   const subjectHref = (i: DeskItem) => i.href ?? (i.concern === 'conversation' ? conversationHref(i) : null);
 
   /* The row is a sentence (Marco, 23-11-2026): who and what, around the name,
@@ -257,16 +274,21 @@
     }
     return out;
   }
+  /* The late ones first (`rankWaiting`'s tier 0), then a breath before the rest. */
+  let entries = $derived(grouped(filteredRows));
+  const lateEntry = (e: Entry | undefined) => Boolean(e?.item && isLate(e.item));
   function goingToAll() {
     for (const c of calls) onanswer?.(c, 'going');
   }
 </script>
 
-{#snippet row(item: DeskItem)}
-  {@const when = whenOf(item)}
+{#snippet row(item: DeskItem, split: boolean = false)}
+  {@const late = isLate(item)}
+  {@const when = late && !isGhost(item) ? '' : whenOf(item)}
   {#if isGhost(item)}
     <li class="row row--ai row--has-acts">
       <div class="row__body">
+        <span class="row__cue">{t('desk.concern_task', locale)}</span>
         <div class="row__head">
           <span class="row__title">{item.subject}</span>
         </div>
@@ -301,12 +323,19 @@
     <li
       class="row row--{item.concern}"
       class:row--door={Boolean(href)}
-      class:row--over={item.overdue}
+      class:row--over={late}
+      class:row--split={split}
       class:row--proposal={item.isProposal}
       class:row--chat={line !== null}
       class:row--has-acts={hasInlineActs}
     >
       <div class="row__body" data-testid={line ? 'desk-chat' : undefined}>
+        <span class="row__cue"
+          >{cueOf(item)}{#if late}<span class="row__meta-sep" aria-hidden="true">{' · '}</span><span
+              class="row__late"
+              class:row__when--over={amber && item.id === firstOverId && urgent.holds}>{t('desk.due_overdue', locale)}</span
+            >{/if}</span
+        >
         <div class="row__head">
           {#if say.before}<span class="row__say">{say.before}</span>{/if}
           {#if href}
@@ -336,7 +365,7 @@
             {/each}
             {#if when}
               {#if ctxParts.length > 0}<span class="row__meta-sep" aria-hidden="true">·</span>{/if}
-              <span class="row__meta-when" class:row__when--over={item.overdue && amber && item.id === firstOverId && urgent.holds}>{when}</span>
+              <span class="row__meta-when">{when}</span>
             {/if}
           </div>
         {/if}
@@ -408,13 +437,6 @@
               disabled={deciding !== null}
               onclick={() => ondecide(item)}>{t('desk.decision_release', locale)}</button
             >
-          {:else if href && item.verbKey && item.verbKey !== 'calendar_proposal'}
-            <!-- One word when the row opens: what you will do there. The name is
-                 already the link, so the word is the same door for the eye
-                 only (no second stop for the keyboard). -->
-            <a class="row__act row__act--main row__verb btn--secondary btn--xs" {href} tabindex="-1" aria-hidden="true"
-              >{t(`desk.verb_${item.verbKey}`, locale)}</a
-            >
           {/if}
         </span>
       </div>
@@ -454,6 +476,7 @@
 {#snippet callsRow()}
   <li class="row row--decision row--has-acts" data-testid="desk-calls">
     <div class="row__body">
+      <span class="row__cue">{t('desk.verb_answer', locale)}</span>
       <div class="row__head">
         <span class="row__title">{t('desk.calls_many', locale, { n: calls.length })}</span>
       </div>
@@ -559,7 +582,7 @@
     {/if}
   {:else if effectiveKind || rows > 0}
     <ul class="list" data-testid="desk-waiting-rows">
-      {#each grouped(filteredRows) as e (e.key)}{#if e.item}{@render row(e.item)}{:else}{@render callsRow()}{/if}{/each}
+      {#each entries as e, i (e.key)}{#if e.item}{@render row(e.item, i > 0 && lateEntry(entries[i - 1]) && !lateEntry(e))}{:else}{@render callsRow()}{/if}{/each}
       {#if !effectiveKind}{@render ghostRows(ghosts)}{/if}
     </ul>
     {#if effectiveKind}
@@ -681,6 +704,14 @@
   .row--wait {
     display: block;
   }
+  /* Late: an ink rule on the box's leading edge (the amber stays the one
+     word's, ADR-284), and the rows after the late ones take a breath. */
+  .row--over {
+    box-shadow: inset var(--line-thin) 0 0 var(--border-color-dark);
+  }
+  .row--split {
+    margin-block-start: var(--space-s);
+  }
   /* Center body: unified title + optional 1-line excerpt + quiet metadata line. */
   .row__body {
     grid-area: body;
@@ -688,6 +719,19 @@
     flex-direction: column;
     gap: var(--space-2xs);
     min-inline-size: 0;
+  }
+  /* The cue: what the row asks, first, in the body's face (no mono). */
+  .row__cue {
+    font-size: var(--text-xs);
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--text-muted);
+  }
+  .row__cue::first-letter {
+    text-transform: uppercase;
+  }
+  .row__late {
+    color: var(--text-color);
   }
   .row__head {
     display: flex;
@@ -790,10 +834,6 @@
     font-size: var(--text-s);
     line-height: 1.35;
     color: var(--text-color);
-  }
-  .row__verb {
-    text-transform: lowercase;
-    text-decoration: none;
   }
   .row__acts {
     display: inline-flex;

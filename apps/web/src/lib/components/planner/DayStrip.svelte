@@ -210,15 +210,20 @@
                  twice as clear. -->
             {#each t.spans as sp, i (i)}
               <!-- A departure right after another (the metro at 9h20, the
-                   train at 9h55) leaves its hour to the first one (Neon B2). -->
+                   train at 9h55) leaves its hour to the first one (Neon B2).
+                   And a departure whose gap is too narrow for its hour says
+                   nothing: printed, it sat on the bar before it («9h50»
+                   over the van's first stage, Neon M5, 181). -->
               {@const prev = t.spans[i - 1]}
-              {@const onA = (prev ? pct(sp.from, win) - pct(prev.from, win) < 8 : false) || t.marks.some((m) => Math.abs(m.at - sp.from) < 0.01)}
+              {@const onA =
+                (prev ? pct(sp.from, win) - pct(prev.from, win) < 8 || pct(sp.from, win) - pct(prev.to, win) < 8 : false) ||
+                t.marks.some((m) => Math.abs(m.at - sp.from) < 0.01)}
               {@const next = t.spans[i + 1]}
               <!-- TWO BARS CLOSE TOGETHER (a trip's stages: the train lands at
                    10h40, the car leaves at 11h) cannot both print an hour in
-                   the gap. The departure that follows keeps it; the arrival
-                   before it is in the list under the strip. -->
-              {@const crowded = next ? pct(next.from, win) - pct(sp.to, win) < 8 : false}
+                   the gap: under room for one, neither; under room for two,
+                   only the departure. Both are in the list under the strip. -->
+              {@const crowded = next ? pct(next.from, win) - pct(sp.to, win) < 16 : false}
               {@const onB = crowded || t.marks.some((m) => Math.abs(m.at - sp.to) < 0.01)}
               <span
                 class="ds__b"

@@ -28,13 +28,19 @@
 
 <style>
   @layer components {
-    .rsum { display: grid; gap: var(--space-2xs); margin: 0; font-size: var(--text-s); }
-    .rsum div { display: flex; justify-content: space-between; gap: var(--space-s); padding-block-start: var(--space-2xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    /* A ledger's subtraction: one ruled line per term, the word to the left,
+       the figure to the right in tabular figures (so the operators and the
+       units line up down the column), and the result under a rule in ink. */
+    .rsum { display: grid; margin: 0; font-size: var(--text-s); }
+    .rsum div { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-s); padding-block: var(--space-xs); border-block-start: var(--line-hairline) solid var(--border-color-light); }
+    .rsum div:last-child { border-block-end: var(--line-hairline) solid var(--border-color-light); }
     .rsum dt { color: var(--text-muted); }
-    .rsum dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-    .rsum .rsum__sub { border: 0; padding: 0; font-size: var(--text-xs); }
+    .rsum dd { margin: 0; color: var(--text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    /* «of which, other income»: under its line, indented, without a rule of its own. */
+    .rsum .rsum__sub { border-block-start: 0; padding-block-start: 0; font-size: var(--text-xs); }
     .rsum .rsum__sub dt { padding-inline-start: var(--space-s); }
+    .rsum .rsum__sub dd { color: var(--text-muted); }
     .rsum .rsum__left { border-block-start-color: var(--text-color); font-weight: 500; }
-    .rsum .rsum__left dt { color: var(--text-color); }
+    .rsum .rsum__left :is(dt, dd) { color: var(--heading-color); }
   }
 </style>

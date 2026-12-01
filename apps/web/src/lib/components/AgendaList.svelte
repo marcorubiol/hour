@@ -731,9 +731,18 @@
           {/each}
           {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
           {#each awayLines(day) as a (a.key)}
-            <p class="away-line ag__away" class:away-line--tent={a.tentative}>
+            <!-- An absence is a door too (181): it opens its day, where the
+                 reason and who it leaves out are said. -->
+            <svelte:element
+              this={onDayOpen ? 'button' : 'p'}
+              class="away-line ag__away"
+              class:ag__away--door={Boolean(onDayOpen)}
+              class:away-line--tent={a.tentative}
+              data-testid="agenda-away"
+              {...onDayOpen ? { type: 'button', onclick: () => onDayOpen?.(day) } : {}}
+            >
               <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-            </p>
+            </svelte:element>
           {/each}
         </div>
         <!-- A div, not an <aside>: a landmark inside <main> nobody reaches (axe). -->
@@ -1119,6 +1128,21 @@
     }
     .ag__away {
       padding: 0;
+    }
+    .ag__away--door {
+      display: block;
+      border: 0;
+      background: none;
+      text-align: start;
+      cursor: pointer;
+    }
+    .ag__away--door:hover .away-line__who {
+      color: var(--text-color);
+    }
+    @media (pointer: coarse) {
+      .ag__away--door {
+        min-block-size: var(--touch-target);
+      }
     }
 
     /* Three free nights or more: one line, where they begin. */
