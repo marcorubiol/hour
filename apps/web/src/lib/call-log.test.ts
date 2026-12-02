@@ -90,10 +90,11 @@ describe('callTargetWho', () => {
     expect(callTargetWho({ ...base, kind: 'organization', name: 'La Llotja', org_kind: 'theatre', city: 'Lleida' }, 'es')).toEqual({
       shape: 'organization',
       words: ['sala', 'Lleida'],
+      kind: 'theatre',
     });
   });
   it('someone of the team says so', () => {
-    expect(callTargetWho({ ...base, team: true, house: 'X', city: 'Y' }, 'es')).toEqual({ shape: 'person', words: ['del equipo'] });
+    expect(callTargetWho({ ...base, team: true, house: 'X', city: 'Y' }, 'es')).toEqual({ shape: 'person', words: ['del equipo'], home: true });
   });
 });
 

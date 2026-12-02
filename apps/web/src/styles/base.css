@@ -1368,24 +1368,57 @@
     align-items: center;
   }
 
-  /* Avatar skeleton — circle with image or auto-derived initials. */
+  /* Avatar (ADR-324) — a person: a circle with a photo or the calm face,
+     never letters. The house ring is drawn outside the circle; its slot
+     takes the paper the face sits on (`--avatar-paper`). */
   .avatar {
+    --avatar-paper: var(--bg);
+    position: relative;
     display: inline-flex;
-    align-items: center;
-    justify-content: center;
+    flex-shrink: 0;
     inline-size: var(--avatar-size);
     block-size: var(--avatar-size);
-    border-radius: 50%;
-    font-weight: 500;
-    font-size: calc(var(--avatar-size) * 0.4);
-    background: var(--avatar-bg);
-    color: var(--avatar-color);
+    border-radius: var(--radius-circle);
+    background: var(--avatar-bg, color-mix(in oklch, var(--text-color) 11%, var(--bg-ultra-light)));
+    color: var(--avatar-color, var(--text-muted));
+    box-shadow: inset 0 0 0 var(--line-hairline) color-mix(in oklch, var(--text-color) 10%, transparent);
     user-select: none;
-    flex-shrink: 0;
+  }
+  .avatar__photo {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    border-radius: inherit;
     object-fit: cover;
-    overflow: hidden;
+  }
+  /* The calm face: closed eyes in ink, the cheeks a breath of it. */
+  .avatar__calm {
+    inline-size: 100%;
+    block-size: 100%;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+  }
+  .avatar__calm circle {
+    fill: currentColor;
+    stroke: none;
+    opacity: 0.18;
+  }
+  /* The house ring: a slot of paper, then a ring of ink at 60 %, both
+     proportional to the circle (ADR-324). */
+  .avatar--home {
+    --_gap: max(1.5px, calc(var(--avatar-size) * 0.055));
+    --_ring: max(1.25px, calc(var(--avatar-size) * 0.045));
+    box-shadow:
+      0 0 0 var(--_gap) var(--avatar-paper),
+      0 0 0 calc(var(--_gap) + var(--_ring)) color-mix(in oklch, var(--text-color) 60%, var(--avatar-paper));
   }
 
+  .avatar--2xs {
+    --avatar-size: 1.25rem;
+  }
   .avatar--xs {
     --avatar-size: 1.5rem;
   }
@@ -1398,37 +1431,16 @@
   .avatar--l {
     --avatar-size: 3rem;
   }
-
-  .avatar--neutral {
-    --avatar-bg: var(--tone-neutral-bg);
-    --avatar-color: var(--tone-neutral-fg);
+  /* A row of faces (the team of a bolo): they overlap by a sixth, and the
+     house ring is the seam between them. */
+  .avatar-stack {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    padding-inline-start: 0.1875rem;
   }
-  .avatar--primary {
-    --avatar-bg: var(--tone-primary-bg);
-    --avatar-color: var(--tone-primary-fg);
-  }
-  .avatar--info {
-    --avatar-bg: var(--tone-info-bg);
-    --avatar-color: var(--tone-info-fg);
-  }
-  .avatar--success {
-    --avatar-bg: var(--tone-success-bg);
-    --avatar-color: var(--tone-success-fg);
-  }
-  .avatar--warning {
-    --avatar-bg: var(--tone-warning-bg);
-    --avatar-color: var(--tone-warning-fg);
-  }
-  .avatar--danger {
-    --avatar-bg: var(--tone-danger-bg);
-    --avatar-color: var(--tone-danger-fg);
-  }
-  /* The frame's paper (ADR-303): drawn like the controls beside it, a
-     hairline ring on raised paper, so a face never weighs more than a lupa. */
-  .avatar--paper {
-    --avatar-bg: var(--bg-ultra-light);
-    --avatar-color: var(--text-muted);
-    border: var(--line-hairline) solid var(--border-color-dark);
+  .avatar-stack > * + * {
+    margin-inline-start: calc(var(--avatar-size, 1.5rem) / -6);
   }
 
   /* The avatar's signal (ADR-204): a dot on its lower edge, ringed in the

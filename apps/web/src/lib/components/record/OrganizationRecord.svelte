@@ -135,7 +135,7 @@
           title: c.project?.name ?? t('conversations.conversation', locale),
           mark: c.project
             ? { kind: 'project' as const, accent: accentVarFor(c.project), initials: c.project.initials }
-            : { kind: 'organization' as const },
+            : { kind: 'organization' as const, orgKind: organization?.kind ?? null },
           lead: chat.lead,
           last: chat.last,
           // The turn in words; without one, the relation in words.

@@ -25,11 +25,13 @@
     title: string;
     /** Persona (redondo) u organización (cuadrado); ADR-177 § 3. */
     shape?: 'person' | 'organization';
+    /** The organization's kind: the drawing in its square (ADR-324). */
+    kind?: string | null;
     /** Qué es y dónde, tras el nombre («sala», «Girona»). */
     words?: string[];
     /** Un hilo de un bolo: es nuestro, lleva el `IdentityMark` de su espectáculo. */
     mark?: { accent: string; initials?: string | null; name: string } | null;
-    /** Sin `mark`, un hilo de bolo aún lleva el monograma de trazo discontinuo. */
+    /** Un hilo del equipo: sin `mark`, lleva la cara del equipo, con su anillo (ADR-324). */
     group?: boolean;
     /** ISO del último movimiento y cómo se lee. */
     at?: string | null;
@@ -74,6 +76,7 @@
     href,
     title,
     shape = 'organization',
+    kind = null,
     words = [],
     mark = null,
     group = false,
@@ -114,8 +117,9 @@
   <span class="chat__mono"
     >{#if mark}<IdentityMark accent={mark.accent} initials={mark.initials} name={mark.name} size="var(--chat-mono)" />{:else}<ChatMonogram
         name={title}
-        {shape}
-        {group}
+        shape={group ? 'person' : shape}
+        {kind}
+        home={group}
       />{/if}</span
   >
   <span class="chat__name">

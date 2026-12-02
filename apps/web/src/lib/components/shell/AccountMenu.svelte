@@ -72,7 +72,7 @@
   triggerAttrs={{ 'data-help-return': '' }}
 >
   {#snippet trigger()}
-    <Avatar size="xs" name={userDisplayName || session.user?.email || workspaceSlug} signal={someoneElse} />
+    <Avatar home size="xs" name={userDisplayName || session.user?.email || workspaceSlug} signal={someoneElse} />
   {/snippet}
   {#snippet children({ close })}
     <AccountItems {workspaceSlug} {menuWorkspaceSlug} {inSettings} {rememberWorkingScope} {presence} {close} />

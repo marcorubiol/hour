@@ -80,6 +80,23 @@ Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el
 - [x] 199 Rider maestro versionado, ficha pública del espectáculo e historial (hecho 01-12; migración `20261201210000_master_rider_versions.sql`, `ProjectRiderSection.svelte`, `FichaPapers.svelte`, `/public/show/[token]`, endurecido con revisión adversaria de Neon): ficha pública sin login con el último rider vigente y descarga segura sin exponer rutas internas ni permitir cruce entre proyectos; versiones inmutables e historial en el espectáculo; snapshot por sala/función, aviso en azul `--suggest-*` si el maestro cambia y adaptaciones por sala.
 - [x] 200 Calendario de disponibilidad personal compartible (hecho 01-12; migración `20261201220000_availability_share.sql`, `CalendarSection.svelte`, `/public/availability/[token]`, endurecido con revisión adversaria de Neon): enlace revocable y rotable que muestra solo ocupado/libre (y opcionalmente la ciudad `ocupado · Sevilla`), filtrando proyectos borrados, serializando rotaciones concurrentes y sin revelar nunca qué haces, la sala ni el proyecto.
 
+## Marcas de identidad (Marco, 2026-12-02, ADR-324)
+
+Letras lo nuestro (la tarima de la compañía, la ficha del espectáculo), caras la gente (foto o cara en calma; anillo de
+casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de su tipo).
+
+- [ ] 202 Construido en la rama `claude/marcas-identidad` (ADR-324): falta revisarla en pantalla, integrarla y desplegar.
+- [ ] 203 Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
+  cara sale en la isla, el equipo y los hilos.
+- [ ] 204 La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
+  portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
+  datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
+- [ ] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
+  («Teatre…» sala, «Festival…» festival, «Ajuntament…» institución) y se confirme en un toque.
+- [ ] 206 Mirar a 20 px los dibujos de festival y de otra compañía; redibujar si no se leen.
+- [ ] 207 El logo de la compañía (Marco, 02-12, opcional): solo un símbolo cuadrado, en tinta, sobre la tarima; sin
+  símbolo, las letras. Un logo de palabra no cabe.
+
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 
 Análisis de producto y 40 propuestas, validadas enteras. Orden: tanda 1 (130 a 132, en producción desde `7c100d13`, ver CHANGELOG), tanda 2 (133 a 136, en producción desde `ebf4feda`, ver CHANGELOG), tanda 3 (137 a 139,

@@ -82,24 +82,38 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   segunda línea; si es la prisa de la pantalla, en ámbar y con un paso de peso («Salid en 20 min»). Ni pastilla ni
   «Salís a las…» debajo. La hoja dice la misma etiqueta que la tarjeta.
 
-### 7. El monograma del proyecto, solo cuando informa. DECIDIDO (enmendada por S7, ADR-286)
+### 7. Las marcas: letras lo nuestro, caras la gente, dibujos las organizaciones. DECIDIDO (ADR-324; antes S7, ADR-286)
 
-**Desde S7:** si todas las filas son de un proyecto (y la cabecera ya lo dice), las filas no lo repiten
-(`marksInform` en `$lib/utils/identity`); con mezcla, cada fila lo lleva. Dos formas, no tres: el monograma
-(`IdentityMark`) para lo tuyo, proyecto y espacio; iniciales grises en un círculo para la gente y las organizaciones de
-fuera (`ChatMonogram` y `Avatar`, con una sola regla de iniciales), y tu avatar en ese mismo gris. Lo de abajo es la
-regla de origen.
+**El sistema (Marco, 02-12, ADR-324).** Cuatro clases y ninguna se dibuja como otra:
+- **Letras = lo nuestro.** El espectáculo es su ficha 5:3 en mono con su tinte (ADR-210). La compañía es una
+  **tarima**: sus letras en la serif de titulares, en minúscula (`spaceName`), sobre una raya de tinta que corre bajo
+  los espectáculos que lleva (`mc VR`); sola, lleva sus letras o una palabra («mc Todo»). La tarima sobresale de lo que
+  lleva encima, nunca baja de 2 px y alinea todo por la línea base (serif, mono y sans); sus letras ocupan la medida de
+  la ficha (1, 2 o 3 letras, la misma). Una línea es la ficha de su espectáculo con una casilla cuadrada pegada, el
+  glifo de su tipo con un filete de su tono (`VR│→`). El bolo no tiene marca: lleva la del eje que falta.
+- **Círculo = persona** (`Avatar`). Su foto; sin foto, la cara en calma (ojos cerrados, sin boca: no supone pelo,
+  piel, edad ni género, y no mira). Nunca iniciales. Quien es de casa (tú, el equipo del espacio o de un bolo) lleva el
+  **anillo de casa** (una ranura del papel y un aro de tinta al 60 %); la gente de fuera, sin anillo. Tú, además, el
+  punto de presencia. Una organización «por libre» es una persona.
+- **Cuadrado = organización de fuera** (`ChatMonogram`): gris, con el dibujo de su tipo (`organization.kind`: sala,
+  festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Un dibujo por tipo, no por
+  organización. Sin logos.
+- **Sin caja = Hour:** la `h·` en azul de propuesta (ADR-322).
 
-Cada cosa de la pieza llena, del día y de las fichas lleva el monograma de su proyecto (`IdentityMark` mini, tres
-letras sobre su tinte). Sustituye a los cuadraditos de color. En una pieza estrecha va encima de la palabra, no al
-lado.
+**El tono es del espectáculo y de nada más.** Ni la compañía ni la gente tienen tono; un día de una compañía en la
+Temporada se marca en tinta. **Tamaños:** las fichas bajan a 12 (mini); personas y organizaciones nunca por debajo de
+20 (20 en pilas, 24 en filas, 32 en Conversaciones y la isla, 48 en Ajustes); en las filas densas no van.
+
+**Solo cuando informa (S7, ADR-286 § 1, sigue):** si todas las filas son de un proyecto (y la cabecera ya lo dice), las
+filas no lo repiten (`marksInform` en `$lib/utils/identity`); con mezcla, cada fila lo lleva. Cada cosa de la pieza
+llena, del día y de las fichas lleva el monograma de su proyecto (`IdentityMark` mini). En una pieza estrecha va encima
+de la palabra, no al lado.
 - **Por qué:** con varias compañías a la vez, de quién es cada cosa se lee antes que qué es. El color agrupa; el
-  monograma identifica (lo dice ya `tokens.css`, accents).
-- **Decisión:** 146, quinta vuelta; Marco cerró el diseño con ella.
+  monograma identifica. Y la forma dice qué clase de cosa es sin depender del color, que en Blanco y negro desaparece.
 - **La ficha de tres (ADR-210):** el monograma es siempre una casilla 5:3 (ancho = alto × 5/3) en mono, la misma con
   1, 2 o 3 caracteres y en todos los tamaños; lo que no la llena se centra. Mini: 12 × 20 (`--mark-mini`); en
-  Conversaciones, 32 × 53 (`--chat-mark`), y la columna de todas las filas mide eso. La dirección (espacio y
-  proyecto) son dos fichas; donde no caben, el sitio pide sólo el proyecto: la ficha no encoge.
+  Conversaciones, 32 × 53 (`--chat-mark`), y la columna de todas las filas mide eso. Donde la tarima y el espectáculo
+  no caben, el sitio pide sólo el espectáculo: la ficha no encoge.
 
 ### 8. La ficha de día: número grande, día y mes al lado. DECIDIDO
 
@@ -177,19 +191,19 @@ del trazo es una variable del tema. En el móvil, calma va en la barra de arriba
 El marco abre con un selector visible, «cia demo · Todo ▾», y al lado el campo, que dice «Buscar en todo» y solo
 busca. El selector lista Todo, cada espectáculo con sus giras debajo, y Personal; al pie, «Ver solo…» abre la paleta
 para combinar (una persona, dos espectáculos).
-**Qué ves se dice con su marca (ADR-306):** el selector dibuja el monograma doble de `IdentityMark` (la casilla de la
-compañía en minúscula, pegada a la del espectáculo); en el escritorio, con el nombre al lado, tope de 18 rem.
+**Qué ves se dice con su marca (ADR-306, ADR-324):** el selector dibuja la tarima de la compañía con el espectáculo
+encima (`IdentityMark` con `space`); en el escritorio, con el nombre al lado, tope de 18 rem.
 **En el móvil, la isla del pulgar (ADR-305, ADR-306):** arriba solo el reloj con la fecha y calma; abajo, sobre la barra
 de secciones, dos piezas. La cápsula es el campo y lleva tres cosas, cada una en su extremo: al principio la ficha de qué
-ves (fondo propio; un espectáculo es solo su monograma doble, una línea añade su título hasta 8,5 rem con elipsis, dos
-espectáculos son dos casillas y con tres o más dos y «+N»; «Todo» y «Personal» siguen siendo palabras; el monograma toma
-los extremos redondos de la ficha), en medio la lupa y «Buscar», que se ve entero o se va entero, y al final tu monograma
-(28 px pintado, 44 de alcance, con el punto de presencia), que abre tu cuenta hacia arriba (el nombre y salir, quién más
+ves (fondo propio; un espectáculo es su tarima con él encima, una línea añade su título hasta 8,5 rem con elipsis, dos
+espectáculos son dos casillas sobre la tarima y con tres o más dos y «+N»; «Todo» va sobre la tarima; la tarima centra
+sus letras en la ficha), en medio la lupa y «Buscar», que se ve entero o se va entero, y al final tu cara
+(28 px pintada con su anillo de casa, 44 de alcance, con el punto de presencia), que abre tu cuenta hacia arriba (el nombre y salir, quién más
 está, Ajustes, la ayuda, el tema). El menú de la ficha es solo «Qué ves». A la derecha, solo, el «+». Fila de 44 px; la
 cápsula y el «+» dibujados a 40, la ficha a 28, ceñida a sus casillas y en un papel un paso más oscuro que la cápsula
 (`--isle-chip-bg`) (ADR-313). Sin raya encima: un velo corto que no guarda sitio. Al buscar, la cápsula
 se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
-**El menú, la leyenda (ADR-313):** la compañía con su casilla cerrada, en minúscula, peso 500 y tinta de título; escalera
+**El menú, la leyenda (ADR-313):** la compañía con su tarima, en minúscula, peso 500 y tinta de título; escalera
 exacta (cada nivel empieza donde empieza el texto del de arriba: un paso es una casilla y `--pick-name-gap`, 8 px); filas
 de 44 dibujadas en el móvil (32 en el escritorio) y una raya entre compañías. Lo elegido, en papel elevado con su raya y
 el ✓ en tinta, más fuerte que el hover, que solo existe con ratón. Se abre con el foco en lo elegido y la vista en su
@@ -285,8 +299,8 @@ su carga ni su prueba.
 ### 21. En el móvil todo se toca: 44 px. DECIDIDO (S11, ADR-287)
 
 Con `pointer: coarse` cada control alcanza 44 × 44 px; la caja dibujada no crece, crece un alcance invisible
-(`::after`, `--touch-target`). En la barra del móvil todo lo dibujado mide lo mismo (`--control-size-s`): tu monograma
-(un aro sobre papel, como la lupa), el selector, calma, la lupa y el «+» (ADR-303). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
+(`::after`, `--touch-target`). En la barra del móvil todo lo dibujado mide lo mismo (`--control-size-s`): tu cara
+(con su anillo de casa), el selector, calma, la lupa y el «+» (ADR-303). Un control que dibuja su propio `::after` lleva `.hit` en otro elemento o ya es más
 grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lentes, las fichas y los vistazos a 390 px.
 
 ### 22. Un formato por cosa: fecha, hora y dinero. DECIDIDO (S4, ADR-288)
@@ -382,6 +396,6 @@ declaración que lleva `/* headline: por qué */` (una variante que nunca sale j
 - **Identidad (Marco, 2026-08-09).** Un espacio va SIEMPRE en minúscula, y lo escribe solo `spaceName()` de
   `apps/web/src/lib/utils/identity.ts` (nunca `text-transform`). Precisión (Marco, 30-11, ADR-313): también dentro de
   una voz o cabecera que pone mayúsculas (la etiqueta mono, los títulos de un tema): «QUÉ VES · testing». Ahí el nombre
-  va en un `.space-name` (`base.css`, `text-transform: none`) o con su casilla. Monograma + nombre es un solo pack, con el glifo primero
+  va en un `.space-name` (`base.css`, `text-transform: none`) o con su tarima. Monograma + nombre es un solo pack, con el glifo primero
   en la dirección de lectura; lo monta solo `IdentityMark` (`variant="full"`, `run="down"` cuando gira). Nunca pintar el
   nombre de un proyecto como hermano de un `<IdentityMark>`.

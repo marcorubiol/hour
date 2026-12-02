@@ -54,7 +54,6 @@
   import { openPeek } from '$lib/peek.svelte';
   import type { PeekTarget } from '$lib/peek';
   import { appLocale, LOCALE_TAG, t, tradeFor } from '$lib/i18n';
-  import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
   import { lineKindLabel } from '$lib/utils/line-kind';
   import ScopeGlyph from '$lib/components/ScopeGlyph.svelte';
@@ -332,22 +331,23 @@
       return people.find((p) => p.person_id === key)?.full_name ?? t('planner.board_person_one', locale);
     return lineIndex.find((l) => l.id === key)?.name ?? t('picker.kind_line', locale);
   }
-  function accentFor(token: string): string {
+  /**
+   * What a scope's mark needs (ADR-324): a show in ITS hue and letters (a
+   * line borrows its show's), a company by its name, a person by theirs —
+   * the team, so with the house ring.
+   */
+  function markFor(token: string): { kind: 'space' | 'project' | 'line' | 'person'; accent: string | null; initials: string | null; name: string; lineKind: string } {
     const { kind, key } = parsePin(token);
-    if (kind === 'space') {
-      const w = workspaces.find((x) => x.slug === key);
-      return w ? accentVarFor(w) : 'var(--text-faint)';
+    if (kind === 'project') {
+      const p = projectIndex.find((x) => x.id === key);
+      return { kind, accent: p?.mark?.accent ?? null, initials: p?.mark?.initials ?? null, name: p?.name ?? '', lineKind: '' };
     }
-    if (kind === 'project') return projectIndex.find((p) => p.id === key)?.accent ?? 'var(--text-faint)';
-    // Hue is project identity: a person is drawn in ink (ScopeGlyph ignores
-    // this value for `person`, and the staged chip stays honest too).
-    if (kind === 'person') return 'var(--text-faint)';
-    return lineIndex.find((l) => l.id === key)?.accent ?? 'var(--text-faint)';
-  }
-  function lineKindFor(token: string): string {
-    const { kind, key } = parsePin(token);
-    if (kind !== 'line') return '';
-    return lineIndex.find((l) => l.id === key)?.kind ?? '';
+    if (kind === 'line') {
+      const l = lineIndex.find((x) => x.id === key);
+      const p = l ? projectIndex.find((x) => x.id === l.projectId) : undefined;
+      return { kind, accent: p?.mark?.accent ?? null, initials: p?.mark?.initials ?? null, name: p?.name ?? l?.projectName ?? '', lineKind: l?.kind ?? '' };
+    }
+    return { kind, accent: null, initials: null, name: labelFor(token), lineKind: '' };
   }
 
   // Placeholder examples — pulled per-user from their OWN loaded nav data
@@ -964,7 +964,8 @@
                   {:else if r.kind === 'scope'}
                     <!-- A scope: the glyph of the first thing it scopes. -->
                     {@const first = r.tokens?.[0] ?? ''}
-                    <ScopeGlyph kind={parsePin(first).kind} accent={accentFor(first)} lineKind={lineKindFor(first)} />
+                    {@const g = markFor(first)}
+                    <ScopeGlyph kind={g.kind} accent={g.accent} initials={g.initials} name={g.name} lineKind={g.lineKind} home />
                   {:else if r.kind === 'day'}
                     <!-- No es `ScopeGlyph`: eso dibuja SCOPES, y un día no lo es
                          (ver `Kind`). Añadirle un caso sería estirar su
@@ -973,7 +974,13 @@
                   {:else if r.kind === 'organization' || r.kind === 'conversation' || r.kind === 'venue' || r.kind === 'performance' || r.kind === 'bolo'}
                     <span class="cmdk__dayglyph" aria-hidden="true">{FOUND_GLYPH[r.kind]}</span>
                   {:else}
-                    <ScopeGlyph kind={r.kind === 'contact' ? 'person' : r.kind} accent={r.kind === 'contact' ? 'var(--text-faint)' : accentFor(r.token)} lineKind={r.lineKind ?? ''} />
+                    {#if r.kind === 'contact'}
+                      <!-- A contact from the book: a face from outside, no ring. -->
+                      <ScopeGlyph kind="person" name={r.name} />
+                    {:else}
+                      {@const g = markFor(r.token)}
+                      <ScopeGlyph kind={g.kind} accent={g.accent} initials={g.initials} name={g.name} lineKind={g.lineKind} home />
+                    {/if}
                   {/if}
                   {#if r.kind !== 'create' && r.kind !== 'scope'}
                     <span class="cmdk__kind">{r.kind === 'line' ? lineKindLabel(r.lineKind ?? '', locale) : t(KIND_KEY[r.kind], locale, undefined, r.workspaceId ? tradeFor(r.workspaceId) : undefined)}</span>
@@ -1015,8 +1022,9 @@
             <span class="cmdk__staged-all">{t('palette.everything_none', locale)}</span>
           {:else}
             {#each staged as tok (tok)}
+              {@const g = markFor(tok)}
               <span class="cmdk__tok">
-                <ScopeGlyph kind={parsePin(tok).kind} accent={accentFor(tok)} lineKind={lineKindFor(tok)} />
+                <ScopeGlyph kind={g.kind} accent={g.accent} initials={g.initials} name={g.name} lineKind={g.lineKind} home dense />
                 <span class="cmdk__tok-label">{labelFor(tok)}</span>
                 <button type="button" class="cmdk__tok-x" aria-label={t('palette.unstage', locale, { name: labelFor(tok) })} onclick={() => toggleStage(tok)}>×</button>
               </span>

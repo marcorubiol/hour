@@ -606,8 +606,9 @@
   </section>
 
   <section class="playground__section">
-    <h2 class="h3">Avatar — sizes</h2>
+    <h2 class="h3">Avatar — sizes (the calm face, no photo)</h2>
     <div class="playground__row">
+      <Avatar size="2xs" name="Marco Rubiol" />
       <Avatar size="xs" name="Marco Rubiol" />
       <Avatar size="s" name="Marco Rubiol" />
       <Avatar size="m" name="Marco Rubiol" />
@@ -616,14 +617,12 @@
   </section>
 
   <section class="playground__section">
-    <h2 class="h3">Avatar — initials & tones</h2>
+    <h2 class="h3">Avatar — house and outside (ADR-324)</h2>
     <div class="playground__row">
-      <Avatar name="Marco Rubiol" tone="primary" />
-      <Avatar name="Anouk" tone="success" />
-      <Avatar name="Pau Riba" tone="info" />
-      <Avatar name="MaMeMi" tone="warning" />
-      <Avatar name="X" tone="danger" />
-      <Avatar tone="neutral" />
+      <Avatar home name="Laia Puig" />
+      <Avatar home signal name="Marco Rubiol" />
+      <Avatar name="Marta Vidal" />
+      <span class="avatar-stack"><Avatar home size="xs" name="Laia" /><Avatar home size="xs" name="Jordi" /><Avatar home size="xs" name="Anouk" /></span>
     </div>
   </section>
 

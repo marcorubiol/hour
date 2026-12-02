@@ -87,6 +87,7 @@
             href={`/h/${workspaceSlug}/conversation/${r.item.id}`}
             title={r.title}
             shape={r.chat.shape}
+            kind={r.chat.kind}
             words={r.chat.words}
             at={r.at}
             when={r.at ? chatWhen(r.at, locale, tz) : ''}

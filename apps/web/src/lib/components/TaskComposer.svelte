@@ -235,8 +235,11 @@
             {#if isGlyph(chosen.kind)}
               <ScopeGlyph
                 kind={chosen.kind as 'space' | 'project' | 'line'}
-                accent={chosen.accent ?? 'var(--text-faint)'}
+                accent={chosen.accent}
+                initials={chosen.initials}
+                name={chosen.kind === 'space' ? chosen.name : chosen.markName}
                 lineKind={chosen.lineKind ?? ''}
+                dense
               />
             {:else}
               <span class="tc__leaf" aria-hidden="true"></span>

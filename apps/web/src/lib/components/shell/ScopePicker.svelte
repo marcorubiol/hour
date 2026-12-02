@@ -88,7 +88,6 @@
         also={head.marks.slice(1)}
         space={head.company ? { name: head.company } : null}
         size="var(--scope-mark)"
-        round={isle}
         decorative
       />{#if !words && head.rest > 0}<span class="pick__rest" aria-hidden="true">+{head.rest}</span>{/if}
     {:else}<span class="pick__what">{what}</span>{/if}<svg class="pick__caret" viewBox="0 0 10 10" aria-hidden="true"
@@ -242,10 +241,8 @@
      reads as a thing (`--isle-chip-bg`), drawn at `--isle-chip`, close
      round its cells (Marco, 30-11: the air was too much); `.hit` gives it
      the row's 44px. The mark sits as far from the chip's edge as from its
-     top, so its round ends (`round`) run with the chip's (ADR-306), and the
-     company's cell keeps a grey of its own on that paper. */
+     top; the company's stage centres its letters on the chip (ADR-324). */
   :global(.pick.pick--chip) {
-    --mark-space-bg: var(--isle-chip-space);
     position: relative;
     z-index: 1;
     max-inline-size: 100%;
@@ -271,10 +268,9 @@
   :global(.pick.pick--chip:has(.mark--full .mark__chip)) {
     padding-inline-end: var(--space-xs);
   }
-  /* Open, it turns over, and the company's cell takes a grey of the new
-     paper. */
+  /* Open, it turns over, and the company's stage takes the new ink. */
   :global(.pick.pick--chip[aria-expanded='true']) {
-    --mark-space-bg: color-mix(in oklch, var(--bg) 82%, var(--heading-color));
+    --mark-space-ink: var(--bg);
     background: var(--heading-color);
     color: var(--bg);
   }

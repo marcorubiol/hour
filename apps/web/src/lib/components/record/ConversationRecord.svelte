@@ -54,6 +54,7 @@
   import RecordState from '$lib/components/RecordState.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
+  import { chatWho } from '$lib/chat-row';
   import ChatMonogram from '$lib/components/ChatMonogram.svelte';
   import { dayMonth, dayMonthYear, dayMonthYearTs, hourMark, localDayISO, timeInTz, viewerTimeZone } from '$lib/datetime';
   import { appLocale, tHere, setRecordSpace } from '$lib/i18n';
@@ -421,6 +422,8 @@
 
   // ADR-102: el título es la organización; debajo, sus contactos.
   let title = $derived((conv && conversationTitle(conv)) || slug);
+  /** Con quién, para su marca (ADR-324): una persona por libre es un círculo; una organización, el cuadrado con el dibujo de su tipo. */
+  let headWho = $derived(chatWho(conv?.place ?? { kind: conv?.organization?.kind ?? null, city: null }, locale));
   let orgHref = $derived(
     conv?.organization?.slug ? `/h/${workspaceSlug}/organization/${encodeURIComponent(conv.organization.slug)}` : null,
   );
@@ -612,7 +615,7 @@
           <span aria-hidden="true">‹</span>
         </a>
       {/if}
-      <ChatMonogram name={title} />
+      <ChatMonogram name={title} shape={headWho.shape} kind={headWho.kind} />
       <div class="chat__who">
         <!-- The venue's name is its record (ADR-159): the fiscal data live there. -->
         <h1 class="chat__title">

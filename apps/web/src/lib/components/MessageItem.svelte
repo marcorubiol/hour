@@ -221,7 +221,7 @@
       {/if}
     </div>
   {:else}
-  {#if look === 'row'}<Avatar size="xs" name={by} />{/if}
+  {#if look === 'row'}<Avatar home size="xs" name={by} />{/if}
   <div class="msg__main">
     <p class="msg__head">
       {#if look === 'note'}<span class="msg__by msg__by--note"><ThreadIcon name="team" />{mark ? `${by}, ${mark}` : by}</span

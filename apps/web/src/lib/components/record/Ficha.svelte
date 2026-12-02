@@ -853,6 +853,8 @@
       background: var(--bg-ultra-light);
       color: var(--heading-color);
       font: inherit;
+      /* The face's house ring cuts its slot out of the pill (ADR-324). */
+      --avatar-paper: var(--bg-ultra-light);
       font-size: var(--text-s);
       line-height: 1.2;
     }
@@ -881,19 +883,6 @@
       border-color: var(--border-color-dark);
       background: transparent;
       color: var(--text-muted);
-    }
-    .ficha :global(.ficha-avatar) {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 1.5rem;
-      block-size: 1.5rem;
-      border-radius: var(--radius-circle);
-      background: var(--bg-light);
-      color: var(--heading-color);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      font-weight: 600;
-      flex: none;
     }
     .ficha :global(.ficha-contact) {
       display: flex;
