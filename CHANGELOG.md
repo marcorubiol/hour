@@ -6,6 +6,13 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Las marcas de identidad: letras lo nuestro, caras la gente, dibujos las organizaciones, 02-12** (ADR-324 a 327; en `main`, sin desplegar; migración aditiva `20261202180000_marks_photos.sql` pendiente de aplicar; `CACHE_SCHEMA` 60):
+  - **La compañía es una tarima:** sus letras en serif y minúscula sobre una raya que corre bajo sus espectáculos («mc VR»), sin color; en el selector, la isla del móvil, la Temporada y ⌘K. Puede llevar el símbolo de la compañía en tinta (Ajustes de la compañía).
+  - **La gente es un círculo, nunca iniciales:** su foto o, sin foto, la cara en calma (ojos cerrados, sin boca). El equipo y tú lleváis el anillo de casa; la gente de fuera, no. Tu foto se sube en Ajustes › Perfil; la de un contacto, a mano desde su ficha, y se queda en el espacio.
+  - **Una organización de fuera es un cuadrado con el dibujo de su tipo** (sala, festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Hour propone el tipo por el nombre.
+  - **Todo lo que propone Hour va en azul con la `h·` y sin «Aplicar»:** se toca la propuesta para aceptarla (tipo de organización, horas de la escaleta, hotel, salida, bolo del viaje).
+  - **El color es solo del espectáculo:** ⌘K y los selectores de tareas pintan cada espectáculo con el suyo; una línea lleva la casilla de su tipo («VR│→»).
+
 - **Coherencia de Hoy (`/h/today`) — auditoría completa de flujos, señales y estados, 02-12** (sin migración; sin subir `CACHE_SCHEMA`):
   - **Orden y consistencia de bandas (P0):** «Sin colocar» pasa a `order: 3` detrás de «Te espera» en móvil/tableta y columna de lectura; ocultar mañana de «Lo que viene» cuando ya aparece en la pieza deja de disparar «Nada hasta…» ni se aplica al revisar otro día de la gira; aplicar/descartar propuestas de calendario externo invalida `pulse-dates` y `planner-dates`; «Ha cambiado» respeta el alcance de espacio/línea en cambios de estado de bolo y solo marca la visita como vista cuando la banda ha terminado de cargarse.
   - **Un solo ámbar por pantalla (`urgentClaim`) y avisos de prisa:** `DeskDay` participa en `urgentClaim` (`RANK_NOW + 1`, justo detrás de `LateNoticeBand` en `RANK_NOW`), eliminando el estado pegado de `hurry` al cambiar de día en la tira de gira; los textos de salida (`leave.now` / `leave.soon`) recuperan el verbo («Salid ya», «Salid en {m} min»); el aviso 30 min antes de llamada (`isCallMoment`) se limita a hitos reales de convocatoria/producción (nunca comidas ni fin de jornada) y solo dispara notificación del navegador con la pestaña en segundo plano.
