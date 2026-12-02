@@ -49,53 +49,81 @@
    * screen, the position is the venue's (or the one already in memory), and
    * only «explained» is remembered.
    */
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { tHere, type Locale } from '$lib/i18n';
-  import { hourMark, timeInTz } from '$lib/datetime';
-  import { sunAt, sunDay, windOf, bearingGap, type SunPoint } from '$lib/sun';
-  import { cameraAim, cameraPose, iosAlphaOffset, project, visibleFov, horizonAt, type CameraPose } from '$lib/sun-camera';
+  import { hourMark, timeInTz, wallClockToInstant } from '$lib/datetime';
+  import { sunAt, sunDay, sunMarks, wholeHours, windOf, bearingGap, SUNSET_ALT, type SunPoint } from '$lib/sun';
+  import {
+    blendPose,
+    cameraAim,
+    cameraPose,
+    iosOffsetStep,
+    labelSpot,
+    project,
+    trimPose,
+    visibleFov,
+    horizonAt,
+    type CameraPose,
+  } from '$lib/sun-camera';
 
   interface Props {
     point: { lat: number; lng: number };
     day: string;
     tz: string;
     loadInAt: string | null;
-    startAt: string | null;
-    endAt: string | null;
+    /** The start, null without a time (no mark then). */
+    startMs: number | null;
+    loadOutAt: string | null;
     atMs: number;
     from: number;
     to: number;
+    /** False when iOS was asked for the motion sensors and said no: nothing opens. */
+    motionOk?: boolean;
     onclose: () => void;
     locale: Locale;
   }
 
-  let { point, day, tz, loadInAt, startAt, endAt, atMs = $bindable(), from, to, onclose, locale }: Props = $props();
+  let { point, day, tz, loadInAt, startMs, loadOutAt, atMs = $bindable(), from, to, motionOk = true, onclose, locale }: Props = $props();
   const t = tHere();
 
-  type Step = 'ask' | 'starting' | 'live' | 'denied' | 'nocompass';
-  let step = $state<Step>(cameraExplained() ? 'starting' : 'ask');
+  type Step = 'ask' | 'starting' | 'live' | 'denied' | 'nocompass' | 'nomotion';
+  // Where it opens is decided once, when it opens.
+  let step = $state<Step>(!untrack(() => motionOk) ? 'nomotion' : cameraExplained() ? 'starting' : 'ask');
   let video = $state<HTMLVideoElement | null>(null);
   let closeBtn = $state<HTMLButtonElement | null>(null);
   let stream: MediaStream | null = null;
+  /** Mounted and not closed: every await checks it, so a close mid-start leaves nothing on. */
+  let alive = true;
+  /** A start under way: a second tap does not open a second camera. */
+  let starting = false;
   let w = $state(0);
   let h = $state(0);
+  let topH = $state(0);
   let videoSize = $state({ w: 0, h: 0 });
+  /** The pose as the sensors give it, smoothed; the fine adjustment turns it when drawn. */
   let pose = $state<CameraPose | null>(null);
   let trim = $state(0);
 
   // ── sensors ─────────────────────────────────────────────────────────────
   let absoluteSeen = false;
   let iosOffset: number | null = null;
-  const screenAngle = () => screen.orientation?.angle ?? 0;
-  const mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k) as [number, number, number];
+  /** iOS's compass is magnetic north (Android's absolute alpha is true north): the line below says so. */
+  let magnetic = $state(false);
+  const screenAngle = () => screen.orientation?.angle ?? (window as { orientation?: number }).orientation ?? 0;
 
+  // The newest reading waits for the next frame: the sensors speak at 60 Hz or more, the screen draws once.
+  let target: CameraPose | null = null;
+  let frame = 0;
   function setPose(alpha: number, beta: number, gamma: number) {
-    const next = cameraPose({ alpha, beta, gamma, screenAngle: screenAngle(), trim });
-    // A little smoothing: the compass shakes more than the hand.
-    pose = pose
-      ? { forward: mix(pose.forward, next.forward, 0.3), right: mix(pose.right, next.right, 0.3), up: mix(pose.up, next.up, 0.3) }
-      : next;
-    if (step === 'starting' || step === 'live') step = 'live';
+    target = cameraPose({ alpha, beta, gamma, screenAngle: screenAngle() });
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!alive || !target) return;
+      // A little smoothing: the compass shakes more than the hand.
+      pose = pose ? blendPose(pose, target, 0.3) : target;
+      if (step === 'starting' || step === 'live') step = 'live';
+    });
   }
 
   function onAbsolute(e: DeviceOrientationEvent) {
@@ -106,16 +134,18 @@
 
   function onRelative(e: DeviceOrientationEvent) {
     if (absoluteSeen || e.alpha == null || e.beta == null || e.gamma == null) return;
-    const compass = (e as DeviceOrientationEvent & { webkitCompassHeading?: number }).webkitCompassHeading;
-    if (typeof compass === 'number' && compass >= 0) {
-      const off = iosAlphaOffset({ alpha: e.alpha, beta: e.beta, gamma: e.gamma, compassHeading: compass });
-      // Circular smoothing of the correction.
-      if (iosOffset == null) iosOffset = off;
-      else {
-        const d = ((off - iosOffset + 540) % 360) - 180;
-        iosOffset = (iosOffset + d * 0.1 + 360) % 360;
-      }
-      setPose(e.alpha + iosOffset, e.beta, e.gamma);
+    const ios = e as DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
+    if (typeof ios.webkitCompassHeading === 'number') {
+      magnetic = true;
+      iosOffset = iosOffsetStep(iosOffset, {
+        alpha: e.alpha,
+        beta: e.beta,
+        gamma: e.gamma,
+        compassHeading: ios.webkitCompassHeading,
+        accuracy: ios.webkitCompassAccuracy,
+      });
+      // Until a reading worth trusting (the phone up, the compass sure), nothing is placed.
+      if (iosOffset != null) setPose(e.alpha + iosOffset, e.beta, e.gamma);
     } else if (e.absolute) {
       setPose(e.alpha, e.beta, e.gamma);
     }
@@ -123,44 +153,94 @@
 
   let waitTimer: ReturnType<typeof setTimeout> | null = null;
 
+  function stopTracks(s: MediaStream | null) {
+    s?.getTracks().forEach((track) => track.stop());
+  }
+
   async function start(fromGesture: boolean) {
-    if (fromGesture) {
-      rememberExplained();
-      await askOrientation();
-    }
-    step = 'starting';
+    if (starting || !alive) return;
+    starting = true;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: false,
-      });
-    } catch {
-      step = 'denied';
-      return;
+      if (fromGesture) {
+        // iOS asks inside this tap; a no keeps the camera shut and the explanation unread.
+        const ok = await askOrientation();
+        if (!alive) return;
+        if (!ok) {
+          step = 'nomotion';
+          return;
+        }
+        rememberExplained();
+      }
+      step = 'starting';
+      let got: MediaStream;
+      try {
+        got = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: false,
+        });
+      } catch {
+        if (alive) step = 'denied';
+        return;
+      }
+      // Closed while the browser asked: the camera it just opened goes off at once.
+      if (!alive) return stopTracks(got);
+      stream = got;
+      if (video) {
+        video.srcObject = stream;
+        void video.play().catch(() => {});
+      }
+      window.addEventListener('deviceorientationabsolute', onAbsolute as EventListener);
+      window.addEventListener('deviceorientation', onRelative);
+      waitTimer = setTimeout(() => {
+        if (pose || !alive) return;
+        step = 'nocompass';
+        release();
+      }, 3000);
+    } finally {
+      starting = false;
     }
-    if (video) {
-      video.srcObject = stream;
-      void video.play().catch(() => {});
-    }
-    window.addEventListener('deviceorientationabsolute', onAbsolute as EventListener);
-    window.addEventListener('deviceorientation', onRelative);
-    waitTimer = setTimeout(() => {
-      if (!pose) step = 'nocompass';
-    }, 3000);
+  }
+
+  /** Everything off: the camera, the sensors, the frame. */
+  function release() {
+    if (waitTimer) clearTimeout(waitTimer);
+    waitTimer = null;
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+    window.removeEventListener('deviceorientationabsolute', onAbsolute as EventListener);
+    window.removeEventListener('deviceorientation', onRelative);
+    stopTracks(stream);
+    stream = null;
+    if (video) video.srcObject = null;
   }
 
   function stop() {
-    if (waitTimer) clearTimeout(waitTimer);
-    window.removeEventListener('deviceorientationabsolute', onAbsolute as EventListener);
-    window.removeEventListener('deviceorientation', onRelative);
-    stream?.getTracks().forEach((track) => track.stop());
-    stream = null;
+    alive = false;
+    release();
+  }
+
+  /** The page hidden or left (another app, the lock): the camera goes off and the view closes. */
+  function away() {
+    if (document.visibilityState === 'hidden' || !document.visibilityState) {
+      stop();
+      onclose();
+    }
   }
 
   onMount(() => {
     closeBtn?.focus();
     if (step === 'starting') void start(false);
-    return stop;
+    const onPageHide = () => {
+      stop();
+      onclose();
+    };
+    document.addEventListener('visibilitychange', away);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', away);
+      window.removeEventListener('pagehide', onPageHide);
+      stop();
+    };
   });
 
   // ── drawing ─────────────────────────────────────────────────────────────
@@ -168,14 +248,15 @@
   let view = $derived({ w, h, fovH: fov.h, fovV: fov.v });
   let today = $derived(sunDay(day, point.lat, point.lng));
   const hm = (ms: number) => hourMark(timeInTz(new Date(ms).toISOString(), tz));
+  const up = (s: SunPoint) => s.altitude > SUNSET_ALT;
 
   function pathOf(samples: SunPoint[], p: CameraPose): string {
     let d = '';
     let pen = false;
     let last: { x: number; y: number } | null = null;
     for (const s of samples) {
-      const q = project(s, p, view);
-      // Break the line when a point falls behind, or the jump crosses the screen.
+      const q = up(s) ? project(s, p, view) : null;
+      // Break the line when a point falls behind or under the horizon, or the jump crosses the screen.
       if (!q || (last && Math.hypot(q.x - last.x, q.y - last.y) > w + h)) {
         pen = false;
         last = q;
@@ -194,49 +275,55 @@
     return out;
   };
 
-  let dayArc = $derived.by(() => {
-    const a = today.rise ?? Date.parse(`${day}T00:00:00Z`);
-    const b = today.set ?? Date.parse(`${day}T23:59:00Z`);
-    return sample(a, b, 6);
-  });
-  let showArc = $derived(sample(from, to, 3).filter((s) => s.altitude > -0.833));
+  // The day in the venue's clock, for a sun that neither rises nor sets (polar).
+  let dayFrom = $derived(Date.parse(wallClockToInstant(`${day}T00:00`, tz) ?? `${day}T00:00:00Z`));
+  let dayArc = $derived(sample(today.rise ?? dayFrom, today.set ?? dayFrom + 86_400_000, 6));
+  let showArc = $derived(sample(from, to, 3));
+  let marks = $derived(
+    sunMarks({
+      lat: point.lat,
+      lng: point.lng,
+      loadInMs: loadInAt ? Date.parse(loadInAt) : null,
+      startMs,
+      loadOutMs: loadOutAt ? Date.parse(loadOutAt) : null,
+      setMs: today.set,
+      win: { from, to },
+    }).filter((m) => m.drawn),
+  );
+
+  const textW = (s: string) => s.length * 7.5 + 4;
 
   let drawn = $derived.by(() => {
     if (!pose || !w || !h) return null;
-    const hours: Array<{ x: number; y: number; label: string }> = [];
-    const first = Math.ceil((today.rise ?? from) / 3_600_000) * 3_600_000;
-    for (let at = first; at <= (today.set ?? to); at += 3_600_000) {
-      const s = sunAt(at, point.lat, point.lng);
-      if (s.altitude <= 0) continue;
-      const q = project(s, pose, view);
-      if (q && q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40) hours.push({ ...q, label: hm(at) });
+    const look = trimPose(pose, trim);
+    const inView = (q: { x: number; y: number }) => q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40;
+    const placed: Array<{ key: string; x: number; y: number; label: string; spot: ReturnType<typeof labelSpot>; mark: boolean }> = [];
+    for (const m of marks) {
+      const q = project(m, look, view);
+      if (!q) continue;
+      const label = `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`;
+      placed.push({ key: `m${m.at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: true });
     }
-    const marks: Array<{ x: number; y: number; label: string }> = [];
-    const mark = (key: string, iso: string | number | null) => {
-      if (iso == null) return;
-      const ms = typeof iso === 'number' ? iso : Date.parse(iso);
-      const s = sunAt(ms, point.lat, point.lng);
-      const q = project({ ...s, altitude: Math.max(0, s.altitude) }, pose!, view);
-      if (q) marks.push({ ...q, label: `${t(key, locale)} ${hm(ms)}` });
-    };
-    mark('sun.load_in', loadInAt);
-    mark('sun.start', startAt);
-    mark('sun.end', endAt);
-    mark('sun.set', today.set);
-    // An hour whose place a mark already names says nothing more.
-    const free = hours.filter((p) => !marks.some((m) => Math.hypot(m.x - p.x, m.y - p.y) < 28));
+    for (const at of wholeHours(today.rise ?? dayFrom, today.set ?? dayFrom + 86_400_000, tz)) {
+      const s = sunAt(at, point.lat, point.lng);
+      if (!up(s)) continue;
+      const q = project(s, look, view);
+      // An hour whose place a mark already names says nothing more.
+      if (!q || !inView(q) || placed.some((m) => Math.hypot(m.x - q.x, m.y - q.y) < 28)) continue;
+      const label = hm(at);
+      placed.push({ key: `h${at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: false });
+    }
     const sun = sunAt(atMs, point.lat, point.lng);
-    const disc = sun.altitude > 0 ? project(sun, pose, view) : null;
+    const disc = up(sun) ? project(sun, look, view) : null;
     const onScreen = disc && disc.x >= 0 && disc.x <= w && disc.y >= 0 && disc.y <= h;
-    const aim = cameraAim(pose);
-    const horizon = horizonAt(pose, view);
+    const aim = cameraAim(look);
+    const horizon = horizonAt(look, view);
     return {
-      day: pathOf(dayArc, pose),
-      show: pathOf(showArc, pose),
-      hours: free,
-      marks,
+      day: pathOf(dayArc, look),
+      show: pathOf(showArc, look),
+      placed,
       disc: onScreen ? disc : null,
-      turn: sun.altitude > 0 && !onScreen && bearingGap(sun.azimuth, aim.heading) > 10 ? windOf(sun.azimuth) : null,
+      turn: up(sun) && !onScreen && bearingGap(sun.azimuth, aim.heading) > 10 ? windOf(sun.azimuth) : null,
       aim,
       horizon: horizon.length > 1 ? `M${horizon.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L')}` : '',
     };
@@ -258,6 +345,7 @@
     muted
     autoplay
     onloadedmetadata={() => video && (videoSize = { w: video.videoWidth, h: video.videoHeight })}
+    onresize={() => video && (videoSize = { w: video.videoWidth, h: video.videoHeight })}
   ></video>
 
   {#if step === 'live' && drawn}
@@ -265,19 +353,16 @@
       {#if drawn.horizon}<path class="cam__horizon" d={drawn.horizon} />{/if}
       {#if drawn.day}<path class="cam__arc cam__arc--day" d={drawn.day} />{/if}
       {#if drawn.show}<path class="cam__arc" d={drawn.show} />{/if}
-      {#each drawn.hours as p (p.label)}
-        <circle class="cam__hour" cx={p.x} cy={p.y} r="3" />
-        <text class="cam__label" x={p.x + 7} y={p.y - 7}>{p.label}</text>
-      {/each}
-      {#each drawn.marks as m (m.label)}
-        <circle class="cam__mark" cx={m.x} cy={m.y} r="5" />
-        <text class="cam__label cam__label--mark" x={m.x + 9} y={m.y + 16}>{m.label}</text>
-      {/each}
+      <!-- The disc first: the labels go over it, never under. -->
       {#if drawn.disc}<circle class="cam__disc" cx={drawn.disc.x} cy={drawn.disc.y} r="14" data-testid="sun-camera-disc" />{/if}
+      {#each drawn.placed as p (p.key)}
+        <circle class={p.mark ? 'cam__mark' : 'cam__hour'} cx={p.x} cy={p.y} r={p.mark ? 5 : 3} />
+        <text class="cam__label" class:cam__label--mark={p.mark} x={p.spot.x} y={p.spot.y} text-anchor={p.spot.anchor}>{p.label}</text>
+      {/each}
     </svg>
   {/if}
 
-  <header class="cam__top">
+  <header class="cam__top" bind:clientHeight={topH}>
     <p class="cam__aim">
       {#if step === 'live' && drawn}
         {t('sun.cam_heading', locale, { dir: t(`sun.dir.${windOf(drawn.aim.heading)}`, locale), deg: Math.round(drawn.aim.heading) })}
@@ -296,9 +381,9 @@
         <button type="button" class="cam__btn" onclick={onclose}>{t('sun.cam_not_now', locale)}</button>
       </div>
     </div>
-  {:else if step === 'denied' || step === 'nocompass'}
+  {:else if step === 'denied' || step === 'nocompass' || step === 'nomotion'}
     <div class="cam__card" role="status">
-      <p>{t(step === 'denied' ? 'sun.cam_denied' : 'sun.cam_no_compass', locale)}</p>
+      <p>{t(step === 'denied' ? 'sun.cam_denied' : step === 'nomotion' ? 'sun.cam_no_motion' : 'sun.cam_no_compass', locale)}</p>
       <div class="cam__card-acts"><button type="button" class="cam__btn" onclick={onclose}>{t('sun.cam_close', locale)}</button></div>
     </div>
   {:else if step === 'starting'}
@@ -318,7 +403,7 @@
         <input type="range" min={-20} max={20} step={1} bind:value={trim} />
         <output>{trim > 0 ? '+' : ''}{trim}°</output>
       </label>
-      <p class="cam__note">{t('sun.cam_drift', locale)}</p>
+      <p class="cam__note">{t(magnetic ? 'sun.cam_drift_magnetic' : 'sun.cam_drift', locale)}</p>
     </footer>
   {/if}
 </div>
@@ -358,9 +443,10 @@
       opacity: var(--disabled-opacity);
     }
 
+    /* No colour of signal over the camera either (rule 20): white ink, the performance's arc thicker than the day's. */
     .cam__arc {
       fill: none;
-      stroke: var(--sun);
+      stroke: var(--sun-cam-ink);
       stroke-width: var(--line-bar);
       stroke-linecap: round;
       filter: drop-shadow(var(--sun-cam-glow));
@@ -377,8 +463,8 @@
     }
 
     .cam__mark {
-      fill: var(--sun);
-      stroke: var(--sun-cam-ink);
+      fill: var(--sun-cam-ink);
+      stroke: var(--sun-cam-shade);
       stroke-width: var(--line);
     }
 
@@ -397,8 +483,8 @@
     }
 
     .cam__disc {
-      fill: var(--sun);
-      stroke: var(--sun-cam-ink);
+      fill: var(--sun-cam-ink);
+      stroke: var(--sun-cam-shade);
       stroke-width: var(--line-thick);
       filter: drop-shadow(var(--sun-cam-glow));
     }
@@ -424,7 +510,7 @@
       inset-block-end: 0;
       padding-block-end: max(var(--space-s), env(safe-area-inset-bottom));
       display: grid;
-      gap: var(--space-xs);
+      gap: var(--space-s);
     }
 
     .cam__aim {
@@ -475,6 +561,7 @@
     .cam__row {
       color: var(--sun-cam-ink);
       display: grid;
+      min-block-size: var(--touch-target);
       grid-template-columns: 6.5rem 1fr 3.5rem;
       align-items: center;
       gap: var(--space-s);
@@ -483,7 +570,9 @@
 
     .cam__row input {
       inline-size: 100%;
-      accent-color: var(--sun);
+      min-block-size: var(--touch-target);
+      margin: 0;
+      accent-color: var(--sun-cam-ink);
     }
 
     .cam__row output {
