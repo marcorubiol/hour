@@ -81,10 +81,8 @@
     // (Opened from its address, `theme-init.js` already did it before paint.)
     const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
     const before = metas.map((m) => m.content);
-    if (el) {
-      const ground = getComputedStyle(el).backgroundColor;
-      for (const m of metas) m.content = ground;
-    }
+    const ground = el ? solid(getComputedStyle(el).backgroundColor) : null;
+    if (ground) for (const m of metas) m.content = ground;
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
@@ -109,6 +107,8 @@
   );
   /** Nothing under way: a line between what went and what is to come (review 8, rule 23). */
   let nowLineAt = $derived(view.current === null && view.started > 0 ? view.next : null);
+  /** The lines the day takes: its rows, the folded line and the «now» line; the rows' size follows (review 7). */
+  let rowLines = $derived(rows.shown.length + (rows.folded > 0 ? 1 : 0) + (nowLineAt !== null ? 1 : 0));
   /** The last read is old, or there is no network: said quietly at the foot (review 3). */
   let fresh = $derived.by(() => {
     if (!freshnessShown(updatedAt, now.getTime(), online)) return '';
@@ -143,6 +143,16 @@
     const d = dayKeyInTz(points[i]!.at, tz);
     return d === showDay ? null : dayLabel(d, 'short', LOCALE_TAG[locale]);
   };
+
+  /** A colour as the bar reads it: `oklch()` through a canvas pixel, so every browser takes it. */
+  function solid(color: string): string | null {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (!ctx) return null;
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
+    return `rgb(${r} ${g} ${b})`;
+  }
 
   function inWords(minutes: number): string {
     const { h, m } = countdownParts(minutes);
@@ -188,6 +198,7 @@
   </header>
 
   {#if points.length > 0}
+    <div class="wall__fit" style:--wall-rows={rowLines}>
     <ol class="wall__day" role="list" aria-label={t('pass.day_stops', locale)}>
       {#if rows.folded > 0}
         <li class="wall__folded" data-testid="wall-folded">
@@ -215,6 +226,7 @@
         </li>
       {/each}
     </ol>
+    </div>
   {/if}
 
   <footer class="wall__foot">
@@ -232,7 +244,7 @@
       display: flex;
       flex-direction: column;
       gap: var(--space-l);
-      min-block-size: 100dvh;
+      block-size: 100dvh;
       /* A tablet's notch and rounded corners keep their margin (review 15). */
       padding-block: max(var(--space-l), env(safe-area-inset-top)) max(var(--space-m), env(safe-area-inset-bottom));
       padding-inline: max(var(--space-l), env(safe-area-inset-left)) max(var(--space-l), env(safe-area-inset-right));
@@ -317,12 +329,21 @@
 
     /* The day: one row per point; what went by far back (the last of it
        as context), what is under way with its bar, the rest in full ink. */
+    /* Nobody scrolls a screen on a stand (review 7): the day takes the height
+       left under the head, and its rows shrink to fit it, from their size
+       down to a floor still read from the door. */
+    .wall__fit {
+      flex: 1 1 0;
+      min-block-size: 0;
+      container-type: size;
+      overflow-y: auto;
+    }
     .wall__day {
       display: grid;
       grid-template-columns: var(--wall-hour) 1fr;
       column-gap: var(--space-l);
       align-content: start;
-      font-size: var(--wall-row);
+      font-size: clamp(var(--wall-row-floor), calc(100cqb / (var(--wall-rows) * var(--wall-row-lines))), var(--wall-row));
       line-height: var(--display-line-height);
       border-block-start: var(--line-hairline) solid var(--border-color-dark);
       padding-block-start: var(--space-s);

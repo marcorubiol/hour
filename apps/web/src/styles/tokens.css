@@ -643,6 +643,10 @@
     --display-wall-clock: clamp(4rem, 2rem + 10vmin, 11rem);
     --wall-lead: clamp(1.75rem, 1rem + 3.5vmin, 3rem);
     --wall-row: clamp(1.25rem, 0.75rem + 2.5vmin, 2.25rem);
+    /* A crowded day's rows shrink to the height left (review 7), never under
+       this; one row takes about this many of its font sizes, with padding. */
+    --wall-row-floor: var(--text-l);
+    --wall-row-lines: 1.75;
     --wall-hour: 5ch;
     /* The dark primitives, one home for the dark mode and the screen. Warm
        off-black canvas, cool off-white ink (the dark block says why). */
