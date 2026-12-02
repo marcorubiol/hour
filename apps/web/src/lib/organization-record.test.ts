@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { isSolo, needsKind, orgBolos, orgContacts, orgMissing, type OrgConversationContact, type OrgStaff } from './organization-record';
+import { isSolo, kindFromOrgName, needsKind, orgBolos, orgContacts, orgMissing, type OrgConversationContact, type OrgStaff } from './organization-record';
 import type { ConversationBolo } from './conversation-relation';
 
 const TODAY = '2026-11-01';
@@ -185,5 +185,49 @@ describe('pedir el tipo (115)', () => {
     expect(isSolo({ name: 'Marta Vidal Produccions', kind: 'other' }, [{ full_name: 'Marta Vidal' }])).toBe(false);
     expect(isSolo({ name: 'Marta Vidal', kind: 'other' }, [{ full_name: 'Marta Vidal' }, { full_name: 'Pau' }])).toBe(false);
     expect(isSolo({ name: 'La Nau', kind: 'solo' }, [])).toBe(true);
+  });
+});
+
+describe('kindFromOrgName', () => {
+  const cases: Array<[string, string | null]> = [
+    ['Teatre Lliure', 'theatre'],
+    ['Teatro de la Abadía', 'theatre'],
+    ['Théâtre de la Ville', 'theatre'],
+    ['National Theatre', 'theatre'],
+    ["L'Auditori de Girona", 'theatre'],
+    ['Sala Beckett', 'theatre'],
+    ['Casa de Cultura de Ponferrada', 'theatre'],
+    ['Fira Tàrrega', 'festival'],
+    ['Festival de Teatre de Sitges', 'festival'],
+    ['Mostra Igualada', 'festival'],
+    ['Feria de Teatro de Castilla y León', 'festival'],
+    ['Edinburgh Festival Fringe', 'festival'],
+    ['Ajuntament de Girona', 'institution'],
+    ['Ayuntamiento de Madrid', 'institution'],
+    ['Diputació de Barcelona', 'institution'],
+    ['Mairie de Perpignan', 'institution'],
+    ['Institut del Teatre', 'institution'],
+    ['Instituto Cervantes', 'institution'],
+    ['Arts Council England', 'institution'],
+    ['Agencia Escénica', 'agency'],
+    ['Agència de Distribució Escènica', 'agency'],
+    ['Bravo Management', 'agency'],
+    ['Agence Pierrot', 'agency'],
+    ['Compañía Nacional de Teatro Clásico', 'company'],
+    ['Cia. Mumusic Circus', 'company'],
+    ['Compagnie XY', 'company'],
+    ['Xarxa de Teatres Públics', 'presenter'],
+    ['Circuito Andaluz', 'presenter'],
+    ['Bitò', null],
+    ['La Nau', null],
+    ['Marta Vidal', null],
+    ['', null],
+  ];
+  test.each(cases)('%s → %s', (name, kind) => {
+    expect(kindFromOrgName(name)).toBe(kind);
+  });
+  test('does not match inside a word', () => {
+    expect(kindFromOrgName('Salamandra Produccions')).toBe(null);
+    expect(kindFromOrgName('Ciao Bella')).toBe(null);
   });
 });

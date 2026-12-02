@@ -33,6 +33,7 @@
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import HourMark from '$lib/components/HourMark.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
@@ -573,23 +574,16 @@
         {#if found.length > 0}
           <div class="stay__proposals" data-testid="stay-lookup-results">
             <span class="stay__proposals-head">
-              <HourMark size={12} />
-              <span>{t('stay.lookup_proposal', locale)}{#if f.city.trim()}{' · '}{f.city.trim()}{/if}</span>
+              {t('stay.lookup_proposal', locale)}{#if f.city.trim()}{' · '}{f.city.trim()}{/if}
             </span>
             <ul class="stay__proposal-list" role="list">
               {#each found as c, i (`${c.name}|${c.city}|${i}`)}
+                {@const line = [c.address, c.city && c.address?.includes(c.city) ? null : c.city, c.phone].filter(Boolean).join(' · ')}
                 <li data-testid="stay-lookup-item">
-                  <button type="button" class="stay__proposal-row" onclick={() => apply(c)} data-testid="stay-lookup-apply">
-                    <span class="stay__proposal-text">
-                      <span class="stay__proposal-name">{c.name}</span>
-                      {#if c.address || c.city || c.phone}
-                        <span class="stay__proposal-line"
-                          >{[c.address, c.city && c.address?.includes(c.city) ? null : c.city, c.phone].filter(Boolean).join(' · ')}</span
-                        >
-                      {/if}
-                    </span>
-                    <span class="stay__proposal-act">{t('stay.lookup_apply', locale)}</span>
-                  </button>
+                  <Proposal what={c.name} {locale} shape="block" onclick={() => apply(c)} data-testid="stay-lookup-apply">
+                    <span class="stay__proposal-name">{c.name}</span>
+                    {#if line}<span class="stay__proposal-line">{line}</span>{/if}
+                  </Proposal>
                 </li>
               {/each}
               {#if f.name.trim()}
@@ -1042,74 +1036,52 @@
       font-size: var(--text-2xs);
     }
 
-    /* Proposals dropdown (blue Hour h· suggestion grammar) */
+    /* Hotels Hour proposes (ADR-326): each one a Proposal; the person's own
+       typed name stays a quiet neutral row under them. */
     .stay__proposals {
-      border: var(--line-hairline) solid var(--suggest-edge);
-      border-radius: var(--radius-m);
-      background: var(--bg-ultra-light);
-      overflow: hidden;
+      display: grid;
+      gap: var(--space-2xs);
     }
     .stay__proposals-head {
-      display: flex;
-      align-items: center;
-      gap: var(--space-2xs);
-      padding: var(--space-2xs) var(--space-s);
-      background: var(--suggest-wash);
-      color: var(--suggest-ink);
+      color: var(--text-muted);
       font-size: var(--text-2xs);
       font-weight: 500;
     }
     .stay__proposal-list {
+      display: grid;
+      gap: var(--space-2xs);
       margin: 0;
       padding: 0;
       list-style: none;
     }
-    .stay__proposal-list li + li {
-      border-block-start: var(--line-hairline) solid var(--border-color-light);
-    }
     .stay__proposal-row {
       appearance: none;
       inline-size: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-s);
       padding: var(--space-xs) var(--space-s);
       border: 0;
+      border-radius: var(--btn-border-radius);
       background: transparent;
-      color: var(--text-color);
       font: inherit;
       text-align: start;
       cursor: pointer;
       transition: background var(--transition);
     }
     .stay__proposal-row:hover {
-      background: var(--suggest-wash);
+      background: var(--bg-box);
     }
     .stay__proposal-row--manual {
       font-size: var(--text-xs);
       color: var(--text-muted);
     }
-    .stay__proposal-text {
-      display: grid;
-      gap: var(--line-hairline);
-      min-inline-size: 0;
-    }
     .stay__proposal-name {
       font-size: var(--text-s);
       font-weight: 500;
-      color: var(--heading-color);
     }
     .stay__proposal-line {
       font-size: var(--text-xs);
+      font-weight: 400;
       color: var(--text-muted);
       overflow-wrap: anywhere;
-    }
-    .stay__proposal-act {
-      flex: none;
-      font-size: var(--text-xs);
-      font-weight: 500;
-      color: var(--suggest-ink);
     }
     .stay__searching {
       display: inline-flex;
@@ -1288,9 +1260,8 @@
       font-weight: 500;
     }
     .stay__chip--filled {
-      background: var(--suggest-wash);
-      border-color: var(--suggest-edge);
-      color: var(--suggest-ink);
+      border-color: var(--border-color-dark);
+      color: var(--text-color);
       font-weight: 500;
     }
 
@@ -1319,7 +1290,7 @@
       font-size: var(--text-xs);
       letter-spacing: 0;
       text-transform: none;
-      color: var(--suggest-ink);
+      color: var(--text-color);
       font-weight: 500;
     }
     .stay__room-row {

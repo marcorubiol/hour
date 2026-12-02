@@ -34,12 +34,16 @@
   const DRAWINGS: Record<string, string> = {
     theatre:
       'M3 20V8.5C3 5.5 7 4 12 4s9 1.5 9 4.5V20M3 8.5c2 0 3 2.5 3 6.5M21 8.5c-2 0-3 2.5-3 6.5M8 20h8',
-    festival: 'M3.5 19.5 12 5.5l8.5 14zM12 5.5V2.6l3 1.2-3 1.2M10.2 19.5l1.8-4.6 1.8 4.6',
+    // Una carpa (206, ADR-325): techo curvo con franjas y banderín, paredes bajas.
+    festival:
+      'M2.5 12.5C6.5 11 10 8 12 4.5c2 3.5 5.5 6.5 9.5 8M12 4.5 9 12.3M12 4.5l3 7.8M4.5 12.2v7.3M19.5 12.2v7.3M3.5 19.5h17M12 4.5V2l2.4 1-2.4 1',
     presenter: 'M4 9.5h16M8.5 3v4M15.5 3v4m-5.5 7 1.6 1.6L15 12.2M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
     institution: 'M3 9.5 12 4l9 5.5zM5.5 10v8M10 10v8M14 10v8M18.5 10v8M3.5 20h17',
     agency:
       'M5.5 8h13a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2zM9 8V6.2a1.7 1.7 0 0 1 1.7-1.7h2.6A1.7 1.7 0 0 1 15 6.2V8M3.5 13h17',
-    company: 'M5.5 4.5h13v7a6.5 6.5 0 0 1-13 0zM9 9h.01M15 9h.01M9 13.2c1.6 1.4 4.4 1.4 6 0',
+    // Una máscara de teatro (206): borde de arriba cóncavo, ojos en arco, sonrisa.
+    company:
+      'M4.5 4c5 1.6 10 1.6 15 0v7a7.5 7.5 0 0 1-15 0zM7.5 9.6c.9-1 2.3-1 3.2 0M13.3 9.6c.9-1 2.3-1 3.2 0M8.5 13.5c2 1.9 5 1.9 7 0',
     other: 'M5 20V9l7-5 7 5v11zM10 20v-5h4v5',
   };
   let drawing = $derived(DRAWINGS[kind ?? ''] ?? DRAWINGS.other);

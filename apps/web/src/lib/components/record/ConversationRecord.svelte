@@ -52,6 +52,7 @@
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { chatWho } from '$lib/chat-row';
@@ -81,7 +82,7 @@
     type ConversationPatch,
   } from '$lib/conversation';
   import { shownTurn } from '$lib/conversation-overview';
-  import { ASKED_KINDS, needsKind, type AskedKind } from '$lib/organization-record';
+  import { ASKED_KINDS, kindFromOrgName, needsKind, type OrganizationKind } from '$lib/organization-record';
   import { bulkFailedLine, type BulkResult } from '$lib/conversation-bulk';
   import { relationLabel, type ConversationBolo } from '$lib/conversation-relation';
   import { performanceStatusLabel } from '$lib/performance';
@@ -444,8 +445,10 @@
   let askKind = $derived(
     Boolean(conv?.can_edit && conv.organization && kindHiddenFor !== conv.id && needsKind(conv.place)),
   );
+  // Lo que el nombre sugiere (205, ADR-325): va primero, en la voz de propuesta, y un toque lo aplica.
+  let kindGuess = $derived(askKind ? kindFromOrgName(conv?.organization?.name) : null);
   const setKind = createMutation({
-    mutationFn: async (kind: AskedKind) => {
+    mutationFn: async (kind: OrganizationKind) => {
       const r = await mutateJSON<BulkResult>('POST', '/api/conversations/bulk', { action: 'kind', ids: [conv!.id], kind });
       if (!r || r.done.length === 0) throw new Error(r ? (bulkFailedLine(r, locale) ?? '') : t('conversations.unexpected_response', locale));
     },
@@ -598,7 +601,17 @@
     {@const q = t('chat.kind_ask_short', locale)}
     <span class="chat__kind chat__kind--{where}" role="group" aria-label={t('chat.kind_ask', locale, { name: conv!.organization!.name })} data-testid={where === 'line' ? 'conversation-kind-ask' : undefined}>
       <span class="chat__kind-q">{q}</span>
-      {#each ASKED_KINDS as k (k)}
+      {#if kindGuess}
+        {@const word = t(`organization.kind_${kindGuess}`, locale)}
+        <Proposal
+          what={word}
+          {locale}
+          data-testid="conversation-kind-guess"
+          disabled={$setKind.isPending}
+          onclick={() => $setKind.mutate(kindGuess!)}
+        />
+      {/if}
+      {#each ASKED_KINDS.filter((k) => k !== kindGuess) as k (k)}
         <button type="button" class="chat__kind-act hit" disabled={$setKind.isPending} onclick={() => $setKind.mutate(k)}
           >{t(`organization.kind_${k}`, locale)}</button
         >

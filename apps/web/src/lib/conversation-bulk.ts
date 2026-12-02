@@ -19,7 +19,7 @@ import * as v from 'valibot';
 import { realIsoDate, realIsoInstant } from './datetime';
 import { t, type Locale } from './i18n';
 import { TAG_KEY_RE } from './conversation-tags';
-import { ASKED_KINDS, ORGANIZATION_KINDS } from './organization-record';
+import { ORGANIZATION_KINDS, type OrganizationKind } from './organization-record';
 
 /** Conversaciones por petición: 1 lectura + 2 del vocabulario + una escritura por fila + reintento. */
 export const BULK_MAX = 20;
@@ -73,8 +73,9 @@ export const BulkSchema = v.variant('action', [
   }),
   // «Mover a la línea…» (ADR-169, punto 93): una línea de su proyecto, o null para sacarlas de la suya.
   v.object({ action: v.literal('line'), ids: Ids, line_id: v.nullable(Id) }),
-  // «Tipo» (ADR-177 § 2, punto 115): el de la organización de cada una.
-  v.object({ action: v.literal('kind'), ids: Ids, kind: v.picklist(ASKED_KINDS) }),
+  // «Tipo» (ADR-177 § 2, punto 115): el de la organización de cada una. Cualquier tipo: la propuesta
+  // por el nombre (205, ADR-325) puede ser agencia, programadora o compañía, que la lista no pregunta.
+  v.object({ action: v.literal('kind'), ids: Ids, kind: v.picklist(ORGANIZATION_KINDS) }),
   // Deshacer: lo de antes, tal como lo devolvió la acción.
   v.object({ action: v.literal('restore'), items: v.pipe(v.array(RestoreItemSchema), v.minLength(1), v.maxLength(BULK_MAX)) }),
 ]);
@@ -116,7 +117,7 @@ export type BulkArgs =
   | { action: 'settle' }
   | { action: 'tag'; key: string; op: 'add' | 'remove' }
   | { action: 'line'; line_id: string | null }
-  | { action: 'kind'; kind: (typeof ASKED_KINDS)[number] };
+  | { action: 'kind'; kind: OrganizationKind };
 
 /** Trozos de `size`, en orden. */
 export function chunk<T>(list: readonly T[], size = BULK_MAX): T[][] {

@@ -106,9 +106,11 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
 - [ ] 204 La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
   portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
   datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
-- [ ] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
-  («Teatre…» sala, «Festival…» festival, «Ajuntament…» institución) y se confirme en un toque.
-- [ ] 206 Mirar a 20 px los dibujos de festival y de otra compañía; redibujar si no se leen.
+- [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
+  («Teatre…» sala, «Festival…» festival, «Ajuntament…» institución) y se confirme en un toque. Hecho en
+  `claude/marcas-tipos` (ADR-325): `kindFromOrgName` y la propuesta azul en la conversación y en la ficha.
+- [x] 206 Mirar a 20 px los dibujos de festival y de otra compañía; redibujar si no se leen. Hecho en
+  `claude/marcas-tipos` (ADR-325): festival es una carpa, otra compañía una máscara.
 - [ ] 207 El logo de la compañía (Marco, 02-12, opcional): solo un símbolo cuadrado, en tinta, sobre la tarima; sin
   símbolo, las letras. Un logo de palabra no cabe.
 

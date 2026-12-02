@@ -20,6 +20,7 @@
   import ThemeToggle from '../components/ThemeToggle.svelte';
   import ProductionStub from '../components/ProductionStub.svelte';
   import JsonKV from '../components/JsonKV.svelte';
+  import Proposal from '../components/Proposal.svelte';
   import { accentVar } from '$lib/utils/accent';
 
   let counter = $state(0);
@@ -301,6 +302,25 @@
       <Button loading={asyncLoading} onclick={fakeAsync}>
         Async (1.2s)
       </Button>
+    </div>
+  </section>
+
+  <section class="playground__section" data-testid="playground-proposal">
+    <h2 class="h3">Proposal — lo que Hour propone (ADR-326)</h2>
+    <div class="playground__row">
+      <Proposal what="Festival" locale="es" />
+      <Proposal what="18h30" locale="es" />
+      <Proposal what="Del bolo · Girona" locale="es" disabled />
+    </div>
+    <div class="playground__row">
+      <Proposal what="Hotel Ibis Girona" locale="es" shape="block">
+        <span>Hotel Ibis Girona</span>
+        <span class="playground__muted">Carrer Güell 182 · 972 00 00 00</span>
+      </Proposal>
+    </div>
+    <div class="playground__focus">
+      <Proposal what="Montaje 15h00, Cena 20h00" locale="es" tone="focus">15h00 · 20h00</Proposal>
+      <Proposal what="Alojamiento: dormís fuera" locale="es" tone="focus" shape="block" />
     </div>
   </section>
 
@@ -1151,6 +1171,20 @@
     padding: var(--space-xs);
     border: var(--line-hairline) dashed var(--border-color-light);
     border-radius: var(--radius-s);
+  }
+  .playground__focus {
+    display: grid;
+    gap: var(--space-s);
+    justify-items: start;
+    padding: var(--space-m);
+    border-radius: var(--radius-m);
+    background: var(--surface-focus);
+    color: var(--surface-focus-ink);
+  }
+  .playground__muted {
+    font-size: var(--text-xs);
+    font-weight: 400;
+    color: var(--text-muted);
   }
   .playground__cell--wash {
     border-style: solid;
