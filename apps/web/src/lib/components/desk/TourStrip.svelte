@@ -26,7 +26,7 @@
   import { tick } from 'svelte';
   import { formatDay, localeWeekdayShort } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
-  import { tourRecord, tourTrace, type TourStrip, type TourStripDay } from '$lib/tour-strip';
+  import { tourRecord, tourRecordFacts, tourTrace, type TourStrip, type TourStripDay } from '$lib/tour-strip';
 
   interface Props {
     strip: TourStrip;
@@ -52,13 +52,8 @@
     if (!strip.closed) {
       return t(active?.isToday ? 'hoy.tour_today_of' : 'hoy.tour_day_of', locale, { n: strip.activeIndex, total: strip.total });
     }
-    const r = tourRecord(strip, trace);
-    return [
-      t('hoy.tour_record_days', locale, { n: r.days }),
-      r.cities === 1 ? t('hoy.tour_record_city_one', locale) : t('hoy.tour_record_cities', locale, { n: r.cities }),
-      r.km !== null ? t('hoy.tour_record_km', locale, { km: km(r.km) }) : null,
-    ]
-      .filter(Boolean)
+    return tourRecordFacts(tourRecord(strip, trace))
+      .map((f) => t(f.key, locale, f.key === 'hoy.tour_record_km' ? { km: km(f.n) } : { n: f.n }))
       .join(', ');
   });
   let jump = $derived(
@@ -68,7 +63,7 @@
         : t('hoy.tour_jump', locale, { from: trace.jump.from, to: trace.jump.to })
       : null,
   );
-  /* The line said to the ear: the cities in order, today's named. */
+  /* The line said to the ear: the cities in order, today's named («Zaragoza (hoy)»). */
   let route = $derived(
     trace
       ? t('hoy.tour_route', locale, {
@@ -76,6 +71,19 @@
         })
       : '',
   );
+
+  /* A leg in the box's 0..100 units; a stretch drawn again (A → B → A)
+     bows to one side, a little more each time. Going back the other way the
+     side flips by itself, so the two never sit on each other. */
+  function legPath(a: { x: number; y: number }, b: { x: number; y: number }, bend: number): string {
+    const [x1, y1, x2, y2] = [a.x * 100, a.y * 100, b.x * 100, b.y * 100];
+    if (bend === 0) return `M${x1} ${y1}L${x2} ${y2}`;
+    const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+    const off = 14 * bend;
+    const cx = (x1 + x2) / 2 - ((y2 - y1) / len) * off;
+    const cy = (y1 + y2) / 2 + ((x2 - x1) / len) * off;
+    return `M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`;
+  }
 
   const kindWord = (d: TourStripDay) => (d.kind === 'rest' && !d.label ? t('hoy.tour_rest', locale) : d.label);
   const aria = (d: TourStripDay) =>
@@ -159,7 +167,7 @@
 <nav class="tour" class:tour--closed={strip.closed} aria-label={t('hoy.tour_label', locale)} data-testid="tour-strip" bind:this={nav}>
   <div class="tour__head">
     <p class="tour__count" aria-live="polite" data-testid={strip.closed ? 'tour-record' : undefined}>
-      {#if strip.name}<span class="tour__name">{strip.name}</span><span class="tour__sep" aria-hidden="true"> · </span>{/if}<span
+      {#if strip.name}<span class="tour__name">{strip.name}</span><span class="tour__sep" aria-hidden="true">{' · '}</span>{/if}<span
         >{counter}</span
       >
     </p>
@@ -174,27 +182,17 @@
   </div>
   {#if trace}
     <!-- 213 · the line: positions are data (0..1 of the box), the drawing is CSS. -->
-    <div class="trace" class:trace--geo={trace.geo} role="img" aria-label={route} data-testid="tour-trace" style:--trace-n={trace.stops.length}>
+    <div class="trace" class:trace--geo={trace.geo} role="img" aria-label={route} data-testid="tour-trace" style:--trace-n={trace.stops.filter((x) => x.named).length}>
       <div class="trace__box">
         <svg class="trace__legs" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {#each trace.legs as leg, i (i)}
-            {@const a = trace.stops[i]!}
-            {@const b = trace.stops[i + 1]!}
-            <line
-              class="trace__leg"
-              class:trace__leg--ahead={!leg.done}
-              x1={a.x * 100}
-              y1={a.y * 100}
-              x2={b.x * 100}
-              y2={b.y * 100}
-              vector-effect="non-scaling-stroke"
-            />
+            <path class="trace__leg" class:trace__leg--ahead={!leg.done} d={legPath(trace.stops[i]!, trace.stops[i + 1]!, leg.bend)} vector-effect="non-scaling-stroke" />
           {/each}
         </svg>
         {#each trace.stops as stop, i (i)}
           <span class="trace__stop" data-state={stop.state} style:left="{stop.x * 100}%" style:top="{stop.y * 100}%" aria-hidden="true">
             <span class="trace__dot"></span>
-            <span class="trace__name" class:trace__name--up={trace.geo && i % 2 === 1}>{stop.label}</span>
+            {#if stop.named}<span class="trace__name" class:trace__name--up={stop.up} data-anchor={stop.anchor}>{stop.label}</span>{/if}
           </span>
         {/each}
       </div>
@@ -202,7 +200,7 @@
   {/if}
   {#if strip.closed}
     {#if door && door.n > 0}
-      <a class="tour__jump tour__door" href={door.href} data-testid="tour-close-door"
+      <a class="tour__jump tour__door hit" href={door.href} data-testid="tour-close-door"
         >{door.n === 1 ? t('hoy.tour_close_one', locale) : t('hoy.tour_close_many', locale, { n: door.n })} →</a
       >
     {/if}
@@ -251,6 +249,8 @@
 <style>
   .tour {
     display: grid;
+    /* One column that may shrink: a long count never widens the page (390 px). */
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-xs);
     min-inline-size: 0;
   }
@@ -269,6 +269,10 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* A closed tour's record wraps (its kilometres may drop a line) rather than cut. */
+  .tour--closed .tour__count {
+    white-space: normal;
   }
   .tour__name {
     color: var(--heading-color);
@@ -297,10 +301,11 @@
   .trace {
     padding: calc(var(--text-2xs) * 1.6) var(--space-l);
   }
+  /* A straight line (a city without a pin) still has room for its stroke. */
   .trace__box {
     container-type: inline-size;
     position: relative;
-    block-size: 0;
+    block-size: var(--dot-l);
   }
   .trace--geo .trace__box {
     block-size: auto;
@@ -314,6 +319,7 @@
     overflow: visible;
   }
   .trace__leg {
+    fill: none;
     stroke: var(--text-color);
     stroke-width: var(--line-thin);
     stroke-linecap: round;
@@ -364,6 +370,13 @@
   }
   .trace__name--up {
     inset-block: auto 100%;
+  }
+  /* The ends hang inward: the first name starts at its dot, the last ends at it. */
+  .trace__name[data-anchor='start'] {
+    inset-inline-start: 0;
+  }
+  .trace__name[data-anchor='end'] {
+    inset-inline-end: 0;
   }
   .trace__stop[data-state='today'] .trace__name {
     color: var(--heading-color);
