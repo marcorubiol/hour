@@ -72,7 +72,7 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
+  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
   import { dayHead, dayWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
@@ -104,6 +104,8 @@
     todayHad?: boolean;
     /** The first thing after today, however far: what the hollow piece names. */
     next?: PulseNext | null;
+    /** How far it is and what is open before it (`hollowCount`, tarea 208). */
+    count?: HollowCount | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
     outside?: string | null;
     /** The line is a door: it takes the scope off (the frame's field), so
@@ -139,6 +141,7 @@
     agenda,
     todayHad = false,
     next = null,
+    count = null,
     outside = null,
     onclearscope,
     settled,
@@ -895,6 +898,25 @@
     return w ? said(kind, w) : said(kind);
   }
   let nextHref = $derived(next ? (pulseSlip(next.ref, next.day, slipCtx).href ?? undefined) : undefined);
+  /* THE HOLLOW PIECE COUNTS THE DAYS (tarea 208): «9 días hasta Girona»,
+     tomorrow without a figure, and under it what is open of that day, in
+     grey; amber only when that day carries the screen's urgency, and then
+     «Lo que viene» does not say it again (the page's `urgentSaid`). */
+  let nextPlace = $derived.by(() => {
+    if (!next) return '';
+    const sl = pulseSlip(next.ref, next.day, slipCtx);
+    const held = sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : '';
+    return `${sl.lead ? sl.name : sl.city || sl.name || cap(kindLabel(sl.kind))}${held}`;
+  });
+  function beforeWord(b: BeforeItem): string {
+    if (b.what === 'hand') return b.name ?? '';
+    if (b.what === 'unanswered') return t('pieza.before_unanswered', locale, { n: b.n });
+    if (b.what === 'roadsheet' && b.n > 1) return t('pieza.before_roadsheet_n', locale, { n: b.n });
+    return t(`pieza.before_${b.what}`, locale);
+  }
+  let beforeLine = $derived(count && count.before.length > 0 ? t('pieza.before', locale, { list: count.before.map(beforeWord).filter(Boolean).join(' · ') }) : '');
+  const beforeClaim = urgentClaim(() => (!agenda && count?.urgent && count.rank !== null ? count.rank - 0.5 : null));
+  let beforeAmber = $derived(Boolean(beforeLine && count?.urgent) && beforeClaim.holds);
   /** What comes names you: «estás a las 16h» instead of its own hour (ADR-234). */
   let nextStop = $derived(next && next.ref.of === 'performance' ? yourStop(next.ref.row as PerformanceEvent, me) : null);
 
@@ -1163,10 +1185,10 @@
 {#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
 
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
-{#snippet tomorrow()}
+{#snippet tomorrow(said = false)}
   {#if tomorrowRows.length > 0}
     <div class="piece__tomorrow" data-testid="desk-tomorrow">
-      <span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>
+      {#if !said}<span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>{/if}
       <ol class="piece__day piece__day--tomorrow">
         {#each tomorrowRows as r (r.key)}
           <li class="piece__row">
@@ -1415,12 +1437,36 @@
   {:else}
     <!-- TODAY IS ALWAYS THE BIG PIECE (ADR-202 § 3): hollow, in its place. -->
     <div class="piece piece--hollow" data-testid="desk-hollow">
-      <span class="piece__eye">{cap(t('desk.next_today', locale))}</span>
-      <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
+      <span class="piece__eye"
+        >{cap(t('desk.next_today', locale))}{#if next && count && count.days > 1}<span class="piece__left">{formatDay(next.day, { locale, today })}</span>{/if}</span
+      >
+      {#if next && count}
+        <div class="piece__lead">
+          <svelte:element
+            this={nextHref ? 'a' : 'span'}
+            href={nextHref}
+            class="piece__what piece__count"
+            data-testid="desk-count"
+            aria-label={count.days > 1 ? t('pieza.count_aria', locale, { n: count.days, place: nextPlace, day: formatDay(next.day, { locale, today }) }) : undefined}
+            >{#if count.days > 1}<span class="piece__figure">{count.days}</span> {t('pieza.count_days', locale, { place: nextPlace })}{:else}{t(
+                'pieza.count_tomorrow',
+                locale,
+                { place: nextPlace },
+              )}{/if}</svelte:element
+          >
+        </div>
+        {#if beforeLine}
+          <p class="piece__before" class:piece__before--urgent={beforeAmber} role={beforeAmber ? 'status' : undefined} data-testid="desk-before">
+            {#if beforeAmber}<span class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></span>{/if}{beforeLine}
+          </p>
+        {/if}
+      {:else}
+        <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
+      {/if}
       <!-- The pocket's word in the hollow piece too (Neon M3): the hotel and tomorrow are kept. -->
       {#if (stayFacts.length > 0 || tomorrowRows.length > 0) && fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
         >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
-      {#if next && tomorrowRows.length === 0}
+      {#if next && !count && tomorrowRows.length === 0}
         <div class="piece__sub">
           {#if nextHref}<a class="piece__next" href={nextHref}>{t('desk.piece_next', locale, { next: nextWords(next) })}</a
             >{:else}<span>{t('desk.piece_next', locale, { next: nextWords(next) })}</span>{/if}
@@ -1478,7 +1524,7 @@
             {/if}
           </nav>
       {/if}
-      {@render tomorrow()}
+      {@render tomorrow(Boolean(count && count.days === 1))}
     </div>
   {/if}
 
@@ -1707,6 +1753,27 @@
   .piece--hollow {
     gap: var(--space-xs);
     padding-block: var(--space-s);
+  }
+  /* «9 días hasta Girona» (tarea 208): the figure at the piece's display
+     size, the words at the hollow headline's. */
+  .piece__figure {
+    font-size: var(--display-piece);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+  .piece__before {
+    margin: 0;
+    font-size: var(--text-s);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+  /* The screen's one amber (`$lib/signal`): amber, a step of weight and the ring. */
+  .piece__before--urgent {
+    color: var(--signal-urgent);
+    font-weight: var(--signal-urgent-weight);
+  }
+  .piece__before .missing-dot {
+    margin-inline-end: var(--space-2xs);
   }
   .piece__tomorrow {
     display: grid;

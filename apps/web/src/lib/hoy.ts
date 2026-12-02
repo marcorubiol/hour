@@ -328,6 +328,81 @@ export function nextAfterToday(coming: readonly PulseNext[], today: string): Pul
 }
 
 /**
+ * THE HOLLOW PIECE COUNTS THE DAYS (tarea 208). With nothing today, the piece
+ * says how far the next thing is («9 días hasta Girona», tomorrow without a
+ * figure) and, under it, what is still open of that day («Antes: hoja de
+ * ruta sin compartir · 2 sin decir «voy»»). That line is grey; it is the
+ * screen's one amber only when the day it speaks of is the one `comingOpen`
+ * already picked as urgent (`urgentDay`), and then «Lo que viene» does not
+ * say it again. Past two weeks the figure stays and nothing is said before
+ * (`missingSoon` reads two weeks).
+ */
+export type BeforeWhat = 'hold' | 'hours' | 'roadsheet' | 'team' | 'unanswered' | 'hand';
+export interface BeforeItem {
+  what: BeforeWhat;
+  /** Performances it holds for; people without an answer for «unanswered». */
+  n: number;
+  /** A hand thing's own name. */
+  name?: string;
+}
+export interface HollowCount {
+  /** Whole days to the next thing: 1 is tomorrow. */
+  days: number;
+  /** What is open of its day, at most `BEFORE_MAX`, the urgent kind first. */
+  before: BeforeItem[];
+  /** The line is the screen's one amber (its day is `urgentDay`). */
+  urgent: boolean;
+  /** Days to what the amber counts to (a hold's deadline, else the day), for `urgentClaim`; null without. */
+  rank: number | null;
+}
+export const BEFORE_MAX = 2;
+const BEFORE_ORDER: readonly BeforeWhat[] = ['hold', 'hours', 'roadsheet', 'team', 'unanswered', 'hand'];
+const BEFORE_OF = { hold_deadline: 'hold', no_time: 'hours', roadsheet_unshared: 'roadsheet', nobody_going: 'team' } as const;
+
+export function hollowCount(
+  next: PulseNext,
+  today: string,
+  tiles: readonly ComingTile[],
+  o: {
+    /** `comingOpen(...).urgentDay` when amber may show (not in calm, not at night); else null. */
+    urgentDay?: string | null;
+    /** Say what is open (not in calm nor at night: `coming_missing`). */
+    open?: boolean;
+    listOf?: (projectId: string) => Preparation | undefined;
+  } = {},
+): HollowCount {
+  const days = dayDiff(next.day, today);
+  const tile = o.open === false ? undefined : tiles.find((tl) => tl.day === next.day);
+  const found = new Map<BeforeWhat, BeforeItem>();
+  const add = (what: BeforeWhat, n: number, name?: string) => {
+    const key = (what === 'hand' ? `hand:${name}` : what) as BeforeWhat;
+    const had = found.get(key);
+    if (had) had.n += n;
+    else found.set(key, { what, n, ...(name ? { name } : {}) });
+  };
+  for (const x of tile?.all ?? []) {
+    if (x.ref.of !== 'performance') continue;
+    const row = x.ref.row as PerformanceEvent;
+    const list = row.project?.id ? o.listOf?.(row.project.id) : undefined;
+    // «Sin bolo» is the money's, said in Cuentas: not before a trip.
+    for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') add(BEFORE_OF[m.kind], 1);
+    for (const m of manualOpenSoon(row, today, list)) add('hand', 1, m.name);
+    // Who is on the list and has not said «voy» nor «no voy» (ADR-256).
+    if (row.status === 'confirmed') {
+      const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
+      const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
+      if (open > 0) add('unanswered', open);
+    }
+  }
+  const urgent = Boolean(tile?.urgent && o.urgentDay === next.day);
+  const first = urgent ? (tile!.urgent!.what === 'hand' ? 'hand' : tile!.urgent!.what) : null;
+  const rank = (b: BeforeItem) => (b.what === first ? -1 : BEFORE_ORDER.indexOf(b.what));
+  const before = [...found.values()].sort((a, b) => rank(a) - rank(b)).slice(0, BEFORE_MAX);
+  const amber = urgent && before.length > 0;
+  return { days, before, urgent: amber, rank: amber ? dayDiff(tile!.urgent!.day, today) : null };
+}
+
+/**
  * When the hollow piece's next thing is: «mañana», «martes» within the week,
  * «jue 19 nov» further, and the year when it is not near (`localeDayMonthNear`).
  */

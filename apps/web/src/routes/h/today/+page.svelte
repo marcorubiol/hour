@@ -50,7 +50,7 @@
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
   import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
   import { booksHref } from '$lib/bolo-pick';
-  import { COMING_COUNT_CAP, comingLimit, comingOpen, comingTiles, composerSpace, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
+  import { COMING_COUNT_CAP, comingLimit, comingOpen, comingTiles, composerSpace, hollowCount, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY, WIDE_QUERY } from '$lib/breakpoints';
   import { goto } from '$app/navigation';
@@ -298,6 +298,12 @@
   const meQuery = createQuery(meQueryOptions());
   let me = $derived($meQuery.data?.person_id ?? null);
   let nextThing = $derived(nextAfterToday(coming, today));
+  /* THE HOLLOW PIECE COUNTS THE DAYS (tarea 208): what is open before the
+     next thing, said in the piece; amber only as «Lo que viene» would be. */
+  let comingDots = $derived(shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz));
+  let hollow = $derived(
+    nextThing ? hollowCount(nextThing, today, allTiles, { urgentDay: comingDots ? tilesOpen.urgentDay : null, open: comingDots, listOf }) : null,
+  );
   // Nothing within two weeks: one sentence names what comes (ADR-149).
   // Checked against `allTiles` so suppressing tomorrow's tile never falsely claims «Nada hasta…».
   let farNext = $derived(allTiles.length === 0 ? nextThing : null);
@@ -1537,6 +1543,7 @@
           {agenda}
           todayHad={hadToday}
           next={nextThing}
+          count={hollow}
           outside={outsideLine}
           onclearscope={door?.clear}
           now={clockNow}
@@ -1589,7 +1596,8 @@
         {slipCtx}
         {me}
         {locale}
-        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz)}
+        dots={comingDots}
+        urgentSaid={!shownDay && !agenda && Boolean(hollow?.urgent)}
         wide={wide.current}
       />
       </div>

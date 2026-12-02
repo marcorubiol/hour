@@ -66,6 +66,8 @@
     dots?: boolean;
     /** From 64rem (the Desk's two columns): a 3×2 calendar grid of day cards. */
     wide?: boolean;
+    /** The hollow piece already says the urgent line (tarea 208): not twice. */
+    urgentSaid?: boolean;
   }
 
   let {
@@ -82,6 +84,7 @@
     locale,
     dots = true,
     wide = false,
+    urgentSaid = false,
   }: Props = $props();
 
   const kindLabel = (kind: SlipKind, voice?: Voice) => t(`planner.kind_${kind}`, locale, undefined, voice);
@@ -310,7 +313,7 @@
       </ol>
       {#if showOpen}
         <div class="coming__open">
-          {#if open.urgent}
+          {#if open.urgent && !urgentSaid}
             <p class="coming__line" class:coming__line--urgent={urgent.holds} data-testid="desk-coming-urgent">
               <span class="missing-dot missing-dot--s" class:missing-dot--urgent={urgent.holds} aria-hidden="true"></span><span
                 >{urgentLine(open.urgent)}{#if urgentHref}{' · '}<a href={urgentHref}>{urgentVerb(open.urgent)}</a>{/if}</span

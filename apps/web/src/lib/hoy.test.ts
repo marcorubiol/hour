@@ -24,6 +24,7 @@ import {
   waitingRowCount,
   whoGoes,
   composerSpace,
+  hollowCount,
 } from './hoy';
 import { resolveScope, type NavLine, type NavProject, type NavWorkspace } from './nav';
 import { upcoming } from './pulse';
@@ -503,5 +504,51 @@ describe('«Cerrar el bolo» the day after (G6, ADR-270)', async () => {
     expect(bolosToClose([bolo({})], { ...ctx, today: new Date('2026-11-29T20:00:00Z') }, '2026-11-29')).toEqual([]);
     expect(bolosToClose([bolo({})], { ...ctx, today: new Date('2026-12-03T09:00:00Z') }, '2026-12-03')).toEqual([]);
     expect(bolosToClose([bolo({ fee_amount: null })], ctx, '2026-11-30')).toEqual([]);
+  });
+});
+
+describe('the hollow piece counts the days (tarea 208)', () => {
+  const rows = (performances: PerformanceEvent[]) => upcoming({ performances, dates: [], viewerTz: TZ }, NOW, 40);
+  it('says how many days and what is open of that day, at most two, in grey', () => {
+    const performances = [
+      perf('g', '2026-11-22', mamemi, { roadsheet_links: 0, person_ids: ['a', 'b', 'c'], commitments: [{ person_id: 'a', state: 'going' }] as PerformanceEvent['commitments'] }),
+    ];
+    const coming = rows(performances);
+    const tiles = comingTiles(coming, TODAY);
+    const c = hollowCount(nextAfterToday(coming, TODAY)!, TODAY, tiles, { urgentDay: null });
+    expect(c.days).toBe(9);
+    expect(c.before).toEqual([
+      { what: 'roadsheet', n: 1 },
+      { what: 'unanswered', n: 2 },
+    ]);
+    expect(c.urgent).toBe(false);
+  });
+
+  it('is the screen\'s amber only when its day is the urgent one, and the urgent kind goes first', () => {
+    const performances = [perf('g', '2026-11-16', mamemi, { roadsheet_links: 0, start_at: null })];
+    const coming = rows(performances);
+    const tiles = comingTiles(coming, TODAY);
+    const open = comingOpen(tiles);
+    expect(open.urgentDay).toBe('2026-11-16');
+    const c = hollowCount(coming[0]!, TODAY, tiles, { urgentDay: open.urgentDay });
+    expect(c.urgent).toBe(true);
+    expect(c.before[0]!.what).toBe(open.urgent!.what);
+    // In calm or at night the page passes no urgent day and nothing open.
+    const quiet = hollowCount(coming[0]!, TODAY, tiles, { urgentDay: null, open: false });
+    expect(quiet).toEqual({ days: 3, before: [], urgent: false, rank: null });
+    expect(c.rank).toBe(3);
+  });
+
+  it('past two weeks the figure stays and nothing is said before', () => {
+    const coming = rows([perf('far', '2026-12-06', mamemi, { roadsheet_links: 0, start_at: null })]);
+    const c = hollowCount(coming[0]!, TODAY, comingTiles(coming, TODAY), { urgentDay: null });
+    expect(c).toEqual({ days: 23, before: [], urgent: false, rank: null });
+  });
+
+  it('tomorrow is one day, and «sin bolo» is not said before a trip', () => {
+    const coming = rows([perf('t', '2026-11-14', mamemi, { has_bolo: false, person_ids: ['a'] })]);
+    const c = hollowCount(coming[0]!, TODAY, comingTiles(coming, TODAY));
+    expect(c.days).toBe(1);
+    expect(c.before).toEqual([{ what: 'unanswered', n: 1 }]);
   });
 });

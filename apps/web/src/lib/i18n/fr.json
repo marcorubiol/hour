@@ -4707,5 +4707,15 @@
   "offline.queue_one": "1 modification enregistrée hors ligne · en attente d'envoi",
   "offline.queue_many": "{n} modifications enregistrées hors ligne · en attente d'envoi",
   "offline.queue_retry": "Envoyer maintenant",
-  "offline.queue_syncing": "Envoi…"
+  "offline.queue_syncing": "Envoi…",
+  "pieza.count_days": "jours avant {place}",
+  "pieza.count_tomorrow": "Demain, {place}",
+  "pieza.count_aria": "{n} jours avant {place}, le {day}",
+  "pieza.before": "Avant : {list}",
+  "pieza.before_hold": "option à trancher",
+  "pieza.before_hours": "sans horaire",
+  "pieza.before_roadsheet": "feuille de route non partagée",
+  "pieza.before_roadsheet_n": "{n} feuilles de route non partagées",
+  "pieza.before_team": "personne d’inscrit",
+  "pieza.before_unanswered": "{n} sans « j’y vais »"
 }

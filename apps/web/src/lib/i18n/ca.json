@@ -4707,5 +4707,15 @@
   "offline.queue_one": "1 canvi desat sense connexió · pendent d'enviar",
   "offline.queue_many": "{n} canvis desats sense connexió · pendents d'enviar",
   "offline.queue_retry": "Enviar ara",
-  "offline.queue_syncing": "Enviant…"
+  "offline.queue_syncing": "Enviant…",
+  "pieza.count_days": "dies fins a {place}",
+  "pieza.count_tomorrow": "Demà, {place}",
+  "pieza.count_aria": "{n} dies fins a {place}, el {day}",
+  "pieza.before": "Abans: {list}",
+  "pieza.before_hold": "opció per decidir",
+  "pieza.before_hours": "sense hora",
+  "pieza.before_roadsheet": "full de ruta sense compartir",
+  "pieza.before_roadsheet_n": "{n} fulls de ruta sense compartir",
+  "pieza.before_team": "ningú apuntat",
+  "pieza.before_unanswered": "{n} sense dir «hi vaig»"
 }

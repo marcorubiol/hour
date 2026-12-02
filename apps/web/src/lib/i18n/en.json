@@ -4707,5 +4707,15 @@
   "offline.queue_one": "1 change saved offline · waiting to sync",
   "offline.queue_many": "{n} changes saved offline · waiting to sync",
   "offline.queue_retry": "Sync now",
-  "offline.queue_syncing": "Syncing…"
+  "offline.queue_syncing": "Syncing…",
+  "pieza.count_days": "days to {place}",
+  "pieza.count_tomorrow": "Tomorrow, {place}",
+  "pieza.count_aria": "{n} days to {place}, on {day}",
+  "pieza.before": "Before: {list}",
+  "pieza.before_hold": "option to decide",
+  "pieza.before_hours": "no time yet",
+  "pieza.before_roadsheet": "road sheet not shared",
+  "pieza.before_roadsheet_n": "{n} road sheets not shared",
+  "pieza.before_team": "nobody signed up",
+  "pieza.before_unanswered": "{n} without a “going”"
 }

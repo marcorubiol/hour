@@ -4707,5 +4707,15 @@
   "offline.queue_one": "1 cambio guardado sin conexión · pendiente de enviar",
   "offline.queue_many": "{n} cambios guardados sin conexión · pendientes de enviar",
   "offline.queue_retry": "Enviar ahora",
-  "offline.queue_syncing": "Enviando…"
+  "offline.queue_syncing": "Enviando…",
+  "pieza.count_days": "días hasta {place}",
+  "pieza.count_tomorrow": "Mañana, {place}",
+  "pieza.count_aria": "{n} días hasta {place}, el {day}",
+  "pieza.before": "Antes: {list}",
+  "pieza.before_hold": "opción por decidir",
+  "pieza.before_hours": "sin hora",
+  "pieza.before_roadsheet": "hoja de ruta sin compartir",
+  "pieza.before_roadsheet_n": "{n} hojas de ruta sin compartir",
+  "pieza.before_team": "nadie apuntado",
+  "pieza.before_unanswered": "{n} sin decir «voy»"
 }
