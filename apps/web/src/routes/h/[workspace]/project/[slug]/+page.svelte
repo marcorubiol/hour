@@ -14,7 +14,9 @@
 
   import { docTitle } from '$lib/doc-title';
   import { page } from '$app/state';
-  import { createQuery } from '@tanstack/svelte-query';
+  import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import Switch from '$lib/components/Switch.svelte';
+  import { isGuestIn } from '$lib/workspace-role';
   import {
     workspacesQueryOptions,
     activeProjectsQueryOptions,
@@ -38,7 +40,7 @@
   import YNotes from '$lib/components/YNotes.svelte';
   import { dayMonthYear, localDayISO, localeDayMonth, localeWeekdayShort, formatDay } from '$lib/datetime';
   import { LOCALE_TAG, appLocale, t } from '$lib/i18n';
-  import { fetchJSON } from '$lib/api';
+  import { fetchJSON, mutateJSON } from '$lib/api';
   import { projectBolosQueryOptions } from '$lib/bolo-queries';
   import { booksHref } from '$lib/bolo-pick';
   import { fmtCurrency } from '$lib/money';
@@ -84,6 +86,17 @@
   ]);
 
   let displayName = $derived(project?.name ?? projectSlug);
+
+  // 217 (ADR-325): «al aire libre», the show's; its performances follow unless they say otherwise.
+  const queryClient = useQueryClient();
+  let canEditProject = $derived(!isGuestIn($workspacesQuery.data?.items.find((w) => w.slug === workspaceSlug)));
+  const outdoorMutation = createMutation({
+    mutationFn: (outdoor: boolean) => mutateJSON('PATCH', `/api/projects/${project!.id}`, { outdoor }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      void queryClient.invalidateQueries({ queryKey: ['performance'] });
+    },
+  });
   let projectLoading = $derived(
     ($projectsQuery.isPending || $workspacesQuery.isPending) && !project,
   );
@@ -212,6 +225,7 @@
               → {/if}{#if project.ends_on}{formatDate(project.ends_on)}{/if}</span
           >
         {/if}
+        {#if project.outdoor}<span data-testid="project-fact-outdoor">{t('sun.outdoor', locale)}</span>{/if}
         <!-- «¿Cómo va la gira?» (ADR-177 § 4): the facts line with money. -->
         {#each factsLine as fact (fact)}<span data-testid="project-fact">{fact}</span>{/each}
       {/if}
@@ -263,6 +277,19 @@
     <!-- Rider maestro y ficha pública (tarea 199): versions, history and the revocable public link. -->
     <section class="project__block" id="rider" aria-label={t('rider.title', locale)}>
       <BlockHead title={t('rider.title', locale)} />
+      <!-- 217 (ADR-325): «al aire libre» is the show's technical fact; its performances follow unless they say otherwise. -->
+      {#if canEditProject}
+        <div class="project__outdoor" data-testid="project-outdoor">
+          <Switch
+            checked={project.outdoor ?? false}
+            label={t('sun.outdoor', locale)}
+            disabled={$outdoorMutation.isPending}
+            onchange={(next) => $outdoorMutation.mutate(next)}
+          />
+          <span>{t('sun.outdoor', locale)}</span>
+          {#if project.outdoor}<span class="project__outdoor-hint">{t('sun.outdoor_project_hint', locale)}</span>{/if}
+        </div>
+      {/if}
       <!-- Keyed: another show starts with a fresh form, never the last one's draft or upload. -->
       {#key project.id}
         <ProjectRiderSection projectId={project.id} workspaceId={project.workspace_id} {locale} />
@@ -305,5 +332,18 @@
     gap: var(--space-xs);
     margin: 0;
     padding: 0;
+  }
+  @layer components {
+    .project__outdoor {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs) var(--space-s);
+    }
+
+    .project__outdoor-hint {
+      color: var(--text-muted);
+      font-size: var(--text-s);
+    }
   }
 </style>

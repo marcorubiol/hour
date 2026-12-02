@@ -1070,6 +1070,26 @@
     --selection-fg: var(--primary-ultra-dark);
 
     /* ============================================================ */
+    /* THE SUN (217, ADR-325)                                         */
+    /* ============================================================ */
+    /* The sun's disc and arc on the plan and over the camera. The hue of
+       the warning (amber), so a theme that repaints it repaints the sun;
+       it is a drawing, not a signal: it never tints a word. */
+
+    --sun: var(--warning);
+    --sun-arc: color-mix(in oklch, var(--warning) 70%, transparent);
+    --sun-arc-day: color-mix(in oklch, var(--warning) 28%, transparent);
+    --sun-glare: color-mix(in oklch, var(--warning) 12%, transparent);
+    --sun-plan: 17rem;
+    --sun-disc: 0.875rem;
+    /* Over the camera: white ink with a soft shade, readable on any sky. */
+    --sun-cam-ink: var(--white);
+    --sun-cam-ground: var(--black);
+    --sun-cam-shade: color-mix(in oklch, var(--black) 55%, transparent);
+    --sun-cam-veil: color-mix(in oklch, var(--black) 40%, transparent);
+    --sun-cam-glow: 0 0 0.375rem var(--sun-cam-shade);
+
+    /* ============================================================ */
     /* INTERACTIVE STATES                                             */
     /* ============================================================ */
 
