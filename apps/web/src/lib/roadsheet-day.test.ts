@@ -109,4 +109,16 @@ describe('nowLineIndex: where the «now» line goes', () => {
   it('no points, no line', () => {
     expect(nowLineIndex([], new Date(), tz)).toBeNull();
   });
+
+  it('a show from 23h to 0h30 keeps its line at 0h10 (review 4 of 214)', () => {
+    const late = roadsheetDay({
+      schedule: {
+        ...five,
+        moments: [{ kind: 'start', label: null, at: '2027-03-14T22:00:00Z', ends_at: '2027-03-14T23:30:00Z' }],
+      } as Day['schedule'],
+      travel: null,
+    });
+    expect(nowLineIndex(late, new Date('2027-03-14T23:10:00Z'), tz)).toBe(1);
+    expect(nowLineIndex(late, new Date('2027-03-15T23:10:00Z'), tz)).toBeNull();
+  });
 });

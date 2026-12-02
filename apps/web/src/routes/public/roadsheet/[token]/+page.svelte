@@ -26,8 +26,8 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
   import RoadsheetWall from '$lib/components/RoadsheetWall.svelte';
-  import { roadsheetDay } from '$lib/roadsheet-day';
-  import { WALL_PARAM, isWall } from '$lib/roadsheet-wall';
+  import { WALL_PARAM, isWall, wallDay } from '$lib/roadsheet-wall';
+  import { viewerTimeZone } from '$lib/datetime';
   import { ApiError } from '$lib/api';
   import { loadFailKind } from '$lib/load-fail';
   import { appLocale, setTrade, t, tradeOf } from '$lib/i18n';
@@ -79,8 +79,8 @@
   });
   let moments = $derived(sheet?.schedule?.moments ?? []);
   let wall = $derived(isWall(page.url.searchParams));
-  /** The screen only where the sheet has a day to show. */
-  let hasDay = $derived(sheet ? roadsheetDay(sheet).length > 0 : false);
+  /** The screen only where it has a day to show: its own rule (review 12). */
+  let hasDay = $derived(sheet ? wallDay(sheet, venueTz || viewerTimeZone()).length > 0 : false);
 
   $effect(() => {
     setTrade(tradeOf([{ trade: $query.data?.trade }]));

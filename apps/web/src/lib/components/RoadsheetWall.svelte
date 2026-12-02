@@ -24,8 +24,8 @@
   import { passEyebrow } from '$lib/pass-read';
   import { dayKeyInTz } from '$lib/planner';
   import { dayLabel, viewerTimeZone } from '$lib/datetime';
-  import { pointWord, roadsheetDay } from '$lib/roadsheet-day';
-  import { wallPoints, wallView } from '$lib/roadsheet-wall';
+  import { pointWord } from '$lib/roadsheet-day';
+  import { wallDay, wallPast, wallView } from '$lib/roadsheet-wall';
   import { keepAwake, wakeLockSupported, type AwakeState } from '$lib/wake-lock';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import type { Roadsheet } from '$lib/roadsheet';
@@ -68,8 +68,8 @@
   });
 
   let showDay = $derived(sheet.performed_at.slice(0, 10));
-  let points = $derived(wallPoints(roadsheetDay(sheet), showDay, tz));
-  let view = $derived(wallView(points, now, tz));
+  let points = $derived(wallDay(sheet, tz));
+  let view = $derived(wallView(points, now, tz, showDay));
   let clock = $derived(clockText(now.toISOString(), tz));
   let place = $derived([sheet.venue?.name ?? sheet.venue_name, sheet.venue?.city ?? sheet.city].filter(Boolean).join(', '));
   /** «Función · en 3 días» before the day; on it, the clock says enough. */
@@ -79,15 +79,12 @@
       : null,
   );
 
-  const tzOf = (i: number) => {
-    const p = points[i]!;
-    return p.of === 'stage' ? p.tz || tz : tz;
-  };
-  const hourOf = (i: number) => clockText(points[i]!.at, tzOf(i));
+  /** Every hour on the screen is the venue's, like its clock (review 10). */
+  const hourOf = (i: number) => clockText(points[i]!.at, tz);
   /** A trip on another day than the show's says which (the sheet's rule). */
   const otherDay = (i: number) => {
     if (points[i]!.of !== 'stage') return null;
-    const d = dayKeyInTz(points[i]!.at, tzOf(i));
+    const d = dayKeyInTz(points[i]!.at, tz);
     return d === showDay ? null : dayLabel(d, 'short', LOCALE_TAG[locale]);
   };
 
@@ -134,7 +131,7 @@
       {#each points as p, i (i)}
         <li
           class="wall__row"
-          class:wall__row--past={i < view.past && i !== view.current}
+          class:wall__row--past={wallPast(view, i)}
           class:wall__row--current={i === view.current}
           aria-current={i === view.current ? 'time' : undefined}
           data-testid="wall-row"
