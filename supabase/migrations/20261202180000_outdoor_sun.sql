@@ -21,7 +21,8 @@
 -- `performance` sigue siendo de tabla. `project` tiene SELECT de tabla y su
 -- escritura va por `update_project` (SECURITY DEFINER, owner/admin/member del
 -- espacio), que aprende la clave `outdoor`: CREATE OR REPLACE con la firma y
--- el cuerpo de la base viva (20261119110000) más esa clave, sin tocar nada más.
+-- el cuerpo de la base viva (20261119110000) más esa clave; quién llama, con
+-- `public.current_user_id()` (ADR-318) en vez de `auth.uid()`.
 -- `anon` no tiene nada sobre ninguna de las dos; la hoja pública no cambia.
 -- Los triggers de las dos tablas (audit, guard_*, set_updated_at, slug) no
 -- enumeran columnas.
@@ -62,11 +63,11 @@ CREATE OR REPLACE FUNCTION public.update_project(p_project_id uuid, p_patch json
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_caller  uuid := auth.uid();
+  v_caller  uuid := public.current_user_id();
   v_project public.project;
 BEGIN
   IF v_caller IS NULL THEN
-    RAISE EXCEPTION 'auth.uid() is null — RPC requires authenticated caller'
+    RAISE EXCEPTION 'no session user — RPC requires authenticated caller'
       USING ERRCODE = '42501';
   END IF;
 
