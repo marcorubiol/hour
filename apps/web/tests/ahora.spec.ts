@@ -215,13 +215,12 @@ test.describe('The gig day on Hoy (ADR-146, ADR-202 § 5)', () => {
     await expect(peek).toBeVisible({ timeout: 15_000 });
     await expect(page).toHaveURL(/peek=day%2F\d{4}-\d{2}-\d{2}/);
     await expect(peek.getByTestId('ficha-title')).toHaveText(title);
-    const where = peek.locator('[data-piece="where"]');
-    await expect(where.getByTestId('day-call')).toHaveAttribute('href', 'tel:612000000', { timeout: 20_000 });
-    await expect(where).toContainText('c/ Ballesteries');
-    await expect(where).toContainText('Hotel Ultònia');
-    // The order is the anatomy's: where, who, the detail.
+    await expect(peek.locator('a[href="tel:612000000"]').first()).toBeVisible({ timeout: 20_000 });
+    await expect(peek).toContainText('c/ Ballesteries', { timeout: 20_000 });
+    await expect(peek).toContainText('Hotel Ultònia', { timeout: 20_000 });
+    // Ficha v5 anatomy order: timeline before venue/papers.
     const order = await peek.locator('[data-piece]').evaluateAll((els) => els.map((e) => e.getAttribute('data-piece')));
-    expect(order.indexOf('where')).toBeLessThan(order.indexOf('detail'));
+    expect(order.indexOf('timeline')).toBeLessThan(order.indexOf('venue'));
   });
 
   test('DOING SOMETHING, THE BIG HOUR IS STILL THE EVENT\'S (ADR-310)', async ({ page }) => {

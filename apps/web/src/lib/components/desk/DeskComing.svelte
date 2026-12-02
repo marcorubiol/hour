@@ -33,6 +33,7 @@
   import { marksInform } from '$lib/utils/identity';
   import { urgentClaim } from '$lib/signal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
+  import Button from '$lib/components/Button.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { dualTime, hourMark, localeDayMonthNear, localeMonthShort, localeWeekdayShort } from '$lib/datetime';
@@ -53,6 +54,8 @@
     far?: PulseNext | null;
     settled: boolean;
     errored: boolean;
+    /** «Reintentar»: read again what failed (the one voice of a failure). */
+    onretry?: () => void;
     today: string;
     viewerTz: string;
     slipCtx: SlipContext;
@@ -71,6 +74,7 @@
     far = null,
     settled,
     errored,
+    onretry,
     today,
     viewerTz,
     slipCtx,
@@ -202,16 +206,20 @@
     </p>{/if}
 {/snippet}
 
-{#if !errored}
-  <section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
-    <div class="coming__head">
-      <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h">
-        {#if planner && settled}<a class="block-head__act coming__head-door" href="/h/planner" data-testid="desk-coming-head-planner"
-            >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
-          >{/if}
-      </BlockHead>
-    </div>
-    {#if !settled}
+<section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
+  <div class="coming__head">
+    <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h">
+      {#if planner && settled && !errored}<a class="block-head__act coming__head-door" href="/h/planner" data-testid="desk-coming-head-planner"
+          >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
+        >{/if}
+    </BlockHead>
+  </div>
+  {#if errored}
+    <p class="load-fail" role="alert">
+      <span>{t('desk.next_error', locale)}</span>
+      {#if onretry}<Button size="xs" variant="secondary" onclick={onretry}>{t('ui.retry', locale)}</Button>{/if}
+    </p>
+  {:else if !settled}
       <ol class="coming__strip" class:coming__strip--grid={wide} aria-hidden="true">
         {#each [0, 1, 2] as i (i)}<li class="tile tile--wait"><span class="ghost-line">&nbsp;</span></li>{/each}
       </ol>
@@ -328,8 +336,7 @@
     {:else}
       <EmptyLine text={t('desk.next_empty', locale)} />
     {/if}
-  </section>
-{/if}
+</section>
 
 <style>
   .coming {

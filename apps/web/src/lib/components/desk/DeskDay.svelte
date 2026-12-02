@@ -86,7 +86,9 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { plusDays } from '$lib/set-aside';
-  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, preCallAlert, telHref, venueCall } from '$lib/ahora';
+  import { countdownParts, freshnessShown, isCallMoment, logisticsLines, mapsHref, minutesTo, preCallAlert, telHref, venueCall } from '$lib/ahora';
+  import { RANK_NOW, urgentClaim } from '$lib/signal.svelte';
+  import type { GoingPerson } from '$lib/bolo-access';
   import { operativeDay, stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
   import { contextualNotes, type ContextualNote } from '$lib/moment-notes';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
@@ -130,8 +132,6 @@
     also?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
-    /** Out: the card holds the screen's one amber («Sal ya», «Sal en 15 min»), so the page quiets the others. */
-    hurry?: boolean;
     locale: Locale;
   }
 
@@ -155,9 +155,10 @@
     me = null,
     also = [],
     stays = [],
-    hurry = $bindable(false),
     locale,
   }: Props = $props();
+
+  let viewingToday = $derived(!day || day === today);
 
   /* THE DAY'S WORDS AND ITS HEAD live in `$lib/day-head` (ADR-307): the
      ficha of the day says the same title from the same source. */
@@ -338,11 +339,12 @@
      a performance, so it is there at midnight and on the second of several
      nights; and the one you leave this morning, until you have left it. */
   /** At 00:30 the night is yesterday's (`operativeDay`): «noche 1 de 2», not 2. */
-  let night = $derived(operativeDay(now, viewerTz));
+  let night = $derived(viewingToday ? operativeDay(now, viewerTz) : (day ?? operativeDay(now, viewerTz)));
   let stay = $derived(stayOn(stays, night));
   let leaving = $derived.by(() => {
     const s = stay.leaving;
     if (!s) return null;
+    if (!viewingToday) return s;
     // Once a leg of today has left, you have left the hotel too (M4).
     if (agenda?.points.some((p) => p.what.of === 'stage' && p.at && Date.parse(p.at) <= now.getTime())) return null;
     const by = stayClock(s.check_out_time) ?? '12:00';
@@ -375,7 +377,7 @@
   const lateQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['late-state', actionPerf?.id ?? ''] as const,
-      enabled: Boolean(gig && actionPerf),
+      enabled: viewingToday && Boolean(gig && actionPerf),
       staleTime: 30_000,
       meta: { persist: false },
       queryFn: ({ signal }: { signal: AbortSignal }) => fetchJSON<{ late: AppLate }>(`/api/performances/${actionPerf!.id}/late`, signal),
@@ -436,6 +438,8 @@
           lines.load_access ? { k: t('ahora.load_access', locale), v: lines.load_access } : null,
         ])
       : []),
+    // ADR-307: folded card keeps <dl> hidden by default (`venue`/`crew` off); `show.hotel`
+    // controls «Cómo llegar · hotel», hotel notes, tomorrow rows, hollow card, and joins `<dl>` when details are on.
     ...(show.venue || show.crew ? stayFacts : []),
     ...(gig && show.crew
       ? some([
@@ -638,8 +642,8 @@
   const leaveQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['maps-leave', road?.id ?? '', road?.depart_at ?? '', road?.arrive_at ?? ''] as const,
-      // Only while the line can show: after the written departure nobody asks (review 1).
-      enabled: Boolean(road?.id) && online && !(road?.depart_at && Date.parse(road.depart_at) <= now.getTime()),
+      // Only while the line can show on today's card: future tour days never poll traffic.
+      enabled: viewingToday && Boolean(road?.id) && online && !(road?.depart_at && Date.parse(road.depart_at) <= now.getTime()),
       staleTime: 10 * 60_000,
       // Every two hours while the leg is far, every quarter in the three before (`leaveRefresh`).
       refetchInterval: () => leaveRefresh(road?.depart_at ? Date.parse(road.depart_at) : Date.now(), Date.now()),
@@ -663,7 +667,7 @@
   let leaveUntil = $derived(road?.depart_at ? Math.max(Date.parse(road.depart_at), leaveMs + 10 * 60_000) : leaveMs + 10 * 60_000);
   /* «Salís a las…» only when it adds to the head, which already says the
      leg's hour and arrival: the traffic, or the notice to go (revisión 30-11). */
-  let leaveOn = $derived(Boolean(leave && road && now.getTime() < leaveUntil));
+  let leaveOn = $derived(Boolean(viewingToday && leave && road && now.getTime() < leaveUntil));
   /* The active notice (Neon on G3): in the half hour before, and «sal ya». */
   let leaveNow = $derived(leave && leaveOn ? leaveAlert(leaveMs, Date.parse(leave.arrive_at), now.getTime()) : null);
   let leaveNotice = $derived(leaveNow ? (leaveNow.kind === 'now' ? t('leave.now', locale) : t('leave.soon', locale, { m: leaveNow.minutes })) : '');
@@ -671,15 +675,17 @@
      in amber and a step of weight («Salid en 20 min»), the screen's one
      hurry; no pill, no «Salís a las…» under it: the hour is beside the
      phrase, and with traffic the countdown already counts to its hour.
-     When no departure hurry is active on today's card, a scheduled stop or
-     call within 30 min takes the same single hurry slot (ADR-146 v2). */
-  let viewingToday = $derived(!day || day === today);
+     When no departure hurry is active on today's card, a scheduled call
+     within 30 min takes the same single hurry slot (ADR-146 v2). */
   let nextCallAlert = $derived.by(() => {
     if (!viewingToday || !agenda || leaveNotice) return null;
     for (let i = 0; i < agenda.points.length; i++) {
       if (agenda.past[i]) continue;
       const p = agenda.points[i]!;
-      if (p.what.of === 'stage') continue;
+      const isYourStop = Boolean(
+        me && p.ref.of === 'performance' && p.at && yourStop(p.ref.row as PerformanceEvent, me)?.at === p.at,
+      );
+      if (!isCallMoment(p.what, { own: p.own, isYourStop })) continue;
       const hit = preCallAlert(p.at, now);
       if (hit) return { key: p.key, label: cap(word(p)), minutes: hit.minutes };
     }
@@ -689,11 +695,9 @@
     nextCallAlert ? t('ahora.call_soon', locale, { what: nextCallAlert.label, m: nextCallAlert.minutes }) : '',
   );
   $effect(() => {
-    hurry = Boolean(leaveNotice || callNotice);
-  });
-  $effect(() => {
     if (!nextCallAlert || typeof window === 'undefined' || !('Notification' in window)) return;
-    if (Notification.permission !== 'granted') return;
+    // Only notify via the OS when the tab is backgrounded; while visible the hurry line is already on screen.
+    if (document.visibilityState === 'visible' || Notification.permission !== 'granted') return;
     const storageKey = `hour_precall:${today}:${nextCallAlert.key}`;
     try {
       if (sessionStorage.getItem(storageKey)) return;
@@ -742,7 +746,7 @@
   });
   /** Which of the day's trips asks the location now (`TripDeparture`). */
   let locAsk = $state<Record<string, boolean>>({});
-  let locAskShown = $derived(here.askable && dayTrips.some((d) => locAsk[d.trip.id]));
+  let locAskShown = $derived(viewingToday && here.askable && dayTrips.some((d) => locAsk[d.trip.id]));
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
      the button, closed by a swipe, the ×, Esc or Back. */
@@ -753,13 +757,36 @@
   }
   /* TEAM CHAT SHEET OVER HOY (Task 201): 1 tap opens `TeamChatSheet`
      (unified WhatsApp/Telegram BoloGroup sheet) right over Hoy without
-     leaving Today. External venue conversations stay inside the open ficha. */
+     leaving Today. Snapshot target on open so clock rollovers never swap the
+     open conversation mid-message, and pass `going` so Info › Invite works. */
   let ChatSheet = $state<typeof import('$lib/components/TeamChatSheet.svelte').default | null>(null);
   let boardOpen = $state(false);
+  let boardTarget = $state<{ id: string; slug: string; tz: string; workspaceTz: string; going: GoingPerson[] } | null>(null);
   let boardSpace = $derived(actionPerf ? (workspaces.find((w) => w.id === perfWorkspaceId(actionPerf)) ?? null) : null);
   let boardSlug = $derived(boardSpace?.slug ?? slipCtx.workspaceSlug ?? '');
   let canOpenBoard = $derived(Boolean(actionPerf && boardSlug));
+  function goingFor(perf: PerformanceEvent): GoingPerson[] {
+    const ids = new Set<string>(perf.person_ids ?? []);
+    for (const c of perf.commitments ?? []) {
+      if (c.state === 'going') ids.add(c.person_id);
+      else if (c.state === 'not_going') ids.delete(c.person_id);
+    }
+    const out: GoingPerson[] = [];
+    for (const id of ids) {
+      const name = teamNames.get(id);
+      if (name) out.push({ person_id: id, name });
+    }
+    return out;
+  }
   async function openBoard() {
+    if (!actionPerf || !boardSlug) return;
+    boardTarget = {
+      id: actionPerf.id,
+      slug: boardSlug,
+      tz: actionPerf.venue?.timezone ?? boardSpace?.timezone ?? viewerTz,
+      workspaceTz: boardSpace?.timezone ?? viewerTz,
+      going: goingFor(actionPerf),
+    };
     if (!ChatSheet) ChatSheet = (await import('$lib/components/TeamChatSheet.svelte')).default;
     boardOpen = true;
   }
@@ -827,7 +854,9 @@
   const placeLabel = (p: CompanyPlace) => placeName(p, seenNames.map) ?? t('places.google_place', locale);
   /* «¿OS GUSTÓ X?» an hour after the meal (Neon on G2): one touch keeps it. */
   /* Never «¿Os gustó Sitio de Google Maps?»: without a name, no question (review B3). */
-  let liked = $derived(askLiked(companyPlaces, session.user?.sub ?? null, now.getTime()).find((p) => placeName(p, seenNames.map)) ?? null);
+  let liked = $derived(
+    viewingToday ? (askLiked(companyPlaces, session.user?.sub ?? null, now.getTime()).find((p) => placeName(p, seenNames.map)) ?? null) : null,
+  );
   let likedBusy = $state(false);
   async function answerLiked(p: CompanyPlace, verdict: 'favorite' | 'avoid' | 'meh') {
     likedBusy = true;
@@ -952,9 +981,12 @@
 
   /* THE LINE ABOVE (30-11): left = monogram + state label (`eyeLabel`);
      right = ALWAYS the countdown / time remaining (`eyeTime`, carrying the
-     urgent amber for «En 20 min»), stacked directly above the big hour. */
+     urgent amber for «Salid en 20 min»), stacked directly above the big hour.
+     Participates in the screen's single-amber registry (`urgentClaim`) right
+     behind `LateNoticeBand` (`RANK_NOW`) so unmounting releases the claim. */
   let hurryNotice = $derived(leaveNotice || callNotice);
-  let eyeUrgent = $derived(Boolean(hurryNotice));
+  const urgent = urgentClaim(() => (hurryNotice ? RANK_NOW + 1 : null));
+  let eyeUrgent = $derived(Boolean(hurryNotice) && urgent.holds);
   let eyeLabel = $derived(hurryNotice ? '' : headEye);
   let eyeTime = $derived(hurryNotice || headRest);
   let eyeText = $derived([eyeLabel, eyeTime].filter(Boolean).join(' · '));
@@ -1311,6 +1343,7 @@
       {#if pastHold}
         {#key pastHold.id}<HoldDecide id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
       {/if}
+      {#if viewingToday}
       {#each dayTrips as d (d.trip.id)}
         <TripDeparture
           trip={d.trip}
@@ -1341,6 +1374,7 @@
             onsent={() => void $lateQuery.refetch()}
           />
         </div>
+      {/if}
       {/if}
 
       <!-- 3 · ONE BIG ACTION AND TWO SMALL (ADR-310), at the thumb (rule 13):
@@ -1412,8 +1446,9 @@
           {/each}
         </ul>
       {/if}
-      {#if stayFacts.length > 0 && stayMap}
-          <nav class="piece__acts" class:piece__acts--single={!eatOn} aria-label={t('ahora.actions', locale)}>
+      {#if (stayFacts.length > 0 && stayMap) || (canTune && (!show.hotel || !show.notes || Boolean(stay.tonight || leaving)))}
+          <nav class="piece__acts" class:piece__acts--single={!eatOn && !canTune} aria-label={t('ahora.actions', locale)}>
+            {#if stayFacts.length > 0 && stayMap}
             <MapLink class="piece__act" parts={stayMap} changeIn="settings" testid="desk-stay-map"
               ><svg class="piece__icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"
                 ><path d="M2.5 13.5v-9h11v9M2.5 9.5h11M5.5 9.5V7h3v2.5" /></svg
@@ -1424,6 +1459,23 @@
                   ><path d="M4 2v5a2 2 0 0 0 4 0V2M6 2v12M11.5 14V2c-1.5 0-2.5 2-2.5 4.5S10 9 11.5 9" /></svg
                 >{t('eat.act', locale)}</button
               >{/if}
+            {/if}
+            {#if canTune}
+              <span class="piece__end">
+                <button
+                  type="button"
+                  class="piece__tune"
+                  aria-haspopup="dialog"
+                  aria-label={t('card_prefs.open', locale)}
+                  title={t('card_prefs.open', locale)}
+                  data-testid="desk-card-prefs"
+                  onclick={() => void openPrefs()}
+                  ><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"
+                    ><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6" /><circle cx="10" cy="4.5" r="1.5" /><circle cx="6" cy="11.5" r="1.5" /></svg
+                  ></button
+                >
+              </span>
+            {/if}
           </nav>
       {/if}
       {@render tomorrow()}
@@ -1476,13 +1528,14 @@
     />
   {/if}
 
-  {#if ChatSheet && actionPerf && canOpenBoard}
+  {#if ChatSheet && boardTarget}
     <ChatSheet
       bind:open={boardOpen}
-      performanceId={actionPerf.id}
-      workspaceSlug={boardSlug}
-      tz={actionPerf.venue?.timezone ?? boardSpace?.timezone ?? viewerTz}
-      workspaceTz={boardSpace?.timezone ?? viewerTz}
+      performanceId={boardTarget.id}
+      workspaceSlug={boardTarget.slug}
+      tz={boardTarget.tz}
+      workspaceTz={boardTarget.workspaceTz}
+      going={boardTarget.going}
       {locale}
     />
   {/if}

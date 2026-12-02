@@ -17,6 +17,7 @@
   import { changedLensChip, type Change } from '$lib/desk-bands';
   import { ALL, TEAM, chipHref, keyLabel, otherTagsName, type WorkspaceTag } from '$lib/conversation-tags';
   import { fmtCurrency } from '$lib/money';
+  import { booksHref } from '$lib/bolo-pick';
   import { performanceStatusLabel } from '$lib/performance';
   import MailoutFigures from '$lib/components/MailoutFigures.svelte';
 
@@ -57,6 +58,15 @@
           : keyLabel(lensChip, tagNames, locale),
   );
 
+  /** Stable unique key per change item (two transitions in the same ms never collide). */
+  function changeKey(c: Change): string {
+    if (c.kind === 'thread') return `thread:${c.thread.thread_id}`;
+    if (c.kind === 'payment') return `payment:${c.payment.id}`;
+    if (c.kind === 'bolo_status') return `bolo_status:${c.change.id}`;
+    if (c.kind === 'reply') return `reply:${c.row.id}`;
+    return `mailout:${c.mailout.id}`;
+  }
+
   function line(c: Change): { text: string; kind: string; href: string | null } {
     if (c.kind === 'thread') {
       const th = c.thread;
@@ -80,8 +90,14 @@
           subject,
         }),
         kind: t('desk.changed_kind_payment', locale),
-        // The deal in Cuentas, as «Te espera» sends an overdue invoice.
-        href: lensOn('books') ? (p.bolo ? `/h/books#bolo-${p.bolo.id}` : '/h/books') : null,
+        // The deal in Cuentas, carrying its project scope when known so Books opens directly on it.
+        href: lensOn('books')
+          ? p.bolo?.project?.id
+            ? booksHref(p.bolo.project.id, { boloId: p.bolo.id })
+            : p.bolo
+              ? `/h/books#bolo-${p.bolo.id}`
+              : '/h/books'
+          : null,
       };
     }
     if (c.kind === 'bolo_status') {
@@ -92,7 +108,7 @@
       return {
         text: t(subject ? 'desk.changed_bolo_status' : 'desk.changed_bolo_status_bare', locale, { subject, from, to }),
         kind: t('desk.changed_kind_bolo_status', locale),
-        href: lensOn('books') ? `/h/books#bolo-${b.bolo_id}` : null,
+        href: lensOn('books') ? booksHref(b.project_id, { boloId: b.bolo_id }) : null,
       };
     }
     if (c.kind === 'reply') {
@@ -130,7 +146,7 @@
   {:else}
     {#if changes.length > 0}
       <ul class="feed">
-        {#each changes as c (c.kind + c.at)}
+        {#each changes as c (changeKey(c))}
           {@const l = line(c)}
           <li>
             <span class="feed__dot" class:feed__dot--quiet={c.kind === 'mailout'}></span>

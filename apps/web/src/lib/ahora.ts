@@ -22,6 +22,27 @@ export function countdownParts(minutes: number): { h: number; m: number } {
 /** Lead time (minutes) for the pre-call alert in Hoy (ADR-146 «Ahora» v2). */
 export const PRE_CALL_WINDOW_MIN = 30;
 
+const CALL_MOMENT_KEYS = new Set(['load_in', 'soundcheck', 'doors', 'start']);
+const CALL_DATE_KINDS = new Set(['rehearsal', 'press', 'residency']);
+
+/**
+ * Whether an agenda point counts as a scheduled call that deserves the 30-min
+ * pre-call alert (ADR-146 v2): show start, load-in, soundcheck, doors,
+ * rehearsal/press dates, or the viewer's own first call stop. Meals (lunch,
+ * dinner), wrap/curfew, travel stages (covered by `leaveAlert`), and days off
+ * never trigger a pre-call alert.
+ */
+export function isCallMoment(
+  what: { of: 'moment'; key: string | null } | { of: 'stage' } | { of: 'date'; kind: string },
+  opts: { own?: boolean; isYourStop?: boolean } = {},
+): boolean {
+  if (what.of === 'stage') return false;
+  if (what.of === 'moment' && (what.key === 'lunch' || what.key === 'dinner')) return false;
+  if (opts.own || opts.isYourStop) return true;
+  if (what.of === 'moment') return what.key !== null && CALL_MOMENT_KEYS.has(what.key);
+  return CALL_DATE_KINDS.has(what.kind);
+}
+
 /**
  * Whether an upcoming call / schedule stop is within the pre-call alert window
  * (1..`windowMinutes` minutes away). Returns null once reached or still far.

@@ -9,6 +9,7 @@ import {
   countdownParts,
   freshnessShown,
   FRESH_MS,
+  isCallMoment,
   isMapsApp,
   logisticsLines,
   mapsHref,
@@ -37,6 +38,24 @@ describe('countdown words', () => {
     expect(preCallAlert('2026-08-14T17:30:00Z', now)).toBeNull();
     expect(preCallAlert('2026-08-14T17:20:00Z', now)).toBeNull();
     expect(preCallAlert(null, now)).toBeNull();
+  });
+  test('isCallMoment restricts pre-call alerts to real calls and excludes meals/wrap/stages/days off', () => {
+    expect(isCallMoment({ of: 'moment', key: 'load_in' })).toBe(true);
+    expect(isCallMoment({ of: 'moment', key: 'soundcheck' })).toBe(true);
+    expect(isCallMoment({ of: 'moment', key: 'doors' })).toBe(true);
+    expect(isCallMoment({ of: 'moment', key: 'start' })).toBe(true);
+    expect(isCallMoment({ of: 'moment', key: 'lunch' })).toBe(false);
+    expect(isCallMoment({ of: 'moment', key: 'dinner' })).toBe(false);
+    expect(isCallMoment({ of: 'moment', key: 'lunch' }, { isYourStop: true })).toBe(false);
+    expect(isCallMoment({ of: 'moment', key: 'wrap' })).toBe(false);
+    expect(isCallMoment({ of: 'moment', key: 'curfew' })).toBe(false);
+    expect(isCallMoment({ of: 'moment', key: null }, { isYourStop: true })).toBe(true);
+    expect(isCallMoment({ of: 'moment', key: null })).toBe(false);
+    expect(isCallMoment({ of: 'stage' })).toBe(false);
+    expect(isCallMoment({ of: 'date', kind: 'rehearsal' })).toBe(true);
+    expect(isCallMoment({ of: 'date', kind: 'press' })).toBe(true);
+    expect(isCallMoment({ of: 'date', kind: 'day_off' })).toBe(false);
+    expect(isCallMoment({ of: 'date', kind: 'other' })).toBe(false);
   });
 });
 

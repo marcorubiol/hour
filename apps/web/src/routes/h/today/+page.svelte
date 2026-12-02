@@ -1,3 +1,10 @@
+<script module lang="ts">
+  // Module-level pending delete timers so navigating away from Hoy never fires
+  // DELETE before the 5s «Deshacer» toast window expires (P1-6 / P1-7).
+  const pendingTaskRemovals = new Map<string, ReturnType<typeof setTimeout>>();
+  const pendingNoteRemovals = new Map<string, ReturnType<typeof setTimeout>>();
+</script>
+
 <script lang="ts">
   /**
    * HOY (ADR-117; redrawn by ADR-202 and ADR-203, tareas 144 y 145): three
@@ -63,7 +70,7 @@
   import { workspacesQueryOptions, activeProjectsQueryOptions, allLinesQueryOptions, meQueryOptions } from '$lib/nav-queries';
   import { moneyAccessAnyQueryOptions, scopeBolosQueryOptions } from '$lib/bolo-queries';
   import { conversationAccessQueryOptions } from '$lib/conversation-access';
-  import { otherTagsName, scopeTags } from '$lib/conversation-tags';
+  import { TEAM, chipHref, otherTagsName, scopeTags } from '$lib/conversation-tags';
   import { chatLine } from '$lib/chat-row';
   import type { ConversationItem } from '$lib/conversation';
   import { conversationTagsQueryOptions } from '$lib/conversation-tags-query';
@@ -108,7 +115,7 @@
   import { ensureSetAside, putAside, setAside } from '$lib/set-aside.svelte';
   import { agendaDay, agendaPoints, dayAgenda, theirTrips } from '$lib/day-agenda';
   import { createPulseFeeds, pulseSlipContext } from '$lib/pulse-feeds.svelte';
-  import { perfDayKey, perfWorkspaceId, type PerformanceEvent, type SlipKind } from '$lib/month-events';
+  import { perfDayKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type SlipKind } from '$lib/month-events';
   import { clashesInSeason, seasonWindow } from '$lib/season';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import { seasonAvailabilityQueryOptions } from '$lib/planner-feeds.svelte';
@@ -157,11 +164,6 @@
 
   // Tick on the minute so buckets roll over at midnight (shell-clock idiom).
   let clockNow = $state(new Date());
-  /* ONE AMBER PER SCREEN (review B4): «Sal ya» in the card or the late band
-     takes it; «Lo que viene» and «Te espera» go quiet while it holds. */
-  let hurry = $state(false);
-  let lateBand = $state(false);
-  let amberTaken = $derived(hurry || lateBand);
   $effect(() => {
     let timer: ReturnType<typeof setTimeout>;
     const step = () => {
@@ -190,11 +192,12 @@
   }
   const lastVisit = readVisit();
   const since = sinceInstant(lastVisit, new Date());
-  // A visit counts once Hoy has shown what changed: leaving before that (a
-  // remount, a quick tap away) keeps the last visit, so nothing unseen is lost.
+  // A visit counts once «Ha cambiado» has finished loading on desktop (even if
+  // 0 changes arrived): on mobile, in calm mode, or while loading/errored,
+  // leaving keeps the previous last-visit timestamp so nothing unseen is lost.
   let shown = false;
   $effect(() => {
-    if (feeds.settled) shown = true;
+    if (!phone.current && shows('desk', 'changed', calm.on) && !changedLoading && !changedErrored) shown = true;
   });
   $effect(() => {
     const save = () => {
@@ -280,10 +283,10 @@
   // desktop (`comingLimit`, ADR-298). `phone`/`wide` are declared further down.
   let allTiles = $derived.by(() => comingTiles(upcoming(pulseInput, clockNow, COMING_COUNT_CAP), today, Infinity, listOf));
   let tilesOpen = $derived(comingOpen(allTiles));
-  /* H5 (ADR-270): when the piece already says «Mañana», tomorrow's tile is
-     not drawn a second time. */
+  /* H5 (ADR-270): when today's piece already says «Mañana» (not when stepping
+     onto a future tour day), tomorrow's tile is not drawn a second time. */
   let tiles = $derived.by(() => {
-    const inPiece = tomorrowInPiece(agenda, nextThing, today);
+    const inPiece = !shownDay && tomorrowInPiece(agenda, nextThing, today);
     const shown = visibleComingTiles(
       allTiles.filter((tl) => !(inPiece && tl.day === plusDays(today, 1))),
       comingLimit(phone.current ? 'phone' : wide.current ? 'wide' : 'column', lensOn('planner')),
@@ -296,22 +299,26 @@
   let me = $derived($meQuery.data?.person_id ?? null);
   let nextThing = $derived(nextAfterToday(coming, today));
   // Nothing within two weeks: one sentence names what comes (ADR-149).
-  let farNext = $derived(tiles.length === 0 ? nextThing : null);
+  // Checked against `allTiles` so suppressing tomorrow's tile never falsely claims «Nada hasta…».
+  let farNext = $derived(allTiles.length === 0 ? nextThing : null);
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
-  /* THE HOTEL AS DATA (H2, ADR-270): the stays that touch today or tomorrow
-     in the spaces read, narrowed by the scope; a stay written from a trip
-     that is not yours stays out with the trip. */
+  /* THE HOTEL AS DATA (H2, ADR-270): stays across the tour window (14 days back
+     and ahead) so both today's card and any tour day stepped onto in TourStrip
+     show their hotel and keep tour continuity. */
   const staysQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['stays', 'hoy', today, workspaces.map((w) => w.id).join(',')] as const,
       enabled: workspaces.length > 0,
       staleTime: 5 * 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        fetchJSON<{ items: Stay[] }>(`/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${plusDays(today, -1)}&to=${plusDays(today, 1)}`, signal),
+        fetchJSON<{ items: Stay[] }>(
+          `/api/stays?workspace_ids=${workspaces.map((w) => w.id).join(',')}&from=${plusDays(today, -13)}&to=${plusDays(today, 14)}`,
+          signal,
+        ),
     })),
   );
   let hoyStays = $derived.by(() => {
@@ -331,8 +338,12 @@
         fetchJSON<{ items: UnplacedNote[] }>('/api/notes?unplaced=1', signal).catch(() => ({ items: [] })),
     })),
   );
+  let removingNotes = $state(new Set<string>(pendingNoteRemovals.keys()));
+  let placedNotes = $state(new Set<string>());
   let unplacedNotes = $derived(
-    ($unplacedQuery.data?.items ?? []).filter((n) => byProject(n.project_id, n.workspace_id)),
+    ($unplacedQuery.data?.items ?? []).filter(
+      (n) => !removingNotes.has(n.id) && !placedNotes.has(n.id) && byProject(n.project_id, n.workspace_id),
+    ),
   );
   let unplacedBusyId = $state<string | null>(null);
   let workspaceNameById = $derived(new Map(workspaces.map((w) => [w.id, spaceName(w.name)])));
@@ -341,7 +352,12 @@
   async function placeUnplacedNote(id: string, day: string) {
     unplacedBusyId = id;
     try {
-      await mutateJSON('PATCH', `/api/notes/${encodeURIComponent(id)}`, { on_day: day });
+      const res = await queueableMutateJSON('PATCH', `/api/notes/${encodeURIComponent(id)}`, { on_day: day });
+      if (res.queued) {
+        placedNotes = new Set(placedNotes).add(id);
+        addToast({ tone: 'info', message: t('offline.queued_toast', locale) });
+        return;
+      }
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] }),
         queryClient.invalidateQueries({ queryKey: ['planner-agenda-notes'] }),
@@ -359,24 +375,50 @@
     }
   }
 
-  async function removeUnplacedNote(id: string) {
-    unplacedBusyId = id;
-    try {
-      await mutateJSON('DELETE', `/api/notes/${encodeURIComponent(id)}`);
-      await queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
-      addToast({ tone: 'info', message: t('desk.unplaced_deleted', locale) });
-    } catch (err) {
-      addToast({ tone: 'danger', message: err instanceof Error ? err.message : t('planner.note_save_error', locale) });
-    } finally {
-      unplacedBusyId = null;
-    }
+  function removeUnplacedNote(id: string) {
+    removingNotes = new Set(removingNotes).add(id);
+    pendingNoteRemovals.set(
+      id,
+      setTimeout(() => {
+        pendingNoteRemovals.delete(id);
+        void mutateJSON('DELETE', `/api/notes/${encodeURIComponent(id)}`)
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+          })
+          .catch((err) => {
+            addToast({
+              tone: 'danger',
+              message: err instanceof Error ? err.message : t('planner.note_save_error', locale),
+            });
+            void queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+          })
+          .finally(() => {
+            removingNotes.delete(id);
+            removingNotes = new Set(removingNotes);
+          });
+      }, UNDO_MS),
+    );
+    addToast({
+      tone: 'info',
+      message: t('desk.unplaced_deleted', locale),
+      duration: UNDO_MS,
+      action: {
+        label: t('desk.undo', locale),
+        run: () => {
+          clearTimeout(pendingNoteRemovals.get(id));
+          pendingNoteRemovals.delete(id);
+          removingNotes.delete(id);
+          removingNotes = new Set(removingNotes);
+          void queryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
+        },
+      },
+    });
   }
   /* LA GIRA EN HOY (tarea 184): inside a tour, a strip of its days above the
      piece («día 3 de 5») and a step onto a day to come; outside one, null and
-     nothing drawn. The pulse reads performances from today on, so the days
-     already lived of the tour are one more read, two weeks back, asked only
-     when today or tomorrow has something (a tour cannot hold today
-     otherwise). Same params as the pulse's (rosters for the person axis). */
+     nothing drawn. The pulse reads performances and dates from today on, so
+     the days already lived of the tour are read two weeks back when today or
+     tomorrow has something (including outbound travel/day-off dates). */
   let tourNear = $derived(todayPoints.length > 0 || agendaPoints(pulseInput, plusDays(today, 1)).length > 0);
   const tourPastQuery = createQuery(
     ownedStore(() => ({
@@ -390,13 +432,35 @@
         ),
     })),
   );
+  const tourPastDatesQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['tour-past-dates', today] as const,
+      enabled: tourNear && !scopeUnresolved,
+      staleTime: 30 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: DateEvent[] }>(
+          `/api/dates?from=${plusDays(today, -13)}&to=${plusDays(today, -1)}&limit=200&stages=1`,
+          signal,
+        ),
+    })),
+  );
   let tourLines = $derived<TourLine[]>(lineIndex.filter((l) => l.kind === 'tour').map((l) => ({ id: l.id, name: l.name, projectId: l.projectId })));
   /** The day of the tour the piece shows instead of today; null is today. */
   let selectedTourDay = $state<string | null>(null);
   let tour = $derived.by(() => {
     if (scopeUnresolved || !feeds.settled || !tourNear) return null;
-    const past = scopePulseInput({ ...rawPulseInput, performances: $tourPastQuery.data?.items ?? [], dates: [] }, scope).performances;
-    const { marks, names } = tourMarks({ ...pulseInput, performances: [...past, ...pulseInput.performances] }, { tourLines, stays: hoyStays });
+    const pastScoped = scopePulseInput(
+      { ...rawPulseInput, performances: $tourPastQuery.data?.items ?? [], dates: $tourPastDatesQuery.data?.items ?? [] },
+      scope,
+    );
+    const { marks, names } = tourMarks(
+      {
+        ...pulseInput,
+        performances: [...pastScoped.performances, ...pulseInput.performances],
+        dates: [...pastScoped.dates, ...pulseInput.dates],
+      },
+      { tourLines, stays: hoyStays },
+    );
     return tourStrip(marks, today, selectedTourDay, names);
   });
   /** A day to come steps the piece when it has something to draw; else its day sheet opens. */
@@ -405,9 +469,15 @@
     const d = tourDayShown(tour, selectedTourDay);
     return d && agendaPoints(pulseInput, d).length > 0 ? d : null;
   });
+  // Reset stale tour day selection if scope changes or the picked day leaves the tour.
+  $effect(() => {
+    if (feeds.settled && !scopeUnresolved && selectedTourDay && !shownDay) {
+      selectedTourDay = null;
+    }
+  });
   /* The day shown, drawn by the same piece: its agenda on the viewer's real
      clock (what comes is counted from now), its own trips that are not
-     yours; today's hotel, board and «mañana» stay with today. */
+     yours, and its own hotel and board unread badge. */
   let shownAgenda = $derived(shownDay ? dayAgenda(pulseInput, shownDay, clockNow) : null);
   let shownAlso = $derived(shownDay ? theirTrips(pulseInput, shownDay) : []);
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
@@ -425,8 +495,9 @@
     ];
     return t(n === 1 ? 'desk.outside_one' : 'desk.outside_many', locale, { n, scope: names.join(', ') });
   });
-  /** The performance the piece's actions are about (`piecePerformance`). */
-  let cardPerformanceId = $derived(agenda ? (piecePerformance(agenda)?.ref.id ?? '') : '');
+  /** The performance the active card's actions are about (today or stepped tour day). */
+  let activeAgenda = $derived(shownAgenda ?? agenda);
+  let cardPerformanceId = $derived(activeAgenda ? (piecePerformance(activeAgenda)?.ref.id ?? '') : '');
   const kindLabel = (kind: SlipKind) => t(`planner.kind_${kind}`, locale);
   let slipCtx = $derived(pulseSlipContext(feeds.workspaces, viewerTz, kindLabel));
 
@@ -594,22 +665,25 @@
     ];
   });
   let calendarProposals = $derived.by((): DeskCalendarProposalInput[] => {
-    return ($calendarWaitingQuery.data?.proposals ?? []).map((p) => {
-      const tz = p.workspace_timezone || viewerTz;
-      const day = p.proposed_all_day ? p.proposed_starts_at.slice(0, 10) : dayOf(p.proposed_starts_at, tz);
-      const when = p.proposed_all_day
-        ? localeDayMonth(day, LOCALE_TAG[locale])
-        : `${localeDayMonth(day, LOCALE_TAG[locale])}, ${clockText(p.proposed_starts_at, tz)}`;
-      const title = p.date_title || t(`perf.date_kind_${p.date_kind}`, locale);
-      return {
-        id: p.id,
-        subject: t('calendar.proposal_subject', locale, { title, when }),
-        projectId: p.project_id,
-        projectName: p.project_name ?? '',
-        workspaceId: p.workspace_id,
-        href: plannerDayHref('day', day),
-      };
-    });
+    if (!lensOn('planner')) return [];
+    return ($calendarWaitingQuery.data?.proposals ?? [])
+      .filter((p) => byProject(p.project_id, p.workspace_id))
+      .map((p) => {
+        const tz = p.workspace_timezone || viewerTz;
+        const day = p.proposed_all_day ? p.proposed_starts_at.slice(0, 10) : dayOf(p.proposed_starts_at, tz);
+        const when = p.proposed_all_day
+          ? localeDayMonth(day, LOCALE_TAG[locale])
+          : `${localeDayMonth(day, LOCALE_TAG[locale])}, ${clockText(p.proposed_starts_at, tz)}`;
+        const title = p.date_title || t(`perf.date_kind_${p.date_kind}`, locale);
+        return {
+          id: p.id,
+          subject: t('calendar.proposal_subject', locale, { title, when }),
+          projectId: p.project_id,
+          projectName: p.project_name ?? '',
+          workspaceId: p.workspace_id,
+          href: plannerDayHref('day', day),
+        };
+      });
   });
 
   async function handleCalendarProposal(proposalId: string, action: 'apply' | 'dismiss') {
@@ -617,7 +691,8 @@
       await mutateJSON('POST', `/api/calendar/proposals/${proposalId}/${action}`);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['calendar-waiting'] }),
-        invalidatePerformanceFeeds(queryClient),
+        queryClient.invalidateQueries({ queryKey: ['pulse-dates'] }),
+        queryClient.invalidateQueries({ queryKey: ['planner-dates'] }),
       ]);
       addToast({
         tone: 'success',
@@ -721,11 +796,15 @@
   const threadsQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['thread-feed', filterIds.projectIds, filterIds.workspaceIds] as const,
-      enabled: !scopeUnresolved && readTeam && !phone.current,
+      enabled: !scopeUnresolved && readTeam,
       staleTime: 0,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<ThreadFeedView>(`/api/threads?${feedParams(filterIds)}`, signal),
     })),
+  );
+  // On mobile «Ha cambiado» stays off-screen, so unread team threads surface as one quiet link.
+  let mobileUnreadThreads = $derived(
+    phone.current && readTeam ? ($threadsQuery.data?.threads ?? []).filter((th) => th.unread_count > 0).length : 0,
   );
   // «Cobrado»: payments someone else recorded since the last visit (ADR-133),
   // named by the deal through the Books feeds already in cache. Scoped like
@@ -748,7 +827,15 @@
         ),
     })),
   );
-  let boloById = $derived(new Map(($bolosQuery.data?.items ?? []).map((b) => [b.id, b])));
+  let projectWorkspaceById = $derived(new Map(projectIndex.map((p) => [p.id, p.workspaceId])));
+  const inBoloScope = (b: { project?: { id: string; workspace_id: string } | null; line_id?: string | null }) => {
+    if (scope.isEmpty) return true;
+    if (b.project?.workspace_id && scope.workspaceIds.includes(b.project.workspace_id)) return true;
+    if (b.project?.id && scope.projects.some((p) => p.id === b.project!.id)) return true;
+    return Boolean(b.line_id && scope.lineIds.includes(b.line_id));
+  };
+  let scopedBolos = $derived(($bolosQuery.data?.items ?? []).filter(inBoloScope));
+  let boloById = $derived(new Map(scopedBolos.map((b) => [b.id, b])));
   let paymentsNews = $derived.by(() => {
     if (!readMoney || !$paymentsQuery.isSuccess || !$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return [];
     const invoiceById = new Map(invoices.map((i) => [i.id, i]));
@@ -782,7 +869,12 @@
   let boloChangesNews = $derived.by(() => {
     if (!readMoney || !$boloChangesQuery.isSuccess) return [];
     return ($boloChangesQuery.data?.items ?? [])
-      .filter((r) => byProject(r.project_id))
+      .filter(
+        (r) =>
+          scope.isEmpty ||
+          boloById.has(r.bolo_id) ||
+          (scope.lineIds.length === 0 && byProject(r.project_id, projectWorkspaceById.get(r.project_id))),
+      )
       .map((r) => ({
         id: r.id,
         bolo_id: r.bolo_id,
@@ -1008,9 +1100,7 @@
   );
   let moneyFig = $derived.by(() => {
     if (!$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
-    const bolos = ($bolosQuery.data?.items ?? []).filter(
-      (b) => byProject(b.project?.id, b.project?.workspace_id) || (!!b.line_id && scope.lineIds.includes(b.line_id)),
-    );
+    const bolos = scopedBolos;
     const modeById = new Map(
       workspaces.map((w) => [w.id, ((w as NavWorkspace & { invoicing_mode?: string }).invoicing_mode ?? 'legal') as InvoicingMode]),
     );
@@ -1039,10 +1129,11 @@
     };
   });
   /* «CERRAR EL BOLO» (G6, ADR-270): the day after, the latest bolo still to
-     invoice, with its expenses counted (one more read, only then). */
+     invoice, with its expenses counted (one more read, only then). Quiet in
+     calm mode and after-hours (`workQuiet`), and never without `readMoney`. */
   let closeBolo = $derived.by(() => {
-    if (!$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
-    const bolos = ($bolosQuery.data?.items ?? []).filter((b) => byProject(b.project?.id, b.project?.workspace_id));
+    if (!readMoney || calm.on || workQuiet(clockNow, viewerTz) || !$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
+    const bolos = scopedBolos;
     const modeById = new Map(
       workspaces.map((w) => [w.id, ((w as NavWorkspace & { invoicing_mode?: string }).invoicing_mode ?? 'legal') as InvoicingMode]),
     );
@@ -1060,6 +1151,35 @@
       ).find((x) => !asideUntil(setAside.items, `closebolo-${x.bolo.id}`, today)) ?? null
     );
   });
+  async function asideCloseBolo(boloId: string, place: string) {
+    const key = `closebolo-${boloId}`;
+    try {
+      await putAside(key, plusDays(today, CLOSE_BOLO_DAYS + 1));
+    } catch (err) {
+      addToast({
+        tone: 'danger',
+        title: t('desk.toast_change_failed', locale),
+        message: err instanceof ApiError ? err.message : t('perf.unexpected', locale),
+      });
+      return;
+    }
+    addToast({
+      tone: 'info',
+      message: t('desk.aside_done', locale, { name: place }),
+      duration: UNDO_MS,
+      action: {
+        label: t('desk.undo', locale),
+        run: () =>
+          void putAside(key, null).catch((err) =>
+            addToast({
+              tone: 'danger',
+              title: t('desk.toast_change_failed', locale),
+              message: err instanceof ApiError ? err.message : t('perf.unexpected', locale),
+            }),
+          ),
+      },
+    });
+  }
   const closeExpensesQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['expenses', 'bolo', closeBolo?.bolo.id ?? ''] as const,
@@ -1106,36 +1226,47 @@
       }
       return { snapshots };
     },
+    onSuccess: (res) => {
+      if (res?.queued) addToast({ tone: 'info', message: t('offline.queued_toast', locale) });
+    },
     onError: (err, _v, ctx) => {
       for (const [key, data] of ctx?.snapshots ?? []) queryClient.setQueryData(key, data);
       addToast({ tone: 'danger', title: t('desk.toast_change_failed', locale), message: err instanceof ApiError ? err.message : t('perf.unexpected', locale) });
     },
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: ['tasks'] }),
-  });
-  const removeTask = createMutation({
-    mutationFn: (id: string) => mutateJSON('DELETE', `/api/tasks/${id}`),
-    onSettled: (_d, _e, id) => {
-      removing.delete(id);
-      removing = new Set(removing);
-      void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+    onSettled: (res) => {
+      // Keep the optimistic task state while queued offline; syncing flushes and invalidates ['tasks'].
+      if (!res?.queued) void queryClient.invalidateQueries({ queryKey: ['tasks'] });
     },
-    onError: (err) =>
-      addToast({ tone: 'danger', title: t('desk.toast_remove_failed', locale), message: err instanceof ApiError ? err.message : t('perf.unexpected', locale) }),
   });
 
   // Removing a task is a toast with «Deshacer»: the row leaves at once and
-  // the DELETE waits out the toast. Leaving the Desk sends what is pending.
+  // the DELETE waits out the 5s toast in module scope, so navigating away
+  // keeps «Deshacer» working for the full window.
   const UNDO_MS = 5000;
-  let removing = $state(new Set<string>());
-  const pendingRemovals = new Map<string, ReturnType<typeof setTimeout>>();
+  let removing = $state(new Set<string>(pendingTaskRemovals.keys()));
   function removeWithUndo(id: string) {
     const title = tasks.find((tk) => tk.id === id)?.title ?? '';
     removing = new Set(removing).add(id);
-    pendingRemovals.set(
+    pendingTaskRemovals.set(
       id,
       setTimeout(() => {
-        pendingRemovals.delete(id);
-        $removeTask.mutate(id);
+        pendingTaskRemovals.delete(id);
+        void mutateJSON('DELETE', `/api/tasks/${id}`)
+          .then(() => {
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+          })
+          .catch((err) => {
+            addToast({
+              tone: 'danger',
+              title: t('desk.toast_remove_failed', locale),
+              message: err instanceof ApiError ? err.message : t('perf.unexpected', locale),
+            });
+            void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+          })
+          .finally(() => {
+            removing.delete(id);
+            removing = new Set(removing);
+          });
       }, UNDO_MS),
     );
     addToast({
@@ -1145,21 +1276,15 @@
       action: {
         label: t('desk.undo', locale),
         run: () => {
-          clearTimeout(pendingRemovals.get(id));
-          pendingRemovals.delete(id);
+          clearTimeout(pendingTaskRemovals.get(id));
+          pendingTaskRemovals.delete(id);
           removing.delete(id);
           removing = new Set(removing);
+          void queryClient.invalidateQueries({ queryKey: ['tasks'] });
         },
       },
     });
   }
-  $effect(() => () => {
-    for (const [id, timer] of pendingRemovals) {
-      clearTimeout(timer);
-      void mutateJSON('DELETE', `/api/tasks/${id}`).finally(() => queryClient.invalidateQueries({ queryKey: ['tasks'] }));
-    }
-    pendingRemovals.clear();
-  });
 
   // AI consent inbox (ADR-069, ADR-131): «Añadir» makes the proposal a normal
   // task (origin → manual, persisted); «Descartar» removes it, with «Deshacer».
@@ -1304,7 +1429,7 @@
 
   <!-- 121 B (ADR-183): a late technician comes first, while nobody marked
        «Visto». A notice is never scoped (ADR-202 § 14). -->
-  <LateNoticeBand {locale} bind:active={lateBand} />
+  <LateNoticeBand {locale} />
 
   <StartList workspace={startSpace} bind:phase={startPhase} bind:holding={startHolding} />
   {#if startPhase === 'none' && !startHolding}
@@ -1400,9 +1525,11 @@
             {today}
             {viewerTz}
             updatedAt={feeds.updatedAt || null}
+            boardNew={nextBoardNew}
             {slipCtx}
             {me}
             also={shownAlso}
+            stays={hoyStays}
             {locale}
           />
         {:else}
@@ -1425,21 +1552,21 @@
           {me}
           also={alsoToday}
           stays={hoyStays}
-          bind:hurry
           {locale}
         />
         {/if}
       </div>
       {#if closeBolo?.bolo.project && closeBolo.money.fee !== null}
+        {@const closePlace = closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
         <div class="desk__slot" data-slot="day">
         <DeskCloseBolo
-          place={closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
+          place={closePlace}
           amount={fmtCurrency(
             closeBolo.money.doc?.status === 'draft' ? Number(closeBolo.money.doc.total) : closeBolo.money.fee,
             closeBolo.money.currency,
             locale,
           )}
-          onlater={setAside.ready ? () => void putAside(`closebolo-${closeBolo!.bolo.id}`, plusDays(today, CLOSE_BOLO_DAYS + 1)) : undefined}
+          onlater={setAside.ready ? () => void asideCloseBolo(closeBolo!.bolo.id, closePlace) : undefined}
           expenses={$closeExpensesQuery.data ? $closeExpensesQuery.data.items.length : null}
           href={booksHref(closeBolo.bolo.project.id, { boloId: closeBolo.bolo.id })}
           {locale}
@@ -1456,12 +1583,13 @@
         far={farNext}
         settled={feeds.settled && !scopeUnresolved}
         errored={feeds.errored}
+        onretry={retryFailed}
         {today}
         {viewerTz}
         {slipCtx}
         {me}
         {locale}
-        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz) && !amberTaken}
+        dots={shows('desk', 'coming_missing', calm.on) && !workQuiet(clockNow, viewerTz)}
         wide={wide.current}
       />
       </div>
@@ -1484,7 +1612,6 @@
           {repliesPending}
           errored={waitingErrored}
           onretry={retryFailed}
-          amber={!amberTaken}
           {locale}
           {contextPath}
           {conversationHref}
@@ -1515,6 +1642,17 @@
             busyId={unplacedBusyId}
             {locale}
           />
+        </div>
+      {/if}
+      {#if phone.current && !calm.on && mobileUnreadThreads > 0}
+        <div class="desk__slot" data-slot="team">
+          <a class="desk__mobile-team" href={chipHref(TEAM, new URLSearchParams())} data-testid="desk-mobile-team">
+            <span class="desk__mobile-team-dot" aria-hidden="true"></span>
+            <span class="desk__mobile-team-text"
+              >{t(mobileUnreadThreads === 1 ? 'desk.mobile_unread_one' : 'desk.mobile_unread_many', locale, { n: mobileUnreadThreads })}</span
+            >
+            <span class="desk__mobile-team-go">{t('conversations.view_team', locale)} <span aria-hidden="true">→</span></span>
+          </a>
         </div>
       {/if}
       {#if !besidePass}{@render sideBlocks()}{/if}
@@ -1609,11 +1747,43 @@
     .desk [data-slot='waits'] {
       order: 3;
     }
+    .desk [data-slot='unplaced'] {
+      order: 3;
+    }
+    .desk [data-slot='team'] {
+      order: 4;
+    }
     .desk [data-slot='changed'] {
       order: 4;
     }
     .desk [data-slot='season'] {
       order: 5;
+    }
+    .desk__mobile-team {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding-block: var(--space-xs);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+      font-size: var(--text-s);
+      color: var(--text-color);
+      text-decoration: none;
+    }
+    .desk__mobile-team-dot {
+      flex: none;
+      inline-size: 0.4rem;
+      block-size: 0.4rem;
+      border-radius: 50%;
+      background: var(--brand);
+    }
+    .desk__mobile-team-text {
+      flex: 1;
+      min-inline-size: 0;
+    }
+    .desk__mobile-team-go {
+      flex: none;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
     }
     .desk--calm .desk__col {
       display: contents;

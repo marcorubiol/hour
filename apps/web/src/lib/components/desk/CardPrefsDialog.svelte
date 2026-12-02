@@ -45,22 +45,32 @@
 
   let scopes = $derived<Scope[]>([...(prefs.canEditBolo && prefs.boloId ? (['bolo'] as const) : []), ...(prefs.canEditWorkspace ? (['workspace'] as const) : [])]);
   let scope = $state<Scope>('workspace');
-  let chosen = $state<ResolvedCardPrefs>({ ...CARD_DISPLAY_DEFAULTS });
+  let drafts = $state<Record<Scope, ResolvedCardPrefs>>({
+    bolo: { ...CARD_DISPLAY_DEFAULTS },
+    workspace: { ...CARD_DISPLAY_DEFAULTS },
+  });
+  let chosen = $derived(drafts[scope]);
   let busy = $state(false);
 
-  /* On open: the bolo when it already has its own, else the company when it may. */
+  /* On open: seed both scope drafts so switching tabs preserves unsaved toggles. */
   let wasOpen = false;
   $effect(() => {
     if (open && !wasOpen) {
-      const first: Scope = prefs.boloPrefs && scopes.includes('bolo') ? 'bolo' : (scopes.includes('workspace') ? 'workspace' : 'bolo');
-      pick(first);
+      drafts = {
+        bolo: { ...shownOf('bolo') },
+        workspace: { ...shownOf('workspace') },
+      };
+      scope = prefs.boloPrefs && scopes.includes('bolo') ? 'bolo' : (scopes.includes('workspace') ? 'workspace' : 'bolo');
     }
     wasOpen = open;
   });
 
   function pick(s: Scope) {
     scope = s;
-    chosen = { ...shownOf(s) };
+  }
+
+  function setField(f: CardDisplayField, next: boolean) {
+    drafts = { ...drafts, [scope]: { ...drafts[scope], [f]: next } };
   }
 
   /* Literal calls, so the key guard (`i18n/keys.test.ts`) sees every label. */
@@ -74,6 +84,7 @@
   const fieldLabel = (f: CardDisplayField) => FIELD_LABEL[f]();
 
   let dirty = $derived(CARD_DISPLAY_FIELDS.some((f) => chosen[f] !== shownOf(scope)[f]));
+  let anyDirty = $derived(scopes.some((s) => CARD_DISPLAY_FIELDS.some((f) => drafts[s][f] !== shownOf(s)[f])));
 
   async function write(s: Scope, next: ResolvedCardPrefs | null) {
     busy = true;
@@ -94,7 +105,7 @@
   }
 </script>
 
-<Dialog bind:open title={t('card_prefs.title', locale)} size="s" {dirty}>
+<Dialog bind:open title={t('card_prefs.title', locale)} size="s" dirty={anyDirty}>
   <div class="cprefs" data-testid="card-prefs">
     {#if scopes.length > 1}
       <Segmented
@@ -111,6 +122,9 @@
     {:else}
       <p class="cprefs__scope">{scope === 'bolo' ? t('card_prefs.scope_bolo', locale) : t('card_prefs.scope_workspace', locale, { name: workspaceName })}</p>
     {/if}
+    {#if scope === 'workspace' && prefs.boloPrefs}
+      <p class="cprefs__hint" data-testid="card-prefs-override-note">{t('card_prefs.bolo_override_note', locale)}</p>
+    {/if}
     <ul class="cprefs__list">
       {#each CARD_DISPLAY_FIELDS as f (f)}
         <li class="cprefs__row">
@@ -120,7 +134,7 @@
             label={fieldLabel(f)}
             disabled={busy}
             testid={`card-prefs-${f}`}
-            onchange={(next) => (chosen = { ...chosen, [f]: next })}
+            onchange={(next) => setField(f, next)}
           />
         </li>
       {/each}

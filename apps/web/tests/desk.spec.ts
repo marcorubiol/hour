@@ -332,7 +332,7 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
   test('«+» (New task) opens the composer in place', async ({ page }) => {
     await page.goto(DESK);
     await waitForLoaded(page);
-    const add = page.getByRole('button', { name: /^(New task|Add)$/ });
+    const add = page.getByRole('main').getByRole('button', { name: /^(New task|Add)$/ });
     await expect(add).toHaveAttribute('aria-expanded', 'false');
     await add.click();
     await expect(add).toHaveAttribute('aria-expanded', 'true');
