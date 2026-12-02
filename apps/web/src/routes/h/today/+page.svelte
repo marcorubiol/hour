@@ -42,7 +42,8 @@
   import { startTarget, type StartPhase } from '$lib/first-day';
   import DeskDay from '$lib/components/desk/DeskDay.svelte';
   import TourStrip from '$lib/components/desk/TourStrip.svelte';
-  import { tourDayShown, tourMarks, tourStrip, type TourLine, type TourStripDay } from '$lib/tour-strip';
+  import { tourBolosToClose, tourDayShown, tourMarks, tourStrip, type TourLine, type TourStripDay } from '$lib/tour-strip';
+  import { seasonRecord, seasonToRecord } from '$lib/season-record';
   import { peekHref } from '$lib/peek';
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
@@ -119,7 +120,7 @@
   import { clashesInSeason, seasonWindow } from '$lib/season';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import { seasonAvailabilityQueryOptions } from '$lib/planner-feeds.svelte';
-  import { currentSeason } from '$lib/season-year';
+  import { currentSeason, seasonLabel as seasonLabelLong } from '$lib/season-year';
   import { screenSeasonStart, seasonStarts } from '$lib/season-start.svelte';
   import {
     conversationOverviewQueryOptions,
@@ -134,12 +135,14 @@
   import { markHoyContent } from '$lib/vitals';
   import {
     boloCredits,
+    boloMoney,
     invoicesByBolo,
     fmtCurrency,
     isContracted,
     moneyPosition,
     observedPayerTermsDays,
     type InvoicingMode,
+    type MoneyContext,
     type MoneyInvoiceItem,
   } from '$lib/money';
 
@@ -418,12 +421,14 @@
      piece («día 3 de 5») and a step onto a day to come; outside one, null and
      nothing drawn. The pulse reads performances and dates from today on, so
      the days already lived of the tour are read two weeks back when today or
-     tomorrow has something (including outbound travel/day-off dates). */
+     tomorrow has something (including outbound travel/day-off dates), and
+     once the feeds settle otherwise: the day after a tour (213b) has nothing
+     of its own, and only the days lived say a tour ended yesterday. */
   let tourNear = $derived(todayPoints.length > 0 || agendaPoints(pulseInput, plusDays(today, 1)).length > 0);
   const tourPastQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['tour-past-performances', today] as const,
-      enabled: tourNear && !scopeUnresolved,
+      enabled: (tourNear || feeds.settled) && !scopeUnresolved,
       staleTime: 30 * 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<{ items: PerformanceEvent[] }>(
@@ -435,7 +440,7 @@
   const tourPastDatesQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['tour-past-dates', today] as const,
-      enabled: tourNear && !scopeUnresolved,
+      enabled: (tourNear || feeds.settled) && !scopeUnresolved,
       staleTime: 30 * 60_000,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<{ items: DateEvent[] }>(
@@ -448,7 +453,7 @@
   /** The day of the tour the piece shows instead of today; null is today. */
   let selectedTourDay = $state<string | null>(null);
   let tour = $derived.by(() => {
-    if (scopeUnresolved || !feeds.settled || !tourNear) return null;
+    if (scopeUnresolved || !feeds.settled) return null;
     const pastScoped = scopePulseInput(
       { ...rawPulseInput, performances: $tourPastQuery.data?.items ?? [], dates: $tourPastDatesQuery.data?.items ?? [] },
       scope,
@@ -1131,25 +1136,26 @@
   /* «CERRAR EL BOLO» (G6, ADR-270): the day after, the latest bolo still to
      invoice, with its expenses counted (one more read, only then). Quiet in
      calm mode and after-hours (`workQuiet`), and never without `readMoney`. */
-  let closeBolo = $derived.by(() => {
-    if (!readMoney || calm.on || workQuiet(clockNow, viewerTz) || !$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
-    const bolos = scopedBolos;
+  let closeCtx = $derived.by((): MoneyContext => {
     const modeById = new Map(
       workspaces.map((w) => [w.id, ((w as NavWorkspace & { invoicing_mode?: string }).invoicing_mode ?? 'legal') as InvoicingMode]),
     );
-    return (
-      bolosToClose(
-        bolos,
-        {
-          invoicesByBolo: invoicesByBolo(invoices),
-          termsByPayer: observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)),
-          modeOf: (b) => modeById.get(b.project?.workspace_id ?? '') ?? 'legal',
-          today: clockNow,
-          seasonStarts: seasonStarts(),
-        },
-        today,
-      ).find((x) => !asideUntil(setAside.items, `closebolo-${x.bolo.id}`, today)) ?? null
-    );
+    return {
+      invoicesByBolo: invoicesByBolo(invoices),
+      termsByPayer: observedPayerTermsDays(invoices, invoices.flatMap((i) => i.payments)),
+      modeOf: (b) => modeById.get(b.project?.workspace_id ?? '') ?? 'legal',
+      today: clockNow,
+      seasonStarts: seasonStarts(),
+    };
+  });
+  let closeBolo = $derived.by(() => {
+    if (!readMoney || calm.on || workQuiet(clockNow, viewerTz) || !$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
+    return bolosToClose(scopedBolos, closeCtx, today).find((x) => !asideUntil(setAside.items, `closebolo-${x.bolo.id}`, today)) ?? null;
+  });
+  /* 213b · a closed tour's door: its bolos still to invoice, in Cuentas. */
+  let tourDoor = $derived.by(() => {
+    if (!tour?.closed || !tour.projectId || !readMoney || !$bolosQuery.isSuccess || !$invoicesQuery.isSuccess) return null;
+    return { href: booksHref(tour.projectId), n: tourBolosToClose(tour, scopedBolos, (b) => boloMoney(b, closeCtx).toInvoice) };
   });
   async function asideCloseBolo(boloId: string, place: string) {
     const key = `closebolo-${boloId}`;
@@ -1190,6 +1196,35 @@
     })),
   );
   let seasonLabel = $derived(t('overview.season_of', locale, { season: currentSeason(clockNow, screenSeasonStart()).label }));
+  /* 213b · EL ACTA DE LA TEMPORADA: the week after its last performance,
+     «La temporada» (desktop only, like the band) says what it was. One read
+     of the season's performances, the band's own, kept for hours. */
+  let recordSeason = $derived(seasonToRecord(today, screenSeasonStart()));
+  const seasonRecordQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['season-record-performances', recordSeason.start, recordSeason.end] as const,
+      enabled: !phone.current && lensOn('planner') && !scopeUnresolved,
+      staleTime: 6 * 60 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: PerformanceEvent[] }>(
+          `/api/performances?status=any&from=${recordSeason.start}&to=${recordSeason.end}&limit=200`,
+          signal,
+        ),
+    })),
+  );
+  let seasonActa = $derived.by(() => {
+    const rows = $seasonRecordQuery.data?.items;
+    if (!rows) return null;
+    const r = seasonRecord(scopePulseInput({ performances: rows, dates: [] }, scope).performances, recordSeason, today);
+    if (!r) return null;
+    const label = seasonLabelLong(r.season.year, screenSeasonStart(), true);
+    const facts = [
+      r.performances === 1 ? t('desk.season_record_perf_one', locale) : t('desk.season_record_perfs', locale, { n: r.performances }),
+      r.cities === 1 ? t('desk.season_record_city_one', locale) : t('desk.season_record_cities', locale, { n: r.cities }),
+      r.countries === 0 ? null : r.countries === 1 ? t('desk.season_record_country_one', locale) : t('desk.season_record_countries', locale, { n: r.countries }),
+    ].filter(Boolean);
+    return t('desk.season_record', locale, { season: label, facts: facts.join(', ') });
+  });
 
   // aria-busy: the containers the pins resolve against and the lists the
   // Desk folds. Read by the E2E (`tests/loaded.ts`) as «the lens has loaded».
@@ -1509,6 +1544,7 @@
             onselect={(iso) => (selectedTourDay = iso)}
             steps={tourSteps}
             dayHref={(iso) => peekHref({ kind: 'day', day: iso }, page.url)}
+            door={tourDoor}
             {today}
             {locale}
           />
@@ -1666,6 +1702,7 @@
         conversations={readConversations ? { value: convFig, errored: $overviewQuery.isError } : null}
         money={readMoney ? { value: moneyFig, errored: $invoicesQuery.isError || $bolosQuery.isError } : null}
         {seasonLabel}
+        record={seasonActa}
         horizontal={wide.current && !calm.on}
         {locale}
       />

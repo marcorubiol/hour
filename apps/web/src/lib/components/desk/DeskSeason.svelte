@@ -15,6 +15,11 @@
    * place. A door whose lens failed says so alone. Cuentas exists only with
    * `read:money`: without it, no trace. A lens the space does not use
    * (ADR-132) has no door either.
+   *
+   * 213b · THE SEASON'S RECORD: the week after its last performance, one
+   * line above the same doors («Temporada 2026-27: 38 funciones, 14
+   * ciudades, 6 países»). A record, not a prize: ink, no amber, no figure in
+   * display. The page says it (`$lib/season-record`); null, nothing.
    */
   import BlockHead from '$lib/components/BlockHead.svelte';
   import Fold from '$lib/components/Fold.svelte';
@@ -32,6 +37,8 @@
     /** null: no read:money, the door does not exist. */
     money: Door<{ owed: string; overdue: string; overdueCount: number; nothingOwed: boolean }> | null;
     seasonLabel: string;
+    /** 213b · the season's record, said the week after its last performance. */
+    record?: string | null;
     /** On a wide screen the season is a fold at the foot of the reading column, saying what it keeps. */
     folded?: boolean;
     /** Full-width panoramic band below the desktop grid: doors sit side by side. */
@@ -39,7 +46,7 @@
     locale: Locale;
   }
 
-  let { planner, conversations, money, seasonLabel, folded = false, horizontal = false, locale }: Props = $props();
+  let { planner, conversations, money, seasonLabel, record = null, folded = false, horizontal = false, locale }: Props = $props();
   let keeps = $derived(
     [
       planner?.value ? t('desk.fold_season_confirmed', locale, { n: planner.value.confirmed }) : null,
@@ -52,6 +59,7 @@
 </script>
 
 {#snippet doorsBody()}
+  {#if record}<p class="season__record" data-testid="season-record">{record}</p>{/if}
 
   <div class="doors" class:doors--horizontal={horizontal}>
     {#if planner}
@@ -139,6 +147,12 @@
 
 <style>
   @layer components {
+  .season__record {
+    margin: 0;
+    padding-block: var(--space-s) 0;
+    font-size: var(--text-s);
+    color: var(--text-color);
+  }
   /* The figure column belongs to the doors, not to each door: the words
      start on one vertical whatever the widest figure is, and a reserved
      minimum (room for «2.400 €» at --stat-lead) keeps them still while the
