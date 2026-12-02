@@ -65,6 +65,20 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [ ] 190 Día de demo en `testing` (usuario `marco@zerosense.studio`): gira de Toulouse el 29 y 30-11; borrar con
   `build/coordination/seed-demo-2911/undo.sql` cuando no haga falta.
 
+## Hoy que impresiona (Marco, 2026-12-02: «hazlo todo, con Neon y Opus»)
+
+Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper la calma. Detalle de cada punto:
+`build/coordination/hoy-wow/propuesta.md` (fuera de git). Tres carriles Opus, revisión de Neon antes de integrar.
+- [ ] 208 Día tranquilo: la pieza hueca dice «9 días hasta Girona» y, en gris, lo que hay que cerrar antes (carril `claude/hoy-pieza`).
+- [ ] 209 De noche, tras el bolo: la cifra grande es la primera hora de mañana («Mañana, 9h en el vestíbulo») (`claude/hoy-pieza`).
+- [ ] 210 La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
+- [ ] 211 La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
+- [ ] 212 El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
+- [ ] 213 La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
+- [ ] 214 Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
+- [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
+- [ ] 216 Marco: decidir: el tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Pide proveedor externo (Open-Meteo u otro, revisar uso comercial) y una marca «al aire libre» (migración). Sin construir.
+
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 
 Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el nivel más amplio donde sigue siendo verdad (Sala · Espectáculo · Bolo · Función · Viaje · Estancia · Otro evento · Jornada calculada). Vocabulario: **«Hilo»** (nunca «chat»). Tres voces visuales: normal (confirmado), cursiva (propuesto/opción), **azul `--suggest-*` + Aplicar** (propuesta de la app). Residencia queda como evento propio sin forzarla a bolo.
