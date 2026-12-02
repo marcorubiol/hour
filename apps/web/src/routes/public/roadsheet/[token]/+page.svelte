@@ -11,6 +11,10 @@
    * 143: no shell sets the trade here, so the sheet brings its space's and
    * this screen speaks it (ADR-129 § 4: a screen speaks its spaces' trade).
    * An answer without it (a base before 20261113110000) speaks stage.
+   *
+   * 214: `?pared=1` is the same sheet as a dressing-room screen
+   * (RoadsheetWall), for a tablet on the stand; a quiet link under the pass
+   * opens it, and the address is the link to share.
    */
 
   import { docTitle } from '$lib/doc-title';
@@ -21,6 +25,9 @@
   import PassSheet from '$lib/components/record/PassSheet.svelte';
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
+  import RoadsheetWall from '$lib/components/RoadsheetWall.svelte';
+  import { roadsheetDay } from '$lib/roadsheet-day';
+  import { WALL_PARAM, isWall } from '$lib/roadsheet-wall';
   import { ApiError } from '$lib/api';
   import { loadFailKind } from '$lib/load-fail';
   import { appLocale, setTrade, t, tradeOf } from '$lib/i18n';
@@ -71,6 +78,9 @@
     return t('roadsheet.holder', locale, { name: h.role ? `${h.name} · ${crewRoleWord(h.role, locale)}` : h.name });
   });
   let moments = $derived(sheet?.schedule?.moments ?? []);
+  let wall = $derived(isWall(page.url.searchParams));
+  /** The screen only where the sheet has a day to show. */
+  let hasDay = $derived(sheet ? roadsheetDay(sheet).length > 0 : false);
 
   $effect(() => {
     setTrade(tradeOf([{ trade: $query.data?.trade }]));
@@ -82,7 +92,7 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="prs">
+<main class="prs" class:prs--wall={wall && !!sheet}>
   {#if gone}
     <div class="prs__gone">
       <h1>{t('roadsheet.gone_title', locale)}</h1>
@@ -97,6 +107,8 @@
       onretry={() => void $query.refetch()}
       {locale}
     />
+  {:else if sheet && wall}
+    <RoadsheetWall {sheet} {venueTz} {locale} backHref={page.url.pathname} />
   {:else if sheet}
     <PassSheet {sheet} {venueTz} {locale} {holder}>
       {#snippet late()}
@@ -112,6 +124,11 @@
         {/if}
       {/snippet}
     </PassSheet>
+    {#if hasDay}
+      <a class="prs__wall" href="?{WALL_PARAM}=1" title={t('wall.open_hint', locale)} data-testid="roadsheet-wall-open">
+        {t('wall.open', locale)}
+      </a>
+    {/if}
   {/if}
 </main>
 
@@ -127,6 +144,20 @@
     }
     .prs > :global(*) {
       min-inline-size: 0;
+    }
+    /* The screen takes the whole window, edge to edge. */
+    .prs--wall {
+      display: block;
+      justify-items: normal;
+      max-inline-size: none;
+      padding: 0;
+    }
+
+    /* Quiet, under the pass: a door for whoever sets up the dressing room. */
+    .prs__wall {
+      margin-block-start: var(--space-l);
+      font-size: var(--text-s);
+      color: var(--text-muted);
     }
 
     .prs__gone {
@@ -152,6 +183,9 @@
     @media print {
       .prs {
         max-inline-size: none;
+      }
+      .prs__wall {
+        display: none;
       }
     }
   }

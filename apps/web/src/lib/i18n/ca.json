@@ -4707,5 +4707,12 @@
   "offline.queue_one": "1 canvi desat sense connexió · pendent d'enviar",
   "offline.queue_many": "{n} canvis desats sense connexió · pendents d'enviar",
   "offline.queue_retry": "Enviar ara",
-  "offline.queue_syncing": "Enviant…"
+  "offline.queue_syncing": "Enviant…",
+  "wall.open": "Pantalla de camerino",
+  "wall.open_hint": "El dia en gran, per a una tauleta al camerino",
+  "wall.back": "Tornar al full",
+  "wall.now": "Ara",
+  "wall.next": "Següent",
+  "wall.done": "El dia s’ha acabat",
+  "wall.awake_tap": "Toca la pantalla perquè no s’apagui"
 }

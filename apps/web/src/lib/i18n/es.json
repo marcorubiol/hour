@@ -4707,5 +4707,12 @@
   "offline.queue_one": "1 cambio guardado sin conexión · pendiente de enviar",
   "offline.queue_many": "{n} cambios guardados sin conexión · pendientes de enviar",
   "offline.queue_retry": "Enviar ahora",
-  "offline.queue_syncing": "Enviando…"
+  "offline.queue_syncing": "Enviando…",
+  "wall.open": "Pantalla de camerino",
+  "wall.open_hint": "El día en grande, para una tableta en el camerino",
+  "wall.back": "Volver a la hoja",
+  "wall.now": "Ahora",
+  "wall.next": "Siguiente",
+  "wall.done": "El día ha terminado",
+  "wall.awake_tap": "Toca la pantalla para que no se apague"
 }

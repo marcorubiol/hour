@@ -633,6 +633,15 @@
        leaves it on a narrow phone: 68 px at the pass's full width. */
     --display-pass-fit: min(var(--display-pass), 18cqi);
     --display-pass-show: 1.875rem;
+    /* The dressing-room screen (214): a tablet on the stand, read from two
+       metres. The clock, the next moment and its countdown, and each row of
+       the day, sized by the screen's short side so a phone and a tablet both
+       fill: 71 · 35 · 22 px on a 390 phone, 114 · 57 · 33 on a 1180×820
+       tablet, never past the caps. The hour column fits «20h30». */
+    --display-wall-clock: clamp(4rem, 2rem + 10vmin, 11rem);
+    --display-wall-next: clamp(2rem, 1rem + 5vmin, 4.5rem);
+    --wall-row: clamp(1.25rem, 0.75rem + 2.5vmin, 2.25rem);
+    --wall-hour: 5ch;
     --h1: clamp(1.8rem, 1.5rem + 1.5vw, 2.4rem); /* 29-38 — masthead. Retuned 2026-07-12 to the size mastheads actually render (person/performance canonical); the old 32-48 was never consumed — every page rolled its own clamp to undershoot it. */
     --h2: var(--text-xxl);
     --h3: clamp(1.2rem, 1.05rem + 0.7vw, 1.5rem);

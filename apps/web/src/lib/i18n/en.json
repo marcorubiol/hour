@@ -4707,5 +4707,12 @@
   "offline.queue_one": "1 change saved offline · waiting to sync",
   "offline.queue_many": "{n} changes saved offline · waiting to sync",
   "offline.queue_retry": "Sync now",
-  "offline.queue_syncing": "Syncing…"
+  "offline.queue_syncing": "Syncing…",
+  "wall.open": "Dressing-room screen",
+  "wall.open_hint": "The day in large type, for a tablet in the dressing room",
+  "wall.back": "Back to the sheet",
+  "wall.now": "Now",
+  "wall.next": "Next",
+  "wall.done": "The day is done",
+  "wall.awake_tap": "Tap the screen to keep it on"
 }
