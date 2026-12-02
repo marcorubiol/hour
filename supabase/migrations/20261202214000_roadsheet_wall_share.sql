@@ -12,7 +12,9 @@
 --      el equipo y nunca da 'wall', y así la base tampoco lo deja.
 --   2. `create_roadsheet_share` lo acepta. Firma y cuerpo de la base viva
 --      (`20261101130000`, la última que la define); sólo cambia la lista de
---      papeles. Misma puerta (`edit:performance`) y misma caducidad.
+--      papeles, y quién llama sale de `public.current_user_id()` (la guarda de
+--      migraciones nuevas, 20261130300000). Misma puerta (`edit:performance`) y
+--      misma caducidad.
 --   3. `get_public_roadsheet`: con un enlace de pared devuelve sólo la escaleta
 --      de la función (sus horas y las que movió un «llego tarde»), la obra
 --      (nombre) y la sala (nombre, ciudad, país, zona horaria): nada de
@@ -43,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.create_roadsheet_share(p_performance_id uuid, 
     SET search_path TO 'public', 'pg_temp'
     AS $$
 DECLARE
-  v_caller uuid := auth.uid();
+  v_caller uuid := public.current_user_id();
   v_project uuid;
   v_ws uuid;
   v_share public.roadsheet_share;
