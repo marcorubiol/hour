@@ -4714,5 +4714,6 @@
   "wall.now": "Ara",
   "wall.next": "Següent",
   "wall.done": "El dia s’ha acabat",
-  "wall.awake_tap": "Toca la pantalla perquè no s’apagui"
+  "wall.awake_tap": "Toca la pantalla perquè no s’apagui",
+  "wall.awake_denied": "El sistema no deixa mantenir la pantalla encesa"
 }

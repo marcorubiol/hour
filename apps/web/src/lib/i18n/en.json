@@ -4714,5 +4714,6 @@
   "wall.now": "Now",
   "wall.next": "Next",
   "wall.done": "The day is done",
-  "wall.awake_tap": "Tap the screen to keep it on"
+  "wall.awake_tap": "Tap the screen to keep it on",
+  "wall.awake_denied": "The system won't keep the screen on"
 }

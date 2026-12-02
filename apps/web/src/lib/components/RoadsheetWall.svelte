@@ -26,7 +26,7 @@
   import { dayLabel, viewerTimeZone } from '$lib/datetime';
   import { pointWord, roadsheetDay } from '$lib/roadsheet-day';
   import { wallPoints, wallView } from '$lib/roadsheet-wall';
-  import { keepAwake, wakeLockSupported } from '$lib/wake-lock';
+  import { keepAwake, wakeLockSupported, type AwakeState } from '$lib/wake-lock';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import type { Roadsheet } from '$lib/roadsheet';
 
@@ -49,7 +49,7 @@
   /** The clock: minutes are what it shows, so a few seconds late is fine. */
   let now = $state(new Date());
   /** Whether the screen is held on; null until the browser has answered. */
-  let awake = $state<boolean | null>(null);
+  let awake = $state<AwakeState | null>(null);
 
   onMount(() => {
     const tick = setInterval(() => (now = new Date()), 5_000);
@@ -58,7 +58,7 @@
     const root = document.documentElement;
     const mode = root.getAttribute('data-mode');
     root.setAttribute('data-mode', 'dark');
-    const stop = wakeLockSupported() ? keepAwake({ onchange: (held) => (awake = held) }) : () => {};
+    const stop = wakeLockSupported() ? keepAwake({ onchange: (state) => (awake = state) }) : () => {};
     return () => {
       clearInterval(tick);
       stop();
@@ -150,8 +150,8 @@
   {/if}
 
   <footer class="wall__foot">
-    {#if awake === false}
-      <p class="wall__awake" data-testid="wall-awake">{t('wall.awake_tap', locale)}</p>
+    {#if awake === 'tap' || awake === 'denied'}
+      <p class="wall__awake" data-testid="wall-awake">{t(awake === 'tap' ? 'wall.awake_tap' : 'wall.awake_denied', locale)}</p>
     {/if}
     <a class="wall__back" href={backHref} data-testid="wall-back">{t('wall.back', locale)}</a>
   </footer>

@@ -4714,5 +4714,6 @@
   "wall.now": "En cours",
   "wall.next": "Ensuite",
   "wall.done": "La journée est finie",
-  "wall.awake_tap": "Touchez l’écran pour qu’il reste allumé"
+  "wall.awake_tap": "Touchez l’écran pour qu’il reste allumé",
+  "wall.awake_denied": "Le système ne laisse pas l'écran allumé"
 }

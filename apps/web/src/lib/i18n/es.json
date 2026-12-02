@@ -4714,5 +4714,6 @@
   "wall.now": "Ahora",
   "wall.next": "Siguiente",
   "wall.done": "El día ha terminado",
-  "wall.awake_tap": "Toca la pantalla para que no se apague"
+  "wall.awake_tap": "Toca la pantalla para que no se apague",
+  "wall.awake_denied": "El sistema no deja mantener la pantalla encendida"
 }

@@ -1,67 +1,93 @@
 /**
  * THE SCREEN STAYS ON (214): the dressing-room screen is a tablet nobody
  * touches for hours. The Screen Wake Lock API holds the screen while the page
- * is visible; the browser lets go of it whenever the page hides, so it is
- * asked for again when the page comes back. Some browsers only grant it after
- * a gesture: a refusal waits for the next tap or key. `stop()` lets go and
- * stops asking (leaving the screen). Without the API, nothing happens and the
+ * is visible; the browser lets go of it whenever the page hides, so it is let
+ * go here too and asked for again when the page comes back. Some browsers only
+ * grant it inside a gesture: a refusal outside one waits for the next tap
+ * (`click`, which carries the user activation iPadOS asks for; a touch's
+ * `pointerdown` does not) or key. A refusal inside a gesture is the system
+ * saying no (a battery saver): the screen says so and stops promising that a
+ * tap will help. `stop()` lets go and stops asking (leaving the screen), and
+ * nothing is reported after it. Without the API, nothing happens and the
  * screen sleeps as it always did.
  */
 
-type Sentinel = Pick<WakeLockSentinel, 'release' | 'addEventListener'>;
-type Nav = { wakeLock?: { request(type: 'screen'): Promise<Sentinel> } };
+type Sentinel = Pick<WakeLockSentinel, 'release' | 'addEventListener' | 'released'>;
+type Nav = { wakeLock?: { request?(type: 'screen'): Promise<Sentinel> } };
 type Doc = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 
+/** `held`: the screen stays on. `tap`: refused, a tap may get it. `denied`: refused inside a tap, the system says no. */
+export type AwakeState = 'held' | 'tap' | 'denied';
+
 export function wakeLockSupported(nav: Nav | undefined = globalThis.navigator as Nav | undefined): boolean {
-  return !!nav?.wakeLock;
+  return typeof nav?.wakeLock?.request === 'function';
 }
 
-/** Asked for again on these: the page coming back, and a gesture after a refusal. */
-const RETRY_ON = ['visibilitychange', 'pointerdown', 'keydown'] as const;
+/** The gestures that carry user activation, to ask again after a refusal. */
+const GESTURES = ['click', 'keydown'] as const;
 
 export function keepAwake(
-  opts: { nav?: Nav; doc?: Doc; onchange?: (held: boolean) => void } = {},
+  opts: { nav?: Nav; doc?: Doc; onchange?: (state: AwakeState) => void } = {},
 ): () => void {
   const nav = opts.nav ?? (globalThis.navigator as Nav | undefined);
   const doc = opts.doc ?? globalThis.document;
-  if (!nav?.wakeLock || !doc) return () => {};
-  const lock = nav.wakeLock;
+  if (!wakeLockSupported(nav) || !doc) return () => {};
+  const lock = nav!.wakeLock!;
   let sentinel: Sentinel | null = null;
   let asking = false;
   let stopped = false;
 
-  async function ask(): Promise<void> {
-    if (stopped || sentinel || asking || doc.visibilityState !== 'visible') return;
+  const say = (state: AwakeState) => {
+    if (!stopped) opts.onchange?.(state);
+  };
+  const letGo = (s: Sentinel | null) => {
+    if (s && !s.released) s.release().catch(() => {});
+  };
+  const holding = () => !!sentinel && !sentinel.released;
+
+  async function ask(gesture: boolean): Promise<void> {
+    if (stopped || holding() || asking || doc!.visibilityState !== 'visible') return;
     asking = true;
     try {
-      const s = await lock.request('screen');
-      if (stopped) {
-        void s.release();
+      const s = await lock.request!('screen');
+      // Stopped or hidden while the browser answered: it is not ours to keep.
+      if (stopped || doc!.visibilityState !== 'visible') {
+        letGo(s);
         return;
       }
       sentinel = s;
       s.addEventListener('release', () => {
         if (sentinel === s) sentinel = null;
-        opts.onchange?.(false);
+        say('tap');
       });
-      opts.onchange?.(true);
+      say('held');
     } catch {
-      // Not granted without a gesture, or the battery saver said no: the next tap asks again.
-      opts.onchange?.(false);
+      say(gesture ? 'denied' : 'tap');
     } finally {
       asking = false;
     }
   }
 
-  const retry = () => void ask();
-  for (const type of RETRY_ON) doc.addEventListener(type, retry);
-  void ask();
+  const onGesture = () => void ask(true);
+  const onVisibility = () => {
+    if (doc!.visibilityState === 'visible') {
+      void ask(false);
+      return;
+    }
+    const s = sentinel;
+    sentinel = null;
+    letGo(s);
+  };
+  for (const type of GESTURES) doc.addEventListener(type, onGesture);
+  doc.addEventListener('visibilitychange', onVisibility);
+  void ask(false);
 
   return () => {
     stopped = true;
-    for (const type of RETRY_ON) doc.removeEventListener(type, retry);
+    for (const type of GESTURES) doc.removeEventListener(type, onGesture);
+    doc.removeEventListener('visibilitychange', onVisibility);
     const s = sentinel;
     sentinel = null;
-    if (s) void s.release();
+    letGo(s);
   };
 }
