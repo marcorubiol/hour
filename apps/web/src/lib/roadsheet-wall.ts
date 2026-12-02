@@ -146,12 +146,27 @@ export function wallDay(sheet: Pick<Roadsheet, 'schedule' | 'travel' | 'performe
   return wallPoints(roadsheetDay(sheet), sheet.performed_at.slice(0, 10), tz);
 }
 
+/** A read that says the link no longer opens: revoked or expired (404, 403, as `loadFailKind`), or gone (410). The network failing is not it. */
+export function wallLinkGone(err: unknown): boolean {
+  const status = (err as { status?: unknown } | null)?.status;
+  return status === 404 || status === 403 || status === 410;
+}
+
 /** How long the screen waits between two reads of the sheet while it shows (review 3). */
 export const WALL_REFRESH_MS = 2 * 60_000;
 
 /** The minute the clock turns next, from `now`: the tick lands on it (review 15). */
 export function msToNextMinute(now: Date): number {
   return 60_000 - (now.getTime() % 60_000);
+}
+
+/**
+ * A countdown's figures held to their units, and nothing else (review 11):
+ * «en 1 h 20 min» breaks only between «en» and «1 h», never inside «20 min»,
+ * and «d'aquí a 50 min» still wraps where Catalan needs it to.
+ */
+export function glueUnits(text: string): string {
+  return text.replace(/(\d+) (?=\S)/g, '$1\u00a0');
 }
 
 /** The `?pared=1` that opens the screen from a role link. */

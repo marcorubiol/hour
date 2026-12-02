@@ -3,29 +3,32 @@
    * RoadsheetWall — the dressing-room screen (214): the public sheet's day
    * for a tablet on the stand, read by the whole company from two metres.
    *
-   *   [the venue's clock, huge]          SIGUIENTE
+   *   [the venue's clock, 18:30]         SIGUIENTE
    *   show · room, city                  Calentamiento 18h30
    *   AHORA prueba de sonido             en 50 min
    *   ─────────────────────────────────────────────
-   *   10h    Carga            (dim: gone by)
-   *   16h30  Prueba de sonido (under way)
-   *   18h30  Calentamiento    (next)
+   *   2 paradas antes
+   *   16h    Comida            (dim: gone by, the last as context)
+   *   16h30  Prueba de sonido  (under way: bar and weight)
+   *   18h30  Calentamiento     (next)
    *   ...
    *
-   * Dark whatever the reader's mode (a dressing room is dim), and the screen
-   * kept on while it shows (`keepAwake`). It draws only what the sheet already
-   * draws: the same points (`roadsheetDay`), the same words (`pointWord`),
-   * on the venue's clock. Which point is which is `wallView`'s.
+   * Dark whatever the reader's mode (a dressing room is dim): the tokens are
+   * scoped to `.wall-surface`, the page's own mode untouched. The screen is
+   * kept on while it shows (`keepAwake`). It draws only what the sheet
+   * already draws: the same points, the same words (`pointWord`), every hour
+   * on the venue's clock. Which point is which is `wallView`'s, which rows fit
+   * is `wallRows`'s.
    */
 
   import { onMount } from 'svelte';
   import { clockText } from '$lib/running-order';
-  import { countdownParts } from '$lib/ahora';
+  import { countdownParts, freshnessShown } from '$lib/ahora';
   import { passEyebrow } from '$lib/pass-read';
   import { dayKeyInTz } from '$lib/planner';
-  import { dayLabel, viewerTimeZone } from '$lib/datetime';
+  import { dayLabel, formatClock, formatDay, viewerTimeZone } from '$lib/datetime';
   import { pointWord } from '$lib/roadsheet-day';
-  import { wallDay, wallPast, wallView } from '$lib/roadsheet-wall';
+  import { glueUnits, msToNextMinute, wallDay, wallPast, wallRows, wallView } from '$lib/roadsheet-wall';
   import { keepAwake, wakeLockSupported, type AwakeState } from '$lib/wake-lock';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import type { Roadsheet } from '$lib/roadsheet';
@@ -34,43 +37,69 @@
     sheet,
     venueTz = null,
     locale,
-    backHref,
+    backHref = null,
+    updatedAt = 0,
   }: {
     sheet: Roadsheet;
     venueTz?: string | null;
     locale: Locale;
-    /** The sheet without `?pared=1`. */
-    backHref: string;
+    /** The sheet without `?pared=1`; null on the screen's own link, which has no sheet behind it (ADR-325). */
+    backHref?: string | null;
+    /** When the sheet was last read (TanStack's `dataUpdatedAt`). */
+    updatedAt?: number;
   } = $props();
 
   const say = (key: string) => t(key, locale);
   let tz = $derived(venueTz || viewerTimeZone());
 
-  /** The clock: minutes are what it shows, so a few seconds late is fine. */
+  /** The clock, turned on the minute and again whenever the screen comes back. */
   let now = $state(new Date());
   /** Whether the screen is held on; null until the browser has answered. */
   let awake = $state<AwakeState | null>(null);
+  let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
+  let el = $state<HTMLElement | null>(null);
 
   onMount(() => {
-    const tick = setInterval(() => (now = new Date()), 5_000);
-    // Dark whatever the reader picked: the mode is the page's, so it is
-    // borrowed while the screen shows and given back on leaving.
-    const root = document.documentElement;
-    const mode = root.getAttribute('data-mode');
-    root.setAttribute('data-mode', 'dark');
+    let timer: ReturnType<typeof setTimeout>;
+    const turn = () => {
+      now = new Date();
+      clearTimeout(timer);
+      timer = setTimeout(turn, msToNextMinute(now));
+    };
+    turn();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') turn();
+    };
+    const on = () => (online = true);
+    const off = () => (online = false);
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
     const stop = wakeLockSupported() ? keepAwake({ onchange: (state) => (awake = state) }) : () => {};
+
+    // The phone's bar takes the screen's dark too; given back on leaving.
+    // (Opened from its address, `theme-init.js` already did it before paint.)
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const before = metas.map((m) => m.content);
+    if (el) {
+      const ground = getComputedStyle(el).backgroundColor;
+      for (const m of metas) m.content = ground;
+    }
     return () => {
-      clearInterval(tick);
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
       stop();
-      if (mode === null) root.removeAttribute('data-mode');
-      else root.setAttribute('data-mode', mode);
+      metas.forEach((m, i) => (m.content = before[i]!));
     };
   });
 
   let showDay = $derived(sheet.performed_at.slice(0, 10));
   let points = $derived(wallDay(sheet, tz));
   let view = $derived(wallView(points, now, tz, showDay));
-  let clock = $derived(clockText(now.toISOString(), tz));
+  let rows = $derived(wallRows(view, points.length));
+  let clock = $derived(/^(\d+)(\D)(\d+)$/.exec(formatClock(now, LOCALE_TAG[locale], tz)));
   let place = $derived([sheet.venue?.name ?? sheet.venue_name, sheet.venue?.city ?? sheet.city].filter(Boolean).join(', '));
   /** «Función · en 3 días» before the day; on it, the clock says enough. */
   let ahead = $derived(
@@ -78,9 +107,36 @@
       ? passEyebrow(t('perf.label', locale), dayKeyInTz(now.toISOString(), tz), sheet.performed_at, locale)
       : null,
   );
+  /** Nothing under way: a line between what went and what is to come (review 8, rule 23). */
+  let nowLineAt = $derived(view.current === null && view.started > 0 ? view.next : null);
+  /** The last read is old, or there is no network: said quietly at the foot (review 3). */
+  let fresh = $derived.by(() => {
+    if (!freshnessShown(updatedAt, now.getTime(), online)) return '';
+    const iso = new Date(updatedAt).toISOString();
+    const time = clockText(iso, tz);
+    const d = dayKeyInTz(iso, tz);
+    const sameDay = d === dayKeyInTz(now.toISOString(), tz);
+    const day = formatDay(d, { locale: LOCALE_TAG[locale] });
+    if (!online) return sameDay ? t('pocket.offline', locale, { time }) : t('pocket.offline_day', locale, { day, time });
+    return sameDay ? t('ahora.fresh', locale, { time }) : t('ahora.fresh_day', locale, { day, time });
+  });
 
   /** Every hour on the screen is the venue's, like its clock (review 10). */
-  const hourOf = (i: number) => clockText(points[i]!.at, tz);
+  const hourOf = (iso: string) => clockText(iso, tz);
+  const isShow = (i: number) => {
+    const p = points[i]!;
+    return p.of === 'moment' && p.key === 'start';
+  };
+  /** «hasta las 21h05»: a moment's written end (review 15). */
+  const untilOf = (i: number) => {
+    const p = points[i]!;
+    return p.of === 'moment' && p.ends_at ? t('ahora.until', locale, { time: hourOf(p.ends_at) }) : null;
+  };
+  /** A time a «llego tarde» moved says what it was, as the sheet does (review 3). */
+  const movedOf = (i: number) => {
+    const p = points[i]!;
+    return p.of === 'moment' && p.moved_from ? t('roadsheet.moved', locale, { before: hourOf(p.moved_from) }) : null;
+  };
   /** A trip on another day than the show's says which (the sheet's rule). */
   const otherDay = (i: number) => {
     if (points[i]!.of !== 'stage') return null;
@@ -90,15 +146,20 @@
 
   function inWords(minutes: number): string {
     const { h, m } = countdownParts(minutes);
-    const s = h === 0 ? t('ahora.in_min', locale, { m }) : m === 0 ? t('ahora.in_h', locale, { h }) : t('ahora.in_hm', locale, { h, m });
-    return s.replace(/ /g, '\u00a0');
+    return glueUnits(
+      h === 0 ? t('ahora.in_min', locale, { m }) : m === 0 ? t('ahora.in_h', locale, { h }) : t('ahora.in_hm', locale, { h, m }),
+    );
   }
 </script>
 
-<div class="wall" data-testid="roadsheet-wall">
+<div class="wall wall-surface" bind:this={el} data-testid="roadsheet-wall">
   <header class="wall__head">
     <div class="wall__clock-block">
-      <p class="wall__clock" data-testid="wall-clock"><time datetime={now.toISOString()}>{clock}</time></p>
+      <p class="wall__clock" data-testid="wall-clock">
+        <time datetime={now.toISOString()}
+          >{#if clock}{clock[1]}<span class="wall__sep">{clock[2]}</span>{clock[3]}{:else}{formatClock(now, LOCALE_TAG[locale], tz)}{/if}</time
+        >
+      </p>
       <h1 class="wall__title">{sheet.project?.name ?? sheet.title}{#if place}<span class="wall__place">{` · ${place}`}</span>{/if}</h1>
       {#if view.current !== null}
         <p class="wall__now" data-testid="wall-now">
@@ -113,7 +174,7 @@
         <p class="wall__label">{ahead ?? t('wall.next', locale)}</p>
         <p class="wall__next" data-testid="wall-next">
           {pointWord(points[view.next]!, say)}
-          <span class="wall__next-hour">{hourOf(view.next)}</span>
+          <span class="wall__next-hour">{hourOf(points[view.next]!.at)}</span>
         </p>
         {#if view.minutes !== null}
           <p class="wall__countdown" data-testid="wall-countdown">{inWords(view.minutes)}</p>
@@ -121,25 +182,35 @@
       {:else if points.length > 0}
         <p class="wall__next wall__next--done">{t('wall.done', locale)}</p>
       {:else}
-        <p class="wall__next wall__next--done">{t('planner.ro_empty', locale)}</p>
+        <p class="wall__next wall__next--done" data-testid="wall-empty">{t('planner.ro_empty', locale)}</p>
       {/if}
     </div>
   </header>
 
   {#if points.length > 0}
     <ol class="wall__day" role="list" aria-label={t('pass.day_stops', locale)}>
-      {#each points as p, i (i)}
+      {#if rows.folded > 0}
+        <li class="wall__folded" data-testid="wall-folded">
+          {rows.folded === 1 ? t('wall.folded_one', locale) : t('wall.folded', locale, { n: rows.folded })}
+        </li>
+      {/if}
+      {#each rows.shown as i (i)}
+        {#if nowLineAt === i}<li class="wall__nowline" aria-hidden="true" data-testid="wall-nowline"></li>{/if}
+        {@const p = points[i]!}
         <li
           class="wall__row"
           class:wall__row--past={wallPast(view, i)}
-          class:wall__row--current={i === view.current}
+          class:wall__row--current={view.live.includes(i)}
+          class:wall__row--show={isShow(i)}
           aria-current={i === view.current ? 'time' : undefined}
           data-testid="wall-row"
         >
-          <span class="wall__hour">{hourOf(i)}</span>
-          <span class="wall__word">
-            {pointWord(p, say)}
-            {#if otherDay(i)}<span class="wall__other-day">{otherDay(i)}</span>{/if}
+          <span class="wall__hour">{hourOf(p.at)}</span>
+          <span class="wall__what">
+            <span class="wall__word">{pointWord(p, say)}</span>
+            {#if otherDay(i)}<span class="wall__aside">{otherDay(i)}</span>{/if}
+            {#if untilOf(i)}<span class="wall__aside">{untilOf(i)}</span>{/if}
+            {#if movedOf(i)}<span class="wall__aside wall__aside--moved" data-testid="wall-moved">{movedOf(i)}</span>{/if}
           </span>
         </li>
       {/each}
@@ -147,10 +218,11 @@
   {/if}
 
   <footer class="wall__foot">
+    {#if fresh}<p class="wall__fresh" data-testid="wall-fresh">{fresh}</p>{/if}
     {#if awake === 'tap' || awake === 'denied'}
       <p class="wall__awake" data-testid="wall-awake">{t(awake === 'tap' ? 'wall.awake_tap' : 'wall.awake_denied', locale)}</p>
     {/if}
-    <a class="wall__back" href={backHref} data-testid="wall-back">{t('wall.back', locale)}</a>
+    {#if backHref}<a class="wall__back" href={backHref} data-testid="wall-back">{t('wall.back', locale)}</a>{/if}
   </footer>
 </div>
 
@@ -159,17 +231,18 @@
     .wall {
       display: flex;
       flex-direction: column;
-      gap: var(--space-xl);
+      gap: var(--space-l);
       min-block-size: 100dvh;
-      padding: var(--space-l) var(--space-l) var(--space-m);
-      background: var(--bg);
-      color: var(--text-color);
+      /* A tablet's notch and rounded corners keep their margin (review 15). */
+      padding-block: max(var(--space-l), env(safe-area-inset-top)) max(var(--space-m), env(safe-area-inset-bottom));
+      padding-inline: max(var(--space-l), env(safe-area-inset-left)) max(var(--space-l), env(safe-area-inset-right));
       font-variant-numeric: tabular-nums;
     }
 
     .wall__head {
       display: grid;
       gap: var(--space-l);
+      align-items: start;
     }
     .wall__clock-block,
     .wall__next-block {
@@ -179,12 +252,16 @@
       min-inline-size: 0;
     }
 
+    /* The one headline (rule 24): the clock, its colon a step quieter (rule 5). */
     .wall__clock {
       font-family: var(--font-display);
       font-size: var(--display-wall-clock);
       font-weight: 400;
       line-height: 1;
       letter-spacing: var(--tracking-xs);
+    }
+    .wall__sep {
+      color: var(--text-faint);
     }
 
     .wall__title {
@@ -212,15 +289,18 @@
       align-items: baseline;
       gap: var(--space-s);
       font-size: var(--wall-row);
+      font-weight: 500;
     }
 
+    /* The next thing: its word and its hour at one size (rule 6), the
+       countdown a step under them. */
     .wall__next {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       gap: 0 var(--space-m);
       font-family: var(--font-display);
-      font-size: var(--display-wall-next) /* headline: read from two metres, the next thing is the clock's second voice (214) */;
+      font-size: var(--wall-lead);
       line-height: var(--display-line-height);
     }
     .wall__next-hour {
@@ -230,14 +310,13 @@
       color: var(--text-muted);
     }
     .wall__countdown {
-      font-family: var(--font-display);
-      font-size: var(--display-wall-next) /* headline: read from two metres, the next thing is the clock's second voice (214) */;
+      font-size: var(--wall-row);
       line-height: var(--display-line-height);
       color: var(--text-muted);
     }
 
-    /* The day: one row per point, past ones faint, the one under way with
-       its bar, the next one in full ink. */
+    /* The day: one row per point; what went by far back (the last of it
+       as context), what is under way with its bar, the rest in full ink. */
     .wall__day {
       display: grid;
       grid-template-columns: var(--wall-hour) 1fr;
@@ -246,7 +325,13 @@
       font-size: var(--wall-row);
       line-height: var(--display-line-height);
       border-block-start: var(--line-hairline) solid var(--border-color-dark);
-      padding-block-start: var(--space-m);
+      padding-block-start: var(--space-s);
+    }
+    .wall__folded {
+      grid-column: 1 / -1;
+      padding-inline-start: calc(var(--space-s) + var(--line-bar));
+      font-size: var(--text-s);
+      color: var(--wall-past);
     }
     .wall__row {
       display: grid;
@@ -262,20 +347,42 @@
       font-family: var(--font-mono);
       font-size: 0.8em;
     }
-    .wall__other-day {
+    .wall__what {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-s);
+      min-inline-size: 0;
+    }
+    .wall__aside {
       font-size: 0.6em;
       color: var(--text-muted);
     }
-    /* Gone by: far back, so what is still to come reads first from the door. */
-    .wall__row--past {
-      color: color-mix(in oklab, var(--text-faint), var(--bg) 45%);
+    .wall__aside--moved {
+      font-style: italic;
     }
-    .wall__row--past .wall__other-day {
-      color: inherit;
+    /* The show: the day's one moment that is the work (the sheet's rule). */
+    .wall__row--show .wall__word {
+      font-family: var(--font-display);
+    }
+    .wall__row--show .wall__hour {
+      font-weight: 600;
+    }
+    /* Gone by: far back, so what is still to come reads first from the door. */
+    .wall__row--past,
+    .wall__row--past .wall__aside {
+      color: var(--wall-past);
     }
     .wall__row--current {
       border-inline-start-color: var(--text-color);
       font-weight: 500;
+    }
+    /* Nothing under way: where «now» falls, a hairline (not only a colour). */
+    .wall__nowline {
+      grid-column: 1 / -1;
+      block-size: 0;
+      margin-block: var(--space-xs);
+      border-block-start: var(--line) solid var(--text-color);
     }
 
     .wall__foot {
@@ -283,13 +390,10 @@
       flex-wrap: wrap;
       justify-content: space-between;
       align-items: baseline;
-      gap: var(--space-s);
+      gap: var(--space-s) var(--space-l);
       margin-block-start: auto;
       font-size: var(--text-s);
       color: var(--text-muted);
-    }
-    .wall__awake {
-      margin-inline-end: auto;
     }
     .wall__back {
       margin-inline-start: auto;
@@ -301,7 +405,6 @@
     @media (min-width: 48rem) and (orientation: landscape) {
       .wall__head {
         grid-template-columns: 1fr 1fr;
-        align-items: end;
       }
     }
   }

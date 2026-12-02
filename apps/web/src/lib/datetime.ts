@@ -427,8 +427,9 @@ export function formatDayLong(iso: string, locale: string = appLocaleTag()): str
   return fmt.format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
 }
 
-export function formatClock(now: Date, locale: string = appLocaleTag()): string {
-  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now);
+/** The clock «21:05», on this device's zone or on `timeZone`'s (the dressing-room screen reads the venue's). */
+export function formatClock(now: Date, locale: string = appLocaleTag(), timeZone?: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone }).format(now);
 }
 
 /** A moment's day and hour where it is read: «sáb 21 nov, 15h25». */

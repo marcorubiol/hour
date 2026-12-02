@@ -10,6 +10,16 @@
 // data-mode (light/dark). Mode: 'light' | 'dark' | 'system'. 'system' (or no
 // saved value) follows prefers-color-scheme live; explicit light/dark wins.
 (function () {
+  // The dressing-room screen (214): a public sheet with `?pared=1` is dark
+  // from the first paint, whatever the mode (tokens.css, `data-surface`), and
+  // so is the phone's bar around it. Apart, so blocked storage cannot stop it.
+  try {
+    if (location.pathname.indexOf('/public/roadsheet/') === 0 && /[?&]pared=1(&|$)/.test(location.search)) {
+      document.documentElement.setAttribute('data-surface', 'wall');
+      var metas = document.querySelectorAll('meta[name="theme-color"]');
+      for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', '#1a1a1a');
+    }
+  } catch (e) {}
   try {
     var root = document.documentElement;
     // Token themes (tarea 192): five user themes plus the hidden crash test `stress`.

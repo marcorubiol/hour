@@ -4715,5 +4715,7 @@
   "wall.next": "Següent",
   "wall.done": "El dia s’ha acabat",
   "wall.awake_tap": "Toca la pantalla perquè no s’apagui",
-  "wall.awake_denied": "El sistema no deixa mantenir la pantalla encesa"
+  "wall.awake_denied": "El sistema no deixa mantenir la pantalla encesa",
+  "wall.folded_one": "1 parada abans",
+  "wall.folded": "{n} parades abans"
 }

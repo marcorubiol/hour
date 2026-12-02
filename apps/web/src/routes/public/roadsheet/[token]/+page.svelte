@@ -26,7 +26,7 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
   import RoadsheetWall from '$lib/components/RoadsheetWall.svelte';
-  import { WALL_PARAM, isWall, wallDay } from '$lib/roadsheet-wall';
+  import { WALL_PARAM, WALL_REFRESH_MS, isWall, wallDay, wallLinkGone } from '$lib/roadsheet-wall';
   import { viewerTimeZone } from '$lib/datetime';
   import { ApiError } from '$lib/api';
   import { loadFailKind } from '$lib/load-fail';
@@ -63,6 +63,9 @@
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchPublic(`/api/public/roadsheet/${encodeURIComponent(k)}`, signal),
       retry: false,
+      // The screen on the stand reads the sheet again every two minutes while
+      // it shows (TanStack stops in a hidden tab); the sheet in a hand does not.
+      refetchInterval: () => (isWall(page.url.searchParams) ? WALL_REFRESH_MS : false),
     };
   });
   const query = createQuery(queryOptions);
@@ -70,7 +73,12 @@
   let sheet = $derived($query.data?.roadsheet ?? null);
   let venueTz = $derived($query.data?.venue_timezone ?? null);
   let loading = $derived($query.isPending);
-  let gone = $derived($query.isError && !sheet && loadFailKind($query.error) === 'missing');
+  let wall = $derived(isWall(page.url.searchParams));
+  /* A link withdrawn while the screen shows says so on the next read (review
+     3); a failed read keeps what it had, and the screen says how old it is. */
+  let gone = $derived(
+    $query.isError && (sheet && wall ? wallLinkGone($query.error) : !sheet && loadFailKind($query.error) === 'missing'),
+  );
   let lateState = $derived($query.data?.late ?? null);
   let holder = $derived.by(() => {
     const h = $query.data?.holder;
@@ -78,7 +86,6 @@
     return t('roadsheet.holder', locale, { name: h.role ? `${h.name} · ${crewRoleWord(h.role, locale)}` : h.name });
   });
   let moments = $derived(sheet?.schedule?.moments ?? []);
-  let wall = $derived(isWall(page.url.searchParams));
   /** The screen only where it has a day to show: its own rule (review 12). */
   let hasDay = $derived(sheet ? wallDay(sheet, venueTz || viewerTimeZone()).length > 0 : false);
 
@@ -108,7 +115,7 @@
       {locale}
     />
   {:else if sheet && wall}
-    <RoadsheetWall {sheet} {venueTz} {locale} backHref={page.url.pathname} />
+    <RoadsheetWall {sheet} {venueTz} {locale} updatedAt={$query.dataUpdatedAt} backHref={page.url.pathname} />
   {:else if sheet}
     <PassSheet {sheet} {venueTz} {locale} {holder}>
       {#snippet late()}

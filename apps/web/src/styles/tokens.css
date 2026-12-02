@@ -634,14 +634,20 @@
     --display-pass-fit: min(var(--display-pass), 18cqi);
     --display-pass-show: 1.875rem;
     /* The dressing-room screen (214): a tablet on the stand, read from two
-       metres. The clock, the next moment and its countdown, and each row of
-       the day, sized by the screen's short side so a phone and a tablet both
-       fill: 71 · 35 · 22 px on a 390 phone, 114 · 57 · 33 on a 1180×820
-       tablet, never past the caps. The hour column fits «20h30». */
+       metres. Its one headline is the clock (rule 24); the next thing (its
+       word and hour at one size, rule 6) is the screen's lead text, and its
+       countdown and each row of the day a step under it. Sized by the
+       screen's short side so a phone and a tablet both fill: 71 · 29 · 22 px
+       on a 390 phone, 114 · 44 · 33 on a 1180×820 tablet, never past the
+       caps. The hour column fits «20h30». */
     --display-wall-clock: clamp(4rem, 2rem + 10vmin, 11rem);
-    --display-wall-next: clamp(2rem, 1rem + 5vmin, 4.5rem);
+    --wall-lead: clamp(1.75rem, 1rem + 3.5vmin, 3rem);
     --wall-row: clamp(1.25rem, 0.75rem + 2.5vmin, 2.25rem);
     --wall-hour: 5ch;
+    /* The dark primitives, one home for the dark mode and the screen. Warm
+       off-black canvas, cool off-white ink (the dark block says why). */
+    --dark-base: oklch(21% 0.008 85);
+    --dark-neutral: oklch(82% 0.006 275);
     --h1: clamp(1.8rem, 1.5rem + 1.5vw, 2.4rem); /* 29-38 — masthead. Retuned 2026-07-12 to the size mastheads actually render (person/performance canonical); the old 32-48 was never consumed — every page rolled its own clamp to undershoot it. */
     --h2: var(--text-xxl);
     --h3: clamp(1.2rem, 1.05rem + 0.7vw, 1.5rem);
@@ -1212,8 +1218,8 @@
        of pure black/white. Warm hue on --base (H 85) preserves the
        intimacy of the v0.5 cream identity; cool hue on --neutral (H 275)
        keeps the ink reading as ink, not gray. */
-    --base: oklch(21% 0.008 85);     /* warm off-black, softer than Material baseline */
-    --neutral: oklch(82% 0.006 275); /* off-white, cool, no glow */
+    --base: var(--dark-base);
+    --neutral: var(--dark-neutral);
     --primary: oklch(72% 0.1 275);   /* slate light, ~15% less saturated */
 
     /* Surfaces — defined explicitly. Light side now means "elevated up"
@@ -1363,6 +1369,30 @@
       color-mix(in srgb, var(--black) 40%, transparent);
     --box-shadow-3: 0 8px 24px -4px
       color-mix(in srgb, var(--black) 50%, transparent);
+  }
+
+  /* THE DRESSING-ROOM SCREEN IS DARK (214, review 9), whatever the reader's
+     mode or theme: a dressing room is dim. Scoped to the screen
+     (`.wall-surface`) instead of borrowing `data-mode` from <html>, and on
+     the root from the first paint when `theme-init.js` sees `?pared=1` on a
+     public sheet (`data-surface="wall"`), so it never flashes light. Only the
+     tokens the screen reads, on the dark primitives. `--wall-past` is what
+     has gone by: far back but still read, 4.1:1 on the canvas (the first
+     pass's 2.5:1 was under AA for large text). */
+  :root[data-surface="wall"],
+  .wall-surface {
+    color-scheme: dark;
+    --base: var(--dark-base);
+    --neutral: var(--dark-neutral);
+    --bg: var(--base);
+    --text-color: var(--neutral);
+    --heading-color: var(--neutral);
+    --text-muted: color-mix(in oklab, var(--neutral), var(--base) 14%);
+    --text-faint: color-mix(in oklab, var(--neutral), var(--base) 26%);
+    --wall-past: color-mix(in oklab, var(--neutral), var(--base) 40%);
+    --border-color-dark: color-mix(in oklch, var(--neutral) 22%, transparent);
+    background: var(--bg);
+    color: var(--text-color);
   }
 
   /* Smooth color transitions on theme swap (browsers without View

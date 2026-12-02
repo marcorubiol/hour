@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roadsheetDay, type RoadsheetDayPoint } from './roadsheet-day';
-import { isWall, msToNextMinute, wallDay, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
+import { formatClock } from './datetime';
+import { glueUnits, isWall, msToNextMinute, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
 import type { Roadsheet, RoadsheetTrip } from './roadsheet';
 
 const TZ = 'Europe/Madrid';
@@ -300,5 +301,32 @@ describe('msToNextMinute: the clock ticks on the minute', () => {
   it('lands on the next :00', () => {
     expect(msToNextMinute(at('2026-12-05T10:00:45.250Z'))).toBe(14_750);
     expect(msToNextMinute(at('2026-12-05T10:00:00.000Z'))).toBe(60_000);
+  });
+});
+
+describe('wallLinkGone: a withdrawn link, not a failed read (review 3)', () => {
+  it('404, 403 and 410 say the link is gone; a 500 or the network do not', () => {
+    expect(wallLinkGone({ status: 404 })).toBe(true);
+    expect(wallLinkGone({ status: 403 })).toBe(true);
+    expect(wallLinkGone({ status: 410 })).toBe(true);
+    expect(wallLinkGone({ status: 500 })).toBe(false);
+    expect(wallLinkGone(new TypeError('Failed to fetch'))).toBe(false);
+    expect(wallLinkGone(null)).toBe(false);
+  });
+});
+
+describe('glueUnits: a figure stays with its unit (review 11)', () => {
+  it('only between a figure and what follows it', () => {
+    expect(glueUnits('en 1 h 20 min')).toBe('en 1\u00a0h 20\u00a0min');
+    expect(glueUnits("d'aquí a 50 min")).toBe("d'aquí a 50\u00a0min");
+    expect(glueUnits('dans 2 h')).toBe('dans 2\u00a0h');
+  });
+});
+
+describe('the clock reads the venue zone (review 6)', () => {
+  it('«HH:mm» on the zone given, not the device', () => {
+    const t = at('2026-12-05T23:10:00Z');
+    expect(formatClock(t, 'es-ES', TZ)).toBe('00:10');
+    expect(formatClock(t, 'es-ES', 'America/New_York')).toBe('18:10');
   });
 });

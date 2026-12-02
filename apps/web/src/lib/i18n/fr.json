@@ -4715,5 +4715,7 @@
   "wall.next": "Ensuite",
   "wall.done": "La journée est finie",
   "wall.awake_tap": "Touchez l’écran pour qu’il reste allumé",
-  "wall.awake_denied": "Le système ne laisse pas l'écran allumé"
+  "wall.awake_denied": "Le système ne laisse pas l'écran allumé",
+  "wall.folded_one": "1 étape plus tôt",
+  "wall.folded": "{n} étapes plus tôt"
 }
