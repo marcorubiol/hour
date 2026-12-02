@@ -16,7 +16,8 @@
   import { page } from '$app/state';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import Switch from '$lib/components/Switch.svelte';
-  import { isGuestIn } from '$lib/workspace-role';
+  import { writesSpaceIn } from '$lib/workspace-role';
+  import { addToast } from '$lib/components/Toast.svelte';
   import {
     workspacesQueryOptions,
     activeProjectsQueryOptions,
@@ -89,12 +90,23 @@
 
   // 217 (ADR-328): «al aire libre», the show's; its performances follow unless they say otherwise.
   const queryClient = useQueryClient();
-  let canEditProject = $derived(!isGuestIn($workspacesQuery.data?.items.find((w) => w.slug === workspaceSlug)));
+  // Writes the show: owner, admin or member (a viewer or a guest reads; `update_project` would answer 403).
+  let canEditProject = $derived.by(() => {
+    const ws = $workspacesQuery.data?.items.find((w) => w.slug === workspaceSlug);
+    return ws ? writesSpaceIn(ws) : false;
+  });
   const outdoorMutation = createMutation({
     mutationFn: (outdoor: boolean) => mutateJSON('PATCH', `/api/projects/${project!.id}`, { outdoor }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
       void queryClient.invalidateQueries({ queryKey: ['performance'] });
+    },
+    onError: (err) => {
+      addToast({
+        tone: 'danger',
+        title: t('edit.not_saved', locale),
+        message: t('perf.try_again', locale, { error: err instanceof Error ? err.message : t('perf.unexpected', locale) }),
+      });
     },
   });
   let projectLoading = $derived(
