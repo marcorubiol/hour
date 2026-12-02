@@ -4,7 +4,7 @@
  * is continuity, fourteen days at most, and the step to another day.
  */
 import { describe, expect, test } from 'vitest';
-import { focusTourDay, roundKm, stepTourDay, tourBolosToClose, tourDayShown, tourMarks, tourRecord, tourStrip, tourTrace, TOUR_MAX_DAYS, type TourLine } from './tour-strip';
+import { focusTourDay, roundKm, stepTourDay, tourBolosToClose, tourDayShown, tourMarks, tourRecord, tourRecordFacts, tourStrip, tourTrace, TOUR_MAX_DAYS, type TourLine } from './tour-strip';
 import type { DateEvent, PerformanceEvent } from './month-events';
 import type { Stay } from './stay';
 
@@ -56,11 +56,12 @@ function stay(check_in: string, check_out: string, over: Partial<Stay> = {}): St
 function strip(
   performances: PerformanceEvent[],
   dates: DateEvent[] = [],
-  opts: { tourLines?: TourLine[]; stays?: Stay[]; focus?: string | null; me?: string | null } = {},
+  opts: { tourLines?: TourLine[]; stays?: Stay[]; focus?: string | null; me?: string | null; living?: string } = {},
 ) {
   const { marks, names } = tourMarks({ performances, dates, viewerTz: TZ, me: opts.me ?? null }, opts);
-  return tourStrip(marks, TODAY, opts.focus ?? null, names);
+  return tourStrip(marks, TODAY, opts.focus ?? null, names, opts.living);
 }
+const iso = (from: string, i: number) => new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
 
 describe('tourStrip: only inside a tour', () => {
   test('nothing, or one lonely day, is no tour: Hoy stays calm', () => {
@@ -342,6 +343,91 @@ describe('213 · the tour as a trace', () => {
   });
 });
 
+describe('213 · the trace, second pass (Neon 02-12)', () => {
+  const PINS: Record<string, [number, number]> = {
+    Barcelona: [41.3874, 2.1686],
+    Girona: [41.9794, 2.8214],
+    Zaragoza: [41.6488, -0.8891],
+    Valencia: [39.4699, -0.3763],
+  };
+  const night = (day: string, city: string, over: Partial<Stay> = {}) =>
+    stay(day, iso(day, 1), { id: `n${day}`, city, lat: PINS[city.normalize('NFD').replace(/\p{M}/gu, '')]?.[0] ?? null, lng: PINS[city.normalize('NFD').replace(/\p{M}/gu, '')]?.[1] ?? null, ...over });
+
+  test('A → B → A: one name per spot, the repeated stretch bends (Neon 8)', () => {
+    const shows = [perf('2026-11-26', { city: 'Barcelona' }), perf('2026-11-27', { city: 'Zaragoza' }), perf(TODAY, { city: 'Barcelona' })];
+    const stays = [night('2026-11-26', 'Barcelona'), night('2026-11-27', 'Zaragoza'), night(TODAY, 'Barcelona')];
+    const t = tourTrace(strip(shows, [], { stays })!)!;
+    expect(t.geo).toBe(true);
+    expect(t.stops.map((s) => s.label)).toEqual(['Barcelona', 'Zaragoza', 'Barcelona']);
+    // Two stops on one spot: only today's says its name.
+    expect(t.stops.map((s) => s.named)).toEqual([false, false, true]);
+    expect(t.legs.map((l) => l.bend)).toEqual([0, 1]);
+  });
+
+  test('names only on the first stop, the last and today’s (Neon 12)', () => {
+    const shows = ['Barcelona', 'Girona', 'Zaragoza', 'Valencia'].map((city, i) => perf(iso('2026-11-26', i), { city }));
+    const t = tourTrace(strip(shows)!)!;
+    expect(t.stops.map((s) => [s.label, s.named])).toEqual([
+      ['Barcelona', true],
+      ['Girona', false],
+      ['Zaragoza', true],
+      ['Valencia', true],
+    ]);
+    // The ends hang inward; on a straight line every name goes below.
+    expect(t.stops.map((s) => s.anchor)).toEqual(['start', 'middle', 'middle', 'end']);
+    expect(t.stops.every((s) => !s.up)).toBe(true);
+  });
+
+  test('on the map, a name sits on the side away from its legs, not by parity (Neon 13)', () => {
+    const shows = ['Valencia', 'Barcelona', 'Zaragoza'].map((city, i) => perf(iso('2026-11-27', i), { city }));
+    const stays = ['Valencia', 'Barcelona', 'Zaragoza'].map((city, i) => night(iso('2026-11-27', i), city));
+    const t = tourTrace(strip(shows, [], { stays })!)!;
+    const [vlc, bcn, zgz] = t.stops;
+    // Valencia is south of both: its leg runs above it, the name goes below;
+    // Barcelona and Zaragoza have theirs running down, their names go up.
+    expect(vlc.up).toBe(false);
+    expect(bcn.up).toBe(true);
+    expect(zgz.up).toBe(true);
+  });
+
+  test('a pin finds its city with or without the accent (Neon 13)', () => {
+    const shows = [perf('2026-11-27', { city: 'Barcelona' }), perf(TODAY, { city: 'València' })];
+    const stays = [night('2026-11-27', 'Barcelona'), night(TODAY, 'Valencia')];
+    const s = strip(shows, [], { stays })!;
+    expect(tourTrace(s)!.geo).toBe(true);
+    expect(tourRecord(s).cities).toBe(2);
+  });
+
+  test('a day off lends its hotel’s pin only to a stop of its own city (Neon 10)', () => {
+    // Zaragoza has no hotel; the day off sleeps in Valencia: Zaragoza stays unpinned.
+    const shows = [perf('2026-11-26', { city: 'Zaragoza' }), perf(TODAY, { city: 'Barcelona' })];
+    const dates = [date('2026-11-27', { kind: 'day_off', title: 'Libre' })];
+    const stays = [night('2026-11-27', 'Valencia'), night(TODAY, 'Barcelona')];
+    const t = tourTrace(strip(shows, dates, { stays })!)!;
+    expect(t.stops.map((x) => x.label)).toEqual(['Zaragoza', 'Barcelona']);
+    expect(t.stops[0].point).toBeNull();
+    expect(t.geo).toBe(false);
+  });
+
+  test('a tour that opens on a day off today keeps its «hoy» (Neon 10)', () => {
+    const t = tourTrace(
+      strip([perf('2026-11-29', { city: 'Girona' }), perf('2026-11-30', { city: 'Lleida' })], [date(TODAY, { kind: 'day_off', title: 'Libre' })])!,
+    )!;
+    expect(t.stops.map((x) => [x.label, x.state])).toEqual([
+      ['Girona', 'today'],
+      ['Lleida', 'ahead'],
+    ]);
+  });
+
+  test('a stay longer than two weeks still holds its last nights (Neon 10)', () => {
+    const s = strip([perf('2026-11-27', { city: 'Avignon' }), perf('2026-11-29', { city: 'Avignon' })], [], {
+      stays: [stay('2026-11-01', '2026-11-30', { city: 'Avignon' })],
+    })!;
+    expect(s.days.find((d) => d.isToday)?.kind).toBe('rest');
+    expect(s.total).toBeGreaterThanOrEqual(3);
+  });
+});
+
 describe('213b · closing the tour', () => {
   test('the day after: every leg lived, no ring, no jump; its record', () => {
     const s = strip([
@@ -357,7 +443,7 @@ describe('213b · closing the tour', () => {
     expect(t.stops.every((x) => x.state === 'done')).toBe(true);
     expect(t.legs.every((l) => l.done)).toBe(true);
     expect(t.jump).toBeNull();
-    expect(tourRecord(s, t)).toEqual({ days: 5, cities: 4, km: null });
+    expect(tourRecord(s, t)).toEqual({ days: 5, cities: 4, km: null, whole: true });
     // Closed, no day can be stepped onto.
     expect(tourDayShown(s, '2026-11-27')).toBeNull();
     expect(focusTourDay(s, '2026-11-27')).toBe(s);
@@ -369,14 +455,47 @@ describe('213b · closing the tour', () => {
     expect(s.todayIndex).toBe(3);
   });
 
-  test('a long tour closes on what is read of it, two weeks at most', () => {
-    const shows = Array.from({ length: 20 }, (_, i) =>
-      perf(new Date(Date.parse('2026-11-08T00:00:00Z') + i * 86_400_000).toISOString().slice(0, 10)),
-    );
+  test('a long tour closes on what is read of it, two weeks at most, and says no total (Neon 9)', () => {
+    const shows = Array.from({ length: 20 }, (_, i) => perf(iso('2026-11-08', i)));
     const s = strip(shows)!;
     expect(s.closed).toBe(true);
-    expect(s.total).toBeLessThanOrEqual(TOUR_MAX_DAYS);
-    expect([s.days[0].iso, s.days.at(-1)!.iso]).toEqual(['2026-11-15', '2026-11-27']);
+    expect(s.total).toBe(TOUR_MAX_DAYS);
+    // Fourteen days back are read: the 14th day is not lost.
+    expect([s.days[0].iso, s.days.at(-1)!.iso]).toEqual(['2026-11-14', '2026-11-27']);
+    expect(s.whole).toBe(false);
+    expect(tourRecordFacts(tourRecord(s))).toEqual([{ key: 'hoy.tour_record_days_min', n: 14 }]);
+  });
+
+  test('a tour of fourteen days starting at the edge of what is read may be longer: no total', () => {
+    const s = strip(Array.from({ length: 14 }, (_, i) => perf(iso('2026-11-14', i))))!;
+    expect(s.total).toBe(14);
+    expect(s.whole).toBe(false);
+  });
+
+  test('a tour with an empty day and more before it, all read, is whole', () => {
+    const s = strip(Array.from({ length: 12 }, (_, i) => perf(iso('2026-11-16', i), { city: i < 6 ? 'Girona' : 'Lleida' })))!;
+    expect(s.whole).toBe(true);
+    expect(tourRecordFacts(tourRecord(s))).toEqual([
+      { key: 'hoy.tour_record_days', n: 12 },
+      { key: 'hoy.tour_record_cities', n: 2 },
+    ]);
+  });
+
+  test('at 1h30 after the last show the night is still yesterday: nothing closes until the morning (Neon 6)', () => {
+    const shows = [perf('2026-11-25'), perf('2026-11-26'), perf('2026-11-27')];
+    expect(strip(shows, [], { living: '2026-11-27' })).toBeNull();
+    expect(strip(shows, [], { living: TODAY })!.closed).toBe(true);
+    // A tour still going is drawn all the same.
+    expect(strip([...shows, perf(TODAY)], [], { living: '2026-11-27' })!.closed).toBe(false);
+  });
+
+  test('the record says no zero: a tour without a place has no cities (Neon 14)', () => {
+    expect(tourRecordFacts({ days: 3, cities: 0, km: null, whole: true })).toEqual([{ key: 'hoy.tour_record_days', n: 3 }]);
+    expect(tourRecordFacts({ days: 3, cities: 1, km: 85, whole: true }).map((f) => f.key)).toEqual([
+      'hoy.tour_record_days',
+      'hoy.tour_record_city_one',
+      'hoy.tour_record_km',
+    ]);
   });
 });
 
@@ -390,7 +509,20 @@ describe('213b · the closed tour’s door', () => {
       { id: 'd', project: { id: 'pr-avi' }, last_performed_at: '2026-11-26' },
       { id: 'e', project: { id: 'pr-gota' }, last_performed_at: null },
     ];
-    expect(tourBolosToClose(s, bolos, () => true)).toBe(2);
-    expect(tourBolosToClose(s, bolos, (b) => b.id !== 'b')).toBe(1);
+    expect(tourBolosToClose(s, bolos, () => true).map((b) => b.id)).toEqual(['a', 'b']);
+    expect(tourBolosToClose(s, bolos, (b) => b.id !== 'b').map((b) => b.id)).toEqual(['a']);
+  });
+
+  test('a tour line counts its own bolos and those without a line, never another line’s (Neon 16)', () => {
+    const s = strip([perf('2026-11-25', { line_id: 'ln-otono' }), perf('2026-11-26', { line_id: 'ln-otono' }), perf('2026-11-27', { line_id: 'ln-otono' })], [], {
+      tourLines: [TOUR],
+    })!;
+    expect(s.key).toBe('line:ln-otono');
+    const bolos = [
+      { id: 'own', project: { id: 'pr-gota' }, line_id: 'ln-otono', last_performed_at: '2026-11-26' },
+      { id: 'none', project: { id: 'pr-gota' }, line_id: null, last_performed_at: '2026-11-26' },
+      { id: 'other', project: { id: 'pr-gota' }, line_id: 'ln-escolar', last_performed_at: '2026-11-26' },
+    ];
+    expect(tourBolosToClose(s, bolos, () => true).map((b) => b.id)).toEqual(['own', 'none']);
   });
 });

@@ -27,8 +27,10 @@ import { metres, type Point } from './maps/geo';
 export const TOUR_MAX_DAYS = 14;
 /** Empty days allowed between two days of one tour (a day off on the road). */
 export const TOUR_GAP_MAX = 1;
-/** How far from today the run is looked for (the feeds read two weeks back). */
-const REACH = TOUR_MAX_DAYS - 1;
+/** How far from today the run is looked for: the feeds read two weeks back (`today − 14`). */
+export const TOUR_REACH = TOUR_MAX_DAYS;
+/** A guard against a bogus row: a stay or a whole-day date spans at most a year of nights. */
+const SPAN_GUARD = 366;
 
 export type TourDayKind = 'performance' | 'travel' | 'date' | 'rest';
 
@@ -78,6 +80,12 @@ export interface TourStrip {
   closed: boolean;
   /** The tour's project (its money lives there). */
   projectId: string | null;
+  /**
+   * The whole tour is in view: not windowed, and its first day far enough
+   * inside what is read that nothing before it could still belong to it.
+   * Only then does the record (213b) say totals.
+   */
+  whole: boolean;
 }
 
 /** A tour line, as the page knows it from the lines already read. */
@@ -89,7 +97,10 @@ export interface TourLine {
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
 const clean = (s: string | null | undefined) => (s ?? '').trim() || null;
-const same = (a: string | null, b: string | null) => Boolean(a && b && a.toLocaleLowerCase() === b.toLocaleLowerCase());
+/** A city's name to compare: case and accents folded («València» is «Valencia»). */
+export const cityKey = (s: string | null | undefined): string =>
+  (s ?? '').trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+const same = (a: string | null, b: string | null) => Boolean(a && b && cityKey(a) === cityKey(b));
 /** A pin a person wrote: finite, on the globe, and not the empty 0,0. */
 function pin(lat: number | null | undefined, lng: number | null | undefined): Point | null {
   if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
@@ -140,8 +151,9 @@ export function tourMarks(
   }
   for (const s of opts.stays ?? []) {
     const keys = keysOf(null, s.project_id);
-    // Each night you sleep there: check-in ≤ day < check-out.
-    for (let day = s.check_in, n = 0; day < s.check_out && n < TOUR_MAX_DAYS; day = addDaysIso(day, 1), n++) {
+    // Each night you sleep there: check-in ≤ day < check-out (a long stay
+    // keeps its last nights too: the strip keeps only those near today).
+    for (let day = s.check_in, n = 0; day < s.check_out && n < SPAN_GUARD; day = addDaysIso(day, 1), n++) {
       marks.push({ day, keys, kind: 'stay', label: clean(s.city), point: pin(s.lat, s.lng) });
     }
   }
@@ -154,7 +166,7 @@ function dateDays(d: { starts_at: string; ends_at?: string | null; all_day: bool
   const first = d.starts_at.slice(0, 10);
   const last = (d.ends_at ?? d.starts_at).slice(0, 10);
   const out: string[] = [];
-  for (let day = first; day <= (last < first ? first : last) && out.length < TOUR_MAX_DAYS; day = addDaysIso(day, 1)) out.push(day);
+  for (let day = first; day <= (last < first ? first : last) && out.length < SPAN_GUARD; day = addDaysIso(day, 1)) out.push(day);
   return out;
 }
 
@@ -185,8 +197,14 @@ export function tourStrip(
   today: string,
   focus: string | null = null,
   names: ReadonlyMap<string, string> = new Map(),
+  /**
+   * The day being lived (`operativeDay`, ADR-270): until 5h it is still
+   * yesterday's night, and a tour whose last show was last night is not
+   * closed yet. Then, no strip: the closed one waits for the morning.
+   */
+  living: string = today,
 ): TourStrip | null {
-  const near = marks.filter((m) => Math.abs(dayDiff(m.day, today)) <= REACH);
+  const near = marks.filter((m) => Math.abs(dayDiff(m.day, today)) <= TOUR_REACH);
   const byKey = new Map<string, Set<string>>();
   for (const m of near) for (const k of m.keys) byKey.set(k, (byKey.get(k) ?? new Set()).add(m.day));
 
@@ -195,6 +213,7 @@ export function tourStrip(
   let closed = false;
   let best = bestRun(byKey, today);
   if (!best) {
+    if (living < today) return null;
     best = bestRun(byKey, yesterday, true);
     closed = true;
   }
@@ -204,7 +223,12 @@ export function tourStrip(
   // Windowed to TOUR_MAX_DAYS, today in view, leaning forward (what comes).
   let first = best.first;
   let last = best.last;
+  // Nothing before the first day could still be the tour: the gap a tour
+  // allows, and one day more, all inside what is read.
+  const readFrom = addDaysIso(today, -TOUR_REACH);
+  let whole = dayDiff(first, readFrom) > TOUR_GAP_MAX;
   if (dayDiff(last, first) >= TOUR_MAX_DAYS) {
+    whole = false;
     const back = addDaysIso(anchor, closed ? -(TOUR_MAX_DAYS - 1) : -3);
     first = back > first ? back : first;
     const end = addDaysIso(first, TOUR_MAX_DAYS - 1);
@@ -247,6 +271,7 @@ export function tourStrip(
     activeIndex: todayIndex,
     closed,
     projectId: projectKey ? projectKey.slice('project:'.length) : null,
+    whole,
   };
   return focusTourDay(strip, focus);
 }
@@ -320,6 +345,15 @@ export interface TraceStop {
   /** Where to draw it, 0..1 across and down the box. */
   x: number;
   y: number;
+  /**
+   * Its name is drawn: the first stop, the last and today's (the pills say
+   * the rest), one name per spot (a city the tour comes back to).
+   */
+  named: boolean;
+  /** The name hangs from the dot inward: at the left edge it starts there, at the right it ends there. */
+  anchor: 'start' | 'middle' | 'end';
+  /** The name above the dot (its legs run below it), else below. */
+  up: boolean;
 }
 
 export interface TourJump {
@@ -333,8 +367,12 @@ export interface TourTrace {
   stops: TraceStop[];
   /** True when the stops sit on their coordinates; false, a straight line. */
   geo: boolean;
-  /** Between stop i and i+1: lived (full ink) or still to come (dotted). */
-  legs: { done: boolean }[];
+  /**
+   * Between stop i and i+1: lived (full ink) or still to come (dotted), and
+   * how many times that same stretch was already drawn (A → B → A): each
+   * time again, a slight curve to one side, so it never hides the other.
+   */
+  legs: { done: boolean; bend: number }[];
   /** The day shown's jump: the one it arrives by, else the next one. */
   jump: TourJump | null;
   /** The whole tour, only when every city is pinned. */
@@ -351,17 +389,24 @@ export function roundKm(m: number): number | null {
 
 /** The trace of a strip, or null with fewer than two places to join. */
 export function tourTrace(strip: TourStrip): TourTrace | null {
-  const raw: Omit<TraceStop, 'state' | 'x' | 'y'>[] = [];
+  const raw: Omit<TraceStop, 'state' | 'x' | 'y' | 'named' | 'anchor' | 'up'>[] = [];
+  /** Rest days before the first place: they belong to it (a tour that opens on a day off). */
+  let lead: string | null = null;
   for (const d of strip.days) {
     const prev = raw[raw.length - 1];
-    // A rest day is no place of its own (a day off's label is its title).
+    // A rest day is no place of its own (a day off's label is its title);
+    // it stays where the last place was, and lends it a pin only of that city.
     if (prev && (!d.label || d.kind === 'rest' || same(prev.label, d.label))) {
       prev.last = d.iso;
-      prev.point ??= d.point;
+      if (same(prev.label, d.label)) prev.point ??= d.point;
       continue;
     }
-    if (!d.label || d.kind === 'rest') continue;
-    raw.push({ label: d.label, first: d.iso, last: d.iso, point: d.point });
+    if (!d.label || d.kind === 'rest') {
+      lead ??= d.iso;
+      continue;
+    }
+    raw.push({ label: d.label, first: lead ?? d.iso, last: d.iso, point: d.point });
+    lead = null;
   }
   if (raw.length < 2) return null;
 
@@ -377,8 +422,39 @@ export function tourTrace(strip: TourStrip): TourTrace | null {
     state: state(s),
     x: at ? at[i].x : i / (raw.length - 1),
     y: at ? at[i].y : 0.5,
+    named: false,
+    anchor: 'middle',
+    up: false,
   }));
-  const legs = stops.slice(1).map((s) => ({ done: strip.closed || (today !== null && s.first <= today) }));
+
+  // One name per spot, first and last and today's: today first, then what
+  // is left, then what was lived.
+  const spot = (s: TraceStop) => `${Math.round(s.x * 100)}:${Math.round(s.y * 100)}`;
+  const rank: Record<TraceStopState, number> = { today: 0, ahead: 1, done: 2 };
+  const wanted = stops.filter((s, i) => i === 0 || i === stops.length - 1 || s.state === 'today');
+  const taken = new Set<string>();
+  for (const s of [...wanted].sort((a, b) => rank[a.state] - rank[b.state])) {
+    if (taken.has(spot(s))) continue;
+    taken.add(spot(s));
+    s.named = true;
+  }
+  stops.forEach((s, i) => {
+    s.anchor = s.x <= 0.1 ? 'start' : s.x >= 0.9 ? 'end' : 'middle';
+    // Up when its legs run below it; level or above, the name goes below.
+    const near = [stops[i - 1], stops[i + 1]].filter((n): n is TraceStop => Boolean(n));
+    const below = near.reduce((sum, n) => sum + (n.y - s.y), 0);
+    s.up = below > 0.05;
+  });
+
+  const seen = new Map<string, number>();
+  const legs = stops.slice(1).map((s, i) => {
+    const a = spot(stops[i]);
+    const b = spot(s);
+    const pair = a < b ? `${a}|${b}` : `${b}|${a}`;
+    const bend = seen.get(pair) ?? 0;
+    seen.set(pair, bend + 1);
+    return { done: strip.closed || (today !== null && s.first <= today), bend };
+  });
   const leg = (a: TraceStop, b: TraceStop) => (a.point && b.point ? metres(a.point, b.point) : null);
 
   let jump: TourJump | null = null;
@@ -414,33 +490,54 @@ function placeOnBox(points: readonly Point[]): { x: number; y: number }[] | null
   return xy.map((p) => ({ x: unit(0.5 + (p.x - cx) / (span * TRACE_ASPECT)), y: unit(0.5 + (p.y - cy) / span) }));
 }
 
-/** 213b · the tour's record, said the day after: days, cities, and the kilometres when every city is pinned. */
+/**
+ * 213b · the tour's record, said the day after: days, cities, and the
+ * kilometres when every city is pinned. A tour longer than what is read
+ * (`whole` false) says only that it lasted at least that long: no total it
+ * cannot vouch for.
+ */
 export interface TourRecord {
   days: number;
   cities: number;
   km: number | null;
+  whole: boolean;
 }
 
 export function tourRecord(strip: TourStrip, trace: TourTrace | null = tourTrace(strip)): TourRecord {
-  const cities = new Set(strip.days.filter((d) => d.kind !== 'rest').map((d) => d.label?.toLocaleLowerCase()).filter(Boolean));
-  return { days: strip.total, cities: cities.size, km: trace?.km ?? null };
+  const cities = new Set(strip.days.filter((d) => d.kind !== 'rest' && d.label).map((d) => cityKey(d.label)));
+  return { days: strip.total, cities: cities.size, km: trace?.km ?? null, whole: strip.whole };
+}
+
+/** One fact of the record, for the page to say: an i18n key and its number. */
+export type TourRecordFact = { key: 'hoy.tour_record_days' | 'hoy.tour_record_days_min' | 'hoy.tour_record_city_one' | 'hoy.tour_record_cities' | 'hoy.tour_record_km'; n: number };
+
+/** «5 días, 4 ciudades, unos 640 km»; nothing of what is zero, and only the days when the tour is longer than what is read. */
+export function tourRecordFacts(r: TourRecord): TourRecordFact[] {
+  if (!r.whole) return [{ key: 'hoy.tour_record_days_min', n: r.days }];
+  const out: TourRecordFact[] = [{ key: 'hoy.tour_record_days', n: r.days }];
+  if (r.cities > 0) out.push({ key: r.cities === 1 ? 'hoy.tour_record_city_one' : 'hoy.tour_record_cities', n: r.cities });
+  if (r.km !== null) out.push({ key: 'hoy.tour_record_km', n: r.km });
+  return out;
 }
 
 /**
- * 213b · the closed tour's door: how many of its bolos are still to close
- * (`open`, the money's own rule), those of its project whose last
- * performance fell on one of its days.
+ * 213b · the closed tour's door: its bolos still to close (`open`, the
+ * money's own rule), those of its project whose last performance fell on
+ * one of its days; a tour line counts only its own bolos and those without
+ * a line (the trip of a tour rarely carries it).
  */
-export function tourBolosToClose<B extends { project?: { id: string } | null; last_performed_at?: string | null }>(
+export function tourBolosToClose<B extends { project?: { id: string } | null; line_id?: string | null; last_performed_at?: string | null }>(
   strip: TourStrip,
   bolos: readonly B[],
   open: (b: B) => boolean,
-): number {
-  if (!strip.projectId) return 0;
+): B[] {
+  if (!strip.projectId) return [];
+  const line = strip.key.startsWith('line:') ? strip.key.slice('line:'.length) : null;
   const first = strip.days[0]?.iso ?? '';
   const last = strip.days[strip.days.length - 1]?.iso ?? '';
   return bolos.filter((b) => {
     const day = b.last_performed_at?.slice(0, 10);
+    if (line && b.line_id && b.line_id !== line) return false;
     return b.project?.id === strip.projectId && Boolean(day && day >= first && day <= last) && open(b);
-  }).length;
+  });
 }

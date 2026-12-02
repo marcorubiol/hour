@@ -50,6 +50,8 @@ export const PERF_FEEDS = [
   'money-bolos',
   'today-performances',
   'pulse-performances',
+  'tour-past-performances',
+  'season-record-performances',
 ] as const;
 
 export async function invalidatePerformanceFeeds(client: Client): Promise<void> {
