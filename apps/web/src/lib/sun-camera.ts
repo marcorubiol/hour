@@ -68,6 +68,77 @@ export function iosAlphaOffset(q: { alpha: number; beta: number; gamma: number; 
   return norm360(heading - q.compassHeading);
 }
 
+/** The compass's accuracy (degrees) past which a reading is not used. */
+export const IOS_COMPASS_WORST = 40;
+/** How much of the camera's look must be level for its heading to mean anything. */
+export const UPRIGHT = 0.35;
+
+/**
+ * The iOS correction after one reading, smoothed (a tenth of the gap each
+ * time). A reading only counts when the compass knows (`accuracy` 0..40°)
+ * and the phone stands up: lying flat or looking at the ground, the camera's
+ * heading is noise and the compass's is the top edge's, half a turn away.
+ */
+export function iosOffsetStep(
+  prev: number | null,
+  q: { alpha: number; beta: number; gamma: number; compassHeading: number; accuracy?: number | null },
+): number | null {
+  if (!(q.compassHeading >= 0)) return prev;
+  if (q.accuracy != null && (q.accuracy < 0 || q.accuracy > IOS_COMPASS_WORST)) return prev;
+  const [fx, fy] = cameraPose({ alpha: q.alpha, beta: q.beta, gamma: q.gamma }).forward;
+  if (Math.hypot(fx, fy) <= UPRIGHT) return prev;
+  const off = iosAlphaOffset(q);
+  if (prev == null) return off;
+  const d = ((off - prev + 540) % 360) - 180;
+  return norm360(prev + d * 0.1);
+}
+
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v: V3): V3 => {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
+};
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+
+/**
+ * A step of the smoothing: `k` of the way from `prev` to `next`, then made
+ * square again (Gram-Schmidt from the look). Averaged vectors shrink and
+ * lean on each other; the arc drawn with them would stretch as one turns.
+ */
+export function blendPose(prev: CameraPose, next: CameraPose, k: number): CameraPose {
+  const mix = (a: V3, b: V3): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+  const forward = unit(mix(prev.forward, next.forward));
+  const r = mix(prev.right, next.right);
+  const right = unit([r[0] - dot(r, forward) * forward[0], r[1] - dot(r, forward) * forward[1], r[2] - dot(r, forward) * forward[2]]);
+  // right × up = −forward (the device's x × y = z, and the camera looks along −z).
+  return { forward, right, up: cross(right, forward) };
+}
+
+/** The fine adjustment: the whole pose turned `deg` clockwise about the vertical (the heading grows by `deg`). */
+export function trimPose(pose: CameraPose, deg: number): CameraPose {
+  if (!deg) return pose;
+  const [c, s] = [Math.cos(deg * RAD), Math.sin(deg * RAD)];
+  const turn = (v: V3): V3 => [v[0] * c + v[1] * s, -v[0] * s + v[1] * c, v[2]];
+  return { forward: turn(pose.forward), right: turn(pose.right), up: turn(pose.up) };
+}
+
+/**
+ * Where a label goes beside a point drawn on the camera: above it (a finger
+ * or the sun's disc below does not cover it), to its right, turned to its
+ * left near the right edge, and under it when the top bar would hide it.
+ * `textW`: the label's width in px, roughly.
+ */
+export function labelSpot(
+  p: { x: number; y: number },
+  view: { w: number; h: number; top: number },
+  textW: number,
+  gap = 10,
+): { x: number; y: number; anchor: 'start' | 'end' } {
+  const right = p.x + gap + textW <= view.w - gap;
+  const above = p.y - gap - 4 >= view.top + 12;
+  return { x: right ? p.x + gap : p.x - gap, y: above ? p.y - gap - 4 : p.y + gap + 14, anchor: right ? 'start' : 'end' };
+}
+
 /**
  * The visible field of view of a camera shown with `object-fit: cover`.
  * `longFov`: the sensor's field along its long side (a phone's main camera,
@@ -101,7 +172,6 @@ export function skyVector(p: SunPoint): V3 {
  */
 export function project(p: SunPoint, pose: CameraPose, view: { w: number; h: number; fovH: number; fovV: number }): { x: number; y: number } | null {
   const s = skyVector(p);
-  const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const zc = dot(s, pose.forward);
   if (zc <= 0.05) return null;
   const xc = dot(s, pose.right) / zc;
