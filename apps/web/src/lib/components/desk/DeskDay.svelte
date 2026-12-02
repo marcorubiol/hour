@@ -96,6 +96,7 @@
   import type { NavWorkspace } from '$lib/nav';
   import { pulseSlip } from '$lib/pulse-feeds.svelte';
   import { accentVarFor } from '$lib/utils/accent';
+  import { ordinalMark, tourLastDay, type PerformanceOrdinal } from '$lib/performance-ordinal';
 
   interface Props {
     /** Today in order, with its focus (`dayAgenda`); null with nothing left of today. */
@@ -110,6 +111,8 @@
         today's show done, tomorrow's first stop is the big line. */
     todayAll?: DayAgenda | null;
     tomorrowAgenda?: DayAgenda | null;
+    /** The tour strip's days (`tour.days`), for «Última de la gira» (tarea 212). */
+    tourDays?: readonly { iso: string; kind: string }[] | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
     outside?: string | null;
     /** The line is a door: it takes the scope off (the frame's field), so
@@ -148,6 +151,7 @@
     count = null,
     todayAll = null,
     tomorrowAgenda = null,
+    tourDays = null,
     outside = null,
     onclearscope,
     settled,
@@ -401,6 +405,29 @@
     })),
   );
   let late = $derived(gig && actionPerf ? ($lateQuery.data?.late ?? null) : null);
+  /* THE NUMBER OF THE PERFORMANCE (tarea 212): on its day, the line above
+     says «Estreno», «Función 50», «Última de la temporada» or «Última de la
+     gira» when it means something; the count is the server's (the whole
+     history, not the pulse's two weeks). Not with several shows a day. */
+  let oneShow = $derived(gig && Boolean(actionPerf) && !shows);
+  const ordinalQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['performance-ordinal', actionPerf?.id ?? ''] as const,
+      enabled: settled && oneShow,
+      staleTime: 60 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ ordinal: PerformanceOrdinal }>(`/api/performances/${actionPerf!.id}/ordinal`, signal),
+    })),
+  );
+  let perfMark = $derived(
+    oneShow && agenda ? ordinalMark({ ordinal: $ordinalQuery.data?.ordinal ?? null, tourLast: tourLastDay(tourDays, agenda.day) }) : null,
+  );
+  let markWord = $derived.by(() => {
+    if (!perfMark || !actionPerf) return '';
+    const voice = tradeFor(perfWorkspaceId(actionPerf));
+    if (perfMark.kind === 'number') return t('pieza.mark_number', locale, { n: perfMark.n }, voice);
+    return t(`pieza.mark_${perfMark.kind}`, locale, undefined, voice);
+  });
   let lateShown = $derived(Boolean(late && (late.open || late.last)));
 
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
@@ -1277,7 +1304,9 @@
            stacked directly above the big hour). -->
       <div class="piece__head">
         <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}
-          >{@render mark(head?.eyeProject, true)}{#if eyeLabel}<span class="piece__rel" class:piece__rel--now={eyeNow}>{eyeLabel}</span>{/if}{#if eyeTime}<span
+          >{@render mark(head?.eyeProject, true)}{#if markWord}<span class="piece__rel" data-testid="desk-ordinal">{markWord}</span>{#if eyeLabel}<span
+                aria-hidden="true">·</span
+              >{/if}{/if}{#if eyeLabel}<span class="piece__rel" class:piece__rel--now={eyeNow}>{eyeLabel}</span>{/if}{#if eyeTime}<span
               class="piece__left"
               class:piece__rel--urgent={eyeUrgent}
               role={eyeUrgent ? 'status' : undefined}
@@ -1709,8 +1738,9 @@
   }
   .piece__eye {
     display: flex;
+    flex-wrap: wrap; /* the ordinal and a countdown can outgrow a phone (tarea 212) */
     align-items: center;
-    gap: var(--space-xs);
+    gap: var(--space-2xs) var(--space-xs);
     margin-block-end: var(--space-xs);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -2156,6 +2186,12 @@
   }
   .piece--hollow .piece__facts dt {
     color: var(--text-faint);
+  }
+  /* A grid item's least is its content's: a long hotel name under «Cómo
+     llegar» widened the whole piece past a phone. The acts already cut with
+     an ellipsis once the row may shrink. */
+  .piece__acts {
+    min-inline-size: 0;
   }
   .piece--hollow .piece__acts :global(.piece__act) {
     color: var(--text-muted);

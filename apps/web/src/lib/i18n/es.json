@@ -4731,5 +4731,12 @@
   "pieza.zone_hours": "{n} horas",
   "pieza.zone_show": "La función, a las {time} de aquí.",
   "pieza.zone_show@music": "El concierto, a las {time} de aquí.",
-  "pieza.zone_here": "Las horas, las de aquí."
+  "pieza.zone_here": "Las horas, las de aquí.",
+  "pieza.mark_premiere": "Estreno",
+  "pieza.mark_number": "Función {n}",
+  "pieza.mark_number@music": "Concierto {n}",
+  "pieza.mark_season_last": "Última de la temporada",
+  "pieza.mark_season_last@music": "Último de la temporada",
+  "pieza.mark_tour_last": "Última de la gira",
+  "pieza.mark_tour_last@music": "Último de la gira"
 }

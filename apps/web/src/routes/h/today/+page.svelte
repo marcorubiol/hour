@@ -1540,6 +1540,7 @@
             {me}
             also={shownAlso}
             stays={hoyStays}
+            tourDays={tour?.days ?? null}
             {locale}
           />
         {:else}
@@ -1550,6 +1551,7 @@
           count={hollow}
           {todayAll}
           {tomorrowAgenda}
+          tourDays={tour?.days ?? null}
           outside={outsideLine}
           onclearscope={door?.clear}
           now={clockNow}
