@@ -86,7 +86,7 @@
   import { lensOn } from '$lib/lenses.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
   import { plusDays } from '$lib/set-aside';
-  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, telHref, venueCall } from '$lib/ahora';
+  import { countdownParts, freshnessShown, logisticsLines, mapsHref, minutesTo, preCallAlert, telHref, venueCall } from '$lib/ahora';
   import { operativeDay, stayClock, stayMapParts, stayOn, type Stay } from '$lib/stay';
   import { contextualNotes, type ContextualNote } from '$lib/moment-notes';
   import { ahoraRoadsheetQuery, roleFor, type AhoraRoadsheet } from '$lib/ahora-feeds.svelte';
@@ -670,9 +670,38 @@
   /* ONE VOICE FOR TIME (ADR-319): the countdown to leave is the line above,
      in amber and a step of weight («Salid en 20 min»), the screen's one
      hurry; no pill, no «Salís a las…» under it: the hour is beside the
-     phrase, and with traffic the countdown already counts to its hour. */
+     phrase, and with traffic the countdown already counts to its hour.
+     When no departure hurry is active on today's card, a scheduled stop or
+     call within 30 min takes the same single hurry slot (ADR-146 v2). */
+  let viewingToday = $derived(!day || day === today);
+  let nextCallAlert = $derived.by(() => {
+    if (!viewingToday || !agenda || leaveNotice) return null;
+    for (let i = 0; i < agenda.points.length; i++) {
+      if (agenda.past[i]) continue;
+      const p = agenda.points[i]!;
+      if (p.what.of === 'stage') continue;
+      const hit = preCallAlert(p.at, now);
+      if (hit) return { key: p.key, label: cap(word(p)), minutes: hit.minutes };
+    }
+    return null;
+  });
+  let callNotice = $derived(
+    nextCallAlert ? t('ahora.call_soon', locale, { what: nextCallAlert.label, m: nextCallAlert.minutes }) : '',
+  );
   $effect(() => {
-    hurry = Boolean(leaveNotice);
+    hurry = Boolean(leaveNotice || callNotice);
+  });
+  $effect(() => {
+    if (!nextCallAlert || typeof window === 'undefined' || !('Notification' in window)) return;
+    if (Notification.permission !== 'granted') return;
+    const storageKey = `hour_precall:${today}:${nextCallAlert.key}`;
+    try {
+      if (sessionStorage.getItem(storageKey)) return;
+      sessionStorage.setItem(storageKey, '1');
+      new Notification(t('ahora.call_soon', locale, { what: nextCallAlert.label, m: nextCallAlert.minutes }));
+    } catch {
+      // Browser blocked local notification — the visual hurry line stays active.
+    }
   });
 
   // ── «Comer» (G1, ADR-276) and the company's places (G2) ────────────────
@@ -924,11 +953,12 @@
   /* THE LINE ABOVE (30-11): left = monogram + state label (`eyeLabel`);
      right = ALWAYS the countdown / time remaining (`eyeTime`, carrying the
      urgent amber for «En 20 min»), stacked directly above the big hour. */
-  let eyeUrgent = $derived(Boolean(leaveNotice));
-  let eyeLabel = $derived(leaveNotice ? '' : headEye);
-  let eyeTime = $derived(leaveNotice || headRest);
+  let hurryNotice = $derived(leaveNotice || callNotice);
+  let eyeUrgent = $derived(Boolean(hurryNotice));
+  let eyeLabel = $derived(hurryNotice ? '' : headEye);
+  let eyeTime = $derived(hurryNotice || headRest);
   let eyeText = $derived([eyeLabel, eyeTime].filter(Boolean).join(' · '));
-  let eyeNow = $derived(!leaveNotice && Boolean(head?.eyeNow));
+  let eyeNow = $derived(!hurryNotice && Boolean(head?.eyeNow));
   let hasActs = $derived(Boolean(tripLead || cardSmallKeys.length > 0 || sheetSmallKeys.length > 0 || canOpenBoard || boardHref));
 
   /* THE CARD IN THE SHEET (ADR-319): the ficha this card opens (its day, or
@@ -1153,7 +1183,7 @@
               class="piece__left"
               class:piece__rel--urgent={eyeUrgent}
               role={eyeUrgent ? 'status' : undefined}
-              data-testid={eyeUrgent ? 'desk-leave-now' : undefined}>{eyeTime}</span
+              data-testid={leaveNotice ? 'desk-leave-now' : callNotice ? 'desk-call-soon' : undefined}>{eyeTime}</span
             >{/if}</span
         >
         <div class="piece__lead" class:piece__lead--long={longPhrase} aria-live="polite" data-testid="desk-next-now">

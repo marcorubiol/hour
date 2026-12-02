@@ -123,6 +123,44 @@ describe('changesSince — «Ha cambiado»', () => {
     expect(changesSince({ threads, hot: [], lastMailout: null }, since, NOW)).toHaveLength(CHANGED_ROWS);
   });
 
+  it('includes bolo status changes after since (ADR-133)', () => {
+    const out = changesSince(
+      {
+        threads: [],
+        hot: [],
+        lastMailout: null,
+        boloChanges: [
+          {
+            id: 'bc-old',
+            bolo_id: 'b1',
+            project_id: 'p1',
+            from_status: 'proposed',
+            to_status: 'hold',
+            at: '2026-10-14T17:00:00Z',
+            venue_name: 'Viejo',
+            city: 'Girona',
+            project_name: 'MaMeMi',
+          },
+          {
+            id: 'bc-new',
+            bolo_id: 'b2',
+            project_id: 'p1',
+            from_status: 'hold',
+            to_status: 'confirmed',
+            at: '2026-10-15T09:00:00Z',
+            venue_name: 'Kursaal',
+            city: 'Manresa',
+            project_name: 'MaMeMi',
+          },
+        ],
+      },
+      since,
+      NOW,
+    );
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'bolo_status', change: { id: 'bc-new', to_status: 'confirmed' } });
+  });
+
   it('the last visit reads in minutes, then hours, then days', () => {
     const at = (ms: number) => new Date(NOW.getTime() - ms).toISOString();
     expect(elapsedSince(at(20_000), NOW)).toEqual({ unit: 'min', n: 1 });

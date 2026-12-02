@@ -44,7 +44,7 @@
   import { projectBolosQueryOptions } from '$lib/bolo-queries';
   import { dayLabel, localDayISO, viewerTimeZone } from '$lib/datetime';
   import { addDaysIso } from '$lib/planner';
-  import { boloHistory, type BoloEvent, type BoloHistoryPayment } from '$lib/bolo-history';
+  import { boloHistory, type BoloEvent, type BoloHistoryPayment, type BoloHistoryStatusChange } from '$lib/bolo-history';
   import { appLocale, tHere, setRecordSpace } from '$lib/i18n';
   import { lensOn } from '$lib/lenses.svelte';
   import { planAccessQueryOptions } from '$lib/plan-create';
@@ -221,6 +221,15 @@
         fetchJSON<{ items: BoloHistoryPayment[] }>(`/api/payments?bolo_id=${encodeURIComponent(id)}`, signal),
     })),
   );
+  // Recorded status transitions (`bolo_status_change`, ADR-133).
+  const statusChangesQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['bolo-status-changes', id] as const,
+      enabled: Boolean(bolo),
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: BoloHistoryStatusChange[] }>(`/api/money/bolos/changes?bolo_id=${encodeURIComponent(id)}`, signal),
+    })),
+  );
 
   let ctx = $derived({
     invoicesByBolo: invoicesByBolo(invoices),
@@ -239,6 +248,7 @@
           functions,
           docs,
           boloPayments: $boloPaymentsQuery.data?.items ?? [],
+          statusChanges: $statusChangesQuery.data?.items ?? [],
           money,
           today,
           timeZone,
@@ -431,6 +441,9 @@
       <span>{t('bolo.ev_opened', locale)}</span>
     {:else if e.kind === 'agreed'}
       <span>{t('bolo.ev_agreed', locale)}</span>
+    {:else if e.kind === 'status_change'}
+      <span>{t('bolo.ev_status_change', locale, { from: performanceStatusLabel(e.from, locale), to: performanceStatusLabel(e.to, locale) })}</span>
+      <StateBadge label={performanceStatusLabel(e.to, locale)} tone={boloStatusTone(e.to)} />
     {:else if e.kind === 'contract_sent' || e.kind === 'contract_signed' || e.kind === 'contract_unsent'}
       <span>{t(`bolo.ev_${e.kind}`, locale)}</span>
       <!-- The contract's steps are marked on its own latest line (ADR-163):

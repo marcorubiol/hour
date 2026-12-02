@@ -72,7 +72,7 @@
   import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
   import { awayRest, coversDay } from '$lib/away';
   import { MOBILE_QUERY } from '$lib/breakpoints';
-  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
+  import { dualTime, hourMark, localeDayMonth, localeMonthShort, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { accentVarFor } from '$lib/utils/accent';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -666,6 +666,7 @@
         >
           <span class="ag__wd">{headWeekday(day)}</span>
           <span class="ag__num">{Number(day.slice(8, 10))}</span>
+          <span class="ag__mo">{localeMonthShort(day, locale)}</span>
         </svelte:element>
         <div class="ag__rows" class:ag__rows--clash={clashed}>
           {#each rows as row (row.slip.id)}
@@ -1024,6 +1025,14 @@
       text-transform: uppercase;
       color: var(--text-muted);
     }
+    .ag__mo {
+      display: none;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--mono-letter-spacing-loose);
+      text-transform: uppercase;
+      color: var(--text-faint);
+    }
     .ag__num {
       font-family: var(--font-display);
       font-size: var(--text-xxl);
@@ -1379,18 +1388,54 @@
     }
 
     @media (max-width: 47.999rem) {
-      /* No margin column on a phone: the annotation falls under its day. */
+      /* Ficha de día (tarea 148): on a phone, each agenda day wears the day-tile
+         card of «Lo que viene» — big serif day number, weekday + month beside it,
+         then its 1–2 rows stacked cleanly inside one card, no 4th Planner tab. */
       .ag {
         --ag-margin: 0;
+        gap: var(--space-s);
       }
-      .ag__day,
+      .ag__month {
+        margin-block-end: var(--space-2xs);
+      }
+      .ag__day:not(.ag__day--open) {
+        display: flex;
+        flex-direction: column;
+        padding: var(--space-s) var(--space-m);
+        background: var(--bg-ultra-light);
+        border: var(--line-hairline) solid var(--border-color-light);
+        border-radius: var(--radius-l);
+      }
+      .ag__day--week:not(.ag__day--open) {
+        border-block-start: var(--line-hairline) solid var(--border-color-light);
+      }
+      .ag__day--today:not(.ag__day--open) {
+        border-color: var(--today-ink);
+      }
+      .ag__head {
+        flex-direction: row;
+        align-items: baseline;
+        gap: var(--space-xs);
+        inline-size: 100%;
+        padding: 0 0 var(--space-xs);
+        border-block-end: var(--line-hairline) solid var(--border-color-light);
+      }
+      .ag__num {
+        order: -1;
+      }
+      .ag__mo {
+        display: inline;
+      }
+      .ag__rows {
+        margin-inline-start: 0;
+        padding-block: var(--space-xs) 0;
+      }
       .ag__free {
-        --ag-date: 3.5rem;
+        --ag-date: 0;
+        padding-inline: var(--space-xs);
       }
       .ag__marg {
-        grid-column: 1;
-        grid-row: 2;
-        padding: 0 0 var(--space-s) var(--ag-date);
+        padding: var(--space-xs) 0 0;
         border: 0;
       }
       .ag__marg:empty {

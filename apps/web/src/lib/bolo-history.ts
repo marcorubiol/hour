@@ -22,6 +22,8 @@ export type BoloEvent =
   | { kind: 'opened'; day: string }
   /** The deal became contracted. */
   | { kind: 'agreed'; day: string }
+  /** A recorded status transition (`bolo_status_change`, ADR-133). */
+  | { kind: 'status_change'; day: string; id: string; from: string; to: string }
   | { kind: 'contract_sent'; day: string; signed: boolean }
   | { kind: 'contract_signed'; day: string }
   /** No date: the contract has not gone out. Always among what is coming. */
@@ -75,6 +77,13 @@ export interface BoloHistoryPayment {
   deleted_at?: string | null;
 }
 
+export interface BoloHistoryStatusChange {
+  id: string;
+  from_status: string;
+  to_status: string;
+  changed_at: string;
+}
+
 export interface BoloHistoryInput {
   bolo: Pick<
     MoneyBolo,
@@ -86,6 +95,8 @@ export interface BoloHistoryInput {
   docs: readonly MoneyInvoiceItem[];
   /** Payments anchored to the bolo itself (no invoice); the documents bring their own. */
   boloPayments?: readonly BoloHistoryPayment[];
+  /** Recorded status transitions (`bolo_status_change`, ADR-133). */
+  statusChanges?: readonly BoloHistoryStatusChange[];
   /** `boloMoney` of this bolo, with the same `today`. */
   money: Pick<BoloMoney, 'owed' | 'overdue' | 'daysLate' | 'aging' | 'doc' | 'contracted' | 'collect'>;
   /** The reader's day, YYYY-MM-DD. */
@@ -98,13 +109,14 @@ export interface BoloHistoryInput {
 const RANK: Record<BoloEvent['kind'], number> = {
   opened: 0,
   agreed: 1,
-  contract_sent: 2,
-  contract_signed: 3,
-  contract_unsent: 4,
-  function: 5,
-  invoice: 6,
-  payment: 7,
-  due: 8,
+  status_change: 2,
+  contract_sent: 3,
+  contract_signed: 4,
+  contract_unsent: 5,
+  function: 6,
+  invoice: 7,
+  payment: 8,
+  due: 9,
 };
 
 const DAY_MS = 86_400_000;
@@ -117,10 +129,18 @@ export function boloHistory(input: BoloHistoryInput): BoloHistory {
   const momentDay = (at: string) => dayInTz(at, timeZone);
   const events: BoloEvent[] = [];
 
+  const confirmedDays = new Set<string>();
+  for (const sc of input.statusChanges ?? []) {
+    const day = momentDay(sc.changed_at);
+    if (sc.to_status === 'confirmed') confirmedDays.add(day);
+    events.push({ kind: 'status_change', day, id: sc.id, from: sc.from_status, to: sc.to_status });
+  }
+
   const agreed = bolo.confirmed_at ? momentDay(bolo.confirmed_at) : null;
   const opened = bolo.created_at ? momentDay(bolo.created_at) : null;
   if (opened && opened !== agreed) events.push({ kind: 'opened', day: opened });
-  if (agreed) events.push({ kind: 'agreed', day: agreed });
+  // Avoid repeating «Confirmado» on a day that already carries the exact transition row.
+  if (agreed && !confirmedDays.has(agreed)) events.push({ kind: 'agreed', day: agreed });
 
   const contract = contractState(bolo);
   if (bolo.contract_sent_at) {

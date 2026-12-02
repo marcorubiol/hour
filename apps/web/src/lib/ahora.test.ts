@@ -14,6 +14,7 @@ import {
   mapsHref,
   mapsRouteHref,
   minutesTo,
+  preCallAlert,
   telHref,
   venueCall,
 } from './ahora';
@@ -26,6 +27,16 @@ describe('countdown words', () => {
     expect(countdownParts(170)).toEqual({ h: 2, m: 50 });
     expect(countdownParts(42)).toEqual({ h: 0, m: 42 });
     expect(countdownParts(-3)).toEqual({ h: 0, m: 0 });
+  });
+  test('preCallAlert fires only in the 1..30 min window before a call (ADR-146 v2)', () => {
+    const now = new Date('2026-08-14T17:30:00Z');
+    expect(preCallAlert('2026-08-14T18:00:00Z', now)).toEqual({ minutes: 30 });
+    expect(preCallAlert('2026-08-14T17:45:10Z', now)).toEqual({ minutes: 16 });
+    expect(preCallAlert('2026-08-14T17:30:01Z', now)).toEqual({ minutes: 1 });
+    expect(preCallAlert('2026-08-14T18:01:00Z', now)).toBeNull();
+    expect(preCallAlert('2026-08-14T17:30:00Z', now)).toBeNull();
+    expect(preCallAlert('2026-08-14T17:20:00Z', now)).toBeNull();
+    expect(preCallAlert(null, now)).toBeNull();
   });
 });
 

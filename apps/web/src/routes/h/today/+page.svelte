@@ -756,6 +756,44 @@
     );
     return paymentNews(scoped, boloById, invoiceById);
   });
+  // Bolo status transitions since last visit by someone else (ADR-133).
+  type BoloChangeApiRow = {
+    id: string;
+    bolo_id: string;
+    project_id: string;
+    from_status: string;
+    to_status: string;
+    changed_at: string;
+    bolo: { id: string; venue_name: string | null; city: string | null; project_id: string; project: { name: string | null } | null } | null;
+  };
+  const boloChangesQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['desk-bolo-changes', since, workspaces.map((w) => w.id)] as const,
+      enabled: readMoney && workspaces.length > 0 && !phone.current,
+      retry: false,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: BoloChangeApiRow[] }>(
+          `/api/money/bolos/changes?${new URLSearchParams({ workspace_ids: workspaces.map((w) => w.id).join(','), since, others: '1', limit: '20' })}`,
+          signal,
+        ),
+    })),
+  );
+  let boloChangesNews = $derived.by(() => {
+    if (!readMoney || !$boloChangesQuery.isSuccess) return [];
+    return ($boloChangesQuery.data?.items ?? [])
+      .filter((r) => byProject(r.project_id))
+      .map((r) => ({
+        id: r.id,
+        bolo_id: r.bolo_id,
+        project_id: r.project_id,
+        from_status: r.from_status,
+        to_status: r.to_status,
+        at: r.changed_at,
+        venue_name: r.bolo?.venue_name ?? null,
+        city: r.bolo?.city ?? null,
+        project_name: r.bolo?.project?.name ?? null,
+      }));
+  });
   let changes = $derived(
     changesSince(
       {
@@ -763,6 +801,7 @@
         hot: overview?.hot.rows ?? [],
         lastMailout,
         payments: paymentsNews,
+        boloChanges: boloChangesNews,
       },
       since,
       clockNow,
@@ -772,7 +811,7 @@
   let changedErrored = $derived(
     (readConversations && ($overviewQuery.isError || $lastMailoutQuery.isError)) ||
       (readTeam && $threadsQuery.isError) ||
-      (readMoney && $paymentsQuery.isError),
+      (readMoney && ($paymentsQuery.isError || $boloChangesQuery.isError)),
   );
   let changedLoading = $derived.by(() => {
     // Read up front, as `waitingLoading` does: a store read only behind `||` is not subscribed.
@@ -780,9 +819,14 @@
     const mailoutPending = $lastMailoutQuery.isPending;
     const threadsPending = $threadsQuery.isPending;
     const paymentsPending = $paymentsQuery.isPending;
+    const boloChangesPending = $boloChangesQuery.isPending;
     return changedBandLoading({
       errored: changedErrored,
-      pending: [readConversations && overviewPending, readTeam && threadsPending, readMoney && paymentsPending],
+      pending: [
+        readConversations && overviewPending,
+        readTeam && threadsPending,
+        readMoney && (paymentsPending || boloChangesPending),
+      ],
       mailoutPending: readConversations && mailoutPending,
       hasChanges: changes.length > 0,
     });

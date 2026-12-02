@@ -24,11 +24,24 @@ const FIRST_VISIT_DAYS = 7;
 /** The last send stays news this long after it went out. */
 const MAILOUT_NEWS_DAYS = 14;
 
+export interface BoloStatusNews {
+  id: string;
+  bolo_id: string;
+  project_id: string;
+  from_status: string;
+  to_status: string;
+  at: string;
+  venue_name: string | null;
+  city: string | null;
+  project_name: string | null;
+}
+
 export type Change =
   | { kind: 'thread'; at: string; thread: FeedThread }
   | { kind: 'reply'; at: string; row: HotRow }
   | { kind: 'mailout'; at: string; mailout: LastMailout }
-  | { kind: 'payment'; at: string; payment: PaymentNews };
+  | { kind: 'payment'; at: string; payment: PaymentNews }
+  | { kind: 'bolo_status'; at: string; change: BoloStatusNews };
 
 /** A payment as `/api/payments?recorded_since=…&others=1` returns it. */
 export interface RecordedPayment {
@@ -145,10 +158,9 @@ export function changedBandLoading(o: {
  * «Te espera» already holds them), and the last send while it is recent.
  * Newest first, at most `CHANGED_ROWS`.
  *
- * Payments recorded by someone else after it (`paymentNews`, ADR-133) are
- * news too. Status changes stay out: nothing records when a bolo or a
- * performance changed status, or from what (`updated_at` moves on any
- * edit), and the Desk does not invent a history it cannot read.
+ * Payments recorded by someone else after it (`paymentNews`, ADR-133) and
+ * bolo status transitions recorded by someone else (`bolo_status_change`,
+ * ADR-133) are news too.
  */
 export function changesSince(
   input: {
@@ -157,6 +169,8 @@ export function changesSince(
     lastMailout: LastMailout | null;
     /** `paymentNews`, already read from `since` on. */
     payments?: readonly PaymentNews[];
+    /** Bolo status transitions by someone else since `since` (ADR-133). */
+    boloChanges?: readonly BoloStatusNews[];
   },
   since: string,
   now: Date,
@@ -181,6 +195,9 @@ export function changesSince(
   }
   for (const p of input.payments ?? []) {
     if (Date.parse(p.at) > after) out.push({ kind: 'payment', at: p.at, payment: p });
+  }
+  for (const b of input.boloChanges ?? []) {
+    if (Date.parse(b.at) > after) out.push({ kind: 'bolo_status', at: b.at, change: b });
   }
   return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, CHANGED_ROWS);
 }

@@ -19,6 +19,24 @@ export function countdownParts(minutes: number): { h: number; m: number } {
   return { h: Math.floor(n / 60), m: n % 60 };
 }
 
+/** Lead time (minutes) for the pre-call alert in Hoy (ADR-146 «Ahora» v2). */
+export const PRE_CALL_WINDOW_MIN = 30;
+
+/**
+ * Whether an upcoming call / schedule stop is within the pre-call alert window
+ * (1..`windowMinutes` minutes away). Returns null once reached or still far.
+ */
+export function preCallAlert(
+  at: string | null | undefined,
+  now: Date,
+  windowMinutes = PRE_CALL_WINDOW_MIN,
+): { minutes: number } | null {
+  if (!at || Number.isNaN(Date.parse(at))) return null;
+  const minutes = minutesTo(at, now);
+  if (minutes <= 0 || minutes > windowMinutes) return null;
+  return { minutes };
+}
+
 // ── The venue's contact to call ──────────────────────────────────────────
 
 export interface VenueCall {

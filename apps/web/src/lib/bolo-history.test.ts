@@ -159,6 +159,20 @@ describe('boloHistory', () => {
     expect(h.past.some((e) => e.kind === 'due')).toBe(false);
   });
 
+  it('recorded status transitions appear in history and avoid duplicating agreed on the same day (ADR-133)', () => {
+    const h = history(bolo({ confirmed_at: '2026-11-28T10:00:00Z' }), [], TODAY, {
+      statusChanges: [
+        { id: 'sc-1', from_status: 'proposed', to_status: 'hold', changed_at: '2026-11-20T12:00:00Z' },
+        { id: 'sc-2', from_status: 'hold', to_status: 'confirmed', changed_at: '2026-11-28T10:00:00Z' },
+      ],
+    });
+    expect(h.past.filter((e) => e.kind === 'status_change')).toEqual([
+      { kind: 'status_change', day: '2026-11-20', id: 'sc-1', from: 'proposed', to: 'hold' },
+      { kind: 'status_change', day: '2026-11-28', id: 'sc-2', from: 'hold', to: 'confirmed' },
+    ]);
+    expect(h.past.some((e) => e.kind === 'agreed')).toBe(false);
+  });
+
   it('a payment anchored to the bolo (no invoice) is told once, in the bolo\'s currency', () => {
     const h = history(bolo({ collected: 500 }), [], TODAY, {
       boloPayments: [

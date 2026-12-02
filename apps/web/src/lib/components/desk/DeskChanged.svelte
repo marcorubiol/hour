@@ -17,6 +17,7 @@
   import { changedLensChip, type Change } from '$lib/desk-bands';
   import { ALL, TEAM, chipHref, keyLabel, otherTagsName, type WorkspaceTag } from '$lib/conversation-tags';
   import { fmtCurrency } from '$lib/money';
+  import { performanceStatusLabel } from '$lib/performance';
   import MailoutFigures from '$lib/components/MailoutFigures.svelte';
 
   interface Props {
@@ -81,6 +82,17 @@
         kind: t('desk.changed_kind_payment', locale),
         // The deal in Cuentas, as «Te espera» sends an overdue invoice.
         href: lensOn('books') ? (p.bolo ? `/h/books#bolo-${p.bolo.id}` : '/h/books') : null,
+      };
+    }
+    if (c.kind === 'bolo_status') {
+      const b = c.change;
+      const subject = [b.venue_name, b.city].filter(Boolean).join(' · ') || b.project_name || '';
+      const from = performanceStatusLabel(b.from_status, locale);
+      const to = performanceStatusLabel(b.to_status, locale);
+      return {
+        text: t(subject ? 'desk.changed_bolo_status' : 'desk.changed_bolo_status_bare', locale, { subject, from, to }),
+        kind: t('desk.changed_kind_bolo_status', locale),
+        href: lensOn('books') ? `/h/books#bolo-${b.bolo_id}` : null,
       };
     }
     if (c.kind === 'reply') {
