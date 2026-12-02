@@ -1,5 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { envReady, externalEnvReady, login, pgGet, pgPatch, pgRpc, requireEnv, requireExternalEnv } from './_helpers';
+import {
+  decodeJwt,
+  envReady,
+  externalEnvReady,
+  limitedEnvReady,
+  login,
+  pgGet,
+  pgPatch,
+  pgRpc,
+  requireEnv,
+  requireExternalEnv,
+  requireLimitedEnv,
+} from './_helpers';
 
 /**
  * 217 (ADR-328): «al aire libre» on the show (`project.outdoor`, not null,
@@ -14,7 +26,9 @@ import { envReady, externalEnvReady, login, pgGet, pgPatch, pgRpc, requireEnv, r
  *   database's (360 is refused);
  * - `update_project` takes `outdoor` (a boolean only) and returns it; the
  *   default is false;
- * - anon and a session of another space neither read nor write them.
+ * - anon and a session of another space neither read nor write them;
+ * - a `viewer` of the space and a guest of one bolo read them and write
+ *   neither them nor the show's (`update_project`).
  *
  * Corre SOLO después de aplicar la migración. Autolimpiante: una función ZZZ
  * en `zzz-e2e-collab` (espacio `playwright`), borrada al final, y el
@@ -103,5 +117,130 @@ describe.skipIf(!envReady())('al aire libre and the audience’s direction (217,
       expect(p.status).toBe(403);
       expect((await read()).rows[0]?.audience_facing).toBe(270);
     }
+  });
+});
+
+interface WorkspaceMembershipRow {
+  id: string;
+  workspace_role: 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
+}
+
+/**
+ * The limited fixture (`member` of `playwright`, `performer` in
+ * `zzz-e2e-collab`) as a `viewer` of the space, and as the guest of one bolo
+ * in `zzz-rls-foreign-project` (where it has no other membership). Its role
+ * goes back in `finally`; the bolo, its performance and the membership are
+ * removed at the end.
+ */
+describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and a bolo guest read, never write (217)', () => {
+  let adminJwt: string;
+  let limitedJwt: string;
+  let limitedUserId: string;
+  let membership: WorkspaceMembershipRow;
+  let ownProjectId: string;
+  let foreignProjectId: string;
+  let ownPerf = '';
+  let boloId = '';
+  let boloPerf = '';
+
+  const readAs = (token: string, id: string) =>
+    pgGet<Row>('performance', token, new URLSearchParams({ id: `eq.${id}`, select: 'id,outdoor,audience_facing' }));
+
+  beforeAll(async () => {
+    adminJwt = await login(requireEnv().email, requireEnv().password);
+    const limited = requireLimitedEnv();
+    limitedJwt = await login(limited.email, limited.password);
+    limitedUserId = String(decodeJwt(limitedJwt).sub);
+
+    const ws = await pgGet<{ id: string }>('workspace', adminJwt, new URLSearchParams({ slug: 'eq.playwright', select: 'id' }));
+    const m = await pgGet<WorkspaceMembershipRow>(
+      'membership',
+      adminJwt,
+      new URLSearchParams({ level: 'eq.workspace', workspace_id: `eq.${ws.rows[0]!.id}`, user_id: `eq.${limitedUserId}`, select: 'id,workspace_role' }),
+    );
+    membership = m.rows[0]!;
+    // A run that fell halfway could have left the fixture as a viewer.
+    expect(membership.workspace_role).toBe('member');
+
+    const own = await pgGet<{ id: string }>('project', adminJwt, new URLSearchParams({ slug: 'eq.zzz-e2e-collab', select: 'id' }));
+    ownProjectId = own.rows[0]!.id;
+    const foreign = await pgGet<{ id: string }>('project', adminJwt, new URLSearchParams({ slug: 'eq.zzz-rls-foreign-project', select: 'id' }));
+    foreignProjectId = foreign.rows[0]!.id;
+
+    const perf = async (projectId: string, bolo?: string) => {
+      const r = await pgRpc<{ id: string }>('create_performance', adminJwt, {
+        p_project_id: projectId,
+        p_performed_at: '2031-07-11',
+        p_venue_name: `ZZZ RLS Sol lectores ${RUN}`,
+        ...(bolo ? { p_bolo_id: bolo } : {}),
+      });
+      expect(r.status, r.error).toBe(200);
+      return one(r.data)!.id;
+    };
+    ownPerf = await perf(ownProjectId);
+    const b = await pgRpc<{ id: string }>('create_bolo', adminJwt, {
+      p_project_id: foreignProjectId,
+      p_venue_name: `ZZZ RLS Sol bolo ${RUN}`,
+      p_status: 'proposed',
+    });
+    expect(b.status, b.error).toBe(200);
+    boloId = one(b.data)!.id;
+    boloPerf = await perf(foreignProjectId, boloId);
+    for (const id of [ownPerf, boloPerf]) {
+      const w = await pgPatch('performance', adminJwt, { outdoor: true, audience_facing: 200 }, new URLSearchParams({ id: `eq.${id}` }));
+      expect(w.status).toBe(200);
+    }
+  }, 60_000);
+
+  afterAll(async () => {
+    if (!adminJwt) return;
+    if (membership && membership.workspace_role !== 'viewer') {
+      await pgRpc('update_workspace_member_role', adminJwt, { p_membership_id: membership.id, p_role: membership.workspace_role });
+    }
+    if (boloId) {
+      const access = await pgRpc<{ members: { membership_id: string; user_id: string }[] }>('bolo_access', adminJwt, { p_bolo_id: boloId });
+      for (const mm of access.data?.members ?? []) {
+        if (mm.user_id === limitedUserId) await pgRpc('revoke_membership', adminJwt, { p_membership_id: mm.membership_id });
+      }
+    }
+    for (const id of [ownPerf, boloPerf]) if (id) await pgRpc('delete_performance', adminJwt, { p_performance_id: id });
+    if (boloId) await pgRpc('delete_bolo', adminJwt, { p_bolo_id: boloId });
+  });
+
+  /** Neither the performance's columns nor the show's flag move. */
+  async function cannotWrite(token: string, perfId: string, projectId: string) {
+    await pgPatch('performance', token, { outdoor: false, audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}` }));
+    expect((await readAs(adminJwt, perfId)).rows[0]).toMatchObject({ outdoor: true, audience_facing: 200 });
+    const p = await pgRpc('update_project', token, { p_project_id: projectId, p_patch: { outdoor: true } });
+    expect(p.status).not.toBe(200);
+    const flag = await pgGet<{ outdoor: boolean }>('project', adminJwt, new URLSearchParams({ id: `eq.${projectId}`, select: 'outdoor' }));
+    expect(flag.rows[0]?.outdoor).toBe(false);
+  }
+
+  it('a viewer of the space reads them and writes nothing', async () => {
+    const changed = await pgRpc('update_workspace_member_role', adminJwt, { p_membership_id: membership.id, p_role: 'viewer' });
+    expect(changed.status, changed.error).toBe(204);
+    try {
+      const r = await readAs(limitedJwt, ownPerf);
+      expect(r.status).toBe(200);
+      expect(r.rows).toEqual([{ id: ownPerf, outdoor: true, audience_facing: 200 }]);
+      await cannotWrite(limitedJwt, ownPerf, ownProjectId);
+    } finally {
+      await pgRpc('update_workspace_member_role', adminJwt, { p_membership_id: membership.id, p_role: membership.workspace_role });
+    }
+  });
+
+  it('the guest of one bolo reads its performance’s and writes nothing', async () => {
+    const g = await pgRpc<string>('grant_container_preset', adminJwt, {
+      p_level: 'bolo',
+      p_container_id: boloId,
+      p_user_id: limitedUserId,
+      p_preset: 'minim',
+    });
+    expect(g.status, g.error).toBe(200);
+    const r = await readAs(limitedJwt, boloPerf);
+    expect(r.status).toBe(200);
+    expect(r.rows).toEqual([{ id: boloPerf, outdoor: true, audience_facing: 200 }]);
+    await cannotWrite(limitedJwt, boloPerf, foreignProjectId);
   });
 });
