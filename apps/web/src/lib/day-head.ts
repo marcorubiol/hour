@@ -13,7 +13,7 @@ import { statusWord } from '$lib/planner';
 import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
 import { legRoute } from '$lib/travel-stage';
 import { countdownParts, minutesTo } from '$lib/ahora';
-import { manyDay, nextWhen, NIGHT_THEN, piecePerformance, showsDay, yourStop, type NightTurn } from '$lib/hoy';
+import { manyDay, nextWhen, NIGHT_THEN, piecePerformance, showsDay, yourStop, type NightTurn, type ZoneShift } from '$lib/hoy';
 import { datePhrase, phraseText, showPhrase, type Phrase } from '$lib/phrase';
 import { pulseSlip } from '$lib/pulse-feeds.svelte';
 import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
@@ -363,4 +363,27 @@ export function nightHead(
     .map((x) => x.text)
     .join(' · ');
   return { eye, project: first.ref.row.project, lead, sub };
+}
+
+/**
+ * The sentence of `zoneShift` (tarea 211): «En Lisboa es una hora menos. La
+ * función, a las 21h de aquí.» The piece's hours are already the place's
+ * (`dualTime`'s primary): when its big hour is the performance's own, the
+ * hour is not said twice and the sentence says the hours are the place's.
+ */
+export function zoneWords(shift: ZoneShift, o: DayWordsCtx & { headAt: string }): string {
+  const { locale } = o;
+  const w = dayWords(o);
+  const abs = Math.abs(shift.minutes);
+  const city = shift.city || shift.tz.split('/').pop()!.replace(/_/g, ' ');
+  const more = shift.minutes > 0;
+  const zone =
+    abs === 60
+      ? t(more ? 'pieza.zone_more_one' : 'pieza.zone_less_one', locale, { city })
+      : t(more ? 'pieza.zone_more' : 'pieza.zone_less', locale, { city, d: abs % 60 === 0 ? t('pieza.zone_hours', locale, { n: abs / 60 }) : w.duration(abs) });
+  const show = shift.show;
+  const voice = show ? tradeFor(perfWorkspaceId(show.ref.row)) : undefined;
+  const at = show?.at ? w.hour(show.at, shift.tz) : '';
+  const then = at && at !== o.headAt ? t('pieza.zone_show', locale, { time: at }, voice) : t('pieza.zone_here', locale);
+  return `${zone} ${then}`;
 }

@@ -4723,5 +4723,13 @@
   "pieza.night_done_n": "{n} funcions fetes",
   "pieza.night_done_n@music": "{n} concerts fets",
   "pieza.night_first": "Demà, {time} {what}",
-  "pieza.checkout": "Check-out {time}"
+  "pieza.checkout": "Check-out {time}",
+  "pieza.zone_less_one": "A {city} és una hora menys.",
+  "pieza.zone_more_one": "A {city} és una hora més.",
+  "pieza.zone_less": "A {city} són {d} menys.",
+  "pieza.zone_more": "A {city} són {d} més.",
+  "pieza.zone_hours": "{n} hores",
+  "pieza.zone_show": "La funció, a les {time} d’aquí.",
+  "pieza.zone_show@music": "El concert, a les {time} d’aquí.",
+  "pieza.zone_here": "Les hores, les d’aquí."
 }

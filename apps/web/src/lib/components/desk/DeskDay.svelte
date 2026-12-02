@@ -72,8 +72,8 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import { nowMark, type AgendaPoint, type DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, nightTurn, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
-  import { dayHead, dayWords, nightHead } from '$lib/day-head';
+  import { manyDay, nextWhen, nightTurn, zoneShift, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
+  import { dayHead, dayWords, nightHead, zoneWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
   import Phrase from '$lib/components/Phrase.svelte';
@@ -546,6 +546,13 @@
   let headSub = $derived(head?.sub ?? '');
   let headRest = $derived(head?.rest ?? '');
   let yours = $derived(head?.yours ?? false);
+  /* THE SENTENCE ON CHANGING ZONE (tarea 211): landed in another zone, once,
+     under the line of what else and where. */
+  let zoneLine = $derived.by(() => {
+    if (!viewingToday || !agenda || !head) return '';
+    const shift = zoneShift(agenda, now);
+    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: agenda.day, headAt: head.at }) : '';
+  });
 
   /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): from 22h, today's show done and
      nothing of today ahead, the big line is tomorrow's first stop and the
@@ -1292,6 +1299,7 @@
             <span class:guess={leans}>{sub}</span>
           </div>
         {/if}
+        {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
         {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
           >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
       </div>
@@ -1798,6 +1806,9 @@
     font-size: var(--display-piece);
     font-variant-numeric: tabular-nums;
     line-height: 1;
+  }
+  .piece__zone {
+    margin: 0;
   }
   .piece__before {
     margin: 0;

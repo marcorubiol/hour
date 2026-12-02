@@ -551,6 +551,47 @@ export function nightTurn(today: Pick<DayAgenda, 'points'> | null, tomorrow: Pic
 }
 
 /**
+ * THE SENTENCE ON CHANGING ZONE (tarea 211). A day of travel that crosses
+ * into another zone (Barcelona to Lisboa): once its last leg has arrived,
+ * the piece says once how far the clock moved («En Lisboa es una hora
+ * menos») and the hour of today's performance there. `minutes` is the
+ * destination's offset minus the origin's at `now` (negative: less);
+ * `show`, today's own performance still to start, if any. The origin is the
+ * first leg's departure zone, the destination its last leg's arrival zone,
+ * else the performance's (the venue's). Null on any other day.
+ */
+export interface ZoneShift {
+  minutes: number;
+  tz: string;
+  city: string | null;
+  show: AgendaPoint | null;
+}
+
+/** Minutes a zone is ahead of UTC at an instant. */
+export function zoneOffset(tz: string, at: Date): number {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(at);
+  const n = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
+  const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'));
+  return Math.round((wall - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
+}
+
+export function zoneShift(a: Pick<DayAgenda, 'points'>, now: Date): ZoneShift | null {
+  const legs = a.points.flatMap((p) => (p.what.of === 'stage' ? [{ stage: p.what.stage, tz: p.tz }] : []));
+  if (legs.length === 0) return null;
+  const last = legs[legs.length - 1]!;
+  if (!last.stage.arrive_at || Date.parse(last.stage.arrive_at) > now.getTime()) return null;
+  const show = a.points.find((p) => p.own) ?? null;
+  const from = legs[0]!.stage.depart_tz ?? legs[0]!.tz;
+  const to = last.stage.arrive_tz ?? show?.tz ?? null;
+  if (!from || !to || from === to) return null;
+  const minutes = zoneOffset(to, now) - zoneOffset(from, now);
+  if (minutes === 0) return null;
+  const ahead = show && show.at && show.from > now.getTime() ? show : null;
+  const city = last.stage.to_city || (show ? (show.ref.row as PerformanceEvent).city : null) || null;
+  return { minutes, tz: to, city, show: ahead };
+}
+
+/**
  * «CERRAR EL BOLO» (G6, ADR-270): the day after its last performance, and
  * for three days, a bolo still to invoice asks once in Hoy («Zaragoza
  * terminado: ¿emitimos la factura…?»). What forgetting costs most is money.

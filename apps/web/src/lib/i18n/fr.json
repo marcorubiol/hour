@@ -4723,5 +4723,13 @@
   "pieza.night_done_n": "{n} représentations faites",
   "pieza.night_done_n@music": "{n} concerts faits",
   "pieza.night_first": "Demain, {time} {what}",
-  "pieza.checkout": "Départ de l’hôtel {time}"
+  "pieza.checkout": "Départ de l’hôtel {time}",
+  "pieza.zone_less_one": "À {city}, il est une heure de moins.",
+  "pieza.zone_more_one": "À {city}, il est une heure de plus.",
+  "pieza.zone_less": "À {city}, il est {d} de moins.",
+  "pieza.zone_more": "À {city}, il est {d} de plus.",
+  "pieza.zone_hours": "{n} heures",
+  "pieza.zone_show": "La représentation, à {time} heure locale.",
+  "pieza.zone_show@music": "Le concert, à {time} heure locale.",
+  "pieza.zone_here": "Les heures sont locales."
 }

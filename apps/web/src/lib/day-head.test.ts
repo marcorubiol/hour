@@ -251,3 +251,57 @@ describe('de noche, mañana en grande (tarea 209)', async () => {
     expect(nightTurn(dayAgenda(empty, DAY, now), dayAgenda(empty, TOMORROW, now), now, TZ)).toBeNull();
   });
 });
+
+describe('la frase al cambiar de zona (tarea 211)', async () => {
+  const { zoneShift, zoneOffset } = await import('./hoy');
+  const { zoneWords } = await import('./day-head');
+  const LIS = 'Europe/Lisbon';
+  const project = { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as PerformanceEvent['project'];
+  // 21h in Lisbon (UTC+1 in August) is 20:00Z.
+  const show = {
+    id: 'p-lis',
+    slug: 'p-lis',
+    performed_at: DAY,
+    status: 'confirmed',
+    start_at: '2026-08-14T20:00:00Z',
+    venue_name: 'Teatro São Luiz',
+    city: 'Lisboa',
+    country: 'PT',
+    line_id: null,
+    project,
+    venue: { timezone: LIS },
+  } as PerformanceEvent;
+  const flight = date({
+    id: 'd-fly',
+    starts_at: `${DAY}T00:00:00Z`,
+    stages: [
+      { id: 's1', position: 1, mode: 'plane', from_city: 'Barcelona', from_place: 'El Prat', to_city: 'Lisboa', to_place: null, depart_at: '2026-08-14T08:00:00Z', arrive_at: '2026-08-14T10:00:00Z', depart_tz: TZ, arrive_tz: LIS },
+    ] as DateEvent['stages'],
+  });
+  const input = { performances: [show], dates: [flight], viewerTz: TZ };
+  const shift = (iso: string) => zoneShift(dayAgenda(input, DAY, new Date(iso)), new Date(iso));
+
+  test('offsets: Lisbon is an hour behind Madrid', () => {
+    const at = new Date('2026-08-14T12:00:00Z');
+    expect(zoneOffset(TZ, at) - zoneOffset(LIS, at)).toBe(60);
+  });
+
+  test('before landing, nothing; once landed, an hour less and the show\'s hour there', () => {
+    expect(shift('2026-08-14T09:30:00Z')).toBeNull();
+    const s = shift('2026-08-14T12:00:00Z')!;
+    expect(s.minutes).toBe(-60);
+    expect(s.city).toBe('Lisboa');
+    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, headAt: '' })).toBe('En Lisboa es una hora menos. La función, a las 21h de aquí.');
+  });
+
+  test('when the big hour is already the show\'s, it is not said twice', () => {
+    const s = shift('2026-08-14T12:00:00Z')!;
+    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, headAt: '21h' })).toBe('En Lisboa es una hora menos. Las horas, las de aquí.');
+  });
+
+  test('a trip inside one zone says nothing', () => {
+    const local = { ...input, dates: [date({ ...flight, stages: [{ ...flight.stages![0]!, arrive_tz: TZ }] as DateEvent['stages'] })], performances: [{ ...show, venue: { timezone: TZ } } as PerformanceEvent] };
+    const at = new Date('2026-08-14T12:00:00Z');
+    expect(zoneShift(dayAgenda(local, DAY, at), at)).toBeNull();
+  });
+});
