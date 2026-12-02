@@ -283,7 +283,7 @@ su carga ni su prueba.
 | Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
 | Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
 | Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
-| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo; con la `h·`, en `Proposal` (ADR-326) | `--suggest-*` |
+| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo; con la `h·`, en `Proposal` (ADR-326). Solo eso: lo que ha escrito la persona va en tinta, y un botón que abre un formulario es un botón del sistema | `--suggest-*` |
 | Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
 | Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
 

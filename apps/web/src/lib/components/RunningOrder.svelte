@@ -865,7 +865,7 @@
             {@render quietAdd()}
           </div>
         {/if}
-        <form class="ro__ask ro__ask--proposal" onsubmit={doFill} data-testid="ro-fill">
+        <form class="ro__ask" onsubmit={doFill} data-testid="ro-fill">
           <p class="ro__ask-body">{t('pass.fill_body', locale)}</p>
           <span class="ro__fill">
             {#each offer as m (m.kind)}
@@ -883,7 +883,7 @@
             {/each}
           </span>
           <span class="ro__ask-row">
-            <button type="submit" class="ro__ask-go ro__ask-go--proposal" disabled={waiting}>{t('pass.fill', locale)}</button>
+            <button type="submit" class="ro__ask-go" disabled={waiting}>{t('pass.fill', locale)}</button>
             <button type="button" class="hours__act" onclick={() => (fillOpen = false)}>{t('planner.ro_cancel', locale)}</button>
           </span>
           {#if fillBad}<span class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</span>{/if}
@@ -906,7 +906,7 @@
       {:else}
         <div class="ro__bar ro__bar--offer">
           <span class="ro__offer">
-            <button type="button" class="ro__ask-go ro__ask-go--proposal" onclick={openFill} data-testid="ro-fill-open"
+            <button type="button" class="ro__ask-go ro__ask-go--quiet" onclick={openFill} data-testid="ro-fill-open"
               >{t('pass.fill', locale)}</button
             >
             <button type="button" class="ro__offer-no" onclick={() => (fillDismissed = true)}
@@ -1511,17 +1511,6 @@
       border-color: var(--border-color-dark);
       color: var(--text-color);
     }
-    .ro__ask--proposal {
-      border-color: var(--suggest-edge);
-      background: var(--suggest-wash);
-    }
-    .ro__ask-go--proposal {
-      min-block-size: 0;
-      padding: var(--space-2xs) var(--space-s);
-      background: var(--bg-ultra-light);
-      border-color: var(--suggest-edge);
-      color: var(--suggest-ink);
-    }
     .ro__offer {
       display: inline-flex;
       align-items: center;
@@ -1754,16 +1743,7 @@
       border-color: var(--surface-focus-rule);
       background: var(--surface-focus-act);
     }
-    .ro--focus .ro__ask--proposal {
-      border-color: var(--surface-focus-rule);
-      background: var(--suggest-on-focus);
-    }
     .ro--focus .ro__ask-go {
-      background: var(--surface-focus-act-commit);
-      border-color: var(--surface-focus-act-commit);
-      color: var(--surface-focus-act-commit-ink);
-    }
-    .ro--focus .ro__ask-go--proposal {
       background: var(--surface-focus-act-commit);
       border-color: var(--surface-focus-act-commit);
       color: var(--surface-focus-act-commit-ink);

@@ -1260,9 +1260,8 @@
       font-weight: 500;
     }
     .stay__chip--filled {
-      background: var(--suggest-wash);
-      border-color: var(--suggest-edge);
-      color: var(--suggest-ink);
+      border-color: var(--border-color-dark);
+      color: var(--text-color);
       font-weight: 500;
     }
 
@@ -1291,7 +1290,7 @@
       font-size: var(--text-xs);
       letter-spacing: 0;
       text-transform: none;
-      color: var(--suggest-ink);
+      color: var(--text-color);
       font-weight: 500;
     }
     .stay__room-row {
