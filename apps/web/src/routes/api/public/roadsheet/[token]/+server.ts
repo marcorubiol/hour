@@ -30,7 +30,7 @@ import {
   type PerformanceBundle,
   type RoadsheetPerson,
   type RoadsheetMaterial,
-  type RoadsheetRole,
+  type SheetRole,
   type RoadsheetTrip,
 } from '$lib/roadsheet';
 import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
@@ -43,7 +43,8 @@ import { annotateMoves, type LateMove, type PublicLate, type RoadsheetHolder } f
 const TOKEN = /^[0-9a-f]{40,128}$/i;
 
 type PublicBundle = {
-  role: Exclude<RoadsheetRole, 'full'>;
+  /** ADR-329: `wall` is the dressing-room screen's link: running order, show and venue only. */
+  role: Exclude<SheetRole, 'full'>;
   performance: Omit<PerformanceBundle['performance'], 'notes'>;
   project: { name: string; slug: string } | null;
   venue: PerformanceBundle['venue'];

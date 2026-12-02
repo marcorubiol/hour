@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roadsheetDay, type RoadsheetDayPoint } from './roadsheet-day';
 import { formatClock } from './datetime';
-import { glueUnits, isWall, msToNextMinute, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
+import { glueUnits, isWall, msToNextMinute, publicSheetPath, wallMode, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
 import type { Roadsheet, RoadsheetTrip } from './roadsheet';
 
 const TZ = 'Europe/Madrid';
@@ -328,5 +328,27 @@ describe('the clock reads the venue zone (review 6)', () => {
     const t = at('2026-12-05T23:10:00Z');
     expect(formatClock(t, 'es-ES', TZ)).toBe('00:10');
     expect(formatClock(t, 'es-ES', 'America/New_York')).toBe('18:10');
+  });
+});
+
+describe('wallMode: which links show the screen (review 14, ADR-329)', () => {
+  const q = (s: string) => new URLSearchParams(s);
+  it('the screen own link is always the screen, with or without ?pared=1', () => {
+    expect(wallMode('wall', false, q(''))).toBe('own');
+    expect(wallMode('wall', false, q('pared=1'))).toBe('own');
+  });
+  it('a role link opens it with ?pared=1, and only then', () => {
+    expect(wallMode('tech_manager', false, q('pared=1'))).toBe('from-sheet');
+    expect(wallMode('venue', false, q(''))).toBeNull();
+  });
+  it('a personal link never', () => {
+    expect(wallMode('performer', true, q('pared=1'))).toBeNull();
+  });
+});
+
+describe('publicSheetPath: the address a link is shared at', () => {
+  it('the screen link carries ?pared=1, the others do not', () => {
+    expect(publicSheetPath('abc', 'wall')).toBe('/public/roadsheet/abc?pared=1');
+    expect(publicSheetPath('abc', 'venue')).toBe('/public/roadsheet/abc');
   });
 });

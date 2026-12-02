@@ -24,6 +24,7 @@
   import { dayMonth, localDayISO } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
   import { shareExpired, shareLastDay, type RoadsheetShare } from '$lib/roadsheet';
+  import { publicSheetPath } from '$lib/roadsheet-wall';
   import type { TeamMember } from '$lib/roadsheet-late';
 
   interface Props {
@@ -45,7 +46,8 @@
     company?: { name: string; phone: string | null } | null;
   };
 
-  const PUBLIC_ROLES = ['venue', 'performer', 'tech_manager'] as const;
+  /** `wall` (ADR-329): the dressing-room screen's own link, the day and nothing else. */
+  const PUBLIC_ROLES = ['venue', 'performer', 'tech_manager', 'wall'] as const;
 
   /** The word for a road sheet role; the raw value with spaces if unknown. */
   function roleWord(r: string): string {
@@ -222,9 +224,9 @@
     return t(shareExpired(s.expires_at) ? 'roadsheet.link_expired' : 'roadsheet.link_expires', locale, { date: day });
   }
 
-  async function copyShare(token: string): Promise<void> {
+  async function copyShare(share: Pick<Share, 'token' | 'role'>): Promise<void> {
     addToast(
-      (await copyText(`${location.origin}/public/roadsheet/${token}`))
+      (await copyText(`${location.origin}${publicSheetPath(share.token, share.role)}`))
         ? { tone: 'success', message: t('roadsheet.link_copied', locale) }
         : { tone: 'danger', message: t('roadsheet.link_copy_failed', locale) },
     );
@@ -248,7 +250,7 @@
             {#if roleHint(r)}<span class="rsh__hint">{roleHint(r)}</span>{/if}
           </div>
           {#if live}
-            <Button size="s" variant="secondary" onclick={() => copyShare(live.token)}>
+            <Button size="s" variant="secondary" onclick={() => copyShare(live)}>
               {t('roadsheet.copy_link', locale)}
             </Button>
           {:else}
@@ -299,7 +301,7 @@
                 {#if m.role}<span class="rsh__hint">{crewRoleWord(m.role, locale)}</span>{/if}
               </div>
               {#if own}
-                <Button size="s" variant="secondary" onclick={() => copyShare(own.token)}>
+                <Button size="s" variant="secondary" onclick={() => copyShare(own)}>
                   {t('roadsheet.copy_link', locale)}
                 </Button>
               {:else}

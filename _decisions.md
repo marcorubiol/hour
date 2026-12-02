@@ -10668,3 +10668,28 @@ cabecera (la función nueva se puede quedar).
 4. **Aviso 30 min antes de llamada (ADR-146):** `preCallAlert` en `ahora.ts` / `DeskDay.svelte` comparte el hueco único de prisa de la tarjeta de Hoy cuando falta entre 1 y 30 min para la próxima parada/llamada y no hay aviso de salida activo, acompañado de una notificación local deduplicada si el permiso del navegador ya fue concedido.
 
 **Cómo se revierte.** Revertir los commits de Wave 1 y Wave 2; los rollbacks SQL aditivos están en `build/runbooks/rollback-20261202150000-bolo-status-change.sql` y `build/runbooks/rollback-20261202160000-date-poll.sql`. No cambia `CACHE_SCHEMA`.
+
+## [2026-12-02] ADR-329 · La pantalla de camerino tiene su propio enlace, de mínimo privilegio (214)
+
+**Contexto.** La pantalla de camerino (214, `?pared=1`) salía del mismo token que la hoja pública. Una tableta que se
+queda en el camerino con el enlace de dirección técnica, o con el personal de alguien, enseñaba con «Volver a la hoja»
+teléfonos, hotel, localizadores y «Llego tarde» en nombre de quien tuviera ese enlace (revisión de Neon, hallazgo 14).
+Ninguno de los tres papeles sirve: todos llevan reparto y equipo, y `venue` además la técnica y a quién llama la sala.
+
+**Decisión.**
+1. Papel nuevo `wall` en `roadsheet_share` (`20261202214000_roadsheet_wall_share.sql`). `get_public_roadsheet` le
+   devuelve sólo la escaleta de la función (con las horas que movió un «llego tarde»), el nombre de la obra y la sala
+   (nombre, ciudad, país y zona horaria); nada de reparto, equipo, contactos, técnica, logística, hospitalidad,
+   materiales, nota compartida, viajes, hoteles ni dirección. Nunca es personal (CHECK), así que no lleva `holder` ni
+   «Llego tarde».
+2. Se crea donde se comparten las hojas (`RoadsheetShare`, fila «pantalla de camerino», misma puerta
+   `edit:performance` y misma caducidad que los otros papeles) y se copia con `?pared=1`, para que el oscuro esté desde
+   el primer pintado. Abierta con ese enlace, la pared no tiene «Volver a la hoja».
+3. `?pared=1` sigue abriendo la pared desde un enlace de papel (con su vuelta a la hoja), pero un enlace personal nunca
+   la ofrece ni la abre (`wallMode`).
+4. `wall` no es un «ver como» del operador: queda fuera de `ROADSHEET_ROLES` (`SheetRole` lo añade sólo para la hoja
+   pública).
+
+**Cómo se revierte.** Revertir el commit; el rollback de la migración está en su cabecera (revocar los enlaces de pared
+y devolver las dos funciones y el CHECK). No cambia `CACHE_SCHEMA`: la clave y la forma de la respuesta pública son las
+mismas.

@@ -9,7 +9,9 @@
  *        needs it to build/copy the URL — it is not a secret FROM them),
  *        expired ones too, with `expires_at` (ADR-163 § 2): the screen says
  *        «caducó el …» and lets the date move.
- * POST → { role: venue|performer|tech_manager } → 201 with the new share.
+ * POST → { role: venue|performer|tech_manager|wall } → 201 with the new share.
+ * `wall` (ADR-329) is the dressing-room screen's link: the running order, the
+ * show and the venue, nothing else, and never a personal one.
  *
  * 121 B (ADR-183): a link can be someone's. GET also says whose each link
  * is (`person`) and who in the performance's team can get one (`team`,
@@ -36,7 +38,7 @@ import { json } from '$lib/server/http';
 import type { RoadsheetShare } from '$lib/roadsheet';
 
 const BodySchema = v.union([
-  v.object({ role: v.picklist(['venue', 'performer', 'tech_manager']) }),
+  v.object({ role: v.picklist(['venue', 'performer', 'tech_manager', 'wall']) }),
   v.object({ person_id: v.pipe(v.string(), v.uuid()) }),
 ]);
 
@@ -146,7 +148,7 @@ export const POST: RequestHandler = async ({ request, params, url, platform, loc
   }
   const parsed = v.safeParse(BodySchema, raw);
   if (!parsed.success) {
-    return json({ error: 'invalid_body', hint: 'role ∈ venue | performer | tech_manager, or person_id.' }, 400);
+    return json({ error: 'invalid_body', hint: 'role ∈ venue | performer | tech_manager | wall, or person_id.' }, 400);
   }
 
   try {

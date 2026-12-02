@@ -178,3 +178,19 @@ export const WALL_ROLE = 'wall';
 export function isWall(params: URLSearchParams): boolean {
   return params.get(WALL_PARAM) === '1';
 }
+
+/**
+ * WHICH LINKS SHOW THE SCREEN (ADR-329, review 14). The screen's own link
+ * (`wall`) is always the screen, with no sheet behind it. A role link may open
+ * it with `?pared=1` and go back to its sheet. A personal link never: on a
+ * shared tablet it would show that person's phones, hotel and «Llego tarde».
+ */
+export function wallMode(role: string | null | undefined, personal: boolean, params: URLSearchParams): 'own' | 'from-sheet' | null {
+  if (role === WALL_ROLE) return 'own';
+  return !personal && isWall(params) ? 'from-sheet' : null;
+}
+
+/** The address a link is shared at: the screen's own carries `?pared=1`, so it is dark from the first paint. */
+export function publicSheetPath(token: string, role: string): string {
+  return `/public/roadsheet/${token}${role === WALL_ROLE ? `?${WALL_PARAM}=1` : ''}`;
+}

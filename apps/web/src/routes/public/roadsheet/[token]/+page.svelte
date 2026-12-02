@@ -14,7 +14,9 @@
    *
    * 214: `?pared=1` is the same sheet as a dressing-room screen
    * (RoadsheetWall), for a tablet on the stand; a quiet link under the pass
-   * opens it, and the address is the link to share.
+   * opens it. ADR-329: the screen has its own link (`wall` role), which is
+   * the screen alone, with no sheet behind it; a personal link never offers
+   * or opens the screen (`wallMode`).
    */
 
   import { docTitle } from '$lib/doc-title';
@@ -26,7 +28,7 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
   import RoadsheetWall from '$lib/components/RoadsheetWall.svelte';
-  import { WALL_PARAM, WALL_REFRESH_MS, isWall, wallDay, wallLinkGone } from '$lib/roadsheet-wall';
+  import { WALL_PARAM, WALL_REFRESH_MS, wallDay, wallLinkGone, wallMode } from '$lib/roadsheet-wall';
   import { viewerTimeZone } from '$lib/datetime';
   import { ApiError } from '$lib/api';
   import { loadFailKind } from '$lib/load-fail';
@@ -56,6 +58,11 @@
     return (await res.json()) as Response;
   }
 
+  /** Whether this answer is drawn as the screen, and from where (`wallMode`). */
+  function modeOf(data: Response | undefined) {
+    return data ? wallMode(data.roadsheet.role, !!data.holder, page.url.searchParams) : null;
+  }
+
   const queryOptions = ownedStore(() => {
     const k = token;
     return {
@@ -65,7 +72,8 @@
       retry: false,
       // The screen on the stand reads the sheet again every two minutes while
       // it shows (TanStack stops in a hidden tab); the sheet in a hand does not.
-      refetchInterval: () => (isWall(page.url.searchParams) ? WALL_REFRESH_MS : false),
+      refetchInterval: (q: { state: { data?: Response } }) =>
+        modeOf(q.state.data) ? WALL_REFRESH_MS : false,
     };
   });
   const query = createQuery(queryOptions);
@@ -73,7 +81,8 @@
   let sheet = $derived($query.data?.roadsheet ?? null);
   let venueTz = $derived($query.data?.venue_timezone ?? null);
   let loading = $derived($query.isPending);
-  let wall = $derived(isWall(page.url.searchParams));
+  let mode = $derived(modeOf($query.data));
+  let wall = $derived(mode !== null);
   /* A link withdrawn while the screen shows says so on the next read (review
      3); a failed read keeps what it had, and the screen says how old it is. */
   let gone = $derived(
@@ -115,7 +124,13 @@
       {locale}
     />
   {:else if sheet && wall}
-    <RoadsheetWall {sheet} {venueTz} {locale} updatedAt={$query.dataUpdatedAt} backHref={page.url.pathname} />
+    <RoadsheetWall
+      {sheet}
+      {venueTz}
+      {locale}
+      updatedAt={$query.dataUpdatedAt}
+      backHref={mode === 'from-sheet' ? page.url.pathname : null}
+    />
   {:else if sheet}
     <PassSheet {sheet} {venueTz} {locale} {holder}>
       {#snippet late()}
@@ -131,7 +146,7 @@
         {/if}
       {/snippet}
     </PassSheet>
-    {#if hasDay}
+    {#if hasDay && !holder}
       <a class="prs__wall" href="?{WALL_PARAM}=1" title={t('wall.open_hint', locale)} data-testid="roadsheet-wall-open">
         {t('wall.open', locale)}
       </a>

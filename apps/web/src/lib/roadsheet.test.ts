@@ -203,6 +203,22 @@ describe('shared note and company contact (ADR-226)', () => {
   });
 });
 
+describe('buildRoadsheet — wall, the dressing-room screen link (ADR-329)', () => {
+  it('keeps the running order and the venue, and nothing else', () => {
+    const b: PerformanceBundle = {
+      ...bundle(),
+      performance: { ...bundle().performance, shared_note: 'Parking behind the hall' },
+      company_contact: { kind: 'company', name: 'La Cia', phone: '+34900000000' },
+    };
+    const sheet = buildRoadsheet(b, 'wall');
+    expect(sheet.schedule).not.toBeNull();
+    expect(sheet.venue).not.toBeNull();
+    for (const k of ['travel', 'stays', 'logistics', 'hospitality', 'technical', 'cast', 'crew', 'contacts', 'notes', 'assets', 'materials', 'company_contact', 'shared_note'] as const) {
+      expect(sheet[k], k).toBeNull();
+    }
+  });
+});
+
 describe('companyContactFor — who the venue calls (ADR-226)', () => {
   const team = [
     { person_id: 'pau', name: ' Pau Roca ' },

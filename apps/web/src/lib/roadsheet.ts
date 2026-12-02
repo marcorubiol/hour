@@ -62,6 +62,9 @@ import { roadsheetStay, type RoadsheetStay } from './stay';
 
 export const ROADSHEET_ROLES = ['full', 'venue', 'performer', 'tech_manager'] as const;
 export type RoadsheetRole = (typeof ROADSHEET_ROLES)[number];
+/** A sheet's role, the dressing-room screen's own link included (ADR-329):
+    `wall` is a public link only, never a «view as» of the operator. */
+export type SheetRole = RoadsheetRole | 'wall';
 
 type RoadsheetSection =
   | 'schedule'
@@ -78,7 +81,7 @@ type RoadsheetSection =
   | 'materials'
   | 'company_contact';
 
-export const ROLE_SECTIONS: Record<RoadsheetRole, readonly RoadsheetSection[]> = {
+export const ROLE_SECTIONS: Record<SheetRole, readonly RoadsheetSection[]> = {
   full: [
     'schedule',
     'venue',
@@ -97,9 +100,12 @@ export const ROLE_SECTIONS: Record<RoadsheetRole, readonly RoadsheetSection[]> =
   venue: ['schedule', 'venue', 'technical', 'cast', 'crew', 'materials', 'company_contact'],
   performer: ['schedule', 'venue', 'travel', 'logistics', 'hospitality', 'cast', 'crew', 'materials'],
   tech_manager: ['schedule', 'venue', 'travel', 'logistics', 'technical', 'cast', 'crew', 'assets', 'materials'],
+  // ADR-329: the running order, the show and the venue's name and zone (the
+  // base sends no address, capacity or contacts for it). Nothing else.
+  wall: ['schedule', 'venue'],
 };
 
-const PERSONAL_CONTACTS: ReadonlySet<RoadsheetRole> = new Set(['full', 'tech_manager']);
+const PERSONAL_CONTACTS: ReadonlySet<SheetRole> = new Set(['full', 'tech_manager']);
 
 /** Person subset as embedded by the detail endpoint. */
 export interface RoadsheetPerson {
@@ -401,7 +407,7 @@ export interface PerformanceBundle {
 }
 
 export interface Roadsheet {
-  role: RoadsheetRole;
+  role: SheetRole;
   sections: readonly RoadsheetSection[];
   title: string;
   performed_at: string;
@@ -530,7 +536,7 @@ function assetsBesideMaterials(assets: AssetEntry[], materials: readonly Roadshe
  * role's list come back null — the page renders only non-null sections,
  * and the server never ships the hidden data.
  */
-export function buildRoadsheet(bundle: PerformanceBundle, role: RoadsheetRole): Roadsheet {
+export function buildRoadsheet(bundle: PerformanceBundle, role: SheetRole): Roadsheet {
   const sections = ROLE_SECTIONS[role];
   const has = (s: RoadsheetSection) => sections.includes(s);
   const withContacts = PERSONAL_CONTACTS.has(role);
@@ -568,7 +574,8 @@ export function buildRoadsheet(bundle: PerformanceBundle, role: RoadsheetRole): 
     contacts:
       has('contacts') && bundle.programmer ? { programmer: bundle.programmer } : null,
     notes: has('notes') ? p.notes : null,
-    shared_note: p.shared_note?.trim() ? p.shared_note : null,
+    // Every role's but the screen's: a note to whoever receives the sheet is not for a wall (ADR-329).
+    shared_note: role !== 'wall' && p.shared_note?.trim() ? p.shared_note : null,
     company_contact: has('company_contact') ? (bundle.company_contact ?? null) : null,
     // An asset's note is the company's own (the sheet never draws it): only `full` carries it.
     assets: has('assets')
