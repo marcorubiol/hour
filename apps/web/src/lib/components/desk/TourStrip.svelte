@@ -19,9 +19,10 @@
    * is left dotted, today a ring) and under it the day's jump («Zaragoza a
    * Bilbao · unos 300 km»). 213b · the day after its last day the strip
    * stays, every day lived, and says its record with its door to Cuentas;
-   * neutral, no amber. 213c · stepping onto a day, its number travels from
-   * the pill to the piece (a View Transition); without the API, or with
-   * reduced motion, the change is dry.
+   * neutral, no amber. 213c · stepping onto a day, the piece fades from one
+   * day to the other (a View Transition; the piece shows no day number of
+   * its own for the pill's to fly to, so no morph); without the API, or
+   * with reduced motion, the change is dry.
    */
   import { tick } from 'svelte';
   import { formatDay, localeWeekdayShort } from '$lib/datetime';
@@ -108,40 +109,48 @@
   });
 
   function pick(d: TourStripDay) {
-    void travel(d.index, () => onselect(d.isToday ? null : d.iso));
+    // The day already shown: nothing to change, nothing to animate.
+    if (d.index === strip.activeIndex) return;
+    void travel(() => onselect(d.isToday ? null : d.iso));
   }
 
-  /* 213c · THE DAY'S NUMBER TRAVELS. One name, `tour-day`: on the pill's
-     number before, on the piece's eyebrow after (the piece is the strip's
-     next sibling, drawn by DeskDay; found by its test id, never touched).
-     The rest of the page swaps dry (the root's crossfade is off, tokens.css).
-     No API or reduced motion: the change alone. */
+  /* 213c · THE PIECE FADES TO THE DAY. One name, `tour-piece`, on the piece
+     before and after (it is the strip's sibling, drawn by DeskDay; found by
+     its test id, never touched). The rest of the page swaps dry (the root's
+     crossfade is off, tokens.css). No API or reduced motion: the change
+     alone. One flight at a time: a tap during one starts a new one, and
+     only the latest clears the name (`flight`), so a fast second tap never
+     loses its name to the first one's ending. */
   type Transitioning = Document & { startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> } };
   let nav: HTMLElement | undefined = $state();
-  async function travel(index: number, update: () => void) {
+  let flight = 0;
+  const piece = () =>
+    nav?.parentElement?.querySelector<HTMLElement>('[data-testid="desk-next"], [data-testid="desk-hollow"]') ?? null;
+  async function travel(update: () => void) {
     const doc = document as Transitioning;
-    const from = list?.querySelector<HTMLElement>(`[data-index="${index}"] .tour__num`);
+    const id = ++flight;
+    const from = piece();
     if (!from || typeof doc.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       update();
       return;
     }
     let to: HTMLElement | null = null;
-    from.style.viewTransitionName = 'tour-day';
+    from.style.viewTransitionName = 'tour-piece';
     try {
       await doc.startViewTransition(async () => {
-        from.style.viewTransitionName = '';
+        from.style.removeProperty('view-transition-name');
         update();
         await tick();
-        to =
-          nav?.parentElement?.querySelector<HTMLElement>('[data-testid="desk-next"] .piece__eye, [data-testid="desk-hollow"] .piece__eye') ??
-          null;
-        if (to) to.style.viewTransitionName = 'tour-day';
+        to = piece();
+        if (to && id === flight) to.style.viewTransitionName = 'tour-piece';
       }).finished;
     } catch {
       // A skipped transition (another on top, a hidden tab) has already applied the change.
     } finally {
-      from.style.viewTransitionName = '';
-      (to as HTMLElement | null)?.style.removeProperty('view-transition-name');
+      if (id === flight) {
+        from.style.removeProperty('view-transition-name');
+        (to as HTMLElement | null)?.style.removeProperty('view-transition-name');
+      }
     }
   }
   /* Arrow keys walk the days that step, like a tab list. */
@@ -176,7 +185,7 @@
         type="button"
         class="tour__back"
         data-testid="tour-back"
-        onclick={() => void travel(strip.todayIndex, () => onselect(null))}>{t('hoy.tour_back', locale)}</button
+        onclick={() => void travel(() => onselect(null))}>{t('hoy.tour_back', locale)}</button
       >
     {/if}
   </div>
@@ -401,18 +410,28 @@
     outline: var(--focus-width) solid var(--focus-color);
     outline-offset: var(--focus-offset);
   }
-  /* 213c · the number's flight: short, by token, no bounce. Reduced motion
-     never starts it (TourStrip checks first). */
-  :global(::view-transition-group(tour-day)) {
+  /* 213c · the piece's fade: short, by token, no bounce; the two days kept
+     at their own size, top-aligned, while the box settles on the new
+     height. Reduced motion never starts it (TourStrip checks first), and
+     the CSS says so too. */
+  :global(::view-transition-group(tour-piece)) {
     animation-duration: var(--morph-duration);
     animation-timing-function: var(--ease-smooth);
   }
-  :global(::view-transition-old(tour-day)),
-  :global(::view-transition-new(tour-day)) {
+  :global(::view-transition-old(tour-piece)),
+  :global(::view-transition-new(tour-piece)) {
     animation-duration: var(--morph-duration);
+    animation-timing-function: var(--ease-smooth);
     block-size: 100%;
     object-fit: none;
-    object-position: left center;
+    object-position: top;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(::view-transition-group(tour-piece)),
+    :global(::view-transition-old(tour-piece)),
+    :global(::view-transition-new(tour-piece)) {
+      animation: none;
+    }
   }
   .tour__days {
     display: flex;
