@@ -64,6 +64,9 @@ pnpm wrangler login
 
 # Set secrets
 pnpm wrangler secret put SUPABASE_SECRET_KEY
+# Opcional: caras sugeridas (ADR-328). Brave Search API con el plan de imágenes;
+# sin ella, «Buscar su cara» no aparece.
+pnpm wrangler secret put BRAVE_SEARCH_API_KEY
 
 # Deploy
 pnpm run deploy

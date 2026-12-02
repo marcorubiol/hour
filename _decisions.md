@@ -10850,3 +10850,45 @@ el rollback que lleva al pie, en este orden: `REVOKE UPDATE (mark_url)`, `DROP C
 FUNCTION set_workspace_person_face`, `DROP COLUMN workspace_person.face_url`, `DROP CONSTRAINT
 user_profile_avatar_url_own`. Se pierden las caras y símbolos puestos; los ficheros de R2 se quedan (su ruta es su
 contenido) y nada más los apunta. Volver a subir `CACHE_SCHEMA`.
+
+## [2026-12-02] ADR-328 · Caras sugeridas: Hour busca la cara de alguien de fuera en Brave y el espacio elige una, o ninguna (sigue a ADR-327 § 3; tarea 204, segunda parte)
+
+**Contexto.** ADR-327 dejó la cara de un contacto a mano y aplazó las sugerencias. Marco (02-12): que Hour sugiera la
+cara de una persona de fuera y él la confirme.
+
+**Decidido.**
+1. **Un gesto, nunca solo.** En el diálogo de editar persona, con la ficha sin cara, «Buscar su cara» pide hasta 6
+   candidatas y las enseña como propuestas de Hour (`Proposal`, ADR-326: azul, la `h·`, la cara en su círculo, sin
+   verbo). Tocar una la guarda; no elegir ninguna no deja rastro. Una línea discreta dice de dónde salen: «Fotos
+   encontradas en la web; elige solo si es esa persona».
+2. **Proveedor: Brave Search API, imágenes** (`/res/v1/images/search`, `X-Subscription-Token`, `safesearch=strict`).
+   La consulta la arma el servidor con el dossier, no la pantalla: nombre, organización y ciudad, entre comillas las
+   partes de varias palabras. La clave es el secreto de Wrangler `BRAVE_SEARCH_API_KEY` (`build/setup.md`); sin ella,
+   `GET …/face/suggest` dice `available: false` y el gesto no aparece.
+3. **Nada de Brave se guarda.** Se busca en cada gesto. Las miniaturas (solo de `imgs.search.brave.com`) las descarga el
+   servidor y viajan dentro de la respuesta como `data:` (la CSP de la app solo deja `img-src 'self' data:`; además, una
+   URL de fuera sería un píxel espía). La imagen original solo se descarga cuando se toca.
+4. **La descarga no es un proxy abierto.** Cada candidata lleva una firma HMAC (con la propia clave de Brave) de espacio,
+   persona, URL y caducidad (15 min); sin ella, 410. La descarga: solo http(s), sin credenciales ni puerto, fuera
+   `localhost`, `.local`, `.internal`, nombres sin punto, literales IPv6 y las IPv4 privadas, de bucle, de enlace local,
+   CGNAT y multicast (el parser ya normaliza `2130706433` y `0x7f.1`); cada redirección pasa el mismo filtro (3 como
+   mucho); solo JPEG, PNG, WebP o GIF; 3 MB y 8 s (las miniaturas, 250 KB y 5 s).
+5. **El recorte lo hace la pantalla, por el camino de la subida a mano.** Un Worker no decodifica imágenes, así que el
+   servidor devuelve la elegida y la pantalla la pasa por `uploadFace` (cuadrado del centro, 256 px, JPEG) a
+   `POST /api/persons/<id>/face`, que la guarda con `set_workspace_person_face`. Si la original no llega, se usa la
+   miniatura. La puerta y la escritura son las de ADR-327, ahora en `$lib/server/workspace-person-face.ts`.
+6. **Límite y puerta.** Las dos POST pasan antes la puerta de escribir la cara (quien no puede, 404, y Brave no se
+   pregunta). Búsquedas: 20 al día por espacio y 3 por persona (KV `RATE_LIMIT`, ventana fija; sin KV, sin límite,
+   como el resto). Cuenta la búsqueda que llegó a Brave, no la que falló.
+
+**Sin cambios de datos.** Ni migración, ni columna, ni `CACHE_SCHEMA`: la respuesta de la persona no cambia.
+
+**Construido.** `$lib/server/face-suggest.ts` (consulta, parser, filtro, descarga, firma), `api/persons/[key]/face/suggest`,
+`FacePick` (`suggest`), la ficha de persona, `face.suggest*` en es, ca, en y fr, `BRAVE_SEARCH_API_KEY` en `app.d.ts`.
+Tests sin red: parser, filtro (22 casos), descarga (tope, tipo, redirección a una privada) y el endpoint con `fetch`
+simulado (sin clave, búsqueda, puerta, límite, firma).
+
+**Queda fuera.** Probarlo con la clave de verdad (no hay); que funcione depende de que ADR-327 esté en producción.
+Elegir el encuadre (siempre el centro, como a mano).
+
+**Cómo se revierte.** Revertir el commit; y `wrangler secret delete BRAVE_SEARCH_API_KEY` si se puso.

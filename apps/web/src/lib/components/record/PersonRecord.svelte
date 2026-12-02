@@ -779,11 +779,12 @@
 
 <Dialog bind:open={editOpen} title={t('person.edit_title', locale, { name: file?.person.full_name ?? '' })} size="s">
   {#if file}
-    <!-- Their face, by hand and only here (ADR-327): never suggested, never set alone. -->
+    <!-- Their face, only here (ADR-327): by hand, or one Hour found and you chose (ADR-328); never set alone. -->
     <FacePick
       src={file.person.face_url}
       name={file.person.full_name}
       endpoint={`/api/persons/${file.person.id}/face?workspace_id=${contextWorkspaceId}`}
+      suggest={`/api/persons/${file.person.id}/face/suggest?workspace_id=${contextWorkspaceId}`}
       onchange={() => {
         void queryClient.invalidateQueries({ queryKey: ['person', contextWorkspaceId, slug] });
         void queryClient.invalidateQueries({ queryKey: ['call-targets'] });

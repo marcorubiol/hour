@@ -77,6 +77,12 @@ declare global {
      */
     GEOAPIFY_API_KEY?: string;
     TOMTOM_API_KEY?: string;
+    /**
+     * Caras sugeridas (ADR-328): secreto de Wrangler, Brave Search API
+     * (imágenes). Solo lo lee `api/persons/[key]/face/suggest`; nunca llega
+     * al cliente. Sin él, «Buscar su cara» no aparece.
+     */
+    BRAVE_SEARCH_API_KEY?: string;
     /** `geoapify` | `google` | `none`; sin él, el primero con clave. */
     MAPS_SEARCH_PROVIDER?: string;
     /** `tomtom` | `google` | `none`; sin él, el primero con clave. */
