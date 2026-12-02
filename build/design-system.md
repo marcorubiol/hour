@@ -98,7 +98,9 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Cuadrado = organización de fuera** (`ChatMonogram`): gris, con el dibujo de su tipo (`organization.kind`: sala,
   festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Un dibujo por tipo, no por
   organización. Sin logos.
-- **Sin caja = Hour:** la `h·` en azul de propuesta (ADR-322).
+- **Sin caja = Hour:** la `h·` en azul de propuesta (ADR-322). **Lo que Hour propone es una pieza** (`Proposal`,
+  ADR-326): azul de propuesta, la `h·` delante, solo lo propuesto («h· Festival») y nunca «Aplicar»; tocarla la aplica,
+  y su nombre accesible dice «Propuesta de Hour: … Aplicar».
 
 **El tono es del espectáculo y de nada más.** Ni la compañía ni la gente tienen tono; un día de una compañía en la
 Temporada se marca en tinta. **Tamaños:** las fichas bajan a 12 (mini); personas y organizaciones nunca por debajo de
@@ -281,7 +283,7 @@ su carga ni su prueba.
 | Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
 | Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
 | Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
-| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo | `--suggest-*` |
+| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo; con la `h·`, en `Proposal` (ADR-326) | `--suggest-*` |
 | Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
 | Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
 
@@ -363,7 +365,7 @@ lo que el tema punk no pueda decir sin tocar un componente es una regla mal escr
 
 Cada señal tiene una marca que no es color: falta = el aro punteado (`.missing-dot`); prisa = ámbar y un paso de peso
 (`--signal-urgent-weight`); ahora = la palabra «Ahora» con un paso de peso, y en la tira la raya gruesa; propuesto = la
-palabra («Propuesta de Hour», «propuesta»); equipo = candado y borde discontinuo (el único discontinuo); un choque dibujado en raya, su estilo
+`h·` de Hour (ADR-326; antes, la palabra «Propuesta»); equipo = candado y borde discontinuo (el único discontinuo); un choque dibujado en raya, su estilo
 de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tema en blanco y negro se lee igual.
 **Desde ADR-319:** «falta» lleva el aro siempre, también con prisa (el aro en ámbar y un paso más grueso, nunca un punto
 relleno), en la tarjeta y en la lista de la hoja; y un solo «ahora»: la etiqueta, el punto de la tarjeta, la parada de

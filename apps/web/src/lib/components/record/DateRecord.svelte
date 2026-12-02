@@ -26,6 +26,7 @@
   import FichaTalk from './FichaTalk.svelte';
   import TeamChatSheet from '$lib/components/TeamChatSheet.svelte';
   import MoreGlyph from '$lib/components/MoreGlyph.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
@@ -544,25 +545,23 @@
         <SavedLine saved={moneySaved} {locale} testid="trip-bolo-saved" />
       </div>
       {#if showTripBolo}
-        <div class="ficha-row" class:date-record__bolo--suggested={!tripBolo && Boolean(suggestedBolo)} data-slot="bolo" data-testid="trip-bolo">
+        <div class="ficha-row" data-slot="bolo" data-testid="trip-bolo">
           <span class="ficha-row__label">{t('perf.bolo', locale)}</span>
-          <span class="date-record__bolo-val" class:date-record__bolo-val--suggested={!tripBolo && Boolean(suggestedBolo)}>
+          <span class="date-record__bolo-val">
             {#if tripBolo}
               {boloLabel(tripBolo, locale)}
             {:else if suggestedBolo}
-              <span data-testid="trip-bolo-suggested">{boloLabel(suggestedBolo, locale)}</span>
+              <Proposal
+                what={boloLabel(suggestedBolo, locale)}
+                {locale}
+                data-testid="trip-bolo-confirm"
+                disabled={$bindBolo.isPending}
+                onclick={() => $bindBolo.mutate(suggestedBolo!.id)}
+                ><span data-testid="trip-bolo-suggested">{boloLabel(suggestedBolo, locale)}</span></Proposal
+              >
             {/if}
           </span>
           <span class="ficha-row__act">
-            {#if !tripBolo && suggestedBolo}
-              <button
-                type="button"
-                class="verb hit"
-                data-testid="trip-bolo-confirm"
-                disabled={$bindBolo.isPending}
-                onclick={() => $bindBolo.mutate(suggestedBolo!.id)}>{t('trip.bolo_confirm', locale)}</button
-              >
-            {/if}
             <Menu
               label={tripBolo ? t('trip.bolo_menu', locale, { bolo: boloLabel(tripBolo, locale) }) : t('trip.bolo_pick', locale)}
               align="end"
@@ -697,15 +696,6 @@
     .date-record__bolo-val {
       min-inline-size: 0;
       color: var(--heading-color);
-    }
-    .date-record__bolo--suggested {
-      padding-inline: var(--space-s);
-      border-radius: var(--radius-m);
-      border: var(--line-hairline) solid var(--suggest-edge);
-      background: var(--suggest-wash);
-    }
-    .date-record__bolo-val--suggested {
-      color: var(--suggest-ink);
     }
     .date-record__place-acts {
       display: flex;

@@ -53,7 +53,7 @@
   import { normPlace } from '$lib/places';
   import { isMeal } from '$lib/meal';
   import { LOCALES, type Locale, tHere, voiceHere } from '$lib/i18n';
-  import HourMark from './HourMark.svelte';
+  import Proposal from './Proposal.svelte';
   import { addToast } from './Toast.svelte';
   import {
     timeslotsFromSlots,
@@ -892,16 +892,14 @@
         <div class="ro__bar ro__bar--focus">
           <span class="ro__kicker">{t('planner.ro_title', locale)}</span>
           <span class="ro__bar-acts">
-            <button
-              type="button"
-              class="ro__suggest-btn"
+            <Proposal
+              what={ghostOffers.map((g) => `${g.label} ${g.clock}`).join(', ')}
+              {locale}
+              tone="focus"
               data-testid="ro-fill-open"
               disabled={waiting}
-              onclick={acceptOffer}
+              onclick={acceptOffer}>{ghostOffers.map((g) => g.clock).join(' · ')}</Proposal
             >
-              <HourMark size={13} />
-              <span>{t('ficha.use_schedule', locale)}</span>
-            </button>
             {@render quietAdd()}
           </span>
         </div>
@@ -1626,34 +1624,6 @@
     .ro--focus .ro__ghost-line:hover .hours__w {
       color: var(--surface-focus-muted);
       opacity: 1;
-    }
-    /* Blue Hour suggestion pill («Usar este horario»): --suggest-on-focus + --info edge. */
-    .ro__suggest-btn {
-      appearance: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: var(--space-2xs);
-      min-block-size: var(--control-size-s);
-      padding: 0 var(--space-s);
-      border: var(--line-hairline) solid color-mix(in oklch, var(--info) 52%, var(--surface-focus-rule));
-      border-radius: var(--radius-circle);
-      background: var(--suggest-on-focus);
-      color: var(--surface-focus-ink);
-      font: inherit;
-      font-size: var(--text-xs);
-      font-weight: 500;
-      line-height: 1;
-      cursor: pointer;
-      transition: background var(--transition), border-color var(--transition);
-    }
-    .ro__suggest-btn:hover:not(:disabled) {
-      background: color-mix(in oklch, var(--info) 48%, var(--surface-focus));
-      border-color: color-mix(in oklch, var(--info) 72%, var(--surface-focus-rule));
-    }
-    .ro__suggest-btn:disabled {
-      opacity: 0.45;
-      cursor: default;
     }
     .ro__bar-acts {
       display: inline-flex;

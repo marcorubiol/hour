@@ -5,14 +5,15 @@
    * and `/dev/cards`. Never invents hours:
    * - Without route + arrival deadline: one serene hairline time entry in
    *   Newsreader display serif with live parsed confirmation (`Poner 9h30`).
-   * - With route + arrival deadline: one tactile 1-tap proposal block
-   *   (`--suggest-*` + «Propuesta», Rules 20 & 23) with the proposed hour as
-   *   the single display figure, followed by a quiet «Otra hora» field below.
+   * - With route + arrival deadline: one 1-tap `Proposal` (ADR-326: the `h·`,
+   *   no verb) with the proposed hour as the single display figure, followed
+   *   by a quiet «Otra hora» field below.
    */
   import { countdownParts } from '$lib/ahora';
   import { dualTime, hourMark } from '$lib/datetime';
   import { typedHour, type RecommendedDeparture } from '$lib/departure';
   import { t, type Locale } from '$lib/i18n';
+  import Proposal from '$lib/components/Proposal.svelte';
 
   interface Props {
     day: string;
@@ -87,26 +88,21 @@
 <div class="dch" class:dch--rec={hasRec}>
   {#if rec && arriveBy}
     <div class="dch__rec">
-      <div class="dch__head">
-        <span class="dch__eye dch__eye--suggest">{t('departure.rec_eyebrow', locale)}</span>
-        <span class="dch__eye dch__eye--when">{t('departure.rec_arrive', locale, { time: fmtHour(arriveBy) })}</span>
-      </div>
-      <button
-        type="button"
+      <span class="dch__eye dch__eye--when">{t('departure.rec_arrive', locale, { time: fmtHour(arriveBy) })}</span>
+      <Proposal
+        what={fmtHour(rec.at)}
+        {locale}
+        shape="block"
         class="dch__pick"
         disabled={busy}
-        aria-label={t('departure.other_set_at', locale, { time: fmtHour(rec.at) })}
         onclick={() => onpick(rec.at)}
         data-testid="trip-departure-chip"
       >
-        <span class="dch__pick-body">
-          <span class="dch__pick-hour">{fmtHour(rec.at)}</span>
-          <span class="dch__pick-why"
-            >{t(rec.withStops ? 'departure.rec_stops' : 'departure.rec_margin', locale, { dur: durLabel(rec.durationMin) })}</span
-          >
-        </span>
-        <span class="dch__pick-act" aria-hidden="true">{t('departure.other_set', locale)}</span>
-      </button>
+        <span class="dch__pick-hour">{fmtHour(rec.at)}</span>
+        <span class="dch__pick-why"
+          >{t(rec.withStops ? 'departure.rec_stops' : 'departure.rec_margin', locale, { dur: durLabel(rec.durationMin) })}</span
+        >
+      </Proposal>
     </div>
   {/if}
 
@@ -173,13 +169,6 @@
       gap: var(--space-s);
     }
 
-    .dch__head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: var(--space-s);
-    }
-
     /* Data metadata eyebrows stay in Hour's margin voice (Rule 11). */
     .dch__eye {
       display: block;
@@ -190,10 +179,6 @@
       text-transform: uppercase;
       color: var(--text-muted);
       line-height: 1.3;
-    }
-
-    .dch__eye--suggest {
-      color: var(--suggest-ink);
     }
 
     .dch__eye--when {
@@ -212,49 +197,11 @@
       line-height: 1.35;
     }
 
-    /* 1-tap suggested departure block (Rules 20 & 23): negative inline margin
-       keeps its text on the exact same left axis as the eyebrow and field. */
-    .dch__pick {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: var(--space-xs) var(--space-m);
+    /* The proposal keeps its text on the same left axis as the eyebrow and
+       field: a negative inline margin the size of its padding. */
+    .dch__rec :global(.dch__pick) {
       inline-size: calc(100% + 2 * var(--space-s));
       margin-inline: calc(-1 * var(--space-s));
-      min-block-size: var(--piece-control);
-      padding: var(--space-s);
-      border: var(--line-hairline) solid var(--suggest-edge);
-      border-radius: var(--btn-border-radius);
-      background: var(--suggest-wash);
-      color: inherit;
-      font-family: inherit;
-      text-align: start;
-      text-decoration: none;
-      cursor: pointer;
-      transition:
-        background var(--transition),
-        border-color var(--transition);
-    }
-
-    .dch__pick:hover:not(:disabled) {
-      background: color-mix(in oklch, var(--suggest-wash), var(--suggest-ink) 7%);
-      border-color: color-mix(in oklch, var(--suggest-ink) 45%, var(--border-color-light));
-    }
-
-    .dch__pick:focus-visible {
-      outline: var(--focus-width) solid var(--focus-color);
-      outline-offset: var(--focus-offset);
-    }
-
-    .dch__pick:disabled {
-      opacity: var(--disabled-opacity);
-      cursor: default;
-    }
-
-    .dch__pick-body {
-      display: grid;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
     }
 
     .dch__pick-hour {
@@ -264,20 +211,12 @@
       line-height: 1.1;
       letter-spacing: var(--heading-letter-spacing);
       font-variant-numeric: tabular-nums;
-      color: var(--heading-color);
     }
 
     .dch__pick-why {
       font-size: var(--text-s);
       line-height: 1.35;
       color: var(--text-muted);
-    }
-
-    .dch__pick-act {
-      font-size: var(--text-s);
-      font-weight: var(--piece-act-weight);
-      color: var(--suggest-ink);
-      white-space: nowrap;
     }
 
     /* Editorial hairline time entry (ADR-139 p4). */

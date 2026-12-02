@@ -21,6 +21,7 @@
   import { CREATED_TOAST_MS, toastCreated } from '$lib/created';
   import { addToast } from '$lib/components/Toast.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import RecordHead from '$lib/components/RecordHead.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
@@ -436,14 +437,7 @@
       {#snippet facts()}
         {#if kindWord}<span>{kindWord}</span>{:else if kindGuess && !$applyKind.isPending}
           {@const word = t(`organization.kind_${kindGuess}`, locale)}
-          <span class="kind-guess" data-testid="organization-kind-guess"
-            >{t('organization.kind_suggest', locale, { kind: word })}<button
-              type="button"
-              class="kind-guess__apply hit"
-              aria-label={t('organization.kind_apply_aria', locale, { kind: word, name: org!.name })}
-              onclick={() => $applyKind.mutate(kindGuess!)}>{t('organization.kind_apply', locale)}</button
-            ></span
-          >
+          <Proposal what={word} {locale} data-testid="organization-kind-guess" onclick={() => $applyKind.mutate(kindGuess!)} />
         {/if}
         {#if placeLine}<span>{placeLine}</span>{/if}
         {#if org!.email}<a href={`mailto:${org!.email}`}>{org!.email}</a>{/if}
@@ -596,26 +590,6 @@
 
 <style>
   @layer components {
-    /* The type the name suggests (205, ADR-325): Hour's proposal voice. */
-    .kind-guess {
-      display: inline-flex;
-      align-items: baseline;
-      gap: var(--space-xs);
-      padding: 0 var(--space-xs);
-      color: var(--suggest-ink);
-      background: var(--suggest-wash);
-      border: var(--line-hairline) solid var(--suggest-edge);
-      border-radius: var(--radius-s);
-    }
-    .kind-guess__apply {
-      padding: 0;
-      color: var(--suggest-ink);
-      background: none;
-      border: 0;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
     .organization__section {
       display: flex;
       flex-direction: column;

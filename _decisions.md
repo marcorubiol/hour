@@ -10766,3 +10766,32 @@ emoji (206).
 **Sin cambios de datos.** Sin migración ni `CACHE_SCHEMA`: no cambia la forma de nada que se guarde.
 
 **Cómo se revierte.** Revertir el commit: función, test, dos componentes, la validación del lote y las claves de i18n.
+
+## [2026-12-02] ADR-326 · Lo que Hour propone: azul, la `h·` y sin «Aplicar» (enmienda ADR-322 § 4 y ADR-325 § 2)
+
+**Contexto.** Marco (02-12, literal): «lo que nosotros proponemos sale en azul con el logo nuestro sin la palabra
+aplicar». Cada superficie dibujaba su propuesta a su manera: «Propuesta: Festival · Aplicar», la píldora «Usar este
+horario», los hoteles con «Elegir», la salida con «Propuesta» y «Poner», el bolo del viaje con «Es de este bolo» al
+lado, el alojamiento con «Buscar». La `h·` (ADR-322 § 4) salía en unas sí y en otras no.
+
+**Decidido.**
+1. **Una pieza** (`Proposal.svelte`): lo que Hour propone (no lo que la persona escribió) se dibuja en el azul de
+   propuesta (`--suggest-*`; sobre la tarjeta oscura del día, `--suggest-on-focus`) con la `h·` delante y solo lo
+   propuesto: «h· Festival», «h· 18h30 · 20h00», «h· Hotel Ibis Girona». Ni «Aplicar» ni «Usar este horario» ni
+   ningún verbo de aceptar, en ningún idioma.
+2. **La propuesta entera es el botón:** tocarla la aplica. Si una superficie necesita algo más (descartar, escribir
+   otra cosa), se queda al lado, pero aceptar es tocar la propuesta.
+3. **Accesible:** la `h·` es decorativa; el nombre accesible lo dice entero, «Propuesta de Hour: Festival. Aplicar»
+   (`proposal.aria`, en es, ca, en y fr).
+4. **Dónde:** el tipo de la organización (conversación y ficha), la escaleta del día (las horas que faltan), los
+   hoteles del alojamiento, la sugerencia de alojamiento de la ficha («Alojamiento: dormís fuera»), la hora de salida
+   propuesta y el bolo propuesto de un viaje (ficha del viaje y extremos de la ficha de la función).
+5. **Lo que no es propuesta no se toca:** `--suggest-*` también pinta avisos y estados (el rider desactualizado, el
+   resaltado de un mensaje, los fijados de un grupo, lo que el texto entendió al crear, las suposiciones de las
+   importaciones, la columna propuesta del CSV, los campos ya rellenos del alojamiento). Siguen como estaban.
+6. **Regla 23 (ningún estado solo por color):** la marca de lo propuesto que no es color pasa a ser la `h·`, no la
+   palabra «Propuesta».
+
+**Sin cambios de datos.** Ni migración ni `CACHE_SCHEMA`.
+
+**Cómo se revierte.** Revertir el commit: el componente, las superficies, las claves de i18n y estas líneas.

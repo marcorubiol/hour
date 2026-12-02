@@ -91,7 +91,7 @@
   import FichaPapers, { type FichaMaterial } from './FichaPapers.svelte';
   import FichaExpenses from './FichaExpenses.svelte';
   import FichaDossier, { type DossierCell, type DossierSectionKey } from './FichaDossier.svelte';
-  import HourMark from '$lib/components/HourMark.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import ExpenseDialog from '$lib/components/ExpenseDialog.svelte';
   import type { ExpenseAnchor, ExpenseItem } from '$lib/expense';
   import type { RiderDiff, RiderVersion } from '$lib/rider-version';
@@ -2255,13 +2255,14 @@
           <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
           <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
           {#if item.trip.link_source === 'suggested' && canBindTrips}
-            <button
-              type="button"
-              class="perf__bookend-confirm"
+            <Proposal
+              what={t('trip.bolo_confirm', locale)}
+              {locale}
+              tone="focus"
               data-testid="perf-trip-bind"
               disabled={$bindTripMutation.isPending}
-              onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
-            >
+              onclick={() => $bindTripMutation.mutate(item.trip.id)}
+            />
           {/if}
         </span>
       {/each}
@@ -2293,13 +2294,14 @@
           <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></svg>
           <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
           {#if item.trip.link_source === 'suggested' && canBindTrips}
-            <button
-              type="button"
-              class="perf__bookend-confirm"
+            <Proposal
+              what={t('trip.bolo_confirm', locale)}
+              {locale}
+              tone="focus"
               data-testid="perf-trip-bind"
               disabled={$bindTripMutation.isPending}
-              onclick={() => $bindTripMutation.mutate(item.trip.id)}>{t('trip.bolo_confirm', locale)}</button
-            >
+              onclick={() => $bindTripMutation.mutate(item.trip.id)}
+            />
           {/if}
         </span>
       {/each}
@@ -2353,10 +2355,15 @@
           </div>
         {/if}
         {#if staySuggest}
-          <p class="perf__stay-suggest" data-testid="perf-stay-suggest">
-            <span class="perf__stay-suggest-label"><HourMark size={13} /><span>{t('ficha.stay_suggest', locale)}</span></span>
-            <button type="button" class="perf__stay-suggest-go" onclick={openStayDraft}>{t('ficha.stay_suggest_act', locale)}</button>
-          </p>
+          <Proposal
+            what={t('ficha.stay_suggest', locale)}
+            {locale}
+            tone="focus"
+            shape="block"
+            class="perf__stay-suggest"
+            data-testid="perf-stay-suggest"
+            onclick={openStayDraft}
+          />
         {/if}
         <RunningOrder
           target="performance"
@@ -3344,42 +3351,12 @@
       text-transform: uppercase;
       color: var(--text-faint);
     }
-    /* «Dormís fuera · ¿Añadir alojamiento?» (Marco, 01-12): a trip of this
-       performance sleeps away and no stay is written. A blue proposal in the
-       dark card (--suggest-*): nothing is written until «Buscar» opens the form. */
-    .perf__stay-suggest {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-xs) var(--space-s);
-      margin: 0 0 var(--space-s);
-      padding: var(--space-xs) var(--space-s);
-      border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--btn-border-radius);
-      background: var(--suggest-on-focus);
-      color: var(--surface-focus-ink);
+    /* «Alojamiento: dormís fuera» (Marco, 01-12; ADR-326): a trip of this
+       performance sleeps away and no stay is written. A Proposal on the dark
+       card: touching it opens the form, nothing is written before. */
+    :global(.perf__stay-suggest) {
+      margin-block-end: var(--space-s);
       font-size: var(--text-s);
-    }
-    .perf__stay-suggest-go {
-      min-block-size: max(var(--control-size-s), var(--touch-target));
-      padding-inline: var(--space-m);
-      border: var(--line-hairline) solid var(--surface-focus-act-commit);
-      border-radius: var(--btn-border-radius);
-      background: var(--surface-focus-act-commit);
-      color: var(--surface-focus-act-commit-ink);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background var(--transition);
-    }
-    .perf__stay-suggest-go:hover {
-      background: var(--surface-focus-act-commit-hover);
-    }
-    .perf__stay-suggest-label {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-xs);
     }
     /* Chronological dark-spine bookends (Ida above; Alojamiento & Vuelta below) */
     .perf__bookend-btn,
@@ -3421,17 +3398,6 @@
     }
     .perf__bookend-link:hover {
       color: var(--surface-focus-ink);
-    }
-    .perf__bookend-confirm {
-      appearance: none;
-      padding: 0 var(--space-xs);
-      border: var(--line-hairline) solid var(--surface-focus-rule);
-      border-radius: var(--radius-circle);
-      background: var(--suggest-on-focus);
-      color: var(--surface-focus-ink);
-      font: inherit;
-      font-size: var(--text-2xs);
-      cursor: pointer;
     }
     .perf__bookend-ico {
       inline-size: 0.85rem;

@@ -52,6 +52,7 @@
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
   import { retryLoad } from '$lib/load-fail';
   import RecordState from '$lib/components/RecordState.svelte';
+  import Proposal from '$lib/components/Proposal.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { chatWho } from '$lib/chat-row';
@@ -602,15 +603,13 @@
       <span class="chat__kind-q">{q}</span>
       {#if kindGuess}
         {@const word = t(`organization.kind_${kindGuess}`, locale)}
-        <span class="chat__kind-guess" data-testid="conversation-kind-guess"
-          ><span class="chat__kind-guess-word">{t('organization.kind_suggest', locale, { kind: word })}</span><button
-            type="button"
-            class="chat__kind-guess-apply hit"
-            disabled={$setKind.isPending}
-            aria-label={t('organization.kind_apply_aria', locale, { kind: word, name: conv!.organization!.name })}
-            onclick={() => $setKind.mutate(kindGuess!)}>{t('organization.kind_apply', locale)}</button
-          ></span
-        >
+        <Proposal
+          what={word}
+          {locale}
+          data-testid="conversation-kind-guess"
+          disabled={$setKind.isPending}
+          onclick={() => $setKind.mutate(kindGuess!)}
+        />
       {/if}
       {#each ASKED_KINDS.filter((k) => k !== kindGuess) as k (k)}
         <button type="button" class="chat__kind-act hit" disabled={$setKind.isPending} onclick={() => $setKind.mutate(k)}
@@ -1267,27 +1266,6 @@
     .chat__kind-later {
       color: var(--text-faint);
       text-decoration: none;
-    }
-    /* The type the name suggests (205, ADR-325): Hour's proposal voice, the
-       answer one touch away; the other answers stay quiet beside it. */
-    .chat__kind-guess {
-      display: inline-flex;
-      align-items: baseline;
-      gap: var(--space-xs);
-      padding: 0 var(--space-xs);
-      color: var(--suggest-ink);
-      background: var(--suggest-wash);
-      border: var(--line-hairline) solid var(--suggest-edge);
-      border-radius: var(--radius-s);
-    }
-    .chat__kind-guess-apply {
-      padding: 0;
-      color: var(--suggest-ink);
-      background: none;
-      border: 0;
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
     }
     .chat__kindline {
       display: none;
