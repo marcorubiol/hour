@@ -3,12 +3,16 @@
  * sets, its arc through a performance, and the sentence that decides where
  * the audience sits. Pure; computed on the device, nothing asked of anyone.
  *
- * Position and rise/set follow SunCalc (Vladimir Agafonkin, BSD-2-Clause,
- * after the formulas of https://aa.quae.nl/en/reken/zonpositie.html): a
- * minute or so against NOAA's tables, far better than a phone's compass.
+ * Position follows NOAA's solar calculator (gml.noaa.gov/grad/solcalc,
+ * after Meeus, «Astronomical Algorithms»): a hundredth of a degree. The
+ * first pass used SunCalc's shorter series, which this decade drifts up to
+ * 0.2°: a minute in Madrid, five far north, where the sun sets slantwise.
+ * Sunrise and sunset are found on that position itself (`crossing`).
  * Angles out are compass degrees: azimuth from north, clockwise (90 = east);
  * altitude above the horizon (negative = below).
  */
+
+import { instantToWallClock, wallClockToInstant } from '$lib/datetime';
 
 export interface SunPoint {
   /** Compass degrees from north, clockwise, 0..360. */
@@ -19,37 +23,43 @@ export interface SunPoint {
 
 const RAD = Math.PI / 180;
 const DAY_MS = 86_400_000;
-const J1970 = 2_440_588;
-const J2000 = 2_451_545;
-const OBLIQUITY = RAD * 23.4397;
-const J0 = 0.0009;
-/** The sun's top touching the horizon, refraction included. */
-const SUNSET_ALT = -0.833;
-
-const toDays = (ms: number) => ms / DAY_MS - 0.5 + J1970 - J2000;
-const fromJulian = (j: number) => (j + 0.5 - J1970) * DAY_MS;
-
-function sunCoords(d: number): { dec: number; ra: number; M: number; L: number } {
-  const M = RAD * (357.5291 + 0.98560028 * d);
-  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
-  const L = M + C + RAD * 102.9372 + Math.PI;
-  const dec = Math.asin(Math.sin(L) * Math.sin(OBLIQUITY));
-  const ra = Math.atan2(Math.sin(L) * Math.cos(OBLIQUITY), Math.cos(L));
-  return { dec, ra, M, L };
-}
+/**
+ * The sun's top touching the horizon, refraction included: the one line
+ * between up and down for everything (the sunset, the sentence, the disc,
+ * the arc, the marks), so they never disagree near the sunset.
+ */
+export const SUNSET_ALT = -0.833;
 
 const norm360 = (deg: number) => ((deg % 360) + 360) % 360;
 
-/** Where the sun is at an instant, seen from a point. */
+/** The sun's declination (radians) and the equation of time (minutes) at an instant (NOAA's sheet). */
+function solar(ms: number): { dec: number; eqTime: number } {
+  const T = (ms / DAY_MS + 2_440_587.5 - 2_451_545) / 36_525;
+  const L0 = norm360(280.46646 + T * (36000.76983 + T * 0.0003032)) * RAD;
+  const M = (357.52911 + T * (35999.05029 - 0.0001537 * T)) * RAD;
+  const e = 0.016708634 - T * (0.000042037 + 0.0000001267 * T);
+  const C = Math.sin(M) * (1.914602 - T * (0.004817 + 0.000014 * T)) + Math.sin(2 * M) * (0.019993 - 0.000101 * T) + Math.sin(3 * M) * 0.000289;
+  const omega = (125.04 - 1934.136 * T) * RAD;
+  const lambda = (L0 / RAD + C - 0.00569 - 0.00478 * Math.sin(omega)) * RAD;
+  const eps0 = 23 + (26 + (21.448 - T * (46.815 + T * (0.00059 - T * 0.001813))) / 60) / 60;
+  const eps = (eps0 + 0.00256 * Math.cos(omega)) * RAD;
+  const dec = Math.asin(Math.sin(eps) * Math.sin(lambda));
+  const y = Math.tan(eps / 2) ** 2;
+  const eqTime =
+    (4 / RAD) *
+    (y * Math.sin(2 * L0) - 2 * e * Math.sin(M) + 4 * e * y * Math.sin(M) * Math.cos(2 * L0) - 0.5 * y * y * Math.sin(4 * L0) - 1.25 * e * e * Math.sin(2 * M));
+  return { dec, eqTime };
+}
+
+/** Where the sun is at an instant, seen from a point (refraction left out: the sunset's −0.833° holds it). */
 export function sunAt(atMs: number, lat: number, lng: number): SunPoint {
-  const lw = RAD * -lng;
   const phi = RAD * lat;
-  const d = toDays(atMs);
-  const c = sunCoords(d);
-  const H = RAD * (280.16 + 360.9856235 * d) - lw - c.ra;
-  // SunCalc's azimuth counts from the south, westward: +180 is the compass.
-  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(c.dec) * Math.cos(phi));
-  const alt = Math.asin(Math.sin(phi) * Math.sin(c.dec) + Math.cos(phi) * Math.cos(c.dec) * Math.cos(H));
+  const { dec, eqTime } = solar(atMs);
+  const minutesUtc = ((atMs / 60_000) % 1440 + 1440) % 1440;
+  const H = ((minutesUtc + eqTime + 4 * lng) / 4 - 180) * RAD;
+  // Counted from the south, westward: +180 is the compass.
+  const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
+  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
   return { azimuth: norm360(az / RAD + 180), altitude: alt / RAD };
 }
 
@@ -60,29 +70,49 @@ export interface SunDay {
   noon: number;
 }
 
+const isUp = (ms: number, lat: number, lng: number) => sunAt(ms, lat, lng).altitude > SUNSET_ALT;
+
+/**
+ * The first instant from `fromMs` (forward with `dir` 1, backward with −1,
+ * up to 12 h) where the sun crosses `SUNSET_ALT`, to the second; null when
+ * it does not. Sampled every 5 min, then halved: SunCalc's closed formula
+ * assumes the sun's declination fixed through the day, which far north
+ * (Tromsø in May) misses the sunset by twenty minutes.
+ */
+function crossing(fromMs: number, dir: 1 | -1, lat: number, lng: number): number | null {
+  const was = isUp(fromMs, lat, lng);
+  const step = dir * 5 * 60_000;
+  for (let i = 1; i <= 144; i++) {
+    const at = fromMs + i * step;
+    if (isUp(at, lat, lng) === was) continue;
+    let [a, b] = [at - step, at];
+    while (Math.abs(b - a) > 1_000) {
+      const m = (a + b) / 2;
+      if (isUp(m, lat, lng) === was) a = m;
+      else b = m;
+    }
+    return Math.round((a + b) / 2);
+  }
+  return null;
+}
+
 /**
  * Sunrise, solar noon and sunset of a calendar day (`YYYY-MM-DD`) at a
  * point. The day is the one whose solar noon falls nearest that date's noon
- * at that longitude, so a show at 23h still reads its own evening.
+ * at that longitude, so a show at 23h still reads its own evening: the
+ * sunrise is the last crossing before that noon, the sunset the first after.
+ * Null when the sun does not cross the horizon within 12 h of noon (the
+ * polar day, or the polar night when it is down at noon).
  */
 export function sunDay(day: string, lat: number, lng: number): SunDay {
   const [y, m, dd] = day.split('-').map(Number);
-  const localNoon = Date.UTC(y, m - 1, dd, 12) - (lng / 15) * 3_600_000;
-  const lw = RAD * -lng;
-  const phi = RAD * lat;
-  const d = toDays(localNoon);
-  const n = Math.round(d - J0 - lw / (2 * Math.PI));
-  const ds = J0 + lw / (2 * Math.PI) + n;
-  const M = RAD * (357.5291 + 0.98560028 * ds);
-  const { dec, L } = sunCoords(ds);
-  const jNoon = J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
-  const cosW = (Math.sin(RAD * SUNSET_ALT) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-  if (cosW < -1 || cosW > 1) return { rise: null, set: null, noon: fromJulian(jNoon) };
-  const w = Math.acos(cosW);
-  const a = J0 + (w + lw) / (2 * Math.PI) + n;
-  const jSet = J2000 + a + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
-  const jRise = jNoon - (jSet - jNoon);
-  return { rise: fromJulian(jRise), set: fromJulian(jSet), noon: fromJulian(jNoon) };
+  const midnight = Date.UTC(y, m - 1, dd);
+  // Solar noon: 12h of the sun's own clock at that longitude, twice to settle.
+  let noon = midnight + (720 - 4 * lng) * 60_000;
+  for (let i = 0; i < 2; i++) noon = midnight + (720 - 4 * lng - solar(noon).eqTime) * 60_000;
+  noon = Math.round(noon);
+  if (!isUp(noon, lat, lng)) return { rise: null, set: null, noon };
+  return { rise: crossing(noon, -1, lat, lng), set: crossing(noon, 1, lat, lng), noon };
 }
 
 export interface ArcSample extends SunPoint {
@@ -152,9 +182,17 @@ export interface SunRead {
   side: SunSide | null;
   /** Until when that side lasts, within `untilMs`; null if it lasts past it. */
   until: number | null;
-  /** The side ends because the sun sets (then `until` is the sunset). */
+  /** The side ends because the sun sets (then `until` is the sunset itself). */
   untilSet: boolean;
+  /**
+   * When the sun is not in anyone's eyes now but will be before `untilMs`:
+   * from when, on which side, and until when (null: past `untilMs`). What
+   * the sentence adds, «…y desde las 19h, de cara al público».
+   */
+  next: { side: 'audience' | 'stage'; from: number; until: number | null; untilSet: boolean } | null;
 }
+
+const glares = (side: SunSide | null): side is 'audience' | 'stage' => side === 'audience' || side === 'stage';
 
 /**
  * The reading for an instant: where the sun is, how it falls on the
@@ -172,19 +210,30 @@ export function readSun(q: {
   /** The day's sunset, to say «hasta la puesta». */
   setMs?: number | null;
 }): SunRead {
+  const sideAt = (at: number) => sunSide(sunAt(at, q.lat, q.lng), q.facing);
+  // The end of a side from `from`: the first minute it is another, else null.
+  const endOf = (side: SunSide, from: number): { until: number | null; untilSet: boolean } => {
+    for (let at = from + 60_000; at <= q.untilMs; at += 60_000) {
+      if (sideAt(at) === side) continue;
+      // A side that ends within two minutes of the sunset ends at the sunset (the sentence names it).
+      const atSet = q.setMs != null && Math.abs(at - q.setMs) <= 120_000;
+      return { until: atSet ? q.setMs! : at, untilSet: atSet };
+    }
+    return { until: null, untilSet: false };
+  };
   const sun = sunAt(q.atMs, q.lat, q.lng);
   const side = sunSide(sun, q.facing);
-  let until: number | null = null;
-  if (side && side !== 'down') {
+  const { until, untilSet } = side && side !== 'down' ? endOf(side, q.atMs) : { until: null, untilSet: false };
+  let next: SunRead['next'] = null;
+  if (!glares(side) && q.facing != null) {
     for (let at = q.atMs + 60_000; at <= q.untilMs; at += 60_000) {
-      if (sunSide(sunAt(at, q.lat, q.lng), q.facing) !== side) {
-        until = at;
-        break;
-      }
+      const s = sideAt(at);
+      if (!glares(s)) continue;
+      next = { side: s, from: at, ...endOf(s, at) };
+      break;
     }
   }
-  const untilSet = until != null && q.setMs != null && Math.abs(until - q.setMs) <= 120_000;
-  return { at: q.atMs, sun, wind: windOf(sun.azimuth), low: sun.altitude < LOW_ALT, side, until, untilSet };
+  return { at: q.atMs, sun, wind: windOf(sun.azimuth), low: sun.altitude < LOW_ALT, side, until, untilSet, next };
 }
 
 /**
@@ -211,4 +260,89 @@ export function polar(p: SunPoint, r: number): { x: number; y: number } {
 /** A bearing from a point on the plan (x right, y down), for dragging the arrow. */
 export function bearingFrom(dx: number, dy: number): number {
   return Math.round(norm360(Math.atan2(dx, -dy) / RAD)) % 360;
+}
+
+/**
+ * Where the sun's start is read when the performance has no start time:
+ * 20h on its day in the venue's clock (an evening show), not 20h UTC, which
+ * opens at 22h in Barcelona and on the next day in Tokyo.
+ */
+export function defaultStart(day: string, tz: string): number {
+  const iso = wallClockToInstant(`${day}T20:00`, tz);
+  return iso ? Date.parse(iso) : Date.parse(`${day}T20:00:00Z`);
+}
+
+/**
+ * The whole hours of the venue's clock from `fromMs` to `toMs` (both in):
+ * the dots on the arc. Aligned to the zone, so Kolkata or Adelaide (half an
+ * hour off UTC) get 19h and 20h, not 19h30 and 20h30.
+ */
+export function wholeHours(fromMs: number, toMs: number, tz: string): number[] {
+  const out: number[] = [];
+  if (!(toMs >= fromMs)) return out;
+  const minute = Number(instantToWallClock(new Date(fromMs).toISOString(), tz).slice(14, 16));
+  let first = Math.floor(fromMs / 60_000) * 60_000 + ((60 - minute) % 60) * 60_000;
+  if (first < fromMs) first += 3_600_000;
+  for (let at = first; at <= toMs; at += 3_600_000) out.push(at);
+  return out;
+}
+
+export type SunMarkKey = 'load_in' | 'start' | 'load_out' | 'set';
+
+export interface SunMark extends SunPoint {
+  key: SunMarkKey;
+  at: number;
+  /**
+   * Drawn on the plan and over the camera: the sun is up then (the sunset,
+   * always). A load-out with the sun under the horizon is only in the list:
+   * pinned to the horizon it would say the sun is still there.
+   */
+  drawn: boolean;
+}
+
+/** The moments of the performance on the sun's path, and the sunset when it is near the window. */
+export function sunMarks(q: {
+  lat: number;
+  lng: number;
+  loadInMs: number | null;
+  startMs: number | null;
+  loadOutMs: number | null;
+  setMs: number | null;
+  win: { from: number; to: number };
+}): SunMark[] {
+  const out: SunMark[] = [];
+  const put = (key: SunMarkKey, at: number | null) => {
+    if (at == null || !Number.isFinite(at)) return;
+    const sun = sunAt(at, q.lat, q.lng);
+    out.push({ key, at, ...sun, drawn: key === 'set' || sun.altitude > SUNSET_ALT });
+  };
+  put('load_in', q.loadInMs);
+  put('start', q.startMs);
+  put('load_out', q.loadOutMs);
+  const near = 3 * 3_600_000;
+  if (q.setMs != null && q.setMs >= q.win.from - near && q.setMs <= q.win.to + near) put('set', q.setMs);
+  return out;
+}
+
+/**
+ * The glare on the plan: the ring between the horizon and `LOW_ALT`, within
+ * `FACE_GAP` of where the audience looks. Only that band dazzles; above it
+ * the sun heats (the sentence says «alto»), so the wedge never reaches the
+ * zenith. An SVG path around the plan's centre, horizon radius `r`.
+ */
+export function glareSector(facing: number, r: number): string {
+  const inner = (r * (90 - LOW_ALT)) / 90;
+  const at = (deg: number, rad: number) => `${(rad * Math.sin(deg * RAD)).toFixed(1)} ${(-rad * Math.cos(deg * RAD)).toFixed(1)}`;
+  const [a, b] = [facing - FACE_GAP, facing + FACE_GAP];
+  return `M${at(a, r)} A${r} ${r} 0 0 1 ${at(b, r)} L${at(b, inner)} A${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${at(a, inner)} Z`;
+}
+
+/**
+ * Labels that do not sit on each other: in order, a label within `gap` of
+ * one already kept is left out (the list below the plan still says it).
+ */
+export function apart<T extends { x: number; y: number }>(labels: T[], gap: number): T[] {
+  const kept: T[] = [];
+  for (const l of labels) if (!kept.some((k) => Math.hypot(k.x - l.x, k.y - l.y) < gap)) kept.push(l);
+  return kept;
 }
