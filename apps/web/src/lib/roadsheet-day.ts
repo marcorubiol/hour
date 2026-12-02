@@ -5,9 +5,10 @@
  * so the endpoint's module stays free of the calendar vocabulary.
  */
 
-import { MOMENT_KEYS, type MomentKey } from './month-events';
+import { MOMENT_KEYS, momentWordKey, type MomentKey } from './month-events';
 import { dayKeyInTz } from './planner';
 import type { Roadsheet, RoadsheetStage, RoadsheetTrip } from './roadsheet';
+import { stageRoute } from './travel-stage';
 
 /**
  * A point of the sheet's day. The hours come from ONE place, the plan: the
@@ -101,4 +102,18 @@ export function nowLineIndex(points: readonly RoadsheetDayPoint[], now: Date, tz
   const t = now.getTime();
   const i = points.findIndex((p) => Date.parse(p.at) > t);
   return i === -1 ? points.length : i;
+}
+
+/**
+ * A point's word, capitalised: what somebody called the moment or its kind's
+ * word, a stage's mode and route («Tren · Barcelona → València»). One source
+ * for the sheet and its dressing-room screen (214). `say` is the caller's `t`.
+ */
+export function pointWord(p: RoadsheetDayPoint, say: (key: string) => string): string {
+  const cap = (s: string) => (s ? s[0]!.toLocaleUpperCase() + s.slice(1) : s);
+  if (p.of === 'stage') {
+    const way = stageRoute(p.stage);
+    return cap(say(`planner.mode_${p.stage.mode}`)) + (way ? ` · ${way}` : '');
+  }
+  return cap(p.label?.trim() || (p.key ? say(momentWordKey(p.key)) : ''));
 }
