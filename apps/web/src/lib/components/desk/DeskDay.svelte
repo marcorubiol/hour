@@ -71,7 +71,7 @@
   import type { AppLate } from '$lib/roadsheet-late';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
-  import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
+  import { nowMark, type AgendaPoint, type DayAgenda } from '$lib/day-agenda';
   import { manyDay, nextWhen, nightTurn, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
   import { dayHead, dayWords, nightHead } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
@@ -226,12 +226,16 @@
     const _day = agenda?.day;
     const _focus = agenda?.focus;
     const _len = shownIndices.length;
+    const _now = nowAt?.index;
     void _day;
     void _focus;
     void _len;
+    void _now;
     if (!el) return;
 
-    const active = el.querySelector<HTMLElement>('.piece__row--on');
+    // The row the line of now crosses first (tarea 210): it sits above the
+    // next stop, and a fade over it would hide the line.
+    const active = el.querySelector<HTMLElement>('.piece__now')?.closest<HTMLElement>('.piece__row') ?? el.querySelector<HTMLElement>('.piece__row--on');
     if (!active || el.scrollHeight <= el.clientHeight + 1) {
       el.scrollTop = 0;
     } else if (active === el.firstElementChild) {
@@ -264,6 +268,10 @@
       };
     }
   });
+  /* THE LINE OF NOW (tarea 210): 1 px of ink between the row you are in and
+     the next, or inside it in proportion to its time gone; with the page's
+     minute, never the second. Only today: another day has no now. */
+  let nowAt = $derived(viewingToday && agenda ? nowMark(agenda, now) : null);
   function freeAfter(i: number, pos: number): { at: string; tz: string | null; past: boolean } | null {
     if (!agenda) return null;
     const p = agenda.points[i];
@@ -1330,6 +1338,7 @@
                 aria-current={!shows && i === agenda.focus ? 'time' : undefined}
                 data-testid={p.main ? 'desk-agenda-main' : undefined}
               >
+                {#if nowAt?.index === i}<span class="piece__now" style:--now-at={nowAt.at} aria-hidden="true" data-testid="desk-now-line"></span>{/if}
                 <span class="piece__rail" aria-hidden="true"></span>
                 <span class="piece__h">{p.at ? hour(p.at, p.tz) : t(p.pending ? 'departure.no_hour' : 'planner.all_day', locale)}</span>
                 {#if isMealRow && eatOn}
@@ -2084,6 +2093,20 @@
   }
   .piece__row {
     --leg-faint: var(--surface-focus-muted);
+  }
+  /* THE LINE OF NOW (tarea 210): ink, no new colour; it jumps with the
+     minute (the token's transition, none with reduced motion). */
+  .piece__day--timeline .piece__row {
+    position: relative;
+  }
+  .piece__now {
+    position: absolute;
+    inset-inline: var(--space-xs);
+    inset-block-start: calc(var(--now-at) * 100%);
+    block-size: var(--line-hairline);
+    background: var(--surface-focus-ink);
+    pointer-events: none;
+    transition: inset-block-start var(--transition);
   }
   .piece__row--past {
     color: var(--surface-focus-faint);

@@ -362,3 +362,28 @@ export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
     marks,
   };
 }
+
+/**
+ * THE LINE OF NOW (tarea 210): where in the day's rows a 1 px line of ink
+ * says «now». Inside the point you are in, in proportion to the time gone of
+ * its `from`..`to` (`at`, 0 to 1, read as a share of its row); free between
+ * two points, on the edge of the next one (`at` 0). A row's time ends where
+ * the next row's begins. Before the day starts or once it is over, none:
+ * the row marked as current already says it. It moves with the minute the
+ * page already ticks, never by the second.
+ */
+export function nowMark(a: Pick<DayAgenda, 'points' | 'current' | 'next' | 'past'>, now: Date): { index: number; at: number } | null {
+  const t = now.getTime();
+  if (a.current !== null) {
+    const p = a.points[a.current];
+    // Its row ends where the next row begins: a load-in runs to the
+    // soundcheck, but a rehearsal at noon is the row under it.
+    if (!p?.at) return null;
+    const following = a.points[a.current + 1];
+    const end = following && following.from > p.from ? Math.min(p.to, following.from) : p.to;
+    if (!(end > p.from)) return null;
+    return { index: a.current, at: Math.min(1, Math.max(0, (t - p.from) / (end - p.from))) };
+  }
+  if (a.next !== null && a.past.slice(0, a.next).some(Boolean)) return { index: a.next, at: 0 };
+  return null;
+}

@@ -392,3 +392,23 @@ describe('a trip still without its hour, and one just gone (ADR-297)', () => {
     expect(a.until).toBe(iso('10:30'));
   });
 });
+
+describe('the line of now (tarea 210)', async () => {
+  const { nowMark } = await import('./day-agenda');
+  test('inside what you are in, in proportion to its time gone', () => {
+    // The load-in runs 11h to the rehearsal at 12h: at 11h30, half way.
+    const a = dayAgenda(input, DAY, at('11:30'));
+    const m = nowMark(a, at('11:30'));
+    expect(m?.index).toBe(a.current);
+    expect(m?.at).toBeCloseTo(0.5, 2);
+  });
+  test('free between two things: on the edge of the next one', () => {
+    const free = { performances: [], dates: [date({ id: 'a', starts_at: iso('10:00'), ends_at: iso('11:00') }), date({ id: 'b', starts_at: iso('13:00'), ends_at: iso('14:00') })], viewerTz: TZ };
+    const a = dayAgenda(free, DAY, at('12:00'));
+    expect(a.current).toBeNull();
+    expect(nowMark(a, at('12:00'))).toEqual({ index: 1, at: 0 });
+  });
+  test('before the day starts, none', () => {
+    expect(nowMark(dayAgenda(input, DAY, at('06:00')), at('06:00'))).toBeNull();
+  });
+});
