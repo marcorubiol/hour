@@ -188,3 +188,66 @@ describe('dayHead (ADR-310: la frase y la hora del evento)', () => {
     ]);
   });
 });
+
+describe('de noche, mañana en grande (tarea 209)', async () => {
+  const { nightTurn } = await import('./hoy');
+  const { nightHead } = await import('./day-head');
+  const TOMORROW = '2026-08-15';
+  const iso = (local: string, day = DAY) => {
+    const [h, m] = local.split(':').map(Number);
+    return new Date(Date.UTC(2026, 7, Number(day.slice(8, 10)), h - 2, m)).toISOString();
+  };
+  const project = { id: 'pr-gota', name: 'Gota', workspace_id: 'ws-a' } as PerformanceEvent['project'];
+  const show = {
+    id: 'p-zgz',
+    slug: 'p-zgz',
+    performed_at: DAY,
+    status: 'confirmed',
+    start_at: iso('21:00'),
+    venue_name: 'Teatro Principal',
+    city: 'Zaragoza',
+    country: null,
+    line_id: null,
+    project,
+    venue: { timezone: TZ },
+  } as PerformanceEvent;
+  const meet = date({ id: 'd-meet', kind: 'other', title: 'Quedada en el vestíbulo', all_day: false, starts_at: iso('09:00', TOMORROW), ends_at: null, venue_name: null });
+  const trip = date({
+    id: 'd-trip',
+    starts_at: `${TOMORROW}T00:00:00Z`,
+    stages: [
+      { id: 's1', position: 1, mode: 'train', from_city: 'Zaragoza', from_place: 'Delicias', to_city: 'Bilbao', to_place: null, depart_at: iso('11:12', TOMORROW), arrive_at: iso('15:40', TOMORROW), depart_tz: null, arrive_tz: null },
+    ] as DateEvent['stages'],
+  });
+  const input = { performances: [show], dates: [meet, trip], viewerTz: TZ };
+  const night = (local: string) => {
+    const now = at(local);
+    return nightTurn(dayAgenda(input, DAY, now), dayAgenda(input, TOMORROW, now), now, TZ);
+  };
+  const ctx = { locale: 'es' as const, viewerTz: TZ, slipCtx, today: DAY, tomorrow: TOMORROW };
+
+  test('at 23:45, the show begun and nothing ahead, tomorrow\'s first stop is the big line', () => {
+    const turn = night('23:45');
+    expect(turn?.first.ref.id).toBe('d-meet');
+    expect(turn?.then.map((p) => p.ref.id)).toEqual(['d-trip']);
+    const h = nightHead(turn!, { ...ctx, checkout: '11:00' });
+    expect(h.eye).toBe('Función hecha · Zaragoza');
+    expect(h.lead).toBe('Mañana, 9h Quedada en el vestíbulo');
+    expect(h.sub).toBe('Check-out 11h · Tren 11h12 a Bilbao');
+  });
+
+  test('before 22h, or with the show still ahead, the piece speaks as before', () => {
+    expect(night('21:30')).toBeNull();
+    const early = { ...input, performances: [{ ...show, start_at: iso('22:30') }] };
+    const now = at('22:10');
+    expect(nightTurn(dayAgenda(early, DAY, now), dayAgenda(early, TOMORROW, now), now, TZ)).toBeNull();
+  });
+
+  test('no show today, or nothing timed tomorrow: null', () => {
+    const now = at('23:00');
+    const noShow = { ...input, performances: [] };
+    expect(nightTurn(dayAgenda(noShow, DAY, now), dayAgenda(noShow, TOMORROW, now), now, TZ)).toBeNull();
+    const empty = { ...input, dates: [] };
+    expect(nightTurn(dayAgenda(empty, DAY, now), dayAgenda(empty, TOMORROW, now), now, TZ)).toBeNull();
+  });
+});

@@ -310,6 +310,10 @@
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
+  /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): today whole (its show done) and
+     tomorrow, for the piece to put tomorrow's first stop in big at night. */
+  let todayAll = $derived(todayPoints.length > 0 ? dayAgenda(pulseInput, today, clockNow) : null);
+  let tomorrowAgenda = $derived(dayAgenda(pulseInput, plusDays(today, 1), clockNow));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
   /* THE HOTEL AS DATA (H2, ADR-270): stays across the tour window (14 days back
@@ -1544,6 +1548,8 @@
           todayHad={hadToday}
           next={nextThing}
           count={hollow}
+          {todayAll}
+          {tomorrowAgenda}
           outside={outsideLine}
           onclearscope={door?.clear}
           now={clockNow}

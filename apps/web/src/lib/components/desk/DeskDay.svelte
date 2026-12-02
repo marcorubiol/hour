@@ -72,8 +72,8 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
-  import { dayHead, dayWords } from '$lib/day-head';
+  import { manyDay, nextWhen, nightTurn, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
+  import { dayHead, dayWords, nightHead } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
   import Phrase from '$lib/components/Phrase.svelte';
@@ -106,6 +106,10 @@
     next?: PulseNext | null;
     /** How far it is and what is open before it (`hollowCount`, tarea 208). */
     count?: HollowCount | null;
+    /** Today whole, gone by or not, and tomorrow (tarea 209): at night, with
+        today's show done, tomorrow's first stop is the big line. */
+    todayAll?: DayAgenda | null;
+    tomorrowAgenda?: DayAgenda | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
     outside?: string | null;
     /** The line is a door: it takes the scope off (the frame's field), so
@@ -142,6 +146,8 @@
     todayHad = false,
     next = null,
     count = null,
+    todayAll = null,
+    tomorrowAgenda = null,
     outside = null,
     onclearscope,
     settled,
@@ -532,6 +538,17 @@
   let headSub = $derived(head?.sub ?? '');
   let headRest = $derived(head?.rest ?? '');
   let yours = $derived(head?.yours ?? false);
+
+  /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): from 22h, today's show done and
+     nothing of today ahead, the big line is tomorrow's first stop and the
+     line above says, in the past, what is done. */
+  let nightPiece = $derived.by(() => {
+    if (!viewingToday || !tomorrowAgenda) return null;
+    const turn = nightTurn(todayAll, tomorrowAgenda, now, viewerTz);
+    if (!turn) return null;
+    const out = show.hotel && stay.tonight?.check_out === tomorrowAgenda.day ? stay.tonight.check_out_time : null;
+    return nightHead(turn, { locale, viewerTz, slipCtx, today, tomorrow: tomorrowAgenda.day, checkout: out });
+  });
 
   /* «MAÑANA» INSIDE THE PIECE (H5, ADR-270; ADR-234 § 3): once nothing of
      today is still ahead, what is decided before sleeping, in the day's own
@@ -1213,6 +1230,18 @@
       <span class="piece__eye"><span class="ghost-line" style:inline-size="30%">&nbsp;</span></span>
       <span class="piece__lead"><span class="ghost-line" style:inline-size="60%">&nbsp;</span></span>
       <span class="piece__sub"><span class="ghost-line" style:inline-size="40%">&nbsp;</span></span>
+    </div>
+  {:else if nightPiece}
+    <!-- Tarea 209: at night, tomorrow in big; in the past and one line above. -->
+    <div class="piece on-focus" data-testid="desk-night">
+      <div class="piece__head">
+        <span class="piece__eye">{@render mark(nightPiece.project, true)}<span class="piece__rel">{nightPiece.eye}</span></span>
+        <div class="piece__lead" class:piece__lead--long={nightPiece.lead.length > 24} aria-live="polite">
+          <svelte:element this={nextHref ? 'a' : 'span'} href={nextHref} class="piece__what" data-testid="desk-night-first">{nightPiece.lead}</svelte:element>
+        </div>
+        {#if nightPiece.sub}<div class="piece__sub"><span>{nightPiece.sub}</span></div>{/if}
+      </div>
+      {@render pieceActs('card')}
     </div>
   {:else if agenda && focus}
     {@const hasSchedule = agenda.points.length > 1 && (!many || many.left.length > 0)}

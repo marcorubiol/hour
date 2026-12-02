@@ -4717,5 +4717,11 @@
   "pieza.before_roadsheet": "feuille de route non partagée",
   "pieza.before_roadsheet_n": "{n} feuilles de route non partagées",
   "pieza.before_team": "personne d’inscrit",
-  "pieza.before_unanswered": "{n} sans « j’y vais »"
+  "pieza.before_unanswered": "{n} sans « j’y vais »",
+  "pieza.night_done": "Représentation faite",
+  "pieza.night_done@music": "Concert fait",
+  "pieza.night_done_n": "{n} représentations faites",
+  "pieza.night_done_n@music": "{n} concerts faits",
+  "pieza.night_first": "Demain, {time} {what}",
+  "pieza.checkout": "Départ de l’hôtel {time}"
 }

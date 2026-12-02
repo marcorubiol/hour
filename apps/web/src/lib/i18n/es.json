@@ -4717,5 +4717,11 @@
   "pieza.before_roadsheet": "hoja de ruta sin compartir",
   "pieza.before_roadsheet_n": "{n} hojas de ruta sin compartir",
   "pieza.before_team": "nadie apuntado",
-  "pieza.before_unanswered": "{n} sin decir «voy»"
+  "pieza.before_unanswered": "{n} sin decir «voy»",
+  "pieza.night_done": "Función hecha",
+  "pieza.night_done@music": "Concierto hecho",
+  "pieza.night_done_n": "{n} funciones hechas",
+  "pieza.night_done_n@music": "{n} conciertos hechos",
+  "pieza.night_first": "Mañana, {time} {what}",
+  "pieza.checkout": "Check-out {time}"
 }

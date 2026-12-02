@@ -522,6 +522,35 @@ export function workQuiet(now: Date, tz: string): boolean {
 }
 
 /**
+ * DE NOCHE, MAÑANA EN GRANDE (tarea 209). From `QUIET_FROM` on the viewer's
+ * clock, once today's performances have all begun and nothing of today is
+ * still ahead, the piece's big line is tomorrow's first stop: `show` is
+ * today's last performance (what the line above says is done), `first`
+ * tomorrow's first timed point, `then` the next ones (`NIGHT_THEN` at most).
+ * Null otherwise, and the piece speaks as before. After midnight the piece
+ * already shows the new day: its first stop is what it counts to.
+ */
+export interface NightTurn {
+  shows: AgendaPoint[];
+  first: AgendaPoint;
+  then: AgendaPoint[];
+}
+export const NIGHT_THEN = 2;
+
+export function nightTurn(today: Pick<DayAgenda, 'points'> | null, tomorrow: Pick<DayAgenda, 'points'> | null, now: Date, tz: string): NightTurn | null {
+  if (!today || !tomorrow) return null;
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
+  if (h < QUIET_FROM) return null;
+  const t = now.getTime();
+  const shows = today.points.filter((p) => p.own);
+  if (shows.length === 0 || shows.some((p) => p.from > t)) return null;
+  if (today.points.some((p) => !p.pending && p.from > t)) return null;
+  const timed = tomorrow.points.filter((p) => p.at && !p.pending);
+  if (timed.length === 0) return null;
+  return { shows, first: timed[0]!, then: timed.slice(1, 1 + NIGHT_THEN) };
+}
+
+/**
  * «CERRAR EL BOLO» (G6, ADR-270): the day after its last performance, and
  * for three days, a bolo still to invoice asks once in Hoy («Zaragoza
  * terminado: ¿emitimos la factura…?»). What forgetting costs most is money.
