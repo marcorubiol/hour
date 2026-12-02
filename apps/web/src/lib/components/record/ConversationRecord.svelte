@@ -81,7 +81,7 @@
     type ConversationPatch,
   } from '$lib/conversation';
   import { shownTurn } from '$lib/conversation-overview';
-  import { ASKED_KINDS, needsKind, type AskedKind } from '$lib/organization-record';
+  import { ASKED_KINDS, kindFromOrgName, needsKind, type OrganizationKind } from '$lib/organization-record';
   import { bulkFailedLine, type BulkResult } from '$lib/conversation-bulk';
   import { relationLabel, type ConversationBolo } from '$lib/conversation-relation';
   import { performanceStatusLabel } from '$lib/performance';
@@ -444,8 +444,10 @@
   let askKind = $derived(
     Boolean(conv?.can_edit && conv.organization && kindHiddenFor !== conv.id && needsKind(conv.place)),
   );
+  // Lo que el nombre sugiere (205, ADR-325): va primero, en la voz de propuesta, y un toque lo aplica.
+  let kindGuess = $derived(askKind ? kindFromOrgName(conv?.organization?.name) : null);
   const setKind = createMutation({
-    mutationFn: async (kind: AskedKind) => {
+    mutationFn: async (kind: OrganizationKind) => {
       const r = await mutateJSON<BulkResult>('POST', '/api/conversations/bulk', { action: 'kind', ids: [conv!.id], kind });
       if (!r || r.done.length === 0) throw new Error(r ? (bulkFailedLine(r, locale) ?? '') : t('conversations.unexpected_response', locale));
     },
@@ -598,7 +600,19 @@
     {@const q = t('chat.kind_ask_short', locale)}
     <span class="chat__kind chat__kind--{where}" role="group" aria-label={t('chat.kind_ask', locale, { name: conv!.organization!.name })} data-testid={where === 'line' ? 'conversation-kind-ask' : undefined}>
       <span class="chat__kind-q">{q}</span>
-      {#each ASKED_KINDS as k (k)}
+      {#if kindGuess}
+        {@const word = t(`organization.kind_${kindGuess}`, locale)}
+        <span class="chat__kind-guess" data-testid="conversation-kind-guess"
+          ><span class="chat__kind-guess-word">{t('organization.kind_suggest', locale, { kind: word })}</span><button
+            type="button"
+            class="chat__kind-guess-apply hit"
+            disabled={$setKind.isPending}
+            aria-label={t('organization.kind_apply_aria', locale, { kind: word, name: conv!.organization!.name })}
+            onclick={() => $setKind.mutate(kindGuess!)}>{t('organization.kind_apply', locale)}</button
+          ></span
+        >
+      {/if}
+      {#each ASKED_KINDS.filter((k) => k !== kindGuess) as k (k)}
         <button type="button" class="chat__kind-act hit" disabled={$setKind.isPending} onclick={() => $setKind.mutate(k)}
           >{t(`organization.kind_${k}`, locale)}</button
         >
@@ -1253,6 +1267,27 @@
     .chat__kind-later {
       color: var(--text-faint);
       text-decoration: none;
+    }
+    /* The type the name suggests (205, ADR-325): Hour's proposal voice, the
+       answer one touch away; the other answers stay quiet beside it. */
+    .chat__kind-guess {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-xs);
+      padding: 0 var(--space-xs);
+      color: var(--suggest-ink);
+      background: var(--suggest-wash);
+      border: var(--line-hairline) solid var(--suggest-edge);
+      border-radius: var(--radius-s);
+    }
+    .chat__kind-guess-apply {
+      padding: 0;
+      color: var(--suggest-ink);
+      background: none;
+      border: 0;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
     }
     .chat__kindline {
       display: none;

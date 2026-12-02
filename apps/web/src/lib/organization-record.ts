@@ -11,6 +11,7 @@ import type { TurnEvent } from './conversation-overview';
 import type { OrgMergeLine } from './organization-merge';
 import { orderBolos } from './sheet-mirror';
 import { MISSING_MAX, personMissing, type PersonMissing, type PersonMissingConversation } from './record-missing';
+import { normPlace } from './places';
 
 /** Los tipos de organización (`workspace_organization_kind_check`). */
 export const ORGANIZATION_KINDS = [
@@ -38,6 +39,43 @@ export type AskedKind = (typeof ASKED_KINDS)[number];
 export function needsKind(place: { kind?: string | null; solo?: boolean | null } | null | undefined): boolean {
   if (!place || place.solo) return false;
   return !place.kind || place.kind === 'other';
+}
+
+/**
+ * El tipo que el nombre sugiere (205, ADR-325): las palabras con que una
+ * organización se llama en es, ca, en y fr, sin acentos ni mayúsculas
+ * (`normPlace`). Una compañía o un festival lo dicen en cualquier sitio del
+ * nombre («Festival de Teatre», «Compañía Nacional de Teatro»); lo demás, la
+ * primera palabra que lo dice («Institut del Teatre», «Teatre Municipal de
+ * l'Ajuntament»). Sin ninguna de esas palabras, null: Hour no propone.
+ */
+const KIND_WORDS: ReadonlyArray<readonly [OrganizationKind, RegExp]> = [
+  ['company', /\b(compania|companyia|compagnie|company|cia|cie)\b/],
+  ['festival', /\b(festival|festivals|festivales|fira|feria|mostra|muestra|bienal|biennal|biennale|fringe|certamen)\b/],
+  [
+    'institution',
+    /\b(ajuntament|ayuntamiento|concello|mairie|ville de|diputacio|diputacion|generalitat|gobierno|govern|gouvernement|ministerio|ministere|ministry|conselleria|consejeria|consell|cabildo|council|institut|instituto|institute|fundacio|fundacion|fondation|foundation|universitat|universidad|universite|university)\b/,
+  ],
+  ['agency', /\b(agencia|agence|agency|distribucio|distribucion|distribution|management|booking)\b/],
+  ['presenter', /\b(programadora|xarxa|circuit|circuito|reseau|red de (teatros|salas|espacios))\b/],
+  [
+    'theatre',
+    /\b(teatro|teatre|theatre|theater|theatro|auditorio|auditori|auditorium|sala|salle|scene|palau|casa de (la )?cultura|centre cultural|centro cultural|centre culturel|ateneo|ateneu)\b/,
+  ],
+];
+
+export function kindFromOrgName(name: string | null | undefined): OrganizationKind | null {
+  const norm = normPlace(name ?? '');
+  if (!norm) return null;
+  let best: OrganizationKind | null = null;
+  let at = Infinity;
+  for (const [kind, re] of KIND_WORDS) {
+    const m = re.exec(norm);
+    if (!m) continue;
+    if (kind === 'company' || kind === 'festival') return kind;
+    if (m.index < at) [best, at] = [kind, m.index];
+  }
+  return best;
 }
 
 /**

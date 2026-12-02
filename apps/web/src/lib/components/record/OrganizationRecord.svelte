@@ -37,7 +37,7 @@
   import { goto } from '$app/navigation';
   import { openPeek } from '$lib/peek.svelte';
   import type { OrganizationFiscalResponse } from '$lib/fiscal';
-  import { ORGANIZATION_KINDS, orgBolos, orgContacts, orgMissing, type OrganizationFile } from '$lib/organization-record';
+  import { ORGANIZATION_KINDS, kindFromOrgName, needsKind, orgBolos, orgContacts, orgMissing, type OrganizationFile } from '$lib/organization-record';
   import { relativeContactDate } from '$lib/conversation';
   import { boloLine } from '$lib/sheet-mirror';
   import { relationLabel, type Relation } from '$lib/conversation-relation';
@@ -160,6 +160,19 @@
 
   let placeLine = $derived(org ? [org.city, org.country].filter(Boolean).join(', ') : '');
   let kindWord = $derived(org?.kind && org.kind !== 'other' ? t(`organization.kind_${org.kind}`, locale) : '');
+  // Sin tipo, el que sugiere el nombre (205, ADR-325), en la voz de propuesta: un toque lo guarda.
+  let kindGuess = $derived(org && needsKind(org) ? kindFromOrgName(org.name) : null);
+  const applyKind = createMutation({
+    mutationFn: (kind: string) =>
+      mutateJSON('PATCH', `/api/organizations/${org!.id}`, { name: org!.name, kind, city: org!.city, email: org!.email }),
+    onSuccess: async () => {
+      for (const key of ['conversation', 'conversations', 'conversation-feed']) void refreshAfterWrite(queryClient, [key]);
+      await refreshOrg();
+    },
+    onError: (err) => {
+      addToast({ tone: 'danger', title: t('organization.not_saved', locale), message: err instanceof Error ? err.message : t('perf.unexpected', locale) });
+    },
+  });
 
   // ── «Falta» (ADR-139 p2) ────────────────────────────────────────────
   let fiscalEl = $state<HTMLElement | undefined>();
@@ -421,7 +434,17 @@
       ]}
     >
       {#snippet facts()}
-        {#if kindWord}<span>{kindWord}</span>{/if}
+        {#if kindWord}<span>{kindWord}</span>{:else if kindGuess && !$applyKind.isPending}
+          {@const word = t(`organization.kind_${kindGuess}`, locale)}
+          <span class="kind-guess" data-testid="organization-kind-guess"
+            >{t('organization.kind_suggest', locale, { kind: word })}<button
+              type="button"
+              class="kind-guess__apply hit"
+              aria-label={t('organization.kind_apply_aria', locale, { kind: word, name: org!.name })}
+              onclick={() => $applyKind.mutate(kindGuess!)}>{t('organization.kind_apply', locale)}</button
+            ></span
+          >
+        {/if}
         {#if placeLine}<span>{placeLine}</span>{/if}
         {#if org!.email}<a href={`mailto:${org!.email}`}>{org!.email}</a>{/if}
         {#if org!.website}<a href={safeHref(org!.website)} target="_blank" rel="noopener noreferrer">{org!.website}</a>{/if}
@@ -573,6 +596,26 @@
 
 <style>
   @layer components {
+    /* The type the name suggests (205, ADR-325): Hour's proposal voice. */
+    .kind-guess {
+      display: inline-flex;
+      align-items: baseline;
+      gap: var(--space-xs);
+      padding: 0 var(--space-xs);
+      color: var(--suggest-ink);
+      background: var(--suggest-wash);
+      border: var(--line-hairline) solid var(--suggest-edge);
+      border-radius: var(--radius-s);
+    }
+    .kind-guess__apply {
+      padding: 0;
+      color: var(--suggest-ink);
+      background: none;
+      border: 0;
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
     .organization__section {
       display: flex;
       flex-direction: column;
