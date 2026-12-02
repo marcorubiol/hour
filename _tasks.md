@@ -77,7 +77,7 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 - [ ] 213 La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
 - [ ] 214 Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
 - [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
-- [ ] 216 Marco: decidir: el tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Pide proveedor externo (Open-Meteo u otro, revisar uso comercial) y una marca «al aire libre» (migración). Sin construir.
+- [ ] 216 El tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Decidido (Marco, 02-12): Open-Meteo y una marca «al aire libre» (migración); la puesta de sol, en local con la misma marca. Carril `claude/hoy-tiempo` cuando se integre `claude/hoy-pieza` (la línea vive en la pieza).
 
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 
