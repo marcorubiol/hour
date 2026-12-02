@@ -15,7 +15,7 @@
  * and headers out; this covers what rides inside URLs.
  */
 
-const CAPABILITY_PATH = /(\/(?:roadsheet|calendar|c|u)\/)[0-9a-f]{16,}/gi;
+const CAPABILITY_PATH = /(\/(?:roadsheet|calendar|poll|c|u)\/)[0-9a-f]{16,}/gi;
 const SENSITIVE_QUERY = /([?&](?:token|apikey|sentry_key)=)[^&#\s]+/gi;
 /* WHERE SOMEONE IS (ADR-297): a maps provider's request carries the phone's
    point in its path or query. Its query goes whole, and any «lat,lng» pair

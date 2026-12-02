@@ -28,6 +28,8 @@
     onCreate?: () => void;
     /** Absent: no space on screen publishes a calendar feed for them. */
     onFeed?: () => void;
+    /** Candidate dates polls (Doodle/When2meet integrated). */
+    onPolls?: () => void;
     /** «reading the marks» — the grammar key, one door for every view. */
     onReadMarks: () => void;
     onBlackout: () => void;
@@ -53,6 +55,7 @@
     onSetLaneAxis,
     onCreate,
     onFeed,
+    onPolls,
     onReadMarks,
     onBlackout,
     onCloseDay,
@@ -163,6 +166,7 @@
     triggerClass="cal__kebab hit"
     label={t('planner.more', locale)}
     items={[
+      ...(onPolls ? [{ label: t('poll.menu_entry', locale), onclick: onPolls }] : []),
       { label: t('planner.read_marks', locale), onclick: onReadMarks },
       ...(onFeed ? [{ label: t('planner.feed', locale), onclick: onFeed }] : []),
       ...(canBlackout

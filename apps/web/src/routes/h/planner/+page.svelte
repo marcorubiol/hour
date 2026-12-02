@@ -118,6 +118,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import EditAvailabilityDialog from '$lib/components/planner/EditAvailabilityDialog.svelte';
   import FeedDialog from '$lib/components/planner/FeedDialog.svelte';
+  import { lazy } from '$lib/lazy.svelte';
   import { currentPeek, openPeek, peekBack, peekSheet, setPeekWhere } from '$lib/peek.svelte';
   import { usePins } from '$lib/stores/pins.svelte';
   import { useCreation } from '$lib/stores/creation.svelte';
@@ -3507,6 +3508,63 @@
   function openFeed() {
     feedOpen = true;
   }
+
+  // ── Candidate dates polls (Doodle/When2meet integrated + signed public link) ─
+  let pollsOpen = $state(false);
+  const pollsDialog = lazy(() => import('$lib/components/planner/DatePollsDialog.svelte'));
+  function openPolls() {
+    pollsOpen = true;
+    void pollsDialog.load();
+  }
+  let pollWorkspaceIds = $derived(
+    scope.workspaceIds.length > 0
+      ? scope.workspaceIds
+      : ($workspacesQuery.data?.items ?? []).map((w) => w.id),
+  );
+  let pollProjectIds = $derived(scope.projectIds);
+  let pollProjects = $derived(
+    ($projectsQuery.data?.items ?? [])
+      .filter((p) => {
+        if (scope.projectIds.length > 0) return scope.projectIds.includes(p.id);
+        if (scope.workspaceIds.length > 0) return scope.workspaceIds.includes(p.workspace_id);
+        return true;
+      })
+      .map((p) => ({ id: p.id, name: p.name, workspace_id: p.workspace_id })),
+  );
+  let pollBusyDays = $derived.by(() => {
+    const busy = new Set<string>();
+    for (const p of scopedPerfs) {
+      if (p.status !== 'cancelled') busy.add(perfDayKey(p));
+    }
+    for (const d of scopedDates) {
+      if (d.status === 'cancelled') continue;
+      const startDay = d.all_day ? d.starts_at.slice(0, 10) : dayKeyInTz(d.starts_at, viewerTz);
+      const endDay = d.ends_at
+        ? d.all_day
+          ? d.ends_at.slice(0, 10)
+          : dayKeyInTz(d.ends_at, viewerTz)
+        : startDay;
+      let cur = startDay;
+      let guard = 0;
+      while (cur <= endDay && guard < 92) {
+        busy.add(cur);
+        cur = addDaysIso(cur, 1);
+        guard += 1;
+      }
+    }
+    for (const b of allBlackouts) {
+      if (b.certainty !== 'unavailable') continue;
+      if (myPersonId && b.person_id && b.person_id !== myPersonId) continue;
+      let cur = b.starts_on;
+      let guard = 0;
+      while (cur <= b.ends_on && guard < 180) {
+        busy.add(cur);
+        cur = addDaysIso(cur, 1);
+        guard += 1;
+      }
+    }
+    return busy;
+  });
 </script>
 
 <svelte:head>
@@ -3831,6 +3889,7 @@
     onSetLaneAxis={setLaneAxis}
     onCreate={canPlan ? () => openCreate() : undefined}
     onFeed={feedWorkspaces.length > 0 ? openFeed : undefined}
+    onPolls={pollProjects.length > 0 ? openPolls : undefined}
     onBlackout={openBlackout}
     onCloseDay={closeDay}
     onStepBack={stepBack}
@@ -4256,6 +4315,17 @@
 
 <FeedDialog bind:open={feedOpen} workspaces={feedWorkspaces} />
 <EditAvailabilityDialog bind:open={editBlackoutOpen} block={editingBlackout} subjectLabel={editingBlackoutSubject} />
+{#if pollsDialog.component}
+  {@const PollsDialog = pollsDialog.component}
+  <PollsDialog
+    bind:open={pollsOpen}
+    workspaceIds={pollWorkspaceIds}
+    projectIds={pollProjectIds}
+    projects={pollProjects}
+    {canPlan}
+    busyDays={pollBusyDays}
+  />
+{/if}
 
 <style>
   /* EL TÍTULO DEL DÍA ES UNA PUERTA, y no debe parecer otra cosa que el
