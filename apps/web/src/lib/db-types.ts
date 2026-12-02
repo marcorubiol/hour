@@ -6804,6 +6804,7 @@ export type Database = {
           mailout_reviewed_at: string | null
           mailout_reviewed_by: string | null
           mailout_simulator_only: boolean
+          mark_url: string | null
           name: string
           new_conversations_private: boolean
           phone: string | null
@@ -6842,6 +6843,7 @@ export type Database = {
           mailout_reviewed_at?: string | null
           mailout_reviewed_by?: string | null
           mailout_simulator_only?: boolean
+          mark_url?: string | null
           name: string
           new_conversations_private?: boolean
           phone?: string | null
@@ -6880,6 +6882,7 @@ export type Database = {
           mailout_reviewed_at?: string | null
           mailout_reviewed_by?: string | null
           mailout_simulator_only?: boolean
+          mark_url?: string | null
           name?: string
           new_conversations_private?: boolean
           phone?: string | null
@@ -7247,6 +7250,7 @@ export type Database = {
           custom_fields: Json
           deleted_at: string | null
           email: string | null
+          face_url: string | null
           first_name: string | null
           full_name: string
           import_id: string | null
@@ -7274,6 +7278,7 @@ export type Database = {
           custom_fields?: Json
           deleted_at?: string | null
           email?: string | null
+          face_url?: string | null
           first_name?: string | null
           full_name: string
           import_id?: string | null
@@ -7301,6 +7306,7 @@ export type Database = {
           custom_fields?: Json
           deleted_at?: string | null
           email?: string | null
+          face_url?: string | null
           first_name?: string | null
           full_name?: string
           import_id?: string | null
@@ -9257,6 +9263,7 @@ export type Database = {
           mailout_reviewed_at: string | null
           mailout_reviewed_by: string | null
           mailout_simulator_only: boolean
+          mark_url: string | null
           name: string
           new_conversations_private: boolean
           phone: string | null
@@ -9350,6 +9357,7 @@ export type Database = {
           custom_fields: Json
           deleted_at: string | null
           email: string | null
+          face_url: string | null
           first_name: string | null
           full_name: string
           import_id: string | null
@@ -11550,6 +11558,47 @@ export type Database = {
         Args: { p_prefs: Json; p_workspace_id: string }
         Returns: Json
       }
+      set_workspace_person_face: {
+        Args: {
+          p_face_url: string
+          p_person_id: string
+          p_workspace_id: string
+        }
+        Returns: {
+          city: string | null
+          country: string | null
+          created_at: string
+          created_by: string | null
+          custom_fields: Json
+          deleted_at: string | null
+          email: string | null
+          face_url: string | null
+          first_name: string | null
+          full_name: string
+          import_id: string | null
+          languages: string[]
+          last_name: string | null
+          notes: string | null
+          organization_id: string | null
+          person_id: string
+          phone: string | null
+          previous_slugs: string[]
+          profile_shared_at: string | null
+          profile_shared_fields: string[]
+          profile_sync_enabled: boolean
+          slug: string
+          title: string | null
+          updated_at: string
+          website: string | null
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "workspace_person"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_workspace_person_organization: {
         Args: {
           p_organization_id: string
@@ -11564,6 +11613,7 @@ export type Database = {
           custom_fields: Json
           deleted_at: string | null
           email: string | null
+          face_url: string | null
           first_name: string | null
           full_name: string
           import_id: string | null
@@ -11600,6 +11650,7 @@ export type Database = {
           custom_fields: Json
           deleted_at: string | null
           email: string | null
+          face_url: string | null
           first_name: string | null
           full_name: string
           import_id: string | null
@@ -12031,6 +12082,7 @@ export type Database = {
           mailout_reviewed_at: string | null
           mailout_reviewed_by: string | null
           mailout_simulator_only: boolean
+          mark_url: string | null
           name: string
           new_conversations_private: boolean
           phone: string | null
@@ -12112,6 +12164,7 @@ export type Database = {
           custom_fields: Json
           deleted_at: string | null
           email: string | null
+          face_url: string | null
           first_name: string | null
           full_name: string
           import_id: string | null

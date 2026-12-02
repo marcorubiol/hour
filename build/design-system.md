@@ -82,7 +82,7 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   segunda línea; si es la prisa de la pantalla, en ámbar y con un paso de peso («Salid en 20 min»). Ni pastilla ni
   «Salís a las…» debajo. La hoja dice la misma etiqueta que la tarjeta.
 
-### 7. Las marcas: letras lo nuestro, caras la gente, dibujos las organizaciones. DECIDIDO (ADR-324; antes S7, ADR-286)
+### 7. Las marcas: letras lo nuestro, caras la gente, dibujos las organizaciones. DECIDIDO (ADR-324 y ADR-327; antes S7, ADR-286)
 
 **El sistema (Marco, 02-12, ADR-324).** Cuatro clases y ninguna se dibuja como otra:
 - **Letras = lo nuestro.** El espectáculo es su ficha 5:3 en mono con su tinte (ADR-210). La compañía es una
@@ -91,7 +91,12 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   lleva encima, nunca baja de 2 px y alinea todo por la línea base (serif, mono y sans); sus letras ocupan la medida de
   la ficha (1, 2 o 3 letras, la misma). Una línea es la ficha de su espectáculo con una casilla cuadrada pegada, el
   glifo de su tipo con un filete de su tono (`VR│→`). El bolo no tiene marca: lleva la del eje que falta.
-- **Círculo = persona** (`Avatar`). Su foto; sin foto, la cara en calma (ojos cerrados, sin boca: no supone pelo,
+  **El símbolo de la compañía** (ADR-327, opcional): si lo tiene, la tarima lo lleva en lugar de sus letras, un
+  cuadrado de la altura de las letras pintado **en tinta** por su transparencia (PNG), nunca con sus colores; sin
+  símbolo, las letras. Un logo de palabra no cabe (para eso, el logo de los correos).
+- **Círculo = persona** (`Avatar`). Su foto (ADR-327: la tuya la subes tú en tu perfil; la de alguien de fuera la sube
+  el espacio a mano desde su ficha, va a su dossier y nunca a la persona portable; nada propone una cara solo); sin
+  foto, la cara en calma (ojos cerrados, sin boca: no supone pelo,
   piel, edad ni género, y no mira). Nunca iniciales. Quien es de casa (tú, el equipo del espacio o de un bolo) lleva el
   **anillo de casa** (una ranura del papel y un aro de tinta al 60 %); la gente de fuera, sin anillo. Tú, además, el
   punto de presencia. Una organización «por libre» es una persona.

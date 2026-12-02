@@ -36,6 +36,8 @@ export interface SeasonCell {
 export interface SeasonCompany {
   id: string;
   name: string;
+  /** Its symbol, when it has one (ADR-325): the stage draws it instead of the letters. */
+  mark?: string | null;
 }
 
 export interface SeasonCompanyRow {
@@ -136,6 +138,7 @@ export interface BuildSeasonRowsInput {
     slug: string;
     name: string;
     accent?: string | null;
+    mark_url?: string | null;
   }>;
   performances: ReadonlyArray<PerformanceEvent>;
   dates: ReadonlyArray<DateEvent>;
@@ -155,6 +158,7 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
   const companies: SeasonCompany[] = input.workspaces.map((w) => ({
     id: w.id,
     name: spaceName(w.name),
+    mark: w.mark_url ?? null,
   }));
   const companyIds = new Set(companies.map((c) => c.id));
 

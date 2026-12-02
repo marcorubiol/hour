@@ -15,12 +15,15 @@
  * reduce la imagen antes de subirla; aquí se pone el tope.
  */
 
-export type MediaUse = 'logo' | 'mail';
+export type MediaUse = 'logo' | 'mail' | 'mark';
 
-/** Tope de peso y de lado por uso: un correo pesa poco. */
-export const MEDIA_LIMITS: Record<MediaUse, { bytes: number; side: number }> = {
+/** Tope de peso y de lado por uso: un correo pesa poco. El símbolo de la
+    compañía (`mark`, ADR-325) es un PNG: se pinta en tinta por su
+    transparencia, así que un JPEG no sirve. */
+export const MEDIA_LIMITS: Record<MediaUse, { bytes: number; side: number; png?: true }> = {
   logo: { bytes: 200_000, side: 1200 },
   mail: { bytes: 600_000, side: 2400 },
+  mark: { bytes: 100_000, side: 512, png: true },
 };
 
 export interface SniffedImage {
@@ -71,14 +74,14 @@ export function sniffImage(bytes: Uint8Array): SniffedImage | null {
 export function rejectImage(bytes: Uint8Array, use: MediaUse): 'too_large' | 'unsupported' | 'too_big_side' | null {
   if (bytes.byteLength > MEDIA_LIMITS[use].bytes) return 'too_large';
   const img = sniffImage(bytes);
-  if (!img) return 'unsupported';
+  if (!img || (MEDIA_LIMITS[use].png && img.ext !== 'png')) return 'unsupported';
   if (Math.max(img.width, img.height) > MEDIA_LIMITS[use].side) return 'too_big_side';
   return null;
 }
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** Lo que `/m/` sirve: una imagen de un espacio, con el nombre que da `putPublicImage`. */
-export const PUBLIC_MEDIA_RE = new RegExp(`^ws/${UUID}/(logo|mail)/[0-9a-f]{32}-\\d{1,5}x\\d{1,5}\\.(png|jpg)$`);
+export const PUBLIC_MEDIA_RE = new RegExp(`^ws/${UUID}/(logo|mail|mark)/[0-9a-f]{32}-\\d{1,5}x\\d{1,5}\\.(png|jpg)$`);
 
 /** La clave en R2 de una ruta pública (`ws/…` → `public/ws/…`). */
 export function publicMediaKey(path: string): string | null {

@@ -41,6 +41,12 @@
    * as much as line + bottom pad, so the letters sit on the box's centre and
    * a host that centres the mark (the island) centres the letters.
    *
+   * ── ITS SYMBOL (ADR-325) ───────────────────────────────────────────────
+   * A company that has one (`space.mark`, `workspace.mark_url`) stands its
+   * symbol on the stage instead of its letters: a square of the letters'
+   * height, drawn in the stage's ink through its transparency (a CSS mask
+   * over `currentColor`), never in its own colours — hue is the shows'.
+   *
    * ── MORE THAN ONE SHOW (ADR-306) ────────────────────────────────────────
    * `also` adds project cells after the first, each with its own hue, all on
    * the same stage.
@@ -84,7 +90,7 @@
      * Pass it WITHOUT an accent and the stage carries the company alone, or
      * with a word in `full` («mc Todo», the selector's form).
      */
-    space?: { name?: string | null; initials?: string | null } | null;
+    space?: { name?: string | null; initials?: string | null; mark?: string | null } | null;
     /** WHICH WAY THE PACK RUNS. `across` is the sentence; `down` is the
         spine (the board's rail). A show only. */
     run?: 'across' | 'down';
@@ -148,7 +154,13 @@
 >
   {#if space}
     <span class="mark__stage">
-      <span class="mark__space" role="img" aria-label={spaceLabel}>{spaceText}</span>
+      {#if space.mark}
+        <!-- The path is the app's own (`/m/ws/…/mark/…`, a CHECK in the base): safe in a url(). -->
+        <span class="mark__space mark__space--symbol" role="img" aria-label={spaceLabel} style={`--mark-src: url("${space.mark}")`}
+        ></span>
+      {:else}
+        <span class="mark__space" role="img" aria-label={spaceLabel}>{spaceText}</span>
+      {/if}
       {@render cells()}
       {#if nameOnStage}<span class="mark__name mark__name--stage">{name}</span>{/if}
     </span>
@@ -273,6 +285,15 @@
       font-weight: 600;
       line-height: var(--_m);
       color: inherit;
+    }
+    /* The symbol: a square the letters' height, in the stage's ink. Empty,
+       so it stands on the shared baseline by its foot. */
+    .mark__space--symbol {
+      min-inline-size: 0;
+      inline-size: var(--_m);
+      block-size: var(--_m);
+      background: currentColor;
+      mask: var(--mark-src) center / contain no-repeat;
     }
     .mark--addr .mark__name:not(.mark__name--stage) {
       margin-inline-start: var(--mark-name-gap, var(--space-2xs, 0.375rem));

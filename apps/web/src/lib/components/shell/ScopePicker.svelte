@@ -32,6 +32,7 @@
   import { pickPins, pickedRow, pickerRows, pickerTrigger, type PickerRow } from '$lib/scope-picker';
   import type { NavLine, NavProject, NavWorkspace } from '$lib/nav';
   import { appLocale, t } from '$lib/i18n';
+  import { spaceName } from '$lib/utils/identity';
 
   interface Props {
     door: ScopeDoor;
@@ -61,6 +62,9 @@
   // always go beside them; on the island only when the cells cannot say it.
   let marked = $derived(Boolean(head.company) || head.marks.length > 0);
   let words = $derived(!isle || head.words);
+  // A company's symbol (ADR-325), by the name the trigger says and by a row's space.
+  let symbolByName = $derived(new Map(workspaces.map((w) => [spaceName(w.name), w.mark_url ?? null])));
+  let symbolById = $derived(new Map(workspaces.map((w) => [w.id, w.mark_url ?? null])));
 
   function rowLabel(r: PickerRow): string {
     if (r.kind === 'all') return t('scope.all', locale);
@@ -86,7 +90,7 @@
         initials={head.marks[0]?.initials}
         name={words ? what : head.marks[0]?.name}
         also={head.marks.slice(1)}
-        space={head.company ? { name: head.company } : null}
+        space={head.company ? { name: head.company, mark: symbolByName.get(head.company) } : null}
         size="var(--scope-mark)"
         decorative
       />{#if !words && head.rest > 0}<span class="pick__rest" aria-hidden="true">+{head.rest}</span>{/if}
@@ -140,7 +144,7 @@
                a show with its own. The mark is drawn, the name is said once. -->
           {#if r.kind === 'space'}
             <span class="pick__name"
-              ><IdentityMark variant="full" space={{ name: r.label }} name={r.label} size="var(--scope-mark)" decorative
+              ><IdentityMark variant="full" space={{ name: r.label, mark: r.spaceId ? symbolById.get(r.spaceId) : null }} name={r.label} size="var(--scope-mark)" decorative
               /><span class="visually-hidden">{r.label}</span></span
             >
           {:else if r.kind === 'project'}

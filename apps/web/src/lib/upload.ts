@@ -28,3 +28,16 @@ export async function uploadPrivateFile(workspaceId: string, use: PrivateFileUse
   if (!r?.url) throw new Error('upload_failed');
   return r.url;
 }
+
+/**
+ * Una cara (ADR-325): la tuya (`/api/me/face`) o la de un contacto
+ * (`/api/persons/<id>/face?workspace_id=…`). Recortada al cuadrado del centro
+ * y reducida a 256 px en JPEG: un avatar nunca se pinta a más de 48.
+ */
+export async function uploadFace(endpoint: string, file: File): Promise<void> {
+  if (!file.type.startsWith('image/')) throw new ApiError(415, 'unsupported', { error: 'unsupported' });
+  const blob = await shrinkImage(file, { maxWidth: 256, maxHeight: 256, type: 'image/jpeg', maxBytes: 180_000, square: true }).catch(() => {
+    throw new ApiError(415, 'unsupported', { error: 'unsupported' });
+  });
+  await uploadBlob(endpoint, blob);
+}

@@ -3,7 +3,7 @@
   import BlockHead from '$lib/components/BlockHead.svelte';
   import { onMount } from 'svelte';
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-  import Avatar from '$lib/components/Avatar.svelte';
+  import FacePick from '$lib/components/FacePick.svelte';
   import { spaceName } from '$lib/utils/identity';
   import { session } from '$lib/session.svelte';
   import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
@@ -193,14 +193,14 @@
         <div class="set-row__hint">{t('settings.profile_avatar_hint', locale)}</div>
       </div>
       <div class="set-row__ctrl">
-        <div class="set-avatar-pick">
-          <!-- You in the one grey of the people (S7, ADR-286): the same piece
-               as the rail's and every outsider's initials, bigger. -->
-          <Avatar home size="l" name={userName || 'MR'} />
-          <!-- No «Upload image»: there is no endpoint that stores an avatar yet
-               (`user_profile.avatar_url` has no writer). The hint says it is a
-               monogram for now; the button comes back with the upload. -->
-        </div>
+        <!-- Your face (ADR-325): the one the account menu and the team wear. -->
+        <FacePick
+          home
+          src={$meQuery.data?.avatar_url}
+          name={userName}
+          endpoint="/api/me/face"
+          onchange={() => queryClient.invalidateQueries({ queryKey: ['me'] })}
+        />
       </div>
     </div>
 
@@ -326,12 +326,6 @@
      solo Marco; pronouns opens a debate we don't need to host). -->
 
 <style>
-  .set-avatar-pick {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-m);
-    flex-wrap: wrap;
-  }
   .set-person__lead {
     max-inline-size: 60ch;
     margin-block-end: var(--space-s);

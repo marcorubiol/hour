@@ -26,9 +26,11 @@
     kind?: string | null;
     /** Del equipo: el anillo de casa (ADR-324). */
     home?: boolean;
+    /** Una persona: su cara, si su dossier la tiene (ADR-325). */
+    src?: string | null;
   }
 
-  let { name, shape = 'organization', kind = null, home = false }: Props = $props();
+  let { name, shape = 'organization', kind = null, home = false, src = null }: Props = $props();
 
   /** Un dibujo por tipo; lo que no tiene uno propio, la casa. */
   const DRAWINGS: Record<string, string> = {
@@ -50,7 +52,7 @@
 </script>
 
 {#if shape === 'person'}
-  <Avatar {name} {home} measure="var(--chat-mono)" decorative />
+  <Avatar {src} {name} {home} measure="var(--chat-mono)" decorative />
 {:else}
   <span class="mono" aria-hidden="true">
     <svg viewBox="0 0 24 24"><path d={drawing} /></svg>

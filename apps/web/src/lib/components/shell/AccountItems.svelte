@@ -76,7 +76,7 @@
 
 <li role="presentation" class="menu-header">
   <div class="menu-header__identity">
-    <Avatar home size="s" name={userDisplayName || userEmail || workspaceSlug} />
+    <Avatar home size="s" src={$meQuery.data?.avatar_url} name={userDisplayName || userEmail || workspaceSlug} />
     <div class="menu-header__id">
       <span class="menu-header__name">{userDisplayName || userEmail}</span>
       {#if userDisplayName && userEmail && userDisplayName !== userEmail}

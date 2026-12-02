@@ -100,10 +100,11 @@ Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el
 Letras lo nuestro (la tarima de la compañía, la ficha del espectáculo), caras la gente (foto o cara en calma; anillo de
 casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de su tipo).
 
-- [ ] 202 Construido en la rama `claude/marcas-identidad` (ADR-324): falta revisarla en pantalla, integrarla y desplegar.
-- [ ] 203 Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
+- [ ] 202 Integrado en `main` el 02-12 con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos`): falta aplicar la migración a producción por § 34 y desplegar.
+- [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
-- [ ] 204 La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
+- [ ] 204 (primera parte, a mano, hecha en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327: `workspace_person.face_url`;
+  queda la segunda, las sugerencias) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
   portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
   datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
 - [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
@@ -111,8 +112,14 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
   `claude/marcas-tipos` (ADR-325): `kindFromOrgName` y la propuesta azul en la conversación y en la ficha.
 - [x] 206 Mirar a 20 px los dibujos de festival y de otra compañía; redibujar si no se leen. Hecho en
   `claude/marcas-tipos` (ADR-325): festival es una carpa, otra compañía una máscara.
-- [ ] 207 El logo de la compañía (Marco, 02-12, opcional): solo un símbolo cuadrado, en tinta, sobre la tarima; sin
+- [x] 207 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327: `workspace.mark_url`; sin integrar) El logo de la compañía (Marco, 02-12, opcional): solo un símbolo cuadrado, en tinta, sobre la tarima; sin
   símbolo, las letras. Un logo de palabra no cabe.
+- [ ] 218 Tu foto en la lista del equipo: hoy solo sale en el menú de la cuenta (ADR-327).
+- [ ] 219 La cara del contacto en las filas de Conversaciones: `conversation_feed` no devuelve `workspace_person.face_url`
+  (pide tocar la vista o la RPC y subir `CACHE_SCHEMA`).
+- [ ] 220 El símbolo de la compañía en ⌘K y en los selectores de tareas (`ScopeGlyph`, `TaskComposer`, `TargetPicker`):
+  hoy lo lleva solo la tarima de la Temporada y del selector de espacio.
+- [ ] 221 Elegir el encuadre al recortar una cara: hoy se corta siempre el cuadrado del centro.
 
 ## UX/UI: revisión del 2026-11-11 (Marco: «todo lo recomendado», chat 11-11)
 

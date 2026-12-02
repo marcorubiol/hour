@@ -10795,3 +10795,58 @@ lado, el alojamiento con «Buscar». La `h·` (ADR-322 § 4) salía en unas sí 
 **Sin cambios de datos.** Ni migración ni `CACHE_SCHEMA`.
 
 **Cómo se revierte.** Revertir el commit: el componente, las superficies, las claves de i18n y estas líneas.
+
+## [2026-12-02] ADR-327 · Las fotos de las marcas: tu foto, la cara de un contacto a mano y el símbolo de la compañía sobre su tarima (sigue a ADR-324; tareas 203, 204 primera parte y 207)
+
+**Contexto.** ADR-324 dejó el círculo de una persona en «su foto; sin foto, la cara en calma», pero nadie podía poner
+una foto: `user_profile.avatar_url` existía sin escritor y la gente de fuera no tenía dónde guardarla. Y la tarima de la
+compañía solo sabía llevar letras. Rama `claude/marcas-fotos` (commit `9f6a74ad`, sobre `claude/marcas-identidad`).
+El código y la migración citan «ADR-325»: es este ADR; el número pasó a otra rama antes de escribirlo.
+
+**Decidido (Marco, 02-12).**
+1. **Tu foto la subes tú**, en Ajustes › Perfil. Vive en tu carpeta, no en la de un espacio: tu perfil no es de ninguno.
+2. **La cara de alguien de fuera la pone el espacio, a mano**, desde su ficha (el diálogo de editar persona). Va al
+   dossier del espacio (`workspace_person`) y **nunca a `person`**, la identidad portable: lo que un espacio decide de
+   la cara de alguien no viaja a otro espacio ni a la persona.
+3. **Sin sugerencias automáticas.** Nada propone ni asigna una cara solo (homónimos; datos tomados de fuentes
+   públicas). Las sugerencias que Marco confirma, segunda parte de la 204, quedan fuera de este ADR.
+4. **El símbolo de la compañía** (opcional): un PNG con transparencia que se pinta **en tinta** sobre su tarima en
+   lugar de sus letras, siempre por su forma y nunca con sus colores (el tono es del espectáculo, ADR-324 § 7). Sin
+   símbolo, las letras. Un logo de palabra no cabe: para eso sigue el logo de los correos.
+
+**Construido (migración `20261202180000_marks_photos`, aditiva según § 34; sin aplicar en ninguna base).**
+- `user_profile.avatar_url`: CHECK `user_profile_avatar_url_own`, **NOT VALID** (no revisa filas viejas; nadie la
+  escribía): nulo o `^/api/files/u/<user_id>/face/<sha de 32 hex>.jpg$`. Solo una ruta de Hour de tu propia cara; una
+  URL de fuera sería un píxel espía en el navegador de cada compañero.
+- `workspace_person.face_url` (nueva, nula): CHECK `workspace_person_face_url_own`, nulo o
+  `^/api/files/ws/<workspace_id>/face/<sha>.jpg$`. La escribe la RPC **`set_workspace_person_face(p_workspace_id,
+  p_person_id, p_face_url)`** (`SECURITY DEFINER`, solo `authenticated`), con la misma puerta que
+  `update_workspace_person`: `private.can_write_workspace_person` y `private.workspace_person_readable_by_caller`; si
+  no pasa, «person not found» (42501). Nulo o vacío la quita.
+- `workspace.mark_url` (nueva, nula): CHECK `workspace_mark_url_own`, nulo o
+  `^/m/ws/<id>/mark/<sha>-<ancho>x<alto>.png$`; grant por columna `UPDATE (mark_url)`, que la política
+  `workspace_update` deja solo a owner y admin.
+- **Subida reutilizada, sin almacén nuevo.** Las caras usan el uso `face` de `files.ts` (R2 privado, 200 KB, solo JPEG
+  de 1024 px de lado como mucho, reconocido por sus bytes): la pantalla (`uploadFace`, `FacePick`) recorta al cuadrado
+  del centro y reduce a **256 px en JPEG**. La tuya, `POST/DELETE /api/me/face` en `private/u/<tu id>/face/`, servida
+  por `GET /api/files/u/…`; la de un contacto, `POST/DELETE /api/persons/<id>/face?workspace_id=` en la carpeta del
+  espacio, servida por `GET /api/files/ws/…`. La puerta se comprueba antes de tocar R2, y al cambiarla o quitarla se borra la
+  vieja (la de un contacto, si ninguna otra ficha del espacio la usa).
+- **El símbolo va por la ruta del logo de los correos** (`/api/workspaces/<id>/logo?use=mark`): uso `mark` de
+  `media.ts` (público como el logo, **solo PNG**, 100 KB, 512 de lado); la pantalla lo reduce a **PNG de 256** (un SVG se
+  pinta antes en un lienzo). Ajustes de la compañía lo muestra en tinta (`WorkspaceLogo use="mark"`).
+- Pantalla: tu foto en el menú de la cuenta; la cara en la cabecera de la ficha de persona y en el registro de llamadas
+  (`ChatMonogram src`); la tarima con el símbolo (`IdentityMark space.mark`, una máscara sobre `currentColor`) en la
+  Temporada y en el selector de espacio. `/api/me`, `/api/workspaces` y `/api/persons/<id>` devuelven las columnas nuevas.
+- **`CACHE_SCHEMA` 59 → 60** (cambia la forma de lo que guarda la caché: la lista de espacios y la persona).
+- Test RLS `tests/rls/marks-photos.test.ts`, todavía sin correr.
+
+**Queda fuera (abierto en `_tasks.md`).** Tu foto en la lista del equipo; la cara del contacto en las filas de
+Conversaciones (`conversation_feed`); el símbolo en ⌘K y en los selectores de tareas; elegir el encuadre al recortar
+(hoy, siempre el centro); las sugerencias confirmadas de la 204.
+
+**Cómo se revierte.** Revertir el commit de la rama (o quitar las piezas de pantalla) y, si la migración ya se aplicó,
+el rollback que lleva al pie, en este orden: `REVOKE UPDATE (mark_url)`, `DROP COLUMN workspace.mark_url`, `DROP
+FUNCTION set_workspace_person_face`, `DROP COLUMN workspace_person.face_url`, `DROP CONSTRAINT
+user_profile_avatar_url_own`. Se pierden las caras y símbolos puestos; los ficheros de R2 se quedan (su ruta es su
+contenido) y nada más los apunta. Volver a subir `CACHE_SCHEMA`.
