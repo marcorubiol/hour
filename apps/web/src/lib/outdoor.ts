@@ -1,5 +1,5 @@
 /**
- * «Al aire libre» (217, ADR-325): the one rule. The show says it
+ * «Al aire libre» (217, ADR-328): the one rule. The show says it
  * (`project.outdoor`, by default no); a performance may say otherwise
  * (`performance.outdoor`, null = as its show): the street show that comes
  * into a hall in winter, the hall show that goes out to the square one night.

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { envReady, externalEnvReady, login, pgGet, pgPatch, pgRpc, requireEnv, requireExternalEnv } from './_helpers';
 
 /**
- * 217 (ADR-325): «al aire libre» on the show (`project.outdoor`, not null,
+ * 217 (ADR-328): «al aire libre» on the show (`project.outdoor`, not null,
  * default false) with a nullable exception per performance
  * (`performance.outdoor`), and where the audience looks
  * (`performance.audience_facing`, 0..359) (`20261202180000_outdoor_sun`).
@@ -30,7 +30,7 @@ interface Row {
   audience_facing: number | null;
 }
 
-describe.skipIf(!envReady())('al aire libre and the audience’s direction (217, ADR-325)', () => {
+describe.skipIf(!envReady())('al aire libre and the audience’s direction (217, ADR-328)', () => {
   let jwt: string;
   let projectId: string;
   let perfId = '';

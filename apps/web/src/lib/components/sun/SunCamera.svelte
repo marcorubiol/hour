@@ -38,7 +38,7 @@
 
 <script lang="ts">
   /**
-   * LOOKING AT THE SUN THROUGH THE CAMERA (217b, ADR-325). The rear camera
+   * LOOKING AT THE SUN THROUGH THE CAMERA (217b, ADR-328). The rear camera
    * full screen and, over it, the sun's arc of the performance's day with
    * its hours, the load-in, the start, the end and the sunset, and the sun
    * at the chosen hour, placed by the phone's compass and tilt

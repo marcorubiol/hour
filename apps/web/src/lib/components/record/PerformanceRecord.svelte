@@ -156,7 +156,7 @@
       shared_note?: string | null;
       /** ADR-226: who the venue calls (a person of the team); null = the company. */
       venue_contact_person_id?: string | null;
-      /** 217 (ADR-325): this performance's exception to its show's «al aire libre»; null = as the show. */
+      /** 217 (ADR-328): this performance's exception to its show's «al aire libre»; null = as the show. */
       outdoor?: boolean | null;
       /** 217: where the audience looks, compass degrees; null = undecided. */
       audience_facing?: number | null;
@@ -2082,7 +2082,7 @@
     {/snippet}
 
     {#snippet sunBlock()}
-      <!-- 217 (ADR-325): the sun over the site, only for a performance in the open air. -->
+      <!-- 217 (ADR-328): the sun over the site, only for a performance in the open air. -->
       {#if isOutdoor(perf, perf.project)}
         <div class="perf__section" data-slot="sun">
           <SunView
@@ -2141,7 +2141,7 @@
       </ul>
     {/if}
       {#if canEdit && perf.project}
-        <!-- 217 (ADR-325): «al aire libre», the show's unless this performance says otherwise. -->
+        <!-- 217 (ADR-328): «al aire libre», the show's unless this performance says otherwise. -->
         {@const outdoorNow = isOutdoor(perf, perf.project)}
         <div class="perf__outdoor" data-testid="perf-outdoor">
           <Switch

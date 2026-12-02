@@ -34,7 +34,7 @@ const PatchBodySchema = v.object({
   initials: v.optional(
     v.nullable(v.pipe(v.string(), v.trim(), v.regex(/^\S{0,3}$/, 'monogram: up to 3 non-space chars'))),
   ),
-  // 217 (ADR-325): the show is a street one; its performances follow unless they say otherwise.
+  // 217 (ADR-328): the show is a street one; its performances follow unless they say otherwise.
   outdoor: v.optional(v.boolean()),
   // «Qué preparamos para una función» (ADR-221): the project's list; null
   // clears it (back to the default).

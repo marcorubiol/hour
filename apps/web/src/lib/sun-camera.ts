@@ -1,5 +1,5 @@
 /**
- * LOOKING AT THE SUN THROUGH THE CAMERA (217b, ADR-325): where the phone's
+ * LOOKING AT THE SUN THROUGH THE CAMERA (217b, ADR-328): where the phone's
  * rear camera points, from the device's orientation, and where a point of
  * the sky (the sun's arc) falls on the screen. Pure; the component feeds it
  * `deviceorientation` and draws.

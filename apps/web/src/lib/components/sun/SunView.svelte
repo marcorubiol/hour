@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * THE SUN OVER THE SITE (217, ADR-325): for a performance in the open air,
+   * THE SUN OVER THE SITE (217, ADR-328): for a performance in the open air,
    * the plan of the site as a compass rose, the sun's arc from the load-in
    * to the end, the sunset, an hour to slide, and the arrow «el público mira
    * hacia…» with the sentence that decides. The arrow is saved on the

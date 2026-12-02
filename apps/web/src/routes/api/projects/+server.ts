@@ -160,7 +160,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   const { status, limit } = parsed.output;
 
   const search = new URLSearchParams();
-  // `outdoor` (217, ADR-325) is the newest column: a database without
+  // `outdoor` (217, ADR-328) is the newest column: a database without
   // 20261202180000 answers 42703 and the list is read again without it.
   const COLS = 'id,slug,name,status,workspace_id,starts_on,ends_on,updated_at,accent,initials,description,custom_fields';
   search.set('select', `${COLS},outdoor`);

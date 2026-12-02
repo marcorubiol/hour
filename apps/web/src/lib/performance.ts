@@ -413,7 +413,7 @@ export const PerformancePatchSchema = v.object({
    */
   venue_contact_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   /**
-   * 217 (ADR-325) — «al aire libre» for this performance: null follows its
+   * 217 (ADR-328) — «al aire libre» for this performance: null follows its
    * show (`project.outdoor`), true or false is the exception. `isOutdoor`
    * in `$lib/outdoor` is the one rule that reads it.
    */

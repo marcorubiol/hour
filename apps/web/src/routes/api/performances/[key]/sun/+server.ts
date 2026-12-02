@@ -1,5 +1,5 @@
 /**
- * GET /api/performances/:id/sun → `{ point, from }` (217, ADR-325).
+ * GET /api/performances/:id/sun → `{ point, from }` (217, ADR-328).
  *
  * Where the performance happens, for the sun view to compute the sun on the
  * device: `point` `{ lat, lng }` and where it came from:

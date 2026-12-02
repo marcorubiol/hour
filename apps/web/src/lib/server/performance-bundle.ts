@@ -65,7 +65,7 @@ type PerformanceDetail = Omit<
     contacts: Json;
   } | null;
   line: { id: string; slug: string; name: string; kind: string } | null;
-  /** `outdoor`: the show is a street one (217, ADR-325; false on a database without it). */
+  /** `outdoor`: the show is a street one (217, ADR-328; false on a database without it). */
   project: { id: string; slug: string; name: string; accent: string | null; outdoor: boolean } | null;
   conversation: {
     id: string;
@@ -249,7 +249,7 @@ const PERFORMANCE_COLS = [
 export const SHARING_COLS = 'shared_note,venue_contact_person_id';
 
 /**
- * 217 (ADR-325): «al aire libre» and where the audience looks. A database
+ * 217 (ADR-328): «al aire libre» and where the audience looks. A database
  * without migration 20261202180000 does not have them: the read drops them
  * first (and answers «not outdoor»), before dropping the sharing columns.
  */

@@ -87,7 +87,7 @@
 
   let displayName = $derived(project?.name ?? projectSlug);
 
-  // 217 (ADR-325): «al aire libre», the show's; its performances follow unless they say otherwise.
+  // 217 (ADR-328): «al aire libre», the show's; its performances follow unless they say otherwise.
   const queryClient = useQueryClient();
   let canEditProject = $derived(!isGuestIn($workspacesQuery.data?.items.find((w) => w.slug === workspaceSlug)));
   const outdoorMutation = createMutation({
@@ -277,7 +277,7 @@
     <!-- Rider maestro y ficha pública (tarea 199): versions, history and the revocable public link. -->
     <section class="project__block" id="rider" aria-label={t('rider.title', locale)}>
       <BlockHead title={t('rider.title', locale)} />
-      <!-- 217 (ADR-325): «al aire libre» is the show's technical fact; its performances follow unless they say otherwise. -->
+      <!-- 217 (ADR-328): «al aire libre» is the show's technical fact; its performances follow unless they say otherwise. -->
       {#if canEditProject}
         <div class="project__outdoor" data-testid="project-outdoor">
           <Switch

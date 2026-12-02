@@ -1,5 +1,5 @@
 /**
- * THE SUN OVER A SITE (217, ADR-325): where it is at an instant, when it
+ * THE SUN OVER A SITE (217, ADR-328): where it is at an instant, when it
  * sets, its arc through a performance, and the sentence that decides where
  * the audience sits. Pure; computed on the device, nothing asked of anyone.
  *

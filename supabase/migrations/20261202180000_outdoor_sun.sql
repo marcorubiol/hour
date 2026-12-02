@@ -1,4 +1,4 @@
--- 217 · El sol, para decidir dónde poner el espectáculo (ADR-325; Marco, 2026-12-02).
+-- 217 · El sol, para decidir dónde poner el espectáculo (ADR-328; Marco, 2026-12-02).
 --
 -- Tres datos nuevos, todos aditivos:
 --
@@ -40,7 +40,7 @@ ALTER TABLE public.project
   ADD COLUMN outdoor boolean NOT NULL DEFAULT false;
 
 COMMENT ON COLUMN public.project.outdoor IS
-  'ADR-325: espectáculo al aire libre (de calle). Las funciones lo heredan salvo performance.outdoor.';
+  'ADR-328: espectáculo al aire libre (de calle). Las funciones lo heredan salvo performance.outdoor.';
 
 ALTER TABLE public.performance
   ADD COLUMN outdoor boolean,
@@ -48,9 +48,9 @@ ALTER TABLE public.performance
   ADD CONSTRAINT performance_audience_facing_range CHECK (audience_facing IS NULL OR audience_facing BETWEEN 0 AND 359);
 
 COMMENT ON COLUMN public.performance.outdoor IS
-  'ADR-325: excepción de la función a project.outdoor; NULL = como su espectáculo.';
+  'ADR-328: excepción de la función a project.outdoor; NULL = como su espectáculo.';
 COMMENT ON COLUMN public.performance.audience_facing IS
-  'ADR-325: hacia dónde mira el público, grados de brújula desde el norte (0..359); NULL = sin decidir.';
+  'ADR-328: hacia dónde mira el público, grados de brújula desde el norte (0..359); NULL = sin decidir.';
 
 -- ── 2 · lectura por columnas (ver «RLS Y GRANTS») ────────────────────────────
 GRANT SELECT (outdoor, audience_facing) ON public.performance TO authenticated;
@@ -96,7 +96,7 @@ BEGIN
     RAISE EXCEPTION 'preparation must be an object with an items array' USING ERRCODE = '22023';
   END IF;
 
-  -- 217 (ADR-325): «al aire libre» es sí o no, nunca nulo.
+  -- 217 (ADR-328): «al aire libre» es sí o no, nunca nulo.
   IF p_patch ? 'outdoor' AND jsonb_typeof(p_patch->'outdoor') IS DISTINCT FROM 'boolean' THEN
     RAISE EXCEPTION 'outdoor must be a boolean' USING ERRCODE = '22023';
   END IF;
