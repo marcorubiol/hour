@@ -22,6 +22,7 @@
 <script lang="ts">
   import BlockHead from '$lib/components/BlockHead.svelte';
   import Menu from '$lib/components/Menu.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import { ApiError } from '$lib/api';
@@ -197,12 +198,6 @@
   let expandedChips = $state(false);
   const known = (personId: string) => names.get(personId) ?? fallbackNames?.get(personId) ?? picked.get(personId) ?? null;
 
-  function initialsOf(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return '·';
-    if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-    return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-  }
 
   type CompactChip = { personId: string; name: string; role: string | null; kind: 'roster' | 'going' | 'not_going' | 'open' };
   let compactChips = $derived.by<CompactChip[]>(() => {
@@ -255,9 +250,9 @@
         {@const extraCount = compactChips.length - head.length}
         {@const firstNames = head.slice(0, 3).map((c) => c.name.trim().split(/\s+/)[0] ?? c.name).join(', ')}
         <button type="button" class="who__stack-btn hit" onclick={() => (expandedChips = true)}>
-          <span class="who__stack" aria-hidden="true">
+          <span class="avatar-stack" aria-hidden="true">
             {#each head as chip (chip.personId)}
-              <span class="ficha-avatar who__stack-av">{initialsOf(chip.name)}</span>
+              <Avatar home size="2xs" name={chip.name} decorative />
             {/each}
           </span>
           <span class="who__stack-names">{t('ficha.and_more', locale, { names: firstNames, n: extraCount })}</span>
@@ -270,7 +265,7 @@
               triggerClass={`ficha-person${chip.kind === 'not_going' ? ' ficha-person--out' : chip.kind === 'open' ? ' ficha-person--open' : ''}`}
             >
               {#snippet trigger()}
-                <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
+                <Avatar home size="xs" name={chip.name} decorative />
                 <span class="ficha-person__name">{chip.name}</span>
                 {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
                 {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
@@ -303,7 +298,7 @@
               class:ficha-person--out={chip.kind === 'not_going'}
               class:ficha-person--open={chip.kind === 'open'}
             >
-              <span class="ficha-avatar" aria-hidden="true">{initialsOf(chip.name)}</span>
+              <Avatar home size="xs" name={chip.name} decorative />
               <span class="ficha-person__name">{chip.name}</span>
               {#if chip.role}<span class="ficha-person__role">· {chip.role}</span>{/if}
               {#if chip.kind === 'open'}<span class="visually-hidden"> ({t('planner.cast_open', locale, { names: '' }).trim()})</span>{/if}
@@ -521,16 +516,6 @@
     }
     .who__stack-btn:hover {
       color: var(--heading-color);
-    }
-    .who__stack {
-      display: inline-flex;
-      align-items: center;
-    }
-    .who__stack-av {
-      border: var(--line) solid var(--bg-ultra-light);
-    }
-    .who__stack-av + .who__stack-av {
-      margin-inline-start: -0.4rem;
     }
     .who__stack-names {
       font-size: var(--text-xs);

@@ -139,7 +139,8 @@
       key: g.conversationId ?? `venue-${i}`,
       href: g.conversationId ? `/h/${workspaceSlug}/conversation/${g.conversationId}` : null,
       title: g.name || t('perf.bolo_unnamed', locale),
-      mark: { kind: 'organization' as const },
+      // A venue: the square with the drawing of a sala (ADR-324).
+      mark: { kind: 'organization' as const, orgKind: 'theatre' },
       // A bolo lives in Cuentas, where the money is written (ADR-043).
       bolos: g.bolos.map((b) => boloLine(b, { locale, href: booksHref(b.project_id, { boloId: b.id }), where: b.city })),
     })),

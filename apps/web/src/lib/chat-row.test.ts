@@ -106,8 +106,8 @@ describe('la fila de chat (ADR-176)', () => {
 });
 
 describe('con quién es la fila (ADR-177 § 2 y § 3)', () => {
-  it('una sala: cuadrada, tipo y ciudad', () => {
-    expect(chatWho({ kind: 'theatre', city: 'Girona' }, 'es')).toEqual({ shape: 'organization', words: ['sala', 'Girona'] });
+  it('una sala: cuadrada, tipo y ciudad, y su tipo para el dibujo (ADR-324)', () => {
+    expect(chatWho({ kind: 'theatre', city: 'Girona' }, 'es')).toEqual({ shape: 'organization', words: ['sala', 'Girona'], kind: 'theatre' });
   });
   it('sin tipo, o «otra»: sólo la ciudad, nunca «otro»', () => {
     expect(chatWho({ kind: 'other', city: 'Tàrrega' }, 'es').words).toEqual(['Tàrrega']);

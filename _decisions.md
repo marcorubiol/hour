@@ -10668,3 +10668,74 @@ cabecera (la función nueva se puede quedar).
 4. **Aviso 30 min antes de llamada (ADR-146):** `preCallAlert` en `ahora.ts` / `DeskDay.svelte` comparte el hueco único de prisa de la tarjeta de Hoy cuando falta entre 1 y 30 min para la próxima parada/llamada y no hay aviso de salida activo, acompañado de una notificación local deduplicada si el permiso del navegador ya fue concedido.
 
 **Cómo se revierte.** Revertir los commits de Wave 1 y Wave 2; los rollbacks SQL aditivos están en `build/runbooks/rollback-20261202150000-bolo-status-change.sql` y `build/runbooks/rollback-20261202160000-date-poll.sql`. No cambia `CACHE_SCHEMA`.
+
+## [2026-12-02] ADR-324 · Las marcas de identidad: letras lo nuestro, caras la gente, dibujos las organizaciones (enmienda ADR-177 § 3, ADR-210 § 1, ADR-286 § 2, ADR-306 § 1 a § 3 y ADR-303)
+
+**Contexto.** Revisión de todas las marcas del 02-12 (láminas en `scratchpad`, sesión con Marco). Lo que se confundía:
+la Temporada pintaba la compañía como un espectáculo (ficha teñida, mayúsculas, un tono sacado del espacio:
+«marco rubiol» salía «MR», las letras de tu avatar); el buscador y los selectores de tareas tenían su propio lenguaje
+(`ScopeGlyph`: círculo = espacio, rombo = espectáculo, punto = persona), con el círculo diciendo espacio allí y persona
+en todo lo demás, y pintaban los espectáculos con el tono de su compañía; la persona tenía cuatro dibujos y dos reglas de
+iniciales (`Avatar` y `ChatMonogram` en sans; `.ficha-avatar` y `.talk__av` en mono 600 con su propio `initialsOf`);
+sala y persona eran el mismo círculo gris; y en Blanco y negro, sin tono, espacio y espectáculo solo los separaba la caja
+de las letras. Lo que Marco menos distinguía: la compañía y tú.
+
+**Decidido por Marco (02-12).**
+1. **Letras = lo nuestro.** El espectáculo sigue siendo su ficha 5:3 en mono con su tinte (ADR-210).
+2. **La compañía es una tarima, no una casilla.** Sus letras en la serif de titulares (`--font-display`), en minúscula
+   (`spaceName`), sobre una raya de tinta que corre bajo los espectáculos que lleva (`mc VR`). Sola, lleva sus letras o
+   una palabra («mc Todo», el selector). Sin tono (enmienda ADR-306 § 1: el monograma doble deja de ser una caja con
+   juntas rectas). Tres reglas para que no se lea como texto subrayado: la raya sobresale de lo que lleva encima, nunca
+   baja de 2 px, y todo lo que está sobre ella comparte línea base. Sus letras ocupan la medida de la ficha (1, 2 o 3
+   letras, la misma: ADR-210). La tarima rellena arriba lo que mide abajo (raya y aire), así que quien la centra centra
+   sus letras: la isla las pone a la altura de «Buscar».
+3. **Una línea** es la ficha de su espectáculo con una casilla cuadrada pegada: el glifo de su tipo (`line-kind.ts`)
+   con un filete del tono del espectáculo. Solo con un espectáculo.
+4. **Círculo = persona** (`Avatar`): su foto; sin foto, **la cara en calma** (dos ojos cerrados, sin boca). Nunca
+   iniciales (enmienda ADR-286 § 2). Marco eligió la cara en calma entre cinco (silueta, cara de puntos, guijarro,
+   foco, oficio) y dos rondas más: la cara de puntos inquietaba (todas miran y sonríen igual). No supone pelo, piel,
+   edad ni género.
+5. **El anillo de casa** separa dentro de fuera: quien es de casa (tú, el equipo del espacio o de un bolo, el autor de
+   un mensaje del equipo) lleva una ranura del papel y un aro de tinta al 60 %, proporcionales al círculo; la gente de
+   fuera, sin anillo. Funciona con foto y sin ella, y en todos los temas. Sustituye a «personas del equipo con el color
+   del espacio» de ADR-177 § 3, que ADR-286 ya había quitado.
+6. **Cuadrado = organización de fuera** (`ChatMonogram`): gris, con el dibujo de su tipo (`organization.kind`: sala,
+   festival, programadora, institución, agencia, otra compañía; sin tipo u «otra», la casa). Un dibujo por tipo, no por
+   organización; sin logos. Vuelve el cuadrado de ADR-177 § 3 que ADR-286 § 2 había quitado. «Por libre» sigue siendo
+   una persona.
+7. **El tono es del espectáculo y de nada más.** La Temporada marca los días de una compañía en tinta; el buscador y
+   los selectores de tareas pintan cada espectáculo (y cada línea) con el tono del suyo.
+8. **Tamaños.** Las fichas bajan a 12 (mini). Personas y organizaciones nunca por debajo de 20: 20 en pilas (que se
+   solapan un sexto, con el anillo como costura), 24 en filas, 32 en Conversaciones y en la isla, 48 en Ajustes.
+
+**Descartado (02-12).** Color de compañía o de usuario (el tono dejaría de decir qué espectáculo es y en Blanco y negro
+desaparece); los dibujos abstractos sacados del nombre (no dicen quién es); caras con rasgos inventados; el oficio
+(luces, sonido…) dentro del círculo o como insignia (el oficio es del bolo, no de la persona; Marco, «descartamos este
+último paso»). La compañía como banderín, sello o ficha en serif (se probaron; la tarima es la única que dice qué es una
+compañía: el suelo de sus espectáculos).
+
+**Construido (rama `claude/marcas-identidad`).**
+- `IdentityMark`: la tarima (`.mark__stage`, `.mark__space` en serif), la palabra sobre ella, la casilla de línea
+  (`kind`); fuera la prop `round` (los extremos redondos de ADR-306 § 2) y el contrato `--mark-space-bg`; nuevo
+  `--mark-space-ink` para quien la aloja en otro papel (la ficha de la isla abierta).
+- `Avatar`: foto o cara en calma, `home` (anillo), `measure` (una medida del anfitrión), tamaños `2xs` (20) a `l` (48),
+  `.avatar-stack`; fuera las iniciales, los tonos y `accentSlug`. Todos los avatares del equipo llevan `home`.
+- `ChatMonogram`: persona = `Avatar`; organización = cuadrado con el dibujo de su tipo. `chatWho` y `callTargetWho`
+  devuelven `kind` y `home`; `ChatRow`, `MirrorRows`, `CallLogDialog`, la cabecera de la conversación y `FichaTalk` los
+  pasan. Un hilo del equipo sin espectáculo lleva la cara del equipo con su anillo.
+- `WhoGoes`, `FichaTalk`, la página `dev/cards` y el playground usan `Avatar`; fuera `.ficha-avatar`, `.talk__av` y sus
+  `initialsOf`.
+- `SeasonRows` y `season-rows.ts`: la compañía en su tarima y sin tono.
+- `ScopeGlyph` dibuja con `IdentityMark` y `Avatar`; ⌘K, `TaskComposer` y `TargetPicker` le pasan el tono y las letras
+  del espectáculo (`TaskTarget.initials`, `markName`, solo de pantalla).
+- `ScopePicker`: sin `round` ni el gris de la casilla. Token `--isle-chip-space` borrado.
+- `build/design-system.md` regla 7 y la isla, reescritas.
+
+**Sin cambios de datos.** Sin migración, API ni `CACHE_SCHEMA`: el tipo de la organización ya llegaba a cada fila.
+
+**Queda fuera (pendiente, `_tasks.md`).** La subida de fotos (la tuya a `user_profile.avatar_url`, que no tiene
+escritor; las de la gente de fuera a mano, con sugerencias que Marco confirma, y nunca solas); que Hour proponga el tipo
+de las organizaciones por el nombre (casi todas van sin tipo y saldrían con la casa); el logo de la compañía (solo un
+símbolo, en tinta, sobre la tarima); redibujar festival y otra compañía si a 20 px no se leen.
+
+**Cómo se revierte.** Revertir la rama: solo componentes, CSS, tests y documentos.

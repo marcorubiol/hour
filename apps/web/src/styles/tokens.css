@@ -1046,7 +1046,6 @@
        reads as a cell on that paper. */
     --isle-chip: var(--control-size-xs);
     --isle-chip-bg: color-mix(in oklch, var(--text-color) 10%, var(--bg-ultra-light));
-    --isle-chip-space: color-mix(in oklch, var(--text-color) 18%, var(--bg-ultra-light));
     /* ITS MENU, THE LEGEND (ADR-313): a row is drawn at the finger's 44 on
        a phone (32 on a desktop), so no reach steps on its neighbour; the
        cells keep 8 px of air from their name (0,5 rem, fixed); and each

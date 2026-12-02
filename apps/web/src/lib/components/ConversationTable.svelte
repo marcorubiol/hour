@@ -376,6 +376,7 @@
         href={conversationPath(item)}
         title={r.title}
         shape={who.shape}
+        kind={who.kind}
         words={who.words}
         at={r.lastAt}
         when={r.lastAt ? chatWhen(r.lastAt, locale, tz) : ''}

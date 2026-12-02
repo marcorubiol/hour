@@ -19,6 +19,7 @@
   import { t, type Locale } from '$lib/i18n';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import ChatMonogram from '$lib/components/ChatMonogram.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { accentVar, accentVarFor } from '$lib/utils/accent';
   import {
     THREAD_REFRESH_MS,
@@ -114,13 +115,8 @@
       ? t('ficha.talk_team_city', locale, { city: city.trim() })
       : t('ficha.talk_team_bare', locale),
   );
-  function initialsOf(name: string): string {
-    const parts = name.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) return '·';
-    if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-    return `${parts[0]![0] ?? ''}${parts[parts.length - 1]![0] ?? ''}`.toUpperCase();
-  }
-  let teamInitials = $derived(people.slice(0, 3).map((p) => initialsOf(p.name)));
+  /** The faces of the team (ADR-322 § 1), each with the house ring (ADR-324). */
+  let teamFaces = $derived(people.slice(0, 3).map((p) => p.name));
 </script>
 
 {#snippet teamContent()}
@@ -131,10 +127,10 @@
       initials={project?.initials ?? null}
       name={project?.name ?? t('threads.team', locale)}
     />
-  {:else if teamInitials.length >= 2}
-    <span class="talk__avatars" aria-hidden="true">
-      {#each teamInitials as ini, idx (idx)}
-        <span class="talk__av">{ini}</span>
+  {:else if teamFaces.length >= 2}
+    <span class="avatar-stack talk__avatars" aria-hidden="true">
+      {#each teamFaces as face, idx (idx)}
+        <Avatar home size="xs" name={face} decorative />
       {/each}
     </span>
   {:else}
@@ -222,7 +218,7 @@
       {#if conversation}
         <li>
           <a class="talk__row" href={conversation.href} data-testid="ficha-talk-conversation">
-            <ChatMonogram name={conversation.name} />
+            <ChatMonogram name={conversation.name} kind="theatre" />
             <span class="talk__body">
               <span class="talk__top">
                 <span class="talk__title">{t('ficha.talk_with_venue', locale, { venue: conversation.name })}</span>
@@ -394,25 +390,7 @@
       color: var(--heading-color);
     }
     .talk__avatars {
-      display: inline-flex;
-      align-items: center;
-      flex: none;
-    }
-    .talk__av {
-      display: inline-grid;
-      place-items: center;
-      inline-size: 1.5rem;
-      block-size: 1.5rem;
-      border-radius: var(--radius-circle);
-      border: var(--line) solid var(--bg-ultra-light);
-      background: var(--bg-light);
-      color: var(--heading-color);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      font-weight: 600;
-    }
-    .talk__av + .talk__av {
-      margin-inline-start: -0.5rem;
+      --avatar-paper: var(--bg-ultra-light);
     }
   }
 </style>

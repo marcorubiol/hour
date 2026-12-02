@@ -491,7 +491,7 @@
             <ul class="group__people" role="list">
               {#each peopleRows as person (person.id)}
                 <li class="group__person">
-                  <Avatar name={person.name} size="s" />
+                  <Avatar home name={person.name} size="s" />
                   <span class="group__person-name">{person.name}</span>
                   {#if person.roles}<span class="group__person-role">{person.roles}</span>{/if}
                 </li>

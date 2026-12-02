@@ -99,7 +99,7 @@ export function mergeCallTargets(
  */
 export function callTargetWho(target: CallTarget, locale: Locale): ChatWho {
   const city = target.city?.trim() || null;
-  if (target.team) return { shape: 'person', words: [t('call.team', locale)] };
+  if (target.team) return { shape: 'person', words: [t('call.team', locale)], home: true };
   if (target.kind === 'organization') return chatWho({ kind: target.org_kind, city }, locale);
   if (target.org_kind === 'solo' || same(target.house, target.name)) {
     return { shape: 'person', words: [t('chat.solo', locale), ...(city ? [city] : [])] };

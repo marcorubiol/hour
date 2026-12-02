@@ -7,6 +7,7 @@
   import { dev, browser } from '$app/environment';
   import { goto } from '$app/navigation';
   import { onMount } from 'svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
   import { provideCreation } from '$lib/stores/creation.svelte';
   import { appLocale, chooseLocale, t, type Locale } from '$lib/i18n';
@@ -394,14 +395,6 @@
     },
   ]);
 
-  function initialsOf(name: string): string {
-    return name
-      .trim()
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((p) => p[0]?.toUpperCase() ?? '')
-      .join('');
-  }
 
   function addDemoMoment(e: Event) {
     e.preventDefault();
@@ -884,7 +877,7 @@
                 <div class="ficha-chips">
                   {#each gigCrew as person (person)}
                     <span class="ficha-person">
-                      <span class="ficha-avatar" aria-hidden="true">{initialsOf(person)}</span>
+                      <Avatar home size="xs" name={person} decorative />
                       <span>{person}</span>
                     </span>
                   {/each}
@@ -901,7 +894,7 @@
                 {/if}
                 <div class="ficha-contact">
                   <div class="ficha-contact__who">
-                    <span class="ficha-avatar" aria-hidden="true">JM</span>
+                    <Avatar size="xs" name="Julien Morel" decorative />
                     <div class="ficha-contact__info">
                       <span class="ficha-contact__name">Julien Morel</span>
                       <span class="ficha-contact__role">Régie · {gigVenue} · +33 6 42 18 90 12</span>

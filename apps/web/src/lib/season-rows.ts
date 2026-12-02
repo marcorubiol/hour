@@ -2,7 +2,7 @@
  * Temporada en renglones (162, Marco 16-11): pure data builder for the
  * Planner's Season zoom. Twelve months starting at `startMonth` (September by
  * default, configurable per workspace); each month is a 31-day strip with one
- * row per company (monogram + accent), day numbers across the top (weekends
+ * row per company (its stage, ADR-324: a company has no hue), day numbers across the top (weekends
  * marked, today marked), and a word count («16 confirmadas · 6 opciones»).
  */
 
@@ -16,7 +16,6 @@ import {
 import { performanceStatusFamily } from './performance';
 import { addDaysIso, dayKeyInTz } from './planner';
 import { DEFAULT_SEASON_START_MONTH, normalizeStartMonth, seasonAt } from './season-year';
-import { accentVarFor } from './utils/accent';
 import { spaceName } from './utils/identity';
 
 const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -37,7 +36,6 @@ export interface SeasonCell {
 export interface SeasonCompany {
   id: string;
   name: string;
-  accent: string;
 }
 
 export interface SeasonCompanyRow {
@@ -157,7 +155,6 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
   const companies: SeasonCompany[] = input.workspaces.map((w) => ({
     id: w.id,
     name: spaceName(w.name),
-    accent: accentVarFor(w),
   }));
   const companyIds = new Set(companies.map((c) => c.id));
 

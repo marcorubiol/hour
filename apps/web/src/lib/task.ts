@@ -266,8 +266,11 @@ export interface TaskTarget {
   /** workspace_id for a space; the entity's own id otherwise. */
   id: string;
   name: string;
-  /** CSS accent value for the glyph (space / project / line only). */
+  /** The SHOW's accent for its mark (project / line; ADR-324). */
   accent?: string;
+  /** The show's stored monogram and name, for its tile (project / line). */
+  initials?: string | null;
+  markName?: string;
   /** line kind (tour / season / …) driving the line glyph + label. */
   lineKind?: string;
   /** The space it lives at, by id, when the builder has it: its kind word

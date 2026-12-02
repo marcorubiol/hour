@@ -26,7 +26,6 @@
   } from '$lib/nav-queries';
   import { buildProjectIndex, buildLineIndex, type NavWorkspace } from '$lib/nav';
   import { parsePin } from '$lib/stores/pins.svelte';
-  import { accentVarFor } from '$lib/utils/accent';
   import { spaceName } from '$lib/utils/identity';
   import { lineKindLabel } from '$lib/utils/line-kind';
   import ScopeGlyph from '$lib/components/ScopeGlyph.svelte';
@@ -89,20 +88,22 @@
     // Chokepoint: `name` is display only (the POST takes `id`), and it feeds the
     // row, its "Open …" aria-label and the composer's chosen-target pill.
     return {
-      target: { kind: 'space', id: w.id, name: spaceName(w.name), accent: accentVarFor(w) },
+      target: { kind: 'space', id: w.id, name: spaceName(w.name) },
       drill: canDrill ? `s:${w.slug}` : null,
     };
   }
   function projectRow(p: (typeof projectIndex)[number], canDrill: boolean, path: string): Row {
     return {
-      target: { kind: 'project', id: p.id, name: p.name, accent: p.accent, workspaceId: p.workspaceId },
+      target: { kind: 'project', id: p.id, name: p.name, accent: p.mark?.accent, initials: p.mark?.initials ?? null, markName: p.name, workspaceId: p.workspaceId },
       path,
       drill: canDrill ? `p:${p.id}` : null,
     };
   }
   function lineRow(l: (typeof lineIndex)[number], path: string): Row {
+    // A line wears its show's tile (ADR-324).
+    const show = projectIndex.find((p) => p.id === l.projectId);
     return {
-      target: { kind: 'line', id: l.id, name: l.name, accent: l.accent, lineKind: l.kind },
+      target: { kind: 'line', id: l.id, name: l.name, accent: show?.mark?.accent, initials: show?.mark?.initials ?? null, markName: show?.name ?? l.projectName, lineKind: l.kind },
       path,
       drill: null,
     };
@@ -334,7 +335,9 @@
             {#if isGlyph(r.target.kind)}
               <ScopeGlyph
                 kind={r.target.kind as 'space' | 'project' | 'line'}
-                accent={r.target.accent ?? 'var(--text-faint)'}
+                accent={r.target.accent}
+                initials={r.target.initials}
+                name={r.target.kind === 'space' ? r.target.name : r.target.markName}
                 lineKind={r.target.lineKind ?? ''}
               />
             {:else}

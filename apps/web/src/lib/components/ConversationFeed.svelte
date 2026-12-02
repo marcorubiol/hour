@@ -186,6 +186,7 @@
           href={href(row)}
           title={row.title ?? '—'}
           shape={who.shape}
+          kind={who.kind}
           words={who.words}
           at={row.last_at}
           when={row.last_at ? chatWhen(row.last_at, locale, tz) : ''}

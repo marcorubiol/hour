@@ -4,7 +4,7 @@
    *
    * Twelve months of the season (starting at `workspace.season_start_month`,
    * September by default). Each month is a 31-day strip with one row per
-   * company and its monogram; day numbers run along the top (weekends in full
+   * company on its stage; day numbers run along the top (weekends in full
    * ink, today in red, every five days on a phone); the month heading opens
    * the Month view and any day square opens that day.
    */
@@ -96,7 +96,7 @@
           {#each m.rows as row (row.company.id)}
             <div class="season__row">
               <span class="season__co" title={row.company.name}>
-                <IdentityMark mini accent={row.company.accent} name={row.company.name} />
+                <IdentityMark mini space={{ name: row.company.name }} />
                 <span class="season__coname">{row.company.name}</span>
               </span>
 
@@ -110,7 +110,6 @@
                   class:season__cell--confirmed={cell?.kind === 'confirmed'}
                   class:season__cell--option={cell?.kind === 'option'}
                   class:season__cell--other={cell?.kind === 'other'}
-                  style:--cell-accent={row.company.accent}
                   title={cellTitle(row.company.name, d.iso, cell)}
                   aria-label={cellTitle(row.company.name, d.iso, cell)}
                   onclick={() => onDay(d.iso)}
@@ -243,6 +242,8 @@
     }
 
     .season__cell {
+      /* A company has no hue (ADR-324): its days are marked in ink. */
+      --cell-accent: color-mix(in oklch, var(--text-color) 62%, transparent);
       display: flex;
       align-items: center;
       justify-content: center;

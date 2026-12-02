@@ -104,7 +104,7 @@
     <ul class="lateband__list" role="list">
       {#each notices as n (n.id)}
         <li class="lateband__item">
-          <Avatar size="s" name={n.person_name} />
+          <Avatar home size="s" name={n.person_name} />
           <div class="lateband__main">
             <p class="lateband__who"><strong
                 >{n.source === 'app' && target(n)

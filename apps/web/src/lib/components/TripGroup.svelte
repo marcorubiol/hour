@@ -69,7 +69,7 @@
   <p class="tgroup__head">
     {#if href}<a class="tgroup__name" {href}>{head}</a>{:else}<span class="tgroup__name">{head}</span>{/if}
     {#if sorted.length > 0}<span class="tgroup__faces" aria-hidden="true"
-        >{#each sorted as p (p)}<Avatar size="xs" name={p} />{/each}</span
+        >{#each sorted as p (p)}<Avatar home size="xs" name={p} />{/each}</span
       >{/if}
   </p>
   {#if legs.length > 0}

@@ -196,7 +196,7 @@
         <div class="set-avatar-pick">
           <!-- You in the one grey of the people (S7, ADR-286): the same piece
                as the rail's and every outsider's initials, bigger. -->
-          <Avatar size="l" name={userName || 'MR'} />
+          <Avatar home size="l" name={userName || 'MR'} />
           <!-- No «Upload image»: there is no endpoint that stores an avatar yet
                (`user_profile.avatar_url` has no writer). The hint says it is a
                monogram for now; the button comes back with the upload. -->
