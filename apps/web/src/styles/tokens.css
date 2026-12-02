@@ -1072,16 +1072,15 @@
     /* ============================================================ */
     /* THE SUN (217, ADR-328)                                         */
     /* ============================================================ */
-    /* The sun's disc and arc on the plan and over the camera. The hue of
-       the warning (amber), so a theme that repaints it repaints the sun;
-       it is a drawing, not a signal: it never tints a word. */
+    /* The sun's disc and arcs on the plan. Ink, never a colour of signal
+       (design-system rule 20: the one amber is hurry): the disc full, the
+       performance's arc in ink, the day's a step fainter, the glare a wash. */
 
-    --sun: var(--warning);
-    --sun-arc: color-mix(in oklch, var(--warning) 70%, transparent);
-    --sun-arc-day: color-mix(in oklch, var(--warning) 28%, transparent);
-    --sun-glare: color-mix(in oklch, var(--warning) 12%, transparent);
+    --sun: var(--text-color);
+    --sun-arc: var(--text-color);
+    --sun-arc-day: var(--text-faint);
+    --sun-glare: color-mix(in oklch, var(--text-color) 8%, transparent);
     --sun-plan: 17rem;
-    --sun-disc: 0.875rem;
     /* Over the camera: white ink with a soft shade, readable on any sky. */
     --sun-cam-ink: var(--white);
     --sun-cam-ground: var(--black);

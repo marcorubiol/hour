@@ -15,33 +15,56 @@
   import { ownedStore } from '$lib/owned-store.svelte';
   import { tHere, type Locale } from '$lib/i18n';
   import { hourMark, timeInTz } from '$lib/datetime';
-  import { bearingFrom, polar, readSun, sunArc, sunAt, sunDay, sunWindow, windOf, type SunRead } from '$lib/sun';
+  import {
+    apart,
+    bearingFrom,
+    defaultStart,
+    glareSector,
+    polar,
+    readSun,
+    sunArc,
+    sunAt,
+    sunDay,
+    sunMarks,
+    sunWindow,
+    SUNSET_ALT,
+    wholeHours,
+    windOf,
+    type SunRead,
+  } from '$lib/sun';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import Button from '$lib/components/Button.svelte';
   import SunCamera, { askOrientation, cameraExplained } from './SunCamera.svelte';
 
   interface Props {
     performanceId: string;
+    /**
+     * Who the place is (the venue, its address, the performance's city):
+     * part of the key, so a performance moved to another venue or city asks
+     * where it is again instead of keeping a day of the old answer.
+     */
+    placeKey: string;
     /** The performance's day, YYYY-MM-DD. */
     day: string;
     /** The clock the hours are said in (the venue's, else the space's). */
     tz: string;
     loadInAt: string | null;
     startAt: string | null;
-    endAt: string | null;
+    loadOutAt: string | null;
     facing: number | null;
     canEdit: boolean;
-    onfacing: (deg: number) => void;
+    /** Saves where the audience looks; a rejection puts the arrow back (the toast is the caller's). */
+    onfacing: (deg: number) => Promise<unknown>;
     locale: Locale;
   }
 
-  let { performanceId, day, tz, loadInAt, startAt, endAt, facing, canEdit, onfacing, locale }: Props = $props();
+  let { performanceId, placeKey, day, tz, loadInAt, startAt, loadOutAt, facing, canEdit, onfacing, locale }: Props = $props();
   const t = tHere();
 
   type Place = { point: { lat: number; lng: number } | null; from: 'directory' | 'address' | 'city' | null };
   const placeQuery = createQuery(
     ownedStore(() => ({
-      queryKey: ['performance-sun', performanceId] as const,
+      queryKey: ['performance-sun', performanceId, placeKey] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchJSON<Place>(`/api/performances/${encodeURIComponent(performanceId)}/sun?lang=${locale}`, signal),
       staleTime: 24 * 3_600_000,
@@ -74,8 +97,9 @@
 
   let ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
   let sunToday = $derived(point ? sunDay(day, point.lat, point.lng) : null);
-  let startMs = $derived(ms(startAt) ?? Date.parse(`${day}T20:00:00Z`));
-  let win = $derived(sunWindow({ loadInMs: ms(loadInAt), startMs, endMs: ms(endAt), setMs: sunToday?.set ?? null }));
+  // Without a start time: 20h in the venue's clock.
+  let startMs = $derived(ms(startAt) ?? defaultStart(day, tz));
+  let win = $derived(sunWindow({ loadInMs: ms(loadInAt), startMs, endMs: ms(loadOutAt), setMs: sunToday?.set ?? null }));
 
   // The hour to read: the start until the person slides it.
   let picked = $state<number | null>(null);
@@ -90,9 +114,13 @@
   });
   let shownFacing = $derived(dragFacing ?? sentFacing ?? facing);
   function send(deg: number) {
-    if (deg === facing) return;
+    // Back to the saved value: nothing to send, and nothing pending to wait for.
+    if (deg === facing) return void (sentFacing = null);
     sentFacing = deg;
-    onfacing(deg);
+    onfacing(deg).catch(() => {
+      // Not saved: the arrow goes back to what is saved (the toast says why).
+      if (sentFacing === deg) sentFacing = null;
+    });
   }
 
   let read = $derived<SunRead | null>(
@@ -105,72 +133,85 @@
     if (!read) return '';
     const at = hm(read.at);
     const dir = t(`sun.dir.${read.wind}`, locale);
+    let now: string;
     switch (read.side) {
       case 'down':
-        return sunToday?.set ? t('sun.say_down', locale, { at, set: hm(sunToday.set) }) : t('sun.say_dark', locale, { at });
+        if (sunToday?.rise && read.at < sunToday.rise) now = t('sun.say_before_rise', locale, { at, rise: hm(sunToday.rise) });
+        else now = sunToday?.set ? t('sun.say_down', locale, { at, set: hm(sunToday.set) }) : t('sun.say_dark', locale, { at });
+        break;
       case 'high':
-        return t('sun.say_high', locale, { at, dir });
+        now = t('sun.say_high', locale, { at, dir });
+        break;
       case 'side':
-        return t('sun.say_side', locale, { at, dir });
+        now = t('sun.say_side', locale, { at, dir });
+        break;
       case 'audience':
       case 'stage': {
-        if (read.until == null) return t(`sun.say_${read.side}_on`, locale, { at, dir });
-        const key = read.untilSet ? `sun.say_${read.side}_set` : `sun.say_${read.side}`;
-        return t(key, locale, { at, dir, until: hm(read.until) });
+        if (read.until == null) now = t(`sun.say_${read.side}_on`, locale, { at, dir });
+        else now = t(read.untilSet ? `sun.say_${read.side}_set` : `sun.say_${read.side}`, locale, { at, dir, until: hm(read.until) });
+        break;
       }
       default:
-        return t('sun.say_low', locale, { at, dir });
+        now = t('sun.say_low', locale, { at, dir });
     }
+    // A glare still to come within the performance is said too: it is what decides.
+    const n = read.next;
+    if (!n) return now;
+    const then =
+      n.until == null
+        ? t(`sun.then_${n.side}_on`, locale, { from: hm(n.from) })
+        : t(n.untilSet ? `sun.then_${n.side}_set` : `sun.then_${n.side}`, locale, { from: hm(n.from), until: hm(n.until) });
+    return `${now} ${then}`;
   });
 
   // ── The plan ───────────────────────────────────────────────────────────
   const R = 100;
-  let arc = $derived(point ? sunArc(win.from, win.to, point.lat, point.lng, 5).filter((s) => s.altitude > -0.833) : []);
-  let arcPath = $derived(
-    arc
+  const isUp = (alt: number) => alt > SUNSET_ALT;
+  const pathOf = (samples: Array<{ azimuth: number; altitude: number }>) =>
+    samples
       .map((s, i) => {
         const p = polar(s, R);
         return `${i ? 'L' : 'M'}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
       })
-      .join(' '),
-  );
+      .join(' ');
+  let arc = $derived(point ? sunArc(win.from, win.to, point.lat, point.lng, 5).filter((s) => isUp(s.altitude)) : []);
+  let arcPath = $derived(pathOf(arc));
+  // The whole day's arc, thin: where the performance's stands in it.
+  let dayPath = $derived(point && sunToday?.rise && sunToday.set ? pathOf(sunArc(sunToday.rise, sunToday.set, point.lat, point.lng, 10)) : '');
   let hourTicks = $derived.by(() => {
     if (!point) return [];
-    const out: Array<{ x: number; y: number; label: string }> = [];
-    const first = Math.ceil(win.from / 3_600_000) * 3_600_000;
-    for (let at = first; at <= win.to; at += 3_600_000) {
+    const out: Array<{ at: number; x: number; y: number }> = [];
+    for (const at of wholeHours(win.from, win.to, tz)) {
       const s = sunAt(at, point.lat, point.lng);
-      if (s.altitude <= 0) continue;
-      const p = polar(s, R);
-      out.push({ x: p.x, y: p.y, label: hm(at) });
+      if (!isUp(s.altitude)) continue;
+      out.push({ at, ...polar(s, R) });
     }
     return out;
   });
-  let marks = $derived.by(() => {
-    if (!point) return [];
-    const out: Array<{ key: string; at: number; x: number; y: number; up: boolean }> = [];
-    const put = (key: string, at: number | null) => {
-      if (at == null) return;
-      const s = sunAt(at, point.lat, point.lng);
-      const p = polar({ ...s, altitude: Math.max(0, s.altitude) }, R);
-      out.push({ key, at, x: p.x, y: p.y, up: s.altitude > 0 });
+  let marks = $derived(
+    point
+      ? sunMarks({ lat: point.lat, lng: point.lng, loadInMs: ms(loadInAt), startMs: ms(startAt), loadOutMs: ms(loadOutAt), setMs: sunToday?.set ?? null, win })
+      : [],
+  );
+  let drawnMarks = $derived(marks.filter((m) => m.drawn).map((m) => ({ ...m, ...polar({ ...m, altitude: Math.max(0, m.altitude) }, R) })));
+  // The words on the plan: each moment with its hour, then the arc's ends; one that would sit on another is left to the list.
+  let planLabels = $derived.by(() => {
+    const items: Array<{ key: string; x: number; y: number; text: string }> = [];
+    const place = (key: string, p: { x: number; y: number }, text: string) => {
+      // Toward the centre from a point near the rim, outward from one near the zenith.
+      const r = Math.hypot(p.x, p.y) || 1;
+      const k = r > 40 ? -12 / r : 12 / r;
+      items.push({ key, x: p.x + p.x * k, y: p.y + p.y * k + 3, text });
     };
-    put('sun.load_in', ms(loadInAt));
-    put('sun.start', ms(startAt));
-    put('sun.end', ms(endAt));
-    if (sunToday?.set && sunToday.set >= win.from - 3 * 3_600_000 && sunToday.set <= win.to + 3 * 3_600_000) put('sun.set', sunToday.set);
-    return out;
+    for (const m of drawnMarks) place(`m${m.at}`, m, `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`);
+    for (const s of [arc[0], arc[arc.length - 1]]) if (s) place(`a${s.at}`, polar(s, R), hm(s.at));
+    return apart(items, 13);
   });
-  let disc = $derived(read && read.sun.altitude > 0 ? polar(read.sun, R) : null);
+  let disc = $derived(read && isUp(read.sun.altitude) ? polar(read.sun, R) : null);
 
   const RAD = Math.PI / 180;
   const ray = (deg: number, r: number) => ({ x: r * Math.sin(deg * RAD), y: -r * Math.cos(deg * RAD) });
-  let glarePath = $derived.by(() => {
-    if (shownFacing == null) return '';
-    const a = ray(shownFacing - 60, R);
-    const b = ray(shownFacing + 60, R);
-    return `M0 0 L${a.x.toFixed(1)} ${a.y.toFixed(1)} A${R} ${R} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)} Z`;
-  });
+  let glarePath = $derived(shownFacing == null ? '' : glareSector(shownFacing, R));
 
   let svgEl = $state<SVGSVGElement | null>(null);
   let dragging = false;
@@ -228,7 +269,7 @@
     const h1 = side(tip, f + 180 - 28, 9);
     const h2 = side(tip, f + 180 + 28, 9);
     const crowd = [-14, 0, 14].map((o) => side(ray(f + 180, 34), f + 90, o));
-    return { stage: [s1, s2], tip, tail, head: [h1, h2], crowd };
+    return { stage: [s1, s2], tip, tail, head: [h1, h2], crowd, stageWord: ray(f, 66), crowdWord: ray(f + 180, 47) };
   });
 
   let canLook = $state(false);
@@ -241,9 +282,10 @@
       window.matchMedia('(pointer: coarse)').matches;
   });
   let looking = $state(false);
+  let motionOk = $state(true);
   /** Explained once already: the tap that opens is the gesture iOS needs for the sensors. */
   async function look() {
-    if (cameraExplained()) await askOrientation();
+    motionOk = cameraExplained() ? await askOrientation() : true;
     looking = true;
   }
 </script>
@@ -311,17 +353,26 @@
           <line class="sun__arrow" x1={figure.tail.x} y1={figure.tail.y} x2={figure.tip.x} y2={figure.tip.y} />
           <polyline class="sun__arrow" points={`${figure.head[0].x},${figure.head[0].y} ${figure.tip.x},${figure.tip.y} ${figure.head[1].x},${figure.head[1].y}`} />
           {#each figure.crowd as c, i (i)}<circle class="sun__crowd" cx={c.x} cy={c.y} r="3" />{/each}
+          {#if shownFacing != null}
+            <text class="sun__word" x={figure.crowdWord.x} y={figure.crowdWord.y} text-anchor="middle" dominant-baseline="middle">{t('sun.audience', locale)}</text>
+            <text class="sun__word" x={figure.stageWord.x} y={figure.stageWord.y} text-anchor="middle" dominant-baseline="middle">{t('sun.stage', locale)}</text>
+          {/if}
         </g>
 
+        {#if dayPath}<path class="sun__arc sun__arc--day" d={dayPath} />{/if}
         {#if arcPath}<path class="sun__arc" d={arcPath} />{/if}
-        {#each hourTicks as h (h.label)}
+        {#each hourTicks as h (h.at)}
           <circle class="sun__hourdot" cx={h.x} cy={h.y} r="1.8" />
         {/each}
-        <!-- A moment after the sunset is not on the arc: it is only in the list below. -->
-        {#each marks.filter((m) => m.up || m.key === 'sun.set') as m (m.key)}
-          <circle class="sun__mark" class:is-set={m.key === 'sun.set'} cx={m.x} cy={m.y} r="3.2" />
-        {/each}
+        <!-- The disc under the moments and their words, so it never hides one. -->
         {#if disc}<circle class="sun__disc" cx={disc.x} cy={disc.y} r="7" data-testid="sun-disc" />{/if}
+        <!-- A moment with the sun set is not on the arc: it is only in the list below. -->
+        {#each drawnMarks as m (m.key)}
+          <circle class="sun__mark" class:is-start={m.key === 'start'} class:is-set={m.key === 'set'} cx={m.x} cy={m.y} r="3.2" />
+        {/each}
+        {#each planLabels as l (l.key)}
+          <text class="sun__label" x={l.x} y={l.y} text-anchor={l.x < 0 ? 'start' : 'end'}>{l.text}</text>
+        {/each}
       </svg>
     </div>
 
@@ -341,9 +392,9 @@
 
     <dl class="sun__facts">
       {#each marks as m (m.key)}
-        <div><dt class="eyebrow eyebrow--sub">{t(m.key, locale)}</dt><dd>{hm(m.at)}</dd></div>
+        <div><dt class="eyebrow eyebrow--sub">{t(`sun.${m.key}`, locale)}</dt><dd>{hm(m.at)}</dd></div>
       {/each}
-      {#if read && read.sun.altitude > 0}
+      {#if read && isUp(read.sun.altitude)}
         <div><dt class="eyebrow eyebrow--sub">{t('sun.altitude', locale)}</dt><dd>{Math.round(read.sun.altitude)}°</dd></div>
       {/if}
     </dl>
@@ -363,8 +414,9 @@
     {day}
     {tz}
     {loadInAt}
-    {startAt}
-    {endAt}
+    startMs={ms(startAt)}
+    {loadOutAt}
+    {motionOk}
     bind:atMs={() => atMs, (v) => (picked = v)}
     from={win.from}
     to={win.to}
@@ -473,17 +525,39 @@
       fill: var(--text-muted);
     }
 
+    /* The sun is drawn in ink, never in a colour of signal (rule 20: the one amber is hurry). */
     .sun__arc {
       fill: none;
       stroke: var(--sun-arc);
-      stroke-width: var(--line-thick);
+      stroke-width: var(--line-bar);
       stroke-linecap: round;
+    }
+
+    .sun__arc--day {
+      stroke: var(--sun-arc-day);
+      stroke-width: var(--line-hairline);
     }
 
     .sun__hourdot {
       fill: var(--bg);
-      stroke: var(--sun);
+      stroke: var(--sun-arc);
       stroke-width: var(--line-hairline);
+    }
+
+    .sun__word,
+    .sun__label {
+      fill: var(--text-muted);
+      font-size: var(--text-2xs);
+      paint-order: stroke;
+      stroke: var(--bg);
+      stroke-width: var(--line-thick);
+      stroke-linejoin: round;
+    }
+
+    .sun__label {
+      fill: var(--text-color);
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
 
     .sun__mark {
@@ -492,9 +566,9 @@
       stroke-width: var(--line-thin);
     }
 
+    .sun__mark.is-start,
     .sun__mark.is-set {
-      fill: var(--sun);
-      stroke: var(--sun);
+      fill: var(--text-color);
     }
 
     .sun__disc {
@@ -508,10 +582,14 @@
       grid-template-columns: auto 1fr auto;
       align-items: center;
       gap: var(--space-s);
+      min-block-size: var(--touch-target);
+      margin-block: var(--space-xs);
     }
 
     .sun__hour input {
       inline-size: 100%;
+      min-block-size: var(--touch-target);
+      margin: 0;
       accent-color: var(--sun);
     }
 

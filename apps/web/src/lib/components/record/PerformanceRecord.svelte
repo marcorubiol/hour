@@ -303,6 +303,10 @@
       });
       void queryClient.invalidateQueries({ queryKey: ['performance'] });
       void queryClient.invalidateQueries({ queryKey: ['planner-performances'] });
+      // 217: another venue or city is another sun (its key carries the place too).
+      if (perf && ('venue_id' in patch || 'city' in patch || 'country' in patch)) {
+        void queryClient.invalidateQueries({ queryKey: ['performance-sun', perf.id] });
+      }
       // Mover una función de bolo cambia el enlace y el recuento de los dos.
       if ('bolo_id' in patch) void queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
       // Relinked to a venue in another zone: the running order kept its wall
@@ -2087,14 +2091,15 @@
         <div class="perf__section" data-slot="sun">
           <SunView
             performanceId={perf.id}
+            placeKey={[perf.venue_id, perf.venue?.address, perf.venue?.city, perf.venue?.country, perf.city, perf.country].join('|')}
             day={perf.performed_at.slice(0, 10)}
             tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
             loadInAt={perf.load_in_at}
             startAt={perf.start_at}
-            endAt={perf.loadout_at}
+            loadOutAt={perf.loadout_at}
             facing={perf.audience_facing ?? null}
             {canEdit}
-            onfacing={(deg) => $patchMutation.mutate({ audience_facing: deg })}
+            onfacing={(deg) => $patchMutation.mutateAsync({ audience_facing: deg })}
             {locale}
           />
         </div>
