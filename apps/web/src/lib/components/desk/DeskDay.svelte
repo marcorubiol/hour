@@ -965,7 +965,11 @@
     if (!next) return '';
     const sl = pulseSlip(next.ref, next.day, slipCtx);
     const held = sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : '';
-    return `${sl.lead ? sl.name : sl.city || sl.name || cap(kindLabel(sl.kind))}${held}`;
+    // A trip is named by its ends («Barcelona → Lisboa», ADR-257): counting
+    // to it, its destination.
+    const trip = next.ref.of === 'date' && (next.ref.row as DateEvent).kind === 'travel_day' ? (next.ref.row as DateEvent) : null;
+    const to = trip ? trip.destination_city || (trip.stages ?? []).at(-1)?.to_city || trip.city : null;
+    return `${to || (sl.lead ? sl.name : sl.city || sl.name) || cap(kindLabel(sl.kind))}${held}`;
   });
   function beforeWord(b: BeforeItem): string {
     if (b.what === 'hand') return b.name ?? '';
@@ -2188,10 +2192,16 @@
     color: var(--text-faint);
   }
   /* A grid item's least is its content's: a long hotel name under «Cómo
-     llegar» widened the whole piece past a phone. The acts already cut with
-     an ellipsis once the row may shrink. */
+     llegar» beside the tune and the chat widened the whole piece past a
+     phone. The row may shrink, and when two acts and the pair at its end do
+     not fit it breaks a line before cutting a word (the pair keeps the
+     right edge, `margin-inline-start: auto`); a lone act cuts its second
+     line with an ellipsis. */
   .piece__acts {
     min-inline-size: 0;
+  }
+  .piece__acts--card {
+    flex-wrap: wrap;
   }
   .piece--hollow .piece__acts :global(.piece__act) {
     color: var(--text-muted);
