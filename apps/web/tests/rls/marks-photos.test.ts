@@ -1,5 +1,5 @@
 /**
- * RLS — fotos y símbolo de las marcas (ADR-325, `20261202180000_marks_photos`):
+ * RLS — fotos y símbolo de las marcas (ADR-327, `20261202180000_marks_photos`):
  *   1. `user_profile.avatar_url`: solo tu fila, y solo la ruta de Hour de TU cara.
  *   2. `workspace_person.face_url` por `set_workspace_person_face`: quien edita el
  *      dossier y lo lee; nadie de otro espacio; un miembro que no lee el contacto
@@ -33,7 +33,7 @@ const SHA = 'ab'.repeat(16);
 const OTHER_WS = '00000000-0000-4000-8000-000000000000';
 const one = <T>(data: T | T[] | null): T | undefined => (Array.isArray(data) ? data[0] : (data ?? undefined));
 
-describe.skipIf(!envReady())('RLS — fotos y símbolo de las marcas (ADR-325)', () => {
+describe.skipIf(!envReady())('RLS — fotos y símbolo de las marcas (ADR-327)', () => {
   let admin: string;
   let adminSub: string;
   let limited: string | null = null;

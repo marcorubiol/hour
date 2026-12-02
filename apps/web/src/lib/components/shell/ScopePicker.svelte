@@ -62,7 +62,7 @@
   // always go beside them; on the island only when the cells cannot say it.
   let marked = $derived(Boolean(head.company) || head.marks.length > 0);
   let words = $derived(!isle || head.words);
-  // A company's symbol (ADR-325), by the name the trigger says and by a row's space.
+  // A company's symbol (ADR-327), by the name the trigger says and by a row's space.
   let symbolByName = $derived(new Map(workspaces.map((w) => [spaceName(w.name), w.mark_url ?? null])));
   let symbolById = $derived(new Map(workspaces.map((w) => [w.id, w.mark_url ?? null])));
 

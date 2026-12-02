@@ -18,7 +18,7 @@
  * Solo JPEG, PNG y PDF, reconocidos por sus bytes. La pantalla reduce la foto
  * antes de subirla (`$lib/upload.ts`); aquí se pone el tope.
  *
- * Una cara (`face`, ADR-325) es la foto de una persona: la de un contacto vive
+ * Una cara (`face`, ADR-327) es la foto de una persona: la de un contacto vive
  * en la carpeta del espacio (`workspace_person.face_url`); la tuya, en la tuya
  * (`private/u/<tu id>/face/`, `user_profile.avatar_url`), porque tu perfil no
  * es de ningún espacio. Solo JPEG cuadrado y pequeño: la pantalla la recorta

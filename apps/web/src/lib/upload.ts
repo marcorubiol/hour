@@ -30,7 +30,7 @@ export async function uploadPrivateFile(workspaceId: string, use: PrivateFileUse
 }
 
 /**
- * Una cara (ADR-325): la tuya (`/api/me/face`) o la de un contacto
+ * Una cara (ADR-327): la tuya (`/api/me/face`) o la de un contacto
  * (`/api/persons/<id>/face?workspace_id=…`). Recortada al cuadrado del centro
  * y reducida a 256 px en JPEG: un avatar nunca se pinta a más de 48.
  */

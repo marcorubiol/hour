@@ -141,7 +141,7 @@ export const GET: RequestHandler = async ({ request, platform, locals }) => {
     const { data } = await pgGet<ProfileRow>(env, 'user_profile', jwt, { search });
     const personId = data[0]?.person_id ?? null;
     const fullName = data[0]?.full_name ?? '';
-    // Your face (ADR-325): `/api/me/face` writes it.
+    // Your face (ADR-327): `/api/me/face` writes it.
     const avatarUrl = data[0]?.avatar_url ?? null;
     // No person, no dossiers to look for — and no second round trip.
     if (!personId) return jsonNoStore({ person_id: null, full_name: fullName, avatar_url: avatarUrl, dossiers: [] });

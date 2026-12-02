@@ -18,7 +18,7 @@
 export type MediaUse = 'logo' | 'mail' | 'mark';
 
 /** Tope de peso y de lado por uso: un correo pesa poco. El símbolo de la
-    compañía (`mark`, ADR-325) es un PNG: se pinta en tinta por su
+    compañía (`mark`, ADR-327) es un PNG: se pinta en tinta por su
     transparencia, así que un JPEG no sirve. */
 export const MEDIA_LIMITS: Record<MediaUse, { bytes: number; side: number; png?: true }> = {
   logo: { bytes: 200_000, side: 1200 },

@@ -41,7 +41,7 @@
    * as much as line + bottom pad, so the letters sit on the box's centre and
    * a host that centres the mark (the island) centres the letters.
    *
-   * ── ITS SYMBOL (ADR-325) ───────────────────────────────────────────────
+   * ── ITS SYMBOL (ADR-327) ───────────────────────────────────────────────
    * A company that has one (`space.mark`, `workspace.mark_url`) stands its
    * symbol on the stage instead of its letters: a square of the letters'
    * height, drawn in the stage's ink through its transparency (a CSS mask

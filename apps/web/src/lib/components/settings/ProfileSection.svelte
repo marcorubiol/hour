@@ -193,7 +193,7 @@
         <div class="set-row__hint">{t('settings.profile_avatar_hint', locale)}</div>
       </div>
       <div class="set-row__ctrl">
-        <!-- Your face (ADR-325): the one the account menu and the team wear. -->
+        <!-- Your face (ADR-327): the one the account menu and the team wear. -->
         <FacePick
           home
           src={$meQuery.data?.avatar_url}

@@ -4,7 +4,7 @@
  * que lo lleva (RLS de `expense`, `read:money`) o a quien lo subió (para verlo
  * antes de guardar el gasto). Un billete (`ticket`), a quien lee un tramo que
  * lo lleva (RLS de `travel_ticket`: producción, quien va en el viaje, su dueño,
- * ADR-291) o a quien lo subió. Una cara (`face`, ADR-325), a quien lee el
+ * ADR-291) o a quien lo subió. Una cara (`face`, ADR-327), a quien lee el
  * dossier que la lleva (RLS de `workspace_person`) o a quien la subió; esa sí
  * se guarda un día en la caché del navegador (su nombre es su contenido, y
  * una lista de caras no la pide entera en cada vista). Lo demás, nunca en la caché HTTP: lo que el móvil guarda

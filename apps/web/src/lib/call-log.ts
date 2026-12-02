@@ -41,7 +41,7 @@ export interface CallTarget {
   city: string | null;
   /** Del equipo (reparto, técnica o «voy»): sale, pero una llamada interna no es una conversación. */
   team: boolean;
-  /** Persona: su cara en este espacio (ADR-325, `workspace_person.face_url`). */
+  /** Persona: su cara en este espacio (ADR-327, `workspace_person.face_url`). */
   face?: string | null;
   /** La última tocada primero. */
   conversations: CallConversation[];

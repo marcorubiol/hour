@@ -33,7 +33,7 @@ export type NavWorkspace = {
   domain?: WorkspaceDomain | null;
   city?: string | null;
   logo_url?: string | null;
-  /** The company's symbol (ADR-325): drawn in ink on its stage instead of
+  /** The company's symbol (ADR-327): drawn in ink on its stage instead of
       its letters. Absent or null: the letters. */
   mark_url?: string | null;
   /**

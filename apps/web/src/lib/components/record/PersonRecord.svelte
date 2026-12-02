@@ -71,7 +71,7 @@
       city: string | null;
       country: string | null;
       languages: string[];
-      /** Their face in this space, set by hand (ADR-325). */
+      /** Their face in this space, set by hand (ADR-327). */
       face_url?: string | null;
     };
     conversations: Array<{
@@ -779,7 +779,7 @@
 
 <Dialog bind:open={editOpen} title={t('person.edit_title', locale, { name: file?.person.full_name ?? '' })} size="s">
   {#if file}
-    <!-- Their face, by hand and only here (ADR-325): never suggested, never set alone. -->
+    <!-- Their face, by hand and only here (ADR-327): never suggested, never set alone. -->
     <FacePick
       src={file.person.face_url}
       name={file.person.full_name}

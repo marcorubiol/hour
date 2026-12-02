@@ -36,7 +36,7 @@ export interface SeasonCell {
 export interface SeasonCompany {
   id: string;
   name: string;
-  /** Its symbol, when it has one (ADR-325): the stage draws it instead of the letters. */
+  /** Its symbol, when it has one (ADR-327): the stage draws it instead of the letters. */
   mark?: string | null;
 }
 

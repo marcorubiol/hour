@@ -13,7 +13,7 @@ interface ShrinkOptions {
   type: 'image/png' | 'image/jpeg';
   /** Por encima de esto, se repite en JPEG (sobre blanco) y con menos calidad. */
   maxBytes: number;
-  /** Recortar al cuadrado del centro antes de reducir (una cara, ADR-325). */
+  /** Recortar al cuadrado del centro antes de reducir (una cara, ADR-327). */
   square?: boolean;
 }
 

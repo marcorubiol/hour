@@ -3,7 +3,7 @@
  * correos de difusión. Vive en `workspace.logo_url` como ruta de Hour
  * (`/m/ws/<espacio>/logo/…`, R2).
  *
- * El símbolo de la compañía (ADR-325, `?use=mark`): lo que se pinta en tinta
+ * El símbolo de la compañía (ADR-327, `?use=mark`): lo que se pinta en tinta
  * sobre su tarima en lugar de sus letras. Vive en `workspace.mark_url`
  * (`/m/ws/<espacio>/mark/…`); solo PNG, por su transparencia.
  *

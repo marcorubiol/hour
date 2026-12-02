@@ -26,7 +26,7 @@
     kind?: string | null;
     /** Del equipo: el anillo de casa (ADR-324). */
     home?: boolean;
-    /** Una persona: su cara, si su dossier la tiene (ADR-325). */
+    /** Una persona: su cara, si su dossier la tiene (ADR-327). */
     src?: string | null;
   }
 

@@ -36,7 +36,7 @@ describe('sniffImage', () => {
 });
 
 describe('rejectImage', () => {
-  test('el símbolo (ADR-325) solo en PNG, por su transparencia', () => {
+  test('el símbolo (ADR-327) solo en PNG, por su transparencia', () => {
     expect(rejectImage(png(256, 256), 'mark')).toBeNull();
     expect(rejectImage(jpeg(256, 256), 'mark')).toBe('unsupported');
     expect(rejectImage(png(1024, 1024), 'mark')).toBe('too_big_side');

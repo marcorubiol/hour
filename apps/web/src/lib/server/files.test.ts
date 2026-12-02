@@ -25,12 +25,12 @@ describe('private files', () => {
     expect(privateFileFromUrl(null)).toBeNull();
   });
 
-  it('a face (ADR-325) is a small JPEG, in a space or in your own folder', async () => {
+  it('a face (ADR-327) is a small JPEG, in a space or in your own folder', async () => {
     const jpeg = (side: number) =>
       new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, side >> 8, side & 0xff, side >> 8, side & 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
     const png = new Uint8Array(33);
     png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 1, 0]);
-    const up = (bytes: Uint8Array) => readFileUpload(new Request('https://x.test', { method: 'POST', body: bytes }), 'face');
+    const up = (bytes: Uint8Array<ArrayBuffer>) => readFileUpload(new Request('https://x.test', { method: 'POST', body: bytes }), 'face');
     expect(await up(jpeg(256))).toBeInstanceOf(Uint8Array);
     expect(await up(jpeg(2048))).toBe('unsupported');
     expect(await up(png)).toBe('unsupported');

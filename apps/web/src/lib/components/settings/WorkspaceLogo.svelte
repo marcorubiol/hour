@@ -5,7 +5,7 @@
    * el doble de lo que pinta el correo) y se guarda en R2; lo cambia un admin.
    * La pantalla del envío lo enseña en su vista previa.
    *
-   * Con `use="mark"`, el símbolo de la compañía (ADR-325): un PNG o SVG con
+   * Con `use="mark"`, el símbolo de la compañía (ADR-327): un PNG o SVG con
    * transparencia, cuadrado o casi, que se pinta en tinta sobre su tarima en
    * lugar de sus letras. Sale PNG de 256 a lo sumo; un SVG se pinta antes.
    */

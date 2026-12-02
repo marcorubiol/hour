@@ -1,5 +1,5 @@
 /**
- * La cara de una persona de fuera (ADR-325, tarea 204, primera parte): una
+ * La cara de una persona de fuera (ADR-327, tarea 204, primera parte): una
  * foto subida A MANO desde su ficha. Va al dossier del espacio
  * (`workspace_person.face_url`), nunca a la persona portable (`person`).
  *

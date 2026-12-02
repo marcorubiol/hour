@@ -1,5 +1,5 @@
 /**
- * Tu cara (ADR-325, tarea 203): `user_profile.avatar_url`, en tu carpeta
+ * Tu cara (ADR-327, tarea 203): `user_profile.avatar_url`, en tu carpeta
  * privada de R2 (`private/u/<tu id>/face/`).
  *
  * POST (cuerpo: un JPEG cuadrado, ya recortado y reducido por la pantalla) →

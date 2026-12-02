@@ -1,4 +1,4 @@
--- Fotos y símbolo de las marcas (ADR-325; tareas 203, 204 primera parte y 207).
+-- Fotos y símbolo de las marcas (ADR-327; tareas 203, 204 primera parte y 207).
 --
 -- 1. `user_profile.avatar_url` (ya existía, sin escritor): ahora solo admite la
 --    ruta de Hour de TU cara (`/api/files/u/<tu id>/face/<sha>.jpg`, R2
@@ -29,7 +29,7 @@ ALTER TABLE public.workspace_person
     OR face_url ~ ('^/api/files/ws/' || workspace_id::text || '/face/[0-9a-f]{32}\.jpg$')
   );
 COMMENT ON COLUMN public.workspace_person.face_url IS
-  'ADR-325: the face of this person for this workspace, uploaded by hand (R2, private). Never on person. Written by set_workspace_person_face.';
+  'ADR-327: the face of this person for this workspace, uploaded by hand (R2, private). Never on person. Written by set_workspace_person_face.';
 
 CREATE OR REPLACE FUNCTION public.set_workspace_person_face(
   p_workspace_id uuid,
@@ -61,7 +61,7 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.set_workspace_person_face(uuid, uuid, text) IS
-  'ADR-325: the face of a dossier (workspace_person.face_url). Same gate as update_workspace_person. NULL or empty clears it.';
+  'ADR-327: the face of a dossier (workspace_person.face_url). Same gate as update_workspace_person. NULL or empty clears it.';
 REVOKE ALL ON FUNCTION public.set_workspace_person_face(uuid, uuid, text) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.set_workspace_person_face(uuid, uuid, text) TO authenticated;
 
@@ -73,7 +73,7 @@ ALTER TABLE public.workspace
     OR mark_url ~ ('^/m/ws/' || id::text || '/mark/[0-9a-f]{32}-[0-9]{1,5}x[0-9]{1,5}\.png$')
   );
 COMMENT ON COLUMN public.workspace.mark_url IS
-  'ADR-325: the company''s symbol, drawn in ink on its stage instead of its letters (R2, public). Owner/admin only (workspace_update).';
+  'ADR-327: the company''s symbol, drawn in ink on its stage instead of its letters (R2, public). Owner/admin only (workspace_update).';
 GRANT UPDATE (mark_url) ON TABLE public.workspace TO authenticated;
 
 -- Rollback:

@@ -1,6 +1,6 @@
 /**
  * GET /api/files/u/<usuario>/face/<sha>.jpg → la cara de alguien con cuenta
- * (ADR-325, `user_profile.avatar_url`). A quien lee ese perfil: tú y quien
+ * (ADR-327, `user_profile.avatar_url`). A quien lee ese perfil: tú y quien
  * comparte espacio contigo (RLS de `user_profile`). Un día en la caché del
  * navegador: su nombre es su contenido.
  */

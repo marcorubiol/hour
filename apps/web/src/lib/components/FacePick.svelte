@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * FacePick — una cara y lo que se hace con ella (ADR-325): subir, cambiar,
+   * FacePick — una cara y lo que se hace con ella (ADR-327): subir, cambiar,
    * quitar. La tuya en Ajustes › Perfil y la de un contacto en su ficha; las
    * dos con la misma pieza. Siempre a mano: nada propone ni pone una cara solo.
    *
