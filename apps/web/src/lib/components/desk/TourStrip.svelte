@@ -14,10 +14,19 @@
    * day gone by has none. The day shown is filled ink AND `aria-current`;
    * today says «hoy» in words; a past day is faint and says «hecho» to the
    * ear. No state by colour alone. The truth is `$lib/tour-strip`.
+   *
+   * 213 · above the pills, the tour as a metro line (lived in full ink, what
+   * is left dotted, today a ring) and under it the day's jump («Zaragoza a
+   * Bilbao · unos 300 km»). 213b · the day after its last day the strip
+   * stays, every day lived, and says its record with its door to Cuentas;
+   * neutral, no amber. 213c · stepping onto a day, its number travels from
+   * the pill to the piece (a View Transition); without the API, or with
+   * reduced motion, the change is dry.
    */
+  import { tick } from 'svelte';
   import { formatDay, localeWeekdayShort } from '$lib/datetime';
-  import { t, type Locale } from '$lib/i18n';
-  import type { TourStrip, TourStripDay } from '$lib/tour-strip';
+  import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
+  import { tourRecord, tourTrace, type TourStrip, type TourStripDay } from '$lib/tour-strip';
 
   interface Props {
     strip: TourStrip;
@@ -29,14 +38,43 @@
     dayHref: (iso: string) => string;
     today: string;
     locale: Locale;
+    /** A closed tour's door: its bolos still to close, in Cuentas (only with read:money). */
+    door?: { href: string; n: number } | null;
   }
 
-  let { strip, onselect, steps = (d) => !d.past, dayHref, today, locale }: Props = $props();
+  let { strip, onselect, steps = (d) => !d.past, dayHref, today, locale, door = null }: Props = $props();
 
   let active = $derived(strip.days[strip.activeIndex - 1]);
-  let away = $derived(strip.activeIndex !== strip.todayIndex);
-  let counter = $derived(
-    t(active.isToday ? 'hoy.tour_today_of' : 'hoy.tour_day_of', locale, { n: strip.activeIndex, total: strip.total }),
+  let away = $derived(!strip.closed && strip.activeIndex !== strip.todayIndex);
+  let trace = $derived(tourTrace(strip));
+  const km = (n: number) => new Intl.NumberFormat(LOCALE_TAG[locale], { useGrouping: 'always' }).format(n);
+  let counter = $derived.by(() => {
+    if (!strip.closed) {
+      return t(active?.isToday ? 'hoy.tour_today_of' : 'hoy.tour_day_of', locale, { n: strip.activeIndex, total: strip.total });
+    }
+    const r = tourRecord(strip, trace);
+    return [
+      t('hoy.tour_record_days', locale, { n: r.days }),
+      r.cities === 1 ? t('hoy.tour_record_city_one', locale) : t('hoy.tour_record_cities', locale, { n: r.cities }),
+      r.km !== null ? t('hoy.tour_record_km', locale, { km: km(r.km) }) : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+  });
+  let jump = $derived(
+    trace?.jump
+      ? trace.jump.km !== null
+        ? t('hoy.tour_jump_km', locale, { from: trace.jump.from, to: trace.jump.to, km: km(trace.jump.km) })
+        : t('hoy.tour_jump', locale, { from: trace.jump.from, to: trace.jump.to })
+      : null,
+  );
+  /* The line said to the ear: the cities in order, today's named. */
+  let route = $derived(
+    trace
+      ? t('hoy.tour_route', locale, {
+          stops: trace.stops.map((s) => (s.state === 'today' ? t('hoy.tour_route_today', locale, { city: s.label }) : s.label)).join(', '),
+        })
+      : '',
   );
 
   const kindWord = (d: TourStripDay) => (d.kind === 'rest' && !d.label ? t('hoy.tour_rest', locale) : d.label);
@@ -62,7 +100,41 @@
   });
 
   function pick(d: TourStripDay) {
-    onselect(d.isToday ? null : d.iso);
+    void travel(d.index, () => onselect(d.isToday ? null : d.iso));
+  }
+
+  /* 213c · THE DAY'S NUMBER TRAVELS. One name, `tour-day`: on the pill's
+     number before, on the piece's eyebrow after (the piece is the strip's
+     next sibling, drawn by DeskDay; found by its test id, never touched).
+     The rest of the page swaps dry (the root's crossfade is off, tokens.css).
+     No API or reduced motion: the change alone. */
+  type Transitioning = Document & { startViewTransition?: (update: () => Promise<void>) => { finished: Promise<void> } };
+  let nav: HTMLElement | undefined = $state();
+  async function travel(index: number, update: () => void) {
+    const doc = document as Transitioning;
+    const from = list?.querySelector<HTMLElement>(`[data-index="${index}"] .tour__num`);
+    if (!from || typeof doc.startViewTransition !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      update();
+      return;
+    }
+    let to: HTMLElement | null = null;
+    from.style.viewTransitionName = 'tour-day';
+    try {
+      await doc.startViewTransition(async () => {
+        from.style.viewTransitionName = '';
+        update();
+        await tick();
+        to =
+          nav?.parentElement?.querySelector<HTMLElement>('[data-testid="desk-next"] .piece__eye, [data-testid="desk-hollow"] .piece__eye') ??
+          null;
+        if (to) to.style.viewTransitionName = 'tour-day';
+      }).finished;
+    } catch {
+      // A skipped transition (another on top, a hidden tab) has already applied the change.
+    } finally {
+      from.style.viewTransitionName = '';
+      (to as HTMLElement | null)?.style.removeProperty('view-transition-name');
+    }
   }
   /* Arrow keys walk the days that step, like a tab list. */
   function onkey(e: KeyboardEvent) {
@@ -84,17 +156,59 @@
   }
 </script>
 
-<nav class="tour" aria-label={t('hoy.tour_label', locale)} data-testid="tour-strip">
+<nav class="tour" class:tour--closed={strip.closed} aria-label={t('hoy.tour_label', locale)} data-testid="tour-strip" bind:this={nav}>
   <div class="tour__head">
-    <p class="tour__count" aria-live="polite">
+    <p class="tour__count" aria-live="polite" data-testid={strip.closed ? 'tour-record' : undefined}>
       {#if strip.name}<span class="tour__name">{strip.name}</span><span class="tour__sep" aria-hidden="true"> · </span>{/if}<span
         >{counter}</span
       >
     </p>
     {#if away}
-      <button type="button" class="tour__back" data-testid="tour-back" onclick={() => onselect(null)}>{t('hoy.tour_back', locale)}</button>
+      <button
+        type="button"
+        class="tour__back"
+        data-testid="tour-back"
+        onclick={() => void travel(strip.todayIndex, () => onselect(null))}>{t('hoy.tour_back', locale)}</button
+      >
     {/if}
   </div>
+  {#if trace}
+    <!-- 213 · the line: positions are data (0..1 of the box), the drawing is CSS. -->
+    <div class="trace" class:trace--geo={trace.geo} role="img" aria-label={route} data-testid="tour-trace" style:--trace-n={trace.stops.length}>
+      <div class="trace__box">
+        <svg class="trace__legs" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+          {#each trace.legs as leg, i (i)}
+            {@const a = trace.stops[i]!}
+            {@const b = trace.stops[i + 1]!}
+            <line
+              class="trace__leg"
+              class:trace__leg--ahead={!leg.done}
+              x1={a.x * 100}
+              y1={a.y * 100}
+              x2={b.x * 100}
+              y2={b.y * 100}
+              vector-effect="non-scaling-stroke"
+            />
+          {/each}
+        </svg>
+        {#each trace.stops as stop, i (i)}
+          <span class="trace__stop" data-state={stop.state} style:left="{stop.x * 100}%" style:top="{stop.y * 100}%" aria-hidden="true">
+            <span class="trace__dot"></span>
+            <span class="trace__name" class:trace__name--up={trace.geo && i % 2 === 1}>{stop.label}</span>
+          </span>
+        {/each}
+      </div>
+    </div>
+  {/if}
+  {#if strip.closed}
+    {#if door && door.n > 0}
+      <a class="tour__jump tour__door" href={door.href} data-testid="tour-close-door"
+        >{door.n === 1 ? t('hoy.tour_close_one', locale) : t('hoy.tour_close_many', locale, { n: door.n })} →</a
+      >
+    {/if}
+  {:else if jump}
+    <p class="tour__jump" data-testid="tour-jump">{jump}</p>
+  {/if}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <ol class="tour__days" bind:this={list} onkeydown={onkey}>
     {#each strip.days as d (d.iso)}
@@ -175,6 +289,117 @@
     transition:
       background var(--transition),
       border-color var(--transition);
+  }
+  /* 213 · THE LINE. The box holds the stops at their share of its width and
+     height; a geographic tour gets a box TRACE_ASPECT times wider than tall
+     ($lib/tour-strip), a straight one is just the line. Room above and below
+     for the names. */
+  .trace {
+    padding: calc(var(--text-2xs) * 1.6) var(--space-l);
+  }
+  .trace__box {
+    container-type: inline-size;
+    position: relative;
+    block-size: 0;
+  }
+  .trace--geo .trace__box {
+    block-size: auto;
+    aspect-ratio: 6;
+  }
+  .trace__legs {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    overflow: visible;
+  }
+  .trace__leg {
+    stroke: var(--text-color);
+    stroke-width: var(--line-thin);
+    stroke-linecap: round;
+  }
+  /* What is left: dotted, quieter. Dots are round caps on zero-long dashes. */
+  .trace__leg--ahead {
+    stroke: var(--text-muted);
+    stroke-dasharray: 0 calc(var(--line-thin) * 3);
+  }
+  .trace__stop {
+    position: absolute;
+    display: grid;
+    justify-items: center;
+    translate: -50% calc(-1 * var(--dot-m) / 2);
+  }
+  .trace__dot {
+    inline-size: var(--dot-m);
+    block-size: var(--dot-m);
+    border-radius: var(--radius-circle);
+    background: var(--text-color);
+  }
+  /* Today: a ring, larger; what comes: a small open ring. Shape, not colour. */
+  .trace__stop[data-state='today'] {
+    translate: -50% calc(-1 * var(--dot-l) / 2 - var(--line-thin));
+  }
+  .trace__stop[data-state='today'] .trace__dot {
+    inline-size: var(--dot-l);
+    block-size: var(--dot-l);
+    border: var(--line-thin) solid var(--heading-color);
+    background: var(--bg);
+    box-sizing: content-box;
+  }
+  .trace__stop[data-state='ahead'] .trace__dot {
+    border: var(--line-thin) solid var(--text-muted);
+    background: var(--bg);
+    box-sizing: border-box;
+  }
+  .trace__name {
+    position: absolute;
+    inset-block-start: 100%;
+    max-inline-size: calc(100cqi / var(--trace-n));
+    font-size: var(--text-2xs);
+    line-height: 1.4;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .trace__name--up {
+    inset-block: auto 100%;
+  }
+  .trace__stop[data-state='today'] .trace__name {
+    color: var(--heading-color);
+    font-weight: var(--today-weight);
+  }
+  .tour__jump {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-s);
+  }
+  .tour__door {
+    justify-self: start;
+    color: var(--text-color);
+    text-decoration: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .tour__door:hover {
+      color: var(--heading-color);
+    }
+  }
+  .tour__door:focus-visible {
+    outline: var(--focus-width) solid var(--focus-color);
+    outline-offset: var(--focus-offset);
+  }
+  /* 213c · the number's flight: short, by token, no bounce. Reduced motion
+     never starts it (TourStrip checks first). */
+  :global(::view-transition-group(tour-day)) {
+    animation-duration: var(--morph-duration);
+    animation-timing-function: var(--ease-smooth);
+  }
+  :global(::view-transition-old(tour-day)),
+  :global(::view-transition-new(tour-day)) {
+    animation-duration: var(--morph-duration);
+    block-size: 100%;
+    object-fit: none;
+    object-position: left center;
   }
   .tour__days {
     display: flex;
