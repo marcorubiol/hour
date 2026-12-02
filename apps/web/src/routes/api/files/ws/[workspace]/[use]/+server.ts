@@ -31,7 +31,8 @@ export const POST: RequestHandler = async ({ request, params, url, platform, loc
   const sub = jwt ? jwtSubject(jwt) : null;
   if (!jwt || !sub) return jsonNoStore({ error: 'missing_authorization' }, 401);
   const p = v.safeParse(ParamsSchema, params);
-  if (!p.success) return jsonNoStore({ error: 'not_found' }, 404);
+  // A face is hung by `/api/persons/<id>/face`, which asks for the dossier first.
+  if (!p.success || p.output.use === 'face') return jsonNoStore({ error: 'not_found' }, 404);
   try {
     const env = platform.env as unknown as SupabaseEnv;
     if (p.output.use === 'ticket') {

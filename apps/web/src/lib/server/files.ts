@@ -18,6 +18,12 @@
  * Solo JPEG, PNG y PDF, reconocidos por sus bytes. La pantalla reduce la foto
  * antes de subirla (`$lib/upload.ts`); aquí se pone el tope.
  *
+ * Una cara (`face`, ADR-325) es la foto de una persona: la de un contacto vive
+ * en la carpeta del espacio (`workspace_person.face_url`); la tuya, en la tuya
+ * (`private/u/<tu id>/face/`, `user_profile.avatar_url`), porque tu perfil no
+ * es de ningún espacio. Solo JPEG cuadrado y pequeño: la pantalla la recorta
+ * y la reduce.
+ *
  * Para usarla desde otro sitio: añadir el uso a `FileUse` y `FILE_LIMITS`,
  * subir con `POST /api/files/<espacio>/<uso>` (cuerpo: el fichero tal cual) y
  * guardar la `url` que devuelve. Nada más.
@@ -25,7 +31,7 @@
 
 import { sniffImage } from './media';
 
-export const FILE_USES = ['receipt', 'ticket', 'asset'] as const;
+export const FILE_USES = ['receipt', 'ticket', 'asset', 'face'] as const;
 export type FileUse = (typeof FILE_USES)[number];
 
 /** Tope de peso por uso: una foto reducida pesa poco; un billete o ficha técnica en PDF, algo más. */
@@ -33,7 +39,11 @@ export const FILE_LIMITS: Record<FileUse, { bytes: number }> = {
   receipt: { bytes: 6_000_000 },
   ticket: { bytes: 6_000_000 },
   asset: { bytes: 15_000_000 },
+  face: { bytes: 200_000 },
 };
+
+/** A face: a JPEG no bigger than this on a side (the screen sends 256). */
+const FACE_SIDE = 1024;
 
 export interface SniffedFile {
   mime: 'image/png' | 'image/jpeg' | 'application/pdf';
@@ -55,6 +65,9 @@ const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 /** Lo que `GET /api/files/` sirve: `ws/<espacio>/<uso>/<sha>.<ext>`. */
 export const PRIVATE_FILE_RE = new RegExp(`^ws/(${UUID})/(${FILE_USES.join('|')})/[0-9a-f]{32}\\.(jpg|png|pdf)$`);
 
+/** Lo que `GET /api/files/u/` sirve: tu cara, `u/<tu id>/face/<sha>.jpg`. */
+export const USER_FACE_RE = new RegExp(`^u/(${UUID})/face/[0-9a-f]{32}\\.jpg$`);
+
 /** La clave en R2 y el espacio de una ruta (`ws/…`); null si no es una ruta de fichero. */
 export function privateFileKey(path: string): { key: string; workspaceId: string } | null {
   const m = PRIVATE_FILE_RE.exec(path);
@@ -73,10 +86,12 @@ export async function putPrivateFile(
   use: FileUse,
   bytes: Uint8Array<ArrayBuffer>,
   uploadedBy: string,
+  /** `u`: the folder of a user (`workspaceId` is then the user's id): your face. */
+  folder: 'ws' | 'u' = 'ws',
 ): Promise<string> {
   const file = sniffFile(bytes);
   if (!file) throw new Error('unsupported file');
-  const path = `ws/${workspaceId.toLowerCase()}/${use}/${await sha(bytes)}.${file.ext}`;
+  const path = `${folder}/${workspaceId.toLowerCase()}/${use}/${await sha(bytes)}.${file.ext}`;
   await bucket.put(`private/${path}`, bytes, {
     httpMetadata: { contentType: file.mime },
     customMetadata: { uploaded_by: uploadedBy },
@@ -112,5 +127,9 @@ export async function readFileUpload(
   if (declared > FILE_LIMITS[use].bytes) return 'too_large';
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength > FILE_LIMITS[use].bytes) return 'too_large';
+  if (use === 'face') {
+    const img = sniffImage(bytes);
+    return img?.ext === 'jpg' && Math.max(img.width, img.height) <= FACE_SIDE ? bytes : 'unsupported';
+  }
   return sniffFile(bytes) ? bytes : 'unsupported';
 }

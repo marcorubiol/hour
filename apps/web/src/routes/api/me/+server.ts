@@ -40,7 +40,7 @@ import { pgGet, pgPatch, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore } from '$lib/server/http';
 
-type ProfileRow = { person_id: string | null; full_name: string };
+type ProfileRow = { person_id: string | null; full_name: string; avatar_url: string | null };
 type DossierRow = {
   workspace_id: string;
   slug: string;
@@ -133,7 +133,7 @@ export const GET: RequestHandler = async ({ request, platform, locals }) => {
   if (!sub) return jsonNoStore({ error: 'invalid_token' }, 401);
 
   const search = new URLSearchParams();
-  search.set('select', 'person_id,full_name');
+  search.set('select', 'person_id,full_name,avatar_url');
   search.set('user_id', `eq.${sub}`);
   search.set('limit', '1');
 
@@ -141,8 +141,10 @@ export const GET: RequestHandler = async ({ request, platform, locals }) => {
     const { data } = await pgGet<ProfileRow>(env, 'user_profile', jwt, { search });
     const personId = data[0]?.person_id ?? null;
     const fullName = data[0]?.full_name ?? '';
+    // Your face (ADR-325): `/api/me/face` writes it.
+    const avatarUrl = data[0]?.avatar_url ?? null;
     // No person, no dossiers to look for — and no second round trip.
-    if (!personId) return jsonNoStore({ person_id: null, full_name: fullName, dossiers: [] });
+    if (!personId) return jsonNoStore({ person_id: null, full_name: fullName, avatar_url: avatarUrl, dossiers: [] });
 
     const dossierSearch = new URLSearchParams();
     dossierSearch.set(
@@ -154,7 +156,7 @@ export const GET: RequestHandler = async ({ request, platform, locals }) => {
     const dossiers = await pgGet<DossierRow>(env, 'workspace_person', jwt, {
       search: dossierSearch,
     });
-    return jsonNoStore({ person_id: personId, full_name: fullName, dossiers: dossiers.data });
+    return jsonNoStore({ person_id: personId, full_name: fullName, avatar_url: avatarUrl, dossiers: dossiers.data });
   } catch (err) {
     return pgErrorResponse(
       err,

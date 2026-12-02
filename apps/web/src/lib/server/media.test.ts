@@ -36,6 +36,13 @@ describe('sniffImage', () => {
 });
 
 describe('rejectImage', () => {
+  test('el símbolo (ADR-325) solo en PNG, por su transparencia', () => {
+    expect(rejectImage(png(256, 256), 'mark')).toBeNull();
+    expect(rejectImage(jpeg(256, 256), 'mark')).toBe('unsupported');
+    expect(rejectImage(png(1024, 1024), 'mark')).toBe('too_big_side');
+    expect(publicMediaKey(`ws/${WS}/mark/0123456789abcdef0123456789abcdef-256x256.png`)).not.toBeNull();
+  });
+
   test('tope de peso y de lado por uso', () => {
     expect(rejectImage(png(480, 120), 'logo')).toBeNull();
     expect(rejectImage(png(480, 120, MEDIA_LIMITS.logo.bytes), 'logo')).toBe('too_large');

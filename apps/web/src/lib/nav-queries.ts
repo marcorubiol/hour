@@ -120,7 +120,7 @@ export function meQueryOptions() {
   return {
     queryKey: ['me'] as const,
     queryFn: ({ signal }: { signal: AbortSignal }) =>
-      fetchJSON<{ person_id: string | null; full_name: string; dossiers: MyDossier[] }>(
+      fetchJSON<{ person_id: string | null; full_name: string; avatar_url?: string | null; dossiers: MyDossier[] }>(
         '/api/me',
         signal,
       ),

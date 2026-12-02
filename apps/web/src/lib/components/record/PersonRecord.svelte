@@ -35,6 +35,8 @@
   import { relativeContactDate } from '$lib/conversation';
   import { appLocale, tHere, setRecordSpace } from '$lib/i18n';
   import RecordHead from '$lib/components/RecordHead.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
+  import FacePick from '$lib/components/FacePick.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
   import EmptyLine from '$lib/components/EmptyLine.svelte';
   import { spaceCrumb } from '$lib/record-crumbs';
@@ -69,6 +71,8 @@
       city: string | null;
       country: string | null;
       languages: string[];
+      /** Their face in this space, set by hand (ADR-325). */
+      face_url?: string | null;
     };
     conversations: Array<{
       id: string;
@@ -585,6 +589,7 @@
         ...(file.can_merge ? [{ label: t('person.merge', locale), onclick: () => openMerge() }] : []),
       ]}
     >
+      {#snippet mark()}<Avatar src={file!.person.face_url} name={file!.person.full_name} size="m" decorative />{/snippet}
       {#snippet facts()}
         {#if file!.person.title}<span>{file!.person.title}</span>{/if}
         {#if file!.person.organization}
@@ -773,6 +778,18 @@
 </Dialog>
 
 <Dialog bind:open={editOpen} title={t('person.edit_title', locale, { name: file?.person.full_name ?? '' })} size="s">
+  {#if file}
+    <!-- Their face, by hand and only here (ADR-325): never suggested, never set alone. -->
+    <FacePick
+      src={file.person.face_url}
+      name={file.person.full_name}
+      endpoint={`/api/persons/${file.person.id}/face?workspace_id=${contextWorkspaceId}`}
+      onchange={() => {
+        void queryClient.invalidateQueries({ queryKey: ['person', contextWorkspaceId, slug] });
+        void queryClient.invalidateQueries({ queryKey: ['call-targets'] });
+      }}
+    />
+  {/if}
   <div class="person__add-grid">
     <Input label={t('person.field_name', locale)} bind:value={eName} required />
     <Input label={t('person.field_title', locale)} bind:value={eTitle} />

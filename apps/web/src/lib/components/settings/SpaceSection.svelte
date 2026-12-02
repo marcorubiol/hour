@@ -75,6 +75,7 @@
 {/if}
 
 {#if workspaceId}
+  <WorkspaceLogo {workspaceId} use="mark" />
   <WorkspaceTexts {workspaceId} />
   <WorkspaceLogo {workspaceId} />
 {/if}

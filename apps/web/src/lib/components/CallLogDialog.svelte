@@ -271,7 +271,7 @@
                 data-testid="call-target"
                 onclick={() => pick(row)}
               >
-                <ChatMonogram name={row.name} shape={w.shape} kind={w.kind} home={w.home} />
+                <ChatMonogram name={row.name} shape={w.shape} kind={w.kind} home={w.home} src={row.face} />
                 <span class="call__text">
                   <span class="call__name">{row.name}{#if w.words.length > 0}<span class="call__words"> · {w.words.join(' · ')}</span>{/if}</span>
                   <span class="call__ctx">{callTargetConversations(row, locale)}</span>
@@ -292,7 +292,7 @@
   {:else}
     <form class="call__what" bind:this={formEl} onsubmit={save}>
       <div class="call__head">
-        <ChatMonogram name={target.name} shape={who?.shape} kind={who?.kind} home={who?.home} />
+        <ChatMonogram name={target.name} shape={who?.shape} kind={who?.kind} home={who?.home} src={target.face} />
         <span class="call__sub">
           {[...(who?.words ?? []), ...(chosen?.project_name && conversations.length === 1 ? [chosen.project_name] : [])].join(' · ')}
         </span>

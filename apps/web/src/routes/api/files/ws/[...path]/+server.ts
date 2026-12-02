@@ -4,7 +4,10 @@
  * que lo lleva (RLS de `expense`, `read:money`) o a quien lo subió (para verlo
  * antes de guardar el gasto). Un billete (`ticket`), a quien lee un tramo que
  * lo lleva (RLS de `travel_ticket`: producción, quien va en el viaje, su dueño,
- * ADR-291) o a quien lo subió. Nunca en la caché HTTP: lo que el móvil guarda
+ * ADR-291) o a quien lo subió. Una cara (`face`, ADR-325), a quien lee el
+ * dossier que la lleva (RLS de `workspace_person`) o a quien la subió; esa sí
+ * se guarda un día en la caché del navegador (su nombre es su contenido, y
+ * una lista de caras no la pide entera en cada vista). Lo demás, nunca en la caché HTTP: lo que el móvil guarda
  * para sin red (el bolsillo, ADR-292) lo guarda la app a propósito y lo borra
  * al cerrar sesión.
  */
@@ -37,6 +40,14 @@ export const GET: RequestHandler = async ({ request, params, platform }) => {
       if (!allowed) {
         const { data } = await pgGet<{ id: string }>(env, 'expense', jwt, {
           search: { receipt_url: `eq./api/files/${path}`, workspace_id: `eq.${file.workspaceId}`, select: 'id', limit: '1' },
+        });
+        allowed = Boolean(data[0]);
+      }
+    } else if (use === 'face') {
+      allowed = object.customMetadata?.uploaded_by === sub;
+      if (!allowed) {
+        const { data } = await pgGet<{ person_id: string }>(env, 'workspace_person', jwt, {
+          search: { face_url: `eq./api/files/${path}`, workspace_id: `eq.${file.workspaceId}`, select: 'person_id', limit: '1' },
         });
         allowed = Boolean(data[0]);
       }
@@ -84,7 +95,7 @@ export const GET: RequestHandler = async ({ request, params, platform }) => {
     headers: {
       'content-type': object.httpMetadata?.contentType ?? 'application/octet-stream',
       'content-length': String(object.size),
-      'cache-control': 'private, no-store',
+      'cache-control': use === 'face' ? 'private, max-age=86400' : 'private, no-store',
       'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'none'; img-src 'self'; object-src 'self'; style-src 'unsafe-inline'",
     },

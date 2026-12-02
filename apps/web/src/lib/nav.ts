@@ -33,6 +33,9 @@ export type NavWorkspace = {
   domain?: WorkspaceDomain | null;
   city?: string | null;
   logo_url?: string | null;
+  /** The company's symbol (ADR-325): drawn in ink on its stage instead of
+      its letters. Absent or null: the letters. */
+  mark_url?: string | null;
   /**
    * ADR-002 — which hold convention this workspace follows. `simple`
    * (theatre/dance): holds are unranked and two can coexist on one slot.

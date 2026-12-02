@@ -3,15 +3,20 @@
  * correos de difusión. Vive en `workspace.logo_url` como ruta de Hour
  * (`/m/ws/<espacio>/logo/…`, R2).
  *
- * GET → { logo_url, name, can_edit }
- * POST (cuerpo: la imagen, PNG o JPEG, ya reducida por la pantalla) → la
- *     guarda en R2 y la pone como logo → { logo_url }. Solo owner/admin.
- * DELETE → quita el logo (el fichero se queda: su ruta es su contenido).
+ * El símbolo de la compañía (ADR-325, `?use=mark`): lo que se pinta en tinta
+ * sobre su tarima en lugar de sus letras. Vive en `workspace.mark_url`
+ * (`/m/ws/<espacio>/mark/…`); solo PNG, por su transparencia.
+ *
+ * GET → { logo_url, mark_url, name, can_edit }
+ * POST (cuerpo: la imagen, ya reducida por la pantalla) → la guarda en R2 y
+ *     la pone como logo, o como símbolo con `?use=mark` → { logo_url } o
+ *     { mark_url }. Solo owner/admin.
+ * DELETE → la quita (el fichero se queda: su ruta es su contenido).
  */
 
 import type { RequestHandler } from './$types';
 import { extractAccessToken } from '$lib/auth';
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore, UUID_RE } from '$lib/server/http';
 import { putPublicImage, readUpload, rejectImage } from '$lib/server/media';
@@ -31,7 +36,26 @@ async function isAdmin(env: SupabaseEnv, jwt: string, id: string): Promise<boole
   return (await pgPostRpc<boolean>(env, 'is_workspace_admin', jwt, { ws_id: id })).data[0] === true;
 }
 
-async function setLogo(env: SupabaseEnv, jwt: string, id: string, url: string | null): Promise<string | null> {
+/** Which image: the mail's logo, or the company's symbol (`?use=mark`). */
+function useOf(event: Ctx): 'logo' | 'mark' {
+  return event.url.searchParams.get('use') === 'mark' ? 'mark' : 'logo';
+}
+
+/** The stored path, or `forbidden` when the policy let nothing through. */
+async function setLogo(
+  env: SupabaseEnv,
+  jwt: string,
+  id: string,
+  url: string | null,
+  use: 'logo' | 'mark' = 'logo',
+): Promise<string | null | 'forbidden'> {
+  if (use === 'mark') {
+    // A column grant and `workspace_update` (owner/admin), no RPC: a refused write reads zero rows.
+    const { data } = await pgPatch<{ mark_url: string | null }>(env, 'workspace', jwt, { mark_url: url }, {
+      search: new URLSearchParams({ id: `eq.${id}`, select: 'mark_url' }),
+    });
+    return data[0] ? data[0].mark_url : 'forbidden';
+  }
   const { data } = await pgPostRpc<{ logo_url: string | null }>(env, 'update_workspace', jwt, {
     p_workspace_id: id,
     p_patch: { logo_url: url },
@@ -44,14 +68,14 @@ export const GET: RequestHandler = async (event) => {
   if (g instanceof Response) return g;
   try {
     const [ws, admin] = await Promise.all([
-      pgGet<{ logo_url: string | null; name: string }>(g.env, 'workspace', g.jwt, {
-        search: { select: 'logo_url,name', id: `eq.${g.id}` },
+      pgGet<{ logo_url: string | null; mark_url: string | null; name: string }>(g.env, 'workspace', g.jwt, {
+        search: { select: 'logo_url,mark_url,name', id: `eq.${g.id}` },
       }),
       isAdmin(g.env, g.jwt, g.id),
     ]);
     const row = ws.data[0];
     if (!row) return jsonNoStore({ error: 'not_found' }, 404);
-    return jsonNoStore({ logo_url: row.logo_url, name: row.name, can_edit: admin });
+    return jsonNoStore({ logo_url: row.logo_url, mark_url: row.mark_url, name: row.name, can_edit: admin });
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/workspaces/[id]/logo', requestId: event.locals.requestId });
   }
@@ -65,12 +89,14 @@ export const POST: RequestHandler = async (event) => {
   try {
     // Antes de escribir en R2: solo quien puede cambiar el logo sube uno.
     if (!(await isAdmin(g.env, g.jwt, g.id))) return jsonNoStore({ error: 'forbidden' }, 403);
-    const bytes = await readUpload(event.request, 'logo');
+    const use = useOf(event);
+    const bytes = await readUpload(event.request, use);
     if (bytes === 'too_large') return jsonNoStore({ error: 'too_large' }, 413);
-    const why = rejectImage(bytes, 'logo');
+    const why = rejectImage(bytes, use);
     if (why) return jsonNoStore({ error: why }, why === 'too_large' ? 413 : 415);
-    const path = await putPublicImage(bucket, g.id, 'logo', bytes);
-    return jsonNoStore({ logo_url: await setLogo(g.env, g.jwt, g.id, path) });
+    const stored = await setLogo(g.env, g.jwt, g.id, await putPublicImage(bucket, g.id, use, bytes), use);
+    if (stored === 'forbidden') return jsonNoStore({ error: 'forbidden' }, 403);
+    return jsonNoStore({ [`${use}_url`]: stored });
   } catch (err) {
     return pgErrorResponse(
       err,
@@ -84,8 +110,9 @@ export const DELETE: RequestHandler = async (event) => {
   const g = await guard(event);
   if (g instanceof Response) return g;
   try {
-    await setLogo(g.env, g.jwt, g.id, null);
-    return jsonNoStore({ logo_url: null });
+    const use = useOf(event);
+    if ((await setLogo(g.env, g.jwt, g.id, null, use)) === 'forbidden') return jsonNoStore({ error: 'forbidden' }, 403);
+    return jsonNoStore({ [`${use}_url`]: null });
   } catch (err) {
     return pgErrorResponse(
       err,

@@ -96,7 +96,7 @@
           {#each m.rows as row (row.company.id)}
             <div class="season__row">
               <span class="season__co" title={row.company.name}>
-                <IdentityMark mini space={{ name: row.company.name }} />
+                <IdentityMark mini space={{ name: row.company.name, mark: row.company.mark }} />
                 <span class="season__coname">{row.company.name}</span>
               </span>
 

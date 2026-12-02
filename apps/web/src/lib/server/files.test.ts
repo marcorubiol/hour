@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRIVATE_FILE_RE, privateFileFromUrl, privateFileKey, sniffFile } from './files';
+import { PRIVATE_FILE_RE, USER_FACE_RE, privateFileFromUrl, privateFileKey, readFileUpload, sniffFile } from './files';
 
 const WS = '0199a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
 
@@ -23,5 +23,20 @@ describe('private files', () => {
     expect(privateFileFromUrl(url)).toEqual({ key: `private/ws/${WS}/receipt/0123456789abcdef0123456789abcdef.jpg`, workspaceId: WS, use: 'receipt' });
     expect(privateFileFromUrl('https://example.org/x.jpg')).toBeNull();
     expect(privateFileFromUrl(null)).toBeNull();
+  });
+
+  it('a face (ADR-325) is a small JPEG, in a space or in your own folder', async () => {
+    const jpeg = (side: number) =>
+      new Uint8Array([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, side >> 8, side & 0xff, side >> 8, side & 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const png = new Uint8Array(33);
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 1, 0, 0, 0, 1, 0]);
+    const up = (bytes: Uint8Array) => readFileUpload(new Request('https://x.test', { method: 'POST', body: bytes }), 'face');
+    expect(await up(jpeg(256))).toBeInstanceOf(Uint8Array);
+    expect(await up(jpeg(2048))).toBe('unsupported');
+    expect(await up(png)).toBe('unsupported');
+    expect(privateFileKey(`ws/${WS}/face/0123456789abcdef0123456789abcdef.jpg`)?.workspaceId).toBe(WS);
+    expect(USER_FACE_RE.test(`u/${WS}/face/0123456789abcdef0123456789abcdef.jpg`)).toBe(true);
+    expect(USER_FACE_RE.test(`u/${WS}/receipt/0123456789abcdef0123456789abcdef.jpg`)).toBe(false);
+    expect(USER_FACE_RE.test(`u/${WS}/face/0123456789abcdef0123456789abcdef.png`)).toBe(false);
   });
 });

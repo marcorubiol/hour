@@ -38,6 +38,7 @@ type PersonRow = {
   full_name: string;
   title: string | null;
   city: string | null;
+  face_url: string | null;
   organization_id: string | null;
   organization: OrgEmbed | null;
 };
@@ -56,7 +57,7 @@ type TeamRow = { workspace_id: string; person_id: string };
 
 const ORG_SELECT = 'workspace_id,id,name,kind,city';
 const PERSON_SELECT =
-  'workspace_id,person_id,full_name,title,city,organization_id,organization:workspace_organization!workspace_person_organization_fkey(id,name,kind,city)';
+  'workspace_id,person_id,full_name,title,city,face_url,organization_id,organization:workspace_organization!workspace_person_organization_fkey(id,name,kind,city)';
 const CONV_SELECT = 'id,workspace_id,organization_id,project_id,last_contacted_at,updated_at,project:project_id(name)';
 /** Cuántas conversaciones recientes se miran sin texto, para sacar sus organizaciones. */
 const RECENT_LOOK = '40';
@@ -236,6 +237,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
         // La de la persona; si no tiene, la de su casa (ADR-177 § 2, al revés que en la fila).
         city: p.city || p.organization?.city || null,
         team: team.has(key),
+        face: p.face_url,
         conversations: byLastTouched([...(byPerson.get(key) ?? []), ...home]),
         organization_id: p.organization_id,
       };

@@ -1,5 +1,5 @@
 /**
- * GET /m/ws/<espacio>/<logo|mail>/<sha>-<w>x<h>.<png|jpg> → la imagen pública
+ * GET /m/ws/<espacio>/<logo|mail|mark>/<sha>-<w>x<h>.<png|jpg> → la imagen pública
  * de un espacio (ADR-172): el logo y la imagen del espectáculo que lleva un
  * correo de difusión. Sin sesión: la lee el cliente de correo de una sala.
  *
