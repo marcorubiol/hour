@@ -5,6 +5,7 @@
 
 export {
   bumpWriteRetries,
+  clearWriteQueue,
   DB_NAME,
   DB_VERSION,
   dequeueWrite,
@@ -15,6 +16,13 @@ export {
   type QueuedWrite,
   type WriteQueueMethod,
 } from './db';
+export {
+  flushWriteQueue,
+  offlineQueue,
+  queueableMutateJSON,
+  refreshOfflineQueueCount,
+  startWriteQueueSync,
+} from './write-queue.svelte';
 export { registerServiceWorker } from './register';
 export {
   bindQueryCache,

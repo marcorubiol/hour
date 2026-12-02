@@ -14,6 +14,7 @@
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import { mutateJSON } from '$lib/api';
+  import { queueableMutateJSON } from '$lib/offline';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import Input from '$lib/components/Input.svelte';
@@ -74,13 +75,17 @@
 
   const create = createMutation({
     mutationFn: () =>
-      mutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
+      queueableMutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
         body: text.trim(),
         on_day: onDay || null,
         ...noteFallbackBody(fallback),
       }),
-    onSuccess: (res) => {
+    onSuccess: ({ data: res, queued }) => {
       open = false;
+      if (queued) {
+        addToast({ tone: 'info', message: t('offline.queued_toast', locale) });
+        return;
+      }
       void refresh();
       const id = res?.note?.id;
       const day = onDay;

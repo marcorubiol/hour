@@ -6,7 +6,8 @@
   import Avatar from '$lib/components/Avatar.svelte';
   import { spaceName } from '$lib/utils/identity';
   import { session } from '$lib/session.svelte';
-  import { ApiError, mutateJSON } from '$lib/api';
+  import { ApiError, fetchJSON, mutateJSON } from '$lib/api';
+  import { gdprExportFilename, type GdprExportPayload } from '$lib/gdpr-export';
   import { meQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import { addToast } from '$lib/components/Toast.svelte';
   import Field from '$lib/components/Field.svelte';
@@ -96,6 +97,33 @@
       });
     } finally {
       resettingHelp = false;
+    }
+  }
+
+  let exportingData = $state(false);
+  async function downloadMyData() {
+    if (exportingData) return;
+    exportingData = true;
+    try {
+      const payload = await fetchJSON<GdprExportPayload>('/api/me/export');
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = gdprExportFilename();
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(href);
+      addToast({ tone: 'success', message: t('settings.export_data_done', locale) });
+    } catch (err) {
+      addToast({
+        tone: 'danger',
+        title: t('settings.export_data', locale),
+        message: err instanceof Error ? err.message : t('perf.unexpected', locale),
+      });
+    } finally {
+      exportingData = false;
     }
   }
 
@@ -216,6 +244,18 @@
       <div class="set-row__ctrl">
         <button type="button" class="btn--secondary btn--s" disabled={resettingHelp} onclick={showTipsAgain}
           >{t('help.reset', locale)}</button
+        >
+      </div>
+    </div>
+
+    <div class="set-row">
+      <div class="set-row__lead">
+        <div class="set-row__label">{t('settings.export_data', locale)}</div>
+        <div class="set-row__hint">{t('settings.export_data_hint', locale)}</div>
+      </div>
+      <div class="set-row__ctrl">
+        <button type="button" class="btn--secondary btn--s" disabled={exportingData} onclick={downloadMyData}
+          >{exportingData ? t('poll.loading', locale) : t('settings.export_data_btn', locale)}</button
         >
       </div>
     </div>

@@ -23,6 +23,8 @@
   import { dualTime, viewerTimeZone } from '$lib/datetime';
   import { t, type Locale } from '$lib/i18n';
   import { mutateJSON } from '$lib/api';
+  import { queueableMutateJSON } from '$lib/offline';
+  import { addToast } from '$lib/components/Toast.svelte';
   import { telHref } from '$lib/ahora';
   import {
     LATE_MINUTES,
@@ -113,15 +115,23 @@
     try {
       const payload = { minutes, note: note.trim() || null };
       if (performanceId) {
-        const body = await mutateJSON<{ notice: PublicLateNotice }>('POST', `/api/performances/${performanceId}/late`, payload).catch(
-          (err: unknown) => {
-            const status = (err as { status?: number })?.status;
-            failed = status === 429 ? 'late.error_limit' : status === 400 ? 'late.error_day' : 'late.error';
-            return null;
-          },
-        );
-        if (!body) return;
-        sent = body.notice;
+        const res = await queueableMutateJSON<{ notice: PublicLateNotice }>(
+          'POST',
+          `/api/performances/${performanceId}/late`,
+          payload,
+        ).catch((err: unknown) => {
+          const status = (err as { status?: number })?.status;
+          failed = status === 429 ? 'late.error_limit' : status === 400 ? 'late.error_day' : 'late.error';
+          return null;
+        });
+        if (!res) return;
+        if (res.queued) {
+          addToast({ tone: 'info', message: t('offline.queued_toast', locale) });
+          open = false;
+          return;
+        }
+        if (!res.data) return;
+        sent = res.data.notice;
       } else {
         const res = await fetch(`/api/public/roadsheet/${encodeURIComponent(token ?? '')}/late`, {
           method: 'POST',

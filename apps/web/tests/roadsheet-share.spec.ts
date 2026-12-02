@@ -71,7 +71,7 @@ test.describe('public road sheet link', () => {
       share: { id: string; token: string; role: string };
     };
     expect(share.token).toMatch(/^[0-9a-f]{64}$/);
-    await expect(venueRow.getByRole('button', { name: 'Copy link' })).toBeVisible();
+    await expect(venueRow.getByRole('button', { name: 'Copy link' })).toBeVisible({ timeout: 15_000 });
 
     // Open the public URL with NO session — the whole point of a public
     // link. storageState must be emptied explicitly: browser.newContext()

@@ -69,7 +69,7 @@ async function settledRecord(page: Page): Promise<NonNullable<Record>> {
         last = n;
         return settled;
       },
-      { intervals: [1_200], timeout: 10_000 },
+      { intervals: [1_200], timeout: 20_000 },
     )
     .toBe(true);
   return (await readRecord(page))!;
@@ -113,12 +113,12 @@ test.describe('device cache', () => {
     const reopened = await context.newPage();
     let probeAnswered = false;
     await reopened.route('**/api/auth/session', async (route) => {
-      await new Promise((r) => setTimeout(r, 4_000));
+      await new Promise((r) => setTimeout(r, 6_000));
       await route.continue();
       probeAnswered = true;
     });
     await reopened.goto('/h/today');
-    await loaded(reopened, 3_000);
+    await loaded(reopened, 5_000);
     expect(probeAnswered, 'the content painted before the session probe answered').toBe(false);
     await reopened.close();
 

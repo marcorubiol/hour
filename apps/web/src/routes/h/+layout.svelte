@@ -98,7 +98,15 @@
     probeOutcome,
     session,
   } from '$lib/session.svelte';
-  import { recoverFromRestoredCrash, startQueryCache, wipeQueryCache } from '$lib/offline';
+  import {
+    flushWriteQueue,
+    offlineQueue,
+    queueableMutateJSON,
+    recoverFromRestoredCrash,
+    startQueryCache,
+    startWriteQueueSync,
+    wipeQueryCache,
+  } from '$lib/offline';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
 
   interface Props {
@@ -129,6 +137,7 @@
   const shellQueryClient = useQueryClient();
   const deviceCache = startQueryCache(shellQueryClient, () => session.user);
   onDestroy(deviceCache.stop);
+  onDestroy(startWriteQueueSync(shellQueryClient));
 
   let authChecked = $state(false);
   onMount(async () => {
@@ -827,11 +836,15 @@
     const first = wsItems.filter((w) => w.id === createPresets.workspaceId);
     const fb = noteFallback(createScope, [...first, ...wsItems.filter((w) => w.id !== createPresets.workspaceId)], locale);
     try {
-      const res = await mutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
+      const { data: res, queued } = await queueableMutateJSON<{ note?: { id?: string } }>('POST', '/api/notes', {
         body: trimmed,
         on_day: null,
         ...noteFallbackBody(fb),
       });
+      if (queued) {
+        addToast({ tone: 'info', message: t('offline.queued_toast', locale) });
+        return;
+      }
       await shellQueryClient.invalidateQueries({ queryKey: ['notes', 'unplaced'] });
       const id = res?.note?.id;
       const away = page.url.pathname !== '/h/today';
@@ -1019,6 +1032,23 @@
            no control ever looks disabled. A screen reader hears the switch. -->
       <p class="visually-hidden" aria-live="polite">{calmAnnounce}</p>
       <div class="shell__content">
+        {#if offlineQueue.pending > 0}
+          <div class="shell__queue" role="status" aria-live="polite">
+            <span>
+              {offlineQueue.pending === 1
+                ? t('offline.queue_one', locale)
+                : t('offline.queue_many', locale, { n: offlineQueue.pending })}
+            </span>
+            <button
+              type="button"
+              class="shell__queue-btn"
+              disabled={offlineQueue.syncing}
+              onclick={() => void flushWriteQueue(shellQueryClient)}
+            >
+              {offlineQueue.syncing ? t('offline.queue_syncing', locale) : t('offline.queue_retry', locale)}
+            </button>
+          </div>
+        {/if}
         {#if ask === 'create' || ask === 'name'}
           {#if newSpacePanel.component}<newSpacePanel.component
               workspace={ask === 'name' ? signup : null}
@@ -1205,6 +1235,27 @@
   }
   .shell__main:focus {
     outline: none;
+  }
+  .shell__queue {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-s);
+    margin-block-end: var(--space-s);
+    padding: var(--space-xs) var(--space-s);
+    border: var(--line-hairline) solid var(--border-color);
+    border-radius: var(--radius-m);
+    background: var(--bg-ultra-light);
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+  }
+  .shell__queue-btn {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--text-color);
+    font-size: var(--text-xs);
+    cursor: pointer;
   }
   .shell {
     /* Real top-bar height, true by construction (min-block-size below).

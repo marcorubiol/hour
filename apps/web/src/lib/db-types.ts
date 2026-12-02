@@ -719,6 +719,7 @@ export type Database = {
       }
       bolo: {
         Row: {
+          card_display_prefs: Json | null
           city: string | null
           confirmed_at: string | null
           contract_sent_at: string | null
@@ -739,6 +740,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          card_display_prefs?: Json | null
           city?: string | null
           confirmed_at?: string | null
           contract_sent_at?: string | null
@@ -759,6 +761,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          card_display_prefs?: Json | null
           city?: string | null
           confirmed_at?: string | null
           contract_sent_at?: string | null
@@ -805,6 +808,313 @@ export type Database = {
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      bolo_status_change: {
+        Row: {
+          bolo_id: string
+          changed_at: string
+          changed_by: string | null
+          from_status: Database["public"]["Enums"]["performance_status"]
+          id: string
+          project_id: string
+          to_status: Database["public"]["Enums"]["performance_status"]
+          workspace_id: string
+        }
+        Insert: {
+          bolo_id: string
+          changed_at?: string
+          changed_by?: string | null
+          from_status: Database["public"]["Enums"]["performance_status"]
+          id?: string
+          project_id: string
+          to_status: Database["public"]["Enums"]["performance_status"]
+          workspace_id: string
+        }
+        Update: {
+          bolo_id?: string
+          changed_at?: string
+          changed_by?: string | null
+          from_status?: Database["public"]["Enums"]["performance_status"]
+          id?: string
+          project_id?: string
+          to_status?: Database["public"]["Enums"]["performance_status"]
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "bolo_status_change_bolo_id_fkey"
+            columns: ["bolo_id"]
+            isOneToOne: false
+            referencedRelation: "bolo"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bolo_status_change_changed_by_fkey"
+            columns: ["changed_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "bolo_status_change_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "bolo_status_change_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_busy: {
+        Row: {
+          all_day: boolean
+          connection_id: string
+          created_at: string
+          ends_at: string
+          id: string
+          person_id: string | null
+          source_calendar_id: string | null
+          starts_at: string
+          user_id: string
+        }
+        Insert: {
+          all_day?: boolean
+          connection_id: string
+          created_at?: string
+          ends_at: string
+          id?: string
+          person_id?: string | null
+          source_calendar_id?: string | null
+          starts_at: string
+          user_id: string
+        }
+        Update: {
+          all_day?: boolean
+          connection_id?: string
+          created_at?: string
+          ends_at?: string
+          id?: string
+          person_id?: string | null
+          source_calendar_id?: string | null
+          starts_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_busy_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connection"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_busy_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "person"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_change_proposal: {
+        Row: {
+          connection_id: string
+          created_at: string
+          date_id: string
+          id: string
+          proposed_all_day: boolean
+          proposed_ends_at: string | null
+          proposed_starts_at: string
+          remote_etag: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          date_id: string
+          id?: string
+          proposed_all_day?: boolean
+          proposed_ends_at?: string | null
+          proposed_starts_at: string
+          remote_etag?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          date_id?: string
+          id?: string
+          proposed_all_day?: boolean
+          proposed_ends_at?: string | null
+          proposed_starts_at?: string
+          remote_etag?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_change_proposal_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connection"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_change_proposal_date_id_fkey"
+            columns: ["date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_connection: {
+        Row: {
+          account_email: string
+          alarm_mode: string
+          available_calendars: Json
+          busy_calendar_ids: Json
+          calendar_home_url: string | null
+          created_at: string
+          credentials_ciphertext: string
+          dirty: boolean
+          hour_calendar_id: string | null
+          id: string
+          key_version: number
+          last_error: string | null
+          last_synced_at: string | null
+          leased_until: string | null
+          principal_url: string | null
+          provider: string
+          status: string
+          sync_cursor: string | null
+          updated_at: string
+          user_id: string
+          watch_channel_id: string | null
+          watch_expires_at: string | null
+          watch_resource_id: string | null
+          watch_token_hash: string | null
+        }
+        Insert: {
+          account_email: string
+          alarm_mode?: string
+          available_calendars?: Json
+          busy_calendar_ids?: Json
+          calendar_home_url?: string | null
+          created_at?: string
+          credentials_ciphertext: string
+          dirty?: boolean
+          hour_calendar_id?: string | null
+          id?: string
+          key_version?: number
+          last_error?: string | null
+          last_synced_at?: string | null
+          leased_until?: string | null
+          principal_url?: string | null
+          provider: string
+          status?: string
+          sync_cursor?: string | null
+          updated_at?: string
+          user_id: string
+          watch_channel_id?: string | null
+          watch_expires_at?: string | null
+          watch_resource_id?: string | null
+          watch_token_hash?: string | null
+        }
+        Update: {
+          account_email?: string
+          alarm_mode?: string
+          available_calendars?: Json
+          busy_calendar_ids?: Json
+          calendar_home_url?: string | null
+          created_at?: string
+          credentials_ciphertext?: string
+          dirty?: boolean
+          hour_calendar_id?: string | null
+          id?: string
+          key_version?: number
+          last_error?: string | null
+          last_synced_at?: string | null
+          leased_until?: string | null
+          principal_url?: string | null
+          provider?: string
+          status?: string
+          sync_cursor?: string | null
+          updated_at?: string
+          user_id?: string
+          watch_channel_id?: string | null
+          watch_expires_at?: string | null
+          watch_resource_id?: string | null
+          watch_token_hash?: string | null
+        }
+        Relationships: []
+      }
+      calendar_event_link: {
+        Row: {
+          connection_id: string
+          entity_id: string
+          entity_kind: string
+          fingerprint: string
+          id: string
+          last_all_day: boolean
+          last_end_at: string | null
+          last_start_at: string | null
+          remote_etag: string | null
+          remote_id: string
+          sequence: number
+          uid: string
+          updated_at: string
+        }
+        Insert: {
+          connection_id: string
+          entity_id: string
+          entity_kind: string
+          fingerprint: string
+          id?: string
+          last_all_day?: boolean
+          last_end_at?: string | null
+          last_start_at?: string | null
+          remote_etag?: string | null
+          remote_id: string
+          sequence?: number
+          uid: string
+          updated_at?: string
+        }
+        Update: {
+          connection_id?: string
+          entity_id?: string
+          entity_kind?: string
+          fingerprint?: string
+          id?: string
+          last_all_day?: boolean
+          last_end_at?: string | null
+          last_start_at?: string | null
+          remote_etag?: string | null
+          remote_id?: string
+          sequence?: number
+          uid?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_event_link_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_connection"
             referencedColumns: ["id"]
           },
         ]
@@ -1406,6 +1716,83 @@ export type Database = {
           },
         ]
       }
+      contact_import: {
+        Row: {
+          batches: number[]
+          created_at: string
+          created_by: string | null
+          filename: string | null
+          filled: Json
+          id: string
+          last_write_at: string
+          notes_created: number
+          organizations_created: number
+          organizations_filled: number
+          persons_created: number
+          persons_filled: number
+          row_count: number
+          rows_done: number
+          rows_failed: number
+          status: string
+          undone_at: string | null
+          undone_by: string | null
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          batches?: number[]
+          created_at?: string
+          created_by?: string | null
+          filename?: string | null
+          filled?: Json
+          id?: string
+          last_write_at?: string
+          notes_created?: number
+          organizations_created?: number
+          organizations_filled?: number
+          persons_created?: number
+          persons_filled?: number
+          row_count: number
+          rows_done?: number
+          rows_failed?: number
+          status?: string
+          undone_at?: string | null
+          undone_by?: string | null
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          batches?: number[]
+          created_at?: string
+          created_by?: string | null
+          filename?: string | null
+          filled?: Json
+          id?: string
+          last_write_at?: string
+          notes_created?: number
+          organizations_created?: number
+          organizations_filled?: number
+          persons_created?: number
+          persons_filled?: number
+          row_count?: number
+          rows_done?: number
+          rows_failed?: number
+          status?: string
+          undone_at?: string | null
+          undone_by?: string | null
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "contact_import_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       conversation: {
         Row: {
           contacted_undated: boolean
@@ -1984,6 +2371,208 @@ export type Database = {
           },
         ]
       }
+      date_poll: {
+        Row: {
+          chosen_option_id: string | null
+          created_at: string
+          created_by: string | null
+          created_date_id: string | null
+          deleted_at: string | null
+          has_public_link: boolean
+          id: string
+          kind: Database["public"]["Enums"]["date_kind"]
+          line_id: string | null
+          notes: string | null
+          project_id: string
+          public_token_expires_at: string | null
+          public_token_hash: string | null
+          public_token_revoked_at: string | null
+          status: string
+          title: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          chosen_option_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_date_id?: string | null
+          deleted_at?: string | null
+          has_public_link?: boolean
+          id?: string
+          kind?: Database["public"]["Enums"]["date_kind"]
+          line_id?: string | null
+          notes?: string | null
+          project_id: string
+          public_token_expires_at?: string | null
+          public_token_hash?: string | null
+          public_token_revoked_at?: string | null
+          status?: string
+          title: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          chosen_option_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          created_date_id?: string | null
+          deleted_at?: string | null
+          has_public_link?: boolean
+          id?: string
+          kind?: Database["public"]["Enums"]["date_kind"]
+          line_id?: string | null
+          notes?: string | null
+          project_id?: string
+          public_token_expires_at?: string | null
+          public_token_hash?: string | null
+          public_token_revoked_at?: string | null
+          status?: string
+          title?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_chosen_option_fkey"
+            columns: ["chosen_option_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll_option"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "date_poll_created_date_id_fkey"
+            columns: ["created_date_id"]
+            isOneToOne: false
+            referencedRelation: "date"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_line_id_fkey"
+            columns: ["line_id"]
+            isOneToOne: false
+            referencedRelation: "line"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      date_poll_option: {
+        Row: {
+          all_day: boolean
+          ends_at: string | null
+          id: string
+          label: string | null
+          poll_id: string
+          position: number
+          starts_at: string
+        }
+        Insert: {
+          all_day?: boolean
+          ends_at?: string | null
+          id?: string
+          label?: string | null
+          poll_id: string
+          position?: number
+          starts_at: string
+        }
+        Update: {
+          all_day?: boolean
+          ends_at?: string | null
+          id?: string
+          label?: string | null
+          poll_id?: string
+          position?: number
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_option_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      date_poll_vote: {
+        Row: {
+          id: string
+          note: string | null
+          option_id: string
+          poll_id: string
+          response: string
+          updated_at: string
+          voter_key: string
+          voter_name: string
+          voter_user_id: string | null
+        }
+        Insert: {
+          id?: string
+          note?: string | null
+          option_id: string
+          poll_id: string
+          response: string
+          updated_at?: string
+          voter_key: string
+          voter_name: string
+          voter_user_id?: string | null
+        }
+        Update: {
+          id?: string
+          note?: string | null
+          option_id?: string
+          poll_id?: string
+          response?: string
+          updated_at?: string
+          voter_key?: string
+          voter_name?: string
+          voter_user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_vote_option_id_fkey"
+            columns: ["option_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll_option"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_vote_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_vote_voter_user_id_fkey"
+            columns: ["voter_user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       desk_set_aside: {
         Row: {
           items: Json
@@ -2098,6 +2687,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "expense_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "expense_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
@@ -2187,13 +2783,18 @@ export type Database = {
           default_irpf_pct: number | null
           default_vat_pct: number | null
           deleted_at: string | null
+          dir3_accounting_office: string | null
+          dir3_managing_body: string | null
+          dir3_processing_unit: string | null
           iban: string | null
           id: string
           kind: string
           label: string
           legal_name: string
+          peppol_endpoint: string | null
           postal_code: string | null
           region: string | null
+          siren: string | null
           swift_bic: string | null
           tax_id: string | null
           updated_at: string
@@ -2212,13 +2813,18 @@ export type Database = {
           default_irpf_pct?: number | null
           default_vat_pct?: number | null
           deleted_at?: string | null
+          dir3_accounting_office?: string | null
+          dir3_managing_body?: string | null
+          dir3_processing_unit?: string | null
           iban?: string | null
           id?: string
           kind: string
           label?: string
           legal_name: string
+          peppol_endpoint?: string | null
           postal_code?: string | null
           region?: string | null
+          siren?: string | null
           swift_bic?: string | null
           tax_id?: string | null
           updated_at?: string
@@ -2237,13 +2843,18 @@ export type Database = {
           default_irpf_pct?: number | null
           default_vat_pct?: number | null
           deleted_at?: string | null
+          dir3_accounting_office?: string | null
+          dir3_managing_body?: string | null
+          dir3_processing_unit?: string | null
           iban?: string | null
           id?: string
           kind?: string
           label?: string
           legal_name?: string
+          peppol_endpoint?: string | null
           postal_code?: string | null
           region?: string | null
+          siren?: string | null
           swift_bic?: string | null
           tax_id?: string | null
           updated_at?: string
@@ -3035,6 +3646,39 @@ export type Database = {
           },
         ]
       }
+      mail_message_event: {
+        Row: {
+          conversation_event_id: string
+          mail_account_id: string
+          provider_message_id: string
+        }
+        Insert: {
+          conversation_event_id: string
+          mail_account_id: string
+          provider_message_id: string
+        }
+        Update: {
+          conversation_event_id?: string
+          mail_account_id?: string
+          provider_message_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mail_message_event_conversation_event_id_fkey"
+            columns: ["conversation_event_id"]
+            isOneToOne: true
+            referencedRelation: "conversation_event"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mail_message_event_mail_account_id_provider_message_id_fkey"
+            columns: ["mail_account_id", "provider_message_id"]
+            isOneToOne: false
+            referencedRelation: "mail_message"
+            referencedColumns: ["mail_account_id", "provider_message_id"]
+          },
+        ]
+      }
       mail_suppression: {
         Row: {
           address: string
@@ -3427,6 +4071,35 @@ export type Database = {
           },
         ]
       }
+      maps_usage: {
+        Row: {
+          kind: string
+          month: string
+          n: number
+          workspace_id: string
+        }
+        Insert: {
+          kind: string
+          month: string
+          n?: number
+          workspace_id: string
+        }
+        Update: {
+          kind?: string
+          month?: string
+          n?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "maps_usage_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       membership: {
         Row: {
           accepted_at: string | null
@@ -3658,6 +4331,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "message_pinned_by_fkey"
+            columns: ["pinned_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "message_thread_fk"
             columns: ["thread_id", "workspace_id"]
             isOneToOne: false
@@ -3754,8 +4434,9 @@ export type Database = {
           date_id: string | null
           deleted_at: string | null
           id: string
+          import_id: string | null
           line_id: string | null
-          on_day: string
+          on_day: string | null
           performance_id: string | null
           person_id: string | null
           project_id: string | null
@@ -3770,8 +4451,9 @@ export type Database = {
           date_id?: string | null
           deleted_at?: string | null
           id?: string
+          import_id?: string | null
           line_id?: string | null
-          on_day: string
+          on_day?: string | null
           performance_id?: string | null
           person_id?: string | null
           project_id?: string | null
@@ -3786,8 +4468,9 @@ export type Database = {
           date_id?: string | null
           deleted_at?: string | null
           id?: string
+          import_id?: string | null
           line_id?: string | null
-          on_day?: string
+          on_day?: string | null
           performance_id?: string | null
           person_id?: string | null
           project_id?: string | null
@@ -3796,6 +4479,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "note_contact_import_fkey"
+            columns: ["workspace_id", "import_id"]
+            isOneToOne: false
+            referencedRelation: "contact_import"
+            referencedColumns: ["workspace_id", "id"]
+          },
           {
             foreignKeyName: "note_date_id_fkey"
             columns: ["date_id"]
@@ -4172,6 +4862,71 @@ export type Database = {
           },
         ]
       }
+      performance_rider_event: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          note: string | null
+          performance_id: string
+          rider_version_id: string | null
+          version_number: number | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind: string
+          note?: string | null
+          performance_id: string
+          rider_version_id?: string | null
+          version_number?: number | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          kind?: string
+          note?: string | null
+          performance_id?: string
+          rider_version_id?: string | null
+          version_number?: number | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "performance_rider_event_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "performance_rider_event_performance_id_fkey"
+            columns: ["performance_id"]
+            isOneToOne: false
+            referencedRelation: "performance"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_rider_event_rider_version_id_fkey"
+            columns: ["rider_version_id"]
+            isOneToOne: false
+            referencedRelation: "project_rider_version"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "performance_rider_event_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       person: {
         Row: {
           city: string | null
@@ -4456,6 +5211,131 @@ export type Database = {
           },
         ]
       }
+      project_public_share: {
+        Row: {
+          contact_email: string | null
+          created_at: string
+          created_by: string | null
+          headline: string | null
+          id: string
+          project_id: string
+          public_notes: string | null
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          workspace_id: string
+        }
+        Insert: {
+          contact_email?: string | null
+          created_at?: string
+          created_by?: string | null
+          headline?: string | null
+          id?: string
+          project_id: string
+          public_notes?: string | null
+          revoked_at?: string | null
+          token: string
+          updated_at?: string
+          workspace_id: string
+        }
+        Update: {
+          contact_email?: string | null
+          created_at?: string
+          created_by?: string | null
+          headline?: string | null
+          id?: string
+          project_id?: string
+          public_notes?: string | null
+          revoked_at?: string | null
+          token?: string
+          updated_at?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_public_share_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "project_public_share_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_public_share_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_rider_version: {
+        Row: {
+          change_note: string | null
+          created_at: string
+          created_by: string | null
+          file_url: string | null
+          id: string
+          project_id: string
+          summary: string | null
+          title: string
+          version: number
+          workspace_id: string
+        }
+        Insert: {
+          change_note?: string | null
+          created_at?: string
+          created_by?: string | null
+          file_url?: string | null
+          id?: string
+          project_id: string
+          summary?: string | null
+          title: string
+          version: number
+          workspace_id: string
+        }
+        Update: {
+          change_note?: string | null
+          created_at?: string
+          created_by?: string | null
+          file_url?: string | null
+          id?: string
+          project_id?: string
+          summary?: string | null
+          title?: string
+          version?: number
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_rider_version_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "project_rider_version_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_rider_version_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       roadsheet_late_notice: {
         Row: {
           created_at: string
@@ -4475,11 +5355,12 @@ export type Database = {
           person_name: string
           person_role: string | null
           project_id: string
+          reporter_id: string | null
           seen_at: string | null
           seen_by: string | null
-          reporter_id: string | null
           share_id: string | null
           source: string
+          withdrawn_at: string | null
           workspace_id: string
         }
         Insert: {
@@ -4500,11 +5381,12 @@ export type Database = {
           person_name: string
           person_role?: string | null
           project_id: string
+          reporter_id?: string | null
           seen_at?: string | null
           seen_by?: string | null
-          reporter_id?: string | null
           share_id?: string | null
           source?: string
+          withdrawn_at?: string | null
           workspace_id: string
         }
         Update: {
@@ -4525,11 +5407,12 @@ export type Database = {
           person_name?: string
           person_role?: string | null
           project_id?: string
+          reporter_id?: string | null
           seen_at?: string | null
           seen_by?: string | null
-          reporter_id?: string | null
           share_id?: string | null
           source?: string
+          withdrawn_at?: string | null
           workspace_id?: string
         }
         Relationships: [
@@ -4748,9 +5631,11 @@ export type Database = {
           lng: number | null
           name: string
           notes: string | null
+          paid_by: string | null
           performance_id: string | null
           phone: string | null
           project_id: string
+          rooms: string | null
           updated_at: string
           workspace_id: string
         }
@@ -4770,11 +5655,13 @@ export type Database = {
           lng?: number | null
           name: string
           notes?: string | null
+          paid_by?: string | null
           performance_id?: string | null
           phone?: string | null
           project_id: string
+          rooms?: string | null
           updated_at?: string
-          workspace_id?: string
+          workspace_id: string
         }
         Update: {
           address?: string | null
@@ -4792,9 +5679,11 @@ export type Database = {
           lng?: number | null
           name?: string
           notes?: string | null
+          paid_by?: string | null
           performance_id?: string | null
           phone?: string | null
           project_id?: string
+          rooms?: string | null
           updated_at?: string
           workspace_id?: string
         }
@@ -5130,6 +6019,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "travel_stage_driver_person_id_fkey"
+            columns: ["driver_person_id"]
+            isOneToOne: false
+            referencedRelation: "person"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "travel_stage_from_venue_id_fkey"
             columns: ["from_venue_id"]
             isOneToOne: false
@@ -5198,7 +6094,7 @@ export type Database = {
           place_ref?: string | null
           project_id?: string | null
           stage_id?: string | null
-          workspace_id?: string
+          workspace_id: string
         }
         Update: {
           added_by?: string | null
@@ -5280,13 +6176,13 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
-          date_id?: string
-          file_url?: string
+          date_id: string
+          file_url: string
           id?: string
           person_id?: string | null
-          project_id?: string
-          stage_id?: string
-          workspace_id?: string
+          project_id: string
+          stage_id: string
+          workspace_id: string
         }
         Update: {
           created_at?: string
@@ -5334,6 +6230,47 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "workspace"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_availability_share: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          show_city: boolean
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          show_city?: boolean
+          token: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          revoked_at?: string | null
+          show_city?: boolean
+          token?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_availability_share_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -5624,6 +6561,187 @@ export type Database = {
           },
         ]
       }
+      venue_directory_proposal: {
+        Row: {
+          applied_at: string | null
+          applied_directory_id: string | null
+          created_at: string
+          directory_id: string | null
+          id: string
+          kind: string
+          payload: Json
+          proposer_user_id: string | null
+          proposer_workspace_id: string
+          source_note: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          applied_at?: string | null
+          applied_directory_id?: string | null
+          created_at?: string
+          directory_id?: string | null
+          id?: string
+          kind: string
+          payload: Json
+          proposer_user_id?: string | null
+          proposer_workspace_id: string
+          source_note: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          applied_at?: string | null
+          applied_directory_id?: string | null
+          created_at?: string
+          directory_id?: string | null
+          id?: string
+          kind?: string
+          payload?: Json
+          proposer_user_id?: string | null
+          proposer_workspace_id?: string
+          source_note?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_directory_proposal_applied_directory_id_fkey"
+            columns: ["applied_directory_id"]
+            isOneToOne: false
+            referencedRelation: "venue_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_directory_proposal_directory_id_fkey"
+            columns: ["directory_id"]
+            isOneToOne: false
+            referencedRelation: "venue_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_directory_proposal_proposer_user_id_fkey"
+            columns: ["proposer_user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "venue_directory_proposal_proposer_workspace_id_fkey"
+            columns: ["proposer_workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_directory_proposal_vote: {
+        Row: {
+          created_at: string
+          id: string
+          note: string | null
+          proposal_id: string
+          vote: string
+          voter_user_id: string | null
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          proposal_id: string
+          vote: string
+          voter_user_id?: string | null
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          note?: string | null
+          proposal_id?: string
+          vote?: string
+          voter_user_id?: string | null
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_directory_proposal_vote_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "venue_directory_proposal"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_directory_proposal_vote_voter_user_id_fkey"
+            columns: ["voter_user_id"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "venue_directory_proposal_vote_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspace"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      venue_directory_revision: {
+        Row: {
+          action: string
+          after_data: Json
+          applied_at: string
+          applied_by: string | null
+          before_data: Json | null
+          directory_id: string
+          id: string
+          proposal_id: string | null
+        }
+        Insert: {
+          action: string
+          after_data: Json
+          applied_at?: string
+          applied_by?: string | null
+          before_data?: Json | null
+          directory_id: string
+          id?: string
+          proposal_id?: string | null
+        }
+        Update: {
+          action?: string
+          after_data?: Json
+          applied_at?: string
+          applied_by?: string | null
+          before_data?: Json | null
+          directory_id?: string
+          id?: string
+          proposal_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "venue_directory_revision_applied_by_fkey"
+            columns: ["applied_by"]
+            isOneToOne: false
+            referencedRelation: "user_profile"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "venue_directory_revision_directory_id_fkey"
+            columns: ["directory_id"]
+            isOneToOne: false
+            referencedRelation: "venue_directory"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "venue_directory_revision_proposal_id_fkey"
+            columns: ["proposal_id"]
+            isOneToOne: false
+            referencedRelation: "venue_directory_proposal"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       venue_directory_source: {
         Row: {
           attribution: string
@@ -5665,6 +6783,7 @@ export type Database = {
           accent: string | null
           account_id: string
           alias: string | null
+          card_display_prefs: Json | null
           city: string | null
           country: string | null
           created_at: string
@@ -5702,6 +6821,7 @@ export type Database = {
           accent?: string | null
           account_id: string
           alias?: string | null
+          card_display_prefs?: Json | null
           city?: string | null
           country?: string | null
           created_at?: string
@@ -5739,6 +6859,7 @@ export type Database = {
           accent?: string | null
           account_id?: string
           alias?: string | null
+          card_display_prefs?: Json | null
           city?: string | null
           country?: string | null
           created_at?: string
@@ -6038,6 +7159,7 @@ export type Database = {
           email: string | null
           fiscal_identity_id: string | null
           id: string
+          import_id: string | null
           kind: string
           name: string
           notes: string | null
@@ -6059,6 +7181,7 @@ export type Database = {
           email?: string | null
           fiscal_identity_id?: string | null
           id?: string
+          import_id?: string | null
           kind?: string
           name: string
           notes?: string | null
@@ -6080,6 +7203,7 @@ export type Database = {
           email?: string | null
           fiscal_identity_id?: string | null
           id?: string
+          import_id?: string | null
           kind?: string
           name?: string
           notes?: string | null
@@ -6091,6 +7215,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "workspace_organization_contact_import_fkey"
+            columns: ["workspace_id", "import_id"]
+            isOneToOne: false
+            referencedRelation: "contact_import"
+            referencedColumns: ["workspace_id", "id"]
+          },
           {
             foreignKeyName: "workspace_organization_fiscal_identity_id_fkey"
             columns: ["fiscal_identity_id"]
@@ -6118,6 +7249,7 @@ export type Database = {
           email: string | null
           first_name: string | null
           full_name: string
+          import_id: string | null
           languages: string[]
           last_name: string | null
           notes: string | null
@@ -6144,6 +7276,7 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           full_name: string
+          import_id?: string | null
           languages?: string[]
           last_name?: string | null
           notes?: string | null
@@ -6170,6 +7303,7 @@ export type Database = {
           email?: string | null
           first_name?: string | null
           full_name?: string
+          import_id?: string | null
           languages?: string[]
           last_name?: string | null
           notes?: string | null
@@ -6187,6 +7321,13 @@ export type Database = {
           workspace_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "workspace_person_contact_import_fkey"
+            columns: ["workspace_id", "import_id"]
+            isOneToOne: false
+            referencedRelation: "contact_import"
+            referencedColumns: ["workspace_id", "id"]
+          },
           {
             foreignKeyName: "workspace_person_organization_fkey"
             columns: ["workspace_id", "organization_id"]
@@ -6458,6 +7599,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      apply_calendar_change_proposal: {
+        Args: { p_proposal_id: string }
+        Returns: string
+      }
       audience_approve_import: {
         Args: { p_import_id: string; p_reviewed_by?: string }
         Returns: {
@@ -6475,6 +7620,7 @@ export type Database = {
           source_note: string
           statement_language: string
           statement_text: string
+          statement_version: number
           status: Database["public"]["Enums"]["audience_import_status"]
           updated_at: string
           workspace_id: string
@@ -6593,13 +7739,188 @@ export type Database = {
         Args: { p_status: Database["public"]["Enums"]["performance_status"] }
         Returns: boolean
       }
+      calendar_connection_links: {
+        Args: { p_connection_id: string }
+        Returns: {
+          connection_id: string
+          entity_id: string
+          entity_kind: string
+          fingerprint: string
+          id: string
+          last_all_day: boolean
+          last_end_at: string | null
+          last_start_at: string | null
+          remote_etag: string | null
+          remote_id: string
+          sequence: number
+          uid: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "calendar_event_link"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      calendar_connection_secret_for_user: {
+        Args: { p_connection_id: string; p_user_id: string }
+        Returns: {
+          account_email: string
+          alarm_mode: string
+          available_calendars: Json
+          busy_calendar_ids: Json
+          calendar_home_url: string | null
+          created_at: string
+          credentials_ciphertext: string
+          dirty: boolean
+          hour_calendar_id: string | null
+          id: string
+          key_version: number
+          last_error: string | null
+          last_synced_at: string | null
+          leased_until: string | null
+          principal_url: string | null
+          provider: string
+          status: string
+          sync_cursor: string | null
+          updated_at: string
+          user_id: string
+          watch_channel_id: string | null
+          watch_expires_at: string | null
+          watch_resource_id: string | null
+          watch_token_hash: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "calendar_connection"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      calendar_delete_connection_service: {
+        Args: { p_connection_id: string; p_user_id: string }
+        Returns: boolean
+      }
+      calendar_delete_event_link: {
+        Args: { p_connection_id: string; p_uid: string }
+        Returns: undefined
+      }
+      calendar_mark_dirty_by_watch: {
+        Args: { p_channel_id: string; p_token_hash: string }
+        Returns: string
+      }
+      calendar_replace_busy: {
+        Args: { p_connection_id: string; p_intervals: Json }
+        Returns: number
+      }
+      calendar_sync_claim: {
+        Args: {
+          p_connection_id?: string
+          p_dirty_only?: boolean
+          p_limit?: number
+        }
+        Returns: {
+          account_email: string
+          alarm_mode: string
+          available_calendars: Json
+          busy_calendar_ids: Json
+          calendar_home_url: string | null
+          created_at: string
+          credentials_ciphertext: string
+          dirty: boolean
+          hour_calendar_id: string | null
+          id: string
+          key_version: number
+          last_error: string | null
+          last_synced_at: string | null
+          leased_until: string | null
+          principal_url: string | null
+          provider: string
+          status: string
+          sync_cursor: string | null
+          updated_at: string
+          user_id: string
+          watch_channel_id: string | null
+          watch_expires_at: string | null
+          watch_resource_id: string | null
+          watch_token_hash: string | null
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "calendar_connection"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      calendar_sync_finish: {
+        Args: {
+          p_available_calendars: Json
+          p_clear_dirty: boolean
+          p_connection_id: string
+          p_error: string
+          p_hour_calendar_id: string
+          p_status: string
+          p_sync_cursor: string
+        }
+        Returns: undefined
+      }
+      calendar_upsert_event_link: {
+        Args: {
+          p_connection_id: string
+          p_entity_id: string
+          p_entity_kind: string
+          p_fingerprint: string
+          p_last_all_day: boolean
+          p_last_end_at: string
+          p_last_start_at: string
+          p_remote_etag: string
+          p_remote_id: string
+          p_sequence: number
+          p_uid: string
+        }
+        Returns: undefined
+      }
+      calendar_upsert_proposal: {
+        Args: {
+          p_all_day: boolean
+          p_connection_id: string
+          p_date_id: string
+          p_ends_at: string
+          p_remote_etag: string
+          p_starts_at: string
+        }
+        Returns: boolean
+      }
+      calendar_user_payload: {
+        Args: { p_alarm_mode?: string; p_user_id: string }
+        Returns: Json
+      }
+      calendar_watch_save: {
+        Args: {
+          p_channel_id: string
+          p_connection_id: string
+          p_expires_at: string
+          p_resource_id: string
+          p_token_hash: string
+        }
+        Returns: undefined
+      }
       can_access_project: { Args: { p_project_id: string }; Returns: boolean }
-      can_edit_project: { Args: { p_project_id: string }; Returns: boolean }
       can_add_travel_ticket: {
         Args: { p_stage_id: string; p_workspace_id: string }
         Returns: boolean
       }
+      can_add_workspace_expense: {
+        Args: { p_workspace_id: string }
+        Returns: boolean
+      }
+      can_edit_project: { Args: { p_project_id: string }; Returns: boolean }
       can_edit_workspace_money: {
+        Args: { p_workspace_id: string }
+        Returns: boolean
+      }
+      can_edit_workspace_performance: {
         Args: { p_workspace_id: string }
         Returns: boolean
       }
@@ -6659,6 +7980,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      close_date_poll: {
+        Args: { p_option_id?: string; p_poll_id: string }
+        Returns: Json
+      }
       connect_mail_account: {
         Args: {
           p_address: string
@@ -6670,34 +7995,32 @@ export type Database = {
         }
         Returns: string
       }
+      contact_import_lookup: {
+        Args: {
+          p_emails: string[]
+          p_names: string[]
+          p_organizations: string[]
+          p_workspace_id: string
+        }
+        Returns: Json
+      }
       conversation_access: { Args: never; Returns: Json }
       conversation_bolos: {
         Args: { p_conversation_id: string }
         Returns: {
           bolo_id: string
-          city: string | null
+          city: string
           conversation_id: string
-          country: string | null
-          first_performed_at: string | null
+          country: string
+          first_performed_at: string
           function_count: number
-          last_performed_at: string | null
-          line_id: string | null
-          performance_slug: string | null
+          last_performed_at: string
+          line_id: string
+          performance_slug: string
           project_id: string
           status: Database["public"]["Enums"]["performance_status"]
-          venue_name: string | null
+          venue_name: string
         }[]
-      }
-      said_yes: {
-        Args: {
-          p_city: string
-          p_conversation_id: string
-          p_days?: string[]
-          p_fee_amount?: number
-          p_status: Database["public"]["Enums"]["performance_status"]
-          p_venue_name: string
-        }
-        Returns: Json
       }
       conversation_event_said: {
         Args: { e: Database["public"]["Tables"]["conversation_event"]["Row"] }
@@ -6731,6 +8054,7 @@ export type Database = {
       conversation_for_contact_write: {
         Args: { p_conversation_id: string }
         Returns: {
+          contacted_undated: boolean
           created_at: string
           created_by: string | null
           custom_fields: Json
@@ -6741,6 +8065,8 @@ export type Database = {
           line_id: string | null
           next_action_at: string | null
           next_action_note: string | null
+          not_now_at: string | null
+          not_now_until: string | null
           organization_id: string
           previous_slugs: string[]
           private_to: string | null
@@ -6805,26 +8131,27 @@ export type Database = {
         Args: { p_conversation_ids: string[] }
         Returns: {
           bolo_id: string
-          city: string | null
+          city: string
           conversation_id: string
-          country: string | null
-          first_performed_at: string | null
+          country: string
+          first_performed_at: string
           function_count: number
-          last_performed_at: string | null
-          line_id: string | null
-          performance_slug: string | null
+          last_performed_at: string
+          line_id: string
+          performance_slug: string
           project_id: string
           status: Database["public"]["Enums"]["performance_status"]
-          venue_name: string | null
+          venue_name: string
         }[]
       }
       create_asset_version: {
         Args: {
           p_direction?: Database["public"]["Enums"]["asset_direction"]
-          p_kind: Database["public"]["Enums"]["asset_kind"]
-          p_line_id: string
+          p_kind?: Database["public"]["Enums"]["asset_kind"]
+          p_line_id?: string
           p_notes?: string
-          p_url: string
+          p_performance_id?: string
+          p_url?: string
         }
         Returns: {
           adapted_from_id: string | null
@@ -6922,7 +8249,9 @@ export type Database = {
           p_venue_name?: string
         }
         Returns: {
+          card_display_prefs: Json | null
           city: string | null
+          confirmed_at: string | null
           contract_sent_at: string | null
           contract_signed_at: string | null
           conversation_id: string | null
@@ -6946,6 +8275,22 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      create_bolo_invitation: {
+        Args: {
+          p_bolo_id: string
+          p_email: string
+          p_person_id?: string
+          p_preset?: string
+        }
+        Returns: {
+          bolo_id: string
+          bolo_preset: string
+          email: string
+          expires_at: string
+          id: string
+          token: string
+        }[]
       }
       create_calendar_share: {
         Args: { p_scope?: string; p_workspace_id: string }
@@ -6981,6 +8326,7 @@ export type Database = {
           p_title?: string
         }
         Returns: {
+          contacted_undated: boolean
           created_at: string
           created_by: string | null
           custom_fields: Json
@@ -6991,6 +8337,8 @@ export type Database = {
           line_id: string | null
           next_action_at: string | null
           next_action_note: string | null
+          not_now_at: string | null
+          not_now_until: string | null
           organization_id: string
           previous_slugs: string[]
           private_to: string | null
@@ -7031,6 +8379,7 @@ export type Database = {
         }
         Returns: {
           all_day: boolean
+          arrive_eta: string | null
           bolo_id: string | null
           city: string | null
           country: string | null
@@ -7038,6 +8387,8 @@ export type Database = {
           created_by: string | null
           custom_fields: Json
           deleted_at: string | null
+          departed_at: string | null
+          departed_by: string | null
           destination_city: string | null
           destination_country: string | null
           ends_at: string | null
@@ -7067,6 +8418,18 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_date_poll: {
+        Args: {
+          p_kind?: Database["public"]["Enums"]["date_kind"]
+          p_line_id?: string
+          p_notes?: string
+          p_options: Json
+          p_project_id: string
+          p_title: string
+          p_with_public_link?: boolean
+        }
+        Returns: Json
+      }
       create_date_series: {
         Args: {
           p_all_day?: boolean
@@ -7084,12 +8447,16 @@ export type Database = {
         }
         Returns: {
           all_day: boolean
+          arrive_eta: string | null
+          bolo_id: string | null
           city: string | null
           country: string | null
           created_at: string
           created_by: string | null
           custom_fields: Json
           deleted_at: string | null
+          departed_at: string | null
+          departed_by: string | null
           destination_city: string | null
           destination_country: string | null
           ends_at: string | null
@@ -7131,6 +8498,8 @@ export type Database = {
           p_line_id?: string
           p_notes?: string
           p_paid_by_person_id?: string
+          p_performance_id?: string
+          p_project_id?: string
           p_receipt_url?: string
         }
         Returns: {
@@ -7150,6 +8519,7 @@ export type Database = {
           notes: string | null
           paid_by_person_id: string | null
           paid_by_user_id: string | null
+          project_id: string | null
           receipt_url: string | null
           reimbursed: boolean
           reimbursed_on: string | null
@@ -7225,49 +8595,6 @@ export type Database = {
           p_payer_organization_id?: string
           p_payment_condition?: string
           p_tax_lines?: Json
-        }
-        Returns: {
-          country: string | null
-          created_at: string
-          created_by: string | null
-          currency: string
-          custom_fields: Json
-          deleted_at: string | null
-          doc_type: string
-          due_on: string | null
-          expected_on: string | null
-          id: string
-          issued_on: string
-          issuer_fiscal_identity_id: string | null
-          issuer_snapshot: Json | null
-          notes: string | null
-          number: string | null
-          payer_fiscal_identity_id: string | null
-          payer_organization_id: string | null
-          payer_snapshot: Json | null
-          payment_condition: string | null
-          project_id: string | null
-          status: Database["public"]["Enums"]["invoice_status"]
-          subtotal: number
-          total: number
-          updated_at: string
-          workspace_id: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "invoice"
-          isOneToOne: true
-          isSetofReturn: false
-        }
-      }
-      create_rectificativa: {
-        Args: {
-          p_code: string
-          p_invoice_id: string
-          p_mode: string
-          p_reason: string
-          p_subject: string
-          p_subtotal: number
         }
         Returns: {
           country: string | null
@@ -7394,6 +8721,44 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_my_availability_share: {
+        Args: { p_show_city?: boolean }
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          show_city: boolean
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_availability_share"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      create_my_calendar_feed: {
+        Args: { p_alarm_mode?: string }
+        Returns: {
+          alarm_mode: string
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_calendar_feed"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_note: {
         Args: {
           p_body: string
@@ -7412,8 +8777,9 @@ export type Database = {
           date_id: string | null
           deleted_at: string | null
           id: string
+          import_id: string | null
           line_id: string | null
-          on_day: string
+          on_day: string | null
           performance_id: string | null
           person_id: string | null
           project_id: string | null
@@ -7501,10 +8867,12 @@ export type Database = {
           previous_slugs: string[]
           project_id: string
           series_id: string | null
+          shared_note: string | null
           slug: string | null
           status: Database["public"]["Enums"]["performance_status"]
           technical: Json
           updated_at: string
+          venue_contact_person_id: string | null
           venue_id: string | null
           venue_name: string | null
           workspace_id: string
@@ -7547,10 +8915,12 @@ export type Database = {
           previous_slugs: string[]
           project_id: string
           series_id: string | null
+          shared_note: string | null
           slug: string | null
           status: Database["public"]["Enums"]["performance_status"]
           technical: Json
           updated_at: string
+          venue_contact_person_id: string | null
           venue_id: string | null
           venue_name: string | null
           workspace_id: string
@@ -7596,6 +8966,55 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      create_rectificativa: {
+        Args: {
+          p_code: string
+          p_invoice_id: string
+          p_mode: string
+          p_reason: string
+          p_subject: string
+          p_subtotal: number
+        }
+        Returns: {
+          country: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          custom_fields: Json
+          deleted_at: string | null
+          doc_type: string
+          due_on: string | null
+          expected_on: string | null
+          id: string
+          issued_on: string
+          issuer_fiscal_identity_id: string | null
+          issuer_snapshot: Json | null
+          notes: string | null
+          number: string | null
+          operation_date: string | null
+          payer_fiscal_identity_id: string | null
+          payer_organization_id: string | null
+          payer_snapshot: Json | null
+          payment_condition: string | null
+          project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          total: number
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoice"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       create_roadsheet_share: {
         Args: { p_performance_id: string; p_role: string }
         Returns: {
@@ -7604,6 +9023,7 @@ export type Database = {
           expires_at: string
           id: string
           performance_id: string
+          person_id: string | null
           revoked_at: string | null
           role: string
           token: string
@@ -7648,6 +9068,7 @@ export type Database = {
           p_target_table: string
         }
         Returns: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -7658,6 +9079,7 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
@@ -7717,6 +9139,8 @@ export type Database = {
           p_date_id: string
           p_depart_at?: string
           p_depart_tz?: string
+          p_driver_name?: string
+          p_driver_person_id?: string
           p_from_city?: string
           p_from_country?: string
           p_from_place?: string
@@ -7737,6 +9161,8 @@ export type Database = {
           date_id: string
           depart_at: string | null
           depart_tz: string | null
+          driver_name: string | null
+          driver_person_id: string | null
           from_city: string | null
           from_country: string | null
           from_place: string | null
@@ -7810,6 +9236,7 @@ export type Database = {
           accent: string | null
           account_id: string
           alias: string | null
+          card_display_prefs: Json | null
           city: string | null
           country: string | null
           created_at: string
@@ -7850,22 +9277,6 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      create_bolo_invitation: {
-        Args: {
-          p_bolo_id: string
-          p_email: string
-          p_person_id?: string
-          p_preset?: string
-        }
-        Returns: {
-          bolo_id: string
-          bolo_preset: string
-          email: string
-          expires_at: string
-          id: string
-          token: string
-        }[]
-      }
       create_workspace_invitation: {
         Args: {
           p_email: string
@@ -7905,6 +9316,7 @@ export type Database = {
           email: string | null
           fiscal_identity_id: string | null
           id: string
+          import_id: string | null
           kind: string
           name: string
           notes: string | null
@@ -7940,12 +9352,14 @@ export type Database = {
           email: string | null
           first_name: string | null
           full_name: string
+          import_id: string | null
           languages: string[]
           last_name: string | null
           notes: string | null
           organization_id: string | null
           person_id: string
           phone: string | null
+          previous_slugs: string[]
           profile_shared_at: string | null
           profile_shared_fields: string[]
           profile_sync_enabled: boolean
@@ -7980,9 +9394,14 @@ export type Database = {
         Returns: undefined
       }
       delete_date: { Args: { p_date_id: string }; Returns: undefined }
+      delete_date_poll: { Args: { p_poll_id: string }; Returns: undefined }
       delete_expense: { Args: { p_expense_id: string }; Returns: undefined }
       delete_invoice: { Args: { p_invoice_id: string }; Returns: undefined }
       delete_message: { Args: { p_message_id: string }; Returns: undefined }
+      delete_my_calendar_connection: {
+        Args: { p_connection_id: string }
+        Returns: undefined
+      }
       delete_note: { Args: { p_note_id: string }; Returns: undefined }
       delete_payment: { Args: { p_payment_id: string }; Returns: undefined }
       delete_performance: {
@@ -8005,6 +9424,10 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: undefined
       }
+      dismiss_calendar_change_proposal: {
+        Args: { p_proposal_id: string }
+        Returns: undefined
+      }
       edit_message: {
         Args: { p_body: string; p_message_id: string }
         Returns: {
@@ -8014,7 +9437,11 @@ export type Database = {
           deleted_at: string | null
           edited_at: string | null
           id: string
+          late_notice_id: string | null
           performance_id: string | null
+          pinned_at: string | null
+          pinned_by: string | null
+          system: string | null
           thread_id: string
           updated_at: string
           workspace_id: string
@@ -8058,8 +9485,92 @@ export type Database = {
       }
       fiscal_identity_snapshot: { Args: { p_id: string }; Returns: Json }
       generate_workspace_sid: { Args: never; Returns: string }
+      get_calendar_busy_in_window: {
+        Args: { p_from: string; p_to: string; p_workspace_ids?: string[] }
+        Returns: {
+          all_day: boolean
+          ends_at: string
+          full_name: string
+          id: string
+          person_id: string
+          slug: string
+          starts_at: string
+          workspace_id: string
+        }[]
+      }
+      get_card_display_prefs: {
+        Args: { p_performance_id?: string; p_workspace_id: string }
+        Returns: Json
+      }
+      get_my_availability_share: {
+        Args: never
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          show_city: boolean
+          token: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "user_availability_share"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_my_calendar_feed: {
+        Args: never
+        Returns: {
+          alarm_mode: string
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          user_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "user_calendar_feed"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_personal_calendar: { Args: { p_token: string }; Returns: Json }
+      get_project_public_share: {
+        Args: { p_project_id: string }
+        Returns: {
+          contact_email: string | null
+          created_at: string
+          created_by: string | null
+          headline: string | null
+          id: string
+          project_id: string
+          public_notes: string | null
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          workspace_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "project_public_share"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      get_public_availability: {
+        Args: { p_from?: string; p_to?: string; p_token: string }
+        Returns: Json
+      }
       get_public_calendar: { Args: { p_token: string }; Returns: Json }
       get_public_roadsheet: { Args: { p_token: string }; Returns: Json }
+      get_public_show: { Args: { p_token: string }; Returns: Json }
+      get_public_show_file: { Args: { p_token: string }; Returns: string }
       grant_container_preset: {
         Args: {
           p_container_id: string
@@ -8089,6 +9600,18 @@ export type Database = {
         }
         Returns: Json
       }
+      import_contacts: {
+        Args: {
+          p_batch: number
+          p_filename: string
+          p_import_id: string
+          p_last?: boolean
+          p_row_count: number
+          p_rows: Json
+          p_workspace_id: string
+        }
+        Returns: Json
+      }
       import_whatsapp_chat: {
         Args: {
           p_chat: Json
@@ -8115,11 +9638,17 @@ export type Database = {
           token: string
         }[]
       }
+      invoice_issue_context: { Args: { p_invoice_id: string }; Returns: Json }
+      invoice_paid_amount: { Args: { p_invoice_id: string }; Returns: number }
       is_account_admin: { Args: { acc_id: string }; Returns: boolean }
       is_account_member: { Args: { acc_id: string }; Returns: boolean }
       is_account_owner: { Args: { acc_id: string }; Returns: boolean }
       is_reserved_slug: { Args: { candidate: string }; Returns: boolean }
       is_workspace_admin: { Args: { ws_id: string }; Returns: boolean }
+      is_workspace_editor: {
+        Args: { p_workspace_id: string }
+        Returns: boolean
+      }
       is_workspace_internal_member: {
         Args: { p_workspace_id: string }
         Returns: boolean
@@ -8143,11 +9672,17 @@ export type Database = {
           issuer_snapshot: Json | null
           notes: string | null
           number: string | null
+          operation_date: string | null
           payer_fiscal_identity_id: string | null
           payer_organization_id: string | null
           payer_snapshot: Json | null
           payment_condition: string | null
           project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
@@ -8186,6 +9721,7 @@ export type Database = {
           p_category?: Database["public"]["Enums"]["expense_category"]
           p_limit?: number
           p_line_ids?: string[]
+          p_performance_ids?: string[]
           p_project_ids?: string[]
           p_workspace_ids?: string[]
         }
@@ -8206,6 +9742,7 @@ export type Database = {
           notes: string | null
           paid_by_person_id: string | null
           paid_by_user_id: string | null
+          project_id: string | null
           receipt_url: string | null
           reimbursed: boolean
           reimbursed_on: string | null
@@ -8264,6 +9801,24 @@ export type Database = {
           workspace_id: string
         }[]
       }
+      list_my_calendar_connections: {
+        Args: never
+        Returns: {
+          account_email: string
+          alarm_mode: string
+          available_calendars: Json
+          busy_calendar_ids: Json
+          created_at: string
+          dirty: boolean
+          hour_calendar_id: string
+          id: string
+          last_error: string
+          last_synced_at: string
+          provider: string
+          status: string
+        }[]
+      }
+      list_my_calendar_waiting: { Args: never; Returns: Json }
       list_performance_bolo_links: {
         Args: { p_performance_ids: string[] }
         Returns: {
@@ -8286,6 +9841,7 @@ export type Database = {
           expires_at: string
           id: string
           performance_id: string
+          person_id: string | null
           revoked_at: string | null
           role: string
           token: string
@@ -8430,6 +9986,14 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      mail_event_message: {
+        Args: { p_event_id: string }
+        Returns: {
+          mail_account_id: string
+          provider_message_id: string
+          rfc_message_id: string
+        }[]
       }
       mail_ingest_message: {
         Args: { p_account_id: string; p_created_by?: string; p_message: Json }
@@ -8734,12 +10298,12 @@ export type Database = {
         Args: { p_mailout_ids: string[] }
         Returns: {
           company_name: string
+          design_html: string
           image_alt: string
           image_link_url: string
           image_url: string
           logo_url: string
           mailout_id: string
-          design_html: string
         }[]
       }
       mailout_test_authorize: { Args: { p_id: string }; Returns: string }
@@ -8759,7 +10323,7 @@ export type Database = {
         }[]
       }
       maps_take: {
-        Args: { p_kind: string; p_workspace_id: string }
+        Args: { p_kind: string; p_user_id: string; p_workspace_id: string }
         Returns: boolean
       }
       mark_conversation_read: {
@@ -8812,6 +10376,28 @@ export type Database = {
         }
         Returns: string
       }
+      pick_company_place: {
+        Args: {
+          p_address?: string
+          p_at?: string
+          p_city?: string
+          p_day: string
+          p_lat?: number
+          p_lng?: number
+          p_name?: string
+          p_note?: string
+          p_performance_id?: string
+          p_place_provider?: string
+          p_place_ref?: string
+          p_route_from?: string
+          p_route_to?: string
+          p_stage_id?: string
+          p_venue_id?: string
+          p_visit_at: string
+          p_workspace_id: string
+        }
+        Returns: Json
+      }
       pin_message: {
         Args: { p_message_id: string; p_pinned: boolean }
         Returns: {
@@ -8837,6 +10423,32 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      place_note: {
+        Args: { p_note_id: string; p_on_day: string }
+        Returns: {
+          author_id: string
+          body: string
+          created_at: string
+          date_id: string | null
+          deleted_at: string | null
+          id: string
+          import_id: string | null
+          line_id: string | null
+          on_day: string | null
+          performance_id: string | null
+          person_id: string | null
+          project_id: string | null
+          updated_at: string
+          visibility: Database["public"]["Enums"]["note_visibility"]
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "note"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       post_message: {
         Args: {
           p_anchor_id: string
@@ -8852,7 +10464,11 @@ export type Database = {
           deleted_at: string | null
           edited_at: string | null
           id: string
+          late_notice_id: string | null
           performance_id: string | null
+          pinned_at: string | null
+          pinned_by: string | null
+          system: string | null
           thread_id: string
           updated_at: string
           workspace_id: string
@@ -8901,6 +10517,62 @@ export type Database = {
           workspace_trade: string
         }[]
       }
+      propose_directory_change: {
+        Args: {
+          p_directory_id?: string
+          p_kind: string
+          p_payload: Json
+          p_source_note: string
+          p_workspace_id: string
+        }
+        Returns: {
+          applied_at: string | null
+          applied_directory_id: string | null
+          created_at: string
+          directory_id: string | null
+          id: string
+          kind: string
+          payload: Json
+          proposer_user_id: string | null
+          proposer_workspace_id: string
+          source_note: string
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "venue_directory_proposal"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      publish_project_rider_version: {
+        Args: {
+          p_change_note?: string
+          p_file_url?: string
+          p_project_id: string
+          p_summary?: string
+          p_title: string
+        }
+        Returns: {
+          change_note: string | null
+          created_at: string
+          created_by: string | null
+          file_url: string | null
+          id: string
+          project_id: string
+          summary: string | null
+          title: string
+          version: number
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "project_rider_version"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       queue_mailout: {
         Args: { p_id: string }
         Returns: {
@@ -8944,6 +10616,7 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      read_public_date_poll: { Args: { p_token: string }; Returns: Json }
       record_conversation_event: {
         Args: {
           p_body?: string
@@ -8981,6 +10654,26 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "conversation_event"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      record_performance_rider_event: {
+        Args: { p_kind: string; p_note?: string; p_performance_id: string }
+        Returns: {
+          created_at: string
+          created_by: string | null
+          id: string
+          kind: string
+          note: string | null
+          performance_id: string
+          rider_version_id: string | null
+          version_number: number | null
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "performance_rider_event"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -9040,10 +10733,7 @@ export type Database = {
         Args: { p_address: string; p_workspace_id: string }
         Returns: undefined
       }
-      remove_travel_stop: {
-        Args: { p_stop_id: string }
-        Returns: undefined
-      }
+      remove_travel_stop: { Args: { p_stop_id: string }; Returns: undefined }
       remove_travel_ticket: {
         Args: { p_ticket_id: string }
         Returns: {
@@ -9058,6 +10748,7 @@ export type Database = {
           p_target_table: string
         }
         Returns: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -9068,6 +10759,7 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
@@ -9090,6 +10782,8 @@ export type Database = {
           date_id: string
           depart_at: string | null
           depart_tz: string | null
+          driver_name: string | null
+          driver_person_id: string | null
           from_city: string | null
           from_country: string | null
           from_place: string | null
@@ -9117,6 +10811,7 @@ export type Database = {
       replace_schedule_slots: {
         Args: { p_slots: Json; p_target_id: string; p_target_table: string }
         Returns: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -9127,6 +10822,7 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
@@ -9147,6 +10843,7 @@ export type Database = {
           p_user_id: string
         }
         Returns: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -9157,6 +10854,7 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
@@ -9176,6 +10874,10 @@ export type Database = {
       report_roadsheet_late: {
         Args: { p_minutes?: number; p_note?: string; p_token: string }
         Returns: Json
+      }
+      request_my_calendar_sync: {
+        Args: { p_connection_id: string }
+        Returns: undefined
       }
       request_workspace_alias: {
         Args: { p_alias: string; p_workspace_id: string }
@@ -9205,6 +10907,10 @@ export type Database = {
           person_id: string
         }[]
       }
+      retire_fiscal_identity: {
+        Args: { p_fiscal_identity_id: string }
+        Returns: undefined
+      }
       review_workspace_alias: {
         Args: { p_approve: boolean; p_request_id: string }
         Returns: {
@@ -9229,8 +10935,15 @@ export type Database = {
         Args: { p_share_id: string }
         Returns: undefined
       }
+      revoke_date_poll_link: { Args: { p_poll_id: string }; Returns: undefined }
       revoke_membership: {
         Args: { p_membership_id: string }
+        Returns: undefined
+      }
+      revoke_my_availability_share: { Args: never; Returns: undefined }
+      revoke_my_calendar_feed: { Args: never; Returns: undefined }
+      revoke_project_public_share: {
+        Args: { p_project_id: string }
         Returns: undefined
       }
       revoke_roadsheet_share: {
@@ -9247,6 +10960,21 @@ export type Database = {
       }
       roadsheet_late_move_plan: { Args: { p_notice_id: string }; Returns: Json }
       roadsheet_late_notices: { Args: never; Returns: Json }
+      rotate_date_poll_link: {
+        Args: { p_poll_id: string; p_ttl_days?: number }
+        Returns: Json
+      }
+      said_yes: {
+        Args: {
+          p_city: string
+          p_conversation_id: string
+          p_days?: string[]
+          p_fee_amount?: number
+          p_status: Database["public"]["Enums"]["performance_status"]
+          p_venue_name: string
+        }
+        Returns: Json
+      }
       set_acquaintance: {
         Args: {
           p_known: boolean
@@ -9270,7 +10998,7 @@ export type Database = {
         }
       }
       set_aside_desk_item: {
-        Args: { p_key: string; p_until: string | null }
+        Args: { p_key: string; p_until: string }
         Returns: Json
       }
       set_audience_consent_text: {
@@ -9321,6 +11049,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_bolo_card_display_prefs: {
+        Args: { p_bolo_id: string; p_prefs: Json }
+        Returns: Json
       }
       set_commitment_person: {
         Args: {
@@ -9399,6 +11131,7 @@ export type Database = {
           notes: string | null
           paid_by_person_id: string | null
           paid_by_user_id: string | null
+          project_id: string | null
           receipt_url: string | null
           reimbursed: boolean
           reimbursed_on: string | null
@@ -9451,6 +11184,48 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "mailout"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_invoice_tax_lines: {
+        Args: { p_invoice_id: string; p_tax_lines: Json }
+        Returns: {
+          country: string | null
+          created_at: string
+          created_by: string | null
+          currency: string
+          custom_fields: Json
+          deleted_at: string | null
+          doc_type: string
+          due_on: string | null
+          expected_on: string | null
+          id: string
+          issued_on: string
+          issuer_fiscal_identity_id: string | null
+          issuer_snapshot: Json | null
+          notes: string | null
+          number: string | null
+          operation_date: string | null
+          payer_fiscal_identity_id: string | null
+          payer_organization_id: string | null
+          payer_snapshot: Json | null
+          payment_condition: string | null
+          project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
+          status: Database["public"]["Enums"]["invoice_status"]
+          subtotal: number
+          total: number
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "invoice"
           isOneToOne: true
           isSetofReturn: false
         }
@@ -9517,7 +11292,12 @@ export type Database = {
         Returns: undefined
       }
       set_mailout_design: {
-        Args: { p_design: Json; p_design_html: string; p_id: string }
+        Args: {
+          p_body: string
+          p_design: Json
+          p_design_html: string
+          p_id: string
+        }
         Returns: {
           audience_id: string | null
           audience_mail_domain_id: string | null
@@ -9657,59 +11437,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_my_calendar_scope: {
+        Args: { p_scope: string; p_workspace_id: string }
+        Returns: undefined
+      }
       set_my_mail_signature: {
         Args: { p_signature: string; p_workspace_id: string }
         Returns: undefined
       }
-      create_my_calendar_feed: {
-        Args: { p_alarm_mode?: string }
-        Returns: Database["public"]["Tables"]["user_calendar_feed"]["Row"]
-      }
-      get_my_calendar_feed: {
-        Args: Record<PropertyKey, never>
-        Returns: Database["public"]["Tables"]["user_calendar_feed"]["Row"][]
-      }
-      get_personal_calendar: {
-        Args: { p_token: string }
-        Returns: Json
-      }
-      revoke_my_calendar_feed: {
-        Args: Record<PropertyKey, never>
-        Returns: undefined
-      }
-      set_my_calendar_scope: {
-        Args: { p_scope: string | null; p_workspace_id: string }
-        Returns: undefined
-      }
-      travel_ticket_role: {
-        Args: { p_stage_id: string }
-        Returns: string
-      }
-      trip_departure: {
-        Args: {
-          p_at: string
-          p_date_id: string
-          p_eta?: string
-          p_real?: boolean
-        }
-        Returns: Json
-      }
-      trip_departure_clear: {
-        Args: { p_date_id: string; p_real?: boolean }
-        Returns: Json
-      }
-      trip_departure_rights: { Args: { p_date_id: string }; Returns: Json }
-      trip_departure_undo: { Args: { p_date_id: string }; Returns: Json }
-      update_my_calendar_feed: {
-        Args: { p_alarm_mode: string }
-        Returns: Database["public"]["Tables"]["user_calendar_feed"]["Row"]
-      }
       set_my_planner_view: {
-        Args: { p_view: string | null; p_workspace_id: string }
+        Args: { p_view: string; p_workspace_id: string }
         Returns: undefined
       }
       set_my_view_scope: {
-        Args: { p_scope: string | null; p_workspace_id: string }
+        Args: { p_scope: string; p_workspace_id: string }
         Returns: undefined
       }
       set_organization_fiscal_identity: {
@@ -9727,13 +11468,18 @@ export type Database = {
           default_irpf_pct: number | null
           default_vat_pct: number | null
           deleted_at: string | null
+          dir3_accounting_office: string | null
+          dir3_managing_body: string | null
+          dir3_processing_unit: string | null
           iban: string | null
           id: string
           kind: string
           label: string
           legal_name: string
+          peppol_endpoint: string | null
           postal_code: string | null
           region: string | null
+          siren: string | null
           swift_bic: string | null
           tax_id: string | null
           updated_at: string
@@ -9746,47 +11492,9 @@ export type Database = {
           isSetofReturn: false
         }
       }
-      set_invoice_tax_lines: {
-        Args: { p_invoice_id: string; p_tax_lines: Json }
-        Returns: {
-          country: string | null
-          created_at: string
-          created_by: string | null
-          currency: string
-          custom_fields: Json
-          deleted_at: string | null
-          doc_type: string
-          due_on: string | null
-          expected_on: string | null
-          id: string
-          issued_on: string
-          issuer_fiscal_identity_id: string | null
-          issuer_snapshot: Json | null
-          notes: string | null
-          number: string | null
-          operation_date: string | null
-          payer_fiscal_identity_id: string | null
-          payer_organization_id: string | null
-          payer_snapshot: Json | null
-          payment_condition: string | null
-          project_id: string | null
-          rectification_code: string | null
-          rectification_mode: string | null
-          rectification_reason: string | null
-          rectification_subject: string | null
-          rectifies_invoice_id: string | null
-          status: Database["public"]["Enums"]["invoice_status"]
-          subtotal: number
-          total: number
-          updated_at: string
-          workspace_id: string
-        }
-        SetofOptions: {
-          from: "*"
-          to: "invoice"
-          isOneToOne: true
-          isSetofReturn: false
-        }
+      set_performance_preparation: {
+        Args: { p_estado: string; p_performance_id: string; p_thing: string }
+        Returns: Json
       }
       set_roadsheet_share_expiry: {
         Args: { p_last_day: string; p_share_id: string }
@@ -9796,6 +11504,7 @@ export type Database = {
           expires_at: string
           id: string
           performance_id: string
+          person_id: string | null
           revoked_at: string | null
           role: string
           token: string
@@ -9810,7 +11519,36 @@ export type Database = {
       }
       set_travel_stop_note: {
         Args: { p_note: string; p_stop_id: string }
-        Returns: Database["public"]["Tables"]["travel_stop"]["Row"]
+        Returns: {
+          added_by: string | null
+          address: string | null
+          at: string | null
+          created_at: string
+          created_by: string | null
+          date_id: string | null
+          day: string | null
+          id: string
+          lat: number | null
+          lng: number | null
+          name: string | null
+          note: string | null
+          performance_id: string | null
+          place_provider: string | null
+          place_ref: string | null
+          project_id: string | null
+          stage_id: string | null
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "travel_stop"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      set_workspace_card_display_prefs: {
+        Args: { p_prefs: Json; p_workspace_id: string }
+        Returns: Json
       }
       set_workspace_person_organization: {
         Args: {
@@ -9828,12 +11566,14 @@ export type Database = {
           email: string | null
           first_name: string | null
           full_name: string
+          import_id: string | null
           languages: string[]
           last_name: string | null
           notes: string | null
           organization_id: string | null
           person_id: string
           phone: string | null
+          previous_slugs: string[]
           profile_shared_at: string | null
           profile_shared_fields: string[]
           profile_sync_enabled: boolean
@@ -9862,12 +11602,14 @@ export type Database = {
           email: string | null
           first_name: string | null
           full_name: string
+          import_id: string | null
           languages: string[]
           last_name: string | null
           notes: string | null
           organization_id: string | null
           person_id: string
           phone: string | null
+          previous_slugs: string[]
           profile_shared_at: string | null
           profile_shared_fields: string[]
           profile_sync_enabled: boolean
@@ -9893,6 +11635,10 @@ export type Database = {
         Args: { p_address: string; p_workspace_id: string }
         Returns: undefined
       }
+      sync_one_invoice_payment_status: {
+        Args: { p_invoice_id: string }
+        Returns: undefined
+      }
       thread_audience: {
         Args: {
           p_anchor_id: string
@@ -9915,10 +11661,27 @@ export type Database = {
         Returns: string
       }
       travel_stage_zone: { Args: { p_tz: string }; Returns: string }
+      travel_ticket_role: { Args: { p_stage_id: string }; Returns: string }
+      trip_departure: {
+        Args: {
+          p_at: string
+          p_date_id: string
+          p_eta?: string
+          p_real?: boolean
+        }
+        Returns: Json
+      }
+      trip_departure_clear: {
+        Args: { p_date_id: string; p_real?: boolean }
+        Returns: Json
+      }
+      trip_departure_rights: { Args: { p_date_id: string }; Returns: Json }
+      trip_departure_undo: { Args: { p_date_id: string }; Returns: Json }
       trips_for_performance: {
         Args: { p_performance_id: string }
         Returns: Json
       }
+      undo_contact_import: { Args: { p_import_id: string }; Returns: Json }
       undo_organization_merge: { Args: { p_merge_id: string }; Returns: Json }
       undo_person_merge: { Args: { p_merge_id: string }; Returns: Json }
       unsubscribe_audience_subscription: {
@@ -9955,11 +11718,7 @@ export type Database = {
         }
       }
       update_bolo_contract: {
-        Args: {
-          p_bolo_id: string
-          p_sent_at: string
-          p_signed_at: string
-        }
+        Args: { p_bolo_id: string; p_sent_at: string; p_signed_at: string }
         Returns: {
           contract_sent_at: string
           contract_signed_at: string
@@ -10006,11 +11765,17 @@ export type Database = {
           issuer_snapshot: Json | null
           notes: string | null
           number: string | null
+          operation_date: string | null
           payer_fiscal_identity_id: string | null
           payer_organization_id: string | null
           payer_snapshot: Json | null
           payment_condition: string | null
           project_id: string | null
+          rectification_code: string | null
+          rectification_mode: string | null
+          rectification_reason: string | null
+          rectification_subject: string | null
+          rectifies_invoice_id: string | null
           status: Database["public"]["Enums"]["invoice_status"]
           subtotal: number
           total: number
@@ -10076,6 +11841,52 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      update_my_availability_share: {
+        Args: { p_show_city: boolean }
+        Returns: {
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          show_city: boolean
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_availability_share"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      update_my_calendar_connection: {
+        Args: {
+          p_alarm_mode?: string
+          p_busy_calendar_ids?: Json
+          p_connection_id: string
+        }
+        Returns: undefined
+      }
+      update_my_calendar_feed: {
+        Args: { p_alarm_mode: string }
+        Returns: {
+          alarm_mode: string
+          created_at: string
+          expires_at: string
+          id: string
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_calendar_feed"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       update_project: {
         Args: { p_patch: Json; p_project_id: string }
         Returns: {
@@ -10114,6 +11925,7 @@ export type Database = {
           p_slot_id: string
         }
         Returns: {
+          address: string | null
           at: string
           created_at: string
           created_by: string | null
@@ -10124,6 +11936,7 @@ export type Database = {
           label: string | null
           notes: string | null
           performance_id: string | null
+          place_id: string | null
           project_id: string
           sort: number
           updated_at: string
@@ -10142,6 +11955,8 @@ export type Database = {
           p_arrive_tz?: string
           p_depart_at?: string
           p_depart_tz?: string
+          p_driver_name?: string
+          p_driver_person_id?: string
           p_from_city?: string
           p_from_country?: string
           p_from_place?: string
@@ -10163,6 +11978,8 @@ export type Database = {
           date_id: string
           depart_at: string | null
           depart_tz: string | null
+          driver_name: string | null
+          driver_person_id: string | null
           from_city: string | null
           from_country: string | null
           from_place: string | null
@@ -10193,6 +12010,7 @@ export type Database = {
           accent: string | null
           account_id: string
           alias: string | null
+          card_display_prefs: Json | null
           city: string | null
           country: string | null
           created_at: string
@@ -10259,6 +12077,7 @@ export type Database = {
           email: string | null
           fiscal_identity_id: string | null
           id: string
+          import_id: string | null
           kind: string
           name: string
           notes: string | null
@@ -10295,12 +12114,14 @@ export type Database = {
           email: string | null
           first_name: string | null
           full_name: string
+          import_id: string | null
           languages: string[]
           last_name: string | null
           notes: string | null
           organization_id: string | null
           person_id: string
           phone: string | null
+          previous_slugs: string[]
           profile_shared_at: string | null
           profile_shared_fields: string[]
           profile_sync_enabled: boolean
@@ -10317,7 +12138,66 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      upsert_my_calendar_connection: {
+        Args: {
+          p_account_email: string
+          p_alarm_mode?: string
+          p_available_calendars?: Json
+          p_calendar_home_url?: string
+          p_credentials_ciphertext: string
+          p_hour_calendar_id?: string
+          p_key_version?: number
+          p_principal_url?: string
+          p_provider: string
+        }
+        Returns: string
+      }
+      upsert_project_public_share: {
+        Args: {
+          p_contact_email?: string
+          p_headline?: string
+          p_project_id: string
+          p_public_notes?: string
+          p_rotate?: boolean
+        }
+        Returns: {
+          contact_email: string | null
+          created_at: string
+          created_by: string | null
+          headline: string | null
+          id: string
+          project_id: string
+          public_notes: string | null
+          revoked_at: string | null
+          token: string
+          updated_at: string
+          workspace_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "project_public_share"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       uuid_generate_v7: { Args: never; Returns: string }
+      vote_date_poll: {
+        Args: { p_poll_id: string; p_votes: Json }
+        Returns: Json
+      }
+      vote_directory_proposal: {
+        Args: {
+          p_note?: string
+          p_proposal_id: string
+          p_vote: string
+          p_workspace_id: string
+        }
+        Returns: Json
+      }
+      vote_public_date_poll: {
+        Args: { p_token: string; p_voter_name: string; p_votes: Json }
+        Returns: Json
+      }
       whatsapp_import_context: {
         Args: { p_workspace_id: string }
         Returns: Json
@@ -10326,8 +12206,20 @@ export type Database = {
         Args: { p_fingerprints: string[]; p_workspace_id: string }
         Returns: Json
       }
+      withdraw_directory_proposal: {
+        Args: { p_proposal_id: string }
+        Returns: undefined
+      }
       withdraw_mail_basis: {
         Args: { p_address: string; p_workspace_id: string }
+        Returns: undefined
+      }
+      withdraw_public_roadsheet_late: {
+        Args: { p_token: string }
+        Returns: undefined
+      }
+      withdraw_roadsheet_late: {
+        Args: { p_notice_id: string }
         Returns: undefined
       }
       workspace_admin_names: {

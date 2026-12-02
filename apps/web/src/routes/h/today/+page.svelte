@@ -122,6 +122,7 @@
   } from '$lib/waiting-feeds';
   import { boardUnread, type BoardView, type ThreadFeedView } from '$lib/threads';
   import { restoredFromDevice } from '$lib/offline';
+  import { queueableMutateJSON } from '$lib/offline';
   import { bootDone } from '$lib/boot';
   import { markHoyContent } from '$lib/vitals';
   import {
@@ -1095,7 +1096,7 @@
   // One PATCH for the check (status) and for accepting a proposal (origin).
   const patchTask = createMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Partial<Pick<TaskItem, 'status' | 'origin'>> }) =>
-      mutateJSON<{ task: TaskItem }>('PATCH', `/api/tasks/${id}`, patch),
+      queueableMutateJSON<{ task: TaskItem }>('PATCH', `/api/tasks/${id}`, patch),
     onMutate: async ({ id, patch }) => {
       await queryClient.cancelQueries({ queryKey: ['tasks'] });
       const snapshots = queryClient.getQueriesData<TasksCache>({ queryKey: ['tasks'] });

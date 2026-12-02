@@ -124,8 +124,13 @@ export function idbQueryCacheStore(): QueryCacheStore {
     },
     clear: async () => {
       const db = await getDB();
-      const tx = db.transaction(['query_cache', 'query_entries'], 'readwrite');
-      await Promise.all([tx.objectStore('query_cache').clear(), tx.objectStore('query_entries').clear(), tx.done]);
+      const tx = db.transaction(['query_cache', 'query_entries', 'write_queue'], 'readwrite');
+      await Promise.all([
+        tx.objectStore('query_cache').clear(),
+        tx.objectStore('query_entries').clear(),
+        tx.objectStore('write_queue').clear(),
+        tx.done,
+      ]);
     },
     getEntries: async () => (await getDB()).getAll('query_entries'),
     putEntries: async (entries) => {
@@ -172,6 +177,12 @@ export async function listQueuedWrites(): Promise<QueuedWrite[]> {
 export async function dequeueWrite(id: number): Promise<void> {
   const db = await getDB();
   await db.delete('write_queue', id);
+}
+
+/** Remove all pending queued writes (e.g., on logout or user switch). */
+export async function clearWriteQueue(): Promise<void> {
+  const db = await getDB();
+  await db.clear('write_queue');
 }
 
 /** Increment the retry count after a failed replay. */
