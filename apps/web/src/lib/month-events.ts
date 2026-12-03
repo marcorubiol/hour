@@ -220,6 +220,10 @@ export type ClashVM = {
   title: string;
   body: string;
   rows: Array<{ label: string; status: string; accent: string | null }>;
+  /** Who it leaves out, by name (ADR-332 § 6: «falta Pau Serra»); the company's name when it is closed. */
+  who?: string;
+  /** The whole company is out (a closure), not a person. */
+  company?: boolean;
 };
 
 /** Day bucket of a performance — performed_at is day-level truth. */

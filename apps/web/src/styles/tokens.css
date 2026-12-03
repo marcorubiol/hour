@@ -327,6 +327,9 @@
     /* THE AGENDA'S MEASURE (ADR-211): the drawing's reading column; the Day
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
+    /* ADR-332 § 4: what opens in place brings its margin (notes, steps):
+       the column grows by this only while something is open. */
+    --agenda-open-margin: 22rem;
 
     /* SUGGESTED — what Hour puts in front of you that is not yours yet: the
        next thing's card, a proposal, a «¿vas?». A semantic tone on --info,

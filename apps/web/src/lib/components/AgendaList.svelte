@@ -1,19 +1,5 @@
 <script module lang="ts">
   /**
-   * One inline contested-hold band (ADR-080 §4 surfaced in the book): the
-   * two competing performance ids and a pre-localized reason header. The
-   * pick/release actions stay in the DecisionBand above — the agenda only
-   * *shows* the tension, it never duplicates the write UI.
-   */
-  export type AgendaDecision = {
-    /** The two performance ids in tension. */
-    ids: [string, string];
-    /** Localized reason ("… a dues reserves el mateix dia", "Sense dades…"). */
-    reason: string;
-    severity: 'people' | 'double';
-  };
-
-  /**
    * What the margin writer hands back (ADR-093). At most one of the two
    * anchor ids is set — a day's own entry the writer chose. Neither set
    * means the note falls to the page's fallback (pinned scope → company).
@@ -31,52 +17,58 @@
 
 <script lang="ts">
   /**
-   * THE AGENDA (ADR-211, the drawing of ADR-209 § 3): a list from top to
-   * bottom of the days with something. Each day is a row: its weekday and
-   * number, then one line per thing — the monogram, the CITY as the strong
-   * word with the venue under it, the hour at the end. A trip is a row of its
-   * day at its hour, «Barcelona → Zaragoza» (ADR-257); three free nights or more are one line; the
-   * week is a stronger rule above its first row, and «semana» is said nowhere.
-   * What a performance in the next two weeks still has open is said beside it
-   * in the record's own words, grey; amber only when it has hurry.
+   * THE AGENDA IN THREE DISTANCES (ADR-332 § 4, tarea 218). Three named
+   * blocks in a fixed order, the detail spent on what is near:
+   * - Today's full piece: the same phrase and hour as Hoy's card
+   *   (`$lib/day-head`, `Phrase`), the screen's one filled surface, and the
+   *   door to its steps. Nothing today: the hollow piece (rule 4).
+   * - «Lo siguiente»: the next tour or loose thing, open. A tour is a sunk
+   *   tray with a ficha per city (a row per day: day, what, «faltan», hour)
+   *   and the thread of the trip between them (ADR-332 § 1 and 2).
+   * - «Después»: one line per tour (folded, its thin tray, how many shows and
+   *   options) or loose thing, and the holes named. A line opens in place.
+   * A clash is said always, with «Quién falta» off too (ADR-332 § 6): on the
+   * folded tour's line and on the day's row, in `--signal-clash` with its
+   * rule's style and its sentence, never colour alone. An absence is a line
+   * in its place in time only with «Quién falta» on.
    *
-   * The structure is `$lib/agenda-items` (pure, tested). The page owns the
-   * feeds, the engines, the words and the span; this draws. The margin
-   * (steps, calls to make, my notes) is the old diary's, kept: on a phone the
-   * day's steps fold into one line that opens.
+   * Which tour is which is `$lib/tour-strip` (`planTours`), the three
+   * distances `$lib/agenda-tramos`; the page owns the feeds, this draws.
    */
-  import { marksInform } from '$lib/utils/identity';
-  import { urgentClaim } from '$lib/signal.svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import type { Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { MediaQuery, SvelteSet } from 'svelte/reactivity';
+  import { SvelteSet } from 'svelte/reactivity';
+  import { marksInform } from '$lib/utils/identity';
+  import { urgentClaim } from '$lib/signal.svelte';
   import { bookingModeOf } from '$lib/booking-mode';
   import {
-    dateDayKey,
     dateSlip,
-    deducedPhrase,
     performanceSlip,
-    perfDayKey,
     perfWorkspaceId,
     travelOriginFinder,
-    type AwayBandVM,
     type BlackoutBandVM,
     type ClashVM,
     type DateEvent,
-    type NoteEvent,
     type PerformanceEvent,
     type Slip,
   } from '$lib/month-events';
   import { dayKeyInTz, statusWord } from '$lib/planner';
-  import { agendaItems, byClock, quietTail } from '$lib/agenda-items';
-  import { awayRest, coversDay } from '$lib/away';
-  import { MOBILE_QUERY } from '$lib/breakpoints';
-  import { dualTime, hourMark, localeDayMonth, localeMonthShort, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
+  import { byClock, quietTail } from '$lib/agenda-items';
+  import { agendaDistances, type AgendaLine } from '$lib/agenda-tramos';
+  import { cityKey, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { dayAgenda } from '$lib/day-agenda';
+  import { dayHead } from '$lib/day-head';
+  import { pulseSlipContext } from '$lib/pulse-feeds.svelte';
+  import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatMonth } from '$lib/datetime';
   import { workspacesQueryOptions } from '$lib/nav-queries';
+  import type { NavWorkspace } from '$lib/nav';
   import { accentVarFor } from '$lib/utils/accent';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
-  import PlannerSteps, { type StepVM } from '$lib/components/planner/PlannerSteps.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
+  import BlockHead from '$lib/components/BlockHead.svelte';
+  import PhraseView from '$lib/components/Phrase.svelte';
+  import type { StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
   import { timedStages } from '$lib/pulse';
   import { primaryTripMode } from '$lib/travel-stage';
@@ -92,10 +84,13 @@
     workspaceSlug: string;
     loading?: boolean;
     blackouts?: BlackoutBandVM[];
-    aways?: AwayBandVM[];
+    /** «Quién falta» (ADR-332 § 6): the people's absences, each a line in its place. */
+    showAbsences?: boolean;
     clashesByDay?: Map<string, ClashVM[]>;
-    /** Contested holds per day (ADR-080 §4) — reason + the two perf ids. */
-    decisionsByDay?: Map<string, AgendaDecision[]>;
+    /** The lines of kind `tour`: which tour is which (`planTours`). */
+    tourLines?: readonly TourLine[];
+    /** Your person id: today's piece says «tu hora» as Hoy does. */
+    me?: string | null;
     /** Today's day key (viewer tz). */
     todayIso?: string;
     /** BCP47/locale tag for the day and month labels. */
@@ -103,54 +98,22 @@
     dateKindLabel?: (kind: string, voice?: Voice) => string;
     statusLabel?: (status: string) => string;
     emptyLabel?: string;
-    /** «sin hora» — said in amber when a confirmed performance lacks it. */
+    /** «sin hora» — said where the hour goes when a performance lacks it. */
     noHourWord?: string;
-    /** «a» — a trip whose origin nobody knows goes «a Bilbao». */
-    toWord?: string;
-    /** The free runs the Month hatches (`gapWindows`), named here. */
+    /** The free runs the Month hatches (`gapWindows`), named in «Después». */
     gaps?: ReadonlyArray<{ from: string; nights: number }>;
-    gapLabel?: (nights: number) => string;
     /** The one rule of «Falta» (ADR-211 § 3), already windowed and worded. */
     missingOf?: (perf: PerformanceEvent) => AgendaMissing;
-    /** Who goes: names on file, [] for nobody, null when the feed did not
-        say (then nothing is drawn). Desktop only (Marco, 16-11). */
-    castOf?: (perf: PerformanceEvent) => string[] | null;
-    noCastWord?: (voice?: Voice) => string;
-    /** «alguien está en dos sitios». */
-    twoPlacesLabel?: string;
-    /** «14 pasos ›» — the phone's folded steps. */
+    /** The next steps that wait on each day: today's piece counts them. */
+    stepsByDay?: Map<string, StepVM[]>;
+    /** «14 pasos ›». */
     stepsFoldLabel?: (n: number) => string;
-    /** THE VERB, on the row: confirming a hold is a question the list asks. */
-    onConfirm?: (perfId: string) => void;
-    pendingId?: string | null;
-    confirmLabel?: string;
-    awayUntilWord?: string;
-    /** «Compañía cerrada»: a company absence, named as the Month names it. */
-    closedWord?: string;
-    awayLeftWord?: string;
-    awayLeftOneWord?: string;
-    awayBackWord?: string;
-    /** The day's number is a door to that day. */
+    /** A day opens (or folds) in place (ADR-249). */
     onDayOpen?: (isoDate: string) => void;
-    /** THE DAY OPENS IN PLACE (ADR-249): on a phone, the day the page has
-        open is drawn by the page (`dayBody`) where its row was. */
+    /** THE DAY OPENS IN PLACE (ADR-249): the day the page has open is drawn
+        by the page (`dayBody`) where it was touched. */
     openDay?: string | null;
     dayBody?: Snippet<[string]>;
-    /** «to decide» — the margin card's own eyebrow. */
-    decideCardLabel?: string;
-    /** My post-its (ADR-093), keyed by on_day. */
-    notesByDay?: Map<string, NoteEvent[]>;
-    /** The next steps that wait on each day (ADR-138 § 6): the margin, never the rows. */
-    stepsByDay?: Map<string, StepVM[]>;
-    stepsLabel?: string;
-    /** Absent ⇒ the margin only reads. */
-    onNoteCreate?: (draft: NoteDraft) => Promise<boolean>;
-    onNoteDelete?: (id: string) => void;
-    noteFallbackLabel?: string;
-    noteFallbackIsSpace?: boolean;
-    notePlaceholder?: string;
-    noteAddLabel?: string;
-    noteDeleteLabel?: string;
     /** Scroll nears the foot → the page grows the list forward. */
     onReachEnd?: () => void;
     /** The past, on request (the head's line and the overpull). */
@@ -162,12 +125,11 @@
     onPlanEnds?: () => void;
     endLabel?: string;
     endBeyond?: { label: string; onGo: () => void };
-    /** A date's row opens its sheet, growing from the row (ADR-300). */
+    /** A date (a trip) opens its sheet, growing from what was touched (ADR-300). */
     onDateOpen?: (d: DateEvent, from?: Element) => void;
   }
 
   const L = appLocale();
-  const modeWord = (m: string) => t(`planner.mode_${m}`, L);
 
   let {
     days,
@@ -176,48 +138,23 @@
     workspaceSlug,
     loading = false,
     blackouts = [],
-    aways = [],
+    showAbsences = false,
     clashesByDay,
-    decisionsByDay,
+    tourLines = [],
+    me = null,
     locale = appLocaleTag(),
     todayIso = dayKeyInTz(new Date().toISOString(), viewerTimeZone()),
     dateKindLabel = (kind: string) => kind.replace(/_/g, ' '),
     statusLabel = (status: string) => statusWord(status, L),
     emptyLabel = t('planner.empty_month', L),
     noHourWord = t('planner.no_hour', L),
-    toWord = t('planner.slip_to', L),
     gaps = [],
-    gapLabel = (n: number) => `${n} ${t('planner.stat_free', L)}`,
     missingOf,
-    castOf,
-    noCastWord = (voice?: Voice) => t('planner.no_cast', L, undefined, voice),
-    twoPlacesLabel = t('planner.agenda_two_places', L),
+    stepsByDay,
     stepsFoldLabel = (n: number) => `${t('planner.steps_n', L, { n })} ›`,
-    onConfirm,
-    pendingId = null,
-    confirmLabel = t('planner.dec_confirm_short', L),
-    awayUntilWord = t('planner.away_until', L),
-    closedWord = (() => {
-      const w = t('planner.bar_closed', L);
-      return w.charAt(0).toLocaleUpperCase() + w.slice(1);
-    })(),
-    awayLeftWord = t('planner.away_left', L, { n: '{n}' }),
-    awayLeftOneWord = t('planner.away_left_one', L),
-    awayBackWord = t('planner.away_back', L),
     onDayOpen,
     openDay = null,
     dayBody,
-    decideCardLabel = t('planner.dec_card', L),
-    notesByDay,
-    stepsByDay,
-    stepsLabel = t('planner.steps', L),
-    onNoteCreate,
-    onNoteDelete,
-    noteFallbackLabel = t('planner.note_company', L),
-    noteFallbackIsSpace = false,
-    notePlaceholder = t('planner.note_placeholder', L),
-    noteAddLabel = t('planner.note_add', L),
-    noteDeleteLabel = t('planner.note_delete', L),
     onReachEnd,
     onReachStart,
     earlierLabel = t('planner.agenda_earlier', L),
@@ -228,22 +165,23 @@
     endBeyond,
     onDateOpen,
   }: Props = $props();
-  /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 25-11-2026: «que haya un poco
-     de animación cuando se abren y se cierren»): the open day unfolds where
-     its row was and folds back, the Month's own motion. None for a reader
-     who asked for less motion. */
+
+  /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 25-11-2026): it unfolds where
+     it was touched and folds back. None for a reader who asked for less. */
   const calmMotion = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const DAY_UNFOLD = { duration: calmMotion ? 0 : 220 };
   const DAY_FOLD = { duration: calmMotion ? 0 : 160 };
 
   const viewerTz = viewerTimeZone();
-  /* ADR-297: a trip of the coming week still «todo el día» asks its hour
-     under its row, in one touch; further away it waits (a season of chips
-     would be noise). */
-  const phone = new MediaQuery(MOBILE_QUERY, false);
+  /* Today's piece counts down as Hoy's does: a minute is its grain. */
+  let now = $state(new Date());
+  $effect(() => {
+    const id = setInterval(() => (now = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
 
   const workspacesQuery = createQuery(workspacesQueryOptions());
-  let workspaces = $derived($workspacesQuery.data?.items ?? []);
+  let workspaces = $derived(($workspacesQuery.data?.items ?? []) as NavWorkspace[]);
   let slipCtx = $derived({
     workspaceSlug,
     workspaceSlugById: new Map(workspaces.map((w) => [w.id, w.slug])),
@@ -258,249 +196,207 @@
     originOf: travelOriginFinder(performances, dates, viewerTz),
   });
 
-  // ── What each day holds ──────────────────────────────────────────────
+  // ── The rule: which tour is which (ADR-332 § 1) ──────────────────────
+  /* A released show or a cancelled date makes no tour and draws no row. */
+  let livePerfs = $derived(performances.filter((p) => performanceStatusFamily(p.status) !== 'released'));
+  let liveDates = $derived(dates.filter((d) => d.status !== 'cancelled'));
+  let input = $derived({ performances: livePerfs, dates: liveDates, axis: null, viewerTz, me });
+  let plan = $derived.by(() => {
+    const { marks, names } = tourMarks(input, { tourLines, everyone: true });
+    return planTours(marks, names);
+  });
+  let dist = $derived(
+    agendaDistances({
+      plan,
+      today: todayIso,
+      // A hole is a claim about every read: while one is on its way, none (audit 29-11).
+      gaps: loading ? [] : gaps,
+      closures: blackouts.filter((b) => b.company),
+      absences: showAbsences ? blackouts.filter((b) => !b.company) : [],
+      from: days[0] ?? todayIso,
+    }),
+  );
+  let blackoutById = $derived(new Map(blackouts.map((b) => [b.id, b])));
+
+  // ── Today's piece: Hoy's phrase and hour (ADR-310), by construction ───
+  let pulseCtx = $derived(pulseSlipContext(workspaces, viewerTz, (k) => dateKindLabel(k)));
+  let todayAgenda = $derived(dayAgenda(input, todayIso, now));
+  let head = $derived(
+    todayAgenda.focus !== null ? dayHead(todayAgenda, { locale: L, viewerTz, slipCtx: pulseCtx, day: todayIso, now, me, today: todayIso }) : null,
+  );
+  let todaySteps = $derived(stepsByDay?.get(todayIso)?.length ?? 0);
+  let todayInView = $derived(days.includes(todayIso));
+
+  // ── Rows: what a mark reads ──────────────────────────────────────────
   type Row =
-    | { kind: 'perf'; sort: string; perf: PerformanceEvent; slip: Slip }
-    | { kind: 'date'; sort: string; date: DateEvent; slip: Slip };
+    | { kind: 'perf'; key: string; day: string; sort: string; perf: PerformanceEvent; slip: Slip }
+    | { kind: 'date'; key: string; day: string; sort: string; date: DateEvent; slip: Slip };
+  let perfById = $derived(new Map(livePerfs.map((p) => [p.id, p])));
+  let dateById = $derived(new Map(liveDates.map((d) => [d.id, d])));
 
   /* THE SORT KEY STAYS ON THE WIRE CLOCK: `9h` sorts above `20h30` by
-     codepoint, so the printed hour cannot order the day. */
-  /* A PERFORMANCE SAYS WHEN IT STARTS (the drawing): the get-in is the
-     Day's business, and a row that printed it read as the show's hour. */
+     codepoint, so the printed hour cannot order the day. A performance says
+     when it starts; a trip leaves when its first leg leaves (P6). */
   function perfSort(p: PerformanceEvent): string {
     if (!p.start_at) return '';
     const tz = p.venue?.timezone ?? slipCtx.workspaceTzById.get(perfWorkspaceId(p) ?? '') ?? null;
     return dualTime(p.start_at, tz, viewerTz).primary;
   }
-  function hourOf(row: Row): string | null {
-    if (row.kind === 'date') return row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null);
-    return row.sort ? hourMark(row.sort) : null;
-  }
-  /* A TRIP LEAVES WHEN ITS FIRST LEG LEAVES (P6): a trip still marked «all
-     day» but with timed legs says that hour, and sorts by it. */
   function dateSort(d: DateEvent): string {
     if (!d.all_day) return dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
     const leg = d.kind === 'travel_day' ? timedStages(d)[0] : undefined;
     return leg?.depart_at ? dualTime(leg.depart_at, leg.depart_tz ?? d.venue?.timezone, viewerTz).primary : '';
   }
-
-  let byDay = $derived.by(() => {
-    const rows = new Map<string, Row[]>();
-    const push = (m: Map<string, Row[]>, key: string, row: Row) => (m.get(key) ?? m.set(key, []).get(key)!).push(row);
-    for (const p of performances) {
-      push(rows, perfDayKey(p), { kind: 'perf', sort: perfSort(p), perf: p, slip: performanceSlip(p, slipCtx) });
+  function rowOf(m: TourMark): Row | null {
+    if (!m.ref) return null;
+    if (m.ref.of === 'performance') {
+      const p = perfById.get(m.ref.id);
+      return p ? { kind: 'perf', key: `p:${p.id}:${m.day}`, day: m.day, sort: perfSort(p), perf: p, slip: performanceSlip(p, slipCtx) } : null;
     }
-    for (const d of dates) {
-      const row: Row = { kind: 'date', sort: dateSort(d), date: d, slip: dateSlip(d, slipCtx) };
-      // A TRIP IS A ROW OF ITS DAY, at its hour (ADR-257): the 23h return
-      // after the 20h show, and a day with only a trip still has its date.
-      push(rows, dateDayKey(d, viewerTz), row);
-    }
-    for (const list of rows.values()) list.sort(byClock);
-    return { rows };
-  });
-
-  let writingDay = $state<string | null>(null);
-  /** A day gets a row when something is on it: a thing (a trip too), a
-      step, a call to make or a note — the margin is part of the day. */
-  function kept(day: string): boolean {
-    return Boolean(
-      byDay.rows.get(day)?.length ||
-        awayStarts.has(day) ||
-        stepsByDay?.get(day)?.length ||
-        decisionsByDay?.get(day)?.length ||
-        notesByDay?.get(day)?.length ||
-        writingDay === day,
-    );
+    const d = dateById.get(m.ref.id);
+    return d ? { kind: 'date', key: `d:${d.id}:${m.day}`, day: m.day, sort: dateSort(d), date: d, slip: dateSlip(d, slipCtx) } : null;
   }
-  // A hole is a claim about every read (a trip, a rehearsal, a performance):
-  // while one is still on its way (slow, or retrying after a failure) the
-  // list names no hole, and says it is loading (the audit of 29-11).
-  let items = $derived(
-    agendaItems({ days, kept, gaps: loading ? [] : gaps }),
-  );
-  let keptDays = $derived(items.flatMap((i) => (i.t === 'day' ? [i.day] : [])));
-  /* S7 (ADR-286): the rows say whose only when the window mixes projects. */
-  let agendaMarks = $derived(
-    marksInform(keptDays.flatMap((d) => (byDay.rows.get(d) ?? []).map((r) => r.slip.project?.id))),
-  );
-  /* ONE AMBER PER SCREEN (S1, ADR-284): the Agenda's one urgent word claims
-     it, ranked by its day; if something more urgent holds it, ink. */
-  let urgentDay = $derived(
-    keptDays.find((d) =>
-      (byDay.rows.get(d) ?? []).some((r) => r.kind === 'perf' && missingOf?.(r.perf)?.words.some((w) => w.urgent)),
-    ) ?? null,
-  );
+  /** A stop's rows by day, each day in its clock order; a row once per day. */
+  function rowsByDay(marks: readonly TourMark[]): { day: string; rows: Row[] }[] {
+    const seen = new Set<string>();
+    const out = new Map<string, Row[]>();
+    for (const m of marks) {
+      const r = rowOf(m);
+      if (!r || seen.has(r.key)) continue;
+      seen.add(r.key);
+      (out.get(r.day) ?? out.set(r.day, []).get(r.day)!).push(r);
+    }
+    return [...out.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, rows]) => ({ day, rows: rows.sort(byClock) }));
+  }
+  const firstRow = (marks: readonly TourMark[]) => rowsByDay(marks)[0]?.rows[0] ?? null;
+
+  // ── Words ────────────────────────────────────────────────────────────
+  const cap = (s: string) => (s ? s[0]!.toLocaleUpperCase() + s.slice(1) : s);
+  const dayNum = (iso: string) => String(Number(iso.slice(8, 10)));
+  const wd = (iso: string) => localeWeekdayShort(iso, locale).toLocaleLowerCase();
+  /** «sáb 5». */
+  const shortDay = (iso: string) => `${wd(iso)} ${dayNum(iso)}`;
+  const sameMonth = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
+  /** Two days of one month by their numbers («17», «21»); across months, with theirs. */
+  function bareSpan(from: string, to: string): [string, string] {
+    return sameMonth(from, to) ? [dayNum(from), dayNum(to)] : [localeDayMonth(from, locale), localeDayMonth(to, locale)];
+  }
+  /** «17 a 21» (a line's date column); one day is «jue 10». */
+  function lineDate(from: string, to: string): string {
+    if (from === to) return shortDay(from);
+    const [a, b] = bareSpan(from, to);
+    return t('planner.agenda_range', L, { from: a, to: b });
+  }
+  /** «vie 4 a mar 8» (the tray's head). */
+  const trayRange = (from: string, to: string) => (from === to ? shortDay(from) : t('planner.agenda_range', L, { from: shortDay(from), to: shortDay(to) }));
+  const hourOf = (row: Row): string | null => (row.kind === 'date' ? (row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null)) : row.sort ? hourMark(row.sort) : null);
+  const held = (sl: Slip) => sl.cert === 'hold' || sl.cert === 'proposed';
+  const voiceOf = (row: Row) => tradeFor(row.kind === 'perf' ? perfWorkspaceId(row.perf) : row.date.project?.workspace_id);
+  /** What a row is, in one word or its own title: «Función», «Ensayo», «Reunió de producció». */
+  function whatOf(row: Row): string {
+    if (row.kind === 'perf') return cap(t('planner.kind_show', L, undefined, voiceOf(row)));
+    const d = row.date;
+    const kind = cap(dateKindLabel(d.kind === 'other' && d.label ? d.label : d.kind, voiceOf(row)));
+    return d.title?.trim() || kind;
+  }
+  /** The venue a stop says under its city: one, when every row there names the same. */
+  function venueOf(rows: readonly Row[]): string | null {
+    const names = new Set(
+      rows.flatMap((r) => (r.kind === 'perf' ? [r.perf.venue_name || r.perf.venue?.name || ''] : r.date.venue_name ? [r.date.venue_name] : [])).filter(Boolean),
+    );
+    return names.size === 1 ? [...names][0]! : null;
+  }
+  const cityOf = (stop: TourStop, rows: readonly Row[]) => stop.city ?? rows[0]?.slip.city ?? rows[0]?.slip.name ?? '';
+  const list = (xs: string[]) => new Intl.ListFormat(locale, { type: 'conjunction' }).format(xs);
+  function legMode(leg: TourLeg): { word: string; row: Row | null } {
+    const row = firstRow(leg.marks);
+    const d = row?.kind === 'date' ? row.date : null;
+    const mode = d ? primaryTripMode(d.stages ?? []) : null;
+    return { word: cap(mode ? t(`planner.mode_${mode}`, L) : dateKindLabel('travel_day')), row };
+  }
+  /** «mañana» when it is; else «lun 7». */
+  const legDay = (day: string) => (day === addDays(todayIso, 1) ? t('desk.next_tomorrow', L) : shortDay(day));
+  const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+  function monthName(iso: string): string {
+    return cap(formatMonth(iso, locale));
+  }
+
+  // ── The clash (ADR-332 § 6): said always, never colour alone ──────────
+  /** «falta Pau Serra» on a firm row of that day; null without one. */
+  function clashOn(day: string, ids: ReadonlySet<string>): string | null {
+    for (const c of clashesByDay?.get(day) ?? []) {
+      if (c.severity !== 'people' && c.severity !== 'blackout') continue;
+      const hit = c.event_ids.some((id) => ids.has(id) && performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed');
+      if (!hit) continue;
+      if (c.severity === 'people') return t('planner.agenda_clash_two', L, { who: c.who ?? '' });
+      return c.company ? t('planner.bar_closed', L) : t('planner.agenda_clash_out', L, { who: c.who ?? '' });
+    }
+    return null;
+  }
+  const rowClash = (row: Row) => (row.kind === 'perf' ? clashOn(row.day, new Set([row.perf.id])) : null);
+  /** A folded tour's first clash: «sáb 19 · falta Pau Serra». */
+  function tourClash(tour: PlanTour): string | null {
+    const ids = new Set(tour.marks.flatMap((m) => (m.ref?.of === 'performance' ? [m.ref.id] : [])));
+    for (const day of [...new Set(tour.marks.map((m) => m.day))].sort()) {
+      const c = clashOn(day, ids);
+      if (c) return `${shortDay(day)} · ${c}`;
+    }
+    return null;
+  }
+
+  // ── Marks: only when they inform (S7, ADR-286) ───────────────────────
+  let marksShown = $derived(marksInform([...livePerfs.map((p) => p.project?.id), ...liveDates.map((d) => d.project?.id)]));
+  const projectsOf = (rows: readonly Row[]) => [...new Map(rows.flatMap((r) => (r.slip.project ? [[r.slip.project.id, r.slip.project] as const] : []))).values()];
+
+  // ── One amber per screen (S1, ADR-284) ───────────────────────────────
+  let urgentDay = $derived.by(() => {
+    const near = dist.next ? [dist.next] : [];
+    for (const l of dist.after) if (l.t === 'entry' && l.entry.t === 'stop') near.push(l.entry);
+    for (const e of near) {
+      const marks = e.t === 'tour' ? e.marks : e.marks;
+      for (const { day, rows } of rowsByDay(marks)) {
+        if (rows.some((r) => r.kind === 'perf' && missingOf?.(r.perf)?.words.some((w) => w.urgent))) return day;
+      }
+    }
+    return null;
+  });
   const urgent = urgentClaim(() =>
     urgentDay ? Math.round((Date.parse(`${urgentDay}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000) : null,
   );
 
+  // ── What opens in place ──────────────────────────────────────────────
+  /** Tours of «Después» opened in their place. */
+  const openTours = new SvelteSet<string>();
+  const tourId = (tour: PlanTour) => `${tour.key}:${tour.first}`;
+  const holds = (e: PlanEntry, day: string) => (e.t === 'leg' ? e.day === day : e.first <= day && day <= e.last);
+  /** The open day is drawn where it was touched; a day drawn nowhere opens under today. */
+  let openAnchored = $derived.by(() => {
+    if (!openDay) return true;
+    if (openDay === todayIso) return true;
+    if (dist.next && holds(dist.next, openDay)) return true;
+    return [...dist.before, ...dist.after].some(
+      (l) => l.t === 'entry' && l.entry.t !== 'leg' && holds(l.entry, openDay!) && (l.entry.t === 'stop' || openTours.has(tourId(l.entry))),
+    );
+  });
+
   /* THE LIST STOPS GROWING WHERE THE PLAN STOPS: a quiet last month turns
      the sentinel off and the page looks ahead once. */
-  let endStop = $derived(quietTail(days, todayIso, kept));
+  let busyDays = $derived(new Set(plan.entries.flatMap((e) => (e.t === 'leg' ? [e.day] : e.marks.map((m) => m.day)))));
+  let endStop = $derived(quietTail(days, todayIso, (d) => busyDays.has(d)));
   $effect(() => {
     void days.length;
     if (endStop) onPlanEnds?.();
   });
 
-  // ── The row's words ──────────────────────────────────────────────────
-  /** The strong word is the city; the venue (or, for a date, its kind and
-      title) goes under it. A slip never prints the same place twice. */
-  function strong(sl: Slip): string {
-    if (sl.lead) return `${toWord} ${sl.name}`;
-    return sl.city ?? sl.name;
-  }
-  function under(row: Row): string | null {
-    const sl = row.slip;
-    if (row.kind === 'perf') return sl.city ? sl.name : null;
-    // A TRIP SAYS HOW IT GOES (P3, S3): «Coche · Furgoneta amb
-    // l'escenografia», «Tren»: one line per trip, its mode and its title.
-    const mode = row.date.kind === 'travel_day' ? primaryTripMode(row.date.stages ?? []) : null;
-    const raw = mode ? modeWord(mode) : dateKindLabel(row.date.kind === 'other' && row.date.label ? row.date.label : row.date.kind);
-    const kind = raw.charAt(0).toUpperCase() + raw.slice(1);
-    const what = sl.subtitle ?? (sl.city ? sl.name : null);
-    if (what && what.toLowerCase() !== raw.toLowerCase()) return `${kind} · ${what}`;
-    // A date named by its kind («día libre») does not say it twice.
-    return strong(sl).toLowerCase() === raw.toLowerCase() ? null : kind;
-  }
-  function held(sl: Slip): boolean {
-    return sl.cert === 'hold' || sl.cert === 'proposed';
-  }
-  /** A person booked twice, or across an absence, on a firm row: the one
-      clash the list draws (the drawing's «alguien está en dos sitios»). */
-  function personClash(day: string): boolean {
-    const list = clashesByDay?.get(day) ?? [];
-    return (byDay.rows.get(day) ?? []).some(
-      (r) =>
-        r.kind === 'perf' &&
-        performanceStatusFamily(r.perf.status) === 'confirmed' &&
-        list.some((c) => c.event_ids?.includes(r.perf.id) && (c.severity === 'people' || c.severity === 'blackout')),
-    );
-  }
-
-  function headWeekday(iso: string): string {
-    return localeWeekdayShort(iso, locale).toLowerCase();
-  }
-  function monthName(iso: string): string {
-    const raw = formatMonth(iso, locale);
-    return raw.charAt(0).toUpperCase() + raw.slice(1);
-  }
-
-  // ── The margin: calls to make, steps, my notes ───────────────────────
-  function marginCards(day: string) {
-    const decs = decisionsByDay?.get(day) ?? [];
-    if (decs.length === 0) return [];
-    const byId = new Map((byDay.rows.get(day) ?? []).filter((r) => r.kind === 'perf').map((r) => [r.perf.id, r]));
-    return decs.map((d, i) => ({
-      key: `${day}:${i}`,
-      reason: d.reason,
-      severity: d.severity,
-      sides: d.ids.flatMap((id) => {
-        const r = byId.get(id);
-        return r ? [{ id, name: r.slip.name, time: r.slip.time?.primary ?? null, project: r.slip.project }] : [];
-      }),
-    }));
-  }
-  /* THE MARGIN IS DRAWN WHEN THE WINDOW USES IT (ADR-167 § 2): one card,
-     step or note in the window and the column is there for every day. */
-  let marginUsed = $derived(
-    writingDay !== null ||
-      keptDays.some(
-        (d) => (stepsByDay?.get(d)?.length ?? 0) > 0 || (decisionsByDay?.get(d)?.length ?? 0) > 0 || (notesByDay?.get(d)?.length ?? 0) > 0,
-      ),
-  );
-  /** The day's steps and notes are one line until it is opened (P2). */
-  const stepsOpen = new SvelteSet<string>();
-  /** «8 pasos · 2 notas ›». */
-  function marginFoldLabel(steps: number, notes: number, open = false): string {
-    const parts = [
-      steps > 0 ? stepsFoldLabel(steps).replace(/\s*›\s*$/, '') : null,
-      notes > 0 ? (notes === 1 ? t('planner.notes_one', L) : t('planner.notes_n', L, { n: notes })) : null,
-    ].filter(Boolean);
-    return `${parts.join(' · ')} ${open ? '▴' : '›'}`;
-  }
-
-  /* THE POST-IT'S WRITER (ADR-093): a day with one entry pre-fills that
-     anchor, a day with several asks which, an empty day says where it falls. */
-  type NoteAnchorOption = { key: string; label: string; performance_id?: string; date_id?: string };
-  function noteAnchorOptions(day: string): NoteAnchorOption[] {
-    return (byDay.rows.get(day) ?? []).map((r) =>
-      r.kind === 'perf'
-        ? { key: `p:${r.perf.id}`, label: r.slip.name, performance_id: r.perf.id }
-        : { key: `d:${r.date.id}`, label: r.slip.name, date_id: r.date.id },
-    );
-  }
-  let noteDraft = $state('');
-  let noteAnchorKey = $state('');
-  let notePending = $state(false);
-  function openNoteWriter(day: string) {
-    writingDay = day;
-    noteDraft = '';
-    noteAnchorKey = noteAnchorOptions(day)[0]?.key ?? '';
-  }
-  function closeNoteWriter() {
-    writingDay = null;
-    noteDraft = '';
-    notePending = false;
-  }
-  async function saveNote(day: string) {
-    if (!onNoteCreate || notePending) return;
-    const body = noteDraft.trim();
-    if (!body) return;
-    const opt = noteAnchorOptions(day).find((o) => o.key === noteAnchorKey);
-    notePending = true;
-    const ok = await onNoteCreate({
-      body,
-      on_day: day,
-      ...(opt?.performance_id ? { performance_id: opt.performance_id } : {}),
-      ...(opt?.date_id ? { date_id: opt.date_id } : {}),
+  /** Month turns inside a block: a line's month heading when it changes. */
+  function withMonths(lines: readonly AgendaLine[], from: string): { line: AgendaLine; month: string | null }[] {
+    let month = from.slice(0, 7);
+    return lines.map((line) => {
+      const m = line.day.slice(0, 7);
+      const turned = m !== month;
+      month = m;
+      return { line, month: turned ? line.day : null };
     });
-    notePending = false;
-    if (ok) {
-      // The note just written stays in sight (review 3): its day opens, it
-      // does not fold into «1 nota ›» as if it had not been kept.
-      stepsOpen.add(day);
-      closeNoteWriter();
-    }
-  }
-  function noteKeydown(e: KeyboardEvent, day: string) {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      void saveNote(day);
-    } else if (e.key === 'Escape') {
-      closeNoteWriter();
-    }
-  }
-
-  // ── An absence is a sentence at the foot of the first row it covers ──
-  let railItems = $derived([
-    // Its reason too, when somebody wrote one: «Pau · no disponible, boda».
-    // The company closed says so, as the Month does (Neon M4).
-    ...blackouts.map((b) => {
-      const who = b.company ? closedWord : b.label;
-      return { from: b.from, to: b.to, label: b.note?.trim() ? `${who}, ${b.note.trim()}` : who, tentative: b.tentative, deduced: undefined as string | undefined };
-    }),
-    ...aways.map((a) => ({ from: a.from, to: a.to, label: a.label, tentative: false, deduced: deducedPhrase(a.deduced) })),
-  ]);
-  /* AN ABSENCE IS ALWAYS SAID (P7, revisión 28-11): «Pau fuera, boda» gets
-     its day even when the day holds nothing else; it used to need a row to
-     hang from, and the wedding on two empty days was nowhere. */
-  let awayStarts = $derived(new Set(railItems.flatMap((it) => days.find((d) => d >= it.from && d <= it.to) ?? [])));
-  let railLabelDay = $derived(railItems.map((it) => keptDays.find((d) => d >= it.from && d <= it.to) ?? null));
-  let awayWords = $derived({ until: awayUntilWord, back: awayBackWord, left: awayLeftWord, leftOne: awayLeftOneWord });
-  function awayLines(day: string) {
-    return railItems.flatMap((item, i) =>
-      coversDay(day, item.from, item.to) && railLabelDay[i] === day
-        ? [
-            {
-              key: `${i}:${day}`,
-              who: item.label,
-              rest: awayRest(day, item.to, awayWords, (iso) => localeDayMonth(iso, locale), todayIso) + (item.deduced ? ` · ${item.deduced}` : ''),
-              tentative: Boolean(item.tentative),
-            },
-          ]
-        : [],
-    );
   }
 
   /* `Now` RESETS THE LIST: the page snaps the span's start forward to today
@@ -513,7 +409,7 @@
   });
 
   /* ── THE LIST LOADS FORWARDS BY ITSELF, AND BACKWARDS ON PURPOSE ──────
-     One sentinel below the last row asks for another month 800px early.
+     One sentinel below the last line asks for another month 800px early.
      Backwards is an ACT (ADR of 2026-08-02): the quiet line at the head, or
      the overpull — already at the very top, a second deliberate pull. */
   let endSentinel = $state<HTMLElement>();
@@ -602,7 +498,269 @@
   });
 </script>
 
-<div class="ag" class:ag--loading={loading} class:ag--bare={!marginUsed} data-help-step="planner-agenda">
+{#snippet mark(project: Slip['project'] | null | undefined)}
+  {#if project && marksShown}<IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} />{/if}
+{/snippet}
+
+{#snippet opened(day: string)}
+  {#if dayBody && openDay === day}
+    <div class="ag__open" data-day={day} data-testid="agenda-day" in:slide={DAY_UNFOLD} out:slide={DAY_FOLD}>
+      {@render dayBody(day)}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- A ficha per city (ADR-332 § 2): its city in serif, the venue under it,
+     a row per day: day, what, «faltan» (open only), hour. -->
+{#snippet stopCard(stop: TourStop)}
+  {@const byDay = rowsByDay(stop.marks)}
+  {@const rows = byDay.flatMap((d) => d.rows)}
+  {@const projects = projectsOf(rows)}
+  {@const one = projects.length === 1}
+  {@const venue = venueOf(rows)}
+  {@const lean = rows.length > 0 && rows.every((r) => held(r.slip))}
+  <article class="ag-stop" data-testid="agenda-stop" data-first={stop.first}>
+    <header class="ag-stop__head">
+      <span class="ag-stop__mark">{#if one}{@render mark(projects[0])}{/if}</span>
+      <span class="ag-stop__where">
+        <span class="ag-stop__city" class:guess={lean}>{cityOf(stop, rows)}{#if lean}?{/if}</span>
+        {#if venue && venue !== cityOf(stop, rows)}<span class="ag-stop__venue">{venue}</span>{/if}
+      </span>
+    </header>
+    <ul class="ag-stop__rows">
+      {#each byDay as { day, rows: dayRows } (day)}
+        {#each dayRows as row, i (row.key)}
+          {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
+          {@const clash = rowClash(row)}
+          {@const hh = hourOf(row)}
+          <li
+            class="ag-row"
+            class:ag-row--clash={Boolean(clash)}
+            class:ag-row--past={day < todayIso}
+            class:ag-row--open={openDay === day}
+            data-testid="agenda-row"
+            data-day={day}
+            data-family={row.slip.cert}
+          >
+            <button
+              type="button"
+              class="ag-row__door"
+              aria-expanded={onDayOpen ? openDay === day : undefined}
+              onclick={(e) => (row.kind === 'date' && row.date.kind === 'travel_day' && onDateOpen ? onDateOpen(row.date, e.currentTarget) : onDayOpen?.(day))}
+            >
+              <span class="ag-row__day">{i === 0 ? shortDay(day) : ''}</span>
+              <span class="ag-row__what">
+                {#if !one}{@render mark(row.slip.project)}{/if}
+                <span class:guess={held(row.slip)}>{whatOf(row)}{#if held(row.slip)}?{/if}</span>
+                {#each miss?.words ?? [] as w (w.text)}<span
+                    class="missing-word ag-row__miss"
+                    class:missing-word--urgent={w.urgent && urgent.holds}
+                    data-testid="agenda-missing"
+                    >{#if w.dot}<i class="missing-dot missing-dot--s" aria-hidden="true"></i>{/if}{w.text}</span
+                  >{/each}
+                {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
+              </span>
+              <span class="ag-row__hh" class:guess={held(row.slip)}
+                >{#if hh}{hh}{:else if miss?.noTime}<span class="missing-word">{noHourWord}</span>{/if}</span
+              >
+            </button>
+          </li>
+        {/each}
+      {/each}
+    </ul>
+  </article>
+  {#each byDay as { day } (day)}{@render opened(day)}{/each}
+{/snippet}
+
+<!-- The thread of the trip (ADR-332 § 1): its mode, its day, its hour;
+     an option leans with its «?» and its thread goes dashed. -->
+{#snippet legLine(leg: TourLeg, last: boolean)}
+  {@const lm = legMode(leg)}
+  {@const sl = lm.row?.slip}
+  {@const lean = sl ? held(sl) || lm.row?.kind === 'date' && lm.row.date.status === 'tentative' : false}
+  {@const hh = lm.row ? hourOf(lm.row) : null}
+  <p class="ag-leg" class:ag-leg--guess={lean} data-testid="agenda-leg" data-day={leg.day}>
+    <button
+      type="button"
+      class="ag-leg__door"
+      class:guess={lean}
+      onclick={(e) => (lm.row?.kind === 'date' && onDateOpen ? onDateOpen(lm.row.date, e.currentTarget) : onDayOpen?.(leg.day))}
+      ><span class="ag-leg__arrow" aria-hidden="true">→</span>
+      {lm.word}{#if last && leg.to}{' '}{t('planner.slip_to', L)} {leg.to}{/if}{#if lean}?{/if} · {legDay(leg.day)}{#if hh}{' '}· {hh}{/if}</button
+    >
+  </p>
+{/snippet}
+
+<!-- THE TOUR OPEN: a sunk tray, its head, a ficha per city, the trips between. -->
+{#snippet tray(tour: PlanTour, fold?: () => void)}
+  <section class="ag-tray" data-testid="agenda-tour" data-first={tour.first}>
+    <svelte:element
+      this={fold ? 'button' : 'header'}
+      class="ag-tray__head"
+      {...fold ? { type: 'button', onclick: fold, 'aria-expanded': 'true' } : {}}
+    >
+      <span class="ag-tray__name"><b>{t('planner.agenda_tour', L)}</b> · {list(tour.cities)}</span>
+      <span class="ag-tray__span">{trayRange(tour.first, tour.last)}</span>
+    </svelte:element>
+    {#each tour.parts as part, i (part.t === 'leg' ? `l${part.day}${part.to}` : `s${part.first}${part.city}`)}
+      {#if part.t === 'leg'}
+        {@render legLine(part, i === tour.parts.length - 1)}
+      {:else}
+        {@render stopCard(part)}
+      {/if}
+    {/each}
+  </section>
+{/snippet}
+
+<!-- «Después»: one line per thing; the line is the door (rule 10). -->
+{#snippet line(l: AgendaLine, past: boolean)}
+  {#if l.t === 'free'}
+    <p class="ag-quiet" data-testid="agenda-free" data-day={l.day}>{t('planner.agenda_free_days', L, { n: l.nights })}</p>
+  {:else if l.t === 'closed'}
+    {@const [a, b] = bareSpan(l.from, l.to)}
+    <p class="ag-quiet" data-testid="agenda-closed" data-day={l.day}>
+      {l.from === l.to ? t('planner.agenda_closed_day', L, { day: a }) : t('planner.agenda_closed_span', L, { from: a, to: b })}
+    </p>
+  {:else if l.t === 'away'}
+    {@const b = blackoutById.get(l.id)}
+    {@const who = b?.subject ?? b?.label ?? ''}
+    {@const span =
+      l.from === l.to
+        ? shortDay(l.from)
+        : l.to === addDays(l.from, 1)
+          ? t('planner.agenda_and', L, { a: shortDay(l.from), b: shortDay(l.to) })
+          : l.to > (days.at(-1) ?? l.to)
+            ? t('planner.agenda_days_from', L, { day: shortDay(l.from) })
+            : t('planner.agenda_days_span', L, { from: shortDay(l.from), to: shortDay(l.to) })}
+    <button
+      type="button"
+      class="ag-quiet ag-away away-line"
+      class:away-line--tent={b?.tentative}
+      data-testid="agenda-away"
+      onclick={() => onDayOpen?.(l.day)}
+      ><Avatar size="2xs" name={who} decorative /><span class:guess={b?.tentative}
+        >{span} · {t(b?.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who })}</span
+      ></button
+    >
+  {:else if l.entry.t === 'tour'}
+    {@const tour = l.entry}
+    {#if openTours.has(tourId(tour))}
+      {@render tray(tour, () => openTours.delete(tourId(tour)))}
+    {:else}
+      {@const rows = rowsByDay(tour.marks).flatMap((d) => d.rows)}
+      {@const perfs = rows.filter((r) => r.kind === 'perf')}
+      {@const firm = new Set(perfs.filter((r) => !held(r.slip)).map((r) => r.perf.id)).size}
+      {@const opts = new Set(perfs.filter((r) => held(r.slip)).map((r) => r.perf.id)).size}
+      {@const voice = perfs[0] ? voiceOf(perfs[0]) : undefined}
+      {@const shows = firm === 1 ? `1 ${t('planner.kind_show', L, undefined, voice)}` : firm > 1 ? t('desk.shows_n', L, { n: firm }, voice) : null}
+      {@const options = opts === 1 ? t('planner.agenda_options_one', L) : opts > 1 ? t('planner.agenda_options_n', L, { n: opts }) : null}
+      {@const count = shows && options ? t('planner.agenda_and', L, { a: shows, b: options }) : (shows ?? options)}
+      {@const venue = venueOf(perfs)}
+      {@const clash = tourClash(tour)}
+      {@const projects = projectsOf(rows)}
+      <button
+        type="button"
+        class="ag-line ag-line--tour"
+        class:ag-line--clash={Boolean(clash)}
+        class:ag-line--past={past}
+        aria-expanded="false"
+        data-testid="agenda-tour-line"
+        data-first={tour.first}
+        onclick={() => openTours.add(tourId(tour))}
+      >
+        <span class="ag-line__date">{lineDate(tour.first, tour.last)}</span>
+        <span class="ag-line__mark">{#if projects.length === 1}{@render mark(projects[0])}{/if}</span>
+        <span class="ag-line__main">
+          <span class="ag-line__strong"><b>{t('planner.agenda_tour', L)}</b> · {list(tour.cities)}</span>
+          {#if count || venue}<span class="ag-line__sub">{[count, venue].filter(Boolean).join(' · ')}</span>{/if}
+          {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
+        </span>
+        <span class="ag-line__end" aria-hidden="true">›</span>
+      </button>
+    {/if}
+  {:else if l.entry.t === 'stop'}
+    {@const stop = l.entry}
+    {@const byDay = rowsByDay(stop.marks)}
+    {@const rows = byDay.flatMap((d) => d.rows)}
+    {@const main = rows.find((r) => r.kind === 'perf') ?? rows[0]}
+    {#if main && rows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')}
+      <!-- A loose day off: no news, a quiet line (ADR-332 § 4). -->
+      <p class="ag-quiet" data-testid="agenda-off" data-day={stop.first}>{lineDate(stop.first, stop.last)} · {whatOf(main).toLocaleLowerCase()}</p>
+    {:else if main}
+      {@const firstDay = rows.filter((r) => r.day === main.day)}
+      {@const also = firstDay.find((r) => r !== main)}
+      {@const venue = venueOf([main])}
+      {@const alsoWord = also ? `${whatOf(also).toLocaleLowerCase()}${held(also.slip) ? '?' : ''}` : null}
+      {@const alsoAt = also ? hourOf(also) : null}
+      {@const sub = [
+        main.kind === 'date' ? whatOf(main) : null,
+        venue && !whatOf(main).includes(venue) ? venue : null,
+        alsoWord ? (alsoAt ? t('planner.agenda_also_at', L, { what: alsoWord, time: alsoAt }) : t('planner.agenda_also', L, { what: alsoWord })) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      {@const miss = main.kind === 'perf' ? missingOf?.(main.perf) : undefined}
+      {@const hot = miss?.words.find((w) => w.urgent && urgent.holds)}
+      {@const clash = rowClash(main)}
+      {@const lean = held(main.slip)}
+      {@const isOpen = openDay !== null && holds(stop, openDay)}
+      <button
+        type="button"
+        class="ag-line"
+        class:ag-line--clash={Boolean(clash)}
+        class:ag-line--past={past}
+        aria-expanded={onDayOpen ? isOpen : undefined}
+        data-testid="agenda-line"
+        data-day={stop.first}
+        onclick={() => onDayOpen?.(isOpen && openDay ? openDay : stop.first)}
+      >
+        <span class="ag-line__date" class:guess={lean}>{lineDate(stop.first, stop.last)}</span>
+        <span class="ag-line__mark">{@render mark(main.slip.project)}</span>
+        <span class="ag-line__main">
+          <span class="ag-line__strong" class:guess={lean}>{cityOf(stop, rows)}{#if lean}?{/if}</span>
+          {#if sub}<span class="ag-line__sub">{sub}</span>{/if}
+          {#if hot}<span class="missing-word missing-word--urgent ag-line__hot" data-testid="agenda-missing"
+              ><i class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></i>{hot.text}</span
+            >{/if}
+          {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
+        </span>
+        <span class="ag-line__end ag-line__hh" class:guess={lean}>{hourOf(main) ?? ''}</span>
+      </button>
+      {#if openDay && holds(stop, openDay)}{@render opened(openDay)}{/if}
+    {/if}
+  {:else}
+    {@const leg = l.entry}
+    {@const lm = legMode(leg)}
+    <button
+      type="button"
+      class="ag-line"
+      class:ag-line--past={past}
+      data-testid="agenda-line"
+      data-day={leg.day}
+      onclick={(e) => (lm.row?.kind === 'date' && onDateOpen ? onDateOpen(lm.row.date, e.currentTarget) : onDayOpen?.(leg.day))}
+    >
+      <span class="ag-line__date">{shortDay(leg.day)}</span>
+      <span class="ag-line__mark">{@render mark(lm.row?.slip.project)}</span>
+      <span class="ag-line__main">
+        <span class="ag-line__strong">→ {leg.to ?? lm.word}</span>
+        <span class="ag-line__sub">{lm.word}</span>
+      </span>
+      <span class="ag-line__end ag-line__hh">{lm.row ? (hourOf(lm.row) ?? '') : ''}</span>
+    </button>
+  {/if}
+{/snippet}
+
+{#snippet entryOpen(e: PlanEntry)}
+  {#if e.t === 'tour'}
+    {@render tray(e)}
+  {:else if e.t === 'stop'}
+    {@render stopCard(e)}
+  {:else}
+    {@render legLine(e, true)}
+  {/if}
+{/snippet}
+
+<div class="ag" class:ag--loading={loading} data-help-step="planner-agenda">
   {#if onReachStart}
     <button
       type="button"
@@ -619,233 +777,92 @@
     <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 
-  {#if items.length === 0 && !loading}
-    <p class="ag__empty">{emptyLabel}</p>
+  {#if dist.before.length > 0}
+    <section class="ag__block ag__block--before" data-testid="agenda-before">
+      <BlockHead title={t('planner.agenda_before', L)} />
+      {#each withMonths(dist.before, dist.before[0]!.day) as { line: l, month } (l.key)}
+        {#if month}<h3 class="ag__month">{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
+        {@render line(l, true)}
+      {/each}
+    </section>
   {/if}
 
-  {#each items as it (it.key)}
-    {#if it.t === 'month'}
-      <h2 class="ag__month" data-month={it.day.slice(0, 7)}>
-        {monthName(it.day)} <small class="ag__month-yr">{it.day.slice(0, 4)}</small>
-      </h2>
-    {:else if it.t === 'free'}
-      <p class="ag__free" data-day={it.day} data-testid="agenda-free">{gapLabel(it.nights)}</p>
-    {:else if dayBody && it.day === openDay}
-      <section
-        class="ag__day ag__day--open"
-        class:ag__day--week={it.weekTurn}
-        data-day={it.day}
-        data-testid="agenda-day"
-        in:slide={DAY_UNFOLD}
-        out:slide={DAY_FOLD}
+  {#if todayInView}
+    <!-- TODAY IS ALWAYS THE BIG PIECE (rule 4): full with Hoy's phrase, or hollow. -->
+    {#if head}
+      <button
+        type="button"
+        class="ag-now on-focus"
+        class:ag-now--hold={head.leans}
+        data-testid="agenda-today"
+        data-day={todayIso}
+        aria-expanded={onDayOpen ? openDay === todayIso : undefined}
+        onclick={() => onDayOpen?.(todayIso)}
       >
-        {@render dayBody(it.day)}
-      </section>
+        <span class="ag-now__eye">
+          <span class="ag-now__who"
+            >{#if head.eyeProject}<IdentityMark mini accent={accentVarFor(head.eyeProject)} name={head.eyeProject.name} initials={head.eyeProject.initials} />{/if}<span
+              class:ag-now__rel--now={head.eyeNow}>{head.eye || t('planner.today', L)}</span
+            > · {shortDay(todayIso)}</span
+          >
+          {#if head.rest}<span class="ag-now__rest">{head.rest}</span>{/if}
+        </span>
+        <span class="ag-now__lead">
+          <span class="ag-now__what"><PhraseView phrase={head.phrase} leans={head.leans} /></span>
+          {#if head.at}<span class="ag-now__at">{head.at}</span>{/if}
+        </span>
+        {#if head.sub}<span class="ag-now__sub" class:guess={head.leans}>{head.sub}</span>{/if}
+        {#if todaySteps > 0}<span class="ag-now__steps">{stepsFoldLabel(todaySteps)}</span>{/if}
+      </button>
     {:else}
-      {@const day = it.day}
-      {@const rows = byDay.rows.get(day) ?? []}
-      {@const clashed = personClash(day)}
-      {@const steps = stepsByDay?.get(day) ?? []}
-      {@const cards = marginCards(day)}
-      {@const lone =
-        steps.length === 0 && cards.length === 0 && !notesByDay?.get(day)?.length && writingDay !== day}
-      {@const notes = notesByDay?.get(day) ?? []}
-      {@const folded = !stepsOpen.has(day) && steps.length + notes.length > 0 && writingDay !== day}
-      <section
-        class="ag__day"
-        class:ag__day--lone={lone}
-        class:ag__day--week={it.weekTurn}
-        class:ag__day--today={day === todayIso}
-        data-day={day}
-        data-testid="agenda-day"
+      <button
+        type="button"
+        class="ag-now ag-now--hollow"
+        data-testid="agenda-today"
+        data-day={todayIso}
+        aria-expanded={onDayOpen ? openDay === todayIso : undefined}
+        onclick={() => onDayOpen?.(todayIso)}
       >
-        <svelte:element
-          this={onDayOpen ? 'button' : 'header'}
-          class="ag__head"
-          {...onDayOpen ? { type: 'button', onclick: () => onDayOpen?.(day) } : {}}
-        >
-          <span class="ag__wd">{headWeekday(day)}</span>
-          <span class="ag__num">{Number(day.slice(8, 10))}</span>
-          <span class="ag__mo">{localeMonthShort(day, locale)}</span>
-        </svelte:element>
-        <div class="ag__rows" class:ag__rows--clash={clashed}>
-          {#each rows as row (row.slip.id)}
-            {@const sl = row.slip}
-            {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
-            {@const sub = under(row)}
-            {@const cast = row.kind === 'perf' ? (castOf?.(row.perf) ?? null) : null}
-            {@const open = row.kind === 'date' && onDateOpen ? (e: MouseEvent) => onDateOpen?.(row.date, e.currentTarget as Element) : undefined}
-            <div
-              class="ag__it"
-              class:ag__it--held={held(sl)}
-              class:ag__it--gone={sl.cert === 'released'}
-              data-family={sl.cert}
-              data-peek-from
-              data-testid="agenda-row"
-              title={sl.title}
-            >
-              <span class="ag__mark"
-                >{#if sl.project && agendaMarks}<IdentityMark
-                    mini
-                    accent={accentVarFor(sl.project)}
-                    name={sl.project.name}
-                    initials={sl.project.initials}
-                  />{/if}</span
-              >
-              <svelte:element
-                this={sl.href ? 'a' : open ? 'button' : 'span'}
-                class="ag__what"
-                {...sl.href ? { href: sl.href } : open ? { type: 'button', onclick: open } : {}}
-              >
-                <span class="ag__city">{strong(sl)}{#if held(sl)}?{/if}</span>
-                {#if sub || miss?.words.length}
-                  <span class="ag__ven"
-                    >{sub ?? ''}{#each miss?.words ?? [] as w, wi (w.text)}{#if sub || wi}{' '}{/if}<span class="ag__miss"
-                        >{#if sub || wi}·&nbsp;{/if}<span class="missing-word" class:missing-word--urgent={w.urgent && urgent.holds} data-testid="agenda-missing"
-                          >{#if w.dot}<i class="missing-dot missing-dot--s" aria-hidden="true"></i>{/if}{w.text}</span
-                        ></span
-                      >{/each}</span
-                  >
-                {/if}
-                <!-- WHO GOES, the third line (Marco, 16-11; `styles/cast.css`),
-                     on every width since Neon B7: «van 5 · falta Marco» is short. -->
-                {#if cast && row.kind === 'perf'}
-                  <span class="ag__cast cast-line" class:cast-line--none={cast.length === 0}
-                    >{cast.length > 0 ? cast.join(' · ') : noCastWord(tradeFor(perfWorkspaceId(row.perf)))}</span
-                  >
-                {/if}
-              </svelte:element>
-              <span class="ag__hh">
-                {#if hourOf(row)}{hourOf(row)}{:else if miss?.noTime}<span class="missing-word" data-testid="agenda-missing"
-                    >{noHourWord}</span
-                  >{/if}
-                {#if row.kind === 'perf' && onConfirm && held(sl)}
-                  <button
-                    type="button"
-                    class="ag__do"
-                    disabled={pendingId === row.perf.id}
-                    onclick={() => onConfirm?.(row.perf.id)}>{confirmLabel}</button
-                  >
-                {/if}
-              </span>
-            </div>
-          {/each}
-          {#if clashed}<p class="ag__clash">{twoPlacesLabel}</p>{/if}
-          {#each awayLines(day) as a (a.key)}
-            <!-- An absence is a door too (181): it opens its day, where the
-                 reason and who it leaves out are said. -->
-            <svelte:element
-              this={onDayOpen ? 'button' : 'p'}
-              class="away-line ag__away"
-              class:ag__away--door={Boolean(onDayOpen)}
-              class:away-line--tent={a.tentative}
-              data-testid="agenda-away"
-              {...onDayOpen ? { type: 'button', onclick: () => onDayOpen?.(day) } : {}}
-            >
-              <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-            </svelte:element>
-          {/each}
-        </div>
-        <!-- A div, not an <aside>: a landmark inside <main> nobody reaches (axe). -->
-        <div class="ag__marg">
-          {#if folded}
-            <!-- THE DAY'S STEPS AND NOTES FOLD TO ONE LINE (P2, revisión
-                 28-11), on every width: a day with eight steps no longer
-                 stretches to half a screen and hides the next one. -->
-            <button
-              type="button"
-              class="ag__fold"
-              aria-expanded="false"
-              data-testid="agenda-fold"
-              onclick={() => stepsOpen.add(day)}
-              >{marginFoldLabel(steps.length, notes.length)}</button
-            >
-          {:else}
-            {#if stepsOpen.has(day) && steps.length + notes.length > 0}
-              <!-- And it folds back (Neon M3): opened, it said nothing more. -->
-              <button
-                type="button"
-                class="ag__fold"
-                aria-expanded="true"
-                data-testid="agenda-unfold"
-                onclick={() => stepsOpen.delete(day)}
-                >{marginFoldLabel(steps.length, notes.length, true)}</button
-              >
-            {/if}
-            {#if steps.length > 0}
-              <PlannerSteps {steps} label={stepsLabel} />
-            {/if}
-          {/if}
-          {#each cards as card (card.key)}
-            <div class="ag__card" data-severity={card.severity}>
-              <p class="ag__card-eyebrow">{decideCardLabel}</p>
-              <p class="ag__card-say">{card.reason}</p>
-              {#each card.sides as side (side.id)}
-                <p class="ag__card-side">
-                  {#if side.project}<IdentityMark
-                      mini
-                      accent={accentVarFor(side.project)}
-                      name={side.project.name}
-                      initials={side.project.initials}
-                    />{/if}
-                  <span class="ag__card-venue">{side.name}</span>
-                  {#if side.time}<span class="ag__card-time">{side.time}</span>{/if}
-                </p>
-              {/each}
-            </div>
-          {/each}
-          {#each folded ? [] : notes as n (n.id)}
-            <div class="ag__note">
-              <p class="ag__note-body">{n.body}</p>
-              {#if onNoteDelete}
-                <button type="button" class="ag__note-x" aria-label={noteDeleteLabel} onclick={() => onNoteDelete?.(n.id)}
-                  >×</button
-                >
-              {/if}
-            </div>
-          {/each}
-          {#if onNoteCreate}
-            {#if writingDay === day}
-              {@const opts = noteAnchorOptions(day)}
-              <div class="ag__note ag__note--edit">
-                <!-- svelte-ignore a11y_autofocus — the writer exists because
-                     the reader just asked to write; focus IS the answer. -->
-                <textarea
-                  class="ag__note-input"
-                  rows="2"
-                  autofocus
-                  placeholder={notePlaceholder}
-                  bind:value={noteDraft}
-                  disabled={notePending}
-                  onkeydown={(e) => noteKeydown(e, day)}
-                ></textarea>
-                {#if opts.length > 1}
-                  <select
-                    class="ag__note-anchor"
-                    class:ag__note-anchor--space={noteAnchorKey === '' && noteFallbackIsSpace}
-                    bind:value={noteAnchorKey}
-                    disabled={notePending}
-                  >
-                    {#each opts as o (o.key)}<option value={o.key}>{o.label}</option>{/each}
-                    <option value="" class:ag__note-anchor--space={noteFallbackIsSpace}>{noteFallbackLabel}</option>
-                  </select>
-                {:else}
-                  <p class="ag__note-anchorword" class:ag__note-anchor--space={!opts[0] && noteFallbackIsSpace}>
-                    {opts[0]?.label ?? noteFallbackLabel}
-                  </p>
-                {/if}
-              </div>
-            {:else if !phone.current}
-              <!-- Not on a phone (ADR-236): «+ fecha» above is the one «+». -->
-              <button type="button" class="ag__note-add" aria-label={noteAddLabel} onclick={() => openNoteWriter(day)}
-                >＋</button
-              >
-            {/if}
-          {/if}
-        </div>
-      </section>
+        <span class="ag-now__eye"><span class="ag-now__who">{t('planner.today', L)} · {shortDay(todayIso)}</span></span>
+        <span class="ag-now__lead"><span class="ag-now__what">{t('desk.piece_none', L)}</span></span>
+        {#if dist.next}
+          <span class="ag-now__sub"
+            >{t('desk.piece_next', L, {
+              next:
+                dist.next.t === 'tour'
+                  ? `${t('planner.agenda_tour', L)} · ${list(dist.next.cities)}, ${shortDay(dist.next.first)}`
+                  : dist.next.t === 'stop'
+                    ? `${cityOf(dist.next, rowsByDay(dist.next.marks).flatMap((d) => d.rows))}, ${shortDay(dist.next.first)}`
+                    : `→ ${dist.next.to ?? ''}, ${shortDay(dist.next.day)}`,
+            })}</span
+          >
+        {/if}
+      </button>
     {/if}
-  {/each}
+    {@render opened(todayIso)}
+    {#if openDay && !openAnchored}{@render opened(openDay)}{/if}
+  {/if}
+
+  {#if dist.next}
+    <section class="ag__block" data-testid="agenda-next">
+      <BlockHead title={t('planner.agenda_next', L)} />
+      {@render entryOpen(dist.next)}
+    </section>
+  {/if}
+
+  {#if dist.after.length > 0}
+    <section class="ag__block" data-testid="agenda-after">
+      <BlockHead title={t('planner.agenda_after', L)} />
+      {#each withMonths(dist.after, dist.next ? (dist.next.t === 'leg' ? dist.next.day : dist.next.last) : todayIso) as { line: l, month } (l.key)}
+        {#if month}<h3 class="ag__month" data-month={month.slice(0, 7)}>{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
+        {@render line(l, false)}
+      {/each}
+    </section>
+  {/if}
+
+  {#if !loading && !dist.next && dist.after.length === 0 && dist.before.length === 0 && !head}
+    <p class="ag__empty">{emptyLabel}</p>
+  {/if}
 
   {#if endLabel}
     <p class="ag__end">
@@ -860,37 +877,29 @@
 
 <style>
   @layer components {
-    /* THE LIST AND ITS MARGIN. The reading column keeps the drawing's measure
-       (`--agenda-measure`): where the Day will open beside it (ADR-209 § 6),
-       the margin holds the day's steps, calls and notes meanwhile. */
+    /* ONE READING COLUMN (ADR-332 § 4): the measure of the drawing. What
+       opens in place brings its own margin (the open day's notes and steps
+       sit on its right, ADR-252): the margin exists only with something open. */
     .ag {
-      --ag-margin: 15rem;
       display: grid;
-      grid-template-columns: minmax(0, var(--agenda-measure)) var(--ag-margin);
+      gap: var(--space-m);
       align-content: start;
+      max-inline-size: var(--agenda-measure);
       transition: opacity var(--transition);
     }
-    .ag > * {
-      grid-column: 1;
-      min-inline-size: 0;
-    }
-    /* EVERY RULE OF THE LIST IS ONE MEASURE: the month's and the free run's
-       run to the margin's edge, as the days' do. */
-    .ag > .ag__month,
-    .ag > .ag__free {
-      grid-column: 1 / -1;
-    }
-    /* The open day spans the list and the margin: it is one card. */
-    .ag > .ag__day--open {
-      grid-column: 1 / -1;
-      display: block;
-      padding-block: var(--space-xs);
-    }
-    .ag--bare {
-      --ag-margin: 0;
+    .ag:has(.ag__open) {
+      max-inline-size: calc(var(--agenda-measure) + var(--agenda-open-margin));
     }
     .ag--loading {
       opacity: 0.6;
+    }
+    .ag__block {
+      display: grid;
+      gap: var(--space-s);
+      min-inline-size: 0;
+    }
+    .ag__block--before {
+      opacity: 0.75;
     }
     .ag__empty {
       padding-block: var(--space-xl);
@@ -899,6 +908,9 @@
       font-style: italic;
       color: var(--text-faint);
     }
+    .ag__open {
+      min-inline-size: 0;
+    }
 
     /* «↑ earlier months»: hidden and heightless until the overpull summons
        it or the keyboard focuses it; never display:none. */
@@ -906,7 +918,6 @@
       display: block;
       inline-size: 100%;
       padding-block: var(--space-xs);
-      opacity: 1;
       border: 0;
       background: none;
       text-align: center;
@@ -919,9 +930,7 @@
       transition: color var(--transition);
     }
     .ag__earlier--in,
-    .ag__earlier:focus-visible {
-      color: var(--text-color);
-    }
+    .ag__earlier:focus-visible,
     .ag__earlier:hover {
       color: var(--text-color);
     }
@@ -947,23 +956,23 @@
       border: 0;
       padding: 0;
       cursor: pointer;
-      text-decoration: none;
     }
-
+    .ag__sentinel {
+      block-size: var(--line-hairline);
+    }
     /* A landing (`Now`, ‹ ›) goes under the stuck title row. */
-    .ag__day,
-    .ag__month,
-    .ag__free {
+    .ag-line,
+    .ag-tray,
+    .ag-stop,
+    .ag__month {
       scroll-margin-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
     }
-
-    /* The month turn: its name, as the title says it. */
     .ag__month {
-      margin: var(--space-l) 0 0;
+      margin: var(--space-s) 0 0;
       padding-block-end: var(--space-2xs);
       border-block-end: var(--line-hairline) solid var(--month-rule);
       font-family: var(--font-display);
-      font-size: var(--text-xl) /* headline: the month's divider, a row of its own between days */;
+      font-size: var(--text-l);
       font-weight: 400;
       color: var(--text-color);
     }
@@ -974,475 +983,400 @@
       color: var(--text-muted);
     }
 
-    /* ── THE DAY · its date, its things, its margin ── */
-    .ag__day {
+    /* ── TODAY · the screen's one filled surface (rule 1) ── */
+    .ag-now {
       display: grid;
-      grid-column: 1 / -1;
-      grid-template-columns: subgrid;
-      border-block-end: var(--line-hairline) solid var(--border-color-light);
-    }
-    .ag__day > :not(.ag__marg) {
-      grid-column: 1;
-    }
-    /* The date and the things share the reading column. */
-    .ag__day {
-      --ag-date: 4.5rem;
-    }
-    .ag__head,
-    .ag__rows {
-      grid-row: 1;
-    }
-    .ag__head {
-      display: flex;
-      flex-direction: column;
-      align-self: start;
-      inline-size: var(--ag-date);
-      padding: var(--space-s) 0;
+      gap: var(--space-xs);
+      inline-size: 100%;
+      padding: var(--space-m);
       border: 0;
-      background: none;
+      border-radius: var(--radius-xl);
+      font: inherit;
       text-align: start;
-      color: inherit;
-    }
-    button.ag__head {
       cursor: pointer;
     }
-    .ag__rows {
-      display: flex;
-      flex-direction: column;
-      gap: var(--space-s);
-      margin-inline-start: var(--ag-date);
+    .ag-now--hold {
+      border: var(--line-hairline) dashed var(--surface-focus-muted);
+    }
+    /* The same piece with nothing in it: no fill, its edge (rule 4). */
+    .ag-now--hollow {
+      background: transparent;
+      color: var(--text-color);
+      border: var(--line-hairline) solid var(--surface-hollow-edge);
       padding-block: var(--space-s);
-      min-inline-size: 0;
     }
-    /* THE WEEK IS A RULE (ADR-209 § 2): stronger above its first row. */
-    .ag__day--week {
-      border-block-start: var(--line-thin) solid var(--month-rule);
-    }
-    .ag__wd {
+    .ag-now__eye {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-2xs) var(--space-s);
       font-family: var(--font-mono);
       font-size: var(--text-xs);
       letter-spacing: var(--mono-letter-spacing-loose);
       text-transform: uppercase;
-      color: var(--text-muted);
+      color: var(--surface-focus-muted);
     }
-    .ag__mo {
-      display: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: var(--mono-letter-spacing-loose);
-      text-transform: uppercase;
+    .ag-now--hollow .ag-now__eye {
       color: var(--text-faint);
     }
-    .ag__num {
-      font-family: var(--font-display);
-      font-size: var(--text-xxl);
-      line-height: 1;
-      color: var(--text-color);
-      font-variant-numeric: tabular-nums;
+    .ag-now__who {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
     }
-    .ag__day--today .ag__wd,
-    .ag__day--today .ag__num {
-      color: var(--today-ink);
+    /* «Ahora» says so with a step of weight, never by colour alone. */
+    .ag-now__rel--now {
+      color: var(--text-color);
       font-weight: var(--today-weight);
     }
-    button.ag__head:hover .ag__num {
-      text-decoration: none;
+    .ag-now__rest {
+      font-variant-numeric: tabular-nums;
+    }
+    /* The phrase and its hour, one size (rule 6): the screen's one headline. */
+    .ag-now__lead {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      font-family: var(--font-display);
+      font-size: var(--display-piece);
+      line-height: 1.15;
+    }
+    .ag-now--hollow .ag-now__lead {
+      color: var(--heading-color);
+      font-size: var(--text-l);
+    }
+    .ag-now__what {
+      flex: 1 1 10rem; /* the phrase's least before its hour drops under it */
+      min-inline-size: 0;
+      text-wrap: balance;
+    }
+    .ag-now__at {
+      flex: none;
+      margin-inline-start: auto;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .ag-now__sub {
+      font-size: var(--text-s);
+      line-height: 1.4;
+      color: var(--surface-focus-muted);
+    }
+    .ag-now--hollow .ag-now__sub {
+      color: var(--text-muted);
+    }
+    .ag-now__steps {
+      margin-block-start: var(--space-xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--surface-focus-ink);
     }
 
-    /* ── ONE THING · monogram, the city over the venue, the hour ── */
-    .ag__it {
+    /* ── THE TOUR · a sunk tray (rule 2: the ground), fichas on it ── */
+    .ag-tray {
+      --ag-thread: calc(var(--space-m) + var(--mark-mini) * 5 / 3);
       display: grid;
-      grid-template-columns: calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto;
-      column-gap: var(--space-s);
+      gap: var(--space-2xs);
+      padding: var(--space-s);
+      border-radius: var(--radius-l);
+      background: var(--bg-light);
+    }
+    .ag-tray__head {
+      display: flex;
+      justify-content: space-between;
       align-items: baseline;
-    }
-    .ag__mark {
-      display: flex;
-      align-self: start;
-      padding-block-start: var(--space-2xs);
-    }
-    .ag__what {
-      display: flex;
-      flex-direction: column;
-      min-inline-size: 0;
-      padding: 0;
+      gap: var(--space-s);
+      padding: var(--space-2xs) var(--space-xs) var(--space-xs);
       border: 0;
       background: none;
       font: inherit;
       text-align: start;
       color: inherit;
-      text-decoration: none;
     }
-    button.ag__what {
+    button.ag-tray__head {
       cursor: pointer;
     }
-    .ag__city {
+    .ag-tray__name {
+      font-size: var(--text-m);
+      color: var(--text-muted);
+    }
+    .ag-tray__name b {
+      font-weight: var(--lead-weight);
+      color: var(--text-color);
+    }
+    .ag-tray__span {
+      flex: none;
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+
+    /* A ficha (rule 2): raised paper, a fine rule, a large radius. */
+    .ag-stop {
+      display: grid;
+      gap: var(--space-xs);
+      padding: var(--space-s) var(--space-m);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-radius: var(--radius-l);
+      background: var(--bg-ultra-light);
+    }
+    .ag-stop:has(.ag-row--open) {
+      border-color: var(--text-color);
+    }
+    .ag-stop__head {
+      display: grid;
+      grid-template-columns: calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr);
+      column-gap: var(--space-s);
+      align-items: baseline;
+      padding-block-end: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
+    }
+    .ag-stop__mark {
+      display: flex;
+    }
+    .ag-stop__where {
+      display: grid;
+      min-inline-size: 0;
+    }
+    .ag-stop__city {
       font-family: var(--font-display);
       font-size: var(--text-l);
       line-height: 1.15;
       color: var(--text-color);
       overflow-wrap: anywhere;
     }
-    a.ag__what:hover .ag__city,
-    button.ag__what:hover .ag__city {
-      text-decoration: none;
-    }
-    .ag__ven {
+    .ag-stop__venue {
       font-size: var(--text-s);
       color: var(--text-muted);
       overflow-wrap: anywhere;
     }
-    .ag__cast {
-      margin-block-start: var(--space-2xs);
+    .ag-stop__rows {
+      display: grid;
+      margin: 0;
+      padding: 0;
+      list-style: none;
     }
-    /* The «·» travels with its word: when the amber wraps at 390 px the
-       separator goes down with it instead of hanging at the end of the
-       venue («La Fàbrica ·»). The break is the plain space before it. */
-    .ag__miss {
-      white-space: nowrap;
+    .ag-row + .ag-row {
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
-    .ag__hh {
-      display: flex;
-      flex-direction: column;
-      align-items: end;
-      gap: var(--space-2xs);
+    .ag-row__door {
+      display: grid;
+      grid-template-columns: 3.5rem minmax(0, 1fr) auto; /* the day's column: «dom 13» in mono */
+      column-gap: var(--space-s);
+      align-items: baseline;
+      inline-size: 100%;
+      min-block-size: var(--touch-target);
+      padding: var(--space-xs) 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      text-align: start;
+      color: inherit;
+      cursor: pointer;
+    }
+    .ag-row__day {
       font-family: var(--font-mono);
-      font-size: var(--text-s);
-      color: var(--text-color);
-      font-variant-numeric: tabular-nums;
+      font-size: var(--text-xs);
+      color: var(--text-muted);
       white-space: nowrap;
     }
-    /* AN OPTION IS A QUESTION: the city leans and quiets, with its «?». */
-    .ag__it--held .ag__city {
-      font-style: italic;
+    .ag-row__what {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-2xs) var(--space-xs);
+      min-inline-size: 0;
+      color: var(--text-color);
+    }
+    /* «◌ faltan 2»: the row's own voice, quiet; amber only with hurry (S1). */
+    .ag-row__miss {
+      font-family: inherit;
+      font-size: var(--text-s);
+      letter-spacing: normal;
+      text-transform: none;
+      white-space: nowrap;
+    }
+    .ag-row__miss:not(.missing-word--urgent) {
       color: var(--text-muted);
     }
-    .ag__it--gone .ag__city {
+    .ag-row__hh {
+      font-family: var(--font-display);
+      font-size: var(--text-l);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--text-color);
+    }
+    .ag-row--past .ag-row__door {
       color: var(--text-faint);
-      text-decoration: line-through;
     }
-    /* SOMEBODY IN TWO PLACES: a red rule down the day's things and the
-       sentence under them. The one clash that takes red (ADR-095). */
-    .ag__rows--clash {
-      padding-inline-start: var(--space-s);
-      border-inline-start: var(--line-thin) var(--signal-clash-style) var(--signal-clash);
+    .ag-row--past .ag-row__what,
+    .ag-row--past .ag-row__hh {
+      color: var(--text-muted);
     }
-    .ag__clash {
-      margin: 0;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-xl);
-      text-transform: uppercase;
+
+    /* THE CLASH (ADR-332 § 6, rule 23): its red, its rule's style and its
+       sentence; on a row and on a folded line, with «Quién falta» off too. */
+    .ag-clash {
+      flex-basis: 100%;
+      font-size: var(--text-s);
+      font-weight: var(--signal-urgent-weight);
       color: var(--signal-clash);
     }
-    .ag__away {
-      padding: 0;
+    /* The rule hangs in the ficha's margin: the row's columns stay in line. */
+    .ag-row--clash .ag-row__door {
+      margin-inline-start: calc(-1 * (var(--space-xs) + var(--line-thick)));
+      padding-inline-start: var(--space-xs);
+      border-inline-start: var(--line-thick) var(--signal-clash-style) var(--signal-clash);
     }
-    .ag__away--door {
+
+    /* THE THREAD OF THE TRIP: a rule down the tray at the city's edge, the
+       trip's words beside it; an option's thread is dashed and leans. */
+    .ag-leg {
+      margin: 0;
+      padding-inline-start: var(--ag-thread);
+    }
+    .ag-leg__door {
       display: block;
+      inline-size: 100%;
+      min-block-size: var(--touch-target);
+      padding: var(--space-xs) 0 var(--space-xs) var(--space-m);
       border: 0;
+      border-inline-start: var(--line-hairline) solid var(--border-color-dark);
+      background: none;
+      font: inherit;
+      font-size: var(--text-m);
+      text-align: start;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .ag-leg--guess .ag-leg__door {
+      border-inline-start-style: dashed;
+    }
+    .ag-leg__arrow {
+      margin-inline-end: var(--space-xs);
+    }
+    .ag-tray > .ag-leg:first-of-type .ag-leg__door,
+    .ag-tray__head + .ag-leg .ag-leg__door {
+      padding-block-start: 0;
+    }
+
+    /* ── «DESPUÉS» · one line each ── */
+    .ag-line {
+      display: grid;
+      grid-template-columns: 4.5rem calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto; /* the date's column: «17 a 21» */
+      column-gap: var(--space-s);
+      align-items: baseline;
+      inline-size: 100%;
+      min-block-size: var(--touch-target);
+      padding: var(--space-s) 0;
+      border: 0;
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+      background: none;
+      font: inherit;
+      text-align: start;
+      color: inherit;
+      cursor: pointer;
+    }
+    .ag-line--tour {
+      padding-inline: var(--space-s);
+      border: 0;
+      border-radius: var(--radius-l);
+      background: var(--bg-light);
+    }
+    .ag-line--clash {
+      border-inline-start: var(--line-thick) var(--signal-clash-style) var(--signal-clash);
+    }
+    .ag-line--past {
+      color: var(--text-muted);
+    }
+    .ag-line__date {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .ag-line__mark {
+      display: flex;
+      align-self: center;
+    }
+    .ag-line__main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+    }
+    .ag-line__strong {
+      font-size: var(--text-m);
+      font-weight: var(--lead-weight);
+      color: var(--text-color);
+      overflow-wrap: anywhere;
+    }
+    .ag-line--past .ag-line__strong {
+      color: var(--text-muted);
+    }
+    .ag-line__strong b {
+      font-weight: inherit;
+    }
+    .ag-line__sub {
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      overflow-wrap: anywhere;
+    }
+    .ag-line__hot {
+      font-size: var(--text-s);
+    }
+    .ag-line__end {
+      color: var(--text-muted);
+    }
+    .ag-line__hh {
+      font-family: var(--font-display);
+      font-size: var(--text-l);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      color: var(--text-color);
+    }
+
+    /* The holes and the absences: the margin's voice, faint, no box. */
+    .ag-quiet {
+      margin: 0;
+      padding-block: var(--space-xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      letter-spacing: var(--tracking-m);
+      color: var(--text-faint);
+    }
+    .ag-away {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      inline-size: 100%;
+      min-block-size: var(--touch-target);
+      border: 0;
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
       background: none;
       text-align: start;
       cursor: pointer;
     }
-    .ag__away--door:hover .away-line__who {
+    .ag-away.away-line--tent {
+      border-block-start-style: dashed;
+    }
+    .ag-away:hover {
       color: var(--text-color);
-    }
-    @media (pointer: coarse) {
-      .ag__away--door {
-        min-block-size: var(--touch-target);
-      }
-    }
-
-    /* Three free nights or more: one line, where they begin. */
-    .ag__free {
-      margin: 0;
-      padding: var(--space-s) 0 var(--space-s) var(--ag-date);
-      border-block-end: var(--line-hairline) solid var(--border-color-light);
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-      color: var(--text-faint);
-    }
-    .ag__free {
-      --ag-date: 4.5rem;
-    }
-
-    /* THE VERB WAITS TO BE NEEDED, under the pointer. */
-    .ag__do {
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-      color: var(--text-faint);
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity var(--duration-fast);
-    }
-    .ag__it:hover .ag__do,
-    .ag__do:focus-visible {
-      opacity: 1;
-    }
-    .ag__do:hover {
-      color: var(--text-color);
-    }
-    .ag__do:disabled {
-      cursor: default;
-      opacity: 0.4;
-    }
-
-    /* ── THE MARGIN ── */
-    .ag__marg {
-      position: relative;
-      grid-column: 2;
-      grid-row: 1;
-      padding: var(--space-s) 0 var(--space-s) var(--space-s);
-      border-inline-start: var(--line-hairline) solid var(--border-color-dark);
-    }
-    /* A margin that holds only the `＋` takes no column: it waits at the foot
-       of the date, in a row of its own under the date's, which the things
-       span. Pinned to the day's foot instead, a day of one or two lines (a
-       phone's, always) put it on the number (Marco, 17-11). */
-    .ag__day--lone > .ag__rows {
-      grid-row: 1 / span 2;
-    }
-    .ag__day--lone > .ag__marg {
-      grid-column: 1;
-      grid-row: 2;
-      align-self: end;
-      justify-self: start;
-      /* It borrows the date's air below the number: the day grows by the
-         ＋ alone, and only where the things are shorter than the date. */
-      margin-block-start: calc(-1 * var(--space-s));
-      padding: 0;
-      border: 0;
-    }
-    .ag__fold {
-      /* A tap target on a phone (Neon M1): the token is 44px there, 0 here. */
-      min-block-size: var(--touch-target);
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-      color: var(--text-color);
-      cursor: pointer;
-    }
-    /* The folded line stays in ink even with a step overdue (S1: one amber
-       per screen, and the row's own «falta» has it); opened, the overdue
-       step says it in amber. */
-    .ag__card {
-      padding-block-start: var(--space-2xs);
-      border-block-start: var(--line-thin) solid var(--info);
-    }
-    .ag__card[data-severity='people'] {
-      border-block-start-color: var(--signal-clash);
-    }
-    .ag__card + .ag__card,
-    .ag__card + .ag__note {
-      margin-block-start: var(--space-s);
-    }
-    .ag__card-eyebrow {
-      margin: 0 0 var(--space-2xs);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-xl);
-      text-transform: uppercase;
-      color: var(--info);
-    }
-    .ag__card[data-severity='people'] .ag__card-eyebrow {
-      color: var(--signal-clash);
-    }
-    .ag__card-say {
-      margin: 0 0 var(--space-xs);
-      font-size: var(--text-s);
-      line-height: 1.35;
-      color: var(--text-color);
-    }
-    .ag__card-side {
-      display: flex;
-      align-items: center;
-      gap: var(--space-xs);
-      margin: 0 0 var(--space-2xs);
-      min-inline-size: 0;
-    }
-    .ag__card-venue {
-      font-size: var(--text-s);
-      color: var(--text-muted);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .ag__card-time {
-      margin-inline-start: auto;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      color: var(--text-faint);
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-
-    /* THE POST-IT (ADR-093): serif italic, a hand in the margin. */
-    .ag__note {
-      position: relative;
-      padding-block: var(--space-2xs);
-    }
-    .ag__note-body {
-      margin: 0;
-      padding-inline-end: var(--space-s);
-      font-family: var(--font-display);
-      font-style: italic;
-      font-size: var(--text-s);
-      line-height: 1.4;
-      color: var(--text-muted);
-      white-space: pre-wrap;
-      overflow-wrap: anywhere;
-    }
-    .ag__note-x {
-      position: absolute;
-      inset-inline-end: 0;
-      inset-block-start: var(--space-2xs);
-      padding: 0;
-      border: 0;
-      background: none;
-      font-size: var(--text-xs);
-      line-height: 1;
-      color: var(--text-faint);
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity var(--duration-fast);
-    }
-    .ag__note:hover .ag__note-x,
-    .ag__note-x:focus-visible {
-      opacity: 1;
-    }
-    .ag__note-x:hover {
-      color: var(--text-color);
-    }
-    .ag__note-input {
-      display: block;
-      inline-size: 100%;
-      padding: 0;
-      border: 0;
-      background: none;
-      resize: none;
-      font-family: var(--font-display);
-      font-style: italic;
-      font-size: var(--text-s);
-      line-height: 1.4;
-      color: var(--text-color);
-    }
-    .ag__note-input:focus {
-      outline: none;
-    }
-    .ag__note-input::placeholder {
-      color: var(--text-faint);
-    }
-    .ag__note-anchor,
-    .ag__note-anchorword {
-      margin: var(--space-2xs) 0 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-xl);
-      text-transform: uppercase;
-      color: var(--text-faint);
-    }
-    .ag__note-anchor {
-      cursor: pointer;
-      max-inline-size: 100%;
-    }
-    .ag__note-anchor--space {
-      text-transform: none;
-    }
-    .ag__note-add {
-      min-inline-size: var(--touch-target);
-      min-block-size: var(--touch-target);
-      padding: 0;
-      border: 0;
-      background: none;
-      font-size: var(--text-s);
-      line-height: 1;
-      color: var(--text-faint);
-      cursor: pointer;
-      opacity: 0;
-      transition: opacity var(--duration-fast);
-    }
-    .ag__day:hover .ag__note-add,
-    .ag__note-add:focus-visible {
-      opacity: 1;
-    }
-    .ag__note-add:hover {
-      color: var(--text-color);
-    }
-    .ag__sentinel {
-      block-size: var(--line-hairline);
     }
 
     @media (max-width: 47.999rem) {
-      /* Ficha de día (tarea 148): on a phone, each agenda day wears the day-tile
-         card of «Lo que viene» — big serif day number, weekday + month beside it,
-         then its 1–2 rows stacked cleanly inside one card, no 4th Planner tab. */
-      .ag {
-        --ag-margin: 0;
-        gap: var(--space-s);
+      .ag-line {
+        grid-template-columns: 3.75rem calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto; /* «sáb 12» at 390 */
       }
-      .ag__month {
-        margin-block-end: var(--space-2xs);
+      .ag-tray {
+        padding: var(--space-xs);
       }
-      .ag__day:not(.ag__day--open) {
-        display: flex;
-        flex-direction: column;
-        padding: var(--space-s) var(--space-m);
-        background: var(--bg-ultra-light);
-        border: var(--line-hairline) solid var(--border-color-light);
-        border-radius: var(--radius-l);
-      }
-      .ag__day--week:not(.ag__day--open) {
-        border-block-start: var(--line-hairline) solid var(--border-color-light);
-      }
-      .ag__day--today:not(.ag__day--open) {
-        border-color: var(--today-ink);
-      }
-      .ag__head {
-        flex-direction: row;
-        align-items: baseline;
-        gap: var(--space-xs);
-        inline-size: 100%;
-        padding: 0 0 var(--space-xs);
-        border-block-end: var(--line-hairline) solid var(--border-color-light);
-      }
-      .ag__num {
-        order: -1;
-      }
-      .ag__mo {
-        display: inline;
-      }
-      .ag__rows {
-        margin-inline-start: 0;
-        padding-block: var(--space-xs) 0;
-      }
-      .ag__free {
-        --ag-date: 0;
-        padding-inline: var(--space-xs);
-      }
-      .ag__marg {
-        padding: var(--space-xs) 0 0;
-        border: 0;
-      }
-      .ag__marg:empty {
-        display: none;
-      }
-      .ag__note-add {
-        opacity: 1;
+      .ag-stop {
+        padding-inline: var(--space-s);
       }
     }
   }
