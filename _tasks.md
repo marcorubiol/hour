@@ -95,6 +95,10 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [x] 226 (en main 03-12) Temporada no pinta el renglón de un espacio sin ninguna fecha en la temporada (Marco, 03-12): con «Todo», el espacio personal vacío doblaba la altura y los doce meses no cabían en el móvil. Carril `claude/planner-flecos`.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
+## El marco (Marco, 2026-12-03)
+
+- [ ] 227 Tu cara dentro del campo de buscar también en escritorio, como en la isla del móvil (ADR-305, ADR-306): al final del campo, con su anillo de casa y el punto de presencia, y abre tu cuenta. Sale del pie del raíl. Carril `claude/marco-cara` (Opus); ADR al integrar.
+
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 
 Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el nivel más amplio donde sigue siendo verdad (Sala · Espectáculo · Bolo · Función · Viaje · Estancia · Otro evento · Jornada calculada). Vocabulario: **«Hilo»** (nunca «chat»). Tres voces visuales: normal (confirmado), cursiva (propuesto/opción), **azul `--suggest-*` + Aplicar** (propuesta de la app). Residencia queda como evento propio sin forzarla a bolo.
