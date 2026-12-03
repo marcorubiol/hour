@@ -32,8 +32,32 @@
     hit: boolean;
   }
 
+  /** THE BOARD (ADR-336): one line of several, on one row. */
+  export interface RouteLaneVM {
+    seg: RouteSegVM | null;
+    /** Its tour's sunk ground behind its days, in its own column. */
+    tray: { start: boolean; end: boolean } | null;
+    /** By person, «Quién falta» on: their absence down their own line. */
+    away: RouteAwayVM | null;
+    tramo: RouteTramoVM | null;
+  }
+
+  /** A line's head (ADR-336): a person's face and name, a show's mark, «sin reparto». */
+  export interface RouteHeadVM {
+    key: string;
+    kind: 'show' | 'guest' | 'person' | 'nocast';
+    /** The whole name: heard, and the title. */
+    name: string;
+    /** What is written under the face («Pau»). */
+    word: string;
+    accent?: string | null;
+    initials?: string | null;
+  }
+
   export interface RouteRowVM extends RouteFrameRow {
     seg: RouteSegVM | null;
+    /** The Board's lines on this row, in the heads' order (none on the Ruta). */
+    lanes?: RouteLaneVM[];
     tramo: RouteTramoVM | null;
     tray: { start: boolean; end: boolean } | null;
     closed: { start: boolean; end: boolean } | null;
@@ -72,6 +96,8 @@
    * The geometry is `$lib/route-line`; the words the Agenda's (`AgendaList`).
    */
   import type { Snippet } from 'svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
+  import IdentityMark from '$lib/components/IdentityMark.svelte';
 
   interface Props {
     rows: RouteRowVM[];
@@ -92,21 +118,29 @@
     /** What opens in place after a row. */
     piece: Snippet<[string]>;
     onTramo: (key: string, from: Element) => void;
+    /** THE BOARD (ADR-336): several lines on the same rows, a head each. Absent, the Ruta's one line. */
+    heads?: RouteHeadVM[];
+    /** What closes the heads' row (the Board's «+N»). */
+    headsAside?: Snippet;
+    /** The heads' row, as a whole, for a screen reader («Por persona»). */
+    headsLabel?: string;
   }
 
-  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo }: Props = $props();
+  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo, heads, headsAside, headsLabel }: Props = $props();
+  let board = $derived(heads !== undefined);
   const uid = $props.id();
 
   /* A rule per absence lane between the line and what is said (a `repeat()`
      cannot count from a custom property). */
   let columns = $derived(
-    `[wd] auto [n] auto [line] var(--route-lane) ${'[away] var(--route-away-lane) '.repeat(awayLanes)}[say] minmax(0, 1fr) [hh] auto`,
+    `[wd] auto [n] auto ${board ? '[line] var(--route-board-lane) '.repeat(Math.max(1, heads!.length)) : '[line] var(--route-lane) '}${'[away] var(--route-away-lane) '.repeat(awayLanes)}[say] minmax(0, 1fr) [hh] auto`,
   );
 
   /* GRID ROWS: a day each, a month's name before its 1st, a piece after the
      row it opens from. Counted once so a tramo can span its rows. */
   let placed = $derived.by(() => {
-    let r = 1;
+    // The Board's heads take the first row.
+    let r = board ? 2 : 1;
     return rows.map((row) => {
       const month = row.monthTurn ? r++ : 0;
       const at = r++;
@@ -116,7 +150,36 @@
   });
 </script>
 
-<ol class="rt" style:grid-template-columns={columns} data-testid="agenda-route">
+{#snippet seg(s: RouteSegVM)}
+  <i
+    class="rt__seg rt__seg--{s.kind}"
+    class:rt__seg--s={s.start}
+    class:rt__seg--e={s.end}
+    class:rt__seg--held={s.held}
+    class:rt__seg--clash={s.clash}
+    style:--rt-tone={s.tone}
+    data-testid="route-seg"
+  ></i>
+{/snippet}
+
+<ol class="rt" class:rt--board={board} style:grid-template-columns={columns} data-testid="agenda-route">
+  {#if heads}
+    <!-- THE HEADS (ADR-336): a face and a first name, a show's mark; the face only here, never in a 19 px row (rule 7). -->
+    <li class="rt__heads" aria-label={headsLabel} data-testid="board-heads">
+      {#each heads as h, k (h.key)}
+        <span class="rt__head rt__head--{h.kind}" style:grid-column={`line ${k + 1}`} title={h.name} data-testid="board-head">
+          {#if h.kind === 'person'}
+            <Avatar size="2xs" home name={h.name} decorative />
+          {:else if h.kind === 'show' && h.initials}
+            <IdentityMark mini accent={h.accent ?? undefined} name={h.name} initials={h.initials} />
+          {/if}
+          {#if h.kind !== 'show' || !h.initials}<span class="rt__head-word fade-end" aria-hidden={h.kind === 'person' ? undefined : 'true'}>{h.word}</span>{/if}
+          <span class="visually-hidden">{h.name}</span>
+        </span>
+      {/each}
+      {#if headsAside}<span class="rt__heads-aside">{@render headsAside()}</span>{/if}
+    </li>
+  {/if}
   {#each placed as { row, month, at, after } (row.day)}
     {#if month}
       <li class="rt__month" style:grid-row={month} data-month={row.day.slice(0, 7)}>{monthWord(row.day)}</li>
@@ -140,24 +203,40 @@
         class:rt__bg--tray={Boolean(row.tray)}
         class:rt__bg--tray-s={row.tray?.start}
         class:rt__bg--tray-e={row.tray?.end}
+        class:rt__bg--closed={board && Boolean(row.closed)}
         aria-hidden="true"
       ></span>
       <span class="rt__wd" aria-hidden="true">{initial(row.day)}</span>
       <span class="rt__n">{Number(row.day.slice(8, 10))}</span>
-      <span class="rt__rail" class:rt__rail--closed={Boolean(row.closed)} class:rt__rail--cs={row.closed?.start} class:rt__rail--ce={row.closed?.end} aria-hidden="true">
-        {#if row.seg}
-          {@const s = row.seg}
-          <i
-            class="rt__seg rt__seg--{s.kind}"
-            class:rt__seg--s={s.start}
-            class:rt__seg--e={s.end}
-            class:rt__seg--held={s.held}
-            class:rt__seg--clash={s.clash}
-            style:--rt-tone={s.tone}
-            data-testid="route-seg"
-          ></i>
-        {/if}
-      </span>
+      {#if row.lanes}
+        {#each row.lanes as lane, k (k)}
+          <span
+            class="rt__rail"
+            class:rt__rail--tray={Boolean(lane.tray)}
+            class:rt__rail--ts={lane.tray?.start}
+            class:rt__rail--te={lane.tray?.end}
+            style:grid-column={`line ${k + 1}`}
+            data-testid="board-cell"
+            aria-hidden="true"
+          >
+            {#if lane.away}
+              <i
+                class="rt__lane-away"
+                class:rt__away--s={lane.away.start}
+                class:rt__away--e={lane.away.end}
+                class:rt__away--tent={lane.away.tentative}
+                class:rt__away--hit={lane.away.hit}
+                data-testid="route-away"
+              ></i>
+            {/if}
+            {#if lane.seg}{@render seg(lane.seg)}{/if}
+          </span>
+        {/each}
+      {:else}
+        <span class="rt__rail" class:rt__rail--closed={Boolean(row.closed)} class:rt__rail--cs={row.closed?.start} class:rt__rail--ce={row.closed?.end} aria-hidden="true">
+          {#if row.seg}{@render seg(row.seg)}{/if}
+        </span>
+      {/if}
       {#each row.aways as a, k (k)}
         {#if a}
           <span
@@ -213,6 +292,23 @@
           data-testid="route-tramo"
           onclick={(e) => onTramo(tr.key, e.currentTarget)}
         ></button>
+      {/if}
+      {#if row.lanes && !row.today}
+        {#each row.lanes as lane, k (k)}
+          {#if lane.tramo}
+            {@const tr = lane.tramo}
+            <button
+              type="button"
+              class="rt__door rt__lane-door"
+              style:--rows={tr.rows}
+              style:grid-column={`line ${k + 1}`}
+              aria-label={tr.label}
+              aria-expanded={tr.open}
+              data-testid="board-tramo"
+              onclick={(e) => onTramo(tr.key, e.currentTarget)}
+            ></button>
+          {/if}
+        {/each}
       {/if}
     </li>
     {#if after}
@@ -337,6 +433,38 @@
     /* The company closed: the hatch on the line, its days (`--closed-hatch`). */
     .rt__rail--closed {
       background: var(--closed-hatch);
+    }
+    .rt__rail > * {
+      grid-area: 1 / 1;
+    }
+    /* THE BOARD (ADR-336): each line's tour is its own sunk ground, in its
+       own column, so who is on tour reads down the line; the company closed
+       is the row's hatch, across every line. */
+    .rt__rail--tray {
+      --rt-paper: var(--tour-tray);
+      background-color: var(--tour-tray);
+    }
+    .rt__rail--ts {
+      border-start-start-radius: var(--radius-s);
+      border-start-end-radius: var(--radius-s);
+    }
+    .rt__rail--te {
+      border-end-start-radius: var(--radius-s);
+      border-end-end-radius: var(--radius-s);
+    }
+    .rt__row--full .rt__rail--tray {
+      --rt-paper: var(--surface-focus);
+      background-color: transparent;
+    }
+    .rt__bg--closed {
+      background: var(--closed-hatch);
+    }
+    /* By person, «Quién falta» on: the absence down that person's own line,
+       under the bar of a show it would cut (the clash's ring says that). */
+    .rt__lane-away {
+      justify-self: center;
+      inline-size: 0;
+      border-inline-start: var(--line-thick) solid var(--text-muted);
     }
     .rt__seg {
       display: block;
@@ -497,6 +625,10 @@
     .rt__tramo {
       grid-column: line / -1;
     }
+    /* On the Board each line's tramo is its own door; the row's, its words and hour. */
+    .rt--board .rt__tramo {
+      grid-column: say / -1;
+    }
     .rt__door--today {
       grid-column: 1 / -1;
       margin-inline: calc(-1 * var(--space-xs));
@@ -513,6 +645,53 @@
       padding-block: var(--space-2xs);
     }
 
+    /* THE HEADS (ADR-336): stuck under the title row, as the Month's weekday
+       axis, so a line keeps its name down the month. */
+    .rt__heads {
+      grid-row: 1;
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      align-items: end;
+      position: sticky;
+      inset-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
+      z-index: 2;
+      padding-block: var(--space-xs);
+      border-block-end: var(--line-hairline) solid var(--border-color-light);
+      background: var(--body-bg-color);
+    }
+    .rt__head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: var(--space-2xs);
+      justify-self: center;
+      min-inline-size: 0;
+    }
+    .rt__head-word {
+      max-inline-size: calc(var(--route-board-lane) + var(--space-xs));
+      font-size: var(--text-2xs);
+      line-height: 1.2;
+      white-space: nowrap;
+      color: var(--text-muted);
+    }
+    /* «sin reparto» is said whole (Hour does not abbreviate): it is the last
+       line, and its word reads on into the words' column. */
+    .rt__head--nocast,
+    .rt__head--guest {
+      justify-self: start;
+      align-items: start;
+    }
+    .rt__head--nocast .rt__head-word,
+    .rt__head--guest .rt__head-word {
+      max-inline-size: none;
+      font-style: italic;
+    }
+    .rt__heads-aside {
+      grid-column: say / -1;
+      justify-self: end;
+      align-self: center;
+    }
     .rt__month {
       grid-column: 1 / -1;
       align-self: end;

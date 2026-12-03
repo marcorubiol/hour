@@ -169,6 +169,8 @@ export type BlackoutBandVM = {
   hit?: boolean;
   /** Whose closure: two companies with the same name are still two. */
   workspaceId?: string;
+  /** Whose absence (null for the company): the Board puts it down that person's line (ADR-336). */
+  personId?: string | null;
 };
 
 /**
@@ -228,6 +230,8 @@ export type ClashVM = {
   who?: string;
   /** The whole company is out (a closure), not a person. */
   company?: boolean;
+  /** Whom it is about: the Board rings that person's line (ADR-336). */
+  person_ids?: string[];
 };
 
 /**

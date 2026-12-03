@@ -57,10 +57,11 @@
   import { dayKeyInTz, statusWord } from '$lib/planner';
   import { byClock, quietTail } from '$lib/agenda-items';
   import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
-  import { cityKey, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
-  import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine } from '$lib/route-line';
+  import { cityKey, partFirst, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, type RouteFrameRow, type RouteLine } from '$lib/route-line';
+  import type { BoardLine, LaneAxis } from '$lib/board-route';
   import { mergeClosures } from '$lib/month-strip';
-  import AgendaRoute, { type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
+  import AgendaRoute, { type RouteHeadVM, type RouteLaneVM, type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
   import { dayAgenda } from '$lib/day-agenda';
   import { dayHead } from '$lib/day-head';
   import { pulseSlipContext } from '$lib/pulse-feeds.svelte';
@@ -137,6 +138,8 @@
     onDateOpen?: (d: DateEvent, from?: Element) => void;
     /** LA RUTA (ADR-332 § 5): the Agenda folded, a day per row on a line. */
     folded?: boolean;
+    /** EL TABLERO (ADR-336): the Ruta with a line per show or per person (`$lib/board-route`). */
+    board?: { axis: LaneAxis; lines: readonly BoardLine[]; label: string; aside?: Snippet } | null;
   }
 
   const L = appLocale();
@@ -176,7 +179,10 @@
     endBeyond,
     onDateOpen,
     folded = false,
+    board = null,
   }: Props = $props();
+  /** The Board is the Ruta drawn several times: it is always folded. */
+  let routed = $derived(folded || board !== null);
 
   /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 25-11-2026): it unfolds where
      it was touched and folds back. None for a reader who asked for less. */
@@ -350,8 +356,10 @@
 
   // ── The clash (ADR-332 § 6): said always, never colour alone ──────────
   /** «falta Pau Serra» on a firm row of that day; null without one. */
+  const firmOn = (day: string, ids: ReadonlySet<string>) =>
+    firmClash(clashesByDay?.get(day) ?? [], ids, (id) => performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed');
   function clashOn(day: string, ids: ReadonlySet<string>): string | null {
-    const c = firmClash(clashesByDay?.get(day) ?? [], ids, (id) => performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed');
+    const c = firmOn(day, ids);
     if (!c) return null;
     if (c.severity === 'people') return t('planner.agenda_clash_two', L, { who: c.who ?? '' });
     return c.company ? t('planner.bar_closed', L) : t('planner.agenda_clash_out', L, { who: c.who ?? '' });
@@ -611,7 +619,7 @@
   /** The pieces open on the route, by the row they open after. */
   let routePieces = $derived.by(() => {
     const out = new Map<string, RoutePiece[]>();
-    if (!folded || days.length === 0) return out;
+    if (!routed || days.length === 0) return out;
     const first = days[0]!;
     const last = days[days.length - 1]!;
     const put = (day: string, p: RoutePiece) => {
@@ -631,7 +639,7 @@
   });
   let routeFrameRows = $derived(routeFrame(days, todayIso));
   let routeLanes = $derived.by(() => {
-    if (!folded) return null;
+    if (!routed) return null;
     const breaks = routeBreaks(routeFrameRows, routePieces.keys());
     const closures = mergeClosures(blackouts.filter((b) => b.company)).map((c) => ({ id: c.id ?? c.from, from: c.from, to: c.to }));
     const people = showAbsences ? blackouts.filter((b) => !b.company) : [];
@@ -662,25 +670,99 @@
     const next = k >= 0 ? parts[k + 1] : undefined;
     return next?.t === 'stop' ? cityOf(next, rowsByDay(next.marks).flatMap((d) => d.rows)) || leg.to : leg.to;
   }
+  /** What one line holds on one row, read by the open Agenda's own rules. */
+  function markAt(line: RouteLine, i: number, f: RouteFrameRow) {
+    const cell = line.marks[i] ?? null;
+    const m = cell?.item ?? null;
+    const dayRows = m?.t === 'stop' ? rowsOn(m.stop.marks, f.day) : [];
+    const off = m?.t === 'stop' && dayRows.length > 0 && dayRows.every((r) => r.kind === 'date' && r.date.kind === 'day_off');
+    const lm = m?.t === 'leg' ? legMode(m.leg) : null;
+    /* THE ROW IS ONE THING (revisión 220, A1): its bar, its words and its
+       hour are the day's main thing, by the open Agenda's own rule. */
+    const main = m?.t === 'stop' ? mainOf(dayRows) : (lm?.row ?? null);
+    const ids = new Set(dayRows.flatMap((r) => (r.kind === 'perf' ? [r.perf.id] : [])));
+    const held_ = m?.t === 'stop' ? (main ? held(main.slip) : false) : legLeans(lm?.row ?? null);
+    /* TODAY IS HOY'S (revisión 220, A5): with nothing left of it, its piece
+       says «Nada previsto» and its bar is not drawn; one rule, `dayAgenda`'s. */
+    const quietToday = f.today && !head;
+    const segOf = (clash: boolean): RouteRowVM['seg'] =>
+      m && !off && !quietToday
+        ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash, tone: main?.slip.project ? accentVarFor(main.slip.project) : null }
+        : null;
+    return { cell, m, dayRows, off, lm, main, ids, held_, segOf };
+  }
+
+  // ── EL TABLERO (ADR-336): the Ruta, a line per show or per person ────
+  /* Each line is the plan of its own rows, by the same rule (`planTours`):
+     its tours, its stops, its trips, on the same rows. What is said on the
+     right is the whole Ruta's; a line's tramo opens the same piece the
+     Ruta's would, in its place. */
+  let boardLanes = $derived.by(() => {
+    if (!board || !routeLanes) return null;
+    const breaks = routeBreaks(routeFrameRows, routePieces.keys());
+    const people = board.axis === 'person' && showAbsences ? blackouts.filter((b) => !b.company) : [];
+    return board.lines.map((ln) => {
+      const sub = { ...input, performances: livePerfs.filter((p) => ln.ids.has(p.id)), dates: liveDates.filter((d) => ln.ids.has(d.id)) };
+      const { marks, names } = tourMarks(sub, { tourLines, everyone: true });
+      const mine = ln.kind === 'person' ? people.filter((b) => b.personId === ln.id) : [];
+      return {
+        ln,
+        line: routeLine(days, planTours(marks, names), { breaks }),
+        away: mine.length ? (packSpans(days, mine.map((b) => ({ key: b.id, first: b.from, last: b.to, item: b })), breaks)[0] ?? null) : null,
+      };
+    });
+  });
+  /** The piece a line's tramo opens: the whole Ruta's entry that holds it (a person's days of a tour open the tour). */
+  function wholeOf(e: PlanEntry): PlanEntry | null {
+    const day = partFirst(e);
+    if (e.t === 'leg') {
+      return (
+        plan.entries.find((x) => x.t === 'leg' && x.day === e.day && x.to === e.to) ??
+        plan.entries.find((x) => x.t === 'tour' && x.parts.some((p) => p.t === 'leg' && p.day === e.day && p.to === e.to)) ??
+        holding(day)
+      );
+    }
+    if (e.t === 'tour') return plan.entries.find((x) => x.t === 'tour' && x.key === e.key && x.first <= day && day <= x.last) ?? holding(day);
+    const ref = e.marks.find((m) => m.ref)?.ref?.id;
+    return plan.entries.find((x) => x.t !== 'leg' && holds(x, day) && x.marks.some((m) => m.ref?.id === ref)) ?? holding(day);
+  }
+  function laneAt(b: NonNullable<typeof boardLanes>[number], i: number, f: RouteFrameRow, say: RouteRowVM['say']): RouteLaneVM {
+    const { cell, m, off, ids, segOf } = markAt(b.line, i, f);
+    /* THE CLASH IS SEEN ALWAYS (ADR-332 § 6), by the Ruta's rule; by person,
+       only on the line of whom it is about (or on every line, the company closed). */
+    const c = m?.t === 'stop' ? firmOn(f.day, ids) : null;
+    const mineClash = Boolean(c) && (board!.axis !== 'person' || c!.company === true || (b.ln.id !== null && (c!.person_ids ?? []).includes(b.ln.id)));
+    const whole = cell?.head && m && !off && !f.today ? wholeOf(markOpens(m)) : null;
+    const tray = b.line.trays[i];
+    const a = b.away?.[i];
+    return {
+      seg: segOf(mineClash),
+      tray: tray ? { start: tray.start, end: tray.end } : null,
+      away: a ? { start: a.start, end: a.end, tentative: a.item.tentative, hit: Boolean(a.item.hit) } : null,
+      tramo: whole
+        ? {
+            key: entryKey(whole),
+            rows: cell!.rows,
+            label: `${b.ln.name} · ${shortDay(f.day)}${say ? ` · ${say.text}` : ''}`,
+            open: whole.t !== 'leg' && routeIsOpen(whole),
+          }
+        : null,
+    };
+  }
+  let boardHeads = $derived(
+    board?.lines.map(
+      (l): RouteHeadVM => ({ key: l.key, kind: l.kind, name: l.name, word: l.word, accent: l.project ? accentVarFor(l.project) : null, initials: l.project?.initials ?? null }),
+    ),
+  );
+
   let routeRows = $derived.by((): RouteRowVM[] => {
     if (!routeLanes) return [];
     const { line, aways } = routeLanes;
     const lastDay = days[days.length - 1] ?? '';
     return routeFrameRows.map((f, i) => {
-      const cell = line.marks[i] ?? null;
-      const m = cell?.item ?? null;
-      const dayRows = m?.t === 'stop' ? rowsOn(m.stop.marks, f.day) : [];
-      const off = m?.t === 'stop' && dayRows.length > 0 && dayRows.every((r) => r.kind === 'date' && r.date.kind === 'day_off');
-      const lm = m?.t === 'leg' ? legMode(m.leg) : null;
-      /* THE ROW IS ONE THING (revisión 220, A1): its bar, its words and its
-         hour are the day's main thing, by the open Agenda's own rule. */
-      const main = m?.t === 'stop' ? mainOf(dayRows) : (lm?.row ?? null);
-      const clash = m?.t === 'stop' ? clashOn(f.day, new Set(dayRows.flatMap((r) => (r.kind === 'perf' ? [r.perf.id] : [])))) : null;
-      const held_ = m?.t === 'stop' ? (main ? held(main.slip) : false) : legLeans(lm?.row ?? null);
+      const { cell, m, dayRows, off, lm, main, ids, held_, segOf } = markAt(line, i, f);
+      const clash = m?.t === 'stop' ? clashOn(f.day, ids) : null;
       const opens = m ? markOpens(m) : null;
-      /* TODAY IS HOY'S (revisión 220, A5): with nothing left of it, its piece
-         says «Nada previsto» and its bar is not drawn; one rule, `dayAgenda`'s. */
-      const quietToday = f.today && !head;
       let say: RouteRowVM['say'] = null;
       if (cell?.head && m) {
         if (m.t === 'stop') say = routeSay(m.stop, main, dayRows);
@@ -708,17 +790,17 @@
         Math.max(0, line.arrive[i]! - 1);
       return {
         ...f,
-        seg:
-          m && !off && !quietToday
-            ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash: Boolean(clash), tone: main?.slip.project ? accentVarFor(main.slip.project) : null }
-            : null,
+        // On the Board the lines draw what the one line drew; the words and the hour stay the whole Ruta's.
+        seg: boardLanes ? null : segOf(Boolean(clash)),
+        lanes: boardLanes?.map((b) => laneAt(b, i, f, say)),
         tramo:
           cell?.head && m && !off && opens && !f.today
             ? { key: entryKey(opens), rows: cell.rows, label: `${shortDay(f.day)} · ${say?.text ?? (opens.t === 'tour' ? list(opens.cities) : '')}`, open: opens.t !== 'leg' && routeIsOpen(opens) }
             : null,
-        tray: line.trays[i] ? { start: line.trays[i]!.start, end: line.trays[i]!.end } : null,
+        tray: !boardLanes && line.trays[i] ? { start: line.trays[i]!.start, end: line.trays[i]!.end } : null,
         closed: closed ? { start: closed.start, end: closed.end } : null,
-        aways: aways.map((lane) => {
+        // By person, each absence goes down its person's line; by show, beside them, as on the Ruta.
+        aways: (board?.axis === 'person' ? [] : aways).map((lane) => {
           const a = lane[i];
           return a ? { start: a.start, end: a.end, tentative: a.item.tentative, hit: Boolean(a.item.hit) } : null;
         }),
@@ -1134,10 +1216,13 @@
     <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 
-  {#if folded}
+  {#if routed}
     <AgendaRoute
       rows={routeRows}
-      awayLanes={routeLanes?.aways.length ?? 0}
+      awayLanes={board?.axis === 'person' ? 0 : (routeLanes?.aways.length ?? 0)}
+      heads={boardHeads}
+      headsAside={board?.aside}
+      headsLabel={board?.label}
       initial={routeInitial}
       monthWord={routeMonth}
       today={routeToday}
