@@ -150,8 +150,6 @@
     also?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
-    /** Calm (ADR-139 § 5): the weather's line stays, never in amber. */
-    calm?: boolean;
     /** A project's preparation list: what is still open of today's performance, said aloud (tarea 215). */
     listOf?: (projectId: string) => Preparation | undefined;
     locale: Locale;
@@ -182,7 +180,6 @@
     me = null,
     also = [],
     stays = [],
-    calm = false,
     listOf,
     locale,
   }: Props = $props();
@@ -786,8 +783,8 @@
   let wxLine = $derived(weatherWords(wxPicks, { locale, hour: (ms, tz) => hour(new Date(ms).toISOString(), tz), voice: wxVoice, tomorrow: wxTomorrow }));
   /* Grey, unless it is the screen's hurry: rain or wind today within three
      hours, never in calm (`$lib/signal`, one amber per screen). */
-  const wxClaim = urgentClaim(() => (!calm && wxLine && weatherHurries(wxPicks, now.getTime(), wxTomorrow) ? 0 : null));
-  let wxAmber = $derived(Boolean(wxLine) && !calm && weatherHurries(wxPicks, now.getTime(), wxTomorrow) && wxClaim.holds);
+  const wxClaim = urgentClaim(() => (!calm.on && wxLine && weatherHurries(wxPicks, now.getTime(), wxTomorrow) ? 0 : null));
+  let wxAmber = $derived(Boolean(wxLine) && !calm.on && weatherHurries(wxPicks, now.getTime(), wxTomorrow) && wxClaim.holds);
 
   // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-297) ──────────────────
   /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),

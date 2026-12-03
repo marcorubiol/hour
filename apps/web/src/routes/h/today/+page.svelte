@@ -1627,7 +1627,6 @@
           {me}
           also={alsoToday}
           stays={hoyStays}
-          calm={calm.on}
           {listOf}
           {locale}
         />
