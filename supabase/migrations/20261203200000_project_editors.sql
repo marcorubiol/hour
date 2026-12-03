@@ -1,4 +1,4 @@
--- 227 · Quién edita un espectáculo (ADR-333; Marco, 03-12: «la 1»).
+-- 227 · Quién edita un espectáculo (ADR-334; Marco, 03-12: «la 1»).
 --
 -- Editan un espectáculo quienes tienen Coordinació o Direcció en él
 -- (`edit:project_meta`, es decir `membership.can_edit_meta` en el nivel
@@ -124,7 +124,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- 227 (ADR-333): Coordinació o Direcció en el espectáculo, u owner/admin del
+  -- 227 (ADR-334): Coordinació o Direcció en el espectáculo, u owner/admin del
   -- espacio; el rol `member` del espacio ya no basta.
   IF NOT private.model_has_permission(p_project_id, 'edit:project_meta', v_caller) THEN
     RAISE EXCEPTION 'caller lacks permission to edit project %', p_project_id
@@ -206,7 +206,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- 227 (ADR-333): quien edita el espectáculo o sus funciones, como `line_insert`.
+  -- 227 (ADR-334): quien edita el espectáculo o sus funciones, como `line_insert`.
   IF NOT (private.model_has_permission(p_project_id, 'edit:performance', v_caller)
           OR private.model_has_permission(p_project_id, 'edit:project_meta', v_caller)) THEN
     RAISE EXCEPTION 'caller lacks permission to add a line to project %', p_project_id
@@ -299,7 +299,7 @@ BEGIN
   )
   RETURNING * INTO v_project;
 
-  -- 227 (ADR-333): quien lo crea empieza con Direcció. Owner y admin ya lo
+  -- 227 (ADR-334): quien lo crea empieza con Direcció. Owner y admin ya lo
   -- editan todo por el espacio: no se les añade fila.
   IF NOT private.model_has_workspace_role(p_workspace_id, v_caller, ARRAY['owner', 'admin']::public.membership_role[]) THEN
     INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at, invited_by)
@@ -374,7 +374,7 @@ BEGIN
   END IF;
 
   -- 20261022150000: un guest no crea tareas (no las lee).
-  -- 227 (ADR-333): y nadie cuelga una tarea de lo que no ve.
+  -- 227 (ADR-334): y nadie cuelga una tarea de lo que no ve.
   IF v_workspace_id IS NULL OR NOT public.is_workspace_internal_member(v_workspace_id)
      OR NOT private.caller_sees_anchor(p_project_id, p_line_id, p_performance_id, NULL) THEN
     -- Not-found and no-membership collapse (no existence oracle).
@@ -456,7 +456,7 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- 227 (ADR-333): nadie cuelga una nota de lo que no ve.
+  -- 227 (ADR-334): nadie cuelga una nota de lo que no ve.
   IF v_workspace_id IS NULL OR NOT public.is_workspace_member(v_workspace_id)
      OR NOT private.caller_sees_anchor(p_project_id, p_line_id, p_performance_id, p_date_id) THEN
     RAISE EXCEPTION 'anchor not found' USING ERRCODE = '42501';

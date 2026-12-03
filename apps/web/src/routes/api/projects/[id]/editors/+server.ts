@@ -1,5 +1,5 @@
 /**
- * Quién edita un espectáculo (227, ADR-333).
+ * Quién edita un espectáculo (227, ADR-334).
  *
  *   GET  → `project_editors`: quién lo edita, si quien llama puede editarlo y
  *          si puede dar o quitar el derecho (404 si no ve el espectáculo).

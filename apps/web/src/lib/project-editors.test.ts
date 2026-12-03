@@ -29,7 +29,7 @@ const data = (over: Partial<ProjectEditors> = {}): ProjectEditors => ({
   ...over,
 });
 
-describe('project editors (227, ADR-333)', () => {
+describe('project editors (227, ADR-334)', () => {
   it('edits only when the database says so; loading or an error is no', () => {
     expect(canEditShow(undefined)).toBe(false);
     expect(canEditShow(null)).toBe(false);

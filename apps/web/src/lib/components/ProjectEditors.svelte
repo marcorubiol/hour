@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * «Quién lo edita» (227, ADR-333): en la ficha del espectáculo, quién tiene
+   * «Quién lo edita» (227, ADR-334): en la ficha del espectáculo, quién tiene
    * Coordinació o Direcció en él y quién lo edita por administrar el espacio.
    * Quien puede (admin, o Direcció aquí) da el derecho a un miembro del espacio,
    * cambia su paquete o lo quita (baja a Equip: sigue viéndolo). Lo que no

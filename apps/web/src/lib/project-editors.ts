@@ -1,5 +1,5 @@
 /**
- * Quién edita un espectáculo (227, ADR-333): lo que dice `project_editors`
+ * Quién edita un espectáculo (227, ADR-334): lo que dice `project_editors`
  * (20261203200000). Editan quienes tienen Coordinació o Direcció en él y el
  * owner o admin del espacio; el papel en la compañía no cuenta. Lo da o lo
  * quita el admin o quien tiene Direcció en ese espectáculo.

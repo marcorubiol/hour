@@ -14,7 +14,7 @@ import {
 } from './_helpers';
 
 /**
- * 227 (ADR-333): quién edita un espectáculo (`20261203200000_project_editors`).
+ * 227 (ADR-334): quién edita un espectáculo (`20261203200000_project_editors`).
  *
  * Fija:
  * - editan el espectáculo (`update_project`, `create_line`) quien tiene
@@ -46,7 +46,7 @@ interface Editors {
   candidates: { user_id: string; preset: string | null }[];
 }
 
-describe.skipIf(!envReady() || !limitedEnvReady())('quién edita un espectáculo (227, ADR-333)', () => {
+describe.skipIf(!envReady() || !limitedEnvReady())('quién edita un espectáculo (227, ADR-334)', () => {
   let admin: string;
   let adminId: string;
   let limited: string;
@@ -179,7 +179,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('quién edita un espectáculo
     const e = await editorsAs(limited, projectId);
     expect(e.data).toMatchObject({ can_edit: true, can_grant: false });
     expect(e.data!.editors.find((x) => x.user_id === limitedId)).toMatchObject({ via: 'show', preset: 'coordinacio', is_me: true, can_remove: false });
-    // Coordinació is not who grants (ADR-333): neither up nor down.
+    // Coordinació is not who grants (ADR-334): neither up nor down.
     expect((await setEditor(limited, projectId, limitedId, 'direccio')).status).toBe(403);
     expect((await setEditor(limited, projectId, limitedId, 'equip')).status).toBe(403);
     // The admin sees them as removable.

@@ -91,7 +91,7 @@
 
   // 217 (ADR-328): «al aire libre», the show's; its performances follow unless they say otherwise.
   const queryClient = useQueryClient();
-  // Who edits the show (227, ADR-333): Coordinació or Direcció on it, or the space's owner/admin. The database
+  // Who edits the show (227, ADR-334): Coordinació or Direcció on it, or the space's owner/admin. The database
   // says so (`project_editors`); the role in the space does not. Until it answers, nothing is offered.
   const editorsQuery = createQuery(ownedStore(() => projectEditorsQueryOptions(project?.id)));
   let canEditProject = $derived(canEditShow($editorsQuery.data));
@@ -331,7 +331,7 @@
   {/if}
 
   {#if project && $editorsQuery.data}
-    <!-- «Quién lo edita» (227, ADR-333): Coordinació, Direcció, and the space's admins. -->
+    <!-- «Quién lo edita» (227, ADR-334): Coordinació, Direcció, and the space's admins. -->
     <ProjectEditors projectId={project.id} projectName={project.name} data={$editorsQuery.data} {locale} />
   {/if}
 </article>

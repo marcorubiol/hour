@@ -29,7 +29,7 @@ import {
  * - anon and a session of another space neither read nor write them;
  * - a `viewer` of the space and a guest of one bolo read them and write
  *   neither them nor the show's (`update_project`, which since 227 asks for
- *   Coordinació or Direcció on the show: ADR-333).
+ *   Coordinació or Direcció on the show: ADR-334).
  *
  * Corre SOLO después de aplicar la migración. Autolimpiante: una función ZZZ
  * en `zzz-e2e-collab` (espacio `playwright`), borrada al final, y el
@@ -208,7 +208,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     if (boloId) await pgRpc('delete_bolo', adminJwt, { p_bolo_id: boloId });
   });
 
-  /** Neither the performance's columns nor the show's flag move. Since 227 (ADR-333) `update_project` asks for
+  /** Neither the performance's columns nor the show's flag move. Since 227 (ADR-334) `update_project` asks for
       Coordinació or Direcció on the show, not the role in the space: the bolo guest is a `member` of the space too,
       and still cannot touch the show. */
   async function cannotWrite(token: string, perfId: string, projectId: string) {
