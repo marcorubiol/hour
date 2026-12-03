@@ -357,8 +357,10 @@
   }
   // Another performance in the same sheet, or the sheet closed: nothing of this one stays. Its
   // hour, a turn still waiting (saved there it would land on the other performance), the camera.
+  // Through a derived: the prop reads the whole performance, which is another object after each save; its id is not.
+  let shownId = $derived(performanceId);
   $effect.pre(() => {
-    void performanceId;
+    void shownId;
     return () => {
       if (turnTimer) clearTimeout(turnTimer);
       turnTimer = null;

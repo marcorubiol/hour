@@ -103,6 +103,7 @@
 
   let { point, day, tz, loadInAt, startMs, loadOutAt, atMs = $bindable(), from, to, motionOk = true, facing = null, onface, onclose, locale }: Props = $props();
   const t = tHere();
+  const uid = $props.id();
 
   type Step = 'ask' | 'starting' | 'live' | 'denied' | 'nocompass' | 'nomotion';
   // Where it opens is decided once, when it opens.
@@ -258,7 +259,9 @@
     };
     document.addEventListener('visibilitychange', away);
     window.addEventListener('pagehide', onPageHide);
+    window.addEventListener('keydown', onKey, true);
     return () => {
+      window.removeEventListener('keydown', onKey, true);
       document.removeEventListener('visibilitychange', away);
       window.removeEventListener('pagehide', onPageHide);
       stop();
@@ -364,6 +367,7 @@
       disc: onScreen && disc ? { ...disc, label: sunLabel, spot: { x: sunRight ? disc.x + 24 : disc.x - 24, y: disc.y + 5, anchor: sunRight ? 'start' : 'end' } } : null,
       say,
       aim,
+      clear,
       horizon: horizon.length > 1 ? `M${horizon.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L')}` : '',
     };
   });
@@ -381,11 +385,21 @@
   /** What takes the focus inside, in order: the dialog keeps Tab within itself. */
   function stops(): HTMLElement[] {
     const all = root?.querySelectorAll<HTMLElement>('button, input, summary') ?? [];
-    return Array.from(all as unknown as HTMLElement[]).filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
+    // `checkVisibility` leaves out what a closed <details> folds away (it still has boxes, and Tab skips it).
+    return Array.from(all as unknown as HTMLElement[]).filter((el) => !(el as HTMLButtonElement).disabled && el.checkVisibility());
   }
 
+  /**
+   * Heard on the window before anyone else (capture): Esc closes the camera
+   * and nothing under it. It opens over a sheet, a modal <dialog> that would
+   * take the same Esc as its own and close with it.
+   */
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') return onclose();
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      return onclose();
+    }
     if (e.key !== 'Tab') return;
     const list = stops();
     if (!list.length) return;
@@ -397,8 +411,6 @@
     }
   }
 </script>
-
-<svelte:window onkeydown={onKey} />
 
 <div
   class="cam"
@@ -424,6 +436,11 @@
 
   {#if step === 'live' && drawn}
     <svg class="cam__draw" viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+      <!-- Nothing is drawn under the foot: an arc and its dots through the veil crossed the words on it. -->
+      <defs>
+        <clipPath id="{uid}-sky"><rect x="0" y="0" width={drawn.clear.right} height={drawn.clear.bottom} /></clipPath>
+      </defs>
+      <g clip-path="url(#{uid}-sky)">
       {#if drawn.horizon}<path class="cam__horizon" d={drawn.horizon} />{/if}
       {#if drawn.day}<path class="cam__arc cam__arc--day" d={drawn.day} />{/if}
       {#if drawn.show}<path class="cam__arc" d={drawn.show} />{/if}
@@ -436,6 +453,7 @@
       {#if drawn.disc}
         <text class="cam__label cam__label--mark" x={drawn.disc.spot.x} y={drawn.disc.spot.y} text-anchor={drawn.disc.spot.anchor}>{drawn.disc.label}</text>
       {/if}
+      </g>
     </svg>
   {/if}
 
