@@ -391,17 +391,7 @@ export function hollowCount(
   for (const x of tile?.all ?? []) {
     if (x.ref.of !== 'performance') continue;
     const row = x.ref.row as PerformanceEvent;
-    const list = row.project?.id ? o.listOf?.(row.project.id) : undefined;
-    // «Sin bolo» is the money's, said in Cuentas: not before a trip.
-    for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') add(x, BEFORE_OF[m.kind], 1);
-    for (const m of manualOpenSoon(row, today, list)) add(x, 'hand', 1, m.name);
-    // Who is on the list and has not said «voy» nor «no voy» (ADR-256),
-    // when the project's list asks for the team at all.
-    if (row.status === 'confirmed' && thingOn(list, 'team')) {
-      const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
-      const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
-      if (open > 0) add(x, 'unanswered', open);
-    }
+    for (const b of beforeOf(row, today, row.project?.id ? o.listOf?.(row.project.id) : undefined)) add(x, b.what, b.n, b.name);
   }
   const u = tile?.urgent && o.urgentDay === next.day ? tile.urgent : null;
   // The urgent thing goes first; a hand thing is matched by its name, so a
@@ -417,6 +407,26 @@ export function hollowCount(
     rank: amber ? dayDiff(u!.day, today) : null,
     door: before.length === 0 ? null : (amber ? u!.item : null) ?? firstOpen,
   };
+}
+
+/**
+ * What is still open of one performance, in the kinds «Antes» says, most
+ * urgent kind first: the one rule (`missingSoon`, ADR-211 § 3), its hand
+ * things, and who is on the list without a «voy» nor a «no voy» (ADR-256)
+ * when the project's list asks for the team. «Sin bolo» is the money's, said
+ * in Cuentas. The hollow piece counts it for the next day (`hollowCount`);
+ * the day said aloud names the first one of today (`$lib/day-voice`).
+ */
+export function beforeOf(row: PerformanceEvent, today: string, list: Preparation | undefined): BeforeItem[] {
+  const out: BeforeItem[] = [];
+  for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') out.push({ what: BEFORE_OF[m.kind], n: 1 });
+  for (const m of manualOpenSoon(row, today, list)) out.push({ what: 'hand', n: 1, name: m.name });
+  if (row.status === 'confirmed' && thingOn(list, 'team')) {
+    const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
+    const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
+    if (open > 0) out.push({ what: 'unanswered', n: open });
+  }
+  return out.sort((a, b) => BEFORE_ORDER.indexOf(a.what) - BEFORE_ORDER.indexOf(b.what));
 }
 
 /**
