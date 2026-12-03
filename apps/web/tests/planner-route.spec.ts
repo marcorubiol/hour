@@ -7,10 +7,10 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 /**
  * LA RUTA, THE AGENDA FOLDED (ADR-332 § 5, tarea 220): «Plegar» / «Abrir»
- * beside the drawing's word, remembered per device; folded, a vertical line,
+ * beside the drawing's words, remembered per device; folded, a vertical line,
  * a day per row at one height (the time is distance), the tour the sunk
- * ground behind its days. A finger touches the tramo, not the row, and it
- * opens in place the open Agenda's own ficha or tray; touched again it folds.
+ * ground behind its days. The whole row of a tramo is its door, and it opens
+ * in place the open Agenda's own ficha or tray; touched again it folds.
  * The clash is seen with «Quién falta» off; a month fits a phone's screen.
  *
  * Plants the Agenda's fortnight (`agenda-fixture.ts`) so there is always a
@@ -19,14 +19,14 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 const FOLD_KEY = 'hour:planner:agenda-folded';
 
-/** `folded` null leaves the remembered fold alone (a reload must read it back). */
-async function route(page: Page, folded: 'on' | null = 'on') {
+/** `folded` null leaves the remembered fold alone (a reload must read it back); `whoOut` keeps «Quién falta» as set. */
+async function route(page: Page, folded: 'on' | 'off' | null = 'on', whoOut = false) {
   await page.addInitScript(
-    ([key, value]) => {
+    ([key, value, keep]) => {
       if (value) localStorage.setItem(key, value);
-      localStorage.setItem('hour:planner:who-out', 'off');
+      if (!keep) localStorage.setItem('hour:planner:who-out', 'off');
     },
-    [FOLD_KEY, folded] as const,
+    [FOLD_KEY, folded, whoOut] as const,
   );
   await page.goto('/h/planner?view=agenda&scope=s:playwright');
   await waitForLoaded(page);
@@ -99,21 +99,87 @@ test.describe('the route (ADR-332 § 5)', () => {
     await expect(page.locator('.rt__piece')).toHaveCount(0);
   });
 
-  test('THE TRAMO IS TOUCHED, NOT DRAWN FAT: 44 PX OF REACH ON A COARSE POINTER (rule 21)', async ({ browser }) => {
+  test('THE WHOLE ROW IS THE DOOR, AND NO DOOR COVERS ITS NEIGHBOUR (rule 21, its written exception)', async ({ browser }) => {
+    // A 19 px row so a month fits a phone: a tramo's reach is its rows, as wide as the row (revisión 220, A2).
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await ctx.newPage();
     await route(page);
-    const reach = await page.evaluate(() => {
-      const b = document.querySelector<HTMLElement>('[data-testid="route-tramo"]');
-      if (!b) return null;
-      const r = b.getBoundingClientRect();
-      const after = getComputedStyle(b, '::after');
-      return { drawn: r.width, reach: r.width - 2 * parseFloat(after.left || '0') };
+    const doors = await page.evaluate(() => {
+      const hit = (el: Element | null) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return at?.closest('button')?.getAttribute('data-testid') ?? null;
+      };
+      const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="route-row"]')];
+      const out = [];
+      for (const row of rows) {
+        const b = row.querySelector<HTMLElement>('[data-testid="route-tramo"], [data-testid="route-today"]');
+        if (!b) continue;
+        row.querySelector('.rt__bg')?.scrollIntoView({ block: 'center' });
+        const r = b.getBoundingClientRect();
+        const after = getComputedStyle(b, '::after');
+        out.push({
+          day: row.dataset.row,
+          top: r.top + scrollY,
+          bottom: r.bottom + scrollY,
+          pseudo: after.content !== 'none' && after.content !== 'normal' && after.position === 'absolute',
+          words: hit(row.querySelector('.rt__say')),
+          hour: hit(row.querySelector('.rt__hh')),
+          own: b.getAttribute('data-testid'),
+        });
+      }
+      return out;
     });
-    expect(reach, 'no tramo on the route').not.toBeNull();
-    expect(reach!.drawn).toBeLessThan(44);
-    expect(reach!.reach).toBeGreaterThanOrEqual(44);
+    expect(doors.length, 'no door on the route').toBeGreaterThan(0);
+    for (const d of doors) {
+      expect(d.pseudo, `${d.day}: a reach drawn past its rows`).toBe(false);
+      expect(d.words, `${d.day}: touching its words does nothing`).toBe(d.own);
+      if (d.own === 'route-tramo') expect(d.hour, `${d.day}: touching its hour does nothing`).toBe(d.own);
+    }
+    const sorted = [...doors].sort((a, b) => a.top - b.top);
+    for (let i = 1; i < sorted.length; i++) {
+      expect(sorted[i].top, `${sorted[i - 1].day} reaches over ${sorted[i].day}`).toBeGreaterThanOrEqual(sorted[i - 1].bottom - 0.5);
+    }
     await ctx.close();
+  });
+
+  test('«IR A HOY» BRINGS TODAY BACK INTO VIEW ON THE ROUTE, UNDER THE STUCK TITLE', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await ctx.newPage();
+    await route(page);
+    await page.evaluate(() => window.scrollBy(0, 2400));
+    await page.waitForTimeout(600);
+    await page.getByRole('button', { name: /^(Go to today|Ir a hoy)$/ }).click();
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const top = Math.max(0, ...['.cal__toolbar', '.cal .lenshead'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0));
+          const r = document.querySelector('[data-testid="route-row"].rt__row--today .rt__bg')?.getBoundingClientRect();
+          return r ? r.top >= top - 1 && r.bottom <= innerHeight : false;
+        }),
+      )
+      .toBe(true);
+    await ctx.close();
+  });
+
+  test('OPENED AGAIN, THE AGENDA IS AS IT WAS: TODAY ON TOP, NO «BEFORE» GROWN', async ({ page }) => {
+    await route(page, 'off');
+    const before = await page.getByTestId('agenda-before').count();
+    await page.getByTestId('agenda-fold').click();
+    await expect(page.getByTestId('agenda-route')).toBeVisible();
+    await page.getByTestId('agenda-fold').click();
+    await expect(page.getByTestId('agenda-today')).toBeVisible();
+    await expect(page.getByTestId('agenda-before')).toHaveCount(before);
+    await expect(page.getByTestId('agenda-fold')).toHaveAttribute('aria-label', /agenda/i);
+  });
+
+  test('EVERY ROW THE SAME HEIGHT, WITH «QUIÉN FALTA» ON TOO: NO FACE IN A 19 PX ROW (rule 7)', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('hour:planner:who-out', 'on'));
+    await route(page, 'on', true);
+    const hs = await page.locator('[data-testid="route-row"]:not(.rt__row--today) .rt__bg').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height * 10) / 10))]);
+    expect(hs, 'rows of more than one height').toHaveLength(1);
+    await expect(page.locator('[data-testid="agenda-route"] [data-testid="route-away-name"] .avatar')).toHaveCount(0);
   });
 
   test('THE CLASH IS SEEN WITH «QUIÉN FALTA» OFF: ITS RING, ITS STYLE AND ITS SENTENCE (ADR-332 § 6)', async ({ page }) => {
