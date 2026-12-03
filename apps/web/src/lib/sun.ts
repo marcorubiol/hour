@@ -240,6 +240,85 @@ export function readSun(q: {
   return { at: q.atMs, sun, wind: windOf(sun.azimuth), low: sun.altitude < LOW_ALT, side, until, untilSet, next };
 }
 
+export interface GlareSpan {
+  side: 'audience' | 'stage';
+  from: number;
+  until: number;
+  /** It ends because the sun sets (`until` is then the sunset itself). */
+  untilSet: boolean;
+  /** It lasts from the first minute asked to the last. */
+  whole: boolean;
+}
+
+export interface ShowSun {
+  /** `night`: no sun at any minute; `high`: sun, never low; `low`: low at some minute (only then can it dazzle). */
+  light: 'night' | 'high' | 'low';
+  /** Where the low sun stands: the middle of its bearings, and how wide they spread. */
+  low: { azimuth: number; spread: number } | null;
+  /** When it is in someone's eyes, in order. Empty without `facing`. */
+  glare: GlareSpan[];
+}
+
+/**
+ * The verdict on a span (the performance, from its start to its end, not
+ * from the load-in: nobody sits there yet): is there sun, is it ever low,
+ * and from when to when it is in the audience's eyes or the stage's.
+ * Minute by minute, as `readSun` looks ahead.
+ */
+export function showSun(q: { fromMs: number; toMs: number; lat: number; lng: number; facing: number | null; setMs?: number | null }): ShowSun {
+  const glare: GlareSpan[] = [];
+  const toMs = Math.min(q.toMs, q.fromMs + DAY_MS);
+  if (!(toMs >= q.fromMs)) return { light: 'night', low: null, glare };
+  let open: { side: 'audience' | 'stage'; from: number } | null = null;
+  let up = false;
+  let [east, north, lows] = [0, 0, 0];
+  const lowAz: number[] = [];
+  for (let at = q.fromMs; ; at = Math.min(at + 60_000, toMs)) {
+    const sun = sunAt(at, q.lat, q.lng);
+    if (sun.altitude > SUNSET_ALT) {
+      up = true;
+      if (sun.altitude < LOW_ALT) {
+        east += Math.sin(sun.azimuth * RAD);
+        north += Math.cos(sun.azimuth * RAD);
+        lows++;
+        lowAz.push(sun.azimuth);
+      }
+    }
+    const side = sunSide(sun, q.facing);
+    const now = glares(side) ? side : null;
+    if (open && open.side !== now) {
+      const atSet = q.setMs != null && Math.abs(at - q.setMs) <= 120_000;
+      glare.push({ ...open, until: atSet ? q.setMs! : at, untilSet: atSet, whole: false });
+      open = null;
+    }
+    if (now && !open) open = { side: now, from: at };
+    if (at >= toMs) break;
+  }
+  if (open) glare.push({ ...open, until: toMs, untilSet: false, whole: open.from === q.fromMs });
+  if (!lows) return { light: up ? 'high' : 'night', low: null, glare };
+  const azimuth = norm360(Math.atan2(east, north) / RAD);
+  return { light: 'low', low: { azimuth, spread: 2 * Math.max(...lowAz.map((a) => bearingGap(a, azimuth))) }, glare };
+}
+
+/**
+ * What Hour proposes when the low sun is in someone's eyes: the nearest way
+ * for the audience to look that keeps it at one side all through (square to
+ * the middle of its bearings), to 5°. Null when the low sun sweeps too wide
+ * for any side to hold it.
+ */
+export function sideFacing(low: { azimuth: number; spread: number }, facing: number): number | null {
+  // The side is what is neither within FACE_GAP ahead nor behind: 90° ± (90 − FACE_GAP), less the rounding.
+  if (low.spread / 2 > 90 - FACE_GAP - 3) return null;
+  const round = (deg: number) => norm360(Math.round(deg / 5) * 5);
+  const [a, b] = [round(low.azimuth + 90), round(low.azimuth - 90)];
+  return bearingGap(a, facing) <= bearingGap(b, facing) ? a : b;
+}
+
+/** A turn from one bearing to another: degrees, positive clockwise (to the right of whoever looks), −180..180. */
+export function turnBetween(from: number, to: number): number {
+  return ((norm360(to - from) + 180) % 360) - 180;
+}
+
 /**
  * The window the view draws: from the load-in (else the start) to the end
  * (else start + 2 h), stretched to the sunset when the sun sets within an
@@ -326,57 +405,4 @@ export function sunMarks(q: {
   const near = 3 * 3_600_000;
   if (q.setMs != null && q.setMs >= q.win.from - near && q.setMs <= q.win.to + near) put('set', q.setMs);
   return out;
-}
-
-/**
- * The glare on the plan: the ring between the horizon and `LOW_ALT`, within
- * `FACE_GAP` of where the audience looks. Only that band dazzles; above it
- * the sun heats (the sentence says «alto»), so the wedge never reaches the
- * zenith. An SVG path around the plan's centre, horizon radius `r`.
- */
-export function glareSector(facing: number, r: number): string {
-  const inner = (r * (90 - LOW_ALT)) / 90;
-  const at = (deg: number, rad: number) => `${(rad * Math.sin(deg * RAD)).toFixed(1)} ${(-rad * Math.cos(deg * RAD)).toFixed(1)}`;
-  const [a, b] = [facing - FACE_GAP, facing + FACE_GAP];
-  return `M${at(a, r)} A${r} ${r} 0 0 1 ${at(b, r)} L${at(b, inner)} A${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${at(a, inner)} Z`;
-}
-
-/** A box on the plan: left, top, right, bottom (y down, as SVG). */
-export type Box = [number, number, number, number];
-
-export interface PlanLabel {
-  key: string;
-  /** Where the text starts (`start`) or ends (`end`), on its baseline. */
-  x: number;
-  y: number;
-  /** Its size on the plan. */
-  w: number;
-  h: number;
-  anchor: 'start' | 'end';
-}
-
-const boxOf = (l: PlanLabel): Box => (l.anchor === 'start' ? [l.x, l.y - l.h, l.x + l.w, l.y] : [l.x - l.w, l.y - l.h, l.x, l.y]);
-/** Two boxes closer than `pad`: words that touch read as one («21h25Puesta»). */
-const meet = (a: Box, b: Box, pad: number) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;
-const inside = (a: Box, b: Box) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
-
-/**
- * Labels that sit neither on each other nor on what is already written
- * (`taken`: the words «Público» and «Escena»), and inside `bounds`. In
- * order, each is tried on its side, then turned to the other, then a line
- * above or below; one that fits nowhere is left to the list below the
- * plan, which still says it.
- */
-export function placeLabels<T extends PlanLabel>(labels: T[], taken: Box[], bounds: Box, pad = 2): T[] {
-  const boxes = [...taken];
-  const kept: T[] = [];
-  for (const l of labels) {
-    const other = l.anchor === 'start' ? 'end' : 'start';
-    const tries = [0, -(l.h + pad), l.h + pad].flatMap((dy) => [{ ...l, y: l.y + dy }, { ...l, y: l.y + dy, anchor: other }] as T[]);
-    const fit = tries.find((c) => inside(boxOf(c), bounds) && !boxes.some((b) => meet(b, boxOf(c), pad)));
-    if (!fit) continue;
-    boxes.push(boxOf(fit));
-    kept.push(fit);
-  }
-  return kept;
 }

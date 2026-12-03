@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
-  placeLabels,
   bearingFrom,
   bearingGap,
   defaultStart,
-  glareSector,
   polar,
   readSun,
+  showSun,
+  sideFacing,
   sunArc,
   sunAt,
   sunDay,
   sunMarks,
   sunSide,
   sunWindow,
+  turnBetween,
   SUNSET_ALT,
   wholeHours,
   windOf,
@@ -259,29 +260,75 @@ describe('the marks', () => {
     const early = sunMarks({ lat, lng, loadInMs: null, startMs: Date.parse('2026-07-10T08:00:00Z'), loadOutMs: null, setMs: set, win: { from: Date.parse('2026-07-10T08:00:00Z'), to: Date.parse('2026-07-10T10:00:00Z') } });
     expect(early.map((m) => m.key)).toEqual(['start']);
   });
+});
 
-  it('keeps the glare as a band between the horizon and the low sun', () => {
-    const d = glareSector(0, 100);
-    // Both arcs: the horizon (r 100) and the low line (r 72.2): never the centre.
-    expect(d).toContain('A100 100');
-    expect(d).toContain('A72.2 72.2');
-    expect(d).not.toContain('L0 0');
+describe('the verdict on the performance', () => {
+  // The Grec, Barcelona, 10 July 2027: start 21h, end 22h20 (CEST), the sun sets about 21h26 a little north of west.
+  const lat = 41.3707;
+  const lng = 2.1567;
+  const day = sunDay('2027-07-10', lat, lng);
+  const from = Date.parse('2027-07-10T19:00:00Z');
+  const to = Date.parse('2027-07-10T20:20:00Z');
+
+  it('says from when to when the sun is in the audience’s eyes, ending at the sunset', () => {
+    const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: 300, setMs: day.set });
+    expect(v.light).toBe('low');
+    expect(v.glare).toHaveLength(1);
+    expect(v.glare[0]).toMatchObject({ side: 'audience', from, until: day.set, untilSet: true, whole: false });
+    expect(windOf(v.low!.azimuth)).toBe('nw');
+    expect(v.low!.spread).toBeLessThan(10);
   });
 
-  it('turns a label off a word already written, moves it a line, and drops one that fits nowhere', () => {
-    const l = (key: string, x: number, y: number, anchor: 'start' | 'end') => ({ key, x, y, w: 40, h: 10, anchor });
-    const plan: [number, number, number, number] = [-100, -100, 100, 100];
-    // «Escena» at x 5..40, y −5..5: «Inicio» starting at x 5 would cover it, so it ends there instead.
-    expect(placeLabels([l('inicio', 3, 4, 'start')], [[5, -5, 40, 5]], plan)).toEqual([l('inicio', 3, 4, 'end')]);
-    // Both sides taken on its line: a line up.
-    expect(placeLabels([l('a', 0, 4, 'start')], [[-45, -5, 45, 5]], plan)).toEqual([l('a', 0, -8, 'start')]);
-    // Two labels that would touch («21h25Puesta»): the second moves.
-    const [a, b] = placeLabels([l('a', 0, 0, 'end'), l('b', 1, 0, 'start'), l('c', 1, 0, 'start')], [], plan);
-    expect([a, b]).toEqual([l('a', 0, 0, 'end'), l('b', 1, -12, 'start')]);
-    // Never out of the plan.
-    expect(placeLabels([l('rim', 90, 0, 'start')], [], plan)).toEqual([l('rim', 90, 0, 'end')]);
-    // Hemmed in everywhere: left to the list.
-    expect(placeLabels([l('x', 0, 4, 'start')], [[-60, -30, 60, 30]], plan)).toEqual([]);
+  it('counts the performance only: a glare during the load-in is nobody’s', () => {
+    // From the load-in (17h) the sun is low from 19h or so; the verdict starts at 21h.
+    const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: 300, setMs: day.set });
+    expect(v.glare[0].from).toBe(from);
+  });
+
+  it('says the stage when the audience has it at their back, and nobody with it at one side', () => {
+    expect(showSun({ fromMs: from, toMs: to, lat, lng, facing: 120, setMs: day.set }).glare.map((g) => g.side)).toEqual(['stage']);
+    expect(showSun({ fromMs: from, toMs: to, lat, lng, facing: 30, setMs: day.set }).glare).toEqual([]);
+  });
+
+  it('knows a low sun without knowing where the audience looks', () => {
+    const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: null, setMs: day.set });
+    expect(v.light).toBe('low');
+    expect(v.glare).toEqual([]);
+  });
+
+  it('tells a high sun from a night', () => {
+    const noon = showSun({ fromMs: Date.parse('2027-07-10T11:00:00Z'), toMs: Date.parse('2027-07-10T12:30:00Z'), lat, lng, facing: 180 });
+    expect(noon).toMatchObject({ light: 'high', low: null, glare: [] });
+    const night = showSun({ fromMs: Date.parse('2027-07-10T21:00:00Z'), toMs: Date.parse('2027-07-10T22:30:00Z'), lat, lng, facing: 300 });
+    expect(night).toMatchObject({ light: 'night', low: null, glare: [] });
+  });
+
+  it('marks a glare that lasts the whole performance', () => {
+    const v = showSun({ fromMs: day.set! - 60 * 60_000, toMs: day.set! - 20 * 60_000, lat, lng, facing: 300, setMs: day.set });
+    expect(v.glare).toHaveLength(1);
+    expect(v.glare[0]).toMatchObject({ whole: true, untilSet: false });
+  });
+
+  it('proposes the nearest way to look that leaves the sun at one side all through', () => {
+    const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: 300, setMs: day.set });
+    const turned = sideFacing(v.low!, 300)!;
+    expect(turned % 5).toBe(0);
+    expect(showSun({ fromMs: from, toMs: to, lat, lng, facing: turned, setMs: day.set }).glare).toEqual([]);
+    // From the other half, the other side: it never asks for more than a quarter turn or so.
+    const other = sideFacing(v.low!, 150)!;
+    expect(other).not.toBe(turned);
+    expect(bearingGap(other, 150)).toBeLessThan(bearingGap(turned, 150));
+    expect(showSun({ fromMs: from, toMs: to, lat, lng, facing: other, setMs: day.set }).glare).toEqual([]);
+  });
+
+  it('proposes nothing when the low sun sweeps too wide for a side to hold it', () => {
+    expect(sideFacing({ azimuth: 270, spread: 70 }, 270)).toBeNull();
+  });
+
+  it('says a turn to the right or to the left', () => {
+    expect(turnBetween(300, 30)).toBe(90);
+    expect(turnBetween(30, 300)).toBe(-90);
+    expect(turnBetween(350, 10)).toBe(20);
   });
 });
 

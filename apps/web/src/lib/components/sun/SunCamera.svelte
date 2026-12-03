@@ -42,8 +42,13 @@
    * full screen and, over it, the sun's arc of the performance's day with
    * its hours, the load-in, the start, the end and the sunset, and the sun
    * at the chosen hour, placed by the phone's compass and tilt
-   * (`$lib/sun-camera`). Standing where the stage or the audience would be,
-   * whatever hides the sun at that hour casts the shade.
+   * (`$lib/sun-camera`). Standing where the audience would be, whatever
+   * hides the sun at that hour casts the shade.
+   *
+   * One sentence at the foot always says what is seen or where to turn.
+   * «El público mira hacia aquí» saves where the phone points as where the
+   * audience looks: on site nobody knows where north is, the phone does.
+   * The compass's correction is folded away under its own question.
    *
    * Nothing leaves the phone: the image is never drawn anywhere but the
    * screen, the position is the venue's (or the one already in memory), and
@@ -79,11 +84,15 @@
     to: number;
     /** False when iOS was asked for the motion sensors and said no: nothing opens. */
     motionOk?: boolean;
+    /** Where the audience looks, as saved. */
+    facing?: number | null;
+    /** Saves where the phone points as where the audience looks; absent for who cannot edit. */
+    onface?: (deg: number) => void;
     onclose: () => void;
     locale: Locale;
   }
 
-  let { point, day, tz, loadInAt, startMs, loadOutAt, atMs = $bindable(), from, to, motionOk = true, onclose, locale }: Props = $props();
+  let { point, day, tz, loadInAt, startMs, loadOutAt, atMs = $bindable(), from, to, motionOk = true, facing = null, onface, onclose, locale }: Props = $props();
   const t = tHere();
 
   type Step = 'ask' | 'starting' | 'live' | 'denied' | 'nocompass' | 'nomotion';
@@ -297,11 +306,19 @@
     if (!pose || !w || !h) return null;
     const look = trimPose(pose, trim);
     const inView = (q: { x: number; y: number }) => q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40;
+    const sun = sunAt(atMs, point.lat, point.lng);
+    const disc = up(sun) ? project(sun, look, view) : null;
+    const onScreen = disc && disc.x >= 0 && disc.x <= w && disc.y >= 0 && disc.y <= h;
+    const at = hm(atMs);
+    // The disc says what it is and its hour; a moment it stands on gives it its name («Sol 21h · Inicio») and keeps only its dot.
+    let sunLabel = t('sun.cam_sun', locale, { at });
     const placed: Array<{ key: string; x: number; y: number; label: string; spot: ReturnType<typeof labelSpot>; mark: boolean }> = [];
     for (const m of marks) {
       const q = project(m, look, view);
       if (!q) continue;
-      const label = `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`;
+      const under = onScreen && disc && Math.hypot(q.x - disc.x, q.y - disc.y) < 28;
+      if (under) sunLabel += ` · ${t(`sun.${m.key}`, locale)}`;
+      const label = under ? '' : `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`;
       placed.push({ key: `m${m.at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: true });
     }
     for (const at of wholeHours(today.rise ?? dayFrom, today.set ?? dayFrom + 86_400_000, tz)) {
@@ -313,21 +330,36 @@
       const label = hm(at);
       placed.push({ key: `h${at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: false });
     }
-    const sun = sunAt(atMs, point.lat, point.lng);
-    const disc = up(sun) ? project(sun, look, view) : null;
-    const onScreen = disc && disc.x >= 0 && disc.x <= w && disc.y >= 0 && disc.y <= h;
     const aim = cameraAim(look);
     const horizon = horizonAt(look, view);
+    // Beside the disc, at its height: to its right, to its left near the right edge.
+    const sunRight = disc ? disc.x + 24 + textW(sunLabel) <= w - 10 : true;
+    // What is seen, or where to move the phone to see it: always one sentence.
+    const say = !up(sun)
+      ? t('sun.at_dark', locale, { at })
+      : onScreen
+        ? t('sun.cam_see', locale, { at })
+        : bearingGap(sun.azimuth, aim.heading) > 10
+          ? t('sun.cam_turn', locale, { at, dir: t(`sun.dir.${windOf(sun.azimuth)}`, locale) })
+          : t(sun.altitude > aim.pitch ? 'sun.cam_raise' : 'sun.cam_lower', locale, { at });
     return {
       day: pathOf(dayArc, look),
       show: pathOf(showArc, look),
       placed,
-      disc: onScreen ? disc : null,
-      turn: up(sun) && !onScreen && bearingGap(sun.azimuth, aim.heading) > 10 ? windOf(sun.azimuth) : null,
+      disc: onScreen && disc ? { ...disc, label: sunLabel, spot: { x: sunRight ? disc.x + 24 : disc.x - 24, y: disc.y + 5, anchor: sunRight ? 'start' : 'end' } } : null,
+      say,
       aim,
       horizon: horizon.length > 1 ? `M${horizon.map((p) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L')}` : '',
     };
   });
+
+  /** Where the audience was last said to look from here: the line under the button says it was saved. */
+  let faced = $state<number | null>(null);
+  function face() {
+    if (!drawn || !onface) return;
+    faced = Math.round(drawn.aim.heading) % 360;
+    onface(faced);
+  }
 
   function onKey(e: KeyboardEvent) {
     if (e.key === 'Escape') onclose();
@@ -359,13 +391,16 @@
         <circle class={p.mark ? 'cam__mark' : 'cam__hour'} cx={p.x} cy={p.y} r={p.mark ? 5 : 3} />
         <text class="cam__label" class:cam__label--mark={p.mark} x={p.spot.x} y={p.spot.y} text-anchor={p.spot.anchor}>{p.label}</text>
       {/each}
+      {#if drawn.disc}
+        <text class="cam__label cam__label--mark" x={drawn.disc.spot.x} y={drawn.disc.spot.y} text-anchor={drawn.disc.spot.anchor}>{drawn.disc.label}</text>
+      {/if}
     </svg>
   {/if}
 
   <header class="cam__top" bind:clientHeight={topH}>
     <p class="cam__aim">
       {#if step === 'live' && drawn}
-        {t('sun.cam_heading', locale, { dir: t(`sun.dir.${windOf(drawn.aim.heading)}`, locale), deg: Math.round(drawn.aim.heading) })}
+        {t('sun.cam_heading', locale, { dir: t(`sun.dir.${windOf(drawn.aim.heading)}`, locale) })}
       {:else}
         {t('sun.cam_title', locale)}
       {/if}
@@ -375,7 +410,11 @@
 
   {#if step === 'ask'}
     <div class="cam__card">
-      <p>{t('sun.cam_explain', locale)}</p>
+      <ol class="cam__how">
+        <li>{t('sun.cam_how_1', locale)}</li>
+        <li>{t('sun.cam_how_2', locale)}</li>
+      </ol>
+      <p class="cam__small">{t('sun.cam_how_3', locale)}</p>
       <div class="cam__card-acts">
         <button type="button" class="cam__btn cam__btn--lead" onclick={() => start(true)}>{t('sun.cam_open', locale)}</button>
         <button type="button" class="cam__btn" onclick={onclose}>{t('sun.cam_not_now', locale)}</button>
@@ -392,18 +431,33 @@
 
   {#if step === 'live'}
     <footer class="cam__foot">
-      {#if drawn?.turn}<p class="cam__note" role="status">{t('sun.cam_turn', locale, { dir: t(`sun.dir.${drawn.turn}`, locale) })}</p>{/if}
+      {#if drawn}<p class="cam__say" role="status" data-testid="sun-camera-say">{drawn.say}</p>{/if}
       <label class="cam__row">
         <span>{t('sun.hour', locale)}</span>
         <input type="range" min={from} max={to} step={300_000} bind:value={atMs} />
         <output>{hm(atMs)}</output>
       </label>
-      <label class="cam__row">
-        <span>{t('sun.cam_trim', locale)}</span>
-        <input type="range" min={-20} max={20} step={1} bind:value={trim} />
-        <output>{trim > 0 ? '+' : ''}{trim}°</output>
-      </label>
-      <p class="cam__note">{t(magnetic ? 'sun.cam_drift_magnetic' : 'sun.cam_drift', locale)}</p>
+      {#if onface}
+        <div class="cam__face">
+          <button type="button" class="cam__btn" onclick={face} data-testid="sun-camera-face">{t('sun.cam_face', locale)}</button>
+          <p class="cam__small" role="status">
+            {#if faced != null}
+              {t('sun.cam_faced', locale, { dir: t(`sun.dir.${windOf(faced)}`, locale) })}
+            {:else if facing != null}
+              {t('sun.facing_value', locale, { dir: t(`sun.dir.${windOf(facing)}`, locale) })}
+            {/if}
+          </p>
+        </div>
+      {/if}
+      <details class="cam__fix">
+        <summary>{t('sun.cam_fix', locale)}</summary>
+        <p class="cam__small">{t(magnetic ? 'sun.cam_drift_magnetic' : 'sun.cam_drift', locale)}</p>
+        <label class="cam__row">
+          <span>{t('sun.cam_trim', locale)}</span>
+          <input type="range" min={-20} max={20} step={1} bind:value={trim} />
+          <output>{trim > 0 ? '+' : ''}{trim}°</output>
+        </label>
+      </details>
     </footer>
   {/if}
 </div>
@@ -550,6 +604,39 @@
 
     .cam__card p {
       margin: 0;
+    }
+
+    .cam__how {
+      display: grid;
+      gap: var(--space-s);
+      margin: 0;
+      padding-inline-start: var(--space-m);
+    }
+
+    .cam__small {
+      margin: 0;
+      font-size: var(--text-s);
+      text-shadow: var(--sun-cam-glow);
+    }
+
+    /* The one sentence of the camera: what is seen, or where to turn. */
+    .cam__say {
+      margin: 0;
+      text-wrap: pretty;
+    }
+
+    .cam__face {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs) var(--space-s);
+    }
+
+    .cam__fix summary {
+      min-block-size: var(--touch-target);
+      align-content: center;
+      font-size: var(--text-s);
+      cursor: pointer;
     }
 
     .cam__card-acts {

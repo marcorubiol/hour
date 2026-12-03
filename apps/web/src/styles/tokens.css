@@ -1129,13 +1129,15 @@
     /* ============================================================ */
     /* The sun's disc and arcs on the plan. Ink, never a colour of signal
        (design-system rule 20: the one amber is hurry): the disc full, the
-       performance's arc in ink, the day's a step fainter, the glare a wash. */
+       performance's way in ink, what the audience has ahead a wash, a step
+       darker while the low sun is in it. */
 
     --sun: var(--text-color);
     --sun-arc: var(--text-color);
-    --sun-arc-day: var(--text-faint);
-    --sun-glare: color-mix(in oklch, var(--text-color) 8%, transparent);
-    --sun-plan: 17rem;
+    --sun-glare: color-mix(in oklch, var(--text-color) 5%, transparent);
+    --sun-glare-on: color-mix(in oklch, var(--text-color) 11%, transparent);
+    --sun-plan: 21rem;
+    --sun-plan-text: 0.6875rem; /* in the plan's own units: 11 of its 312 */
     /* Over the camera: white ink with a soft shade, readable on any sky. */
     --sun-cam-ink: var(--white);
     --sun-cam-ground: var(--black);
