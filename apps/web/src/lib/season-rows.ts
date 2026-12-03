@@ -1,9 +1,10 @@
 /**
- * Temporada en renglones (162, Marco 16-11): pure data builder for the
+ * Temporada como año (162, 221; ADR-332 § 7): pure data builder for the
  * Planner's Season zoom. Twelve months starting at `startMonth` (September by
  * default, configurable per workspace); each month is a 31-day strip with one
- * row per company (its stage, ADR-324: a company has no hue), day numbers across the top (weekends
- * marked, today marked), and a word count («16 confirmadas · 6 opciones»).
+ * row per company (its stage, ADR-324: a company has no hue), optional tour
+ * trays (continuous across month boundaries), company-closed days and clashes,
+ * past months/days dimmed, and desktop month counts («8 confirmadas · 2 opciones»).
  */
 
 import { dateStatusFamily } from './date';
@@ -15,12 +16,25 @@ import {
 } from './month-events';
 import { performanceStatusFamily } from './performance';
 import { addDaysIso, dayKeyInTz } from './planner';
+import { planTours, tourMarks, type TourLine } from './tour-strip';
+import type { AvailabilityItem } from './availability';
 import { DEFAULT_SEASON_START_MONTH, normalizeStartMonth, seasonAt } from './season-year';
 import { spaceName } from './utils/identity';
 
 const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 
 export type SeasonCellKind = 'confirmed' | 'option' | 'other';
+
+/** ISO calendar days (`YYYY-MM-DD`) indexed by company (`workspace.id`). */
+export type SeasonDaysByCompany = ReadonlyMap<string, ReadonlySet<string>>;
+
+/** Rounded-end flags for a day inside a company's continuous tour tray. */
+export interface SeasonTourCell {
+  /** True when the previous calendar day is not in this company's tour days. */
+  start: boolean;
+  /** True when the next calendar day is not in this company's tour days. */
+  end: boolean;
+}
 
 export interface SeasonCell {
   iso: string;
@@ -42,8 +56,14 @@ export interface SeasonCompany {
 
 export interface SeasonCompanyRow {
   company: SeasonCompany;
-  /** Indexed by day-of-month (1..31). */
+  /** Event cells indexed by day-of-month (1..31). */
   cells: ReadonlyMap<number, SeasonCell>;
+  /** Tour-tray membership indexed by day-of-month (1..31), continuous across months. */
+  tour: ReadonlyMap<number, SeasonTourCell>;
+  /** Company-closed days of this month (1..31). */
+  closed: ReadonlySet<number>;
+  /** Days with a clash in this month (1..31). */
+  clashes: ReadonlySet<number>;
 }
 
 export interface SeasonDayColumn {
@@ -51,14 +71,18 @@ export interface SeasonDayColumn {
   iso: string;
   isWeekend: boolean;
   isToday: boolean;
-  /** On a phone (390px), numbers show every 5 days (1, 5, 10, 15, 20, 25, 30) plus today. */
-  showOnPhone: boolean;
+  /** Strictly before `todayIso`. */
+  isPast: boolean;
 }
 
 export interface SeasonMonthBlock {
   year: number;
   month: number;
   ym: string;
+  /** Strictly before today's `YYYY-MM`. */
+  isPast: boolean;
+  /** Matches today's `YYYY-MM`. */
+  isCurrent: boolean;
   daysCount: number;
   days: SeasonDayColumn[];
   rows: SeasonCompanyRow[];
@@ -71,6 +95,7 @@ export interface SeasonRowsModel {
   label: string;
   start: string;
   end: string;
+  todayIso: string;
   months: SeasonMonthBlock[];
   companies: SeasonCompany[];
   confirmed: number;
@@ -82,10 +107,6 @@ const pad2 = (n: number) => String(n).padStart(2, '0');
 function isWeekendIso(iso: string): boolean {
   const dow = new Date(`${iso}T12:00:00Z`).getUTCDay();
   return dow === 0 || dow === 6;
-}
-
-function showPhoneNumber(day: number, isToday: boolean): boolean {
-  return isToday || day === 1 || day % 5 === 0;
 }
 
 function addCell(
@@ -142,18 +163,26 @@ export interface BuildSeasonRowsInput {
   }>;
   performances: ReadonlyArray<PerformanceEvent>;
   dates: ReadonlyArray<DateEvent>;
+  /** Optional tour days (`YYYY-MM-DD`) per company id for the sunk tour tray. */
+  tourDaysByCompany?: SeasonDaysByCompany;
+  /** Optional company-closed days (`YYYY-MM-DD`) per company id for diagonal hatching. */
+  closedDaysByCompany?: SeasonDaysByCompany;
+  /** Optional clash days (`YYYY-MM-DD`) per company id for clash markings. */
+  clashDaysByCompany?: SeasonDaysByCompany;
 }
 
 /**
  * Build the 12-month × 31-day × company-row grid for the given season.
  * Cancelled performances and dates are excluded. In calm mode, options and
  * tentative dates are hidden from the rows (though total `options` is still
- * returned so the header can state how many wait outside calm).
+ * returned so the header can state how many wait outside calm). Optional tour,
+ * company-closed and clash day sets draw per company when provided.
  */
 export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
   const startMonth = normalizeStartMonth(input.startMonth ?? DEFAULT_SEASON_START_MONTH);
   const season = seasonAt(input.year, startMonth);
   const calm = Boolean(input.calm);
+  const todayYm = input.todayIso.slice(0, 7);
 
   const companies: SeasonCompany[] = input.workspaces.map((w) => ({
     id: w.id,
@@ -239,20 +268,42 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
         iso,
         isWeekend: isWeekendIso(iso),
         isToday,
-        showOnPhone: showPhoneNumber(day, isToday),
+        isPast: iso < input.todayIso,
       });
     }
 
     const rows: SeasonCompanyRow[] = companies.map((company) => {
       const all = cellsByCompany.get(company.id);
+      const tourSet = input.tourDaysByCompany?.get(company.id);
+      const closedSet = input.closedDaysByCompany?.get(company.id);
+      const clashSet = input.clashDaysByCompany?.get(company.id);
+
       const monthCells = new Map<number, SeasonCell>();
-      if (all) {
-        for (let day = 1; day <= daysCount; day += 1) {
-          const hit = all.get(`${ym}-${pad2(day)}`);
-          if (hit) monthCells.set(day, hit);
+      const monthTour = new Map<number, SeasonTourCell>();
+      const monthClosed = new Set<number>();
+      const monthClashes = new Set<number>();
+
+      for (let day = 1; day <= daysCount; day += 1) {
+        const iso = `${ym}-${pad2(day)}`;
+        const hit = all?.get(iso);
+        if (hit) monthCells.set(day, hit);
+        if (tourSet?.has(iso)) {
+          monthTour.set(day, {
+            start: !tourSet.has(addDaysIso(iso, -1)),
+            end: !tourSet.has(addDaysIso(iso, 1)),
+          });
         }
+        if (closedSet?.has(iso)) monthClosed.add(day);
+        if (clashSet?.has(iso)) monthClashes.add(day);
       }
-      return { company, cells: monthCells };
+
+      return {
+        company,
+        cells: monthCells,
+        tour: monthTour,
+        closed: monthClosed,
+        clashes: monthClashes,
+      };
     });
 
     const mc = monthCounts.get(ym);
@@ -260,6 +311,8 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
       year,
       month,
       ym,
+      isPast: ym < todayYm,
+      isCurrent: ym === todayYm,
       daysCount,
       days,
       rows,
@@ -273,9 +326,60 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
     label: season.label,
     start: season.start,
     end: season.end,
+    todayIso: input.todayIso,
     months,
     companies,
     confirmed: totalConfirmed,
     options: totalOptions,
   };
+}
+
+const addDay = (m: Map<string, Set<string>>, ws: string, iso: string) =>
+  (m.get(ws) ?? m.set(ws, new Set()).get(ws)!).add(iso);
+
+/**
+ * The days of each company's tours, first to last (ADR-332 § 1): the Season's
+ * tray. Which tour is which is `planTours`, the Agenda's rule; a tour belongs
+ * to the company of its project. Released shows and cancelled dates make none.
+ */
+export function seasonTourDays(input: {
+  performances: ReadonlyArray<PerformanceEvent>;
+  dates: ReadonlyArray<DateEvent>;
+  viewerTz: string;
+  tourLines: readonly TourLine[];
+}): Map<string, Set<string>> {
+  const performances = input.performances.filter((p) => performanceStatusFamily(p.status) !== 'released');
+  const dates = input.dates.filter((d) => d.status !== 'cancelled');
+  const companyOf = new Map<string, string>();
+  for (const p of performances) {
+    const ws = perfWorkspaceId(p);
+    if (p.project?.id && ws) companyOf.set(p.project.id, ws);
+  }
+  for (const d of dates) if (d.project?.id && d.project.workspace_id) companyOf.set(d.project.id, d.project.workspace_id);
+  const { marks, names } = tourMarks(
+    { performances: [...performances], dates: [...dates], axis: null, viewerTz: input.viewerTz, me: null },
+    { tourLines: input.tourLines, everyone: true },
+  );
+  const out = new Map<string, Set<string>>();
+  for (const tour of planTours(marks, names).tours) {
+    const ws = tour.projectId ? companyOf.get(tour.projectId) : undefined;
+    if (!ws) continue;
+    for (let iso = tour.first, n = 0; iso <= tour.last && n < 366; iso = addDaysIso(iso, 1), n++) addDay(out, ws, iso);
+  }
+  return out;
+}
+
+/**
+ * The days each company is closed (the Month's «Cerrado»): a block with no
+ * person. Only a firm one: the Season's hatch has no «?» to doubt with.
+ */
+export function seasonClosedDays(
+  blocks: ReadonlyArray<Pick<AvailabilityItem, 'workspace_id' | 'person_id' | 'starts_on' | 'ends_on' | 'certainty'>>,
+): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const b of blocks) {
+    if (b.person_id !== null || b.certainty === 'tentative') continue;
+    for (let iso = b.starts_on, n = 0; iso <= b.ends_on && n < 366; iso = addDaysIso(iso, 1), n++) addDay(out, b.workspace_id, iso);
+  }
+  return out;
 }

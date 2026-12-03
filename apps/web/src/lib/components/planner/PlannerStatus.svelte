@@ -43,7 +43,7 @@
     {#if decide}
       <button
         type="button"
-        class="cal__stat pstat__ask pstat__ask--decide"
+        class="cal__stat pstat__ask pstat__ask--decide hit"
         class:pstat__ask--quiet={!urgent.holds}
         aria-expanded={decisionsOpen}
         aria-controls="cal-decisions"
@@ -56,7 +56,7 @@
     {#if clashes.length > 0}
       <button
         type="button"
-        class="cal__stat pstat__ask"
+        class="cal__stat pstat__ask hit"
         aria-expanded={clashesOpen}
         aria-controls="cal-clashes"
         onclick={onClashes}

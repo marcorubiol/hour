@@ -1,15 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 import { waitForLoaded } from './loaded';
-import { clearAgenda, plantAgenda, type PlantedAgenda } from './agenda-fixture';
+import { AGENDA_MARK, clearAgenda, plantAgenda, type PlantedAgenda } from './agenda-fixture';
 
 const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 /**
- * THE AGENDA (ADR-211): days with something, from top to bottom. A trip is a
- * leg between days, three free nights are one line, the week is a rule and
- * never a word, the month stays said while you scroll, and what a
- * performance of the next two weeks still needs is said beside it in amber.
+ * THE AGENDA IN THREE DISTANCES (ADR-332 § 4, tarea 218; it was ADR-211's
+ * diary): today's full piece, «Lo siguiente» open, «Después» one line each,
+ * in that order. A trip is the thread between fichas or its own line, never
+ * a day's row; free days are one line; the week is never a word; the month
+ * stays said while you scroll; what a performance of the next two weeks
+ * still needs is said beside it, amber once; a day opens in place and moves
+ * nothing already on screen.
  * The `playwright` space is empty from today on, so the spec plants its own
  * fortnight (`agenda-fixture.ts`: performances, one trip) and takes it back
  * after; the skips stay only as a guard against a plant the API refused.
@@ -43,27 +46,34 @@ test.describe('the agenda (ADR-211)', () => {
     await page.close();
   });
 
-  test('ONLY DAYS WITH SOMETHING, AND «WEEK» IS SAID NOWHERE', async ({ page }) => {
+  test('THREE DISTANCES, IN A FIXED ORDER, AND «WEEK» IS SAID NOWHERE', async ({ page }) => {
     await agenda(page);
     const main = page.locator('main');
     expect(await main.innerText()).not.toMatch(/\b(week|semana|setmana|semaine)\b/i);
-    await expect(page.locator('.ag__week, .ag__monthdiv-btn')).toHaveCount(0);
-    // Every day row holds a thing, a step, a call or a note: never nothing.
-    const empty = await page.evaluate(
-      () =>
-        [...document.querySelectorAll<HTMLElement>('[data-testid="agenda-day"]')].filter(
-          (d) => !d.querySelector('[data-testid="agenda-row"], [data-testid="planner-steps"], .ag__card, .ag__note, .ag__fold'),
-        ).length,
+    // Today is the one full piece, then «Lo siguiente», then «Después»: never another order.
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('.ag > [data-testid]')]
+        .map((el) => el.dataset.testid)
+        .filter((id) => id === 'agenda-today' || id === 'agenda-next' || id === 'agenda-after'),
     );
-    expect(empty, 'day rows with nothing in them').toBe(0);
+    expect(order[0], 'today is not the first piece').toBe('agenda-today');
+    expect(order.filter((id) => id === 'agenda-today'), 'today drawn twice').toHaveLength(1);
+    if (order.includes('agenda-next') && order.includes('agenda-after')) {
+      expect(order.indexOf('agenda-next')).toBeLessThan(order.indexOf('agenda-after'));
+    }
+    // Every line of «Después» names something: never an empty line.
+    const empty = await page.evaluate(
+      () => [...document.querySelectorAll<HTMLElement>('[data-testid="agenda-line"], [data-testid="agenda-tour-line"]')].filter((l) => !l.querySelector('.ag-line__strong')?.textContent?.trim()).length,
+    );
+    expect(empty, 'lines with nothing in them').toBe(0);
   });
 
-  test('A TRIP IS A LEG, NOT A ROW', async ({ page }) => {
+  test('A TRIP IS NEVER A DAY\'S ROW: the thread between fichas, or a line of its own', async ({ page }) => {
     await agenda(page);
-    const legs = page.getByTestId('agenda-leg');
-    test.skip((await legs.count()) === 0, 'no trip in the window');
-    await expect(page.getByTestId('agenda-row').locator('[data-kind="travel_day"]')).toHaveCount(0);
-    expect(await legs.first().innerText()).toMatch(/→|\s/);
+    const trips = page.getByTestId('agenda-leg').or(page.getByTestId('agenda-line').filter({ hasText: '→' }));
+    test.skip((await trips.count()) === 0, 'no trip in the window');
+    await expect(page.getByTestId('agenda-row').filter({ hasText: `${AGENDA_MARK} trip` })).toHaveCount(0);
+    expect(await trips.first().innerText()).toMatch(/→/);
   });
 
   test('NOTHING CLAIMED BEFORE EVERY READ IS IN: no free nights while the dates are on their way, and a failure is said', async ({ page }) => {
@@ -95,8 +105,9 @@ test.describe('the agenda (ADR-211)', () => {
     await agenda(page);
     const words = page.getByTestId('agenda-missing');
     test.skip((await words.count()) === 0, 'nothing missing in the window');
+    // The words ride an open ficha's row (`agenda-row`) or, the one amber, a line: its day is theirs.
     const days = await words.evaluateAll((els) =>
-      els.map((el) => el.closest<HTMLElement>('[data-day]')?.dataset.day ?? ''),
+      els.map((el) => el.closest<HTMLElement>('[data-day]')?.dataset.day ?? el.closest<HTMLElement>('[data-first]')?.dataset.first ?? ''),
     );
     const today = new Date().toISOString().slice(0, 10);
     const last = new Date(Date.now() + 15 * 86_400_000).toISOString().slice(0, 10);
@@ -129,10 +140,10 @@ test.describe('the agenda (ADR-211)', () => {
     expect(after).toBeLessThanOrEqual(before);
   });
 
-  test('NO ＋ UNDER EACH DAY ON A PHONE (390 px, ADR-236): «+ fecha» above is the one', async ({ page }) => {
+  test('NO ＋ ON THE LIST ON A PHONE (390 px, ADR-236): «+ fecha» above is the one', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await agenda(page);
-    await expect(page.locator('[data-testid="agenda-day"] .ag__note-add')).toHaveCount(0);
+    await expect(page.locator('.ag').getByRole('button', { name: '+', exact: true })).toHaveCount(0);
   });
 
   test('THE «·» GOES DOWN WITH ITS AMBER WORD, never hangs at a line end (390 px)', async ({ page }) => {
@@ -142,7 +153,7 @@ test.describe('the agenda (ADR-211)', () => {
     test.skip((await words.count()) === 0, 'nothing missing in the window');
     // Each separator and its word share one line box: a wrap moves both.
     const split = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.ag__miss')].filter((el) => {
+      [...document.querySelectorAll<HTMLElement>('.ag-row__miss')].filter((el) => {
         const r = document.createRange();
         r.selectNodeContents(el);
         // The «·» box is taller than the word's, so tops differ on one line:
@@ -152,5 +163,33 @@ test.describe('the agenda (ADR-211)', () => {
       }).length,
     );
     expect(split, 'separators split from their word').toBe(0);
+  });
+
+  test('A DAY OPENS IN PLACE AND MOVES NOTHING (1440 px, revisión 218): the column keeps its width and its place', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await agenda(page);
+    const row = page.getByTestId('agenda-row').first();
+    test.skip((await row.count()) === 0, 'no open ficha in the window');
+    const piece = page.getByTestId('agenda-today');
+    const before = await piece.boundingBox();
+    await row.locator('.ag-row__door').click();
+    await expect(page.getByTestId('agenda-day')).toBeVisible();
+    const after = await piece.boundingBox();
+    expect(after?.x).toBe(before?.x);
+    expect(after?.width, 'the column grew when a day opened').toBe(before?.width);
+    // The margin is beside it: the open day reaches past the column's edge.
+    const open = await page.getByTestId('agenda-day').boundingBox();
+    expect((open?.x ?? 0) + (open?.width ?? 0)).toBeGreaterThan((before?.x ?? 0) + (before?.width ?? 0));
+  });
+
+  test('AN OPTION DECIDES FROM ITS LINE: «Decidir» opens confirm and release, without opening the day', async ({ page }) => {
+    await agenda(page);
+    const door = page.getByTestId('agenda-decide').first();
+    test.skip((await door.count()) === 0, 'no option in the window');
+    await door.getByRole('button').click();
+    // `HoldDecide` draws only for who may write the performance.
+    await expect(door.locator('.ag-decide__acts')).toHaveCount(1);
+    await expect(door.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('agenda-day')).toHaveCount(0);
   });
 });

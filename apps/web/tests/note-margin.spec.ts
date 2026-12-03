@@ -12,15 +12,17 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * dossier, so what nobody guarded was the thing the ADR is actually about:
  * writing a note ON A DAY from the diary, and the anchor it lands on.
  *
- * ── The law this pins (the three branches of one rule) ────────────────
- * The margin never asks a question it can answer. `AgendaList` builds the
- * day's anchor options from the rows that day already draws, and:
- *   · ONE entry  → no question. The anchor comes filled, as a word.
- *   · SEVERAL    → a `select`, plus the fallback as its last option.
- *   · NONE       → the fallback alone, again as a word.
- * The fallback is the scope, resolved by the Planner (`noteFallback`): a lone
- * project or line becomes that anchor, otherwise the pinned space, and only
- * with nothing pinned at all does it mean «the company».
+ * ── The law this pins (ADR-332 § 4 moved the writer into the open day) ──
+ * The margin exists only with something open: the day opens in place, and
+ * its foot (`DayFoot`) writes the note. It never asks a question:
+ *   · ONE entry on the day → the note anchors to it.
+ *   · SEVERAL, or NONE     → the note falls to the scope (`noteFallback`):
+ *     a lone project or line, otherwise the pinned space, and only with
+ *     nothing pinned at all «the company». The picker of ADR-093 left with
+ *     the margin column (tarea 218): a note about one of two things is
+ *     written on that thing's own record.
+ * And the list says a day has notes without the margin: the open ficha's
+ * foot, «N notas ›», opens the day (the coordinator, 03-12).
  *
  * A note anchored to a date must come back carrying that `date_id`, and one
  * that fell back must come back carrying NO calendar anchor at all — that is
@@ -62,10 +64,19 @@ function dayPlus(n: number): string {
   ).padStart(2, '0')}`;
 }
 
+/** The day opened by address: the Agenda opens it in place (ADR-249, ADR-332 § 4). */
+async function gotoDay(page: Page, iso: string) {
+  await page.goto(`/h/planner?view=agenda&d=${iso}&scope=${FIXTURE_SPACE_TOKEN}`);
+  await waitForLoaded(page);
+  await expect(page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"]`)).toBeVisible({ timeout: 15_000 });
+}
+
+/** The open day says it holds nothing (`.dayopen__none`): that is the authority on an empty day. */
 async function pickEmptyDay(page: Page): Promise<string> {
   for (let n = 2; n <= 10; n += 1) {
     const iso = dayPlus(n);
-    if ((await page.locator('main').locator(`[data-day="${iso}"]`).count()) === 0) return iso;
+    await gotoDay(page, iso);
+    if ((await page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"] .dayopen__none`).count()) === 1) return iso;
   }
   throw new Error('no empty day in the next ten — the fixture space is unexpectedly full');
 }
@@ -184,134 +195,71 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
   // One marker on every row this file writes, dates and notes alike, so the
   // stale sweep below can recognise its own leavings without guessing.
   const bodyOne = `${MARKER} one entry ${stamp}`;
-  const bodyChosen = `${MARKER} chosen entry ${stamp}`;
   const bodyFallback = `${MARKER} no entry ${stamp}`;
   let dateA: Created | null = null;
   let dateB: Created | null = null;
 
-  /** The day's section in the diary — `main`, never the rail: since ADR-096
-      the pulse draws a Slip too, and this file is not the first to learn it. */
-  const dayCell = (page: Page) => page.locator('main').locator(`[data-day="${day}"]`);
+  /** The open day in the Agenda — `main`, never the rail: since ADR-096 the pulse draws a Slip too. */
+  const dayCell = (page: Page) => page.locator('main').locator(`[data-testid="day-open"][data-day="${day}"]`);
+  const boxes = (page: Page) => dayCell(page).getByTestId('day-boxes').locator(':scope > *');
 
   /**
-   * The anchor options are built from THE ROWS THE DAY ALREADY DRAWS, so the
-   * writer can only be asked about an entry the diary has actually painted.
-   * Waiting for the row is the precondition, not a sleep dressed up as one:
-   * open the writer too early and it truthfully answers «the company», which
-   * would read as the fallback branch passing when nothing was tested.
+   * The anchor rule reads the rows the Planner already drew for the day, so
+   * the box is waited for: write too early and the note truthfully falls to
+   * the scope, which would read as the other branch passing.
    */
   async function waitForEntry(page: Page, title: string) {
-    await waitForLoaded(page);
-    const cell = dayCell(page);
-    await expect(cell, 'the diary did not draw the fixture day').toBeVisible();
-    await expect(
-      cell.getByTestId('agenda-row').filter({ hasText: title }),
-      `the diary never drew «${title}»`,
-    ).toBeVisible();
-  }
-
-  async function openWriter(page: Page) {
-    await waitForLoaded(page);
-    const cell = dayCell(page);
-    await expect(cell, 'the diary did not draw the fixture day').toBeVisible();
-    await cell.locator('.ag__note-add').click();
-    await expect(cell.locator('.ag__note-input')).toBeVisible();
+    await gotoDay(page, day);
+    await expect(boxes(page).filter({ hasText: title }), `the day never drew «${title}»`).toBeVisible();
   }
 
   async function write(page: Page, body: string) {
-    const input = dayCell(page).locator('.ag__note-input');
+    const input = dayCell(page).locator('.df__input');
+    await expect(input).toBeVisible();
     await input.fill(body);
-    // Enter saves, Shift+Enter is a newline (`noteKeydown`). There is no
-    // submit button: the margin is a hand writing, not a form.
+    // Enter saves, Shift+Enter is a newline. There is no submit button: the
+    // margin is a hand writing, not a form.
     await input.press('Enter');
-    // The note just kept stays in sight: its day opens, it does not fold
-    // into «1 nota ›» (P2, review 3).
-    await expect(dayCell(page).locator('.ag__note-body', { hasText: body })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(dayCell(page).locator('.df__note-body', { hasText: body })).toBeVisible({ timeout: 15_000 });
   }
 
-  test('ONE ENTRY ON THE DAY — the anchor comes filled, and it is not a question', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
+  test('ONE ENTRY ON THE DAY — the note anchors to it, and nothing is asked', async ({ page }) => {
+    test.setTimeout(120_000);
     // Navigate FIRST: the fixture is created with the page's own session, and
     // a relative `fetch` needs an origin to be relative to.
     await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
     const stale = await sweepStale(page);
-    if (stale > 0) {
-      // Not a failure — a previous run died mid-way. Said out loud so it is
-      // visible rather than silently absorbed.
-      console.log(`[note-margin] cleared ${stale} row(s) a previous run left behind`);
-      await page.reload();
-    }
-    await waitForLoaded(page);
-    // No row to wait for: the agenda draws only days with something (ADR-211),
-    // and the fixture space may have nothing from today on.
+    // Not a failure — a previous run died mid-way. Said out loud so it is visible.
+    if (stale > 0) console.log(`[note-margin] cleared ${stale} row(s) a previous run left behind`);
     day = await pickEmptyDay(page);
 
     const madeA = await createFixtureDate(page, titleA, day);
     expect(madeA.date, `fixture date A was not created: ${madeA.status} ${madeA.raw}`).toBeTruthy();
     dateA = madeA.date;
-    await page.reload();
     await waitForEntry(page, titleA);
-
-    const cell = dayCell(page);
-    // The premise, asserted instead of assumed: this day holds exactly one
-    // entry, so the branch under test is the one that actually runs.
-    await expect(cell.getByTestId('agenda-row'), 'the day did not end up with one entry').toHaveCount(1);
-
-    await openWriter(page);
-    // A word, not a picker: with one option there is nothing to choose.
-    await expect(cell.locator('select.ag__note-anchor')).toHaveCount(0);
-    await expect(cell.locator('.ag__note-anchorword')).toHaveText(titleA);
+    // The premise, asserted instead of assumed: this day holds exactly one entry.
+    await expect(boxes(page), 'the day did not end up with one entry').toHaveCount(1);
+    await expect(dayCell(page).locator('select'), 'the margin asked a question').toHaveCount(0);
 
     await write(page, bodyOne);
 
-    // THE HALF THE SCREEN CANNOT SHOW: the note landed on that date, not
-    // merely on that day.
+    // THE HALF THE SCREEN CANNOT SHOW: the note landed on that date, not merely on that day.
     const note = (await readNotes(page, day)).find((n) => n.body === bodyOne);
     expect(note, 'the note was not stored').toBeTruthy();
-    expect(note!.date_id, 'the filled anchor was not the one that was saved').toBe(dateA!.id);
+    expect(note!.date_id, 'the one entry was not the anchor saved').toBe(dateA!.id);
     expect(note!.performance_id).toBeNull();
   });
 
-  test('SEVERAL ENTRIES — a picker appears, and the choice is what is saved', async ({ page }) => {
+  test('SEVERAL ENTRIES — still no question: the note falls to the scope, not to the air', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
     const madeB = await createFixtureDate(page, titleB, day);
     expect(madeB.date, `fixture date B was not created: ${madeB.status} ${madeB.raw}`).toBeTruthy();
     dateB = madeB.date;
-    await page.reload();
     await waitForEntry(page, titleB);
-    // Two entries and the note the first test left — the slips are the two.
-    await expect(dayCell(page).getByTestId('agenda-row')).toHaveCount(2);
+    await expect(boxes(page)).toHaveCount(2);
+    await expect(dayCell(page).locator('select'), 'the margin asked a question').toHaveCount(0);
 
-    await openWriter(page);
-    const select = dayCell(page).locator('select.ag__note-anchor');
-    await expect(select, 'two entries did not produce a picker').toBeVisible();
-    // The two entries AND the fallback — the margin always leaves a way to say
-    // «this is about the day, not about any of these».
-    await expect(select.locator('option')).toHaveCount(3);
-
-    await select.selectOption({ label: titleB });
-    await write(page, bodyChosen);
-
-    const note = (await readNotes(page, day)).find((n) => n.body === bodyChosen);
-    expect(note, 'the note was not stored').toBeTruthy();
-    expect(note!.date_id, 'the chosen anchor was not the one that was saved').toBe(dateB!.id);
-  });
-
-  test('THE FALLBACK — a note about no entry falls to the scope, not to the air', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
-    await waitForEntry(page, titleB);
-    await openWriter(page);
-
-    // '' is the fallback option's value (`AgendaList`: '' = the scope).
-    await dayCell(page).locator('select.ag__note-anchor').selectOption('');
     await write(page, bodyFallback);
 
     const note = (await readNotes(page, day)).find((n) => n.body === bodyFallback);
@@ -320,46 +268,45 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
     expect(note!.performance_id).toBeNull();
     // Scoped to the fixture SPACE, so the Planner's fallback resolves to that
     // workspace — a note is never homeless, which is what «the company» means.
-    expect(
-      note!.workspace_id ?? note!.project_id ?? note!.line_id,
-      'the fallback left the note with no home at all',
-    ).toBeTruthy();
+    expect(note!.workspace_id ?? note!.project_id ?? note!.line_id, 'the fallback left the note with no home at all').toBeTruthy();
+  });
+
+  test('THE FICHA SAYS ITS NOTES — «N notas ›» at its foot, and it opens the day', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
+    await waitForLoaded(page);
+    // Only an open ficha («Lo siguiente», a tour opened) has a foot; a folded line in «Después» does not.
+    const foot = page.locator('main').locator(`[data-testid="agenda-stop"]:has([data-testid="agenda-row"][data-day="${day}"]) [data-testid="agenda-notes"]`);
+    test.skip((await foot.count()) === 0, 'the fixture day is a folded line here, not an open ficha');
+    await expect(foot).toHaveText(/^2 \S+ ›$/);
+    await foot.click();
+    await expect(dayCell(page)).toBeVisible();
+    await expect(dayCell(page).locator('.df__note-body', { hasText: bodyOne })).toBeVisible();
   });
 
   test('the sweep leaves nothing behind (ADR-052)', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
-    await waitForLoaded(page);
-    const cell = dayCell(page);
-    await expect(cell).toBeVisible();
-    // The day's notes fold into «N notas ›» (P2): open them first.
-    const fold = cell.getByTestId('agenda-fold');
-    await expect(fold).toBeVisible({ timeout: 15_000 });
-    await fold.click();
-
+    await gotoDay(page, day);
     // Deleted through the UI, because the × is part of the margin too.
-    for (const body of [bodyOne, bodyChosen, bodyFallback]) {
-      const note = cell.locator('.ag__note', { hasText: body });
+    for (const body of [bodyOne, bodyFallback]) {
+      const note = dayCell(page).locator('.df__note', { hasText: body });
       await expect(note, `«${body}» was not on the day`).toBeVisible();
-      await note.locator('.ag__note-x').click();
+      await note.locator('.df__note-x').click();
       await expect(note).toBeHidden({ timeout: 15_000 });
     }
 
     // The × hides at once; the DELETE waits for the notice and its «Deshacer»
     // ($lib/undo-remove, ADR-194 § 1). Wait for the base, not the screen.
     await expect
-      .poll(
-        async () => (await readNotes(page, day)).filter((n) => n.body.endsWith(String(stamp))).length,
-        { message: 'a note from this run survived the sweep', timeout: 20_000 },
-      )
+      .poll(async () => (await readNotes(page, day)).filter((n) => n.body.endsWith(String(stamp))).length, {
+        message: 'a note from this run survived the sweep',
+        timeout: 20_000,
+      })
       .toBe(0);
 
     for (const d of [dateA, dateB]) {
       if (!d) continue;
-      const status = await page.evaluate(
-        async (id) => (await fetch(`/api/dates/${id}`, { method: 'DELETE' })).status,
-        d.id,
-      );
+      const status = await page.evaluate(async (id) => (await fetch(`/api/dates/${id}`, { method: 'DELETE' })).status, d.id);
       expect(status, 'the fixture date did not go').toBeLessThan(300);
     }
   });

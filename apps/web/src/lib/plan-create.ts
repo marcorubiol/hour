@@ -45,6 +45,9 @@ export function planAccessQueryOptions(projectId?: string) {
 export const PERF_FEEDS = [
   'planner-performances',
   'planner-season-performances',
+  // The Agenda's window and the decisions' (confirming an option from its line, 218).
+  'planner-agenda-performances',
+  'calendar-performances',
   'line-performances',
   'line-money-fees',
   'money-bolos',
