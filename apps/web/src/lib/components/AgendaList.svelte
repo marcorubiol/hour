@@ -38,7 +38,7 @@
   import { createQuery } from '@tanstack/svelte-query';
   import { tick, type Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
-  import { SvelteSet } from 'svelte/reactivity';
+  import { SvelteMap, SvelteSet } from 'svelte/reactivity';
   import { marksInform } from '$lib/utils/identity';
   import { urgentClaim } from '$lib/signal.svelte';
   import { bookingModeOf } from '$lib/booking-mode';
@@ -58,7 +58,7 @@
   import { byClock, quietTail } from '$lib/agenda-items';
   import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
   import { cityKey, partFirst, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
-  import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, type RouteFrameRow, type RouteLine } from '$lib/route-line';
+  import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, type RouteFrameRow, type RouteLine, type RouteMark } from '$lib/route-line';
   import type { BoardLine, LaneAxis } from '$lib/board-route';
   import { mergeClosures } from '$lib/month-strip';
   import AgendaRoute, { type RouteHeadVM, type RouteLaneVM, type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
@@ -139,7 +139,7 @@
     /** LA RUTA (ADR-332 § 5): the Agenda folded, a day per row on a line. */
     folded?: boolean;
     /** EL TABLERO (ADR-336): the Ruta with a line per show or per person (`$lib/board-route`). */
-    board?: { axis: LaneAxis; lines: readonly BoardLine[]; label: string; aside?: Snippet } | null;
+    board?: { axis: LaneAxis; lines: readonly BoardLine[]; label: string; aside?: Snippet; onRoom?: (n: number) => void } | null;
   }
 
   const L = appLocale();
@@ -656,8 +656,12 @@
       const title = main.kind === 'date' ? main.date.title?.trim() : null;
       return { text: title || dateKindLabel('day_off').toLocaleLowerCase(), lean: false, quiet: true };
     }
-    const lean = held(main.slip);
-    const city = cityOf(stop, rowsByDay(stop.marks).flatMap((d) => d.rows));
+    /* THE «?» IS THE OPTION'S, NOT THE STOP'S (revisión 228, H10): a stop with
+       a firm day is named straight, as the Month names it; the option's day
+       says it by its own hour and its dashed bar. */
+    const all = rowsByDay(stop.marks).flatMap((d) => d.rows);
+    const lean = all.length > 0 && all.every((r) => held(r.slip));
+    const city = cityOf(stop, all);
     const venue = main.kind === 'perf' ? venueOf([main]) : null;
     const what = main.kind === 'date' ? (main.date.title?.trim() || dateKindLabel(main.date.kind === 'other' && main.date.label ? main.date.label : main.date.kind, voiceOf(main)).toLocaleLowerCase()) : null;
     const second = main.kind === 'perf' ? (venue && venue !== city ? venue : null) : what;
@@ -690,6 +694,28 @@
         ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash, tone: main?.slip.project ? accentVarFor(main.slip.project) : null }
         : null;
     return { cell, m, dayRows, off, lm, main, ids, held_, segOf };
+  }
+
+  /** What a mark says where its run starts: the stop's words, or where a trip goes. */
+  function sayOf(m: RouteMark, main: Row | null, dayRows: readonly Row[], lm: ReturnType<typeof legMode> | null, lean: boolean): RouteRowVM['say'] {
+    if (m.t === 'stop') return routeSay(m.stop, main, dayRows);
+    const to = legDest(m.leg, m.tour);
+    return { text: `→ ${to ?? lm!.word}${lean ? '?' : ''}${to ? ` · ${lm!.word.toLocaleLowerCase()}` : ''}`, lean, quiet: false };
+  }
+  /* WHAT IS OPEN IS MARKED ONCE (revisión 228, H4): the door touched, not
+     every door of the piece (a tour's parts, each line's days of it); opened
+     from elsewhere, its first door. */
+  const routeTouched = new SvelteMap<string, string>();
+  /* AND WHAT OPENS IS SEEN (H4): a piece opened low on a phone comes into view
+     once it has unfolded, never under the thumb's island or the stuck heads. */
+  function seePiece(e: PlanEntry) {
+    const last = days[days.length - 1] ?? '';
+    const at = partLast(e) > last ? last : partLast(e);
+    setTimeout(async () => {
+      await tick();
+      // `nearest` keeps one already in view; the island's room is the page's scroll padding, the heads' the piece's margin.
+      document.querySelector<HTMLElement>(`.rt__piece[data-day="${at}"]`)?.scrollIntoView({ block: 'nearest', behavior: calmMotion ? 'auto' : 'smooth' });
+    }, DAY_UNFOLD.duration + 20);
   }
 
   // ── EL TABLERO (ADR-336): the Ruta, a line per show or per person ────
@@ -726,8 +752,8 @@
     const ref = e.marks.find((m) => m.ref)?.ref?.id;
     return plan.entries.find((x) => x.t !== 'leg' && holds(x, day) && x.marks.some((m) => m.ref?.id === ref)) ?? holding(day);
   }
-  function laneAt(b: NonNullable<typeof boardLanes>[number], i: number, f: RouteFrameRow, say: RouteRowVM['say']): RouteLaneVM {
-    const { cell, m, off, ids, segOf } = markAt(b.line, i, f);
+  function laneAt(b: NonNullable<typeof boardLanes>[number], i: number, f: RouteFrameRow): RouteLaneVM {
+    const { cell, m, off, ids, segOf, main, dayRows, lm, held_ } = markAt(b.line, i, f);
     /* THE CLASH IS SEEN ALWAYS (ADR-332 § 6), by the Ruta's rule; by person,
        only on the line of whom it is about (or on every line, the company closed). */
     const c = m?.t === 'stop' ? firmOn(f.day, ids) : null;
@@ -735,16 +761,30 @@
     const whole = cell?.head && m && !off && !f.today ? wholeOf(markOpens(m)) : null;
     const tray = b.line.trays[i];
     const a = b.away?.[i];
+    const seg = segOf(mineClash);
+    /* A DOUBLE IS SEEN (revisión 228, H3): two shows on one line's day draw
+       the day's bar in two, each half in its show's tone (an option dashed);
+       what else the day holds stays the phrase's «+1». One show, one bar. */
+    const others = [...dayRows, ...b.line.extra[i]!.flatMap((x) => (x.t === 'stop' ? rowsOn(x.stop.marks, f.day) : []))].filter(
+      (r) => r.slip.project && main?.slip.project && r.slip.project.id !== main.slip.project.id,
+    );
+    const second = seg && seg.kind === 'stop' ? mainOf(others) : null;
+    // Its own words, not the row's: whose line, which day, where (H8).
+    const own = cell?.head && m ? sayOf(m, main, dayRows, lm, held_) : null;
+    const door = `${b.ln.key}|${f.day}`;
     return {
-      seg: segOf(mineClash),
+      seg,
+      also: second ? { kind: 'stop', start: true, end: true, held: held(second.slip), clash: false, tone: accentVarFor(second.slip.project!) } : null,
       tray: tray ? { start: tray.start, end: tray.end } : null,
       away: a ? { start: a.start, end: a.end, tentative: a.item.tentative, hit: Boolean(a.item.hit) } : null,
       tramo: whole
         ? {
             key: entryKey(whole),
+            door,
             rows: cell!.rows,
-            label: `${b.ln.name} · ${shortDay(f.day)}${say ? ` · ${say.text}` : ''}`,
+            label: `${b.ln.name} · ${shortDay(f.day)}${own ? ` · ${own.text}` : ''}`,
             open: whole.t !== 'leg' && routeIsOpen(whole),
+            on: whole.t !== 'leg' && routeIsOpen(whole) && routeTouched.get(entryKey(whole)) === door,
           }
         : null,
     };
@@ -759,18 +799,14 @@
     if (!routeLanes) return [];
     const { line, aways } = routeLanes;
     const lastDay = days[days.length - 1] ?? '';
+    const marked = new Set<string>();
     return routeFrameRows.map((f, i) => {
       const { cell, m, dayRows, off, lm, main, ids, held_, segOf } = markAt(line, i, f);
       const clash = m?.t === 'stop' ? clashOn(f.day, ids) : null;
       const opens = m ? markOpens(m) : null;
-      let say: RouteRowVM['say'] = null;
-      if (cell?.head && m) {
-        if (m.t === 'stop') say = routeSay(m.stop, main, dayRows);
-        else {
-          const to = legDest(m.leg, m.tour);
-          say = { text: `→ ${to ?? lm!.word}${held_ ? '?' : ''}${to ? ` · ${lm!.word.toLocaleLowerCase()}` : ''}`, lean: held_, quiet: false };
-        }
-      }
+      let say: RouteRowVM['say'] = cell?.head && m ? sayOf(m, main, dayRows, lm, held_) : null;
+      // A day with a clash says where, then the clash: «Balma · falta Pau Serra» (revisión 228, H10).
+      if (!say && clash && m?.t === 'stop') say = { text: cityOf(m.stop, rowsByDay(m.stop.marks).flatMap((d) => d.rows)), lean: false, quiet: false };
       const closed = line.closed[i];
       if (!say && closed?.head) {
         const to = closed.item.to;
@@ -792,11 +828,8 @@
         ...f,
         // On the Board the lines draw what the one line drew; the words and the hour stay the whole Ruta's.
         seg: boardLanes ? null : segOf(Boolean(clash)),
-        lanes: boardLanes?.map((b) => laneAt(b, i, f, say)),
-        tramo:
-          cell?.head && m && !off && opens && !f.today
-            ? { key: entryKey(opens), rows: cell.rows, label: `${shortDay(f.day)} · ${say?.text ?? (opens.t === 'tour' ? list(opens.cities) : '')}`, open: opens.t !== 'leg' && routeIsOpen(opens) }
-            : null,
+        lanes: boardLanes?.map((b) => laneAt(b, i, f)),
+        tramo: cell?.head && m && !off && opens && !f.today ? rowTramo(opens, `row|${f.day}`, cell.rows, `${shortDay(f.day)} · ${say?.text ?? (opens.t === 'tour' ? list(opens.cities) : '')}`, marked) : null,
         tray: !boardLanes && line.trays[i] ? { start: line.trays[i]!.start, end: line.trays[i]!.end } : null,
         closed: closed ? { start: closed.start, end: closed.end } : null,
         // By person, each absence goes down its person's line; by show, beside them, as on the Ruta.
@@ -823,7 +856,15 @@
       };
     });
   });
-  function onTramo(key: string, from: Element) {
+  function rowTramo(opens: PlanEntry, door: string, rows: number, label: string, marked: Set<string>): RouteRowVM['tramo'] {
+    const key = entryKey(opens);
+    const open = opens.t !== 'leg' && routeIsOpen(opens);
+    const touched = routeTouched.get(key);
+    const on = open && (touched === door || (touched === undefined && !marked.has(key)));
+    if (on) marked.add(key);
+    return { key, door, rows, label, open, on };
+  }
+  function onTramo(key: string, from: Element, door?: string) {
     const e = plan.entries.find((x) => entryKey(x) === key);
     if (!e) return;
     if (e.t === 'leg') {
@@ -834,8 +875,13 @@
     }
     if (routeIsOpen(e)) {
       routeOpen.delete(key);
+      routeTouched.delete(key);
       if (openDay && holds(e, openDay)) onDayOpen?.(openDay);
-    } else routeOpen.add(key);
+    } else {
+      routeOpen.add(key);
+      if (door) routeTouched.set(key, door);
+      seePiece(e);
+    }
   }
   const routeInitial = (iso: string) => localeWeekdayShort(iso, locale).charAt(0).toLocaleUpperCase();
   const routeMonth = (iso: string) => `${monthName(iso)} ${iso.slice(0, 4)}`;
@@ -1232,6 +1278,7 @@
       onToday={() => onDayOpen?.(todayIso)}
       piece={routePiece}
       {onTramo}
+      onFit={board?.onRoom}
     />
   {:else}
     {#if dist.before.length > 0}

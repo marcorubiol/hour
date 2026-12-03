@@ -300,10 +300,15 @@
     --route-away-lane: 0.5rem;
     /* THE BOARD (ADR-336): a line per show or person on the same rows; its
        step (with the grid's gap) is wider than a face (20 px, rule 7), so the
-       head fits over it, and six lines leave the words ~110 px at 390. */
+       head fits over it. */
     --route-board-lane: 1.125rem;
     /* On a desk the room is there: a first name reads whole over its line. */
     --route-board-lane-wide: 2.5rem;
+    /* The Board's phrase never goes under this (ADR-336, «Límite conocido»):
+       the lines that fit are those that leave it; the rest wait behind «+N». */
+    --route-board-say-min: 9.375rem;
+    /* On a desk it grows as far as it needs, up to a reading measure. */
+    --route-board-say-max: 36rem;
     --season-mark-ink: color-mix(in oklch, var(--text-color) 70%, transparent);
     --season-mark-other: color-mix(in oklch, var(--text-color) 38%, transparent);
     --season-cell-block: 1.75rem;

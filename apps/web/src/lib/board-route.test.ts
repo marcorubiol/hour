@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOARD_ROOM, boardAxis, boardLines, foldLines, normalizeLaneAxis, showCount, type BoardRow } from './board-route';
+import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow } from './board-route';
 import type { TeamItem } from './people';
 
 const VR = { id: 'pr-vr', name: 'Vol Ras', initials: 'VR' };
@@ -82,18 +82,50 @@ describe('boardLines by person (ADR-336 § 3)', () => {
   });
 });
 
-describe('foldLines («Límite conocido»)', () => {
-  const lines = boardLines('person', rows, { team, noCast: 'sin reparto' });
-  it('within the room nothing folds', () => {
-    expect(foldLines(lines, '2026-12', 10).folded).toEqual([]);
+describe('rankLines and pageLines (revisión 228, H1 and H2)', () => {
+  const many: BoardRow[] = [
+    { id: 'a', day: '2026-12-05', project: VR, kind: 'perf', roster: ['anouk', 'pau', 'marc'] },
+    { id: 'b', day: '2026-12-06', project: VR, kind: 'perf', roster: ['anouk', 'marc'] },
+    { id: 'c', day: '2026-12-06', project: FP, kind: 'date', commitments: [{ person_id: 'ona', state: 'going' }, { person_id: 'anouk', state: 'going' }] },
+    { id: 'd', day: '2026-12-08', project: FP, kind: 'date', commitments: [{ person_id: 'ona', state: 'going' }, { person_id: 'marc2', state: 'going' }] },
+    { id: 'e', day: '2026-12-09', project: VR, kind: 'date' },
+  ];
+  const lines = boardLines('person', many, { team, noCast: 'sin reparto' });
+  const keys = (ls: readonly { key: string }[]) => ls.map((l) => l.key);
+  it('a clash or an absence first; then who stands apart (misses one, doubles); then the rest; nothing loaded last', () => {
+    // Pau misses the 6th; Anouk doubles (VR and FP on the 6th); Marc2 misses the FP date of the 6th; Ona and Marc go to all.
+    expect(keys(rankLines(lines, many, { marked: new Set(['person:marc']) }))).toEqual([
+      'person:marc',
+      'person:anouk',
+      'person:pau',
+      'person:marc2',
+      'person:ona',
+      'nocast',
+      'person:lluc',
+    ].filter((k) => lines.some((l) => l.key === k)));
   });
-  it('past it, who has nothing in the month on screen folds behind «+N»; nobody else', () => {
-    const { shown, folded } = foldLines(lines, '2026-12', 3);
-    expect(shown.map((l) => l.key)).toEqual(['person:anouk', 'person:pau', 'person:ona', 'nocast']);
-    expect(folded.map((l) => l.key)).toEqual(['person:marc', 'person:marc2']);
-    expect(foldLines(lines, '2027-01', 3).shown).toEqual([]);
+  it('two performances on one day are a double, of one show too', () => {
+    const two: BoardRow[] = [
+      { id: 'x', day: '2026-12-07', project: VR, kind: 'perf', roster: ['pau', 'marc'] },
+      { id: 'y', day: '2026-12-07', project: VR, kind: 'perf', roster: ['pau', 'marc'] },
+      { id: 'z', day: '2026-12-08', project: VR, kind: 'perf', roster: ['anouk'] },
+    ];
+    const ls = boardLines('person', two, { team });
+    expect(keys(rankLines(ls, two)).slice(0, 3)).toEqual(['person:anouk', 'person:pau', 'person:marc']);
+    const one = two.slice(0, 1).concat([{ ...two[2]!, roster: ['pau', 'marc'] }]);
+    expect(rankLines(boardLines('person', one, { team }), one).map((l) => l.ids.size > 0)).toEqual([true, true, false]);
   });
-  it('six lines on a phone', () => {
-    expect(BOARD_ROOM.phone).toBe(6);
+  it('within the room every line is drawn, in its order', () => {
+    expect(pageLines(lines, rankLines(lines, many), 10, 0)).toEqual({ shown: lines, folded: [] });
+  });
+  it('past it, the first of the rank in the Board’s order; «+N» shows the next ones, round again; never more than fit', () => {
+    const ranked = rankLines(lines, many, { marked: new Set(['person:marc']) });
+    const first = pageLines(lines, ranked, 3, 0);
+    expect(keys(first.shown)).toEqual(['person:anouk', 'person:pau', 'person:marc']);
+    expect(first.folded).toHaveLength(lines.length - 3);
+    const next = pageLines(lines, ranked, 3, 1);
+    expect(keys(next.shown)).toEqual(keys(lines.filter((l) => !first.shown.includes(l))).slice(0, 3));
+    expect(pageLines(lines, ranked, 3, Math.ceil(lines.length / 3))).toEqual(first);
+    expect(pageLines(lines, ranked, 0.5, 0).shown).toHaveLength(1);
   });
 });

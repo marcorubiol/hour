@@ -11,8 +11,11 @@
  *   nobody on it is a line of its own, «sin reparto» (ADR-147: nobody is
  *   guessed), last.
  * - WITH ONE SHOW, BY PERSON (§ 4): by scope would only repeat the Ruta.
- * - MORE LINES THAN FIT: those with nothing in the month on screen fold
- *   behind a «+N» (§ «Límite conocido»).
+ * - MORE LINES THAN FIT (§ «Límite conocido», revisión 228 H1 and H2): the
+ *   phrase never goes under its minimum; the lines drawn are those that fit,
+ *   the rest wait behind a «+N» that changes which are seen. Which come first
+ *   is read off the whole loaded window, so the columns never move while the
+ *   reader scrolls.
  */
 import { peopleOf, type Commitment, type TeamItem } from './people';
 
@@ -57,6 +60,8 @@ export interface BoardRow {
   commitments?: readonly Commitment[] | null;
   /** A row read through a bolo without its project: the venue names its line (ADR-100 § 1). */
   guest?: string | null;
+  /** A performance or a date: two performances on one day are a double. */
+  kind?: 'perf' | 'date';
 }
 
 export interface BoardLine {
@@ -167,20 +172,40 @@ export function boardLines(
 export const showCount = (rows: readonly BoardRow[]) => new Set(rows.flatMap((r) => (r.project ? [r.project.id] : r.guest ? [`g:${r.guest}`] : []))).size;
 
 /**
- * MORE LINES THAN FIT (ADR-336, «Límite conocido»): past `room`, the lines
- * with nothing in `month` (YYYY-MM) fold behind a «+N». A line with
- * something in the month never folds, whatever the room; «sin reparto»
- * neither, while it holds anything.
+ * WHICH LINES ARE SEEN FIRST (revisión 228, H2), all read off the loaded
+ * window: those of `marked` (a clash or an absence of theirs); then a person
+ * who stands apart from the rest (does not go to everything of their shows
+ * that has somebody on it, or doubles: two shows, or two performances, on one
+ * day); then the others; a line with nothing loaded last. In each tier, the
+ * Board's own order.
  */
-export function foldLines(lines: readonly BoardLine[], month: string, room: number): { shown: BoardLine[]; folded: BoardLine[] } {
-  if (lines.length <= room) return { shown: [...lines], folded: [] };
-  const busy = (l: BoardLine) => l.days.some((d) => d.startsWith(month));
-  return { shown: lines.filter(busy), folded: lines.filter((l) => !busy(l)) };
+export function rankLines(lines: readonly BoardLine[], rows: readonly BoardRow[], { marked = new Set() }: { marked?: ReadonlySet<string> } = {}): BoardLine[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const cast = rows.filter((r) => peopleOf({ roster: r.roster, commitments: r.commitments }).personIds.length > 0);
+  const apart = (l: BoardLine) => {
+    if (l.kind !== 'person') return false;
+    const mine = [...l.ids].flatMap((id) => byId.get(id) ?? []);
+    const shows = new Set(mine.flatMap((r) => (r.project ? [r.project.id] : [])));
+    if (cast.some((r) => r.project && shows.has(r.project.id) && !l.ids.has(r.id))) return true;
+    const byDay = new Map<string, BoardRow[]>();
+    for (const r of mine) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
+    return [...byDay.values()].some((d) => new Set(d.map((r) => r.project?.id ?? r.guest)).size > 1 || d.filter((r) => r.kind === 'perf').length > 1);
+  };
+  const tier = (l: BoardLine) => (l.ids.size === 0 ? 3 : marked.has(l.key) ? 0 : apart(l) ? 1 : 2);
+  return lines.map((l, k) => ({ l, k, t: tier(l) })).sort((a, b) => a.t - b.t || a.k - b.k).map((x) => x.l);
 }
 
 /**
- * How many lines a Board holds before the phrase column gets too thin to
- * say a city (measured at 390 px, `claude-planner-tablero.md`): six on a
- * phone; on a desk the column is wide.
+ * MORE LINES THAN FIT (ADR-336, «Límite conocido»; revisión 228, H2): the
+ * first `room` of `ranked` are drawn, in the Board's order; the rest wait
+ * behind the «+N», and `page` (the «+N» touched) shows the next `room` of
+ * them, round again. Nothing is added by shrinking the phrase.
  */
-export const BOARD_ROOM = { phone: 6, desk: 14 } as const;
+export function pageLines(lines: readonly BoardLine[], ranked: readonly BoardLine[], room: number, page: number): { shown: BoardLine[]; folded: BoardLine[] } {
+  const fit = Math.max(1, Math.floor(room));
+  if (lines.length <= fit) return { shown: [...lines], folded: [] };
+  const pages = Math.ceil(ranked.length / fit);
+  const at = ((page % pages) + pages) % pages;
+  const on = new Set(ranked.slice(at * fit, (at + 1) * fit).map((l) => l.key));
+  return { shown: lines.filter((l) => on.has(l.key)), folded: lines.filter((l) => !on.has(l.key)) };
+}

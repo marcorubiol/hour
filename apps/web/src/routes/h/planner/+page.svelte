@@ -82,9 +82,7 @@
   } from '$lib/components/planner/DecisionBand.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import { BOARD_ROOM, boardAxis, boardLines, foldLines, normalizeLaneAxis, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
-  import { MediaQuery } from 'svelte/reactivity';
-  import { MOBILE_QUERY } from '$lib/breakpoints';
+  import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
   import { awayRest, coversDay } from '$lib/away';
   import CalToolbar from '$lib/components/planner/CalToolbar.svelte';
   import CalNav from '$lib/components/planner/CalNav.svelte';
@@ -392,9 +390,10 @@
     // `group` is the previous generation of this parameter; read once.
     normalizeLaneAxis(new URL(location.href).searchParams.get('lanes') ?? new URL(location.href).searchParams.get('group')),
   );
-  const laneStored = storedGroup();
-  /** The phone's width: the Board folds the lines past six behind a «+N» there (ADR-336). */
-  const phoneWidth = new MediaQuery(MOBILE_QUERY, false);
+  /** The axis this device chose by hand last (the dial), the one several shows go back to (revisión 228, H9). */
+  let laneStored = $state(storedGroup());
+  /** What the page itself last wrote as `lanes`: read back from the bar, it is not a choice. */
+  let lanesWritten: LaneAxis | null = null;
 
   /**
    * Rewrite the address bar (the truth) with view · lanes · the month.
@@ -419,7 +418,7 @@
     const url = new URL(location.href);
     url.searchParams.set('view', view);
     // The axis is written once it is known: asked for, or read off the rows.
-    if (view === 'board' && (laneAsked || boardShows !== null)) url.searchParams.set('lanes', laneAxis);
+    if (view === 'board' && (laneAsked || boardShows !== null)) url.searchParams.set('lanes', (lanesWritten = laneAxis));
     else if (view !== 'board') url.searchParams.delete('lanes');
     // A horizon has no month: the book-window drawings and Season carry no ym.
     if (view === 'agenda' || view === 'board' || view === 'season') url.searchParams.delete('ym');
@@ -499,6 +498,7 @@
   function setLaneAxis(g: LaneAxis) {
     if (laneAxis === g) return;
     laneAsked = g;
+    laneStored = g;
     try {
       localStorage.setItem(GROUP_STORAGE_KEY, g);
     } catch {
@@ -534,7 +534,8 @@
     if (nextView && nextView !== untrack(() => view)) view = nextView;
 
     const nextLanes = normalizeLaneAxis(params.get('lanes') ?? params.get('group'));
-    if (nextLanes && nextLanes !== untrack(() => laneAxis)) laneAsked = nextLanes;
+    // The axis the page wrote by its own rule (one show: by person) comes back with the address: not a choice (revisión 228, H9).
+    if (nextLanes && nextLanes !== lanesWritten && nextLanes !== untrack(() => laneAxis)) laneAsked = nextLanes;
 
     /* AND THE TRANSLATION IS WRITTEN BACK, ONCE. Reading a legacy address and
        silently keeping it in the bar is half a translation: the state moved to
@@ -1295,6 +1296,7 @@
           id: p.id,
           day: p.performed_at.slice(0, 10),
           project: p.project ? { id: p.project.id, name: p.project.name, initials: p.project.initials ?? null, slug: p.project.slug, accent: p.project.accent } : null,
+          kind: 'perf' as const,
           roster: p.person_ids ?? null,
           commitments: p.commitments ?? null,
           guest: p.project ? null : (p.venue?.name ?? p.venue_name ?? null),
@@ -1305,6 +1307,7 @@
           id: d.id,
           day: dateDayKey(d, viewerTz),
           project: d.project ? { id: d.project.id, name: d.project.name, initials: d.project.initials ?? null, slug: d.project.slug, accent: d.project.accent } : null,
+          kind: 'date' as const,
           commitments: d.commitments ?? null,
         })),
     ];
@@ -1312,6 +1315,15 @@
   /** How many shows are on screen, once the rows have answered (null while they come). */
   let boardShows = $derived(view === 'board' && !loading ? showCount(boardRows) : null);
   let laneAxis = $derived(boardAxis(laneAsked, laneStored, boardShows));
+  /* ANOTHER SCOPE OPENS BY ITS OWN RULE (revisión 228, H9): one show by
+     person; back to several, the axis chosen by hand last, else by scope. An
+     axis asked for stays with the scope it was asked on. */
+  let scopeSeen: string | null = null;
+  $effect(() => {
+    const key = JSON.stringify(pins.pins);
+    if (scopeSeen !== null && scopeSeen !== key) untrack(() => (laneAsked = null));
+    scopeSeen = key;
+  });
   /* A BOARD WITH NO `lanes` IN THE BAR is a half-translation (ADR-094): once
      the rows say which axis it opened on, the address says it too. */
   $effect(() => {
@@ -2592,11 +2604,34 @@
     const at = routeDrawn ? addDaysIso(top, 6) : top;
     return { year: Number(at.slice(0, 4)), month: Number(at.slice(5, 7)) };
   });
-  /** «+N» open: every line, also those with nothing in the month on screen. */
-  let boardAll = $state(false);
-  let boardFold = $derived(
-    foldLines(boardLinesAll, `${titleYm.year}-${String(titleYm.month).padStart(2, '0')}`, boardAll ? Infinity : phoneWidth.current ? BOARD_ROOM.phone : BOARD_ROOM.desk),
-  );
+  /* MORE LINES THAN FIT (ADR-336, «Límite conocido»; revisión 228, H1 and
+     H2): how many fit is measured by the drawing (the phrase never under its
+     minimum); which are seen first, read off the whole loaded window (a clash
+     or an absence of theirs first), so the columns never move while the
+     reader scrolls; the «+N» shows the next ones. */
+  let boardRoom = $state<number | null>(null);
+  let boardPage = $state(0);
+  let boardMarked = $derived.by(() => {
+    const out = new Set<string>();
+    if (view !== 'board' || agendaDays.length === 0) return out;
+    const from = agendaDays[0]!;
+    const to = agendaDays[agendaDays.length - 1]!;
+    for (const [day, cs] of clashesByDay) {
+      if (day < from || day > to) continue;
+      for (const c of cs) {
+        if (laneAxis === 'person') for (const id of c.person_ids ?? []) out.add(`person:${id}`);
+        else for (const l of boardLinesAll) if (c.event_ids.some((id) => l.ids.has(id))) out.add(l.key);
+      }
+    }
+    if (laneAxis === 'person') for (const b of blackoutVMs) if (b.personId && b.from <= to && b.to >= from) out.add(`person:${b.personId}`);
+    return out;
+  });
+  let boardFold = $derived(pageLines(boardLinesAll, rankLines(boardLinesAll, boardRows, { marked: boardMarked }), boardRoom ?? Infinity, boardPage));
+  // Another axis is another set of lines: its first ones first.
+  $effect(() => {
+    void laneAxis;
+    untrack(() => (boardPage = 0));
+  });
   $effect(() => {
     if (view !== 'agenda' && view !== 'board') return;
     void agendaDays.length;
@@ -3609,16 +3644,14 @@
   />
   <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the drawing's
        words, ending where its column ends, not with the title's acts: at 390 those four would not fit. -->
-  <!-- THE BOARD'S «+N» (ADR-336): the lines with nothing in the month on screen, folded past the room; open, «Plegar». -->
+  <!-- THE BOARD'S «+N» (ADR-336): the lines that do not fit; touched, the next ones are seen instead (revisión 228, H2). -->
   {#snippet boardMore()}
     <button
       type="button"
       class="cal__fold hit"
       data-testid="board-more"
-      aria-expanded={boardAll}
-      aria-label={boardAll ? t('planner.board_less_label', locale) : t('planner.board_more_label', locale, { n: boardFold.folded.length })}
-      onclick={() => (boardAll = !boardAll)}
-      >{boardAll ? t('planner.agenda_fold', locale) : t('planner.board_more', locale, { n: boardFold.folded.length })}</button
+      aria-label={t('planner.board_more_label', locale, { n: boardFold.folded.length })}
+      onclick={() => boardPage++}>{t('planner.board_more', locale, { n: boardFold.folded.length })}</button
     >
   {/snippet}
   {#snippet foldAct()}
@@ -3972,7 +4005,7 @@
       onDateOpen={openDate}
       folded={agendaFolded}
       board={view === 'board'
-        ? { axis: laneAxis, lines: boardFold.shown, label: t(`planner.lanes_${laneAxis}`, locale), aside: boardFold.folded.length > 0 || boardAll ? boardMore : undefined }
+        ? { axis: laneAxis, lines: boardFold.shown, label: t(`planner.lanes_${laneAxis}`, locale), aside: boardFold.folded.length > 0 ? boardMore : undefined, onRoom: (n: number) => (boardRoom = n) }
         : null}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
