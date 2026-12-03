@@ -11209,3 +11209,36 @@ revisado por Neon (12 hallazgos, arreglados).
    baja el móvil, o «ahí estará el sol: lo que lo tape dará sombra») y «El público mira hacia aquí» guarda la
    orientación apuntando, con «Guardado» sólo cuando se confirma. En horizontal el pie va al lado. Foco atrapado y
    devuelto. El cálculo del sol (`sun.ts`) no cambia; se añaden `showSun`, `sideFacing` y `turnBetween`.
+
+## [2026-12-03] ADR-338 · En el Tablero por persona, quienes hacen lo mismo comparten línea (tarea 231; enmienda ADR-336 § 3 y su límite conocido)
+
+**Contexto.** Con ADR-336 cada persona tenía su línea. En Cia Demo eso son ocho líneas a 390 px, un «+3» y unos 150 px
+para la frase del día, y la mayoría de las líneas dicen lo mismo: el reparto viaja junto. Marco (03-12): juntar a los
+que hacen lo mismo y dar línea propia solo a quien se distingue. Lámina de Neon con las variantes en
+`build/coordination/planner-tramos/tablero/tablero-231.html` (fuera de git); Marco eligió lo recomendado.
+
+**Decisión.**
+1. **Una línea por lo que se hace, no por persona.** Dos personas comparten línea si tienen exactamente las mismas
+   fechas, funciones, viajes y días de choque. Una ausencia que no pisa nada no separa a nadie.
+2. **Se compara sobre lo cargado, no sobre lo que se ve.** El grupo se calcula con la ventana que el Tablero tiene
+   cargada y solo se recalcula al cargar más meses o al cambiar el ámbito: las columnas no saltan al desplazar.
+3. **El grupo no parece una persona.** Su cabecera es una pastilla con la cifra y su nombre («reparto») debajo, sin
+   cara. Con un solo miembro no hay grupo: es una persona con su cara.
+4. **Tocar el grupo dice quiénes son** y deja sacar a una persona a su propia línea, o verlas todas por separado, y
+   volver. Eso cambia la vista, no los datos, y no se guarda entre sesiones.
+5. **Quien se distingue tiene línea propia toda la ventana:** quien no va, quien dobla y quien tiene un choque. Un
+   choque de un solo día no parte el grupo ese día: la persona sale entera, para que la cifra de la cabecera sea cierta
+   en todas las filas.
+6. **Si nadie se distingue, queda una sola línea** con la frase entera y un aviso discreto de que todo el reparto hace
+   lo mismo, con la salida «por separado».
+7. Lo demás de ADR-336 sigue: el choque se ve siempre con su frase, «Quién falta» no mueve columnas, «sin reparto» es
+   una línea propia, hoy es la única fila llena.
+
+**Sustituye.** ADR-336 § 3 («cada persona, una sola línea») y su límite conocido: el «+N» queda para cuando, ya
+agrupadas, las líneas siguen sin caber.
+
+**Sin comprobar al decidir.** Dos grupos a la vez en una compañía grande y el tema oscuro: se miran al construir.
+
+**Cómo se revierte.** `board-route.ts` y `AgendaRoute.svelte` anteriores al commit de la tarea 231.
+
+---
