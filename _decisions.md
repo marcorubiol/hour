@@ -11242,3 +11242,14 @@ agrupadas, las líneas siguen sin caber.
 **Cómo se revierte.** `board-route.ts` y `AgendaRoute.svelte` anteriores al commit de la tarea 231.
 
 ---
+
+**Enmienda a ADR-338 § 2 (2026-12-03, al construir; tarea 231).** «Lo cargado» no bastaba: la app carga meses por
+adelantado en silencio y el grupo se partía mirando diciembre por algo de marzo (revisión de pantalla). La regla
+queda así: quién hace lo mismo, quién tiene choque y qué líneas van primero se leen sobre la ventana que el Tablero
+compara, nunca sobre todo lo cargado. Es lo cargado al abrir el Tablero o al cambiar el ámbito; en cuanto el lector se
+mueve, solo crece hasta el final del mes más lejano que ha entrado en pantalla, y hacia atrás cuando pide meses
+anteriores. No encoge mientras no cambie el ámbito. Decidido por el coordinador con el OK general de Marco a lo
+recomendado; él puede tumbarlo. Además, con dos grupos a la vez cada uno lleva las siglas de su espectáculo, y el
+texto para sacar a alguien es «Separar».
+
+---
