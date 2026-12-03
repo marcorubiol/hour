@@ -12,12 +12,18 @@
 (function () {
   // The dressing-room screen (214): a public sheet with `?pared=1` is dark
   // from the first paint, whatever the mode (tokens.css, `data-surface`), and
-  // so is the phone's bar around it. Apart, so blocked storage cannot stop it.
+  // so is the phone's bar around it (the screen's ground, `--dark-base`, as
+  // hex). Each bar keeps its own colour in `data-content`, for the page to
+  // give back when it draws a sheet after all ($lib/wall-surface). Apart, so
+  // blocked storage cannot stop it.
   try {
     if (location.pathname.indexOf('/public/roadsheet/') === 0 && /[?&]pared=1(&|$)/.test(location.search)) {
       document.documentElement.setAttribute('data-surface', 'wall');
       var metas = document.querySelectorAll('meta[name="theme-color"]');
-      for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', '#1a1a1a');
+      for (var i = 0; i < metas.length; i++) {
+        metas[i].setAttribute('data-content', metas[i].getAttribute('content') || '');
+        metas[i].setAttribute('content', '#1a1814');
+      }
     }
   } catch (e) {}
   try {

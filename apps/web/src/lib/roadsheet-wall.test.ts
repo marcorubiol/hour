@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roadsheetDay, type RoadsheetDayPoint } from './roadsheet-day';
 import { formatClock } from './datetime';
-import { glueUnits, isWall, msToNextMinute, publicSheetPath, wallMode, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
+import { glueUnits, isWall, msToNextMinute, publicSheetPath, WALL_REFRESH_MS, wallMode, wallRefetch, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
 import type { Roadsheet, RoadsheetTrip } from './roadsheet';
 
 const TZ = 'Europe/Madrid';
@@ -332,17 +332,16 @@ describe('the clock reads the venue zone (review 6)', () => {
 });
 
 describe('wallMode: which links show the screen (review 14, ADR-329)', () => {
-  const q = (s: string) => new URLSearchParams(s);
   it('the screen own link is always the screen, with or without ?pared=1', () => {
-    expect(wallMode('wall', false, q(''))).toBe('own');
-    expect(wallMode('wall', false, q('pared=1'))).toBe('own');
+    expect(wallMode('wall', false, false)).toBe('own');
+    expect(wallMode('wall', false, true)).toBe('own');
   });
   it('a role link opens it with ?pared=1, and only then', () => {
-    expect(wallMode('tech_manager', false, q('pared=1'))).toBe('from-sheet');
-    expect(wallMode('venue', false, q(''))).toBeNull();
+    expect(wallMode('tech_manager', false, true)).toBe('from-sheet');
+    expect(wallMode('venue', false, false)).toBeNull();
   });
   it('a personal link never', () => {
-    expect(wallMode('performer', true, q('pared=1'))).toBeNull();
+    expect(wallMode('performer', true, true)).toBeNull();
   });
 });
 
@@ -350,5 +349,32 @@ describe('publicSheetPath: the address a link is shared at', () => {
   it('the screen link carries ?pared=1, the others do not', () => {
     expect(publicSheetPath('abc', 'wall')).toBe('/public/roadsheet/abc?pared=1');
     expect(publicSheetPath('abc', 'venue')).toBe('/public/roadsheet/abc');
+  });
+});
+
+describe('wallRefetch: how often the public sheet reads again (review v2 2 and 8)', () => {
+  const state = (role: string, opts: { holder?: unknown; error?: unknown } = {}) => ({
+    state: { data: { roadsheet: { role }, holder: opts.holder ?? null }, error: opts.error ?? null },
+  });
+  it('every two minutes as the screen, never as a sheet in a hand', () => {
+    expect(wallRefetch(true)(state('tech_manager'))).toBe(WALL_REFRESH_MS);
+    expect(wallRefetch(false)(state('tech_manager'))).toBe(false);
+    expect(wallRefetch(false)(state('wall'))).toBe(WALL_REFRESH_MS);
+    expect(wallRefetch(true)(state('performer', { holder: { name: '' } }))).toBe(false);
+  });
+  it('the address is an input of the options: the sheet and the screen get different ones', () => {
+    // The page builds the options with `isWall(page.url.searchParams)`, so
+    // going to `?pared=1` hands TanStack a new callback (review v2 2).
+    const sheet = wallRefetch(false);
+    const screen = wallRefetch(true);
+    expect(sheet(state('venue'))).not.toBe(screen(state('venue')));
+  });
+  it('stops once the link is gone, and before there is an answer', () => {
+    expect(wallRefetch(true)(state('wall', { error: { status: 404 } }))).toBe(false);
+    expect(wallRefetch(true)(state('wall', { error: { status: 410 } }))).toBe(false);
+    expect(wallRefetch(true)({ state: {} })).toBe(false);
+  });
+  it('a failed read that is not the link (no network) keeps trying', () => {
+    expect(wallRefetch(true)(state('wall', { error: new TypeError('Failed to fetch') }))).toBe(WALL_REFRESH_MS);
   });
 });

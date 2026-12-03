@@ -97,6 +97,20 @@ test.describe('the dressing-room screen', () => {
     await expect(page).not.toHaveURL(/pared=1/);
     await expect(page.getByTestId('roadsheet-wall')).toHaveCount(0);
     await expect(page.getByTestId('roadsheet-wall-open')).toBeVisible();
+    // Back on the sheet without a reload: its root and its bar are its own again (review v2 1).
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-surface'))).toBeNull();
+    expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')!.getAttribute('content'))).toBe('#f7f5ef');
+  });
+
+  test('opened as the screen, back to the sheet: light again', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-05T16:40:00Z'));
+    await answer(page, { roadsheet: sheet('tech_manager', DAY), venue_timezone: TZ, holder: null, late: null });
+    await page.goto(`/public/roadsheet/${TOKEN}?pared=1`);
+    await expect(page.getByTestId('roadsheet-wall')).toBeVisible();
+    await page.getByTestId('wall-back').click();
+    await expect(page.getByTestId('roadsheet-wall-open')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-surface'))).toBeNull();
+    expect(await page.evaluate(() => document.querySelector('meta[name="theme-color"]')!.getAttribute('content'))).toBe('#f7f5ef');
   });
 
   test('nothing under way: a «now» line between past and pending', async ({ page }) => {
@@ -130,6 +144,15 @@ test.describe('the dressing-room screen', () => {
     await page.goto(`/public/roadsheet/${TOKEN}?pared=1`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('roadsheet-wall')).toHaveCount(0);
+    await expect(page.getByTestId('roadsheet-wall-open')).toHaveCount(0);
+    // The address asked for the screen; the sheet it draws is light (review v2 1).
+    await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-surface'))).toBeNull();
+  });
+
+  test('a personal link without a name has no door either (review v2 7)', async ({ page }) => {
+    await answer(page, { roadsheet: sheet('performer', DAY), venue_timezone: TZ, holder: { name: '', role: null }, late: null });
+    await page.goto(`/public/roadsheet/${TOKEN}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('roadsheet-wall-open')).toHaveCount(0);
   });
 

@@ -43,7 +43,7 @@
     sheet: Roadsheet;
     venueTz?: string | null;
     locale: Locale;
-    /** The sheet without `?pared=1`; null on the screen's own link, which has no sheet behind it (ADR-325). */
+    /** The sheet without `?pared=1`; null on the screen's own link, which has no sheet behind it (ADR-329). */
     backHref?: string | null;
     /** When the sheet was last read (TanStack's `dataUpdatedAt`). */
     updatedAt?: number;
@@ -57,7 +57,6 @@
   /** Whether the screen is held on; null until the browser has answered. */
   let awake = $state<AwakeState | null>(null);
   let online = $state(typeof navigator === 'undefined' ? true : navigator.onLine);
-  let el = $state<HTMLElement | null>(null);
 
   onMount(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -76,20 +75,12 @@
     window.addEventListener('online', on);
     window.addEventListener('offline', off);
     const stop = wakeLockSupported() ? keepAwake({ onchange: (state) => (awake = state) }) : () => {};
-
-    // The phone's bar takes the screen's dark too; given back on leaving.
-    // (Opened from its address, `theme-init.js` already did it before paint.)
-    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
-    const before = metas.map((m) => m.content);
-    const ground = el ? solid(getComputedStyle(el).backgroundColor) : null;
-    if (ground) for (const m of metas) m.content = ground;
     return () => {
       clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('online', on);
       window.removeEventListener('offline', off);
       stop();
-      metas.forEach((m, i) => (m.content = before[i]!));
     };
   });
 
@@ -144,16 +135,6 @@
     return d === showDay ? null : dayLabel(d, 'short', LOCALE_TAG[locale]);
   };
 
-  /** A colour as the bar reads it: `oklch()` through a canvas pixel, so every browser takes it. */
-  function solid(color: string): string | null {
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (!ctx) return null;
-    ctx.fillStyle = color;
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
-    return `rgb(${r} ${g} ${b})`;
-  }
-
   function inWords(minutes: number): string {
     const { h, m } = countdownParts(minutes);
     return glueUnits(
@@ -162,7 +143,7 @@
   }
 </script>
 
-<div class="wall wall-surface" bind:this={el} data-testid="roadsheet-wall">
+<div class="wall wall-surface" data-testid="roadsheet-wall">
   <header class="wall__head">
     <div class="wall__clock-block">
       <p class="wall__clock" data-testid="wall-clock">

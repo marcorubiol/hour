@@ -56,7 +56,10 @@ describe("theme-init: the dressing-room screen is dark from the first paint (214
   it("marks the root on a public sheet with ?pared=1, and the bar goes dark", () => {
     boot("/public/roadsheet/abc", "?pared=1");
     expect(document.documentElement.getAttribute("data-surface")).toBe("wall");
-    expect(document.querySelector('meta[name="theme-color"]')!.getAttribute("content")).toBe("#1a1a1a");
+    const bar = document.querySelector('meta[name="theme-color"]')!;
+    expect(bar.getAttribute("content")).toBe("#1a1814");
+    // Its own colour waits for the page to give it back (review v2 1).
+    expect(bar.getAttribute("data-content")).toBe("#f7f5ef");
   });
 
   it("leaves the sheet itself, and any other page, as they were", () => {

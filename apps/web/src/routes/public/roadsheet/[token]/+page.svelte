@@ -28,7 +28,8 @@
   import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import RecordState from '$lib/components/RecordState.svelte';
   import RoadsheetWall from '$lib/components/RoadsheetWall.svelte';
-  import { WALL_PARAM, WALL_REFRESH_MS, wallDay, wallLinkGone, wallMode } from '$lib/roadsheet-wall';
+  import { WALL_PARAM, isWall, wallDay, wallLinkGone, wallMode, wallRefetch } from '$lib/roadsheet-wall';
+  import { wallSurface } from '$lib/wall-surface';
   import { viewerTimeZone } from '$lib/datetime';
   import { ApiError } from '$lib/api';
   import { loadFailKind } from '$lib/load-fail';
@@ -60,20 +61,23 @@
 
   /** Whether this answer is drawn as the screen, and from where (`wallMode`). */
   function modeOf(data: Response | undefined) {
-    return data ? wallMode(data.roadsheet.role, !!data.holder, page.url.searchParams) : null;
+    return data ? wallMode(data.roadsheet.role, !!data.holder, isWall(page.url.searchParams)) : null;
   }
 
   const queryOptions = ownedStore(() => {
     const k = token;
+    // Read here, not in the callback: going from the sheet to `?pared=1`
+    // renews the options and starts the refresh (review v2 2).
+    const pared = isWall(page.url.searchParams);
     return {
       queryKey: ['public-roadsheet', k] as const,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         fetchPublic(`/api/public/roadsheet/${encodeURIComponent(k)}`, signal),
       retry: false,
       // The screen on the stand reads the sheet again every two minutes while
-      // it shows (TanStack stops in a hidden tab); the sheet in a hand does not.
-      refetchInterval: (q: { state: { data?: Response } }) =>
-        modeOf(q.state.data) ? WALL_REFRESH_MS : false,
+      // it shows (TanStack stops in a hidden tab); the sheet in a hand does
+      // not, nor a link already withdrawn (review v2 8).
+      refetchInterval: wallRefetch(pared),
     };
   });
   const query = createQuery(queryOptions);
@@ -97,6 +101,18 @@
   let moments = $derived(sheet?.schedule?.moments ?? []);
   /** The screen only where it has a day to show: its own rule (review 12). */
   let hasDay = $derived(sheet ? wallDay(sheet, venueTz || viewerTimeZone()).length > 0 : false);
+  /** The door only where `?pared=1` would open the screen: `modeOf`'s rule, not
+      whether the holder has a name (review v2 7). */
+  let canWall = $derived(
+    $query.data ? wallMode($query.data.roadsheet.role, !!$query.data.holder, true) === 'from-sheet' : false,
+  );
+  /** The root's dark follows what is drawn; before the answer, the address's guess (theme-init.js). */
+  let surface = $derived($query.data ? wall : isWall(page.url.searchParams));
+
+  $effect(() => {
+    wallSurface(surface);
+    return () => wallSurface(false);
+  });
 
   $effect(() => {
     setTrade(tradeOf([{ trade: $query.data?.trade }]));
@@ -108,7 +124,7 @@
   <meta name="robots" content="noindex" />
 </svelte:head>
 
-<main class="prs" class:prs--wall={wall && !!sheet}>
+<main class="prs" class:prs--wall={wall && !!sheet && !gone}>
   {#if gone}
     <div class="prs__gone">
       <h1>{t('roadsheet.gone_title', locale)}</h1>
@@ -146,7 +162,7 @@
         {/if}
       {/snippet}
     </PassSheet>
-    {#if hasDay && !holder}
+    {#if hasDay && canWall}
       <a class="prs__wall" href="?{WALL_PARAM}=1" title={t('wall.open_hint', locale)} data-testid="roadsheet-wall-open">
         {t('wall.open', locale)}
       </a>

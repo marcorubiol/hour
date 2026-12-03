@@ -11,7 +11,7 @@
  *
  * It lives on the public sheet: it does not reopen Ahora inside Hoy (ADR-202
  * § 5) and shows nothing the sheet does not. Its own link, the `wall` role
- * (ADR-325), carries the running order, the show and the venue and nothing
+ * (ADR-329), carries the running order, the show and the venue and nothing
  * else.
  */
 
@@ -172,7 +172,7 @@ export function glueUnits(text: string): string {
 /** The `?pared=1` that opens the screen from a role link. */
 export const WALL_PARAM = 'pared';
 
-/** The road sheet role whose link is the screen alone (ADR-325). */
+/** The road sheet role whose link is the screen alone (ADR-329). */
 export const WALL_ROLE = 'wall';
 
 export function isWall(params: URLSearchParams): boolean {
@@ -185,9 +185,28 @@ export function isWall(params: URLSearchParams): boolean {
  * it with `?pared=1` and go back to its sheet. A personal link never: on a
  * shared tablet it would show that person's phones, hotel and «Llego tarde».
  */
-export function wallMode(role: string | null | undefined, personal: boolean, params: URLSearchParams): 'own' | 'from-sheet' | null {
+export function wallMode(role: string | null | undefined, personal: boolean, pared: boolean): 'own' | 'from-sheet' | null {
   if (role === WALL_ROLE) return 'own';
-  return !personal && isWall(params) ? 'from-sheet' : null;
+  return !personal && pared ? 'from-sheet' : null;
+}
+
+/** What the public sheet's answer says about its link, as `wallMode` reads it. */
+type WallRead = { roadsheet: { role?: string | null }; holder?: unknown };
+
+/**
+ * HOW OFTEN THE PUBLIC SHEET READS AGAIN: every two minutes while it is the
+ * screen, never as a sheet in a hand, and never again once the link is gone
+ * (review v2 8: a withdrawn link has nothing more to say). `pared` is the
+ * address's `?pared=1`, given where the query's options are made, so going
+ * from the sheet to the screen renews them and starts the refresh (review v2
+ * 2: read inside the callback, the change of address went unseen).
+ */
+export function wallRefetch(pared: boolean) {
+  return (q: { state: { data?: WallRead; error?: unknown } }): number | false => {
+    const d = q.state.data;
+    if (!d || wallLinkGone(q.state.error)) return false;
+    return wallMode(d.roadsheet.role, !!d.holder, pared) ? WALL_REFRESH_MS : false;
+  };
 }
 
 /** The address a link is shared at: the screen's own carries `?pared=1`, so it is dark from the first paint. */
