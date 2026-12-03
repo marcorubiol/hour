@@ -3,8 +3,9 @@
  *
  * Edit a project's identity/content (name, description, accent, initials) and its
  * preparation list (ADR-221) via
- * the `update_project` SECURITY DEFINER RPC — owner/admin/member of the
- * project's workspace (ADR-081). Only fields present in the body are patched;
+ * the `update_project` SECURITY DEFINER RPC — Coordinació or Direcció on the
+ * show, or owner/admin of its workspace (`edit:project_meta`; ADR-333 replaces
+ * the «any member» of ADR-081). Only fields present in the body are patched;
  * a present field with '' / null clears it (nullable columns). slug/status are
  * not editable here.
  *
