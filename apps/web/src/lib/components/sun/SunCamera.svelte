@@ -385,8 +385,9 @@
   /** What takes the focus inside, in order: the dialog keeps Tab within itself. */
   function stops(): HTMLElement[] {
     const all = root?.querySelectorAll<HTMLElement>('button, input, summary') ?? [];
-    // `checkVisibility` leaves out what a closed <details> folds away (it still has boxes, and Tab skips it).
-    return Array.from(all as unknown as HTMLElement[]).filter((el) => !(el as HTMLButtonElement).disabled && el.checkVisibility());
+    // `checkVisibility` leaves out what a closed <details> folds away (it still has boxes, and Tab skips it);
+    // Safari before 17.4 lacks it: there, what sits inside a closed <details> (its summary aside) is left out by hand.
+    return Array.from(all as unknown as HTMLElement[]).filter((el) => !(el as HTMLButtonElement).disabled && (typeof el.checkVisibility === 'function' ? el.checkVisibility() : !el.closest('details:not([open]) > :not(summary)')));
   }
 
   /**
