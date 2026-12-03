@@ -14,15 +14,13 @@
  */
 import {
   awayBands,
-  conflictsFor,
   tourTrips,
   daysCoveredBy,
   decisionsFor,
   nightsFree,
   type DecisionPerformance,
-  type PlannerEvent,
 } from '$lib/planner';
-import { dateDayKey, perfDayKey, type DateEvent, type PerformanceEvent } from '$lib/month-events';
+import { dateDayKey, perfDayKey, plannerConflicts, type DateEvent, type PerformanceEvent } from '$lib/month-events';
 import { performanceStatusFamily } from '$lib/performance';
 import { hourMark, timeInTz } from '$lib/datetime';
 import type { AvailabilityItem } from '$lib/availability';
@@ -64,48 +62,11 @@ export function createPlannerEngine(inputs: PlannerEngineInputs) {
 
   // ── Conflict engine (ADR-072 §1) — over the UNFILTERED scoped rows:
   // hiding chips behind calm never hides a real clash. ──────────────────
-  const engineEvents = $derived.by(() => {
-    const out: PlannerEvent[] = [];
-    for (const p of inputs.scopedPerfs()) {
-      if (p.status === 'cancelled' || !p.project) continue;
-      out.push({
-        id: p.id,
-        day: perfDayKey(p),
-        project_id: p.project.id,
-        workspace_id: p.project.workspace_id,
-      });
-    }
-    for (const d of inputs.scopedDates()) {
-      if (d.status === 'cancelled' || !d.project) continue;
-      out.push({
-        id: d.id,
-        day: dateDayKey(d, viewerTz),
-        project_id: d.project.id,
-        workspace_id: d.project.workspace_id,
-      });
-    }
-    return out;
-  });
-  const rosters = $derived.by(() => {
-    const map: Record<string, string[]> = {};
-    for (const p of inputs.scopedPerfs()) {
-      if (p.person_ids) map[p.id] = p.person_ids;
-    }
-    return map;
-  });
-  /** ADR-103 — whoever said «voy»: on the event for the engine, even on a
-      date, which has no roster of its own. */
-  const committed = $derived.by(() => {
-    const map: Record<string, string[]> = {};
-    for (const row of [...inputs.scopedPerfs(), ...inputs.scopedDates()]) {
-      const going = (row.commitments ?? [])
-        .filter((c) => c.state === 'going')
-        .map((c) => c.person_id);
-      if (going.length > 0) map[row.id] = going;
-    }
-    return map;
-  });
-  const conflicts = $derived(conflictsFor(engineEvents, rosters, inputs.allBlackouts(), committed));
+  const feed = $derived(
+    plannerConflicts(inputs.scopedPerfs(), inputs.scopedDates(), inputs.allBlackouts(), viewerTz),
+  );
+  const engineEvents = $derived(feed.events);
+  const conflicts = $derived(feed.conflicts);
   const eventDayById = $derived(new Map(engineEvents.map((e) => [e.id, e.day])));
 
   // ── Derived away bands (ADR-078 §6) — display-only inference. ────────

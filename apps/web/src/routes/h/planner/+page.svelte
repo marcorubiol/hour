@@ -182,7 +182,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { seasonAt, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart } from '$lib/season-start.svelte';
-  import { buildSeasonRows, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
+  import { buildSeasonRows, seasonClashDays, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
@@ -887,6 +887,14 @@
       closedDaysByCompany: shows('planner', 'blackouts', calm.on)
         ? seasonClosedDays($seasonBlocksQuery.data?.items ?? [])
         : undefined,
+      // The clash is said always (ADR-332 § 6), calm or not: the same engine
+      // over the year, every block it can read, the rows the year draws.
+      clashDaysByCompany: seasonClashDays({
+        performances: seasonPerfs,
+        dates: seasonDates,
+        blocks: $seasonBlocksQuery.data?.items ?? [],
+        viewerTz,
+      }),
     }),
   );
 
