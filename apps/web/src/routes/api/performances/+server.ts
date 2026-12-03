@@ -60,8 +60,10 @@ import {
 import { json } from '$lib/server/http';
 import { projectTimezone, startOffDays, writeShowStart } from '$lib/server/show-start';
 
+/** `not_cancelled`: every status but cancelled (the season's record, 213b, reads no cancelled rows). */
 const ALLOWED_STATUSES = [
   'any',
+  'not_cancelled',
   'proposed',
   'hold',
   'hold_1',
@@ -235,7 +237,8 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
 
   if (line_id) search.set('line_id', `eq.${line_id}`);
   search.set('deleted_at', 'is.null');
-  if (status !== 'any') search.set('status', `eq.${status}`);
+  if (status === 'not_cancelled') search.set('status', 'neq.cancelled');
+  else if (status !== 'any') search.set('status', `eq.${status}`);
   if (from) search.append('performed_at', `gte.${from}`);
   if (to) search.append('performed_at', `lte.${to}`);
   search.set('order', 'performed_at.asc.nullslast');
