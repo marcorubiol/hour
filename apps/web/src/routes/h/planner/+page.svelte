@@ -2887,7 +2887,10 @@
   let agendaTopDay = $state<string | null>(null);
   let titleYm = $derived.by(() => {
     if (view !== 'agenda' && view !== 'board') return ym;
-    const at = (view === 'agenda' && agendaTopDay) || agendaFromIso;
+    const top = (view === 'agenda' && agendaTopDay) || agendaFromIso;
+    // Folded, the screen holds a month of rows: it is named by the day a week
+    // below the reading edge, not by the lead-in Monday of the month before.
+    const at = view === 'agenda' && agendaFolded ? addDaysIso(top, 6) : top;
     return { year: Number(at.slice(0, 4)), month: Number(at.slice(5, 7)) };
   });
   $effect(() => {

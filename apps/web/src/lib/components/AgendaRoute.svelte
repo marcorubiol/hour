@@ -44,8 +44,8 @@
     clash: string | null;
     /** The screen's one amber, when it is this row's («vence»). */
     hot: { text: string; urgent: boolean } | null;
-    /** The absences that start here: the face and the name. */
-    awayNames: { name: string; tentative: boolean }[];
+    /** The absences that start here: the face, and «Pau Serra no puede» / «Júlia Mas?». */
+    awayNames: { name: string; text: string; tentative: boolean }[];
     hh: { text: string; lean: boolean } | null;
     /** A piece opens in place after this row. */
     piece: boolean;
@@ -118,10 +118,12 @@
       class:rt__row--today={row.today}
       class:rt__row--clash={Boolean(row.clash)}
       style:--r={at}
-      data-day={row.day}
+      data-row={row.day}
       data-testid="route-row"
     >
+      <!-- The row's box (the `li` draws none): the day the page reads to know where the reader is. -->
       <span
+        data-day={row.day}
         class="rt__bg"
         class:rt__bg--tray={Boolean(row.tray)}
         class:rt__bg--tray-s={row.tray?.start}
@@ -170,7 +172,7 @@
         {/if}
         {#each row.awayNames as n (n.name)}
           <span class="rt__who" class:guess={n.tentative} data-testid="route-away-name"
-            ><Avatar size="2xs" name={n.name} home decorative />{n.name}{#if n.tentative}?{/if}</span
+            ><Avatar size="2xs" name={n.name} home decorative />{n.text}</span
           >
         {/each}
       </span>
@@ -205,6 +207,8 @@
       display: grid;
       grid-auto-rows: minmax(var(--route-row), auto);
       column-gap: var(--space-xs);
+      /* The Agenda's reading column, on a desk too (ADR-332 § 4 and 5). */
+      max-inline-size: var(--agenda-measure);
       margin: 0;
       padding: 0;
       list-style: none;
@@ -219,6 +223,8 @@
     }
     .rt__bg {
       grid-column: 1 / -1;
+      /* A landing (`Now`) goes under the stuck title row, as the open Agenda's. */
+      scroll-margin-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
       margin-inline: calc(-1 * var(--space-xs));
       pointer-events: none;
     }

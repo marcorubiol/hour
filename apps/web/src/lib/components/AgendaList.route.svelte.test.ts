@@ -41,7 +41,7 @@ function mount(props: Record<string, unknown>) {
   });
 }
 const q = (c: HTMLElement, id: string) => c.querySelectorAll(`[data-testid="${id}"]`);
-const row = (c: HTMLElement, day: string) => c.querySelector<HTMLElement>(`[data-testid="route-row"][data-day="${day}"]`)!;
+const row = (c: HTMLElement, day: string) => c.querySelector<HTMLElement>(`[data-testid="route-row"][data-row="${day}"]`)!;
 
 describe('AgendaList plegada: la Ruta', () => {
   const realMatch = window.matchMedia;
@@ -110,7 +110,7 @@ describe('AgendaList plegada: la Ruta', () => {
     expect(tray).not.toBeNull();
     expect(tray!.querySelectorAll('[data-testid="agenda-stop"]')).toHaveLength(2);
     // In place: the piece comes after the tour's last row and before the next day.
-    const order = [...container.querySelectorAll('[data-testid="route-row"], [data-testid="agenda-tour"]')].map((e) => e.getAttribute('data-day') ?? 'tray');
+    const order = [...container.querySelectorAll('[data-testid="route-row"], [data-testid="agenda-tour"]')].map((e) => e.getAttribute('data-row') ?? 'tray');
     expect(order.indexOf('tray')).toBe(order.indexOf('2026-12-07') + 1);
     await fireEvent.click(row(container, '2026-12-05').querySelector('[data-testid="route-tramo"]')!);
     await tick();

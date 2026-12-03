@@ -702,7 +702,11 @@
         hot: hot ? { text: t('desk.due_due', L), urgent: true } : null,
         awayNames: aways.flatMap((lane) => {
           const a = lane[i];
-          return a?.head ? [{ name: a.item.subject ?? a.item.label, tentative: a.item.tentative }] : [];
+          if (!a?.head) return [];
+          const name = a.item.subject ?? a.item.label;
+          // The clash already says who is missing that day: once, not twice.
+          if (clash?.includes(name)) return [];
+          return [{ name, text: t(a.item.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who: name }), tentative: a.item.tentative }];
         }),
         hh: hh ? { text: `${hh}${held_ ? '?' : ''}`, lean: held_ } : option ? { text: t('planner.hold_plain', L), lean: true } : null,
         piece: routePieces.has(f.day),
