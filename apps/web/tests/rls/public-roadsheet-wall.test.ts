@@ -268,8 +268,12 @@ describe.skipIf(!envReady())('RLS — the dressing-room screen link (ADR-329)', 
     const raw = JSON.stringify(await read(s.token));
     for (const secret of SECRETS) {
       if (secret === 'crew-note' && !crewId) continue;
+      // Hospitality reaches only the performers' sheet (get_public_roadsheet): checked there.
+      if (secret === 'hospitality') continue;
       expect(raw, secret).toContain(`zzz-${secret}-${RUN}`);
     }
+    const performer = await createShare('performer');
+    expect(JSON.stringify(await read(performer.token)), 'hospitality').toContain(`zzz-hospitality-${RUN}`);
   });
 
   test('the wall reads the running order, the show and the venue, and nothing else', async () => {

@@ -90,7 +90,7 @@ describe.skipIf(!envReady())('al aire libre and the audience’s direction (217,
   });
 
   it('a direction out of 0..359 is refused by the database', async () => {
-    const r = await pgPatch('performance', jwt, { audience_facing: 360 }, new URLSearchParams({ id: `eq.${perfId}` }));
+    const r = await pgPatch('performance', jwt, { audience_facing: 360 }, new URLSearchParams({ id: `eq.${perfId}`, select: 'id' }));
     expect(r.status).toBe(400);
     expect((await read()).rows[0]?.audience_facing).toBe(270);
   });
@@ -111,7 +111,7 @@ describe.skipIf(!envReady())('al aire libre and the audience’s direction (217,
       const ext = requireExternalEnv();
       const extJwt = await login(ext.email, ext.password);
       expect((await read(extJwt)).rows).toEqual([]);
-      const w = await pgPatch('performance', extJwt, { audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}` }));
+      const w = await pgPatch('performance', extJwt, { audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}`, select: 'id' }));
       expect(w.rows).toEqual([]);
       const p = await pgRpc('update_project', extJwt, { p_project_id: projectId, p_patch: { outdoor: false } });
       expect(p.status).toBe(403);
@@ -187,7 +187,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     boloId = one(b.data)!.id;
     boloPerf = await perf(foreignProjectId, boloId);
     for (const id of [ownPerf, boloPerf]) {
-      const w = await pgPatch('performance', adminJwt, { outdoor: true, audience_facing: 200 }, new URLSearchParams({ id: `eq.${id}` }));
+      const w = await pgPatch('performance', adminJwt, { outdoor: true, audience_facing: 200 }, new URLSearchParams({ id: `eq.${id}`, select: 'id' }));
       expect(w.status).toBe(200);
     }
   }, 60_000);
@@ -207,10 +207,13 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     if (boloId) await pgRpc('delete_bolo', adminJwt, { p_bolo_id: boloId });
   });
 
-  /** Neither the performance's columns nor the show's flag move. */
-  async function cannotWrite(token: string, perfId: string, projectId: string) {
-    await pgPatch('performance', token, { outdoor: false, audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}` }));
+  /** Neither the performance's columns nor (when `project`) the show's flag move. The fixture's limited user is a
+      member of the space, and `update_project` lets any member edit any show of it (its own rule, older than 217):
+      the bolo case checks the performance only. */
+  async function cannotWrite(token: string, perfId: string, projectId: string, project = true) {
+    await pgPatch('performance', token, { outdoor: false, audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}`, select: 'id' }));
     expect((await readAs(adminJwt, perfId)).rows[0]).toMatchObject({ outdoor: true, audience_facing: 200 });
+    if (!project) return;
     const p = await pgRpc('update_project', token, { p_project_id: projectId, p_patch: { outdoor: true } });
     expect(p.status).not.toBe(200);
     const flag = await pgGet<{ outdoor: boolean }>('project', adminJwt, new URLSearchParams({ id: `eq.${projectId}`, select: 'outdoor' }));
@@ -241,6 +244,6 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     const r = await readAs(limitedJwt, boloPerf);
     expect(r.status).toBe(200);
     expect(r.rows).toEqual([{ id: boloPerf, outdoor: true, audience_facing: 200 }]);
-    await cannotWrite(limitedJwt, boloPerf, foreignProjectId);
+    await cannotWrite(limitedJwt, boloPerf, foreignProjectId, false);
   });
 });
