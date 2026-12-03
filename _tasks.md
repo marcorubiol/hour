@@ -87,7 +87,7 @@ Decisión: ADR-332. Láminas: `build/coordination/planner-tramos/` (fuera de git
 las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril antes de integrar.
 - [x] 218 (en main 03-12) La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
 - [x] 219 (en main 03-12) Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
-- [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
+- [x] 220 (en main 03-12) La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
 - [x] 221 (en main 03-12) Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado y la bandeja de gira. Carril `claude/planner-temporada` (Neon).
 - [ ] 223 (Marco, 03-12: dentro de este bloque, antes del deploy, para un solo arranque en frío) El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
 - [ ] 224 En el móvil, dos controles de la ficha de una fecha miden menos de 44 px («Confirmed▾» 85×22 y la hora 39×25): `mobile-guard` «vistazo» lo ve ahora que llega a una fecha desde el día abierto. No lo toca este bloque.
