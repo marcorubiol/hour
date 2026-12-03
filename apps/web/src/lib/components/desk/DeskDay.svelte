@@ -97,6 +97,7 @@
   import { pulseSlip } from '$lib/pulse-feeds.svelte';
   import { accentVarFor } from '$lib/utils/accent';
   import { COUNTED_STATUSES, ordinalMark, tourLastDay, type PerformanceOrdinal } from '$lib/performance-ordinal';
+  import { daySpots, weatherFinds, weatherHurries, weatherPick, weatherSpeaksTomorrow, weatherWords, type PerformanceWeather, type StageWeather } from '$lib/weather';
 
   interface Props {
     /** Today in order, with its focus (`dayAgenda`); null with nothing left of today. */
@@ -145,6 +146,8 @@
     also?: readonly DateEvent[];
     /** The hotels in scope that touch today or tomorrow (H2, ADR-270). */
     stays?: readonly Stay[];
+    /** Calm (ADR-139 § 5): the weather's line stays, never in amber. */
+    calm?: boolean;
     locale: Locale;
   }
 
@@ -173,6 +176,7 @@
     me = null,
     also = [],
     stays = [],
+    calm = false,
     locale,
   }: Props = $props();
 
@@ -696,6 +700,51 @@
   let pocketed = $derived(
     online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
   );
+
+  /* THE WEATHER WHEN IT CHANGES SOMETHING (216, ADR-330): one line, only
+     when rain, wind, heat or cold cross `WEATHER_LIMITS` at the load-in or
+     the show of a performance «al aire libre», or on a road leg; nothing
+     otherwise. Today's still ahead; at night (and on a day with nothing of
+     its own ahead) tomorrow's. The Worker asks Open-Meteo and says whether
+     a performance is outdoors (`$lib/outdoor`); the browser never sends
+     where it is. A forecast is for now: not kept on the device. */
+  let wxToday = $derived(viewingToday ? daySpots((todayAll ?? agenda)?.points ?? [], now.getTime()) : []);
+  let wxTomorrow = $derived(viewingToday && (weatherSpeaksTomorrow(now, viewerTz) || wxToday.length === 0));
+  let wxDay = $derived(wxTomorrow ? nightNext : (todayAll ?? agenda));
+  let wxSpots = $derived(!viewingToday ? [] : wxTomorrow ? daySpots(nightNext?.points ?? [], now.getTime()) : wxToday);
+  let wxPerfIds = $derived([...new Set(wxSpots.filter((s) => s.kind !== 'road').map((s) => s.ref))].sort());
+  let wxLegIds = $derived([...new Set(wxSpots.filter((s) => s.kind === 'road').map((s) => s.ref))].sort());
+  const wxQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['hoy-weather', wxPerfIds.join(','), wxLegIds.join(',')] as const,
+      enabled: settled && online && wxPerfIds.length + wxLegIds.length > 0,
+      staleTime: 30 * 60_000,
+      refetchInterval: 60 * 60_000,
+      retry: false,
+      meta: { persist: false },
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const ask = <T,>(url: string) => fetchJSON<T>(url, signal).catch(() => null);
+        const [perfs, legs] = await Promise.all([
+          Promise.all(wxPerfIds.map((id) => ask<PerformanceWeather>(`/api/performances/${id}/weather?lang=${locale}`))),
+          Promise.all(wxLegIds.map((id) => ask<StageWeather>(`/api/travel-stages/${id}/weather?lang=${locale}`))),
+        ]);
+        return {
+          perfs: Object.fromEntries(wxPerfIds.map((id, i) => [id, perfs[i] ?? null])),
+          legs: Object.fromEntries(wxLegIds.map((id, i) => [id, legs[i] ?? null])),
+        };
+      },
+    })),
+  );
+  let wxPicks = $derived($wxQuery.data ? weatherPick(weatherFinds(wxSpots, $wxQuery.data, now.getTime())) : []);
+  let wxVoice = $derived.by((): Voice | undefined => {
+    const p = wxDay?.points.find((q) => q.ref.of === 'performance');
+    return p ? tradeFor(perfWorkspaceId(p.ref.row)) : undefined;
+  });
+  let wxLine = $derived(weatherWords(wxPicks, { locale, hour: (ms, tz) => hour(new Date(ms).toISOString(), tz), voice: wxVoice, tomorrow: wxTomorrow }));
+  /* Grey, unless it is the screen's hurry: rain or wind today within three
+     hours, never in calm (`$lib/signal`, one amber per screen). */
+  const wxClaim = urgentClaim(() => (!calm && wxLine && weatherHurries(wxPicks, now.getTime(), wxTomorrow) ? 0 : null));
+  let wxAmber = $derived(Boolean(wxLine) && !calm && weatherHurries(wxPicks, now.getTime(), wxTomorrow) && wxClaim.holds);
 
   // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-297) ──────────────────
   /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),
@@ -1290,6 +1339,18 @@
 {/snippet}
 {#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
 
+<!-- 216: the weather when it changes something, one line; the data's
+     source beside it (CC BY 4.0, Open-Meteo's terms). -->
+{#snippet weather()}
+  {#if wxLine}
+    <p class="piece__wx" class:piece__wx--urgent={wxAmber} role={wxAmber ? 'status' : undefined} data-testid="desk-weather">
+      <span>{wxLine}</span><a class="piece__wx-src" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" aria-label={t('tiempo.source_aria', locale)}
+        >{t('tiempo.source', locale)}</a
+      >
+    </p>
+  {/if}
+{/snippet}
+
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
 {#snippet tomorrow(said = false)}
   {#if tomorrowRows.length > 0}
@@ -1329,6 +1390,7 @@
           <svelte:element this={nightPiece.href ? 'a' : 'span'} href={nightPiece.href} class="piece__what" data-testid="desk-night-first">{nightPiece.lead}</svelte:element>
         </div>
         {#if nightPiece.sub}<div class="piece__sub"><span>{nightPiece.sub}</span></div>{/if}
+        {@render weather()}
       </div>
       {@render pieceActs('card')}
     </div>
@@ -1377,6 +1439,7 @@
           </div>
         {/if}
         {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
+        {@render weather()}
         {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
           >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
       </div>
@@ -1590,6 +1653,7 @@
           </p>
         {/if}
         {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
+        {@render weather()}
       {:else}
         <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
       {/if}
@@ -1896,6 +1960,43 @@
   }
   .piece__zone {
     margin: 0;
+  }
+  /* 216: the weather's line, in the sub's grey; its source smaller and fainter,
+     on the right when it fits, under it when it does not (390). */
+  .piece__wx {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--space-s);
+    font-size: var(--text-s);
+    line-height: 1.4;
+    color: var(--surface-focus-muted);
+  }
+  .piece--hollow .piece__wx {
+    color: var(--text-muted);
+  }
+  .piece__wx--urgent,
+  .piece--hollow .piece__wx--urgent {
+    color: var(--signal-urgent);
+    font-weight: var(--signal-urgent-weight);
+  }
+  .piece__wx-src {
+    margin-inline-start: auto;
+    font-size: var(--text-xs);
+    font-weight: normal;
+    color: var(--surface-focus-faint);
+    text-decoration: none;
+  }
+  .piece--hollow .piece__wx-src {
+    color: var(--text-faint);
+  }
+  .piece__wx-src:hover {
+    color: var(--surface-focus-muted);
+  }
+  .piece--hollow .piece__wx-src:hover {
+    color: var(--text-muted);
   }
   /* The ordinal is a word of its own, before the monogram (tarea 212,
      review of 02-12): never glued to «Estás a las» by a dot. */

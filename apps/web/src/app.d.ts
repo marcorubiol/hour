@@ -81,6 +81,13 @@ declare global {
     MAPS_SEARCH_PROVIDER?: string;
     /** `tomtom` | `google` | `none`; sin él, el primero con clave. */
     MAPS_ROUTE_PROVIDER?: string;
+    /**
+     * El tiempo de Hoy (216, ADR-330): clave de cliente de Open-Meteo, secreto
+     * de Wrangler. Con ella el Worker llama a `customer-api.open-meteo.com`
+     * (uso comercial); sin ella, al gratuito (sólo uso no comercial). Sólo la
+     * lee $lib/server/weather.ts; nunca llega al cliente.
+     */
+    OPEN_METEO_API_KEY?: string;
   }
 
   /**
