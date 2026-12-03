@@ -306,7 +306,7 @@
               ><i class="missing-dot missing-dot--s" class:missing-dot--urgent={row.hot.urgent} aria-hidden="true"></i>{row.hot.text}</span
             >{/if}
         {/if}
-        {#if row.clash}<span class="rt__clash" data-testid="route-clash">{row.clash}</span>{/if}
+        {#if row.clash}<span class="rt__clash fade-end" data-testid="route-clash">{row.clash}</span>{/if}
         {#each row.awayNames as n (n.name)}
           <span class="rt__who fade-end" class:guess={n.tentative} data-testid="route-away-name">{n.text}</span>
         {/each}
@@ -512,7 +512,8 @@
     .rt__lane-away {
       justify-self: center;
       inline-size: 0;
-      translate: calc(var(--route-bar) / 2 + var(--space-2xs) + var(--line-thick) / 2) 0;
+      /* Past the clash's ring, whatever its rule (double in monochrome). */
+      translate: calc(var(--route-bar) / 2 + var(--line-hairline) + var(--signal-clash-rule) + var(--space-2xs)) 0;
       border-inline-start: var(--line-thick) solid var(--text-muted);
     }
     /* A DOUBLE (revisión 228, H3): the day's bar in two, side by side, each in its show's tone. */
@@ -642,7 +643,7 @@
       color: var(--missing-ink);
     }
     .rt__clash {
-      flex: none;
+      min-inline-size: 0;
       color: var(--signal-clash);
       font-weight: var(--today-weight);
     }
@@ -653,7 +654,7 @@
       color: var(--text-muted);
     }
     .rt__row--clash .rt__where {
-      flex: 0 1 auto;
+      flex: none;
     }
 
     /* «+1»: what else the day holds, faint, by its hour (Hoy's day card). */

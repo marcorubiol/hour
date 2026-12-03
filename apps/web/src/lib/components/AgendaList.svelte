@@ -805,8 +805,9 @@
       const clash = m?.t === 'stop' ? clashOn(f.day, ids) : null;
       const opens = m ? markOpens(m) : null;
       let say: RouteRowVM['say'] = cell?.head && m ? sayOf(m, main, dayRows, lm, held_) : null;
-      // A day with a clash says where, then the clash: «Balma · falta Pau Serra» (revisión 228, H10).
-      if (!say && clash && m?.t === 'stop') say = { text: cityOf(m.stop, rowsByDay(m.stop.marks).flatMap((d) => d.rows)), lean: false, quiet: false };
+      /* A DAY WITH A CLASH SAYS WHERE, THEN THE CLASH (revisión 228, H10): its
+         city, never crushed out by it, and the clash after, fading if it must. */
+      if (clash && m?.t === 'stop') say = { text: cityOf(m.stop, rowsByDay(m.stop.marks).flatMap((d) => d.rows)), lean: false, quiet: false };
       const closed = line.closed[i];
       if (!say && closed?.head) {
         const to = closed.item.to;
