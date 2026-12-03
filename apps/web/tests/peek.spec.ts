@@ -189,6 +189,9 @@ test.describe('the sheet (ADR-300)', () => {
     await expect(peek.locator('h1').first()).toBeFocused({ timeout: 15_000 });
 
     // A click on the veil closes it, like Esc, and the sheet goes back to it.
+    // Once the sheet has settled: while the opening morph runs (`html[data-morph]`),
+    // the view transition holds the pointer and a click lands on nothing.
+    await expect(page.locator('html[data-morph]')).toHaveCount(0);
     await page.mouse.click(5, 300);
     await expect(peek).toBeHidden();
     await expect(page).toHaveURL(/view=agenda/);
