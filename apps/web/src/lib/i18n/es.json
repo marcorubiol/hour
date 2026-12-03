@@ -4797,7 +4797,7 @@
   "tiempo.in_show@music": "en el concierto",
   "tiempo.in_road": "en la carretera",
   "tiempo.tomorrow": "Mañana: {line}",
-  "tiempo.source": "Open-Meteo, CC BY 4.0",
+  "tiempo.source": "A partir de datos de MET Norway, CC BY 4.0",
   "pieza.zone_show": "La función, a las {time} de {city}; las {home} en {from}.",
   "pieza.zone_show@music": "El concierto, a las {time} de {city}; las {home} en {from}.",
   "pieza.zone_here": "Las horas, las de {city}.",

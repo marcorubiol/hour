@@ -4797,7 +4797,7 @@
   "tiempo.in_show@music": "during the gig",
   "tiempo.in_road": "on the road",
   "tiempo.tomorrow": "Tomorrow: {line}",
-  "tiempo.source": "Open-Meteo, CC BY 4.0",
+  "tiempo.source": "Based on data from MET Norway, CC BY 4.0",
   "pieza.zone_show": "The show, at {time} in {city}; {home} in {from}.",
   "pieza.zone_show@music": "The gig, at {time} in {city}; {home} in {from}.",
   "pieza.zone_here": "Times are {city} time.",

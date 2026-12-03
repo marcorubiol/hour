@@ -749,7 +749,7 @@
      when rain, wind, heat or cold cross `WEATHER_LIMITS` at the load-in or
      the show of a performance «al aire libre», or on a road leg; nothing
      otherwise. Today's still ahead; at night (and on a day with nothing of
-     its own ahead) tomorrow's. The Worker asks Open-Meteo and says whether
+     its own ahead) tomorrow's. The Worker asks MET Norway and says whether
      a performance is outdoors (`$lib/outdoor`); the browser never sends
      where it is. A forecast is for now: not kept on the device. */
   let wxRead = $derived(viewingToday ? weatherDay(todayAll ?? agenda, tomorrowAll, now.getTime()) : null);
@@ -764,6 +764,8 @@
      (`PERF_FEEDS`, `DATE_FEED_KEYS`). */
   const wxClient = useQueryClient();
   const WX_STALE = 30 * 60_000;
+  /** MET Norway's licence page: the credit links it (CC BY 4.0). */
+  const WX_LICENCE = 'https://docs.api.met.no/doc/License';
   const wxOne = <T,>(key: readonly unknown[], url: string): Promise<T | null> =>
     wxClient
       .fetchQuery({ queryKey: ['hoy-weather', ...key, locale], staleTime: WX_STALE, retry: false, meta: { persist: false }, queryFn: ({ signal }) => fetchJSON<T>(url, signal) })
@@ -1381,14 +1383,13 @@
 {/snippet}
 {#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
 
-<!-- 216: the weather when it changes something, one line; the data's
-     source beside it (CC BY 4.0, Open-Meteo's terms). -->
+<!-- 216: the weather when it changes something, one sentence; its credit
+     inside it, a link to the licence (CC BY 4.0: MET Norway's terms ask the
+     credit, the licence and that the line says it is drawn from their data). -->
 {#snippet weather()}
   {#if wxLine}
     <p class="piece__wx" class:piece__wx--urgent={wxAmber} role={wxAmber ? 'status' : undefined} data-testid="desk-weather">
-      <span>{wxLine}</span><a class="piece__wx-src" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer" aria-label={t('tiempo.source_aria', locale)}
-        >{t('tiempo.source', locale)}</a
-      >
+      {wxLine} · <a class="piece__wx-src" href={WX_LICENCE} target="_blank" rel="noopener noreferrer" data-testid="desk-weather-credit">{t('tiempo.source', locale)}</a>
     </p>
   {/if}
 {/snippet}
@@ -1877,7 +1878,7 @@
   /* NO WASH OVER THE WHOLE CARD (Marco, 29 and 30-11): under the pointer the
      card keeps its colour; each thing that can be touched says so on its
      own, quietly (the title, a row, an act). */
-  .piece a:not(.piece__act):not(.piece__chat) {
+  .piece a:not(.piece__act):not(.piece__chat):not(.piece__wx-src) {
     color: inherit;
     text-decoration: none;
   }
@@ -2013,15 +2014,10 @@
   .piece__zone {
     margin: 0;
   }
-  /* 216: the weather's line, in the sub's grey; its source smaller and fainter,
-     on the right when it fits, under it when it does not (390). */
+  /* 216: the weather's line, in the sub's grey; its credit a link inside the
+     sentence (review 4), fainter, never amber, above the card's door. */
   .piece__wx {
     margin: 0;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 0 var(--space-s);
     font-size: var(--text-s);
     line-height: 1.4;
     color: var(--surface-focus-muted);
@@ -2034,17 +2030,16 @@
     color: var(--signal-urgent);
     font-weight: var(--signal-urgent-weight);
   }
-  .piece__wx-src {
-    margin-inline-start: auto;
-    font-size: var(--text-xs);
+  .piece .piece__wx-src {
+    position: relative;
+    z-index: 1;
     font-weight: normal;
     color: var(--surface-focus-faint);
-    text-decoration: none;
   }
   .piece--hollow .piece__wx-src {
     color: var(--text-faint);
   }
-  .piece__wx-src:hover {
+  .piece .piece__wx-src:hover {
     color: var(--surface-focus-muted);
   }
   .piece--hollow .piece__wx-src:hover {
