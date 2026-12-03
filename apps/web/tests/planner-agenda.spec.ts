@@ -8,8 +8,9 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 /**
  * THE AGENDA IN THREE DISTANCES (ADR-332 § 4, tarea 218; it was ADR-211's
  * diary): today's full piece, «Lo siguiente» open, «Después» one line each,
- * in that order. A trip is the thread between fichas or its own line, never
- * a day's row; free days are one line; the week is never a word; the month
+ * in that order. A trip is the thread between fichas or its own line; one
+ * into the city of a loose ficha, on its days, is a row of that ficha read as
+ * the thread (225), never a piece behind it; free days are one line; the week is never a word; the month
  * stays said while you scroll; what a performance of the next two weeks
  * still needs is said beside it, amber once; a day opens in place and moves
  * nothing already on screen.
@@ -68,12 +69,20 @@ test.describe('the agenda (ADR-211)', () => {
     expect(empty, 'lines with nothing in them').toBe(0);
   });
 
-  test('A TRIP IS NEVER A DAY\'S ROW: the thread between fichas, or a line of its own', async ({ page }) => {
+  test('A TRIP INTO ITS CITY\'S FICHA IS A ROW OF ITS DAY, READ AS THE THREAD (225): never a piece behind the ficha', async ({ page }) => {
+    test.skip(!made?.dates.length, 'the trip was not planted');
     await agenda(page);
-    const trips = page.getByTestId('agenda-leg').or(page.getByTestId('agenda-line').filter({ hasText: '→' }));
-    test.skip((await trips.count()) === 0, 'no trip in the window');
+    // The planted fortnight is one Girona ficha with the trip Barcelona → Girona of tomorrow inside it.
+    const stop = page.getByTestId('agenda-stop').filter({ has: page.getByTestId('agenda-trip') });
+    await expect(stop).toHaveCount(1);
+    const trip = stop.getByTestId('agenda-trip');
+    await expect(trip).toHaveCount(1);
+    const tomorrow = new Date(Date.parse(`${made!.today}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+    await expect(trip).toHaveAttribute('data-day', tomorrow);
+    expect(await trip.innerText()).toMatch(/→/);
+    await expect(page.getByTestId('agenda-leg')).toHaveCount(0);
+    await expect(page.getByTestId('agenda-line').filter({ hasText: '→' })).toHaveCount(0);
     await expect(page.getByTestId('agenda-row').filter({ hasText: `${AGENDA_MARK} trip` })).toHaveCount(0);
-    expect(await trips.first().innerText()).toMatch(/→/);
   });
 
   test('NOTHING CLAIMED BEFORE EVERY READ IS IN: no free nights while the dates are on their way, and a failure is said', async ({ page }) => {

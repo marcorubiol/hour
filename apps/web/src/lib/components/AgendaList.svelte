@@ -680,6 +680,24 @@
     </header>
     <ul class="ag-stop__rows">
       {#each byDay as { day, rows: dayRows } (day)}
+        {@const trips = stop.trips?.filter((l) => l.day === day) ?? []}
+        <!-- A trip to this very city on one of its days (225): a row of its day, read as the tour's thread. -->
+        {#each trips as leg, j (`${leg.to}${j}`)}
+          {@const lm = legMode(leg)}
+          {@const lean = legLeans(lm.row)}
+          {@const hh = lm.row ? hourOf(lm.row) : null}
+          <li class="ag-row ag-row--trip" class:ag-row--past={day < todayIso} class:ag-row--open={openDay === day} data-testid="agenda-trip" data-day={day}>
+            <button
+              type="button"
+              class="ag-row__door"
+              onclick={(e) => (lm.row?.kind === 'date' && onDateOpen ? onDateOpen(lm.row.date, e.currentTarget) : onDayOpen?.(day))}
+            >
+              <span class="ag-row__day" class:guess={lean}>{j === 0 ? shortDay(day) : ''}</span>
+              <span class="ag-row__what"><span class:guess={lean}><span class="ag-leg__arrow" aria-hidden="true">→</span>{lm.word}{#if lean}?{/if}</span></span>
+              <span class="ag-row__hh" class:guess={lean}>{hh ?? ''}</span>
+            </button>
+          </li>
+        {/each}
         {#each dayRows as row, i (row.key)}
           {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
           {@const clash = rowClash(row)}
@@ -700,7 +718,7 @@
               aria-expanded={onDayOpen ? openDay === day : undefined}
               onclick={(e) => (row.kind === 'date' && row.date.kind === 'travel_day' && onDateOpen ? onDateOpen(row.date, e.currentTarget) : onDayOpen?.(day))}
             >
-              <span class="ag-row__day" class:guess={held(row.slip)}>{i === 0 ? shortDay(day) : ''}</span>
+              <span class="ag-row__day" class:guess={held(row.slip)}>{i === 0 && trips.length === 0 ? shortDay(day) : ''}</span>
               <span class="ag-row__what">
                 {#if !one}{@render mark(row.slip.project)}{/if}
                 <span class:guess={held(row.slip)}>{whatOf(row)}{#if held(row.slip)}?{/if}</span>
@@ -837,7 +855,8 @@
       {@const firstDay = rows.filter((r) => r.day === main.day)}
       {@const also = firstDay.find((r) => r !== main)}
       {@const venue = venueOf([main])}
-      {@const trip = l.trip ? legMode(l.trip) : null}
+      {@const firstTrip = stop.trips?.find((x) => x.day === stop.first)}
+      {@const trip = firstTrip ? legMode(firstTrip) : null}
       {@const tripAt = trip?.row ? hourOf(trip.row) : null}
       {@const miss = main.kind === 'perf' ? missingOf?.(main.perf) : undefined}
       {@const hot = miss?.words.find((w) => w.urgent && urgent.holds)}
@@ -994,7 +1013,6 @@
   {#if dist.next}
     <section class="ag__block" data-testid="agenda-next">
       <BlockHead title={t('planner.agenda_next', L)} />
-      {#if dist.nextTrip}{@render legLine(dist.nextTrip, false)}{/if}
       {@render entryOpen(dist.next)}
     </section>
   {/if}

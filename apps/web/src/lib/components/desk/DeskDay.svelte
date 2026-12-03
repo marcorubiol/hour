@@ -606,7 +606,7 @@
   let zoneLine = $derived.by(() => {
     if (!viewingToday || !todayAll) return '';
     const shift = zoneShift(todayAll, now, viewerTz);
-    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: todayAll.day, headAt: head?.at ?? '' }) : '';
+    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: todayAll.day }) : '';
   });
 
   /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): the show done (`nightTurn`),
@@ -1398,6 +1398,9 @@
                 >{/each}</span
             >{:else if headAt}<span class="piece__at">{headAt}</span>{/if}
         </div>
+        <!-- The place's hour leads; the viewer's, beside it when it is another (Marco, 03-12). Landed, the zone
+             sentence says both, so this keeps quiet. -->
+        {#if head?.atHome && headAt && !zoneLine && !(head.atParts && head.atParts.length > 1)}<p class="piece__home" data-testid="desk-at-home">{t('pieza.at_home', locale, { time: head.atHome })}</p>{/if}
         {#if sub}
           <div class="piece__sub">
             <span class:guess={leans}>{sub}</span>
@@ -1901,6 +1904,13 @@
   .piece__at-sep,
   .piece__at-past {
     color: var(--surface-focus-faint);
+  }
+  .piece__home {
+    margin: 0;
+    text-align: end;
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+    color: var(--surface-focus-muted);
   }
   /* NOTHING TODAY, A SMALLER PIECE (ADR-234, amending ADR-202 § 3): still in
      its place and hollow, but what waits and what comes lead the screen. */
@@ -2409,6 +2419,11 @@
   .piece__day :global(a.piece__rowwhat) {
     position: relative;
     z-index: 2;
+  }
+  /* A row that opens the map (tomorrow's hotel) is MapLink's own anchor: it
+     takes the piece's ink, never the page's link blue on the dark surface. */
+  .piece__day :global(a.piece__factlink) {
+    color: inherit;
   }
   /* 44 px to the thumb without spacing the day out (review M8): the row's
      link reaches up and down to the touch target, invisibly. */

@@ -91,6 +91,25 @@ describe('AgendaList', () => {
     expect(after.querySelectorAll('[data-testid="agenda-row"]')).toHaveLength(0);
   });
 
+  it('un viaje a Girona dentro de la ficha suelta de Girona es una fila de su día, con flecha, en la ficha (225)', () => {
+    const GI = { project: VR, line_id: null };
+    const shows = span('2026-12-04', 5).map((d) => perf(d, 'Girona', GI));
+    const trip = {
+      id: 'd-trip', kind: 'travel_day', status: 'tentative', title: 'ZZZ trip', starts_at: '2026-12-05T00:00:00Z', ends_at: null, all_day: true,
+      venue_name: null, city: 'Girona', destination_city: 'Girona', line_id: null, project: VR, venue: null,
+    } as unknown as DateEvent;
+    const { container } = mount({ days: span('2026-12-01', 31), todayIso: TODAY, performances: shows, dates: [trip] });
+    const stops = q(container, 'agenda-stop');
+    expect(stops).toHaveLength(1);
+    const row = stops[0].querySelector('[data-testid="agenda-trip"]')!;
+    expect(row.getAttribute('data-day')).toBe('2026-12-05');
+    expect(row.textContent).toContain('→');
+    expect(row.textContent).toContain('?');
+    expect(row.textContent).not.toContain('ZZZ trip');
+    expect(q(container, 'agenda-leg')).toHaveLength(0);
+    expect([...q(container, 'agenda-line')].filter((l) => l.textContent?.includes('→'))).toHaveLength(0);
+  });
+
   const clash: ClashVM = { severity: 'blackout', event_ids: [tourB[1].id], title: '', body: '', rows: [], who: 'Pau Serra' };
   const pau: BlackoutBandVM = { id: 'b1', from: '2026-12-19', to: '2026-12-19', company: false, tentative: false, label: 'Pau Serra · no disponible', subject: 'Pau Serra' };
 

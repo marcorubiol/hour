@@ -281,22 +281,41 @@ describe('la frase al cambiar de zona (tarea 211)', async () => {
   const input = { performances: [show], dates: [flight], viewerTz: TZ };
   const shift = (iso: string) => zoneShift(dayAgenda(input, DAY, new Date(iso)), new Date(iso), TZ);
 
+  test('the big hour is the place\'s, and the viewer\'s goes beside it when it is another (Marco, 03-12)', () => {
+    const now = new Date('2026-08-14T07:00:00Z');
+    const h = dayHead(dayAgenda({ performances: [show], dates: [], viewerTz: TZ }, DAY, now), { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, now, me: null, today: DAY });
+    expect(h.at).toBe('21h');
+    expect(h.atHome).toBe('22h');
+    const there = dayHead(dayAgenda({ performances: [show], dates: [], viewerTz: LIS }, DAY, now), { locale: 'es', viewerTz: LIS, slipCtx, day: DAY, now, me: null, today: DAY });
+    expect(there.atHome).toBe('');
+  });
+
   test('offsets: Lisbon is an hour behind Madrid', () => {
     const at = new Date('2026-08-14T12:00:00Z');
     expect(zoneOffset(TZ, at)! - zoneOffset(LIS, at)!).toBe(60);
   });
 
-  test('before landing, nothing; once landed, an hour less and the show\'s hour there', () => {
-    expect(shift('2026-08-14T09:30:00Z')).toBeNull();
+  test('on the way and once landed: an hour less and the show\'s hour there and at home (Marco, 03-12)', () => {
+    expect(shift('2026-08-14T07:00:00Z')?.city).toBe('Lisboa');
     const s = shift('2026-08-14T12:00:00Z')!;
     expect(s.minutes).toBe(-60);
     expect(s.city).toBe('Lisboa');
-    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, headAt: '' })).toBe('En Lisboa es una hora menos. La función, a las 21h de aquí.');
+    expect(s.fromCity).toBe('Barcelona');
+    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY })).toBe(
+      'En Lisboa es una hora menos. La función, a las 21h de Lisboa; las 22h en Barcelona.',
+    );
   });
 
-  test('when the big hour is already the show\'s, it is not said twice', () => {
+  test('always both hours, also when the big hour is already the show\'s (Marco, 03-12)', () => {
     const s = shift('2026-08-14T12:00:00Z')!;
-    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY, headAt: '21h' })).toBe('En Lisboa es una hora menos. Las horas, las de aquí.');
+    expect(zoneWords(s, { locale: 'en', viewerTz: TZ, slipCtx, day: DAY })).toBe(
+      'In Lisboa it is one hour earlier. The show, at 21h in Lisboa; 22h in Barcelona.',
+    );
+  });
+
+  test('with no show ahead, whose hours they are', () => {
+    const s = { ...shift('2026-08-14T12:00:00Z')!, show: null };
+    expect(zoneWords(s, { locale: 'es', viewerTz: TZ, slipCtx, day: DAY })).toBe('En Lisboa es una hora menos. Las horas, las de Lisboa.');
   });
 
   test('a trip inside one zone says nothing', () => {

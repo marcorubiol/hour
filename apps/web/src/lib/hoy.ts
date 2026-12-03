@@ -597,7 +597,7 @@ export function nightTurn(done: Pick<DayAgenda, 'points'> | null, next: Pick<Day
 /**
  * THE SENTENCE ON CHANGING ZONE (tarea 211). A day of travel that crosses
  * into another zone (Barcelona to Lisboa): once a leg that changes zone has
- * arrived, the piece says how far the clock moved («En Lisboa es una hora
+ * arrived, or on its way (Marco, 03-12), the piece says how far the clock moved («En Lisboa es una hora
  * menos») and the hour of today's performance there. The leg is the LAST
  * one landed that changes zone (a return the same day says the way back);
  * its origin is its departure zone, else the zone of the one who looks; its
@@ -612,6 +612,9 @@ export interface ZoneShift {
   minutes: number;
   tz: string;
   city: string | null;
+  /** Where the leg left from: its zone and its city, so the sentence says both hours (Marco, 03-12). */
+  fromTz: string;
+  fromCity: string | null;
   show: AgendaPoint | null;
 }
 
@@ -629,18 +632,21 @@ export function zoneShift(a: Pick<DayAgenda, 'points'>, now: Date, viewerTz: str
   const shows = a.points.filter((p) => p.own);
   const show = shows.length === 1 ? shows[0]! : null;
   const legs = a.points.flatMap((p) => (p.what.of === 'stage' ? [{ stage: p.what.stage, tz: p.tz }] : []));
-  for (let i = legs.length - 1; i >= 0; i--) {
+  // The day of the trip says it before landing too (Marco, 03-12: «siempre la hora de allí, y las dos»): the
+  // last leg landed that changes zone, else the first still to land.
+  const order = [...legs.keys()].reverse().filter((i) => legs[i]!.stage.arrive_at && Date.parse(legs[i]!.stage.arrive_at!) <= t);
+  const ahead = [...legs.keys()].filter((i) => !order.includes(i));
+  for (const i of [...order, ...ahead]) {
     const { stage, tz } = legs[i]!;
-    if (!stage.arrive_at || Date.parse(stage.arrive_at) > t) continue;
     const from = stage.depart_tz ?? tz ?? viewerTz;
     const to = stage.arrive_tz ?? (i === legs.length - 1 ? (show?.tz ?? null) : null);
     if (!to || from === to) continue;
     const a0 = zoneOffset(from, now);
     const a1 = zoneOffset(to, now);
     if (a0 === null || a1 === null || a1 === a0) continue;
-    const ahead = show && show.at && show.from > t ? show : null;
+    const next = show && show.at && show.from > t ? show : null;
     const city = stage.to_city || (show && show.tz === to ? (show.ref.row as PerformanceEvent).city : null) || null;
-    return { minutes: a1 - a0, tz: to, city, show: ahead };
+    return { minutes: a1 - a0, tz: to, city, fromTz: from, fromCity: stage.from_city || null, show: next };
   }
   return null;
 }

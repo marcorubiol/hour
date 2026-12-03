@@ -637,6 +637,8 @@ export interface TourStop {
   last: string;
   /** What it holds, by day; no trips (those are legs). */
   marks: TourMark[];
+  /** A loose ficha only (225): the trips to this very city on one of its days, a row of their day, not a piece behind it. */
+  trips?: TourLeg[];
 }
 
 export type TourPart = TourStop | TourLeg;
@@ -791,7 +793,18 @@ function looseParts(ms: readonly TourMark[]): TourPart[] {
       parts.push(stop);
     }
   }
-  return parts;
+  return absorbTrips(parts);
+}
+
+/** A trip to the city of a loose ficha, on one of its days, is a row of that ficha (225): one ficha per city, nothing behind it. */
+function absorbTrips(parts: TourPart[]): TourPart[] {
+  return parts.filter((p) => {
+    if (p.t !== 'leg') return true;
+    const host = parts.find((s): s is TourStop => s.t === 'stop' && same(s.city, p.to) && s.first <= p.day && p.day <= s.last);
+    if (!host) return true;
+    host.trips = [...(host.trips ?? []), p];
+    return false;
+  });
 }
 
 /**
