@@ -82,7 +82,9 @@
   } from '$lib/components/planner/DecisionBand.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
+  import { boardAxis, boardLines, boardWindow, clashedPeople, groupLines, normalizeLaneAxis, pageLines, rankAs, rankLines, showCount, type BoardRow, type BoardWindow, type LaneAxis } from '$lib/board-route';
+  import BoardGroupMenu from '$lib/components/BoardGroupMenu.svelte';
+  import type { RouteHeadVM } from '$lib/components/AgendaRoute.svelte';
   import { awayRest, coversDay } from '$lib/away';
   import CalToolbar from '$lib/components/planner/CalToolbar.svelte';
   import CalNav from '$lib/components/planner/CalNav.svelte';
@@ -1318,10 +1320,22 @@
   /* ANOTHER SCOPE OPENS BY ITS OWN RULE (revisión 228, H9): one show by
      person; back to several, the axis chosen by hand last, else by scope. An
      axis asked for stays with the scope it was asked on. */
+  /* Who is taken out of a group by hand, and «por separado» (ADR-338 § 4): the view's, never stored. */
+  const boardPulled = new SvelteSet<string>();
+  let boardApart = $state(false);
   let scopeSeen: string | null = null;
   $effect(() => {
     const key = JSON.stringify(pins.pins);
-    if (scopeSeen !== null && scopeSeen !== key) untrack(() => (laneAsked = null));
+    if (scopeSeen !== null && scopeSeen !== key)
+      untrack(() => {
+        laneAsked = null;
+        // Another scope is another board: its own groups, as they come, over its own window (ADR-338 § 2 and 4).
+        boardPulled.clear();
+        boardApart = false;
+        boardWin = null;
+        boardSeen = null;
+        boardMoved = false;
+      });
     scopeSeen = key;
   });
   /* A BOARD WITH NO `lanes` IN THE BAR is a half-translation (ADR-094): once
@@ -1330,14 +1344,15 @@
     if (view !== 'board' || boardShows === null || new URL(location.href).searchParams.get('lanes') === laneAxis) return;
     untrack(() => syncUrl());
   });
+  // The trade's words («sin formación», «formación» in music), by the first show on screen.
+  let boardVoice = $derived(voiceFor(projectById.get(boardRows.find((r) => r.project)?.project?.id ?? '')?.workspace_id));
   let boardLinesAll = $derived(
     view === 'board'
       ? boardLines(laneAxis, boardRows, {
           projects: [...projectById.keys()].map((id) => ({ id })),
           team: $teamQuery.data?.items ?? [],
           names: personNames,
-          // The trade's word («sin formación» in music), by the first show on screen.
-          noCast: t('planner.no_cast', locale, undefined, voiceFor(projectById.get(boardRows.find((r) => r.project)?.project?.id ?? '')?.workspace_id)),
+          noCast: t('planner.no_cast', locale, undefined, boardVoice),
         })
       : [],
   );
@@ -2611,11 +2626,37 @@
      reader scrolls; the «+N» shows the next ones. */
   let boardRoom = $state<number | null>(null);
   let boardPage = $state(0);
+  /* THE WINDOW THE BOARD COMPARES (ADR-338 § 2, amended; `boardWindow`):
+     loaded when the Board opens or the scope changes, grown only to the
+     furthest month the reader has reached. The quiet look-ahead loads the
+     next month without moving it. */
+  let boardWin = $state<BoardWindow | null>(null);
+  /** The furthest day the reader has had on screen, this Board; and whether they have moved since it opened. */
+  let boardSeen = $state<string | null>(null);
+  let boardMoved = $state(false);
+  $effect(() => {
+    if (view !== 'board' || agendaDays.length === 0) {
+      untrack(() => {
+        boardWin = null;
+        boardSeen = null;
+        boardMoved = false;
+      });
+      return;
+    }
+    const next = boardWindow(
+      untrack(() => boardWin),
+      { from: agendaDays[0]!, to: agendaDays[agendaDays.length - 1]! },
+      { seen: boardSeen, moved: boardMoved },
+    );
+    const was = untrack(() => boardWin);
+    if (!was || was.from !== next.from || was.to !== next.to) boardWin = next;
+  });
+  let boardSpan = $derived(boardWin ?? (agendaDays.length ? { from: agendaDays[0]!, to: agendaDays[agendaDays.length - 1]! } : null));
+  let boardRowsSeen = $derived(boardSpan ? boardRows.filter((r) => r.day >= boardSpan!.from && r.day <= boardSpan!.to) : boardRows);
   let boardMarked = $derived.by(() => {
     const out = new Set<string>();
-    if (view !== 'board' || agendaDays.length === 0) return out;
-    const from = agendaDays[0]!;
-    const to = agendaDays[agendaDays.length - 1]!;
+    if (view !== 'board' || !boardSpan) return out;
+    const { from, to } = boardSpan;
     for (const [day, cs] of clashesByDay) {
       if (day < from || day > to) continue;
       for (const c of cs) {
@@ -2626,7 +2667,46 @@
     if (laneAxis === 'person') for (const b of blackoutVMs) if (b.personId && b.from <= to && b.to >= from) out.add(`person:${b.personId}`);
     return out;
   });
-  let boardFold = $derived(pageLines(boardLinesAll, rankLines(boardLinesAll, boardRows, { marked: boardMarked }), boardRoom ?? Infinity, boardPage));
+  /* WHO DOES THE SAME SHARES A LINE (ADR-338): by person, over the window
+     the Board compares (its rows and its clashes), so a group parts only when
+     the month where its people differ is in front of the reader. */
+  let boardGroupOpts = $derived.by(() => {
+    if (laneAxis !== 'person' || !boardSpan) return null;
+    const confirmed = new Set(shownPerfs.filter((p) => performanceStatusFamily(p.status) === 'confirmed').map((p) => p.id));
+    return {
+      clashed: clashedPeople(clashesByDay, boardSpan.from, boardSpan.to, (id) => confirmed.has(id)),
+      word: t('planner.board_group', locale, undefined, boardVoice),
+    };
+  });
+  let boardGrouping = $derived(
+    boardGroupOpts
+      ? groupLines(boardLinesAll, boardRowsSeen, { ...boardGroupOpts, pulled: boardPulled, apart: boardApart })
+      : groupLines(boardLinesAll, boardRowsSeen),
+  );
+  /* Which come first, read off the groups as they come (what was done by
+     hand moves nobody else, `rankAs`). */
+  let boardRanked = $derived.by(() => {
+    if (!boardGroupOpts) return rankLines(boardGrouping.lines, boardRowsSeen, { marked: boardMarked });
+    const natural = groupLines(boardLinesAll, boardRowsSeen, boardGroupOpts).lines;
+    return rankAs(boardGrouping.lines, rankLines(natural, boardRowsSeen, { marked: boardMarked }));
+  });
+  let boardNoted = $derived(boardGrouping.alike || boardGrouping.apart || boardGrouping.pulled.length > 0);
+  const listWords = (names: readonly string[]) => new Intl.ListFormat(localeTag, { type: 'conjunction' }).format(names);
+  let boardFold = $derived(pageLines(boardGrouping.lines, boardRanked, boardRoom ?? Infinity, boardPage));
+  /* A GROUP'S WAY OUT AND BACK keeps the reader where they read (ADR-338):
+     the note under the heads comes or goes above them, so the day on screen
+     is held in place (as `anchoredGrow`), and the focus lands without a
+     scroll on what the action left: the way back, or the group. */
+  async function boardKeep(change: () => void, focusOn?: string) {
+    const anchor = visibleAgendaDay(true);
+    const was = anchor ? (agendaPlaceEl(anchor)?.getBoundingClientRect().top ?? null) : null;
+    change();
+    await tick();
+    if (focusOn) document.querySelector<HTMLElement>(focusOn)?.focus({ preventScroll: true });
+    await new Promise(requestAnimationFrame);
+    const now = anchor && was !== null ? agendaPlaceEl(anchor)?.getBoundingClientRect().top : undefined;
+    if (now !== undefined && was !== null && Math.abs(now - was) > 0.5) window.scrollBy({ top: now - was, behavior: 'instant' });
+  }
   // Another axis is another set of lines: its first ones first.
   $effect(() => {
     void laneAxis;
@@ -2639,14 +2719,23 @@
     const read = () => {
       raf = 0;
       agendaTopDay = visibleAgendaDay(true);
+      if (view === 'board') {
+        const far = furthestDaySeen();
+        if (far && (!boardSeen || far > boardSeen)) boardSeen = far;
+      }
     };
     const on = () => {
       if (!raf) raf = requestAnimationFrame(read);
     };
-    window.addEventListener('scroll', on, { passive: true });
+    // The reader moved: from now on the Board's window grows only with what they reach.
+    const scrolled = () => {
+      if (view === 'board' && !boardMoved) boardMoved = true;
+      on();
+    };
+    window.addEventListener('scroll', scrolled, { passive: true });
     void tick().then(on);
     return () => {
-      window.removeEventListener('scroll', on);
+      window.removeEventListener('scroll', scrolled);
       cancelAnimationFrame(raf);
     };
   });
@@ -3008,6 +3097,17 @@
       }
     }
     return null;
+  }
+  /** THE BOARD'S REACH (ADR-338): the furthest day on screen. A month is
+      reached when it enters the screen, by its name's row (a row before its
+      1st) or by a day of it. */
+  function furthestDaySeen(): string | null {
+    let far: string | null = null;
+    for (const el of document.querySelectorAll<HTMLElement>('[data-day], [data-month]')) {
+      const day = el.dataset.day ?? (el.dataset.month ? `${el.dataset.month}-01` : null);
+      if (day && (!far || day > far) && el.getBoundingClientRect().top < window.innerHeight) far = day;
+    }
+    return far;
   }
   /** The element a place resolves to: its day row, or — when the month is
       shut and the row does not exist — its chapter head. */
@@ -3654,6 +3754,55 @@
       onclick={() => boardPage++}>{t('planner.board_more', locale, { n: boardFold.folded.length })}</button
     >
   {/snippet}
+  <!-- A GROUP'S HEAD (ADR-338 § 3 and 4): its number, its word, and who they are, each one out to a line of their own. -->
+  {#snippet boardGroupHead(h: RouteHeadVM)}
+    {@const people = h.members ?? []}
+    {@const said = h.marks ? `${h.word} ${h.marks}` : h.word}
+    <BoardGroupMenu
+      count={people.length}
+      word={h.word}
+      marks={h.marks}
+      members={people}
+      label={t('planner.board_group_label', locale, { word: said, n: people.length, names: listWords(people.map((m) => m.name)) })}
+      title={t('planner.board_group_title', locale, { word: said, n: people.length })}
+      pullWord={t('planner.board_group_pull', locale)}
+      pullLabel={(name) => t('planner.board_group_pull_label', locale, { name })}
+      apartWord={t('planner.board_apart', locale)}
+      onPull={(id) => boardKeep(() => boardPulled.add(id))}
+      onApart={() => boardKeep(() => (boardApart = true))}
+    />
+  {/snippet}
+  <!-- UNDER THE HEADS (ADR-338 § 4 and 6): everyone alike and the way out, or who is out and the way back. -->
+  {#snippet boardNote()}
+    {#if boardGrouping.apart || boardGrouping.pulled.length > 0}
+      <span
+        >{boardGrouping.apart
+          ? t('planner.board_apart_on', locale)
+          : t('planner.board_pulled', locale, { names: listWords(boardGrouping.pulled.map((p) => p.word)) })}</span
+      >
+      <button
+        type="button"
+        class="cal__fold cal__fold--s hit"
+        data-board-return
+        data-testid="board-back"
+        onclick={() =>
+          // Back in the group: the focus on it (its pill), else on the way out the note now says.
+          boardKeep(() => {
+            boardPulled.clear();
+            boardApart = false;
+          }, '.bgm, [data-board-apart]')}>{t('planner.board_back', locale)}</button
+      >
+    {:else}
+      <span>{t('planner.board_alike', locale, undefined, boardVoice)}</span>
+      <button
+        type="button"
+        class="cal__fold cal__fold--s hit"
+        data-board-apart
+        data-testid="board-apart"
+        onclick={() => boardKeep(() => (boardApart = true), '[data-board-return]')}>{t('planner.board_apart', locale)}</button
+      >
+    {/if}
+  {/snippet}
   {#snippet foldAct()}
     <button
       type="button"
@@ -4005,7 +4154,16 @@
       onDateOpen={openDate}
       folded={agendaFolded}
       board={view === 'board'
-        ? { axis: laneAxis, lines: boardFold.shown, label: t(`planner.lanes_${laneAxis}`, locale), aside: boardFold.folded.length > 0 ? boardMore : undefined, onRoom: (n: number) => (boardRoom = n) }
+        ? {
+            axis: laneAxis,
+            lines: boardFold.shown,
+            label: t(`planner.lanes_${laneAxis}`, locale),
+            aside: boardFold.folded.length > 0 ? boardMore : undefined,
+            onRoom: (n: number) => (boardRoom = n),
+            groupHead: boardGroupHead,
+            note: boardNoted ? boardNote : undefined,
+            noteStuck: boardGrouping.apart || boardGrouping.pulled.length > 0,
+          }
         : null}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
@@ -4100,6 +4258,11 @@
     font-style: normal;
     line-height: 1.1;
     cursor: pointer;
+  }
+  /* In the Board's quiet line under the heads (ADR-338): its size, not a title's. */
+  .cal__fold--s {
+    padding-inline: var(--space-s);
+    font-size: var(--text-xs);
   }
   .cal__now:hover,
   .cal__fold:hover {

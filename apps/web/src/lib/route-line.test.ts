@@ -4,7 +4,7 @@
  * piece opens in place.
  */
 import { describe, expect, test } from 'vitest';
-import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, routeStart } from './route-line';
+import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, routeStart, stackedOn } from './route-line';
 import { planTours, tourMarks, type TourLine } from './tour-strip';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
@@ -172,5 +172,21 @@ describe('nothing is lost in silence (revisión 220, A4)', () => {
     const frame = routeFrame(span('2026-11-30', 40), '2026-12-03');
     const b = routeBreaks(frame, ['2026-12-20']);
     expect([...b].sort()).toEqual(['2026-12-02', '2026-12-03', '2026-12-20', '2026-12-31']);
+  });
+});
+
+describe('stackedOn: several absences on one line, no day and no state lost (ADR-338)', () => {
+  const days = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'];
+  const lanes = packSpans(days, [
+    { key: 'julia', first: '2026-12-25', last: '2026-12-27', item: { tentative: true, hit: false } },
+    { key: 'laia', first: '2026-12-26', last: '2026-12-28', item: { tentative: false, hit: true } },
+  ]);
+  test('two people out on one day: one rule, doubled, firm and cutting if one of them is', () => {
+    expect(lanes).toHaveLength(2);
+    expect(stackedOn(lanes, 0)).toBeNull();
+    expect(stackedOn(lanes, 1)).toEqual({ start: true, end: false, tentative: true, hit: false, many: false });
+    expect(stackedOn(lanes, 2)).toEqual({ start: false, end: false, tentative: false, hit: true, many: true });
+    expect(stackedOn(lanes, 3)).toEqual({ start: false, end: false, tentative: false, hit: true, many: true });
+    expect(stackedOn(lanes, 4)).toEqual({ start: false, end: true, tentative: false, hit: true, many: false });
   });
 });

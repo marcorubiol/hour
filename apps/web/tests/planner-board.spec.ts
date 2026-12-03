@@ -12,7 +12,8 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * phone as the third view (enmienda ADR-231 § 3). One show on screen opens by
  * person. A person is one line; faces only in the heads (rule 7). The clash is
  * seen with «Quién falta» off. A line's tramo opens in place the Agenda's own
- * piece.
+ * piece. By person, who does exactly the same shares a line (ADR-338): a
+ * group's head is a number, no face, and its menu lets one out, or all.
  *
  * Plants the Agenda's fortnight (`agenda-fixture.ts`) so there is always a
  * tramo. Runs against `vite dev` and the suites' Supabase.
@@ -183,6 +184,62 @@ test.describe('the board (ADR-336)', () => {
     const faces = await page.locator('[data-testid="board-heads"] .avatar').evaluateAll((fs) => fs.map((f) => f.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, w: r.width })));
     for (const f of faces) expect(f.w).toBeGreaterThanOrEqual(20);
     for (let i = 1; i < faces.length; i++) expect(faces[i].l, 'two faces overlap').toBeGreaterThanOrEqual(faces[i - 1].r - 0.5);
+    await ctx.close();
+  });
+
+  test('WHO DOES THE SAME SHARES A LINE: A NUMBER, NO FACE; ITS MENU SAYS WHO, LETS ONE OUT AND BRINGS THEM BACK (ADR-338)', async ({ browser }) => {
+    const { ctx, page } = await phonePage(browser);
+    await board(page, '&scope=s:playwright&lanes=person');
+    const group = page.getByTestId('board-group').first();
+    test.skip((await group.count()) === 0, 'Nobody does exactly the same in this window: no group to read.');
+    // The head: the number of who it holds, never a face (a group is not a person).
+    const head = page.getByTestId('board-head').filter({ has: group });
+    await expect(head.locator('.avatar')).toHaveCount(0);
+    const n = Number((await group.locator('.bgm__pill').textContent())?.trim());
+    expect(n).toBeGreaterThanOrEqual(2);
+    // Touched: who they are, a row a finger takes (44 px on a phone), the focus in it.
+    await group.click();
+    const menu = page.getByTestId('board-group-menu');
+    await expect(menu).toBeVisible();
+    await expect(menu.getByTestId('board-group-pull')).toHaveCount(n);
+    for (const h of await menu.getByRole('menuitem').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect().height))) expect(h).toBeGreaterThanOrEqual(43.5);
+    await expect(menu.getByRole('menuitem').first()).toBeFocused();
+    // Escape closes it and the focus is back on the head.
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(group).toBeFocused();
+    // One out, the first of them, with the page scrolled down: a line of their own, the way back in view where the
+    // reader is (under the stuck heads), nothing jumps to the top, and the focus stays on the group (the same group:
+    // it keeps its key without its first) or, the group gone, on the head of who was taken out.
+    const lines = await page.getByTestId('board-head').count();
+    await page.evaluate(() => scrollTo({ top: 400, behavior: 'instant' }));
+    await group.click();
+    await menu.getByTestId('board-group-pull').first().click();
+    await expect(page.getByTestId('board-back')).toBeInViewport();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    if (n > 2) {
+      await expect(page.getByTestId('board-group').first()).toBeFocused();
+      await expect(page.getByTestId('board-group').first().locator('.bgm__pill')).toHaveText(String(n - 1));
+    } else await expect(page.locator('[data-board-line^="person:"]:focus')).toHaveCount(1);
+    // Back from the note: the group again, the focus on it, still no jump.
+    await page.getByTestId('board-back').click();
+    await expect(page.getByTestId('board-back')).toHaveCount(0);
+    await expect(page.getByTestId('board-head')).toHaveCount(lines);
+    await expect(page.getByTestId('board-group').first()).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    // The menu opens under the band of heads, never over a name of the second height.
+    await page.getByTestId('board-group').first().click();
+    const band = await page.getByTestId('board-heads').boundingBox();
+    expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(band!.y + band!.height - 0.5);
+    await page.keyboard.press('Escape');
+    // «Por separado»: every group undone, the way back said; a view, never stored (a reload groups again).
+    await page.getByTestId('board-group').first().click();
+    await page.getByTestId('board-group-apart').click();
+    await expect(page.getByTestId('board-group')).toHaveCount(0);
+    await expect(page.getByTestId('board-back')).toBeFocused();
+    await page.reload();
+    await waitForLoaded(page);
+    await expect(page.getByTestId('board-group').first()).toBeVisible();
     await ctx.close();
   });
 });

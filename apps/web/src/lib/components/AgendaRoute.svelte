@@ -34,6 +34,8 @@
     tentative: boolean;
     /** Out over a firm show they were booked on: in the clash's colour. */
     hit: boolean;
+    /** On a group's line, more than one of its people out that day: the rule doubled (ADR-338). */
+    many?: boolean;
   }
 
   /** THE BOARD (ADR-336): one line of several, on one row. */
@@ -48,16 +50,20 @@
     tramo: RouteTramoVM | null;
   }
 
-  /** A line's head (ADR-336): a person's face and name, a show's mark, «sin reparto». */
+  /** A line's head (ADR-336): a person's face and name, a show's mark, «sin reparto»; a group's number (ADR-338). */
   export interface RouteHeadVM {
     key: string;
-    kind: 'show' | 'guest' | 'person' | 'nocast';
+    kind: 'show' | 'guest' | 'person' | 'nocast' | 'group';
     /** The whole name: heard, and the title. */
     name: string;
     /** What is written under the face («Pau»). */
     word: string;
     accent?: string | null;
     initials?: string | null;
+    /** A group's people (ADR-338), drawn by `groupHead`. */
+    members?: readonly { id: string; name: string }[];
+    /** With two groups or more, a group's shows' marks («VR FP»). */
+    marks?: string;
   }
 
   export interface RouteRowVM extends RouteFrameRow {
@@ -130,11 +136,17 @@
     headsAside?: Snippet;
     /** The heads' row, as a whole, for a screen reader («Por persona»). */
     headsLabel?: string;
+    /** A group's head (ADR-338): its number, its word and its menu, drawn by whoever keeps the view's state. */
+    groupHead?: Snippet<[RouteHeadVM]>;
+    /** A line under the heads: «Todo el reparto hace lo mismo», who was taken out, and the way back (ADR-338 § 4 and 6). */
+    headsNote?: Snippet;
+    /** The note holds the way back: it stays in view under the stuck heads. */
+    noteStuck?: boolean;
     /** THE BOARD: how many lines fit with the phrase at its minimum (revisión 228, H2). */
     onFit?: (n: number) => void;
   }
 
-  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo, heads, headsAside, headsLabel, onFit }: Props = $props();
+  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo, heads, headsAside, headsLabel, groupHead, headsNote, noteStuck = false, onFit }: Props = $props();
   let board = $derived(heads !== undefined);
   const uid = $props.id();
 
@@ -144,14 +156,17 @@
      steps of a line and its gap. The same whatever is drawn now. */
   let list = $state<HTMLOListElement>();
   let headsEl = $state<HTMLLIElement>();
-  /** The heads' height: a piece brought into view stops under them. */
+  let noteEl = $state<HTMLLIElement>();
+  /** The heads' height (and the stuck note's): a piece brought into view stops under them. */
   let headsTall = $state(0);
+  let noteTall = $state(0);
   $effect(() => {
     const el = list;
     if (!el || !board || typeof ResizeObserver === 'undefined') return;
     const lanes = heads!.length;
     const measure = () => {
       headsTall = headsEl?.offsetHeight ?? 0;
+      noteTall = noteEl?.offsetHeight ?? 0;
       if (!onFit) return;
       const cs = getComputedStyle(el);
       const tracks = cs.gridTemplateColumns.replace(/\[[^\]]*\]/g, ' ').trim().split(/\s+/).map(parseFloat);
@@ -167,6 +182,7 @@
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     if (headsEl) ro.observe(headsEl);
+    if (noteEl) ro.observe(noteEl);
     return () => ro.disconnect();
   });
 
@@ -179,8 +195,8 @@
   /* GRID ROWS: a day each, a month's name before its 1st, a piece after the
      row it opens from. Counted once so a tramo can span its rows. */
   let placed = $derived.by(() => {
-    // The Board's heads take the first row.
-    let r = board ? 2 : 1;
+    // The Board's heads take the first row; its note, the next.
+    let r = board ? (headsNote ? 3 : 2) : 1;
     return rows.map((row) => {
       const month = row.monthTurn ? r++ : 0;
       const at = r++;
@@ -202,13 +218,25 @@
   ></i>
 {/snippet}
 
-<ol class="rt" class:rt--board={board} style:grid-template-columns={columns} style:--rt-heads={board ? `${headsTall}px` : undefined} bind:this={list} data-testid="agenda-route">
+<ol class="rt" class:rt--board={board} style:grid-template-columns={columns} style:--rt-heads={board ? `${headsTall + (noteStuck ? noteTall : 0)}px` : undefined}
+  style:--rt-heads-only={board ? `${headsTall}px` : undefined} bind:this={list} data-testid="agenda-route">
   {#if heads}
     <!-- THE HEADS (ADR-336): a face and a first name, a show's mark; the face only here, never in a 19 px row (rule 7). -->
-    <li class="rt__heads" aria-label={headsLabel} data-testid="board-heads" bind:this={headsEl}>
+    <li class="rt__heads" aria-label={headsLabel} data-testid="board-heads" data-board-band bind:this={headsEl}>
       {#each heads as h, k (h.key)}
-        <span class="rt__head rt__head--{h.kind}" style:grid-column={`line ${k + 1}`} title={h.name} data-testid="board-head">
-          {#if h.kind === 'person'}
+        <!-- A person's head takes the focus when the group they left is gone (ADR-338): somewhere that says who. -->
+        <span
+          class="rt__head rt__head--{h.kind}"
+          style:grid-column={`line ${k + 1}`}
+          title={h.name}
+          data-testid="board-head"
+          data-board-line={h.key}
+          tabindex="-1"
+        >
+          {#if h.kind === 'group' && groupHead}
+            <!-- A GROUP IS NOT A PERSON (ADR-338 § 3): its number where a face would be, its word where a name would be. -->
+            {@render groupHead(h)}
+          {:else if h.kind === 'person'}
             <!-- No house ring: every line here is of the house, and the ring would push the faces into each other at 390. -->
             <Avatar size="2xs" name={h.name} decorative />
           {:else if h.kind === 'show' && h.initials}
@@ -217,12 +245,13 @@
             <!-- A face's room, empty: «sin reparto» is said at the names' height (revisión 228, H11). -->
             <span class="rt__head-blank avatar--2xs" aria-hidden="true"></span>
           {/if}
-          {#if h.kind !== 'show' || !h.initials}<span class="rt__head-word fade-end" aria-hidden={h.kind === 'person' ? undefined : 'true'}>{h.word}</span>{/if}
-          <span class="visually-hidden">{h.name}</span>
+          {#if h.kind !== 'group' && (h.kind !== 'show' || !h.initials)}<span class="rt__head-word fade-end" aria-hidden={h.kind === 'person' ? undefined : 'true'}>{h.word}</span>{/if}
+          {#if h.kind !== 'group'}<span class="visually-hidden">{h.name}</span>{/if}
         </span>
       {/each}
       {#if headsAside}<span class="rt__heads-aside">{@render headsAside()}</span>{/if}
     </li>
+    {#if headsNote}<li class="rt__note" class:rt__note--stuck={noteStuck} data-testid="board-note" bind:this={noteEl}><span class="rt__note-in">{@render headsNote()}</span></li>{/if}
   {/if}
   {#each placed as { row, month, at, after } (row.day)}
     {#if month}
@@ -270,6 +299,7 @@
                 class:rt__away--e={lane.away.end}
                 class:rt__away--tent={lane.away.tentative}
                 class:rt__away--hit={lane.away.hit}
+                class:rt__away--many={lane.away.many}
                 data-testid="route-away"
               ></i>
             {/if}
@@ -605,6 +635,19 @@
       border-inline-start-color: var(--signal-clash);
       border-inline-start-style: var(--signal-clash-style);
     }
+    /* Two of a group out the same day: a second rule beside the first, in the same state. */
+    .rt__away--many {
+      box-sizing: border-box;
+      inline-size: calc(2 * var(--line-thick) + 2 * var(--line-hairline));
+      border-inline-end: var(--line-thick) solid var(--text-muted);
+    }
+    .rt__away--many.rt__away--tent {
+      border-inline-end-style: dashed;
+    }
+    .rt__away--many.rt__away--hit {
+      border-inline-end-color: var(--signal-clash);
+      border-inline-end-style: var(--signal-clash-style);
+    }
 
     .rt__say {
       grid-column: say;
@@ -798,6 +841,63 @@
       max-inline-size: none;
       margin-inline-start: var(--space-2xs);
       font-style: italic;
+    }
+    /* A GROUP'S HEAD (ADR-338): the pill a face's size, so two never touch;
+       its word the room a name has (one line's step on a desk, two on a phone,
+       where it reads at its own height of the two). The first one's word
+       reads on from its line, never back over the days' numbers. */
+    .rt__head--group {
+      --bgm-room: calc(var(--route-board-lane) + var(--space-xs));
+    }
+    .rt__head--group:first-child {
+      --bgm-lead: 0;
+      --bgm-label-shrink: 0;
+    }
+    /* Two groups side by side: each one's touch as wide as its line, so neither takes the other's. */
+    .rt__head--group:has(+ .rt__head--group),
+    .rt__head--group + .rt__head--group {
+      --bgm-reach: calc(var(--route-board-lane) + var(--space-xs));
+    }
+    @media (max-width: 47.999rem) {
+      .rt__head--group {
+        --bgm-room: calc(2 * (var(--route-board-lane) + var(--space-xs)));
+      }
+      .rt__head:nth-child(even) :global(.bgm__word) {
+        margin-block-start: 1.2em;
+      }
+    }
+    .rt__head:focus-visible {
+      outline: var(--focus-width) solid var(--focus-color);
+      outline-offset: var(--focus-offset);
+      border-radius: var(--radius-s);
+    }
+    /* UNDER THE HEADS, A QUIET LINE (ADR-338 § 4 and 6): what the grouping
+       says when it says something (all alike, someone taken out) and the
+       way out or back. Holding the way back, it stays under the stuck heads,
+       where the reader is. */
+    .rt__note {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      margin-inline: calc(-1 * var(--space-xs));
+      padding-block: var(--space-xs);
+      background: var(--body-bg-color);
+    }
+    .rt__note--stuck {
+      position: sticky;
+      inset-block-start: calc(var(--month-axis-top, calc(var(--header-height) + 3rem)) + var(--rt-heads-only, 0px));
+      z-index: 2;
+    }
+    .rt__note-in {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-s);
+      border-radius: var(--radius-s);
+      background: var(--bg-light);
+      color: var(--text-muted);
+      font-size: var(--text-xs);
     }
     .rt__heads-aside {
       grid-column: say / -1;
