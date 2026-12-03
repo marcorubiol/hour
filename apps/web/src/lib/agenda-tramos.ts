@@ -9,11 +9,10 @@
  *   «Quién falta» on) each person's absence in its place in time.
  * What ended before today waits behind «meses anteriores» (`before`).
  */
-import { cityKey, partFirst, partLast, type PlanEntry, type PlanTour, type PlanTours, type TourLeg, type TourStop } from './tour-strip';
+import { partFirst, partLast, type PlanEntry, type PlanTour, type PlanTours } from './tour-strip';
 
 export type AgendaLine =
-  /** `trip`: the trip of that same day to that same city, said on the city's line (one line, not two of one day). */
-  | { t: 'entry'; key: string; day: string; entry: PlanEntry; trip?: TourLeg }
+  | { t: 'entry'; key: string; day: string; entry: PlanEntry }
   | { t: 'free'; key: string; day: string; nights: number }
   | { t: 'closed'; key: string; day: string; from: string; to: string }
   | { t: 'away'; key: string; day: string; id: string; from: string; to: string };
@@ -25,8 +24,6 @@ export interface AgendaDistances {
   before: AgendaLine[];
   /** «Lo siguiente»: the next tour or loose thing; null when nothing comes. */
   next: PlanEntry | null;
-  /** The trip of the next thing's own day to its city, drawn before it. */
-  nextTrip: TourLeg | null;
   /** «Después», in time order. */
   after: AgendaLine[];
   /** The absences inside a tour's days, said inside it (by `tourKey`), not as a line of their own. */
@@ -56,38 +53,23 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
 /** Ties in a day: what describes the time (an absence, a closure, a hole) before what fills it. */
 const RANK: Record<AgendaLine['t'], number> = { away: 0, closed: 1, free: 2, entry: 3 };
 
-/** A loose trip and the loose city it reaches that same day are one line: the city's, with its trip. */
-function withTrips(entries: readonly PlanEntry[]): { entry: PlanEntry; trip?: TourLeg }[] {
-  const out: { entry: PlanEntry; trip?: TourLeg }[] = [];
-  for (let i = 0; i < entries.length; i++) {
-    const e = entries[i];
-    const n = entries[i + 1];
-    if (e.t === 'leg' && n?.t === 'stop' && n.first === e.day && e.to && cityKey(e.to) === cityKey(n.city)) {
-      out.push({ entry: n, trip: e });
-      i++;
-    } else out.push({ entry: e });
-  }
-  return out;
-}
-
 export function agendaDistances({ plan, today, gaps = [], closures = [], absences = [], from: start = today }: AgendaDistanceInput): AgendaDistances {
   const before: AgendaLine[] = [];
-  const future: { entry: PlanEntry; trip?: TourLeg }[] = [];
-  const line = (x: { entry: PlanEntry; trip?: TourLeg }): AgendaLine => ({ t: 'entry', key: entryKey(x.entry), day: partFirst(x.entry), entry: x.entry, ...(x.trip ? { trip: x.trip } : {}) });
-  for (const x of withTrips(plan.entries)) {
-    const e = x.entry;
+  const future: PlanEntry[] = [];
+  const line = (e: PlanEntry): AgendaLine => ({ t: 'entry', key: entryKey(e), day: partFirst(e), entry: e });
+  for (const e of plan.entries) {
     const first = partFirst(e);
     const last = partLast(e);
     // A tour that ends today is still running; a loose thing that ends today is the piece's,
     // and its days before today are yesterday's (a rehearsal of yesterday and today).
-    if (last > today || (e.t === 'tour' && last === today)) future.push(x);
-    else if (last < today && last >= start) before.push(line(x));
+    if (last > today || (e.t === 'tour' && last === today)) future.push(e);
+    else if (last < today && last >= start) before.push(line(e));
     else if (e.t === 'stop' && first < today && last === today) {
       const y = addDays(today, -1);
-      if (y >= start) before.push(line({ entry: { ...e, last: y, marks: e.marks.filter((m) => m.day < today) } as TourStop, trip: x.trip }));
+      if (y >= start) before.push(line({ ...e, last: y, marks: e.marks.filter((m) => m.day < today), trips: e.trips?.filter((l) => l.day < today) }));
     }
   }
-  const next = future[0]?.entry ?? null;
+  const next = future[0] ?? null;
   const after: AgendaLine[] = future.slice(1).map(line);
 
   const inTour = (from: string, to: string) => plan.tours.some((t) => t.first <= to && from <= t.last);
@@ -119,5 +101,5 @@ export function agendaDistances({ plan, today, gaps = [], closures = [], absence
     else after.push(away);
   }
   after.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : RANK[a.t] - RANK[b.t]));
-  return { before, next, nextTrip: future[0]?.trip ?? null, after, tourAways };
+  return { before, next, after, tourAways };
 }

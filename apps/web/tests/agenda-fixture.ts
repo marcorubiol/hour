@@ -13,7 +13,7 @@ import { expect, type Page } from '@playwright/test';
  * What it plants, on the fixture project `zzz-e2e-collab` only:
  * - a confirmed performance today with no start time and no bolo: «Falta»
  *   (no time, no bolo) inside the two-week window, and today in the diary;
- * - a travel day tomorrow: one leg, never a row;
+ * - a travel day tomorrow to Girona: a row of the Girona ficha, read as the thread (225);
  * - a confirmed performance on each of the next `FILL_DAYS` days, so the
  *   diary is taller than any screen the suite uses.
  *

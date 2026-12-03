@@ -224,3 +224,22 @@ describe('planTours: the tours of a period', () => {
     expect(all.some((m) => m.kind === 'travel')).toBe(true);
   });
 });
+
+describe('planTours: a trip into a loose ficha of its city (225)', () => {
+  const GI = { project: FP as DateEvent['project'], line_id: null };
+  const residency = Array.from({ length: 13 }, (_, i) => date(`2027-01-${String(10 + i).padStart(2, '0')}`, 'rehearsal', 'Girona', GI));
+
+  test('a trip to Girona on a day of the Girona ficha is a row of that day, not a piece behind it', () => {
+    const p = plan([], [...residency, trip('2027-01-11', 'Girona', GI)]);
+    expect(p.loose).toHaveLength(1);
+    const st = p.loose[0] as TourStop;
+    expect(st).toMatchObject({ t: 'stop', city: 'Girona', first: '2027-01-10', last: '2027-01-22' });
+    expect(st.trips?.map((l) => `${l.day}:${l.to}`)).toEqual(['2027-01-11:Girona']);
+    expect(p.entries).toHaveLength(1);
+  });
+
+  test('on the ficha\'s first day too; a trip elsewhere, or the day before, stays a trip', () => {
+    const p = plan([], [...residency, trip('2027-01-10', 'girona', GI), trip('2027-01-09', 'Girona', GI), trip('2027-01-15', 'Figueres', GI)]);
+    expect(p.loose.map((x) => (x.t === 'leg' ? `→${x.to}@${x.day.slice(8)}` : `${x.city}:${x.trips?.length ?? 0}`))).toEqual(['→Girona@09', 'Girona:1', '→Figueres@15']);
+  });
+});

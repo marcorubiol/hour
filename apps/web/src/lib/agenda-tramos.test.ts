@@ -88,9 +88,9 @@ describe('agendaDistances, second round (revisión 218)', () => {
     expect(d.before[0]).toMatchObject({ t: 'entry', entry: { first: '2026-12-02', last: '2026-12-02' } });
   });
 
-  test('a loose trip and the show it reaches that day are one line', () => {
-    const d = agendaDistances({ plan: plan(stop('2026-12-04'), leg('2027-02-10', 'Lisboa'), stop('2027-02-10', '2027-02-10', 'Lisboa')), today: TODAY });
-    expect(d.after).toHaveLength(1);
-    expect(d.after[0]).toMatchObject({ t: 'entry', entry: { t: 'stop', city: 'Lisboa' }, trip: { t: 'leg', to: 'Lisboa' } });
+  test('a loose ficha cut at yesterday keeps only its trips before today (225)', () => {
+    const st: TourStop = { ...stop('2026-12-01', TODAY, 'Girona'), trips: [leg('2026-12-02', 'Girona'), leg(TODAY, 'Girona')] };
+    const d = agendaDistances({ plan: plan(st), today: TODAY, from: '2026-11-01' });
+    expect((d.before[0] as { entry: TourStop }).entry.trips?.map((l) => l.day)).toEqual(['2026-12-02']);
   });
 });

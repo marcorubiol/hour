@@ -153,7 +153,10 @@ describe('SeasonRows (221, ADR-332 § 7)', () => {
       todayIso: '2026-12-03',
       viewerTz: 'Europe/Madrid',
       workspaces: [WS_A, WS_B],
-      performances: [],
+      performances: [
+        perf({ id: 'p1', performed_at: '2026-12-05', status: 'confirmed', workspace_id: 'ws-a' }),
+        perf({ id: 'p2', performed_at: '2027-03-05', status: 'confirmed', workspace_id: 'ws-b' }),
+      ],
       dates: [],
     });
 

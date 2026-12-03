@@ -69,10 +69,9 @@ describe('buildSeasonRows (162, 221)', () => {
     // 2026-12-02 is Wednesday
     expect(dec.days[1]!.isWeekend).toBe(false);
 
-    // Optional layers default to empty without breaking
-    expect(dec.rows[0]!.tour.size).toBe(0);
-    expect(dec.rows[0]!.closed.size).toBe(0);
-    expect(dec.rows[0]!.clashes.size).toBe(0);
+    // No date in the season, no row (226)
+    expect(model.companies).toEqual([]);
+    expect(dec.rows).toEqual([]);
   });
 
   test('places confirmed, option and travel rows per company and counts confirmed vs options', () => {
@@ -180,7 +179,10 @@ describe('buildSeasonRows (162, 221)', () => {
       todayIso: '2026-12-03',
       viewerTz: 'Europe/Madrid',
       workspaces: [WS_A, WS_B],
-      performances: [],
+      performances: [
+        perf({ id: 'p1', performed_at: '2026-12-05', status: 'confirmed', workspace_id: 'ws-a' }),
+        perf({ id: 'p2', performed_at: '2026-12-20', status: 'confirmed', workspace_id: 'ws-b' }),
+      ],
       dates: [],
       tourDaysByCompany,
     });
@@ -234,6 +236,7 @@ describe('buildSeasonRows (162, 221)', () => {
       workspaces: [WS_A, WS_B],
       performances: [
         perf({ id: 'p1', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a', city: 'Zaragoza' }),
+        perf({ id: 'p2', performed_at: '2026-12-20', status: 'confirmed', workspace_id: 'ws-b' }),
       ],
       dates: [],
       closedDaysByCompany,
@@ -251,6 +254,59 @@ describe('buildSeasonRows (162, 221)', () => {
 
     expect([...decA.clashes]).toEqual([19]);
     expect([...decB.clashes]).toEqual([20]);
+  });
+
+  describe('a company with no date in the season draws no row (226)', () => {
+    const base = { year: 2026, todayIso: '2026-12-03', viewerTz: 'Europe/Madrid', workspaces: [WS_A, WS_B], dates: [] as DateEvent[] };
+    const dec = (m: ReturnType<typeof buildSeasonRows>) => m.months.find((x) => x.ym === '2026-12')!;
+
+    test('two spaces and one empty: one company, one row a month', () => {
+      const model = buildSeasonRows({ ...base, performances: [perf({ id: 'p1', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a' })] });
+      expect(model.companies.map((c) => c.id)).toEqual(['ws-a']);
+      expect(model.months.every((m) => m.rows.length === 1 && m.rows[0]!.company.id === 'ws-a')).toBe(true);
+    });
+
+    test('every space empty: no company (the view says its usual empty)', () => {
+      const model = buildSeasonRows({ ...base, performances: [] });
+      expect(model.companies).toEqual([]);
+      expect(model.months).toHaveLength(12);
+      expect(model.months.every((m) => m.rows.length === 0)).toBe(true);
+    });
+
+    test('tour, closed or clash days without a date are not a date: no row', () => {
+      const only = (iso: string): SeasonDaysByCompany => new Map([['ws-b', new Set([iso])]]);
+      const model = buildSeasonRows({
+        ...base,
+        performances: [perf({ id: 'p1', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a' })],
+        tourDaysByCompany: only('2026-12-10'),
+        closedDaysByCompany: only('2026-12-24'),
+        clashDaysByCompany: only('2026-12-19'),
+      });
+      expect(model.companies.map((c) => c.id)).toEqual(['ws-a']);
+      expect(dec(model).rows.map((r) => r.company.id)).toEqual(['ws-a']);
+    });
+
+    test('a date outside the season, or released, is none; calm keeps the row of a company with only options', () => {
+      const model = buildSeasonRows({
+        ...base,
+        performances: [
+          perf({ id: 'p1', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a' }),
+          perf({ id: 'p2', performed_at: '2027-09-02', status: 'confirmed', workspace_id: 'ws-b' }),
+          perf({ id: 'p3', performed_at: '2026-12-20', status: 'cancelled', workspace_id: 'ws-b' }),
+        ],
+      });
+      expect(model.companies.map((c) => c.id)).toEqual(['ws-a']);
+      const calm = buildSeasonRows({
+        ...base,
+        calm: true,
+        performances: [
+          perf({ id: 'p1', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a' }),
+          perf({ id: 'p2', performed_at: '2026-12-20', status: 'hold', workspace_id: 'ws-b' }),
+        ],
+      });
+      expect(calm.companies.map((c) => c.id)).toEqual(['ws-a', 'ws-b']);
+      expect(dec(calm).rows[1]!.cells.size).toBe(0);
+    });
   });
 
   describe('seasonTourDays: the tray from the tour rule (planTours)', () => {
