@@ -16,13 +16,15 @@
  */
 import { inScope, type ResolvedScope } from './nav';
 import { dayMoments, perfWorkspaceId, type DateEvent, type DayMoment, type PerformanceEvent } from './month-events';
-import type { Preparation } from './preparation';
+import { thingOn, type Preparation } from './preparation';
 import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon, type PerformanceMissing } from './record-missing';
 import { agendaPoints, agendaRows, type AgendaPoint, type DayAgenda } from './day-agenda';
 import type { PulseInputRows, PulseNext } from './pulse';
 import type { DeskItem } from './desk-feed';
 import { boloMoney, type BoloMoney, type MoneyBolo, type MoneyContext } from './money';
-import { localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, formatDay } from './datetime';
+import { localeDayMonthNear, localeWeekdayLong, localeWeekdayShort, formatDay, tzOffsetMs } from './datetime';
+import { COUNTED_STATUSES } from './performance-ordinal';
+import { NIGHT_ENDS_HOUR } from './stay';
 import { t, type Locale } from './i18n';
 
 /** Does a pulse row fall inside the scope (container pins only, `inScope`)? */
@@ -354,6 +356,10 @@ export interface HollowCount {
   urgent: boolean;
   /** Days to what the amber counts to (a hold's deadline, else the day), for `urgentClaim`; null without. */
   rank: number | null;
+  /** «Antes» is a door to the performance it speaks of (review of 02-12):
+      the urgent one, else the first with something open; a trip that day
+      is what the count opens, not what is missing. */
+  door: PulseNext | null;
 }
 export const BEFORE_MAX = 2;
 const BEFORE_ORDER: readonly BeforeWhat[] = ['hold', 'hours', 'roadsheet', 'team', 'unanswered', 'hand'];
@@ -373,9 +379,11 @@ export function hollowCount(
 ): HollowCount {
   const days = dayDiff(next.day, today);
   const tile = o.open === false ? undefined : tiles.find((tl) => tl.day === next.day);
-  const found = new Map<BeforeWhat, BeforeItem>();
-  const add = (what: BeforeWhat, n: number, name?: string) => {
-    const key = (what === 'hand' ? `hand:${name}` : what) as BeforeWhat;
+  const found = new Map<string, BeforeItem>();
+  let firstOpen: PulseNext | null = null;
+  const add = (x: PulseNext, what: BeforeWhat, n: number, name?: string) => {
+    firstOpen ??= x;
+    const key = what === 'hand' ? `hand:${name}` : what;
     const had = found.get(key);
     if (had) had.n += n;
     else found.set(key, { what, n, ...(name ? { name } : {}) });
@@ -385,21 +393,30 @@ export function hollowCount(
     const row = x.ref.row as PerformanceEvent;
     const list = row.project?.id ? o.listOf?.(row.project.id) : undefined;
     // «Sin bolo» is the money's, said in Cuentas: not before a trip.
-    for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') add(BEFORE_OF[m.kind], 1);
-    for (const m of manualOpenSoon(row, today, list)) add('hand', 1, m.name);
-    // Who is on the list and has not said «voy» nor «no voy» (ADR-256).
-    if (row.status === 'confirmed') {
+    for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') add(x, BEFORE_OF[m.kind], 1);
+    for (const m of manualOpenSoon(row, today, list)) add(x, 'hand', 1, m.name);
+    // Who is on the list and has not said «voy» nor «no voy» (ADR-256),
+    // when the project's list asks for the team at all.
+    if (row.status === 'confirmed' && thingOn(list, 'team')) {
       const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
       const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
-      if (open > 0) add('unanswered', open);
+      if (open > 0) add(x, 'unanswered', open);
     }
   }
-  const urgent = Boolean(tile?.urgent && o.urgentDay === next.day);
-  const first = urgent ? (tile!.urgent!.what === 'hand' ? 'hand' : tile!.urgent!.what) : null;
-  const rank = (b: BeforeItem) => (b.what === first ? -1 : BEFORE_ORDER.indexOf(b.what));
+  const u = tile?.urgent && o.urgentDay === next.day ? tile.urgent : null;
+  // The urgent thing goes first; a hand thing is matched by its name, so a
+  // fourth hand thing never pushes the urgent one out of the two said.
+  const isUrgent = (b: BeforeItem) => Boolean(u && b.what === u.what && (u.what !== 'hand' || b.name === u.name));
+  const rank = (b: BeforeItem) => (isUrgent(b) ? -1 : BEFORE_ORDER.indexOf(b.what));
   const before = [...found.values()].sort((a, b) => rank(a) - rank(b)).slice(0, BEFORE_MAX);
-  const amber = urgent && before.length > 0;
-  return { days, before, urgent: amber, rank: amber ? dayDiff(tile!.urgent!.day, today) : null };
+  const amber = Boolean(u && before.some(isUrgent));
+  return {
+    days,
+    before,
+    urgent: amber,
+    rank: amber ? dayDiff(u!.day, today) : null,
+    door: before.length === 0 ? null : (amber ? u!.item : null) ?? firstOpen,
+  };
 }
 
 /**
@@ -522,13 +539,21 @@ export function workQuiet(now: Date, tz: string): boolean {
 }
 
 /**
- * DE NOCHE, MAÑANA EN GRANDE (tarea 209). From `QUIET_FROM` on the viewer's
- * clock, once today's performances have all begun and nothing of today is
- * still ahead, the piece's big line is tomorrow's first stop: `show` is
- * today's last performance (what the line above says is done), `first`
- * tomorrow's first timed point, `then` the next ones (`NIGHT_THEN` at most).
- * Null otherwise, and the piece speaks as before. After midnight the piece
- * already shows the new day: its first stop is what it counts to.
+ * DE NOCHE, MAÑANA EN GRANDE (tarea 209). At night (from `QUIET_FROM` to the
+ * end of the operative night, `NIGHT_ENDS_HOUR`), once the day's show is
+ * done, the piece's big line is the next day's first stop. `done` is the day
+ * whose show it was (today before midnight, yesterday after it: the night
+ * that began with the show), `next` the day after it.
+ *
+ * DONE (review of 02-12): every performance of the day confirmed (the
+ * `confirmed` family) and with its hour, and every timed point of the day
+ * over: a written end gone by; without one, two hours after it began or once
+ * a later point of the day began. A get-out at 23h without an end is what
+ * you are in until 1h. And nothing of `next` has begun.
+ *
+ * `shows`, the day's performances (what the line above says is done);
+ * `first`, `next`'s first timed point still ahead; `then` the ones after it
+ * (`NIGHT_THEN` at most). Null otherwise, and the piece speaks as before.
  */
 export interface NightTurn {
   shows: AgendaPoint[];
@@ -536,29 +561,42 @@ export interface NightTurn {
   then: AgendaPoint[];
 }
 export const NIGHT_THEN = 2;
+/** Without a written end, a point counts as over this long after it began. */
+export const NIGHT_SOFT_END_MS = 2 * 3_600_000;
 
-export function nightTurn(today: Pick<DayAgenda, 'points'> | null, tomorrow: Pick<DayAgenda, 'points'> | null, now: Date, tz: string): NightTurn | null {
-  if (!today || !tomorrow) return null;
+export function nightTurn(done: Pick<DayAgenda, 'points'> | null, next: Pick<DayAgenda, 'points'> | null, now: Date, tz: string): NightTurn | null {
+  if (!done || !next) return null;
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
-  if (h < QUIET_FROM) return null;
+  if (h < QUIET_FROM && h >= NIGHT_ENDS_HOUR) return null;
   const t = now.getTime();
-  const shows = today.points.filter((p) => p.own);
-  if (shows.length === 0 || shows.some((p) => p.from > t)) return null;
-  if (today.points.some((p) => !p.pending && p.from > t)) return null;
-  const timed = tomorrow.points.filter((p) => p.at && !p.pending);
-  if (timed.length === 0) return null;
-  return { shows, first: timed[0]!, then: timed.slice(1, 1 + NIGHT_THEN) };
+  const shows = done.points.filter((p) => p.own);
+  if (shows.length === 0) return null;
+  if (!shows.every((p) => p.at && (COUNTED_STATUSES as readonly string[]).includes((p.ref.row as PerformanceEvent).status))) return null;
+  const timed = done.points.filter((p) => p.at && !p.pending);
+  const over = (p: AgendaPoint) =>
+    p.endsAt
+      ? p.to <= t
+      : (p.hard && p.to <= t) || t - p.from >= NIGHT_SOFT_END_MS || timed.some((q) => q.from > p.from && q.from <= t);
+  if (!timed.every(over)) return null;
+  const ahead = next.points.filter((p) => p.at && !p.pending);
+  if (ahead.some((p) => p.from <= t)) return null;
+  if (ahead.length === 0) return null;
+  return { shows, first: ahead[0]!, then: ahead.slice(1, 1 + NIGHT_THEN) };
 }
 
 /**
  * THE SENTENCE ON CHANGING ZONE (tarea 211). A day of travel that crosses
- * into another zone (Barcelona to Lisboa): once its last leg has arrived,
- * the piece says once how far the clock moved («En Lisboa es una hora
- * menos») and the hour of today's performance there. `minutes` is the
+ * into another zone (Barcelona to Lisboa): once a leg that changes zone has
+ * arrived, the piece says how far the clock moved («En Lisboa es una hora
+ * menos») and the hour of today's performance there. The leg is the LAST
+ * one landed that changes zone (a return the same day says the way back);
+ * its origin is its departure zone, else the zone of the one who looks; its
+ * destination, its arrival zone, else the performance's. `minutes` is the
  * destination's offset minus the origin's at `now` (negative: less);
- * `show`, today's own performance still to start, if any. The origin is the
- * first leg's departure zone, the destination its last leg's arrival zone,
- * else the performance's (the venue's). Null on any other day.
+ * `show`, today's one performance still to start (with two or more, none:
+ * the sentence names no hour). Read on the whole day (`dayAgenda` of today),
+ * also when it is only a trip. A zone the browser does not know says
+ * nothing. Null on any other day.
  */
 export interface ZoneShift {
   minutes: number;
@@ -567,28 +605,34 @@ export interface ZoneShift {
   show: AgendaPoint | null;
 }
 
-/** Minutes a zone is ahead of UTC at an instant. */
-export function zoneOffset(tz: string, at: Date): number {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(at);
-  const n = (k: string) => Number(parts.find((p) => p.type === k)?.value ?? 0);
-  const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'));
-  return Math.round((wall - Math.floor(at.getTime() / 60_000) * 60_000) / 60_000);
+/** Minutes a zone is ahead of UTC at an instant; null for a zone the browser does not know. */
+export function zoneOffset(tz: string, at: Date): number | null {
+  try {
+    return Math.round(tzOffsetMs(at.getTime(), tz) / 60_000);
+  } catch {
+    return null;
+  }
 }
 
-export function zoneShift(a: Pick<DayAgenda, 'points'>, now: Date): ZoneShift | null {
+export function zoneShift(a: Pick<DayAgenda, 'points'>, now: Date, viewerTz: string): ZoneShift | null {
+  const t = now.getTime();
+  const shows = a.points.filter((p) => p.own);
+  const show = shows.length === 1 ? shows[0]! : null;
   const legs = a.points.flatMap((p) => (p.what.of === 'stage' ? [{ stage: p.what.stage, tz: p.tz }] : []));
-  if (legs.length === 0) return null;
-  const last = legs[legs.length - 1]!;
-  if (!last.stage.arrive_at || Date.parse(last.stage.arrive_at) > now.getTime()) return null;
-  const show = a.points.find((p) => p.own) ?? null;
-  const from = legs[0]!.stage.depart_tz ?? legs[0]!.tz;
-  const to = last.stage.arrive_tz ?? show?.tz ?? null;
-  if (!from || !to || from === to) return null;
-  const minutes = zoneOffset(to, now) - zoneOffset(from, now);
-  if (minutes === 0) return null;
-  const ahead = show && show.at && show.from > now.getTime() ? show : null;
-  const city = last.stage.to_city || (show ? (show.ref.row as PerformanceEvent).city : null) || null;
-  return { minutes, tz: to, city, show: ahead };
+  for (let i = legs.length - 1; i >= 0; i--) {
+    const { stage, tz } = legs[i]!;
+    if (!stage.arrive_at || Date.parse(stage.arrive_at) > t) continue;
+    const from = stage.depart_tz ?? tz ?? viewerTz;
+    const to = stage.arrive_tz ?? (i === legs.length - 1 ? (show?.tz ?? null) : null);
+    if (!to || from === to) continue;
+    const a0 = zoneOffset(from, now);
+    const a1 = zoneOffset(to, now);
+    if (a0 === null || a1 === null || a1 === a0) continue;
+    const ahead = show && show.at && show.from > t ? show : null;
+    const city = stage.to_city || (show && show.tz === to ? (show.ref.row as PerformanceEvent).city : null) || null;
+    return { minutes: a1 - a0, tz: to, city, show: ahead };
+  }
+  return null;
 }
 
 /**

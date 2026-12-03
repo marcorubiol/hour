@@ -317,7 +317,8 @@ export function nightHead(
   o: Omit<DayWordsCtx, 'day'> & {
     today: string;
     tomorrow: string;
-    /** Tonight's hotel when it is left tomorrow: its check-out (`HH:MM`). */
+    /** Tonight's hotel when it is left tomorrow: its check-out (`HH:MM`),
+        a wall time where the show was (the hotel has no zone of its own). */
     checkout?: string | null;
   },
 ): NightHead {
@@ -337,8 +338,11 @@ export function nightHead(
     }
     const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
     // Somebody's own words (a title, a label) stay as written; a word of the
-    // house is lowercase in a sentence.
-    const own = date?.title?.trim() || (p.what.of === 'moment' ? p.what.label : null);
+    // house is lowercase in a sentence. A moment named by hand («Comida en
+    // Casa Pepe») already says where: the venue is not added to it.
+    const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
+    if (label) return label;
+    const own = date?.title?.trim();
     const word = own || w.word(p).toLocaleLowerCase();
     const place = date ? date.venue_name : w.placeParts(p, false)[0];
     return place && !word.toLocaleLowerCase().includes(place.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${place}` : word;
@@ -353,9 +357,12 @@ export function nightHead(
         ? `${w.cap(t(`planner.mode_${p.what.mode}`, locale))} ${w.hour(p.at!, p.tz)}${p.what.stage.to_city || p.what.stage.to_place ? ` ${t('planner.slip_to', locale)} ${p.what.stage.to_place || p.what.stage.to_city}` : ''}`
         : `${w.cap(w.word(p))} ${w.hour(p.at!, p.tz)}`,
   }));
+  // The check-out is said even when it comes before the first stop (it is
+  // still tomorrow's), in its time order.
   if (o.checkout) {
-    const at = wallClockToInstant(`${o.tomorrow}T${o.checkout.slice(0, 5)}`, viewerTz);
-    if (at && Date.parse(at) > first.from) later.push({ at: Date.parse(at), text: t('pieza.checkout', locale, { time: hourMark(o.checkout) }) });
+    const zone = turn.shows[turn.shows.length - 1]!.tz ?? viewerTz;
+    const at = wallClockToInstant(`${o.tomorrow}T${o.checkout.slice(0, 5)}`, zone);
+    if (at) later.push({ at: Date.parse(at), text: t('pieza.checkout', locale, { time: hourMark(o.checkout) }) });
   }
   const sub = later
     .sort((a, b) => a.at - b.at)

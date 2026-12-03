@@ -535,14 +535,52 @@ describe('the hollow piece counts the days (tarea 208)', () => {
     expect(c.before[0]!.what).toBe(open.urgent!.what);
     // In calm or at night the page passes no urgent day and nothing open.
     const quiet = hollowCount(coming[0]!, TODAY, tiles, { urgentDay: null, open: false });
-    expect(quiet).toEqual({ days: 3, before: [], urgent: false, rank: null });
+    expect(quiet).toEqual({ days: 3, before: [], urgent: false, rank: null, door: null });
     expect(c.rank).toBe(3);
   });
 
   it('past two weeks the figure stays and nothing is said before', () => {
     const coming = rows([perf('far', '2026-12-06', mamemi, { roadsheet_links: 0, start_at: null })]);
     const c = hollowCount(coming[0]!, TODAY, comingTiles(coming, TODAY), { urgentDay: null });
-    expect(c).toEqual({ days: 23, before: [], urgent: false, rank: null });
+    expect(c).toEqual({ days: 23, before: [], urgent: false, rank: null, door: null });
+  });
+
+  it('a hand thing with hurry is said first by its name, however many hand things are open (review of 02-12)', () => {
+    // Three hand things open; only the third has hurry (days: 5).
+    const list = readPreparation({
+      items: [
+        { id: 'm_aaaaaa01', name: 'Rider', on: true },
+        { id: 'm_aaaaaa02', name: 'Catering', on: true },
+        { id: 'm_aaaaaa03', name: 'Acreditaciones', on: true, days: 5 },
+      ],
+    });
+    const coming = rows([perf('g', '2026-11-16', mamemi, { prep: null, roadsheet_links: 1, person_ids: [] , commitments: [{ person_id: 'a', state: 'going' }] as PerformanceEvent['commitments'] })]);
+    const tiles = comingTiles(coming, TODAY, 10, () => list);
+    const open = comingOpen(tiles);
+    expect(open.urgent).toMatchObject({ what: 'hand', name: 'Acreditaciones' });
+    const c = hollowCount(coming[0]!, TODAY, tiles, { urgentDay: open.urgentDay, listOf: () => list });
+    expect(c.before[0]).toEqual({ what: 'hand', n: 1, name: 'Acreditaciones' });
+    expect(c.urgent).toBe(true);
+  });
+
+  it('«sin decir voy» is not said when the project\'s list leaves the team off', () => {
+    const off = readPreparation({ items: [{ id: 'team', on: false }] });
+    const coming = rows([perf('t', '2026-11-14', mamemi, { person_ids: ['a'] })]);
+    const c = hollowCount(coming[0]!, TODAY, comingTiles(coming, TODAY, 10, () => off), { listOf: () => off });
+    expect(c.before.some((b) => b.what === 'unanswered')).toBe(false);
+  });
+
+  it('«Antes» opens the performance it speaks of, not the trip the count opens (review of 02-12)', () => {
+    const trip = date('trip', '2026-11-16T07:00:00Z', mamemi, { kind: 'travel_day', title: null, venue_name: null });
+    const show = perf('g', '2026-11-16', mamemi, { roadsheet_links: 0, start_at: null });
+    const coming = upcoming({ performances: [show], dates: [trip], viewerTz: TZ }, NOW, 40);
+    const next = nextAfterToday(coming, TODAY)!;
+    expect(next.ref.id).toBe('trip');
+    const tiles = comingTiles(coming, TODAY);
+    const open = comingOpen(tiles);
+    const c = hollowCount(next, TODAY, tiles, { urgentDay: open.urgentDay });
+    expect(c.urgent).toBe(true);
+    expect(c.door?.ref.id).toBe('g');
   });
 
   it('tomorrow is one day, and «sin bolo» is not said before a trip', () => {

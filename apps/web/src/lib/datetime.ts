@@ -155,7 +155,7 @@ function wallParts(atMs: number, timeZone: string): Record<string, string> {
 }
 
 /** Zone's UTC offset at an instant, in ms (CEST → +7 200 000). */
-function tzOffsetMs(atMs: number, timeZone: string): number {
+export function tzOffsetMs(atMs: number, timeZone: string): number {
   const base = Math.floor(atMs / 1000) * 1000; // parts are second-precise
   const w = wallParts(base, timeZone);
   const asUtc = Date.UTC(
