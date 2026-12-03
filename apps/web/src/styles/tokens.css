@@ -278,17 +278,19 @@
     --month-alt-ground: color-mix(in oklch, var(--text-color) 3%, transparent);
     --gap-hatch: color-mix(in oklch, var(--text-color) 14%, transparent);
     /* Company closed (MonthGrid & SeasonRows, ADR-332 § 7): one diagonal hatch
-       material shared by both views, over the page ground. */
+       material shared by both views; whoever draws it puts its own ground under. */
     --closed-hatch: repeating-linear-gradient(
       135deg,
       transparent 0 4px,
       var(--border-color-light) 4px 5px
     );
     /* THE SEASON AS A YEAR (221, ADR-332 § 7): twelve strips in one view.
-       Past months and earlier days dim; tours sit on the sunk ground; marks
-       are ink (a company has no hue, ADR-324). */
+       Past months and earlier days dim; marks are ink (a company has no hue,
+       ADR-324). */
     --season-past-opacity: 0.45;
-    --season-tour-bg: var(--bg-light);
+    /* THE TOUR'S TRAY (ADR-332 § 1): the sunk ground behind the days of a tour,
+       one token for the Season, the Month and the Agenda. */
+    --tour-tray: var(--bg-light);
     --season-mark-ink: color-mix(in oklch, var(--text-color) 70%, transparent);
     --season-mark-other: color-mix(in oklch, var(--text-color) 38%, transparent);
     --season-cell-block: 1.75rem;

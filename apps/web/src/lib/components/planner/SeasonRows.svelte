@@ -263,11 +263,10 @@
       padding: 0;
     }
 
-    .season__month--past {
-      opacity: var(--season-past-opacity);
-    }
-
-    .season__month:not(.season__month--past) .season__cell--past {
+    /* The past dims piece by piece, never the block: a clash stays in full
+       (ADR-332 § 6) and so does whatever holds the keyboard focus. */
+    .season__month--past :is(.season__mbtn, .season__co, .season__counts, .season__cell):not(.season__cell--clash):not(:focus-visible),
+    .season__cell--past:not(.season__cell--clash):not(:focus-visible) {
       opacity: var(--season-past-opacity);
     }
 
@@ -401,7 +400,7 @@
       position: absolute;
       inset-block: var(--space-2xs);
       inset-inline: 0;
-      background: var(--season-tour-bg);
+      background: var(--tour-tray);
     }
 
     .season__cell--tour-start:not(.season__cell--today):not(.season__cell--closed)::before {
