@@ -2410,6 +2410,11 @@
     position: relative;
     z-index: 2;
   }
+  /* A row that opens the map (tomorrow's hotel) is MapLink's own anchor: it
+     takes the piece's ink, never the page's link blue on the dark surface. */
+  .piece__day :global(a.piece__factlink) {
+    color: inherit;
+  }
   /* 44 px to the thumb without spacing the day out (review M8): the row's
      link reaches up and down to the touch target, invisibly. */
   a.piece__rowwhat::after {
