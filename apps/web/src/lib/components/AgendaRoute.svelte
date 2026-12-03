@@ -169,7 +169,8 @@
       {#each heads as h, k (h.key)}
         <span class="rt__head rt__head--{h.kind}" style:grid-column={`line ${k + 1}`} title={h.name} data-testid="board-head">
           {#if h.kind === 'person'}
-            <Avatar size="2xs" home name={h.name} decorative />
+            <!-- No house ring: every line here is of the house, and the ring would push the faces into each other at 390. -->
+            <Avatar size="2xs" name={h.name} decorative />
           {:else if h.kind === 'show' && h.initials}
             <IdentityMark mini accent={h.accent ?? undefined} name={h.name} initials={h.initials} />
           {/if}
@@ -645,6 +646,11 @@
       padding-block: var(--space-2xs);
     }
 
+    @media (min-width: 48rem) {
+      .rt--board {
+        --route-board-lane: var(--route-board-lane-wide);
+      }
+    }
     /* THE HEADS (ADR-336): stuck under the title row, as the Month's weekday
        axis, so a line keeps its name down the month. */
     .rt__heads {
@@ -652,7 +658,7 @@
       grid-column: 1 / -1;
       display: grid;
       grid-template-columns: subgrid;
-      align-items: end;
+      align-items: start;
       position: sticky;
       inset-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
       z-index: 2;
@@ -675,11 +681,23 @@
       white-space: nowrap;
       color: var(--text-muted);
     }
+    /* On a phone a line is narrower than a first name: the names take two
+       heights, one line in two, so each reads whole over its own line and
+       its neighbours' (never cut short, never an initial). */
+    @media (max-width: 47.999rem) {
+      .rt__head-word {
+        max-inline-size: calc(2 * (var(--route-board-lane) + var(--space-xs)));
+      }
+      .rt__head:nth-child(even) .rt__head-word {
+        margin-block-start: 1.2em;
+      }
+    }
     /* «sin reparto» is said whole (Hour does not abbreviate): it is the last
        line, and its word reads on into the words' column. */
     .rt__head--nocast,
     .rt__head--guest {
       justify-self: start;
+      align-self: end;
       align-items: start;
     }
     .rt__head--nocast .rt__head-word,
