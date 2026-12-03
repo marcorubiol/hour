@@ -93,6 +93,7 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [ ] 224 En el móvil, dos controles de la ficha de una fecha miden menos de 44 px («Confirmed▾» 85×22 y la hora 39×25): `mobile-guard` «vistazo» lo ve ahora que llega a una fecha desde el día abierto. No lo toca este bloque.
 - [x] 225 (en main 03-12) Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Decidido (Marco, 03-12): se absorbe como una fila más en su día de la ficha; una ficha por ciudad, sin piezas sueltas detrás. Carril `claude/planner-flecos`.
 - [x] 226 (en main 03-12) Temporada no pinta el renglón de un espacio sin ninguna fecha en la temporada (Marco, 03-12): con «Todo», el espacio personal vacío doblaba la altura y los doce meses no cabían en el móvil. Carril `claude/planner-flecos`.
+- [ ] 228 El Tablero en el mismo lenguaje que el Mes y la Agenda, y visible en el móvil (Marco, 03-12: hoy solo existe en escritorio). Primero la lámina con opciones (carril de diseño, Neon; `build/coordination/planner-tramos/tablero/`); se construye cuando Marco elija y tras 219, 220 y 223, que tocan la misma página.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## El marco (Marco, 2026-12-03)
