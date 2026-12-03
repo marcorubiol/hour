@@ -179,7 +179,7 @@ describe('MonthGrid — el Mes en tira', () => {
     expect(manresa.querySelector('.cal__name-t')?.textContent).toBe('Manresa');
     expect(texts(manresa, '.cal__hh')).toEqual(['20h?']);
     // A ficha that is not all option: the city stands, the option's word leans with its «?».
-    expect(vic.querySelector('.cal__name-q')).toBeNull();
+    expect(vic.querySelector('.cal__stop-city .cal__name-q')).toBeNull();
     expect(texts(vic, '.cal__hh')).toEqual(['20h', expect.stringMatching(/^\p{L}+\?$/u)]);
   });
 

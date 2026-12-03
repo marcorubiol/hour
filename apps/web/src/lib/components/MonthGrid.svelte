@@ -268,13 +268,15 @@
   let strips = $derived(rows.map((w) => weekStrip(w, plan, { closures, gaps: runs })));
 
   // ── One amber per screen (S1, ADR-284): the most pressing option ──────
-  /* The option on the paper whose «decide by» is nearest (overdue first),
-     by the record's one rule (`performanceMissing`); it claims the screen's
-     amber, so the queue of decisions and the Month never both paint it. */
+  /* The first option on the paper, in time, whose «decide by» has come, by
+     the record's one rule (`performanceMissing`): the Agenda's choice (the
+     nearest thing with hurry), so both drawings ring the same option. It
+     claims the screen's amber, so the queue of decisions and the Month never
+     both paint it. */
   let hurry = $derived.by(() => {
     const from = rows[0]?.[0] ?? '';
     const to = rows[rows.length - 1]?.[6] ?? '';
-    let best: { id: string; due: string } | null = null;
+    let best: { id: string; day: string; due: string } | null = null;
     for (const p of livePerfs) {
       const day = p.performed_at.slice(0, 10);
       if (day < from || day > to) continue;
@@ -282,7 +284,7 @@
         { status: p.status, day, hold_notice_days: p.hold_notice_days ?? null, roster: null, commitments: null, hasBolo: null, roadsheetLinks: null },
         todayIso,
       ).find((x) => x.kind === 'hold_deadline');
-      if (m?.kind === 'hold_deadline' && (!best || m.day < best.due)) best = { id: p.id, due: m.day };
+      if (m?.kind === 'hold_deadline' && (!best || day < best.day)) best = { id: p.id, day, due: m.day };
     }
     return best;
   });
@@ -608,7 +610,13 @@
             data-testid="month-bar-absence"
             style={place(b, String(b.lane + 2))}
             title={b.label}
-            ><Avatar size="2xs" name={b.who} home decorative /><span class="cal__bar-n" class:guess={b.tentative}
+            ><!-- One day on a phone has room for the first name or the face, not both: the name
+                 says who (the face is the calm one, the same for all; § 8). -->{#if !(narrow && b.span === 1)}<Avatar
+                size="2xs"
+                name={b.who}
+                home
+                decorative
+              />{/if}<span class="cal__bar-n" class:guess={b.tentative}
               >{narrow && b.span === 1 ? b.who.split(' ')[0] : b.who}{#if b.tentative}?{/if}</span
             ></span
           >
@@ -737,7 +745,7 @@
                   >
                 {:else if r.held && r.perf}
                   <!-- An option with no hour yet still says it is there (the drawing). -->
-                  <span class="cal__hh cal__hh--word guess">{optionWord}?</span>
+                  {@render named(optionWord, true, 'cal__hh cal__hh--word')}
                 {/if}
                 {#if perRow && r.date && r.date.kind !== 'travel_day'}<span class="cal__hh-what" class:guess={r.held}>{whatOfDate(r.date)}</span>{/if}
               </span>
@@ -1102,14 +1110,27 @@
     }
     .cal__name-t {
       min-inline-size: 0;
-      padding-inline-end: var(--space-s);
       white-space: nowrap;
       overflow: hidden;
-      mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
     }
     .cal__name-q {
       flex: none;
-      margin-inline-start: calc(-1 * var(--space-s));
+    }
+    /* The fade only where the name does not fit: its own scroll timeline is
+       live only while it overflows, so a name that fits is whole and the
+       «?» follows its last letter, and one that is cut fades before the «?»,
+       never under it. Without scroll timelines a cut name is clipped. */
+    @supports (animation-timeline: scroll()) {
+      .cal__name-t {
+        animation: cal-name-fade linear both;
+        animation-timeline: scroll(self inline);
+      }
+    }
+    @keyframes cal-name-fade {
+      from,
+      to {
+        mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
+      }
     }
     .cal__stop-venue {
       min-inline-size: 0;
@@ -1140,7 +1161,12 @@
       flex-direction: column;
       align-items: start;
       min-inline-size: 0;
-      padding-inline-start: var(--cal-ink);
+      padding-inline: var(--cal-ink) var(--cal-pad);
+    }
+    /* The last day ends where the ficha's paper ends, not under its edge:
+       an «opción?» or a «vence» there is never clipped. */
+    .cal__stop-day:last-child {
+      padding-inline-end: calc(var(--m-e) + var(--b-e) + var(--pad-e));
     }
     .cal__row {
       display: flex;
@@ -1271,9 +1297,13 @@
       letter-spacing: var(--tracking-s);
       color: var(--text-muted);
     }
+    /* A day off's name breaks between words, never inside one, in two lines
+       at most; a word longer than its column fades on its trailing air as a
+       city does (it was broken letter by letter at 390). */
     .cal__off {
-      overflow-wrap: anywhere;
-      hyphens: auto;
+      max-block-size: 2lh;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-xs)), transparent);
     }
     /* A hole in a column too narrow for its sentence says its number. */
     .cal__free {
