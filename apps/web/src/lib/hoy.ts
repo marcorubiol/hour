@@ -574,6 +574,29 @@ export const NIGHT_THEN = 2;
 /** Without a written end, a point counts as over this long after it began. */
 export const NIGHT_SOFT_END_MS = 2 * 3_600_000;
 
+/**
+ * A timed point of the day is OVER (review of 02-12): its written end gone by;
+ * without one, two hours after it began or once a later point of the day
+ * began. `timed`, the day's points with their hour.
+ */
+export function pointOver(p: AgendaPoint, timed: readonly AgendaPoint[], t: number): boolean {
+  return p.endsAt
+    ? p.to <= t
+    : (p.hard && p.to <= t) || t - p.from >= NIGHT_SOFT_END_MS || timed.some((q) => q.from > p.from && q.from <= t);
+}
+
+/**
+ * Is anything of the day still LEFT (216, review 2 and 12)? A timed point
+ * not over (`pointOver`, the night's idea of a day done), or something of
+ * its own still without its hour: a performance with no hour on file, a
+ * trip «sin hora». An all-day date (a day off) does not hold the day.
+ */
+export function dayLeft(points: readonly AgendaPoint[], t: number): boolean {
+  const timed = points.filter((p) => p.at && !p.pending);
+  if (timed.some((p) => !pointOver(p, timed, t))) return true;
+  return points.some((p) => p.pending || (!p.at && p.ref.of === 'performance'));
+}
+
 export function nightTurn(done: Pick<DayAgenda, 'points'> | null, next: Pick<DayAgenda, 'points'> | null, now: Date, tz: string): NightTurn | null {
   if (!done || !next) return null;
   const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -583,11 +606,7 @@ export function nightTurn(done: Pick<DayAgenda, 'points'> | null, next: Pick<Day
   if (shows.length === 0) return null;
   if (!shows.every((p) => p.at && (COUNTED_STATUSES as readonly string[]).includes((p.ref.row as PerformanceEvent).status))) return null;
   const timed = done.points.filter((p) => p.at && !p.pending);
-  const over = (p: AgendaPoint) =>
-    p.endsAt
-      ? p.to <= t
-      : (p.hard && p.to <= t) || t - p.from >= NIGHT_SOFT_END_MS || timed.some((q) => q.from > p.from && q.from <= t);
-  if (!timed.every(over)) return null;
+  if (!timed.every((p) => pointOver(p, timed, t))) return null;
   const ahead = next.points.filter((p) => p.at && !p.pending);
   if (ahead.some((p) => p.from <= t)) return null;
   if (ahead.length === 0) return null;

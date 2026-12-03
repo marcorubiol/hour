@@ -11,14 +11,20 @@
  */
 import { dayMoments, type PerformanceEvent } from './month-events';
 import { isRoad, urbanTaxi } from './leave';
-import { sunDay } from './sun';
-import { QUIET_FROM } from './hoy';
-import { NIGHT_ENDS_HOUR } from './stay';
+import { dayLeft } from './hoy';
+import { RANK_NOW } from './signal.svelte';
 import { t, type Locale, type Voice } from './i18n';
-import type { AgendaPoint } from './day-agenda';
+import type { AgendaPoint, DayAgenda } from './day-agenda';
 
-/** One hour of forecast. `t`: the instant (ms) the hour ENDS; rain and gusts
-    are the hour before it (Open-Meteo's `precipitation` and `wind_gusts_10m`). */
+/**
+ * One hour of forecast, as Open-Meteo gives it: two kinds of number under
+ * one `t` (review 3).
+ * - INSTANT, the value AT `t`: `temp`, `wind` (`temperature_2m`,
+ *   `wind_speed_10m`).
+ * - INTERVAL, the hour BEFORE `t`, [t − 1 h, t): `rain`, `prob`, `gust`,
+ *   `code` (`precipitation`, `precipitation_probability`,
+ *   `wind_gusts_10m`, `weather_code`).
+ */
 export interface WeatherHour {
   t: number;
   /** °C at `t`. */
@@ -31,7 +37,7 @@ export interface WeatherHour {
   wind: number | null;
   /** Strongest gust in the hour before `t`, km/h. */
   gust: number | null;
-  /** WMO weather code. */
+  /** WMO weather code of the hour before `t`. */
   code: number | null;
 }
 
@@ -65,34 +71,52 @@ const SNOW = new Set([71, 73, 75, 77, 85, 86]);
 const FREEZING = new Set([56, 57, 66, 67]);
 
 export type WeatherWhat = 'storm' | 'snow' | 'ice' | 'wind' | 'rain_heavy' | 'rain' | 'heat' | 'cold';
-/** What weighs more first; the sunset after all of them. */
+/** What weighs more first. */
 export const WEATHER_ORDER: readonly WeatherWhat[] = ['storm', 'snow', 'ice', 'wind', 'rain_heavy', 'rain', 'heat', 'cold'];
 
 export type SpotKind = 'load' | 'show' | 'road';
 
-/** `GET /api/performances/:id/weather`: null hours when not outdoor, far, or unplaced. */
-export type PerformanceWeather = { outdoor: boolean; hours: WeatherHour[] | null; point: { lat: number; lng: number } | null };
+/** `GET /api/performances/:id/weather`: null hours when not outdoor, far, unplaced, or without a forecast. */
+export type PerformanceWeather = { outdoor: boolean; hours: WeatherHour[] | null };
 /** `GET /api/travel-stages/:id/weather`: each end's hours, null when not known. */
 export type StageWeather = { from: WeatherHour[] | null; to: WeatherHour[] | null };
 
-/** What an hour says to a spot of the day, the weightiest; null when nothing acts. */
-export function weatherSays(h: WeatherHour, kind: SpotKind): WeatherWhat | null {
+/**
+ * What the INTERVAL numbers of an hour say (the hour before its `t`): a
+ * storm, snow, ice, gusts, rain. `cold`: the lowest °C around that hour
+ * (its two instants), for ice.
+ */
+export function intervalSays(h: WeatherHour, kind: SpotKind, cold: number | null = h.temp): WeatherWhat | null {
   const L = WEATHER_LIMITS;
   const road = kind === 'road';
   const code = h.code ?? -1;
   const rain = h.rain ?? 0;
   if (STORM.has(code)) return 'storm';
   if (SNOW.has(code)) return 'snow';
-  if (FREEZING.has(code) || (h.temp !== null && h.temp <= L.iceC && rain >= L.iceMm)) return 'ice';
-  const gust = h.gust ?? 0;
-  if (road ? gust >= L.roadGustKmh : gust >= L.gustKmh || (h.wind ?? 0) >= L.windKmh) return 'wind';
+  if (FREEZING.has(code) || (cold !== null && cold <= L.iceC && rain >= L.iceMm)) return 'ice';
+  if ((h.gust ?? 0) >= (road ? L.roadGustKmh : L.gustKmh)) return 'wind';
   const likely = h.prob === null || h.prob >= L.rainProb;
   if (rain >= L.heavyMm && likely) return 'rain_heavy';
-  if (road) return null;
-  if (rain >= L.rainMm && likely) return 'rain';
+  if (!road && rain >= L.rainMm && likely) return 'rain';
+  return null;
+}
+
+/** What the INSTANT numbers say (at `t`): a steady wind, heat, cold; outdoors only, never the road. */
+export function instantSays(h: WeatherHour, kind: SpotKind): WeatherWhat | null {
+  const L = WEATHER_LIMITS;
+  if (kind === 'road') return null;
+  if ((h.wind ?? 0) >= L.windKmh) return 'wind';
   if (h.temp !== null && h.temp >= L.heatC) return 'heat';
   if (h.temp !== null && h.temp <= L.coldC) return 'cold';
   return null;
+}
+
+/** What an hour says to a spot of the day, the weightiest of both kinds; null when nothing acts. */
+export function weatherSays(h: WeatherHour, kind: SpotKind): WeatherWhat | null {
+  const a = intervalSays(h, kind);
+  const b = instantSays(h, kind);
+  if (!a || !b) return a ?? b;
+  return WEATHER_ORDER.indexOf(a) <= WEATHER_ORDER.indexOf(b) ? a : b;
 }
 
 /** A stretch of the day the weather may act on. `ref`: the performance's or the leg's id. */
@@ -104,8 +128,6 @@ export interface WeatherSpot {
   from: number;
   to: number;
   tz: string | null;
-  /** A performance's day (`YYYY-MM-DD`), for its sunset. */
-  day?: string;
 }
 
 const HOUR = 3_600_000;
@@ -118,7 +140,8 @@ export const LEG_END_SPAN = 2 * HOUR;
 
 /**
  * The load-in and the show of a performance, from its running order: the
- * load-in until the next moment (`LOAD_SPAN` at most), the show from its
+ * load-in until its written end, else the next moment (`LOAD_SPAN` at
+ * most), the show from its
  * hour until its written end or the next moment (`SHOW_SPAN` without one).
  */
 export function performanceSpots(p: PerformanceEvent, tz: string | null): WeatherSpot[] {
@@ -129,12 +152,16 @@ export function performanceSpots(p: PerformanceEvent, tz: string | null): Weathe
   const after = (at: number) => ms.find((m) => m.ms > at)?.ms ?? null;
   const out: WeatherSpot[] = [];
   const load = ms.find((m) => m.key === 'load_in');
-  if (load) out.push({ kind: 'load', ref: p.id, from: load.ms, to: Math.min(after(load.ms) ?? load.ms + LOAD_SPAN, load.ms + LOAD_SPAN), tz, day: p.performed_at });
+  if (load) {
+    // Its written end when it has one (review 12); else the next moment, `LOAD_SPAN` at most.
+    const to = Number.isFinite(load.endMs) && load.endMs > load.ms ? load.endMs : Math.min(after(load.ms) ?? load.ms + LOAD_SPAN, load.ms + LOAD_SPAN);
+    out.push({ kind: 'load', ref: p.id, from: load.ms, to, tz });
+  }
   const startMs = ms.find((m) => m.key === 'start') ?? (p.start_at ? { ms: Date.parse(p.start_at), endMs: NaN } : null);
   if (startMs && Number.isFinite(startMs.ms)) {
     const s = startMs.ms;
     const end = Number.isFinite(startMs.endMs) && startMs.endMs > s ? startMs.endMs : Math.min(after(s) ?? s + SHOW_SPAN, s + 2 * SHOW_SPAN);
-    out.push({ kind: 'show', ref: p.id, from: s, to: end, tz, day: p.performed_at });
+    out.push({ kind: 'show', ref: p.id, from: s, to: end, tz });
   }
   return out;
 }
@@ -187,70 +214,72 @@ export function daySpots(points: readonly AgendaPoint[], nowMs: number): Weather
 
 /** What acts on a spot: the weightiest thing, at the first hour it begins. */
 export interface WeatherFind {
-  what: WeatherWhat | 'sunset';
+  what: WeatherWhat;
   kind: SpotKind;
-  /** The hour it begins (ms). */
+  /** The performance's or the leg's id: whose voice says it (review 13). */
+  ref: string;
+  /** The moment it begins (ms), never before its spot does. */
   at: number;
   tz: string | null;
   /** °C, for heat and cold. */
   temp?: number;
 }
 
+/** An instant stands for the half hour on each side of it. */
+const HALF = HOUR / 2;
+
 /**
- * The weightiest thing an hour of the spot says. An hour's rain and gusts
- * are the hour before its `t`: the hour [t − 1 h, t) is read when it
- * overlaps the spot, and said at its beginning (the rain «a las 14h»).
- * Spots already over are not read (`nowMs`).
+ * The weightiest thing the hours say to a spot (review 3), each kind of
+ * number read for what it is:
+ * - an INTERVAL hour [t − 1 h, t) is read when it overlaps the spot and has
+ *   not gone by, and said at its beginning or the spot's, the later
+ *   (`max(begins, spot.from)`: a show at 21h30 under rain from 21h is
+ *   «a las 21h30»);
+ * - an INSTANT `t` is read when it falls in the spot or half an hour before
+ *   it (the nearest reading to a show at 21h30 is the one at 21h), and said
+ *   at `t` or the spot's start, the later.
+ * Ties of weight: the earliest. Spots already over are not read (`nowMs`).
  */
 export function spotFind(spot: WeatherSpot, hours: readonly WeatherHour[] | null | undefined, nowMs: number): WeatherFind | null {
   if (!hours || spot.to <= nowMs) return null;
   let best: WeatherFind | null = null;
   let rank = Infinity;
-  for (const h of hours) {
-    const begins = h.t - HOUR;
-    if (h.t <= spot.from || begins >= spot.to || h.t <= nowMs) continue;
-    const what = weatherSays(h, spot.kind);
-    if (!what) continue;
+  const take = (what: WeatherWhat | null, at: number, temp: number | null) => {
+    if (!what) return;
     const r = WEATHER_ORDER.indexOf(what);
-    if (r < rank) {
-      rank = r;
-      best = { what, kind: spot.kind, at: Math.max(begins, Math.floor(spot.from / HOUR) * HOUR), tz: spot.tz, ...(h.temp !== null && (what === 'heat' || what === 'cold') ? { temp: Math.round(h.temp) } : {}) };
+    if (r > rank || (r === rank && best && best.at <= at)) return;
+    rank = r;
+    best = { what, kind: spot.kind, ref: spot.ref, at, tz: spot.tz, ...(temp !== null && (what === 'heat' || what === 'cold') ? { temp: Math.round(temp) } : {}) };
+  };
+  hours.forEach((h, i) => {
+    const begins = h.t - HOUR;
+    if (h.t > spot.from && begins < spot.to && h.t > nowMs) {
+      const prev = hours[i - 1];
+      const before = prev && prev.t === begins ? prev.temp : null;
+      const cold = h.temp === null ? before : before === null ? h.temp : Math.min(h.temp, before);
+      take(intervalSays(h, spot.kind, cold), Math.max(begins, spot.from), null);
     }
-  }
+    if (h.t >= spot.from - HALF && h.t < spot.to && h.t + HALF > nowMs) {
+      const what = instantSays(h, spot.kind);
+      take(what, Math.max(h.t, spot.from), h.temp);
+    }
+  });
   return best;
 }
 
-/**
- * THE SUNSET, only when it changes the show (216): an outdoor show that
- * begins in daylight and ends in the dark (the sun sets more than a quarter
- * of an hour after it begins and before it ends) needs its light by the end.
- * A show already in the dark, or over in daylight, has nothing to add: the
- * sun view of the ficha (217) says the rest.
- */
-export function sunsetFind(spot: WeatherSpot, point: { lat: number; lng: number } | null, nowMs: number): WeatherFind | null {
-  if (spot.kind !== 'show' || !spot.day || !point || spot.to <= nowMs) return null;
-  const set = sunDay(spot.day, point.lat, point.lng).set;
-  if (set === null || set <= spot.from + HOUR / 4 || set >= spot.to) return null;
-  return { what: 'sunset', kind: 'show', at: set, tz: spot.tz };
-}
-
-/**
- * Everything the answers say to the spots: the weather of each (an indoor
- * performance says nothing) and the sunset of an outdoor show.
- */
+/** Everything the answers say to the spots: the weather of each; an indoor performance says nothing. */
 export function weatherFinds(
   spots: readonly WeatherSpot[],
-  answers: { perfs: Record<string, PerformanceWeather | null>; legs: Record<string, StageWeather | null> },
+  answers: { perfs: Record<string, PerformanceWeather | null | undefined>; legs: Record<string, StageWeather | null | undefined> },
   nowMs: number,
 ): (WeatherFind | null)[] {
-  return spots.flatMap((s) => {
+  return spots.map((s) => {
     if (s.kind === 'road') {
       const a = answers.legs[s.ref];
-      return [spotFind(s, s.end === 'to' ? a?.to : a?.from, nowMs)];
+      return spotFind(s, s.end === 'to' ? a?.to : a?.from, nowMs);
     }
     const a = answers.perfs[s.ref];
-    if (!a?.outdoor) return [];
-    return [spotFind(s, a.hours, nowMs), sunsetFind(s, a.point, nowMs)];
+    return a?.outdoor ? spotFind(s, a.hours, nowMs) : null;
   });
 }
 
@@ -263,7 +292,7 @@ export const WEATHER_PARTS = 2;
  * order of the day.
  */
 export function weatherPick(finds: readonly (WeatherFind | null)[]): WeatherFind[] {
-  const weight = (f: WeatherFind) => (f.what === 'sunset' ? WEATHER_ORDER.length : WEATHER_ORDER.indexOf(f.what));
+  const weight = (f: WeatherFind) => WEATHER_ORDER.indexOf(f.what);
   const seen = new Set<string>();
   return finds
     .filter((f): f is WeatherFind => f !== null)
@@ -277,34 +306,53 @@ export function weatherPick(finds: readonly (WeatherFind | null)[]): WeatherFind
 export const WEATHER_HURRY_MS = 3 * HOUR;
 const HURRIES: ReadonlySet<string> = new Set<WeatherWhat>(['storm', 'snow', 'ice', 'wind', 'rain_heavy', 'rain']);
 
-/** Does the line claim the screen's amber? Only today's, soon, and never heat, cold nor the sunset. */
+/** Does the line claim the screen's amber? Only today's, soon, and never heat nor cold. */
 export function weatherHurries(picks: readonly WeatherFind[], nowMs: number, tomorrow: boolean): boolean {
   return !tomorrow && picks.some((f) => HURRIES.has(f.what) && f.at - nowMs <= WEATHER_HURRY_MS);
 }
 
-/**
- * NIGHT SPEAKS OF TOMORROW (H5, tarea 209): from `QUIET_FROM` until the end
- * of the operative night (`NIGHT_ENDS_HOUR`), the line reads the next day;
- * from then on (a 7h load-in), today.
- */
-export function weatherSpeaksTomorrow(now: Date, tz: string): boolean {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(now));
-  return h >= QUIET_FROM || h < NIGHT_ENDS_HOUR;
+/** The amber's rank (review 9): behind «Llego tarde» (`RANK_NOW`) and «Salid en…» (+1), before anything overdue (−1). */
+export const WEATHER_RANK = RANK_NOW + 2;
+
+/** The line's claim on the screen's amber: a piece that loaded, not in calm, and a line that hurries; null otherwise. */
+export function weatherClaim(picks: readonly WeatherFind[], nowMs: number, o: { tomorrow: boolean; loaded: boolean; calm: boolean }): number | null {
+  return o.loaded && !o.calm && weatherHurries(picks, nowMs, o.tomorrow) ? WEATHER_RANK : null;
 }
+
+/**
+ * WHICH DAY THE LINE READS (review 2 and 12): today while anything of today
+ * is left (`dayLeft`, the night's idea of a day done: a show at 22h30 holds
+ * it at 22h05, a performance without its hour holds it all day); once all
+ * of it is done, or with nothing today, the next calendar day (`next`, never
+ * the night's: after midnight that is today again). `tomorrow`: the day read
+ * is not today.
+ */
+export function weatherDay<D extends Pick<DayAgenda, 'points'>>(today: D | null, next: D | null, nowMs: number): { day: D | null; tomorrow: boolean } {
+  if (today && dayLeft(today.points, nowMs)) return { day: today, tomorrow: false };
+  return { day: next, tomorrow: true };
+}
+
+/** «a la 1h» (es, ca): one o'clock is singular; every other hour, «a las». */
+const oneOClock = (time: string) => /^0?1(?!\d)/.test(time);
 
 /**
  * The line, in words: «Lluvia a las 14h en la carga · Viento fuerte a las
  * 21h en la función»; tomorrow, «Mañana: lluvia a las 14h en la carga».
- * `hour` writes an instant in the piece's register («14h», «21h30»).
+ * `hour` writes an instant in the piece's register («14h», «21h30»);
+ * `voiceOf` the voice of each find's own performance (review 13: a concert
+ * and a show the same day each say their word).
  */
-export function weatherWords(picks: readonly WeatherFind[], o: { locale: Locale; hour: (ms: number, tz: string | null) => string; voice?: Voice; tomorrow?: boolean }): string {
+export function weatherWords(
+  picks: readonly WeatherFind[],
+  o: { locale: Locale; hour: (ms: number, tz: string | null) => string; voiceOf?: (ref: string) => Voice | undefined; tomorrow?: boolean },
+): string {
   if (picks.length === 0) return '';
-  const { locale, voice } = o;
+  const { locale } = o;
   const parts = picks.map((f) => {
     const time = o.hour(f.at, f.tz);
-    if (f.what === 'sunset') return t('tiempo.sunset_mid', locale, { time }, voice);
     const what = t(`tiempo.what_${f.what}`, locale, f.temp !== undefined ? { deg: f.temp } : undefined);
-    return t('tiempo.line', locale, { what, time, where: t(`tiempo.in_${f.kind}`, locale, undefined, voice) });
+    const where = t(`tiempo.in_${f.kind}`, locale, undefined, f.kind === 'road' ? undefined : o.voiceOf?.(f.ref));
+    return t(oneOClock(time) ? 'tiempo.line_one' : 'tiempo.line', locale, { what, time, where });
   });
   // Each thing a sentence of its own, as the piece's lines («Check-out 11h · Tren 11h12»).
   const line = parts.map((x) => x[0]!.toLocaleUpperCase() + x.slice(1)).join(' · ');

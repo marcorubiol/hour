@@ -101,7 +101,7 @@
   import { pulseSlip } from '$lib/pulse-feeds.svelte';
   import { accentVarFor } from '$lib/utils/accent';
   import { COUNTED_STATUSES, ordinalMark, tourLastDay, type PerformanceOrdinal } from '$lib/performance-ordinal';
-  import { daySpots, weatherFinds, weatherHurries, weatherPick, weatherSpeaksTomorrow, weatherWords, type PerformanceWeather, type StageWeather } from '$lib/weather';
+  import { daySpots, weatherClaim, weatherDay, weatherFinds, weatherPick, weatherWords, type PerformanceWeather, type StageWeather } from '$lib/weather';
 
   interface Props {
     /** Today in order, with its focus (`dayAgenda`); null with nothing left of today. */
@@ -120,6 +120,9 @@
         it, whose first stop is the big line once that show is done. */
     nightDone?: DayAgenda | null;
     nightNext?: DayAgenda | null;
+    /** Tomorrow's calendar day whole (216): the weather reads it once today is
+        done. Not `nightNext`: after midnight that is today again. */
+    tomorrowAll?: DayAgenda | null;
     /** The tour strip's days (`tour.days`), for «Última de la gira» (tarea 212). */
     tourDays?: readonly { iso: string; kind: string }[] | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
@@ -163,6 +166,7 @@
     todayAll = null,
     nightDone = null,
     nightNext = null,
+    tomorrowAll = null,
     tourDays = null,
     outside = null,
     onclearscope,
@@ -748,10 +752,9 @@
      its own ahead) tomorrow's. The Worker asks Open-Meteo and says whether
      a performance is outdoors (`$lib/outdoor`); the browser never sends
      where it is. A forecast is for now: not kept on the device. */
-  let wxToday = $derived(viewingToday ? daySpots((todayAll ?? agenda)?.points ?? [], now.getTime()) : []);
-  let wxTomorrow = $derived(viewingToday && (weatherSpeaksTomorrow(now, viewerTz) || wxToday.length === 0));
-  let wxDay = $derived(wxTomorrow ? nightNext : (todayAll ?? agenda));
-  let wxSpots = $derived(!viewingToday ? [] : wxTomorrow ? daySpots(nightNext?.points ?? [], now.getTime()) : wxToday);
+  let wxRead = $derived(viewingToday ? weatherDay(todayAll ?? agenda, tomorrowAll, now.getTime()) : null);
+  let wxTomorrow = $derived(Boolean(wxRead?.tomorrow));
+  let wxSpots = $derived(wxRead ? daySpots(wxRead.day?.points ?? [], now.getTime()) : []);
   let wxPerfIds = $derived([...new Set(wxSpots.filter((s) => s.kind !== 'road').map((s) => s.ref))].sort());
   let wxLegIds = $derived([...new Set(wxSpots.filter((s) => s.kind === 'road').map((s) => s.ref))].sort());
   const wxQuery = createQuery(
@@ -776,15 +779,19 @@
     })),
   );
   let wxPicks = $derived($wxQuery.data ? weatherPick(weatherFinds(wxSpots, $wxQuery.data, now.getTime())) : []);
-  let wxVoice = $derived.by((): Voice | undefined => {
-    const p = wxDay?.points.find((q) => q.ref.of === 'performance');
+  /* Each find in its own performance's voice (review 13): the concert says «concierto». */
+  const wxVoiceOf = (ref: string): Voice | undefined => {
+    const p = wxRead?.day?.points.find((q) => q.ref.of === 'performance' && (q.ref.row as PerformanceEvent).id === ref);
     return p ? tradeFor(perfWorkspaceId(p.ref.row)) : undefined;
-  });
-  let wxLine = $derived(weatherWords(wxPicks, { locale, hour: (ms, tz) => hour(new Date(ms).toISOString(), tz), voice: wxVoice, tomorrow: wxTomorrow }));
+  };
+  let wxLine = $derived(weatherWords(wxPicks, { locale, hour: (ms, tz) => hour(new Date(ms).toISOString(), tz), voiceOf: wxVoiceOf, tomorrow: wxTomorrow }));
   /* Grey, unless it is the screen's hurry: rain or wind today within three
-     hours, never in calm (`$lib/signal`, one amber per screen). */
-  const wxClaim = urgentClaim(() => (!calm.on && wxLine && weatherHurries(wxPicks, now.getTime(), wxTomorrow) ? 0 : null));
-  let wxAmber = $derived(Boolean(wxLine) && !calm.on && weatherHurries(wxPicks, now.getTime(), wxTomorrow) && wxClaim.holds);
+     hours, never in calm (`$lib/signal`, one amber per screen), and only on
+     a piece that loaded. Behind «Llego tarde» and «Salid en…» (review 9),
+     before anything overdue: a storm in forty minutes is now. */
+  let wxRank = $derived(weatherClaim(wxPicks, now.getTime(), { tomorrow: wxTomorrow, loaded: settled && !errored, calm: calm.on }));
+  const wxClaim = urgentClaim(() => wxRank);
+  let wxAmber = $derived(wxRank !== null && wxClaim.holds);
 
   // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-297) ──────────────────
   /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),

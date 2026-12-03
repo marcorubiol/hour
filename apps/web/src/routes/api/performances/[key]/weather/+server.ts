@@ -1,12 +1,11 @@
 /**
- * GET /api/performances/:id/weather → `{ outdoor, hours, point }` (216, ADR-333).
+ * GET /api/performances/:id/weather → `{ outdoor, hours }` (216, ADR-333).
  *
  * The forecast where a performance «al aire libre» happens, for Hoy's line
  * («Lluvia a las 14h en la carga»): `outdoor` is the one rule
  * (`$lib/outdoor`); when it is false, or the performance is not within the
  * next two days, or its place is not known, `hours` is null and Open-Meteo
- * is not asked. `point` is the venue's, rounded to about a kilometre (the
- * device reads the sunset from it, `$lib/sun`). The place is `placeOf`, the
+ * is not asked. The place is `placeOf`, the
  * sun view's; the forecast, `$lib/server/weather` (the Worker's cache per
  * point and hour).
  *
@@ -23,7 +22,7 @@ import { PostgrestError, pgGet, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 import { PLACE_SELECT, placeOf, type PlaceRow } from '$lib/server/performance-place';
-import { forecast, roundPoint } from '$lib/server/weather';
+import { forecast } from '$lib/server/weather';
 import { workerCache } from '$lib/server/maps/call';
 import { isOutdoor } from '$lib/outdoor';
 import type { PerformanceWeather } from '$lib/weather';
@@ -39,7 +38,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
   if (!jwt) return json({ error: 'missing_authorization' }, 401);
   if (!isUuid(params.key)) return json({ error: 'invalid_id' }, 400);
   const lang = /^(es|ca|en|fr)$/.test(url.searchParams.get('lang') ?? '') ? url.searchParams.get('lang')! : 'es';
-  const none: PerformanceWeather = { outdoor: false, hours: null, point: null };
+  const none: PerformanceWeather = { outdoor: false, hours: null };
 
   try {
     let row: Row | undefined;
@@ -61,7 +60,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     const place = await placeOf(row, { platform, jwt, lang });
     if (!place.point) return json({ ...none, outdoor: true });
     const hours = await forecast({ fetch, cache: workerCache(platform), key: platform.env.OPEN_METEO_API_KEY }, place.point, now);
-    return json({ outdoor: true, hours, point: roundPoint(place.point) } satisfies PerformanceWeather);
+    return json({ outdoor: true, hours } satisfies PerformanceWeather);
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/performances/[key]/weather', requestId: locals.requestId }, { passUpstream: [401, 403] });
   }
