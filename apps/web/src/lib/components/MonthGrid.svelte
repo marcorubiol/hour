@@ -1771,11 +1771,7 @@
     /* The company is closed: the hatch is kept for this and only this, and it
        draws whichever question you are asking — it affects them all. */
     .cal__bar--closed {
-      background: repeating-linear-gradient(
-        135deg,
-        var(--bg) 0 4px,
-        var(--border-color-light) 4px 5px
-      );
+      background: var(--closed-hatch), var(--bg);
       border-color: var(--border-color-light);
       color: var(--text-muted);
     }
