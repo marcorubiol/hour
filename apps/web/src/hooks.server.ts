@@ -46,6 +46,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'DENY',
   // Geolocation only for Hour itself, never a frame (ADR-297: the departure and «Comer» with the person's yes).
+  // The camera only under /h/ (applyFrameHeaders opens it there, 217b, ADR-328): never on a public page.
   'permissions-policy': 'camera=(), microphone=(), geolocation=(self)',
   'cross-origin-opener-policy': 'same-origin',
   ...(dev ? {} : { 'strict-transport-security': 'max-age=15552000' }),

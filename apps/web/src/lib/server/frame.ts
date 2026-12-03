@@ -34,6 +34,12 @@ export function applyFrameHeaders(pathname: string, headers: Headers, security: 
     if (name === 'referrer-policy' && headers.has(name)) continue;
     headers.set(name, value);
   }
+  // La cámara sólo dentro de la app (217b, ADR-328: «Mirar con la cámara» en la ficha de la función); las rutas
+  // públicas, que se pueden enmarcar o abrir sin sesión, no la piden nunca.
+  if (pathname === '/h' || pathname.startsWith('/h/')) {
+    const policy = headers.get('permissions-policy');
+    if (policy) headers.set('permissions-policy', policy.replace('camera=()', 'camera=(self)'));
+  }
   if (!embed) return;
   headers.delete('x-frame-options');
   const csp = headers.get('content-security-policy');

@@ -18,7 +18,7 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import type { Enums, Tables } from '$lib/db-types';
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { PostgrestError, pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
 
@@ -57,6 +57,7 @@ type ProjectItem = Pick<
   | 'accent'
   | 'initials'
   | 'description'
+  | 'outdoor'
 >;
 
 type ProjectRow = Tables<'project'>;
@@ -159,17 +160,25 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   const { status, limit } = parsed.output;
 
   const search = new URLSearchParams();
-  search.set(
-    'select',
-    'id,slug,name,status,workspace_id,starts_on,ends_on,updated_at,accent,initials,description,custom_fields',
-  );
+  // `outdoor` (217, ADR-328) is the newest column: a database without
+  // 20261203100000 answers 42703 and the list is read again without it.
+  const COLS = 'id,slug,name,status,workspace_id,starts_on,ends_on,updated_at,accent,initials,description,custom_fields';
+  search.set('select', `${COLS},outdoor`);
   search.set('deleted_at', 'is.null');
   if (status !== 'any') search.set('status', `eq.${status}`);
   search.set('order', 'updated_at.desc');
   search.set('limit', String(limit));
 
   try {
-    const { data } = await pgGet<ProjectItem & { custom_fields: { preparation?: unknown } | null }>(env, 'project', jwt, { search });
+    type Row = ProjectItem & { custom_fields: { preparation?: unknown } | null };
+    let data: Row[];
+    try {
+      ({ data } = await pgGet<Row>(env, 'project', jwt, { search }));
+    } catch (err) {
+      if (!(err instanceof PostgrestError && err.code === '42703')) throw err;
+      search.set('select', COLS);
+      data = (await pgGet<Row>(env, 'project', jwt, { search })).data.map((p) => ({ ...p, outdoor: false }));
+    }
     // «Qué preparamos» (ADR-221) travels as `preparation`; the rest of
     // `custom_fields` stays on the server.
     const items = data.map(({ custom_fields, ...p }) => ({ ...p, preparation: custom_fields?.preparation ?? null }));

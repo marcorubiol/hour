@@ -60,3 +60,22 @@ describe('a response keeps its own referrer-policy (111, the original seen apart
     expect(h.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
   });
 });
+
+describe('the camera only inside the app (217b, ADR-328)', () => {
+  const POLICY = { 'permissions-policy': 'camera=(), microphone=(), geolocation=(self)' };
+  const policyFor = (pathname: string) => {
+    const h = new Headers();
+    applyFrameHeaders(pathname, h, POLICY);
+    return h.get('permissions-policy');
+  };
+
+  test('/h/…: the page may ask for the camera', () => {
+    expect(policyFor('/h/cia-demo/performance/x')).toBe('camera=(self), microphone=(), geolocation=(self)');
+  });
+
+  test('public, framable and other routes: never', () => {
+    expect(policyFor(`/public/audience/${KEY}/embed`)).toBe('camera=(), microphone=(), geolocation=(self)');
+    expect(policyFor('/public/roadsheet/abc')).toBe('camera=(), microphone=(), geolocation=(self)');
+    expect(policyFor('/hola')).toBe('camera=(), microphone=(), geolocation=(self)');
+  });
+});

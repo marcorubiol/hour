@@ -18,7 +18,7 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { PerformancePatchSchema } from '$lib/performance';
-import { fetchPerformanceBundle, isUuid, SHARING_COLS } from '$lib/server/performance-bundle';
+import { fetchPerformanceBundle, isUuid, SHARING_COLS, SUN_COLS } from '$lib/server/performance-bundle';
 import { roadsheetTeam } from '$lib/roadsheet-late';
 import { PostgrestError, pgGet, pgPatch, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
@@ -249,7 +249,8 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     const search = new URLSearchParams();
     search.set('id', `eq.${id}`);
     search.set('deleted_at', 'is.null');
-    const setSelect = (withSharing: boolean) =>
+    // 2: all the newer columns; 1: without the sun's (217); 0: without the sharing ones either (ADR-226).
+    const setSelect = (cols: 0 | 1 | 2) =>
       search.set(
         'select',
         [
@@ -258,26 +259,32 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
           SCHEDULE_SLOT_EMBED,
           'logistics,hospitality,technical,notes,custom_fields',
           'created_by,created_at,updated_at,deleted_at,previous_slugs,hold_notice_days',
-          ...(withSharing ? [SHARING_COLS] : []),
+          ...(cols >= 1 ? [SHARING_COLS] : []),
+          ...(cols >= 2 ? [SUN_COLS] : []),
         ].join(','),
       );
-    setSelect(true);
     type PatchedRow = Record<string, unknown> & { schedule_slot: ScheduleSlotRow[] };
-    let withSharing = true;
-    let data: PatchedRow[];
-    try {
-      ({ data } = await pgPatch<PatchedRow>(env, 'performance', jwt, patch, { search }));
-    } catch (err) {
-      // 42703: a database without 20261119150000 (ADR-226) cannot return the
-      // two new columns; the failed request wrote nothing, so the same patch
-      // goes again without them in the answer. A patch that names them is a
-      // real failure there: the feature does not exist yet.
-      const touchesSharing = 'shared_note' in patch || 'venue_contact_person_id' in patch;
-      if (!(err instanceof PostgrestError && err.code === '42703') || touchesSharing) throw err;
-      withSharing = false;
-      setSelect(false);
-      ({ data } = await pgPatch<PatchedRow>(env, 'performance', jwt, patch, { search }));
+    let cols: 0 | 1 | 2 = 2;
+    let data: PatchedRow[] = [];
+    // 42703: a database without 20261203100000 (217) or 20261119150000
+    // (ADR-226) cannot return their columns; the failed request wrote
+    // nothing, so the same patch goes again without them in the answer. A
+    // patch that names them is a real failure there: the feature does not
+    // exist yet.
+    const touchesSun = 'outdoor' in patch || 'audience_facing' in patch;
+    const touchesSharing = 'shared_note' in patch || 'venue_contact_person_id' in patch;
+    for (;;) {
+      setSelect(cols);
+      try {
+        ({ data } = await pgPatch<PatchedRow>(env, 'performance', jwt, patch, { search }));
+        break;
+      } catch (err) {
+        const missing = err instanceof PostgrestError && err.code === '42703';
+        if (!missing || cols === 0 || touchesSun || (cols === 1 && touchesSharing)) throw err;
+        cols = cols === 2 ? 1 : 0;
+      }
     }
+    const withSharing = cols >= 1;
     if (data.length === 0) return json({ error: 'not_found' }, 404);
 
     // Relinked to a venue in another zone: the running order keeps its wall
@@ -328,7 +335,11 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
 
     return json({
       performance: withTimeslots(
-        withSharing ? data[0] : { ...data[0], shared_note: null, venue_contact_person_id: null },
+        {
+          ...data[0],
+          ...(withSharing ? {} : { shared_note: null, venue_contact_person_id: null }),
+          ...(cols >= 2 ? {} : { outdoor: null, audience_facing: null }),
+        },
       ),
       // The screen says the hours were moved to the new venue's clock, or
       // that they could not be.

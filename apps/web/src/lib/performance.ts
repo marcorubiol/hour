@@ -412,6 +412,14 @@ export const PerformancePatchSchema = v.object({
    * (la base lo vuelve a comprobar al servir la hoja).
    */
   venue_contact_person_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
+  /**
+   * 217 (ADR-328) — «al aire libre» for this performance: null follows its
+   * show (`project.outdoor`), true or false is the exception. `isOutdoor`
+   * in `$lib/outdoor` is the one rule that reads it.
+   */
+  outdoor: v.optional(v.nullable(v.boolean())),
+  /** 217 — where the audience looks, compass degrees from north; null = undecided. */
+  audience_facing: v.optional(v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(359)))),
   // `readiness` (ADR-084 § 3) is no longer written (ADR-164 § 2): the hotel
   // is a line of `logistics` (ADR-146 § 4) and the technical rider has its
   // own place. The column is gone (95, migration 20261110100000); a client

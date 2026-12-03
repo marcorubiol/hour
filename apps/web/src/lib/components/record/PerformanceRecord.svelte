@@ -107,6 +107,9 @@
   import { performancePageQuery, performanceScheduleQuery, performanceTripsQuery } from '$lib/ahora-feeds.svelte';
   import PlacesHere from '$lib/components/PlacesHere.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
+  import SunView from '$lib/components/sun/SunView.svelte';
+  import Switch from '$lib/components/Switch.svelte';
+  import { isOutdoor, outdoorPatch } from '$lib/outdoor';
   import { otherDayTrips, tripStops, type ExtraStop, type TripStop } from '$lib/pass-stops';
   import TripGroup from '$lib/components/TripGroup.svelte';
   import TripStops from '$lib/components/TripStops.svelte';
@@ -153,6 +156,10 @@
       shared_note?: string | null;
       /** ADR-226: who the venue calls (a person of the team); null = the company. */
       venue_contact_person_id?: string | null;
+      /** 217 (ADR-328): this performance's exception to its show's «al aire libre»; null = as the show. */
+      outdoor?: boolean | null;
+      /** 217: where the audience looks, compass degrees; null = undecided. */
+      audience_facing?: number | null;
       hold_notice_days: number | null;
       /** `custom_fields.preparation` is the hand things' state (ADR-221). */
       custom_fields?: Json;
@@ -176,7 +183,7 @@
         contacts?: Json;
       } | null;
       line: { id: string; slug: string; name: string; kind: string } | null;
-      project: { id: string; slug: string; name: string; accent: string | null } | null;
+      project: { id: string; slug: string; name: string; accent: string | null; outdoor?: boolean } | null;
       conversation: {
         id: string;
         slug: string;
@@ -296,6 +303,10 @@
       });
       void queryClient.invalidateQueries({ queryKey: ['performance'] });
       void queryClient.invalidateQueries({ queryKey: ['planner-performances'] });
+      // 217: another venue or city is another sun (its key carries the place too).
+      if (perf && ('venue_id' in patch || 'city' in patch || 'country' in patch)) {
+        void queryClient.invalidateQueries({ queryKey: ['performance-sun', perf.id] });
+      }
       // Mover una función de bolo cambia el enlace y el recuento de los dos.
       if ('bolo_id' in patch) void queryClient.invalidateQueries({ queryKey: ['money-bolos'] });
       // Relinked to a venue in another zone: the running order kept its wall
@@ -2074,6 +2085,27 @@
     </div>
     {/snippet}
 
+    {#snippet sunBlock()}
+      <!-- 217 (ADR-328): the sun over the site, only for a performance in the open air. -->
+      {#if isOutdoor(perf, perf.project)}
+        <div class="perf__section" data-slot="sun">
+          <SunView
+            performanceId={perf.id}
+            placeKey={[perf.venue_id, perf.venue?.address, perf.venue?.city, perf.venue?.country, perf.city, perf.country].join('|')}
+            day={perf.performed_at.slice(0, 10)}
+            tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
+            loadInAt={perf.load_in_at}
+            startAt={perf.start_at}
+            loadOutAt={perf.loadout_at}
+            facing={perf.audience_facing ?? null}
+            {canEdit}
+            onfacing={(deg) => $patchMutation.mutateAsync({ audience_facing: deg })}
+            {locale}
+          />
+        </div>
+      {/if}
+    {/snippet}
+
     {#snippet foldsBlock()}
     <div data-slot="folds">
     <Fold word={t('record.details', locale)} keeps={detailsKeeps} bind:open={detailsOpen} id="details" testid="record-details">
@@ -2113,6 +2145,24 @@
         {/each}
       </ul>
     {/if}
+      {#if canEdit && perf.project}
+        <!-- 217 (ADR-328): «al aire libre», the show's unless this performance says otherwise. -->
+        {@const outdoorNow = isOutdoor(perf, perf.project)}
+        <div class="perf__outdoor" data-testid="perf-outdoor">
+          <Switch
+            checked={outdoorNow}
+            label={t('sun.outdoor', locale)}
+            disabled={$patchMutation.isPending}
+            onchange={(next) => $patchMutation.mutate({ outdoor: outdoorPatch(next, perf.project) })}
+          />
+          <span class="perf__outdoor-word">{t('sun.outdoor', locale)}</span>
+          <span class="perf__outdoor-hint"
+            >{perf.outdoor == null
+              ? t('sun.outdoor_follow', locale)
+              : t(perf.outdoor ? 'sun.outdoor_on_here' : 'sun.outdoor_off_here', locale)}</span
+          >
+        </div>
+      {/if}
       {#if canEdit && showHoldNotice}
         <!-- ADR-080 §2 — discreet, hold-only, saved when it changes. Empty =
              default 30 (the placeholder says it), 0 = no notice. -->
@@ -2827,6 +2877,7 @@
       </div>
       <div class="pass-grid__right">
     {@render dayBlock()}
+    {@render sunBlock()}
     {@render foldsBlock()}
     {@render footBlock()}
       </div>
@@ -3636,5 +3687,19 @@
     }
 
 
+  }
+  @layer components {
+    .perf__outdoor {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs) var(--space-s);
+    }
+
+    .perf__outdoor-hint {
+      flex-basis: 100%;
+      color: var(--text-muted);
+      font-size: var(--text-s);
+    }
   }
 </style>

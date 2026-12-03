@@ -4724,6 +4724,7 @@ export type Database = {
       }
       performance: {
         Row: {
+          audience_facing: number | null
           bolo_id: string | null
           city: string | null
           conversation_id: string | null
@@ -4738,6 +4739,7 @@ export type Database = {
           line_id: string | null
           logistics: Json
           notes: string | null
+          outdoor: boolean | null
           performed_at: string
           previous_slugs: string[]
           project_id: string
@@ -4753,6 +4755,7 @@ export type Database = {
           workspace_id: string
         }
         Insert: {
+          audience_facing?: number | null
           bolo_id?: string | null
           city?: string | null
           conversation_id?: string | null
@@ -4767,6 +4770,7 @@ export type Database = {
           line_id?: string | null
           logistics?: Json
           notes?: string | null
+          outdoor?: boolean | null
           performed_at: string
           previous_slugs?: string[]
           project_id: string
@@ -4782,6 +4786,7 @@ export type Database = {
           workspace_id: string
         }
         Update: {
+          audience_facing?: number | null
           bolo_id?: string | null
           city?: string | null
           conversation_id?: string | null
@@ -4796,6 +4801,7 @@ export type Database = {
           line_id?: string | null
           logistics?: Json
           notes?: string | null
+          outdoor?: boolean | null
           performed_at?: string
           previous_slugs?: string[]
           project_id?: string
@@ -5156,6 +5162,7 @@ export type Database = {
           initials: string | null
           name: string
           notes: string | null
+          outdoor: boolean
           previous_slugs: string[]
           slug: string
           starts_on: string | null
@@ -5175,6 +5182,7 @@ export type Database = {
           initials?: string | null
           name: string
           notes?: string | null
+          outdoor?: boolean
           previous_slugs?: string[]
           slug: string
           starts_on?: string | null
@@ -5194,6 +5202,7 @@ export type Database = {
           initials?: string | null
           name?: string
           notes?: string | null
+          outdoor?: boolean
           previous_slugs?: string[]
           slug?: string
           starts_on?: string | null
@@ -8855,6 +8864,7 @@ export type Database = {
           p_venue_name?: string
         }
         Returns: {
+          audience_facing: number | null
           bolo_id: string | null
           city: string | null
           conversation_id: string | null
@@ -8869,6 +8879,7 @@ export type Database = {
           line_id: string | null
           logistics: Json
           notes: string | null
+          outdoor: boolean | null
           performed_at: string
           previous_slugs: string[]
           project_id: string
@@ -8903,6 +8914,7 @@ export type Database = {
           p_venue_name?: string
         }
         Returns: {
+          audience_facing: number | null
           bolo_id: string | null
           city: string | null
           conversation_id: string | null
@@ -8917,6 +8929,7 @@ export type Database = {
           line_id: string | null
           logistics: Json
           notes: string | null
+          outdoor: boolean | null
           performed_at: string
           previous_slugs: string[]
           project_id: string
@@ -8958,6 +8971,7 @@ export type Database = {
           initials: string | null
           name: string
           notes: string | null
+          outdoor: boolean
           previous_slugs: string[]
           slug: string
           starts_on: string | null
@@ -11952,6 +11966,7 @@ export type Database = {
           initials: string | null
           name: string
           notes: string | null
+          outdoor: boolean
           previous_slugs: string[]
           slug: string
           starts_on: string | null

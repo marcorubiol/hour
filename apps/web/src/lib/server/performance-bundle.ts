@@ -65,7 +65,8 @@ type PerformanceDetail = Omit<
     contacts: Json;
   } | null;
   line: { id: string; slug: string; name: string; kind: string } | null;
-  project: { id: string; slug: string; name: string; accent: string | null } | null;
+  /** `outdoor`: the show is a street one (217, ADR-328; false on a database without it). */
+  project: { id: string; slug: string; name: string; accent: string | null; outdoor: boolean } | null;
   conversation: {
     id: string;
     slug: string;
@@ -247,13 +248,24 @@ const PERFORMANCE_COLS = [
  */
 export const SHARING_COLS = 'shared_note,venue_contact_person_id';
 
-function detailSelect(withSharing = true): string {
+/**
+ * 217 (ADR-328): «al aire libre» and where the audience looks. A database
+ * without migration 20261203100000 does not have them: the read drops them
+ * first (and answers «not outdoor»), before dropping the sharing columns.
+ */
+export const SUN_COLS = 'outdoor,audience_facing';
+
+/** How much of the newer columns a read asks: 2 all, 1 without the sun's, 0 without the sharing ones either. */
+type Cols = 0 | 1 | 2;
+
+function detailSelect(cols: Cols = 2): string {
   return [
     PERFORMANCE_COLS,
-    ...(withSharing ? [SHARING_COLS] : []),
+    ...(cols >= 1 ? [SHARING_COLS] : []),
+    ...(cols >= 2 ? [SUN_COLS] : []),
     'venue:venue_id(id,slug,name,city,country,address,capacity,timezone,contacts)',
     'line:line_id(id,slug,name,kind)',
-    'project:project_id(id,slug,name,accent)',
+    `project:project_id(id,slug,name,accent${cols >= 2 ? ',outdoor' : ''})`,
     `conversation:conversation_id(id,slug,contacts:conversation_contact(is_primary,person:workspace_person!conversation_contact_workspace_person_fkey(${PERSON_COLS})),organization:workspace_organization!conversation_workspace_organization_fkey(name))`,
     `crew_assignment(id,role,notes,contact_override,person:workspace_person!crew_assignment_workspace_person_fkey(${PERSON_COLS}))`,
     `cast_override(id,role,reason,person:workspace_person!cast_override_workspace_person_fkey(${PERSON_COLS}),replaces_person:workspace_person!cast_override_workspace_replaces_person_fkey(id:person_id,full_name))`,
@@ -276,9 +288,9 @@ export async function fetchPerformanceBundle(
 ): Promise<PerformanceBundleResult | null> {
   if (!isUuid(key) && !workspaceSlug) return null;
 
-  const fetchRow = async (withSharing: boolean) => {
+  const fetchRow = async (cols: Cols) => {
     const search = new URLSearchParams();
-    const select = detailSelect(withSharing);
+    const select = detailSelect(cols);
 
     if (isUuid(key)) {
       search.set('select', select);
@@ -301,19 +313,25 @@ export async function fetchPerformanceBundle(
 
     const { data } = await pgGet<PerformanceDbDetail>(env, 'performance', jwt, { search });
     if (!data[0]) return null;
-    return normalizePerformance(
-      withSharing ? data[0] : { ...data[0], shared_note: null, venue_contact_person_id: null },
-    );
+    const row = data[0];
+    return normalizePerformance({
+      ...row,
+      ...(cols >= 1 ? {} : { shared_note: null, venue_contact_person_id: null }),
+      ...(cols >= 2 ? {} : { outdoor: null, audience_facing: null, project: row.project ? { ...row.project, outdoor: false } : null }),
+    });
   };
 
-  let performance: PerformanceDetail | null;
-  try {
-    performance = await fetchRow(true);
-  } catch (err) {
-    // 42703: the database has not had 20261119150000 yet («una base sin ella
-    // responde sin ella»); anything else is a real failure.
-    if (!(err instanceof PostgrestError && err.code === '42703')) throw err;
-    performance = await fetchRow(false);
+  // 42703: the database has not had 20261203100000 (217) or 20261119150000
+  // (ADR-226) yet («una base sin ella responde sin ella»); anything else is
+  // a real failure.
+  let performance: PerformanceDetail | null = null;
+  for (const cols of [2, 1, 0] as const) {
+    try {
+      performance = await fetchRow(cols);
+      break;
+    } catch (err) {
+      if (!(err instanceof PostgrestError && err.code === '42703') || cols === 0) throw err;
+    }
   }
   if (performance === null) return null;
 

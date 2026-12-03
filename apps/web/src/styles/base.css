@@ -2460,7 +2460,7 @@
 
   /* The pass's page (brief ficha-pase): the pass at the left, what is read at
      the right. Below 900 px it is the phone's one column, in this order:
-     pass, who goes, the day, notes, folds, foot. */
+     pass, who goes, the day, the sun (217, outdoors only), notes, folds, foot. */
   .pass-grid {
     display: flex;
     flex-direction: column;
@@ -2478,7 +2478,8 @@
   .pass-grid [data-slot='who'] {
     order: 2;
   }
-  .pass-grid [data-slot='day'] {
+  .pass-grid [data-slot='day'],
+  .pass-grid [data-slot='sun'] {
     order: 3;
   }
   .pass-grid [data-slot='notes'] {

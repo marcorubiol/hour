@@ -85,6 +85,8 @@ export type RawProject = {
   /** «Qué preparamos para una función» (ADR-221): the stored list, as
       `readPreparation` reads it; absent is the default list. */
   preparation?: unknown;
+  /** 217 (ADR-328): a street show; its performances are in the open air unless they say otherwise. */
+  outdoor?: boolean;
 };
 
 export type NavProject = {
