@@ -7,6 +7,8 @@ import {
   readSun,
   showSun,
   sideFacing,
+  sideTurn,
+  showSpan,
   sunArc,
   sunAt,
   sunDay,
@@ -81,6 +83,31 @@ describe('sunAt / sunDay against published values', () => {
     const d = sunDay('2026-05-17', ...TROMSO);
     expect(sunAt(d.set! - 60_000, ...TROMSO).altitude).toBeGreaterThan(SUNSET_ALT);
     expect(sunAt(d.set! + 60_000, ...TROMSO).altitude).toBeLessThan(SUNSET_ALT);
+  });
+
+  // «Puesta» took the plan to an instant with the sun still up half the days (the middle of
+  // the last halving): its disc at 0°, «de cara al público». The day is [rise, set).
+  it('gives a sunset with the sun already down and a sunrise with it already up, every day', () => {
+    const places = [
+      [41.3707, 2.1567],
+      [40.4168, -3.7038],
+      [-33.87, 151.21],
+      ...[TROMSO],
+    ] as const;
+    let days = 0;
+    for (const [lat, lng] of places) {
+      for (let n = 0; n < 365; n += 3) {
+        const d = sunDay(new Date(Date.UTC(2027, 0, 1 + n)).toISOString().slice(0, 10), lat, lng);
+        if (d.set == null || d.rise == null) continue;
+        days++;
+        expect(sunAt(d.set, lat, lng).altitude).toBeLessThanOrEqual(SUNSET_ALT);
+        expect(sunSide(sunAt(d.set, lat, lng), 270)).toBe('down');
+        expect(sunAt(d.set - 2_000, lat, lng).altitude).toBeGreaterThan(SUNSET_ALT);
+        expect(sunAt(d.rise, lat, lng).altitude).toBeGreaterThan(SUNSET_ALT);
+        expect(sunAt(d.rise - 2_000, lat, lng).altitude).toBeLessThanOrEqual(SUNSET_ALT);
+      }
+    }
+    expect(days).toBeGreaterThan(400);
   });
 
   it('says there is no sun in the polar night', () => {
@@ -323,12 +350,97 @@ describe('the verdict on the performance', () => {
 
   it('proposes nothing when the low sun sweeps too wide for a side to hold it', () => {
     expect(sideFacing({ azimuth: 270, spread: 70 }, 270)).toBeNull();
+    expect(sideTurn({ azimuth: 270, spread: 70 }, 270)).toBeNull();
+  });
+
+  // Eight winds name 45° each: from 60° the proposal is 30°, both «al noreste».
+  it('says the proposal by its wind only when the wind changes, else as a turn', () => {
+    const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: 60, setMs: day.set });
+    expect(v.glare).not.toEqual([]);
+    const same = sideTurn(v.low!, 60)!;
+    expect(windOf(same.to)).toBe(windOf(60));
+    expect(same).toMatchObject({ to: 30, deg: 30, hand: 'left', named: false });
+    const other = sideTurn(v.low!, 300)!;
+    expect(other.to).toBe(sideFacing(v.low!, 300));
+    expect(other).toMatchObject({ hand: 'right', named: true });
+    expect(windOf(other.to)).not.toBe(windOf(300));
+  });
+
+  it('never names a wind the audience already looks to, whatever the bearing', () => {
+    for (let f = 0; f < 360; f++) {
+      const v = showSun({ fromMs: from, toMs: to, lat, lng, facing: f, setMs: day.set });
+      if (!v.low || !v.glare.length) continue;
+      const turn = sideTurn(v.low, f)!;
+      expect(turn.named).toBe(windOf(turn.to) !== windOf(f));
+      expect(turn.deg).toBeGreaterThanOrEqual(5);
+      expect(turnBetween(f, turn.to) < 0 ? 'left' : 'right').toBe(turn.hand);
+    }
+  });
+
+  // At 61° the sun slips out of the cone to one side at 21h26, the minute it sets.
+  it('says «until it sets» only when the sunset is what ends the glare', () => {
+    const slips = showSun({ fromMs: from, toMs: to, lat, lng, facing: 61, setMs: day.set });
+    expect(slips.glare).toHaveLength(1);
+    expect(slips.glare[0].untilSet).toBe(false);
+    expect(slips.glare[0].until).toBeLessThan(day.set!);
+    const sets = showSun({ fromMs: from, toMs: to, lat, lng, facing: 300, setMs: day.set });
+    expect(sets.glare[0]).toMatchObject({ untilSet: true, until: day.set });
+    // The same line for the reading of an instant.
+    const r = readSun({ atMs: from, lat, lng, facing: 61, untilMs: to, setMs: day.set });
+    expect(r.side).toBe('stage');
+    expect(r.untilSet).toBe(false);
+  });
+
+  it('leaves out a glare of under a minute, and calls under a minute of sun a night', () => {
+    // A performance that starts in the very minute the sun sets (21h26 and eight seconds).
+    const start = Math.floor(day.set! / 60_000) * 60_000;
+    expect(day.set! - start).toBeLessThan(60_000);
+    const v = showSun({ fromMs: start, toMs: start + 3_600_000, lat, lng, facing: 300, setMs: day.set });
+    expect(v).toEqual({ light: 'night', low: null, glare: [] });
+    // A minute earlier there are sixty-eight seconds of it: it counts.
+    const w = showSun({ fromMs: start - 60_000, toMs: start + 3_600_000, lat, lng, facing: 300, setMs: day.set });
+    expect(w.light).toBe('low');
+    expect(w.glare).toHaveLength(1);
+    expect(w.glare[0].until - w.glare[0].from).toBeGreaterThanOrEqual(60_000);
+  });
+
+  it('starts a glare that comes with the sunrise at the sunrise itself', () => {
+    const dawn = Math.floor(day.rise! / 60_000) * 60_000 - 30 * 60_000;
+    const east = Math.round(sunAt(day.rise!, lat, lng).azimuth);
+    const q = { fromMs: dawn, toMs: dawn + 2 * 3_600_000, lat, lng, facing: east, setMs: day.set };
+    const v = showSun({ ...q, riseMs: day.rise });
+    expect(v.glare[0]).toMatchObject({ side: 'audience', from: day.rise, fromRise: true });
+    // Without the sunrise it can only say the minute it sampled, and does not claim the sunrise.
+    const blind = showSun(q);
+    expect(blind.glare[0].fromRise).toBe(false);
+    expect(blind.glare[0].from).toBeGreaterThan(day.rise!);
+    // One already there when the performance starts did not come with the sunrise.
+    const late = showSun({ ...q, fromMs: day.rise! + 600_000, riseMs: day.rise });
+    expect(late.glare[0]).toMatchObject({ from: day.rise! + 600_000, fromRise: false });
   });
 
   it('says a turn to the right or to the left', () => {
     expect(turnBetween(300, 30)).toBe(90);
     expect(turnBetween(30, 300)).toBe(-90);
     expect(turnBetween(350, 10)).toBe(20);
+  });
+});
+
+describe('the span of the verdict', () => {
+  it('is the performance, start to end, and says so', () => {
+    const start = Date.parse('2027-07-10T19:00:00Z');
+    expect(showSpan({ day: '2027-07-10', tz: 'Europe/Madrid', startMs: start, endMs: start + 80 * 60_000 })).toEqual({
+      from: start,
+      to: start + 80 * 60_000,
+      assumed: false,
+    });
+  });
+
+  it('takes 20h of the venue’s clock without a start time, and says it took it', () => {
+    const span = showSpan({ day: '2027-07-10', tz: 'Europe/Madrid', startMs: null, endMs: null });
+    expect(span).toEqual({ from: Date.parse('2027-07-10T18:00:00Z'), to: Date.parse('2027-07-10T20:00:00Z'), assumed: true });
+    // An end before that hour is not its end.
+    expect(showSpan({ day: '2027-07-10', tz: 'Europe/Madrid', startMs: null, endMs: Date.parse('2027-07-10T12:00:00Z') }).to).toBe(span.to);
   });
 });
 

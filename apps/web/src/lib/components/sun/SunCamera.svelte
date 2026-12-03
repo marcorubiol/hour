@@ -45,10 +45,16 @@
    * (`$lib/sun-camera`). Standing where the audience would be, whatever
    * hides the sun at that hour casts the shade.
    *
-   * One sentence at the foot always says what is seen or where to turn.
-   * «El público mira hacia aquí» saves where the phone points as where the
-   * audience looks: on site nobody knows where north is, the phone does.
-   * The compass's correction is folded away under its own question.
+   * One sentence at the foot always says what is seen or which way to move
+   * the phone. «On screen» is what the top bar and the foot leave free: the
+   * foot is measured, and with the phone lying down it stands at the side so
+   * the sky keeps the height. «El público mira hacia aquí» saves where the
+   * phone points as where the audience looks: on site nobody knows where
+   * north is, the phone does. It says «saved» only once it is. The compass's
+   * correction is folded away under its own question.
+   *
+   * It is a dialog: the focus stays inside while it is open and goes back
+   * to what opened it.
    *
    * Nothing leaves the phone: the image is never drawn anywhere but the
    * screen, the position is the venue's (or the one already in memory), and
@@ -57,11 +63,14 @@
   import { onMount, untrack } from 'svelte';
   import { tHere, type Locale } from '$lib/i18n';
   import { hourMark, timeInTz, wallClockToInstant } from '$lib/datetime';
-  import { sunAt, sunDay, sunMarks, wholeHours, windOf, bearingGap, SUNSET_ALT, type SunPoint } from '$lib/sun';
+  import { sunAt, sunDay, sunMarks, turnBetween, wholeHours, windOf, SUNSET_ALT, type SunPoint } from '$lib/sun';
   import {
     blendPose,
     cameraAim,
+    cameraGuide,
     cameraPose,
+    clearView,
+    inClear,
     iosOffsetStep,
     labelSpot,
     project,
@@ -86,8 +95,8 @@
     motionOk?: boolean;
     /** Where the audience looks, as saved. */
     facing?: number | null;
-    /** Saves where the phone points as where the audience looks; absent for who cannot edit. */
-    onface?: (deg: number) => void;
+    /** Saves where the phone points as where the audience looks, and answers whether it was saved; absent for who cannot edit. */
+    onface?: (deg: number) => Promise<boolean>;
     onclose: () => void;
     locale: Locale;
   }
@@ -99,6 +108,7 @@
   // Where it opens is decided once, when it opens.
   let step = $state<Step>(!untrack(() => motionOk) ? 'nomotion' : cameraExplained() ? 'starting' : 'ask');
   let video = $state<HTMLVideoElement | null>(null);
+  let root = $state<HTMLDivElement | null>(null);
   let closeBtn = $state<HTMLButtonElement | null>(null);
   let stream: MediaStream | null = null;
   /** Mounted and not closed: every await checks it, so a close mid-start leaves nothing on. */
@@ -108,6 +118,7 @@
   let w = $state(0);
   let h = $state(0);
   let topH = $state(0);
+  let foot = $state({ w: 0, h: 0 });
   let videoSize = $state({ w: 0, h: 0 });
   /** The pose as the sensors give it, smoothed; the fine adjustment turns it when drawn. */
   let pose = $state<CameraPose | null>(null);
@@ -237,6 +248,8 @@
   }
 
   onMount(() => {
+    // What opened it gets the focus back when it closes.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeBtn?.focus();
     if (step === 'starting') void start(false);
     const onPageHide = () => {
@@ -249,6 +262,7 @@
       document.removeEventListener('visibilitychange', away);
       window.removeEventListener('pagehide', onPageHide);
       stop();
+      if (opener?.isConnected) opener.focus();
     };
   });
 
@@ -305,10 +319,12 @@
   let drawn = $derived.by(() => {
     if (!pose || !w || !h) return null;
     const look = trimPose(pose, trim);
-    const inView = (q: { x: number; y: number }) => q.x > -40 && q.x < w + 40 && q.y > -40 && q.y < h + 40;
+    // On screen is what the top bar and the foot leave free: a sun or an hour under them is not seen.
+    const clear = clearView({ w, h, top: topH, foot });
+    const frame = { w, h, top: topH, right: clear.right };
     const sun = sunAt(atMs, point.lat, point.lng);
     const disc = up(sun) ? project(sun, look, view) : null;
-    const onScreen = disc && disc.x >= 0 && disc.x <= w && disc.y >= 0 && disc.y <= h;
+    const onScreen = disc != null && inClear(disc, clear);
     const at = hm(atMs);
     // The disc says what it is and its hour; a moment it stands on gives it its name («Sol 21h · Inicio») and keeps only its dot.
     let sunLabel = t('sun.cam_sun', locale, { at });
@@ -319,29 +335,28 @@
       const under = onScreen && disc && Math.hypot(q.x - disc.x, q.y - disc.y) < 28;
       if (under) sunLabel += ` · ${t(`sun.${m.key}`, locale)}`;
       const label = under ? '' : `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`;
-      placed.push({ key: `m${m.at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: true });
+      placed.push({ key: `m${m.at}`, ...q, label: inClear(q, clear) ? label : '', spot: labelSpot(q, frame, textW(label)), mark: true });
     }
     for (const at of wholeHours(today.rise ?? dayFrom, today.set ?? dayFrom + 86_400_000, tz)) {
       const s = sunAt(at, point.lat, point.lng);
       if (!up(s)) continue;
       const q = project(s, look, view);
       // An hour whose place a mark already names says nothing more.
-      if (!q || !inView(q) || placed.some((m) => Math.hypot(m.x - q.x, m.y - q.y) < 28)) continue;
+      if (!q || !inClear(q, clear) || placed.some((m) => Math.hypot(m.x - q.x, m.y - q.y) < 28)) continue;
       const label = hm(at);
-      placed.push({ key: `h${at}`, ...q, label, spot: labelSpot(q, { w, h, top: topH }, textW(label)), mark: false });
+      placed.push({ key: `h${at}`, ...q, label, spot: labelSpot(q, frame, textW(label)), mark: false });
     }
     const aim = cameraAim(look);
     const horizon = horizonAt(look, view);
     // Beside the disc, at its height: to its right, to its left near the right edge.
-    const sunRight = disc ? disc.x + 24 + textW(sunLabel) <= w - 10 : true;
-    // What is seen, or where to move the phone to see it: always one sentence.
+    const sunRight = disc ? disc.x + 24 + textW(sunLabel) <= clear.right - 10 : true;
+    // What is seen, or which way to move the phone to see it: always one sentence.
+    const guide = cameraGuide({ spot: disc, clear, turn: turnBetween(aim.heading, sun.azimuth), lift: sun.altitude - aim.pitch, fovH: fov.h });
     const say = !up(sun)
       ? t('sun.at_dark', locale, { at })
-      : onScreen
-        ? t('sun.cam_see', locale, { at })
-        : bearingGap(sun.azimuth, aim.heading) > 10
-          ? t('sun.cam_turn', locale, { at, dir: t(`sun.dir.${windOf(sun.azimuth)}`, locale) })
-          : t(sun.altitude > aim.pitch ? 'sun.cam_raise' : 'sun.cam_lower', locale, { at });
+      : guide === 'left' || guide === 'right'
+        ? t(guide === 'left' ? 'sun.cam_turn_left' : 'sun.cam_turn_right', locale, { at, dir: t(`sun.dir.${windOf(sun.azimuth)}`, locale) })
+        : t(guide === 'see' ? 'sun.cam_see' : guide === 'up' ? 'sun.cam_raise' : 'sun.cam_lower', locale, { at });
     return {
       day: pathOf(dayArc, look),
       show: pathOf(showArc, look),
@@ -353,22 +368,49 @@
     };
   });
 
-  /** Where the audience was last said to look from here: the line under the button says it was saved. */
-  let faced = $state<number | null>(null);
-  function face() {
-    if (!drawn || !onface) return;
-    faced = Math.round(drawn.aim.heading) % 360;
-    onface(faced);
+  /** Where the audience was last said to look from here, and what became of it: «saved» is said only once it is. */
+  let faced = $state<{ deg: number; state: 'saving' | 'saved' | 'failed' } | null>(null);
+  async function face() {
+    if (!drawn || !onface || faced?.state === 'saving') return;
+    const deg = Math.round(drawn.aim.heading) % 360;
+    faced = { deg, state: 'saving' };
+    const ok = await onface(deg).catch(() => false);
+    if (alive) faced = { deg, state: ok ? 'saved' : 'failed' };
+  }
+
+  /** What takes the focus inside, in order: the dialog keeps Tab within itself. */
+  function stops(): HTMLElement[] {
+    const all = root?.querySelectorAll<HTMLElement>('button, input, summary') ?? [];
+    return Array.from(all as unknown as HTMLElement[]).filter((el) => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0);
   }
 
   function onKey(e: KeyboardEvent) {
-    if (e.key === 'Escape') onclose();
+    if (e.key === 'Escape') return onclose();
+    if (e.key !== 'Tab') return;
+    const list = stops();
+    if (!list.length) return;
+    const at = list.indexOf(document.activeElement as HTMLElement);
+    // Past either end, or come from outside: round to the other end.
+    if (at < 0 || (e.shiftKey ? at === 0 : at === list.length - 1)) {
+      e.preventDefault();
+      list[e.shiftKey ? list.length - 1 : 0].focus();
+    }
   }
 </script>
 
 <svelte:window onkeydown={onKey} />
 
-<div class="cam" role="dialog" aria-modal="true" aria-label={t('sun.cam_title', locale)} data-testid="sun-camera" bind:clientWidth={w} bind:clientHeight={h}>
+<div
+  class="cam"
+  role="dialog"
+  aria-modal="true"
+  aria-label={t('sun.cam_title', locale)}
+  data-testid="sun-camera"
+  bind:this={root}
+  bind:clientWidth={w}
+  bind:clientHeight={h}
+  style:--cam-top={`${topH}px`}
+>
   <!-- svelte-ignore a11y_media_has_caption -->
   <video
     class="cam__video"
@@ -400,7 +442,7 @@
   <header class="cam__top" bind:clientHeight={topH}>
     <p class="cam__aim">
       {#if step === 'live' && drawn}
-        {t('sun.cam_heading', locale, { dir: t(`sun.dir.${windOf(drawn.aim.heading)}`, locale) })}
+        {t('sun.cam_heading', locale, { dir: t(`sun.to.${windOf(drawn.aim.heading)}`, locale) })}
       {:else}
         {t('sun.cam_title', locale)}
       {/if}
@@ -430,7 +472,7 @@
   {/if}
 
   {#if step === 'live'}
-    <footer class="cam__foot">
+    <footer class="cam__foot" bind:clientWidth={foot.w} bind:clientHeight={foot.h} data-testid="sun-camera-foot">
       {#if drawn}<p class="cam__say" role="status" data-testid="sun-camera-say">{drawn.say}</p>{/if}
       <label class="cam__row">
         <span>{t('sun.hour', locale)}</span>
@@ -439,12 +481,16 @@
       </label>
       {#if onface}
         <div class="cam__face">
-          <button type="button" class="cam__btn" onclick={face} data-testid="sun-camera-face">{t('sun.cam_face', locale)}</button>
-          <p class="cam__small" role="status">
-            {#if faced != null}
-              {t('sun.cam_faced', locale, { dir: t(`sun.dir.${windOf(faced)}`, locale) })}
+          <button type="button" class="cam__btn" onclick={face} aria-busy={faced?.state === 'saving'} data-testid="sun-camera-face">{t('sun.cam_face', locale)}</button>
+          <p class="cam__small" role="status" data-testid="sun-camera-faced">
+            {#if faced?.state === 'saving'}
+              {t('sun.cam_face_saving', locale)}
+            {:else if faced?.state === 'failed'}
+              {t('sun.cam_face_failed', locale)}
+            {:else if faced}
+              {t('sun.cam_faced', locale, { dir: t(`sun.to.${windOf(faced.deg)}`, locale) })}
             {:else if facing != null}
-              {t('sun.facing_value', locale, { dir: t(`sun.dir.${windOf(facing)}`, locale) })}
+              {t('sun.facing_value', locale, { dir: t(`sun.to.${windOf(facing)}`, locale) })}
             {/if}
           </p>
         </div>
@@ -471,6 +517,12 @@
       background: var(--sun-cam-ground);
       color: var(--sun-cam-ink);
       overflow: hidden;
+    }
+
+    /* The page's ring is the brand's colour, lost on a black ground: here it is the camera's own ink. */
+    .cam :focus-visible {
+      outline: var(--focus-width) solid var(--sun-cam-ink);
+      outline-offset: var(--focus-offset);
     }
 
     .cam__video {
@@ -680,6 +732,24 @@
       inset-inline: 0;
       inset-block-start: 50%;
       text-align: center;
+    }
+
+    /* cut: the phone lying down is too short for a foot across (it left a slit of sky). The foot stands at the far
+       side, under the top bar, and the sky keeps the height; `clearView` reads it narrower than the screen. */
+    @media (orientation: landscape) and (max-height: 32rem) {
+      .cam__foot {
+        inset-block-start: var(--cam-top);
+        inset-inline-start: auto;
+        inline-size: var(--sun-cam-aside);
+        padding-inline-end: max(var(--space-m), env(safe-area-inset-right));
+        align-content: end;
+        gap: var(--space-xs);
+        overflow-y: auto;
+      }
+
+      .cam__row {
+        grid-template-columns: auto 1fr auto;
+      }
     }
   }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blendPose, cameraAim, cameraPose, horizonAt, iosAlphaOffset, iosOffsetStep, labelSpot, project, trimPose, visibleFov } from './sun-camera';
+import { blendPose, cameraAim, cameraGuide, cameraPose, clearView, horizonAt, inClear, iosAlphaOffset, iosOffsetStep, labelSpot, project, trimPose, visibleFov } from './sun-camera';
 
 const view = { w: 400, h: 800, fovH: 40, fovV: 70 };
 
@@ -102,8 +102,74 @@ describe('labelSpot', () => {
     expect(labelSpot({ x: 360, y: 400 }, view, 80)).toMatchObject({ x: 350, anchor: 'end' });
   });
 
+  it('turns it to the left before a foot at the side', () => {
+    expect(labelSpot({ x: 480, y: 200 }, { w: 844, h: 390, top: 52, right: 524 }, 60).anchor).toBe('end');
+    expect(labelSpot({ x: 300, y: 200 }, { w: 844, h: 390, top: 52, right: 524 }, 60).anchor).toBe('start');
+  });
+
   it('puts it below under the top bar', () => {
     expect(labelSpot({ x: 100, y: 70 }, view, 80).y).toBe(94);
+  });
+});
+
+describe('clearView and cameraGuide', () => {
+  const pose = cameraPose({ alpha: 0, beta: 90, gamma: 0 });
+  const upright = clearView({ w: 400, h: 800, top: 60, foot: { w: 400, h: 220 } });
+  const guide = (azimuth: number, altitude: number, clear = upright, v = view) =>
+    cameraGuide({ spot: project({ azimuth, altitude }, pose, v), clear, turn: azimuth > 180 ? azimuth - 360 : azimuth, lift: altitude, fovH: v.fovH });
+
+  it('takes the foot’s height with the phone upright and its width with the phone lying down', () => {
+    expect(upright).toEqual({ left: 0, top: 60, right: 400, bottom: 580 });
+    expect(clearView({ w: 844, h: 390, top: 52, foot: { w: 320, h: 338 } })).toEqual({ left: 0, top: 52, right: 524, bottom: 390 });
+    // Not measured yet: the whole screen under the top bar.
+    expect(clearView({ w: 400, h: 800, top: 60, foot: { w: 0, h: 0 } })).toEqual({ left: 0, top: 60, right: 400, bottom: 800 });
+  });
+
+  it('sees a sun in the clear', () => {
+    expect(guide(0, 0)).toBe('see');
+    expect(guide(8, 10)).toBe('see');
+  });
+
+  // The old rule asked to turn past 10° of bearing, with the sun inside a field of 40°.
+  it('asks to raise the phone, not to turn, for a sun within the width', () => {
+    expect(guide(15, 40)).toBe('up');
+    expect(guide(345, 40)).toBe('up');
+    expect(guide(12, -40, upright)).toBe('down');
+  });
+
+  it('says which way to turn for a sun off to a side', () => {
+    expect(guide(60, 10)).toBe('right');
+    expect(guide(300, 10)).toBe('left');
+  });
+
+  it('lets the compass decide for a sun behind the camera', () => {
+    expect(project({ azimuth: 150, altitude: 10 }, pose, view)).toBeNull();
+    expect(guide(150, 10)).toBe('right');
+    expect(guide(210, 10)).toBe('left');
+    // Looking at the ground with the sun ahead and overhead: nothing to turn.
+    const down = cameraPose({ alpha: 0, beta: 20, gamma: 0 });
+    expect(project({ azimuth: 0, altitude: 60 }, down, view)).toBeNull();
+    expect(cameraGuide({ spot: null, clear: upright, turn: 0, lift: 130, fovH: 40 })).toBe('up');
+  });
+
+  it('does not see a sun under the top bar or the foot', () => {
+    // Level and dead ahead it falls at mid-height: under a foot that reaches past it.
+    const tall = clearView({ w: 400, h: 800, top: 60, foot: { w: 400, h: 420 } });
+    expect(guide(0, 0, tall)).toBe('down');
+    const spot = project({ azimuth: 0, altitude: 33 }, pose, view)!;
+    expect(spot.y).toBeLessThan(60);
+    expect(inClear(spot, upright)).toBe(false);
+    expect(guide(0, 33)).toBe('up');
+  });
+
+  it('counts the foot at the side as off screen with the phone lying down', () => {
+    const wide = { w: 844, h: 390, fovH: 65, fovV: 33 };
+    const lying = clearView({ w: 844, h: 390, top: 52, foot: { w: 320, h: 338 } });
+    const spot = project({ azimuth: 20, altitude: 0 }, pose, wide)!;
+    expect(spot.x).toBeGreaterThan(lying.right);
+    expect(spot.x).toBeLessThan(844);
+    expect(guide(20, 0, lying, wide)).toBe('right');
+    expect(guide(350, 0, lying, wide)).toBe('see');
   });
 });
 

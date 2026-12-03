@@ -130,13 +130,55 @@ export function trimPose(pose: CameraPose, deg: number): CameraPose {
  */
 export function labelSpot(
   p: { x: number; y: number },
-  view: { w: number; h: number; top: number },
+  view: { w: number; h: number; top: number; right?: number },
   textW: number,
   gap = 10,
 ): { x: number; y: number; anchor: 'start' | 'end' } {
-  const right = p.x + gap + textW <= view.w - gap;
+  const right = p.x + gap + textW <= (view.right ?? view.w) - gap;
   const above = p.y - gap - 4 >= view.top + 12;
   return { x: right ? p.x + gap : p.x - gap, y: above ? p.y - gap - 4 : p.y + gap + 14, anchor: right ? 'start' : 'end' };
+}
+
+/** The part of the screen nothing covers: where a thing is «on screen». */
+export interface ClearView {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/**
+ * What the top bar and the foot leave free. The foot spans the screen under
+ * the sky with the phone upright and takes height; with the phone lying down
+ * it stands at the far side (narrower than the screen) and takes width.
+ */
+export function clearView(q: { w: number; h: number; top: number; foot: { w: number; h: number } }): ClearView {
+  const aside = q.foot.w > 0 && q.foot.w < q.w - 1;
+  return { left: 0, top: q.top, right: aside ? q.w - q.foot.w : q.w, bottom: aside ? q.h : q.h - q.foot.h };
+}
+
+export const inClear = (p: { x: number; y: number }, c: ClearView) => p.x >= c.left && p.x <= c.right && p.y >= c.top && p.y <= c.bottom;
+
+export type CameraGuide = 'see' | 'left' | 'right' | 'up' | 'down';
+
+/**
+ * What the camera's one sentence says: the sun is in the clear, or which way
+ * to move the phone to bring it there. The screen decides, not a fixed
+ * angle: a sun already within the width (10° off with a field of 40°) asks
+ * to raise or lower the phone, not to turn; one off to a side says which
+ * side. Behind the camera (`spot` null) the compass decides: `turn` is the
+ * way from where the camera looks to the sun (`turnBetween`, negative to
+ * the left), `lift` the sun's height over the camera's tilt.
+ */
+export function cameraGuide(q: { spot: { x: number; y: number } | null; clear: ClearView; turn: number; lift: number; fovH: number }): CameraGuide {
+  const { spot, clear } = q;
+  if (spot) {
+    if (spot.x < clear.left) return 'left';
+    if (spot.x > clear.right) return 'right';
+    return spot.y < clear.top ? 'up' : spot.y > clear.bottom ? 'down' : 'see';
+  }
+  if (Math.abs(q.turn) > q.fovH / 2) return q.turn < 0 ? 'left' : 'right';
+  return q.lift >= 0 ? 'up' : 'down';
 }
 
 /**

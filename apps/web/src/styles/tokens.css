@@ -1147,6 +1147,8 @@
     --sun-arc: var(--text-color);
     --sun-glare: color-mix(in oklch, var(--text-color) 5%, transparent);
     --sun-glare-on: color-mix(in oklch, var(--text-color) 11%, transparent);
+    /* What the stage has ahead, hatched: told from the audience's wash by its drawing, not by a tone. */
+    --sun-hatch: color-mix(in oklch, var(--text-color) 38%, transparent);
     --sun-plan: 21rem;
     --sun-plan-text: 0.6875rem; /* in the plan's own units: 11 of its 312 */
     /* Over the camera: white ink with a soft shade, readable on any sky. */
@@ -1155,6 +1157,8 @@
     --sun-cam-shade: color-mix(in oklch, var(--black) 55%, transparent);
     --sun-cam-veil: color-mix(in oklch, var(--black) 40%, transparent);
     --sun-cam-glow: 0 0 0.375rem var(--sun-cam-shade);
+    /* The camera's foot at the side, with the phone lying down. */
+    --sun-cam-aside: min(20rem, 42%);
 
     /* ============================================================ */
     /* INTERACTIVE STATES                                             */

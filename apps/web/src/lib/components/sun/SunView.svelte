@@ -13,13 +13,15 @@
    * - The hour: a slider that moves the sun, and the day's moments as
    *   buttons that take it there.
    * - What Hour proposes (`Proposal`): the nearest turn that leaves the sun
-   *   at one side all through.
+   *   at one side all through. By the name of its wind when the wind
+   *   changes, else as the turn it is. Never on a start time nobody gave.
    *
    * Where the audience looks is saved on the performance (`audience_facing`).
    * The sun is computed here, on the device (`$lib/sun`); the server only
    * says where the venue is (`/api/performances/:id/sun`). Without that, the
    * phone may use where it is, once, and keep it in memory.
    */
+  import { untrack } from 'svelte';
   import { createQuery } from '@tanstack/svelte-query';
   import { fetchJSON } from '$lib/api';
   import { ownedStore } from '$lib/owned-store.svelte';
@@ -28,17 +30,16 @@
   import {
     bearingFrom,
     bearingGap,
-    defaultStart,
     polar,
     readSun,
+    showSpan,
     showSun,
-    sideFacing,
+    sideTurn,
     sunArc,
     sunDay,
     sunMarks,
     sunWindow,
     SUNSET_ALT,
-    turnBetween,
     windOf,
     type SunPoint,
     type SunRead,
@@ -72,6 +73,7 @@
 
   let { performanceId, placeKey, day, tz, loadInAt, startAt, loadOutAt, facing, canEdit, onfacing, locale }: Props = $props();
   const t = tHere();
+  const uid = $props.id();
 
   type Place = { point: { lat: number; lng: number } | null; from: 'directory' | 'address' | 'city' | null };
   const placeQuery = createQuery(
@@ -109,12 +111,11 @@
 
   let ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
   let sunToday = $derived(point ? sunDay(day, point.lat, point.lng) : null);
-  // Without a start time: 20h in the venue's clock.
-  let startMs = $derived(ms(startAt) ?? defaultStart(day, tz));
+  /** What the verdict covers: the performance alone (nobody sits there during the load-in). Without a start time, 20h, said. */
+  let show = $derived(showSpan({ day, tz, startMs: ms(startAt), endMs: ms(loadOutAt) }));
+  let startMs = $derived(show.from);
   /** What the slider and the plan cover: from the load-in to the end (or a near sunset). */
   let win = $derived(sunWindow({ loadInMs: ms(loadInAt), startMs, endMs: ms(loadOutAt), setMs: sunToday?.set ?? null }));
-  /** What the verdict covers: the performance alone. Nobody sits there during the load-in. */
-  let show = $derived(sunWindow({ loadInMs: null, startMs, endMs: ms(loadOutAt), setMs: null }));
 
   // The hour to read: the start until the person slides it.
   let picked = $state<number | null>(null);
@@ -124,32 +125,57 @@
   let dragFacing = $state<number | null>(null);
   // Sent and not yet back: the plan stays where it was left, not where it was.
   let sentFacing = $state<number | null>(null);
+  /** Saves on their way. The plan follows what is saved again when the last one is back. */
+  let flights = $state(0);
+  /** Which performance the saves on their way belong to: one that answers after another was opened says nothing here. */
+  let epoch = 0;
   $effect(() => {
-    if (sentFacing != null && facing === sentFacing) sentFacing = null;
+    if (sentFacing != null && !flights && facing === sentFacing) sentFacing = null;
   });
   let shownFacing = $derived(dragFacing ?? sentFacing ?? facing);
-  function send(deg: number) {
-    // Back to the saved value: nothing to send, and nothing pending to wait for.
-    if (deg === facing) return void (sentFacing = null);
+  /** Saves where the audience looks. Answers whether it was saved (the camera says so only then). */
+  function send(deg: number): Promise<boolean> {
+    // A turn in steps not yet saved gives way: this is the last word.
+    if (turnTimer) clearTimeout(turnTimer);
+    turnTimer = null;
+    dragFacing = null;
+    // Back to the saved value with nothing on its way: nothing to send. With a save on its way it goes too, or that one would win.
+    if (deg === facing && !flights) {
+      sentFacing = null;
+      return Promise.resolve(true);
+    }
     sentFacing = deg;
-    onfacing(deg).catch(() => {
+    flights++;
+    const mine = epoch;
+    return onfacing(deg).then(
+      () => true,
+      () => false,
+    ).then((ok) => {
+      if (mine !== epoch) return ok;
+      flights--;
       // Not saved: the plan goes back to what is saved (the toast says why).
-      if (sentFacing === deg) sentFacing = null;
+      if (!ok && sentFacing === deg) sentFacing = null;
+      return ok;
     });
   }
 
   const hm = (atMsValue: number) => hourMark(timeInTz(new Date(atMsValue).toISOString(), tz));
+  /** Where the sun is («bajo al oeste») and where someone looks («mira al oeste»): two forms in French and English. */
   const dirOf = (azimuth: number) => t(`sun.dir.${windOf(azimuth)}`, locale);
+  const toOf = (azimuth: number) => t(`sun.to.${windOf(azimuth)}`, locale);
   const isUp = (alt: number) => alt > SUNSET_ALT;
 
   // ── The verdict: the performance, start to end ─────────────────────────
   let verdict = $derived(
-    point ? showSun({ fromMs: show.from, toMs: show.to, lat: point.lat, lng: point.lng, facing: shownFacing, setMs: sunToday?.set ?? null }) : null,
+    point
+      ? showSun({ fromMs: show.from, toMs: show.to, lat: point.lat, lng: point.lng, facing: shownFacing, setMs: sunToday?.set ?? null, riseMs: sunToday?.rise ?? null })
+      : null,
   );
   let sentence = $derived.by(() => {
     if (!verdict) return '';
     if (verdict.light === 'night') {
-      if (sunToday?.set != null && sunToday.set <= show.from) return t('sun.show_night_set', locale, { set: hm(sunToday.set) });
+      // The sunset within the first minute is still a night (`showSun`).
+      if (sunToday?.set != null && sunToday.set <= show.from + 60_000) return t('sun.show_night_set', locale, { set: hm(sunToday.set) });
       if (sunToday?.rise != null && sunToday.rise >= show.to) return t('sun.show_night_rise', locale, { rise: hm(sunToday.rise) });
       return t('sun.show_night', locale);
     }
@@ -157,17 +183,23 @@
     if (shownFacing == null) return t('sun.show_low_unset', locale, { dir: dirOf(verdict.low!.azimuth) });
     if (!verdict.glare.length) return t('sun.show_side', locale);
     return verdict.glare
-      .map((g) => t(`sun.show_${g.side}${g.whole ? '_whole' : g.untilSet ? '_set' : ''}`, locale, { from: hm(g.from), until: hm(g.until) }))
+      .map((g) => t(`sun.show_${g.side}${g.whole ? '_whole' : g.fromRise ? '_rise' : g.untilSet ? '_set' : ''}`, locale, { from: hm(g.from), until: hm(g.until) }))
       .join(' ');
   });
 
-  /** What Hour proposes: the nearest turn that leaves the low sun at one side. Not while the plan turns. */
+  /**
+   * What Hour proposes: the nearest turn that leaves the low sun at one side.
+   * It follows the plan as it turns (hiding it at each step made everything
+   * under it jump), and says nothing on a start time nobody gave.
+   */
   let fix = $derived.by(() => {
-    if (!canEdit || !verdict?.low || !verdict.glare.length || shownFacing == null || dragFacing != null) return null;
-    const to = sideFacing(verdict.low, shownFacing);
-    if (to == null) return null;
-    const turn = turnBetween(shownFacing, to);
-    return { to, what: t('sun.fix_what', locale, { dir: dirOf(to) }), why: t(turn < 0 ? 'sun.fix_left' : 'sun.fix_right', locale, { deg: Math.max(5, Math.round(Math.abs(turn) / 5) * 5) }) };
+    if (!canEdit || show.assumed || !verdict?.low || !verdict.glare.length || shownFacing == null) return null;
+    const turn = sideTurn(verdict.low, shownFacing);
+    if (!turn) return null;
+    const q = { deg: turn.deg, dir: toOf(turn.to) };
+    return turn.named
+      ? { to: turn.to, what: t('sun.fix_what', locale, q), why: t(turn.hand === 'left' ? 'sun.fix_left' : 'sun.fix_right', locale, q) }
+      : { to: turn.to, what: t(turn.hand === 'left' ? 'sun.fix_turn_left' : 'sun.fix_turn_right', locale, q), why: t('sun.fix_turn_why', locale) };
   });
 
   // ── The sun at the hour of the slider ──────────────────────────────────
@@ -239,6 +271,8 @@
   /** The stage's place ahead of the audience, in the turned drawing (y up is ahead). */
   const STAGE_Y = -35;
   const KNOB_Y = -66;
+  /** The knob takes the finger over 48 of the plan's 312 units: 44 px and more down to a plan 286 px wide (a 320 px phone). */
+  const KNOB_REACH = 24;
   // «Escena» and «Público», upright beside their drawing: to its right, or under it when that is where its side is.
   let words = $derived.by(() => {
     const f = (shownFacing ?? 0) * RAD;
@@ -284,7 +318,11 @@
     return bearingFrom(dx, dy);
   }
   function down(e: PointerEvent) {
-    if (!canEdit) return;
+    // The main button only: a right click opens its menu, it turns nothing.
+    if (!canEdit || e.button !== 0) return;
+    // A turn in steps still waiting to be saved goes on under the finger: its timer would save mid-drag.
+    if (turnTimer) clearTimeout(turnTimer);
+    turnTimer = null;
     dragging = true;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
     e.preventDefault();
@@ -297,20 +335,44 @@
   function up() {
     if (!dragging) return;
     dragging = false;
-    if (dragFacing != null) send(dragFacing);
+    if (dragFacing != null) void send(dragFacing);
+    dragFacing = null;
+  }
+  /** The browser took the finger away (a scroll, a call): the turn was not finished, nothing is saved. */
+  function cancel() {
+    if (!dragging) return;
+    dragging = false;
     dragFacing = null;
   }
   let turnTimer: ReturnType<typeof setTimeout> | null = null;
   /** A step with the arrows or a button: several in a row are saved once, when they stop. */
   function turn(deg: number) {
-    if (!canEdit) return;
+    if (!canEdit || dragging) return;
     dragFacing = ((((shownFacing ?? 0) + deg) % 360) + 360) % 360;
     if (turnTimer) clearTimeout(turnTimer);
     turnTimer = setTimeout(() => {
-      if (dragFacing != null) send(dragFacing);
-      dragFacing = null;
+      turnTimer = null;
+      if (dragFacing != null && !dragging) void send(dragFacing);
     }, 600);
   }
+  // Another performance in the same sheet, or the sheet closed: nothing of this one stays. Its
+  // hour, a turn still waiting (saved there it would land on the other performance), the camera.
+  $effect.pre(() => {
+    void performanceId;
+    return () => {
+      if (turnTimer) clearTimeout(turnTimer);
+      turnTimer = null;
+      epoch++;
+      untrack(() => {
+        dragging = false;
+        dragFacing = null;
+        sentFacing = null;
+        flights = 0;
+        picked = null;
+        looking = false;
+      });
+    };
+  });
   function key(e: KeyboardEvent) {
     const step = e.shiftKey ? 15 : 5;
     const d = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? step : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -step : 0;
@@ -353,6 +415,7 @@
   {:else}
     <div class="sun__head">
       <p class="sun__say" data-testid="sun-say" aria-live="polite">{sentence}</p>
+      {#if show.assumed}<p class="sun__quiet" data-testid="sun-no-start">{t('sun.no_start', locale, { at: hm(show.from) })}</p>{/if}
       {#if shownFacing == null && canEdit && verdict?.light === 'low'}
         <p class="sun__quiet">{t('sun.facing_hint', locale)}</p>
       {/if}
@@ -361,23 +424,30 @@
     <div class="sun__body">
       <div class="sun__plan">
         <svg bind:this={svgEl} viewBox="-156 -130 312 260" class="sun__svg" role="group" aria-label={t('sun.plan', locale)}>
+          <defs>
+            <pattern id="{uid}-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line class="sun__hatch" x1="0" y1="0" x2="0" y2="7" />
+            </pattern>
+          </defs>
           <g aria-hidden="true">
             <circle class="sun__rim" r={R} />
             {#each winds as w (w.key)}
               <text class="sun__wind" class:sun__wind--n={w.key === 'n'} x={w.x} y={w.y} text-anchor="middle" dominant-baseline="middle">{t(`sun.${w.key}`, locale)}</text>
             {/each}
 
-            <!-- What the audience has ahead: a low sun in here is in their eyes. What the stage has ahead only shows with the sun in it. -->
+            <!-- What the audience has ahead: a low sun in here is in their eyes. What the stage has ahead only shows with the
+                 sun in it, hatched: it is behind the audience and must not read as theirs (the legend under the plan names it). -->
             <g class="sun__figure" class:is-unset={shownFacing == null} transform={`rotate(${shownFacing ?? 0})`}>
               <path class="sun__fan" class:is-lit={read?.side === 'audience'} d={FAN} />
-              {#if read?.side === 'stage'}<path class="sun__fan is-lit" d={FAN} transform="rotate(180)" />{/if}
+              {#if read?.side === 'stage'}
+                <path class="sun__fan sun__fan--stage" d={FAN} transform="rotate(180)" style:fill={`url(#${uid}-hatch)`} data-testid="sun-fan-stage" />
+              {/if}
               <rect class="sun__stage" x="-20" y={STAGE_Y - 5} width="40" height="10" rx="2" />
               <path class="sun__rows" d={ROWS} />
             </g>
-            {#if shownFacing != null}
-              <text class="sun__word" x={words.stage.x} y={words.stage.y} text-anchor={words.stage.anchor}>{t('sun.stage', locale)}</text>
-              <text class="sun__word" x={words.crowd.x} y={words.crowd.y} text-anchor={words.crowd.anchor}>{t('sun.audience', locale)}</text>
-            {/if}
+            <!-- Said without a saved direction too, faint as the figure: the drawing names its two halves from the first look. -->
+            <text class="sun__word" class:is-unset={shownFacing == null} x={words.stage.x} y={words.stage.y} text-anchor={words.stage.anchor}>{t('sun.stage', locale)}</text>
+            <text class="sun__word" class:is-unset={shownFacing == null} x={words.crowd.x} y={words.crowd.y} text-anchor={words.crowd.anchor}>{t('sun.audience', locale)}</text>
 
             <!-- The sun's way round the site: thin from the load-in, thick through the performance. -->
             {#if dayArc.length}<path class="sun__way" d={pathOf(dayArc)} />{/if}
@@ -406,22 +476,22 @@
                 aria-valuemin={0}
                 aria-valuemax={359}
                 aria-valuenow={shownFacing ?? undefined}
-                aria-valuetext={shownFacing != null ? t('sun.facing_value', locale, { dir: dirOf(shownFacing) }) : undefined}
+                aria-valuetext={shownFacing != null ? t('sun.facing_value', locale, { dir: toOf(shownFacing) }) : undefined}
                 data-testid="sun-knob"
                 onpointerdown={down}
                 onpointermove={move}
                 onpointerup={up}
-                onpointercancel={up}
+                onpointercancel={cancel}
                 onkeydown={key}
               >
-                <circle class="sun__knob-reach" cy={KNOB_Y} r="20" />
+                <circle class="sun__knob-reach" cy={KNOB_Y} r={KNOB_REACH} />
                 <circle class="sun__knob-dot" cy={KNOB_Y} r="9" />
                 <path class="sun__knob-mark" d={`M-2 ${KNOB_Y - 3.2}L-5 ${KNOB_Y}L-2 ${KNOB_Y + 3.2}M2 ${KNOB_Y - 3.2}L5 ${KNOB_Y}L2 ${KNOB_Y + 3.2}`} />
               </g>
             </g>
           {/if}
         </svg>
-        {#if shownFacing != null}<p class="sun__legend" data-testid="sun-legend">{t('sun.fan_legend', locale)}</p>{/if}
+        <p class="sun__legend" data-testid="sun-legend">{t(read?.side === 'stage' ? 'sun.fan_legend_stage' : 'sun.fan_legend', locale)}</p>
 
         <div class="sun__turn">
           {#if canEdit}
@@ -430,7 +500,7 @@
             </Button>
           {/if}
           <p class="sun__turn-say" data-testid="sun-facing">
-            {shownFacing != null ? t('sun.facing_value', locale, { dir: dirOf(shownFacing) }) : t(canEdit ? 'sun.facing_ask' : 'sun.facing_unset', locale)}
+            {shownFacing != null ? t('sun.facing_value', locale, { dir: toOf(shownFacing) }) : t(canEdit ? 'sun.facing_ask' : 'sun.facing_unset', locale)}
           </p>
           {#if canEdit}
             <Button variant="secondary" size="s" label={t('sun.turn_right', locale)} onclick={() => turn(15)}>
@@ -443,7 +513,7 @@
       <div class="sun__side">
         {#if fix}
           {@const to = fix.to}
-          <Proposal what={fix.what} {locale} shape="block" data-testid="sun-fix" onclick={() => send(to)}>
+          <Proposal what={fix.what} {locale} shape="block" data-testid="sun-fix" onclick={() => void send(to)}>
             <span class="sun__fix-what">{fix.what}</span>
             <span class="sun__fix-why">{fix.why}</span>
           </Proposal>
@@ -585,7 +655,8 @@
       font-weight: 600;
     }
 
-    .sun__figure.is-unset {
+    .sun__figure.is-unset,
+    .sun__word.is-unset {
       opacity: var(--disabled-opacity);
     }
 
@@ -595,6 +666,17 @@
 
     .sun__fan.is-lit {
       fill: var(--sun-glare-on);
+    }
+
+    /* What the stage has ahead: hatched and edged, so it is told from the audience's by more than a darker grey. */
+    .sun__fan--stage {
+      stroke: var(--sun-hatch);
+      stroke-width: var(--line-hairline);
+    }
+
+    .sun__hatch {
+      stroke: var(--sun-hatch);
+      stroke-width: var(--line-thin);
     }
 
     .sun__sunray {
@@ -806,12 +888,15 @@
       display: flex;
       gap: var(--space-s);
     }
-  }
-  /* The grey fan says its name: what the audience has ahead (Marco, 03-12). */
-  .sun__legend {
-    margin: 0;
-    font-size: var(--text-s);
-    color: var(--text-muted);
-    text-align: center;
+
+    /* The fan says its name: what the audience has ahead, or the stage (Marco, 03-12). */
+    .sun__legend {
+      margin: 0;
+      inline-size: min(100%, var(--sun-plan));
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      text-align: center;
+      text-wrap: balance;
+    }
   }
 </style>
