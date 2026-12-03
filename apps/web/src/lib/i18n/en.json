@@ -1265,6 +1265,7 @@
   "roadsheet.role_venue": "venue",
   "roadsheet.role_performer": "performer",
   "roadsheet.role_tech_manager": "tech manager",
+  "roadsheet.role_wall": "dressing-room screen",
   "crew.role_performer": "performer",
   "crew.role_director": "director",
   "crew.role_stage_manager": "stage manager",
@@ -3848,6 +3849,7 @@
   "roadsheet.hint_venue": "Schedule, tech and materials",
   "roadsheet.hint_performer": "Also: travel and hotel",
   "roadsheet.hint_tech_manager": "Also: travel, rider and phone numbers",
+  "roadsheet.hint_wall": "Only the running order, for a tablet",
   "roadsheet.personal_heading": "To one person · can say «I’m running late»",
   "pass.shared_note": "Note for whoever receives the sheet",
   "pass.shared_note_hint": "It appears on every shared link.",
@@ -4837,5 +4839,15 @@
   "sun.outdoor_project_hint": "Street performances: their sheet shows the sun.",
   "sun.outdoor_follow": "As the show.",
   "sun.outdoor_on_here": "This one goes outdoors though the show is an indoor one.",
-  "sun.outdoor_off_here": "This one is indoors though the show is a street one."
+  "sun.outdoor_off_here": "This one is indoors though the show is a street one.",
+  "wall.open": "Dressing-room screen",
+  "wall.open_hint": "The day in large type, for a tablet in the dressing room",
+  "wall.back": "Back to the sheet",
+  "wall.now": "Now",
+  "wall.next": "Next",
+  "wall.done": "The day is done",
+  "wall.awake_tap": "Tap the screen to keep it on",
+  "wall.awake_denied": "The system won't keep the screen on",
+  "wall.folded_one": "1 earlier stop",
+  "wall.folded": "{n} earlier stops"
 }

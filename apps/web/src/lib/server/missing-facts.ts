@@ -13,6 +13,7 @@
  */
 
 import { PostgrestError, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { sheetLinksLive } from '$lib/roadsheet-wall';
 
 export interface MissingFacts {
   has_bolo: boolean | null;
@@ -51,8 +52,11 @@ async function fetchRoadsheetCounts(
     near.map((r) =>
       r.status !== 'confirmed'
         ? null
-        : pgPostRpc<{ expires_at: string | null }>(env, 'list_roadsheet_shares', jwt, { p_performance_id: r.id }).then(
-            (s) => s.data.filter((l) => !l.expires_at || Date.parse(l.expires_at) > now.getTime()).length,
+        : pgPostRpc<{ role?: string; expires_at: string | null }>(env, 'list_roadsheet_shares', jwt, {
+            p_performance_id: r.id,
+          }).then(
+            // Live and not the screen's (ADR-329), as the batched count.
+            (s) => sheetLinksLive(s.data, now),
             () => null,
           ),
     ),

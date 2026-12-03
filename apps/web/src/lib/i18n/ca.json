@@ -1265,6 +1265,7 @@
   "roadsheet.role_venue": "sala",
   "roadsheet.role_performer": "intèrpret",
   "roadsheet.role_tech_manager": "direcció tècnica",
+  "roadsheet.role_wall": "pantalla de camerino",
   "crew.role_performer": "intèrpret",
   "crew.role_director": "direcció",
   "crew.role_stage_manager": "regidoria",
@@ -3848,6 +3849,7 @@
   "roadsheet.hint_venue": "Horaris, tècnica i materials",
   "roadsheet.hint_performer": "A més: viatge i hotel",
   "roadsheet.hint_tech_manager": "A més: viatge, rider i telèfons",
+  "roadsheet.hint_wall": "Només l’escaleta, per a una tauleta",
   "roadsheet.personal_heading": "A una persona · pot avisar «Arribo tard»",
   "pass.shared_note": "Nota per a qui rep el full",
   "pass.shared_note_hint": "Surt a tots els enllaços compartits.",
@@ -4837,5 +4839,15 @@
   "sun.outdoor_project_hint": "Funcions de carrer: la seva fitxa ensenya el sol.",
   "sun.outdoor_follow": "Com l'espectacle.",
   "sun.outdoor_on_here": "Aquesta funció surt al carrer encara que l'espectacle sigui de sala.",
-  "sun.outdoor_off_here": "Aquesta funció és en sala encara que l'espectacle sigui de carrer."
+  "sun.outdoor_off_here": "Aquesta funció és en sala encara que l'espectacle sigui de carrer.",
+  "wall.open": "Pantalla de camerino",
+  "wall.open_hint": "El dia en gran, per a una tauleta al camerino",
+  "wall.back": "Tornar al full",
+  "wall.now": "Ara",
+  "wall.next": "Següent",
+  "wall.done": "El dia s’ha acabat",
+  "wall.awake_tap": "Toca la pantalla perquè no s’apagui",
+  "wall.awake_denied": "El sistema no deixa mantenir la pantalla encesa",
+  "wall.folded_one": "1 parada abans",
+  "wall.folded": "{n} parades abans"
 }

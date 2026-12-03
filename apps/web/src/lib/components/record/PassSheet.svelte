@@ -30,16 +30,14 @@
   import RecordPass, { passToneVar, type PassAct } from './RecordPass.svelte';
   import { dayLabel, dualTime, hourMark, localeDayMonth, viewerTimeZone } from '$lib/datetime';
   import { dayKeyInTz } from '$lib/planner';
-  import { stageRoute } from '$lib/travel-stage';
   import { LOCALE_TAG, appLocale, t, type Locale } from '$lib/i18n';
   import { performanceStatusLabel, performanceStatusTone } from '$lib/performance';
   import { materialHost, type Roadsheet, type RoadsheetTrip } from '$lib/roadsheet';
-  import { nowLineIndex, roadsheetDay, type RoadsheetDayPoint } from '$lib/roadsheet-day';
+  import { nowLineIndex, pointWord, roadsheetDay, type RoadsheetDayPoint } from '$lib/roadsheet-day';
   import { MAPS_APP_NAME, mapsHref, telHref, venueCall } from '$lib/ahora';
   import { mapsPref } from '$lib/maps-app.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { firstName } from '$lib/acquaintance';
-  import { momentWordKey } from '$lib/month-events';
   import { foldKeeps, jsonSummary, passEyebrow, passFigure, peopleSummary, showStartAt } from '$lib/pass-read';
   import type { VenueContact } from '$lib/venue';
   import { safeHref } from '$lib/utils/safe-url';
@@ -173,15 +171,8 @@
   function tripWay(trip: RoadsheetTrip): string {
     return [trip.origin_city, trip.destination_city].filter(Boolean).join(' → ') || trip.title || t('planner.kind_travel_day', locale);
   }
-  const cap = (s: string) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
 
-  function pointWord(p: RoadsheetDayPoint): string {
-    if (p.of === 'stage') {
-      const way = stageRoute(p.stage);
-      return cap(t(`planner.mode_${p.stage.mode}`, locale)) + (way ? ` · ${way}` : '');
-    }
-    return cap(p.label?.trim() || (p.key ? t(momentWordKey(p.key), locale) : ''));
-  }
+  const say = (key: string) => t(key, locale);
 
   /** 121 B: «cambiado hoy a las 15:50 · antes 16:00», on the day's clock. */
   function movedWord(p: Extract<RoadsheetDayPoint, { of: 'moment' }>): string | null {
@@ -305,7 +296,7 @@
                 {#if time.secondary}<span class="ps__muted">{t('roadsheet.time_yours', locale, { time: time.secondary })}</span>{/if}
               </span>
               <span class="ps__what">
-                <span class="ps__word">{pointWord(p)}</span>
+                <span class="ps__word">{pointWord(p, say)}</span>
                 {#if p.of === 'moment' && p.ends_at}
                   <span class="ps__muted">{t('ahora.until', locale, { time: hour(p.ends_at, venueTz) })}</span>
                 {/if}

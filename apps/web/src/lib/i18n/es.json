@@ -1265,6 +1265,7 @@
   "roadsheet.role_venue": "sala",
   "roadsheet.role_performer": "intérprete",
   "roadsheet.role_tech_manager": "dirección técnica",
+  "roadsheet.role_wall": "pantalla de camerino",
   "crew.role_performer": "intérprete",
   "crew.role_director": "dirección",
   "crew.role_stage_manager": "regidoría",
@@ -3848,6 +3849,7 @@
   "roadsheet.hint_venue": "Horarios, técnica y materiales",
   "roadsheet.hint_performer": "Además: viaje y hotel",
   "roadsheet.hint_tech_manager": "Además: viaje, rider y teléfonos",
+  "roadsheet.hint_wall": "Solo la escaleta, para una tableta",
   "roadsheet.personal_heading": "A una persona · puede avisar «Llego tarde»",
   "pass.shared_note": "Nota para quien recibe la hoja",
   "pass.shared_note_hint": "Sale en todos los enlaces compartidos.",
@@ -4837,5 +4839,15 @@
   "sun.outdoor_project_hint": "Funciones de calle: su ficha enseña el sol.",
   "sun.outdoor_follow": "Como el espectáculo.",
   "sun.outdoor_on_here": "Esta función sale a la calle aunque el espectáculo sea de sala.",
-  "sun.outdoor_off_here": "Esta función es en sala aunque el espectáculo sea de calle."
+  "sun.outdoor_off_here": "Esta función es en sala aunque el espectáculo sea de calle.",
+  "wall.open": "Pantalla de camerino",
+  "wall.open_hint": "El día en grande, para una tableta en el camerino",
+  "wall.back": "Volver a la hoja",
+  "wall.now": "Ahora",
+  "wall.next": "Siguiente",
+  "wall.done": "El día ha terminado",
+  "wall.awake_tap": "Toca la pantalla para que no se apague",
+  "wall.awake_denied": "El sistema no deja mantener la pantalla encendida",
+  "wall.folded_one": "1 parada antes",
+  "wall.folded": "{n} paradas antes"
 }

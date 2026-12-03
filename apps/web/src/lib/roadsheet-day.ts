@@ -5,9 +5,10 @@
  * so the endpoint's module stays free of the calendar vocabulary.
  */
 
-import { MOMENT_KEYS, type MomentKey } from './month-events';
+import { MOMENT_KEYS, momentWordKey, type MomentKey } from './month-events';
 import { dayKeyInTz } from './planner';
 import type { Roadsheet, RoadsheetStage, RoadsheetTrip } from './roadsheet';
+import { stageRoute } from './travel-stage';
 
 /**
  * A point of the sheet's day. The hours come from ONE place, the plan: the
@@ -88,17 +89,37 @@ export function roadsheetDay(sheet: Pick<Roadsheet, 'schedule' | 'travel'>): Roa
  * WHERE THE «NOW» LINE GOES: the index of the first point still ahead, so the
  * line is drawn just before it (`points.length` = after the last). Only on a
  * day the list covers, on the venue's clock: the day of its first point
- * through the day of its last (a show past midnight is still that day). On
- * any other day, null: no line, the sheet is read ahead or after.
+ * through the day its last one ends (a show past midnight is still that day,
+ * and a show from 23h to 0h30 still is at 0h10: review 4 of 214). On any
+ * other day, null: no line, the sheet is read ahead or after.
  */
 export function nowLineIndex(points: readonly RoadsheetDayPoint[], now: Date, tz: string): number | null {
   if (points.length === 0) return null;
   const iso = now.toISOString();
   const today = dayKeyInTz(iso, tz);
   const first = dayKeyInTz(points[0]!.at, tz);
-  const last = dayKeyInTz(points[points.length - 1]!.at, tz);
+  let last = first;
+  for (const p of points) {
+    const end = p.of === 'moment' ? p.ends_at : (p.stage.arrive_at ?? null);
+    const d = dayKeyInTz(end && Date.parse(end) > Date.parse(p.at) ? end : p.at, tz);
+    if (d > last) last = d;
+  }
   if (today < first || today > last) return null;
   const t = now.getTime();
   const i = points.findIndex((p) => Date.parse(p.at) > t);
   return i === -1 ? points.length : i;
+}
+
+/**
+ * A point's word, capitalised: what somebody called the moment or its kind's
+ * word, a stage's mode and route («Tren · Barcelona → València»). One source
+ * for the sheet and its dressing-room screen (214). `say` is the caller's `t`.
+ */
+export function pointWord(p: RoadsheetDayPoint, say: (key: string) => string): string {
+  const cap = (s: string) => (s ? s[0]!.toLocaleUpperCase() + s.slice(1) : s);
+  if (p.of === 'stage') {
+    const way = stageRoute(p.stage);
+    return cap(say(`planner.mode_${p.stage.mode}`)) + (way ? ` · ${way}` : '');
+  }
+  return cap(p.label?.trim() || (p.key ? say(momentWordKey(p.key)) : ''));
 }
