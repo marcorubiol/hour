@@ -277,6 +277,29 @@
        the free nights' hatch is ink, not ground, so the two never meet. */
     --month-alt-ground: color-mix(in oklch, var(--text-color) 3%, transparent);
     --gap-hatch: color-mix(in oklch, var(--text-color) 14%, transparent);
+    /* Company closed (MonthGrid & SeasonRows, ADR-332 § 7): one diagonal hatch
+       material shared by both views; whoever draws it puts its own ground under. */
+    --closed-hatch: repeating-linear-gradient(
+      135deg,
+      transparent 0 4px,
+      var(--border-color-light) 4px 5px
+    );
+    /* THE SEASON AS A YEAR (221, ADR-332 § 7): twelve strips in one view.
+       Past months and earlier days dim; marks are ink (a company has no hue,
+       ADR-324). */
+    --season-past-opacity: 0.45;
+    /* THE TOUR'S TRAY (ADR-332 § 1): the sunk ground behind the days of a tour,
+       one token for the Season, the Month and the Agenda. */
+    --tour-tray: var(--bg-light);
+    --season-mark-ink: color-mix(in oklch, var(--text-color) 70%, transparent);
+    --season-mark-other: color-mix(in oklch, var(--text-color) 38%, transparent);
+    --season-cell-block: 1.75rem;
+    --season-cell-block-multi: 1.375rem;
+    --season-mark-block: 0.5625rem;
+    --season-mark-block-multi: 0.4375rem;
+    --season-month-col: 6.5rem;
+    --season-co-col: minmax(6.5rem, 8.5rem);
+    --season-counts-col: minmax(9.5rem, 11.5rem);
     /* THE 1ST STANDS OUT (Marco, 16-11): its month's name a step heavier
        than the numbers, and the border between two months an ink stair. */
     --month-name-weight: 500;
@@ -327,6 +350,9 @@
     /* THE AGENDA'S MEASURE (ADR-211): the drawing's reading column; the Day
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
+    /* ADR-332 § 4: what opens in place brings its margin (notes, steps),
+       beside the column: the column keeps its width and its place. */
+    --agenda-open-margin: 22rem;
 
     /* SUGGESTED — what Hour puts in front of you that is not yours yet: the
        next thing's card, a proposal, a «¿vas?». A semantic tone on --info,
@@ -1201,6 +1227,10 @@
   @media (max-width: 47.999rem) {
     :root {
       --scope-title-max: 8.5rem;
+      --season-cell-block: 1.625rem;
+      --season-cell-block-multi: 1.25rem;
+      --season-month-col: 2.35rem;
+      --season-co-col: 1.65rem;
     }
   }
 
@@ -1461,6 +1491,8 @@
     --tag-green-bg: oklch(93% 0 0); --tag-green-fg: oklch(22% 0 0);
     --tag-purple-bg: oklch(93% 0 0); --tag-purple-fg: oklch(22% 0 0);
     --tag-red-bg: oklch(90% 0 0); --tag-red-fg: oklch(15% 0 0);
+    /* Red turns to ink: a clash keeps a mark of its own (rule 23). */
+    --signal-clash-style: double;
   }
   :root[data-theme="monocromo"][data-mode="dark"] {
     --primary: oklch(92% 0 0);

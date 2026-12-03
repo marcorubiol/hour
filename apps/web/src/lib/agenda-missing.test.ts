@@ -18,7 +18,7 @@ describe('One amber in the Agenda (ADR-236)', () => {
 
   it('that row says what and when in amber; the others, «N por cerrar» in grey with the dot', () => {
     const first = firstDue(rows);
-    expect(agendaWords('b', rows[1].items, first, say)).toEqual([{ text: 'hold · when 2026-11-22', urgent: true }]);
+    expect(agendaWords('b', rows[1].items, first, say)).toEqual([{ text: 'hold · when 2026-11-22', urgent: true, dot: true }]);
     expect(agendaWords('a', rows[0].items, first, say)).toEqual([{ text: '2 to close', urgent: false, dot: true }]);
     expect(agendaWords('c', [], first, say)).toEqual([]);
   });
@@ -26,7 +26,7 @@ describe('One amber in the Agenda (ADR-236)', () => {
   it('the first due row counts what else it has open, in grey', () => {
     const first = firstDue([rows[0]]);
     expect(agendaWords('a', rows[0].items, first, say)).toEqual([
-      { text: 'sheet · when 2026-11-25', urgent: true },
+      { text: 'sheet · when 2026-11-25', urgent: true, dot: true },
       { text: '+1 more', urgent: false },
     ]);
   });

@@ -47,6 +47,7 @@ const CLASH_PIECES = new Set([
   'lib/components/planner/DayBox.svelte',
   'lib/components/planner/CarrilsStrip.svelte',
   'lib/components/planner/PlannerStatus.svelte',
+  'lib/components/planner/SeasonRows.svelte',
   'lib/components/create/CreateEventDialog.svelte',
   'lib/components/record/RecordPass.svelte',
   'routes/h/planner/+page.svelte',

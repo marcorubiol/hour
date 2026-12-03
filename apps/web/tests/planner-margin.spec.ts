@@ -6,9 +6,10 @@ import { forgetConversationsRpc } from './forget';
  * ADR-138 § 6, the Planner's margin (plan § 8.4, phase E3).
  *
  * Lo que fija:
- *   - la Agenda y el Día dicen en el margen el próximo paso de una
- *     conversación y una tarea con fecha, y cada línea abre su sitio; la
- *     conversación no se dibuja en la rejilla;
+ *   - la Agenda y el Día dicen en el margen del día abierto el próximo paso
+ *     de una conversación y una tarea con fecha, y cada línea abre su sitio;
+ *     la conversación no se dibuja en la rejilla ni en las líneas de la
+ *     Agenda (ADR-332 § 4: el margen solo existe con algo abierto);
  *   - el Mes dice un número en ese día, que abre el Día; la Temporada, igual;
  *   - desde la conversación, «Ver en el Planner» abre la Agenda con el
  *     proyecto fijado.
@@ -102,19 +103,14 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
     await waitForLoaded(page);
   }
 
-  /** The Agenda folds a day's steps and notes into «N pasos ›» (P2): open it. */
-  async function unfold(page: Page, iso: string) {
-    const theDay = page.locator(`.ag__day[data-day="${iso}"]`);
-    const fold = theDay.getByTestId('agenda-fold');
-    await expect(fold.or(theDay.getByTestId('planner-steps'))).toBeVisible({ timeout: 15_000 });
-    if (await fold.isVisible()) await fold.click();
-  }
+  /** The day the address names, open in place in the Agenda (ADR-249, ADR-332 § 4). */
+  const openDay = (page: Page, iso: string) => page.locator(`[data-testid="day-open"][data-day="${iso}"]`);
 
-  test('la Agenda dice el paso en el margen del día, y la conversación no entra en la rejilla', async ({ page }) => {
+  test('la Agenda dice el paso en el margen del día abierto, y la conversación no entra en la rejilla', async ({ page }) => {
     test.setTimeout(60_000);
     await open(page, `/h/planner?view=agenda&d=${day}&scope=s:playwright`);
-    const theDay = page.locator(`.ag__day[data-day="${day}"]`);
-    await unfold(page, day);
+    const theDay = openDay(page, day);
+    await expect(theDay).toBeVisible({ timeout: 15_000 });
     const steps = theDay.getByTestId('planner-steps');
     await expect(steps).toContainText(VENUE, { timeout: 15_000 });
     await expect(steps).toContainText(TASK);
@@ -122,19 +118,15 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
       'href',
       new RegExp(`/conversation/${convId}$`),
     );
-    // A day the address names opens in place, in its card (ADR-249, ADR-251):
-    // the steps ride in its foot, and its boxes (the day's grid) do not draw
-    // the conversation. The margin is not the grid.
-    await expect(theDay.getByTestId('day-open')).toBeVisible();
+    // The steps ride in the open day's foot; its boxes (the day's grid) do not draw the conversation.
     await expect(theDay.getByTestId('day-boxes').filter({ hasText: VENUE })).toHaveCount(0);
-    // Folded, it is the Agenda's row again: the step in its margin, not in its rows.
-    // The margin itself folds into «N pasos ›» on every width (P2): open it.
+    // Folded, the margin goes with it (ADR-332 § 4): the list's rows and lines never carry the step.
     await theDay.locator('.dayopen__date').click();
-    await expect(theDay.getByTestId('day-open')).toHaveCount(0);
-    await expect(theDay.locator('.ag__marg').getByTestId('agenda-fold')).toBeVisible();
-    await unfold(page, day);
-    await expect(theDay.locator('.ag__marg').getByTestId('planner-steps')).toContainText(VENUE);
-    await expect(theDay.locator('.ag__rows')).not.toContainText(VENUE);
+    await expect(openDay(page, day)).toHaveCount(0);
+    await expect(page.locator('.ag [data-testid="planner-steps"]')).toHaveCount(0);
+    await expect(
+      page.locator('.ag').locator('[data-testid="agenda-row"], [data-testid="agenda-line"], [data-testid="agenda-tour-line"]').filter({ hasText: VENUE }),
+    ).toHaveCount(0);
   });
 
   test('el Día lo dice en su pie, y la línea abre la conversación', async ({ page }) => {
@@ -178,9 +170,9 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
     // Without a bolo the book opens on today, and its first stretch is this
     // month: on the month's last two days the step lies past it.
     test.skip(day.slice(0, 7) !== new Date().toISOString().slice(0, 7), 'the step falls in next month');
-    await unfold(page, day);
-    await expect(page.locator(`.ag__day[data-day="${day}"]`).getByTestId('planner-steps')).toContainText(VENUE, {
-      timeout: 15_000,
-    });
+    // The step is in the day's margin, which exists with the day open: the address opens it.
+    await page.goto(`${page.url()}&d=${day}`);
+    await waitForLoaded(page);
+    await expect(openDay(page, day).getByTestId('planner-steps')).toContainText(VENUE, { timeout: 15_000 });
   });
 });

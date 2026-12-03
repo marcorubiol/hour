@@ -17,7 +17,7 @@
  *
  * Pure and clock-free: `today` is a parameter; the page reads, this decides.
  */
-import { pulseRows, type PulseInputRows } from './pulse';
+import { pulseRows, timedStages, type PulseInputRows } from './pulse';
 import { notYourTrip } from './day-agenda';
 import { addDaysIso, dayKeyInTz } from './planner';
 import type { Stay } from './stay';
@@ -50,6 +50,12 @@ export interface TourMark {
   point?: Point | null;
   /** The tour line the row itself names (`line:<id>`); a row without one joins its project's lines without owning them. */
   line?: string | null;
+  /** The row it reads (218): the Planner draws the row, not the mark. A hotel night has none. */
+  ref?: { of: 'performance' | 'date'; id: string };
+  /** The city only, never a title (218): a trip's destination, a show's city; null when no row says it. */
+  city?: string | null;
+  /** When it starts (epoch ms): a show's start, a timed date's, a trip's first leg; none for a whole day. */
+  at?: number | null;
 }
 
 export interface TourStripDay {
@@ -107,6 +113,10 @@ export interface TourLine {
 
 const dayDiff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
 const clean = (s: string | null | undefined) => (s ?? '').trim() || null;
+const clock = (iso: string | null | undefined): number | null => {
+  const ms = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(ms) ? ms : null;
+};
 /** A city's name to compare: case and accents folded («València» is «Valencia»). */
 export const cityKey = (s: string | null | undefined): string =>
   (s ?? '').trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
@@ -124,7 +134,12 @@ function pin(lat: number | null | undefined, lng: number | null | undefined): Po
  */
 export function tourMarks(
   input: PulseInputRows,
-  opts: { tourLines?: readonly TourLine[]; stays?: readonly Stay[] } = {},
+  opts: {
+    tourLines?: readonly TourLine[];
+    stays?: readonly Stay[];
+    /** 218: the Planner reads what the scope shows, the trips of others too (Hoy reads only yours). */
+    everyone?: boolean;
+  } = {},
 ): { marks: TourMark[]; names: Map<string, string> } {
   const lines = opts.tourLines ?? [];
   const lineById = new Map(lines.map((l) => [l.id, l]));
@@ -148,24 +163,32 @@ export function tourMarks(
       const p = r.row;
       const keys = keysOf(p.line_id, project?.id);
       if (keys.length === 0) continue;
+      const city = clean(p.city) ?? clean(p.venue?.city);
       marks.push({
         day: p.performed_at.slice(0, 10),
         keys,
         kind: 'performance',
-        label: clean(p.city) ?? clean(p.venue?.city) ?? clean(p.venue_name),
+        label: city ?? clean(p.venue_name),
+        city,
+        ref: { of: 'performance', id: p.id },
         line: own(p.line_id),
         confirmed: performanceStatusFamily(p.status) === 'confirmed',
+        at: clock(p.start_at),
       });
       continue;
     }
     const d = r.row;
-    if (notYourTrip(d, input.me)) continue;
+    if (!opts.everyone && notYourTrip(d, input.me)) continue;
     const keys = keysOf(d.line_id, project?.id);
     if (keys.length === 0) continue;
     const travel = d.kind === 'travel_day' || Boolean(d.stages?.length);
     const kind: TourMark['kind'] = travel ? 'travel' : d.kind === 'day_off' ? 'off' : 'date';
-    const label = travel ? (clean(d.destination_city) ?? clean(d.city)) : (clean(d.city) ?? clean(d.title) ?? clean(d.venue_name));
-    for (const day of dateDays(d, d.venue?.timezone || input.viewerTz)) marks.push({ day, keys, kind, label, line: own(d.line_id) });
+    const city = travel ? (clean(d.destination_city) ?? clean(d.city)) : clean(d.city);
+    const label = travel ? city : (city ?? clean(d.title) ?? clean(d.venue_name));
+    const ref = { of: 'date' as const, id: d.id };
+    const at = d.all_day ? (travel ? clock(timedStages(d)[0]?.depart_at) : null) : clock(d.starts_at);
+    const days = dateDays(d, d.venue?.timezone || input.viewerTz);
+    for (const day of days) marks.push({ day, keys, kind, label, city, ref, line: own(d.line_id), at: day === days[0] ? at : null });
   }
   for (const s of opts.stays ?? []) {
     const keys = keysOf(null, s.project_id);
@@ -573,4 +596,282 @@ export function tourBolosToClose<B extends { project?: { id: string } | null; li
     if (line && b.line_id && b.line_id !== line) return false;
     return b.project?.id === strip.projectId && Boolean(day && day >= first && day <= last) && open(b);
   });
+}
+
+/* ── 218 · LA GIRA EN EL PLANIFICADOR (ADR-332 § 1 y § 2) ─────────────────
+   The same rule, over a whole period and over what the scope shows (the
+   page reads `tourMarks(…, { everyone: true })` with no person axis): a
+   tour line's days, else its project's, with at most `TOUR_GAP_MAX` empty
+   days between them. Read over a season instead of around today, three
+   things tighten, so the season does not chain into one tour:
+   - A ROW WITHOUT A LINE joins a tour line's run only inside its days (and
+     the trip of the eve or of the morning after); it never lengthens it.
+     Over a season, the rows without a line (a meeting at home, a show of
+     its own) chained a whole winter into one tour.
+   - A TOUR HAS A PERFORMANCE and two days with something (a trip, a show, a
+     date); a day off or a hotel night is continuity, never its first or
+     last day. Rehearsals at home or a residency are no tour.
+   - WITHOUT A TOUR LINE, TWO CITIES (the coordinator, 03-12): two days of one
+     show in one city (the Grec, 10 and 11 July) are a ficha of two days, not
+     a tour; a run of the project is a tour only when it goes somewhere else.
+   - ONE TOUR PER ROW: a line's run takes its rows first; the project's run
+     (no tour line, or rows no line run took) only what is left.
+   Inside, a stop is a city (`cityKey`): the days in a row there, one ficha
+   even with two things or two shows a day; between stops, the trips. */
+
+/** The trips of one day to one place (two vans to Zaragoza are one leg). */
+export interface TourLeg {
+  t: 'leg';
+  day: string;
+  /** Where to; null when no row says it. */
+  to: string | null;
+  marks: TourMark[];
+}
+
+/** A city: the days in a row there (`first`…`last`), one ficha whatever they hold. */
+export interface TourStop {
+  t: 'stop';
+  /** The city; null when no row says it (a day off before any city). */
+  city: string | null;
+  first: string;
+  last: string;
+  /** What it holds, by day; no trips (those are legs). */
+  marks: TourMark[];
+}
+
+export type TourPart = TourStop | TourLeg;
+
+export interface PlanTour {
+  t: 'tour';
+  /** `line:<id>` or `project:<id>`. */
+  key: string;
+  /** The tour line's name, else the project's. */
+  name: string | null;
+  projectId: string | null;
+  first: string;
+  last: string;
+  /** Stops and legs in the order they are lived. */
+  parts: TourPart[];
+  /** The cities of its stops, in order, each once per visit (a city it comes back to is said again). */
+  cities: string[];
+  marks: TourMark[];
+}
+
+/** One thing of the period: a tour, or a stop or a trip of no tour. */
+export type PlanEntry = PlanTour | TourPart;
+
+export interface PlanTours {
+  tours: PlanTour[];
+  /** What is no tour's: stops (one city, its days in a row, one project) and trips. */
+  loose: TourPart[];
+  /** Tours and loose parts together, by their first day. */
+  entries: PlanEntry[];
+}
+
+const ACTIVE: ReadonlySet<TourMark['kind']> = new Set(['performance', 'travel', 'date']);
+const projectKeyOf = (m: TourMark) => m.keys.find((k) => k.startsWith('project:')) ?? null;
+const sortedDays = (ms: readonly TourMark[]) => [...new Set(ms.map((m) => m.day))].sort();
+
+/** Sorted days split where more than `TOUR_GAP_MAX` empty days fall between two. */
+function splitRuns(days: readonly string[]): string[][] {
+  const runs: string[][] = [];
+  for (const d of days) {
+    const run = runs[runs.length - 1];
+    if (run && dayDiff(d, run[run.length - 1]) <= TOUR_GAP_MAX + 1) run.push(d);
+    else runs.push([d]);
+  }
+  return runs;
+}
+
+/** The run's span with its continuity trimmed off its ends, or null when it is no tour. */
+function tourSpan(ms: readonly TourMark[]): { first: string; last: string } | null {
+  const active = ms.filter((m) => ACTIVE.has(m.kind));
+  const days = sortedDays(active);
+  if (days.length < 2 || !active.some((m) => m.kind === 'performance')) return null;
+  return { first: days[0], last: days[days.length - 1] };
+}
+
+/** The first day a part holds. */
+export const partFirst = (p: PlanEntry): string => (p.t === 'leg' ? p.day : p.first);
+/** The last day a part holds. */
+export const partLast = (p: PlanEntry): string => (p.t === 'leg' ? p.day : p.last);
+
+/** Stops and legs of a run of marks, in the order they are lived. */
+function tourParts(ms: readonly TourMark[]): TourPart[] {
+  const parts: TourPart[] = [];
+  let here: string | null = null;
+  const toStop = (city: string | null, day: string, marks: TourMark[]) => {
+    const last = parts[parts.length - 1];
+    if (last?.t === 'stop' && cityKey(last.city) === cityKey(city)) {
+      last.last = day;
+      last.marks.push(...marks);
+    } else parts.push({ t: 'stop', city, first: day, last: day, marks: [...marks] });
+    here = city ?? here;
+  };
+  type Step = { leg: boolean; city: string | null; marks: TourMark[]; at: number | null };
+  const earliest = (marks: readonly TourMark[]) => marks.reduce<number | null>((a, m) => (m.at == null ? a : a == null ? m.at : Math.min(a, m.at)), null);
+  for (const day of sortedDays(ms)) {
+    const today = ms.filter((m) => m.day === day);
+    const byCity = new Map<string, TourMark[]>();
+    for (const m of today.filter((x) => x.kind !== 'travel')) {
+      const k = cityKey(m.city ?? here);
+      byCity.set(k, [...(byCity.get(k) ?? []), m]);
+    }
+    const cityOf = (k: string) => byCity.get(k)?.find((m) => m.city)?.city ?? here;
+    const stopStep = (k: string): Step => {
+      const marks = byCity.get(k)!;
+      const city = cityOf(k);
+      byCity.delete(k);
+      return { leg: false, city, marks, at: earliest(marks) };
+    };
+    // Without hours: where you already are first (the last show before the
+    // trip), then each trip, those arriving where something happens that
+    // day first, what happens there after its trip; a city reached with no
+    // trip written, last.
+    const steps: Step[] = [];
+    const hereKey = cityKey(here);
+    if (byCity.has(hereKey)) steps.push(stopStep(hereKey));
+    const legs = new Map<string, TourMark[]>();
+    for (const m of today.filter((x) => x.kind === 'travel')) legs.set(cityKey(m.city), [...(legs.get(cityKey(m.city)) ?? []), m]);
+    const order = [...legs.keys()].sort((a, b) => Number(byCity.has(b)) - Number(byCity.has(a)));
+    for (const k of order) {
+      const marks = legs.get(k)!;
+      const leg: Step = { leg: true, city: marks.find((m) => m.city)?.city ?? null, marks, at: earliest(marks) };
+      steps.push(leg);
+      if (byCity.has(k)) {
+        const stop = stopStep(k);
+        // What happens where a trip arrives comes after that trip.
+        steps.push({ ...stop, at: stop.at != null && leg.at != null ? Math.max(stop.at, leg.at) : stop.at });
+      }
+    }
+    for (const k of [...byCity.keys()]) steps.push(stopStep(k));
+    // With every hour known, the hours order the day (a morning trip before
+    // the evening show of the city you left); ties keep the order above.
+    if (steps.length > 1 && steps.every((x) => x.at != null)) steps.sort((a, b) => a.at! - b.at!);
+    for (const x of steps) {
+      if (!x.leg) toStop(x.city, day, x.marks);
+      else {
+        parts.push({ t: 'leg', day, to: x.city, marks: x.marks });
+        here = x.city ?? here;
+      }
+    }
+  }
+  return parts;
+}
+
+/**
+ * What no tour took: a stop per city and day (two shows of two projects in
+ * one city, one ficha), its days in a row while it is one project's; a trip
+ * per day and place.
+ */
+function looseParts(ms: readonly TourMark[]): TourPart[] {
+  const parts: TourPart[] = [];
+  const open = new Map<string, { stop: TourStop; project: string | null }>();
+  for (const day of sortedDays(ms)) {
+    const today = ms.filter((m) => m.day === day);
+    const legs = new Map<string, TourMark[]>();
+    for (const m of today.filter((x) => x.kind === 'travel')) legs.set(cityKey(m.city), [...(legs.get(cityKey(m.city)) ?? []), m]);
+    for (const marks of legs.values()) parts.push({ t: 'leg', day, to: marks.find((m) => m.city)?.city ?? null, marks });
+    const byCity = new Map<string, TourMark[]>();
+    for (const m of today.filter((x) => x.kind !== 'travel')) {
+      const k = cityKey(m.city ?? m.label);
+      byCity.set(k, [...(byCity.get(k) ?? []), m]);
+    }
+    for (const [k, marks] of byCity) {
+      const projects = new Set(marks.map(projectKeyOf));
+      const project = projects.size === 1 ? [...projects][0]! : null;
+      const prev = open.get(k);
+      if (prev && project && prev.project === project && dayDiff(day, prev.stop.last) === 1) {
+        prev.stop.last = day;
+        prev.stop.marks.push(...marks);
+        continue;
+      }
+      const stop: TourStop = { t: 'stop', city: marks.find((m) => m.city)?.city ?? null, first: day, last: day, marks: [...marks] };
+      open.set(k, { stop, project });
+      parts.push(stop);
+    }
+  }
+  return parts;
+}
+
+/**
+ * The tours of a period and what is no tour's (ADR-332 § 1): the Agenda's
+ * three distances, the Month's strip, the Route and the Season read this.
+ * `marks` are `tourMarks(…, { everyone: true })` of the rows on screen;
+ * hotel nights are left out (continuity only, and the Planner reads none).
+ */
+export function planTours(marks: readonly TourMark[], names: ReadonlyMap<string, string> = new Map()): PlanTours {
+  const pool = marks.filter((m) => m.kind !== 'stay');
+  const claimed = new Set<TourMark>();
+  const tours: PlanTour[] = [];
+  const make = (key: string, ms: TourMark[]) => {
+    for (const m of ms) claimed.add(m);
+    const days = sortedDays(ms);
+    const parts = tourParts(ms);
+    const cities: string[] = [];
+    // A city once per visit: Barcelona, Zaragoza and Barcelona again is a round trip, said so.
+    for (const p of parts) if (p.t === 'stop' && p.city && cityKey(cities[cities.length - 1]) !== cityKey(p.city)) cities.push(p.city);
+    const project = ms.map(projectKeyOf).find(Boolean) ?? null;
+    tours.push({
+      t: 'tour',
+      key,
+      name: names.get(key) ?? null,
+      projectId: project ? project.slice('project:'.length) : null,
+      first: days[0],
+      last: days[days.length - 1],
+      parts,
+      cities,
+      marks: ms,
+    });
+  };
+
+  // 1 · The tour lines, on their own days; the rows without a line join inside.
+  const byLine = new Map<string, TourMark[]>();
+  for (const m of pool) if (m.line) byLine.set(m.line, [...(byLine.get(m.line) ?? []), m]);
+  const lineRuns: { key: string; first: string; last: string; own: TourMark[] }[] = [];
+  for (const [key, own] of byLine) {
+    for (const run of splitRuns(sortedDays(own))) {
+      const inRun = own.filter((m) => m.day >= run[0] && m.day <= run[run.length - 1]);
+      const span = tourSpan(inRun);
+      if (span) lineRuns.push({ key, ...span, own: inRun.filter((m) => m.day >= span.first && m.day <= span.last) });
+    }
+  }
+  lineRuns.sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : 0));
+  for (const r of lineRuns) {
+    const eve = addDaysIso(r.first, -1);
+    const after = addDaysIso(r.last, 1);
+    const joined = pool.filter(
+      (m) =>
+        !m.line &&
+        !claimed.has(m) &&
+        m.keys.includes(r.key) &&
+        ((m.day >= r.first && m.day <= r.last) || (m.kind === 'travel' && (m.day === eve || m.day === after))),
+    );
+    make(r.key, [...r.own.filter((m) => !claimed.has(m)), ...joined]);
+  }
+
+  // 2 · The project, with what no line took.
+  const byProject = new Map<string, TourMark[]>();
+  for (const m of pool) {
+    const k = projectKeyOf(m);
+    if (k && !claimed.has(m)) byProject.set(k, [...(byProject.get(k) ?? []), m]);
+  }
+  for (const [key, ms] of byProject) {
+    for (const run of splitRuns(sortedDays(ms))) {
+      const inRun = ms.filter((m) => m.day >= run[0] && m.day <= run[run.length - 1]);
+      const span = tourSpan(inRun);
+      if (!span) continue;
+      const inSpan = inRun.filter((m) => m.day >= span.first && m.day <= span.last);
+      const cities = new Set(inSpan.filter((m) => m.kind !== 'travel' && m.city).map((m) => cityKey(m.city)));
+      if (cities.size >= 2) make(key, inSpan);
+    }
+  }
+
+  tours.sort((a, b) => (a.first < b.first ? -1 : a.first > b.first ? 1 : 0));
+  const loose = looseParts(pool.filter((m) => !claimed.has(m)));
+  const entries: PlanEntry[] = [...tours, ...loose].sort((a, b) => {
+    const [x, y] = [partFirst(a), partFirst(b)];
+    return x < y ? -1 : x > y ? 1 : 0;
+  });
+  return { tours, loose, entries };
 }
