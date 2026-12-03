@@ -3,11 +3,13 @@
  * The tours and what is no tour's come from `planTours` ($lib/tour-strip):
  * this only cuts them by week and packs them into rows.
  * - A ficha per city, over its days in a row (one even with two things or two
- *   shows a day). The trip of a city's first day, to that city, rides inside
- *   its ficha (one piece, as the Agenda says it on one line); any other trip
- *   is an arrow of its own in its day.
+ *   shows a day). A trip to that city on one of its days rides inside its
+ *   ficha, in its day (one piece, as the Agenda says it); any other trip is an
+ *   arrow of its own in its day.
  * - A tour is a sunk tray behind its days, cut open where it goes on into the
  *   week before or after (it leaves open by Sunday and enters open by Monday).
+ *   The week a tour starts in has a head row: the tray says «gira» there once,
+ *   whether it opens with a trip or with a ficha.
  * - The company closed is a hatch over its days; a hole is named on the day it
  *   starts in that week, «hasta» its end when it goes on past the week.
  * Columns are 0-based (Monday is 0); `span` counts days.
@@ -36,17 +38,12 @@ export type StripPiece = WeekCut & {
         stop: TourStop;
         /** The days of the stop in this week. */
         days: string[];
-        /** The trip of its first day, to its city (drawn inside, before that day's hour). */
-        trip: TourLeg | null;
+        /** The trips to its city on its days this week, each drawn inside, in its day, before that day's hour. */
+        trips: TourLeg[];
         /** Only days off: a quiet word, not a ficha. */
         off: boolean;
       }
-    | {
-        t: 'leg';
-        leg: TourLeg;
-        /** The first part of its tour, on the tour's first week: the tray says «gira» here. */
-        opens: boolean;
-      }
+    | { t: 'leg'; leg: TourLeg }
     | { t: 'free'; from: string; nights: number; /** The first day that is not free, when the hole goes on past this week. */ until: string | null }
   );
 
@@ -59,6 +56,8 @@ export interface WeekStrip {
   closed: StripClosed[];
   /** Rows the lane needs (at least one, so a quiet week keeps its line). */
   lanes: number;
+  /** A tour starts this week: the lane opens with a head row where its tray says «gira». */
+  head: boolean;
 }
 
 export interface Closure {
@@ -128,7 +127,7 @@ export function weekStrip(
     if (e.t === 'leg') {
       const c = weekCut(week, e.day, e.day);
       if (!c) return;
-      pieces.push({ ...c, key: `l:${e.day}:${e.to ?? ''}:${e.marks[0]?.ref?.id ?? ''}`, tour: owner, lane: 0, t: 'leg', leg: e, opens: Boolean(tour && tour.parts[0] === e) });
+      pieces.push({ ...c, key: `l:${e.day}:${e.to ?? ''}:${e.marks[0]?.ref?.id ?? ''}`, tour: owner, lane: 0, t: 'leg', leg: e });
       return;
     }
     const c = weekCut(week, e.first, e.last);
@@ -144,7 +143,8 @@ export function weekStrip(
       t: 'stop',
       stop: e,
       days: week.slice(c.col, c.col + c.span),
-      trip: null,
+      // A loose ficha brings its own (`planTours` folds them in, 225).
+      trips: (e.trips ?? []).filter((l) => week.includes(l.day)),
       off,
     });
   };
@@ -160,15 +160,15 @@ export function weekStrip(
     for (const p of e.parts) placeEntry(p, e);
   }
 
-  // The trip of a city's first day, to that city, rides inside its ficha.
+  // In a tour, the trip of a city's first day, to that city, rides inside its ficha.
   const legs = pieces.filter((p): p is Extract<StripPiece, { t: 'leg' }> => p.t === 'leg');
   for (const leg of legs) {
     const host = pieces.find(
       (p): p is Extract<StripPiece, { t: 'stop' }> =>
-        p.t === 'stop' && !p.off && !p.trip && p.tour === leg.tour && p.days[0] === leg.leg.day && p.stop.first === leg.leg.day && Boolean(leg.leg.to) && cityKey(leg.leg.to) === cityKey(p.stop.city),
+        p.t === 'stop' && !p.off && p.trips.length === 0 && p.tour === leg.tour && p.days[0] === leg.leg.day && p.stop.first === leg.leg.day && Boolean(leg.leg.to) && cityKey(leg.leg.to) === cityKey(p.stop.city),
     );
     if (!host) continue;
-    host.trip = leg.leg;
+    host.trips = [leg.leg];
     pieces.splice(pieces.indexOf(leg), 1);
   }
 
@@ -197,5 +197,5 @@ export function weekStrip(
     rows[lane].push([a, z]);
     p.lane = lane;
   }
-  return { trays, pieces: sorted, closed, lanes: Math.max(1, rows.length) };
+  return { trays, pieces: sorted, closed, lanes: Math.max(1, rows.length), head: trays.some((t) => !t.cutLeft) };
 }

@@ -68,7 +68,7 @@
     type Slip as SlipVM,
   } from '$lib/month-events';
   import AgendaList, { type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
-  import type { TourLine } from '$lib/tour-strip';
+  import { TOUR_GAP_MAX, type TourLine } from '$lib/tour-strip';
   import { readPreparation } from '$lib/preparation';
   import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon } from '$lib/record-missing';
   import { agendaWords, daysTo, firstDue } from '$lib/agenda-missing';
@@ -783,7 +783,9 @@
     seasonDatesQuery,
   } = createPlannerFeeds({
     view: () => view,
-    gridFrom: () => gridFrom,
+    // A few days before the paper's first Monday: a tour that started there
+    // is still a tour on that Monday (its tray), as the Agenda reads it.
+    gridFrom: () => addDaysIso(gridFrom, -(TOUR_GAP_MAX + 2)),
     gridTo: () => gridTo,
     agendaFrom: () => agendaFromIso,
     agendaTo: () => agendaToIso,

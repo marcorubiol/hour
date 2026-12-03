@@ -75,6 +75,9 @@ describe('MonthGrid — crear en el día de la celda', () => {
     await fireEvent.click(cellOf(DAY));
     expect(onDayOpen).toHaveBeenLastCalledWith(DAY);
     expect(onDayCreate).not.toHaveBeenCalled();
+    // A double click over a ficha is no hole: it never opens «Añadir al plan» (revisión 219 § 6).
+    await fireEvent.dblClick(cellOf(DAY));
+    expect(onDayCreate).not.toHaveBeenCalled();
   });
 
   it('a double click on the free space creates on that day; a single one does not', async () => {

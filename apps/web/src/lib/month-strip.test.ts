@@ -86,16 +86,19 @@ describe('weekStrip', () => {
   test('one ficha per city over its days; the trip of a first day rides inside its ficha', () => {
     const a = weekStrip(W1, tour);
     const legA = a.pieces.find((p) => p.t === 'leg');
-    expect(legA).toMatchObject({ col: 4, span: 1, opens: true });
+    expect(legA).toMatchObject({ col: 4, span: 1 });
+    // The tour starts this week: its head row says «gira» (with a trip or a ficha first).
+    expect(a.head).toBe(true);
     expect(stops(a.pieces).map((p) => [p.stop.city, p.col, p.span, p.days.length])).toEqual([['València', 5, 2, 2]]);
     // vie 4's trip arrives the day before València: an arrow of its own.
-    expect(stops(a.pieces)[0].trip).toBeNull();
+    expect(stops(a.pieces)[0].trips).toEqual([]);
 
     const b = weekStrip(W2, tour);
     const alacant = stops(b.pieces).find((p) => p.stop.city === 'Alacant')!;
-    expect(alacant.trip?.to).toBe('Alacant');
-    // The last trip (to Barcelona, no ficha after it) stays an arrow, not «opens».
-    expect(b.pieces.filter((p) => p.t === 'leg').map((p) => (p.t === 'leg' ? [p.leg.to, p.col, p.opens] : null))).toEqual([['Barcelona', 1, false]]);
+    expect(alacant.trips.map((l) => l.to)).toEqual(['Alacant']);
+    // The last trip (to Barcelona, no ficha after it) stays an arrow; the tour goes on from last week: no head.
+    expect(b.pieces.filter((p) => p.t === 'leg').map((p) => (p.t === 'leg' ? [p.leg.to, p.col] : null))).toEqual([['Barcelona', 1]]);
+    expect(b.head).toBe(false);
     expect(b.pieces.every((p) => p.t === 'free' || p.tour !== null)).toBe(true);
   });
 
@@ -159,5 +162,15 @@ describe('mergeClosures', () => {
       ['a', '2026-12-24', '2026-12-29', false, 'mantenimiento · taller'],
       ['c', '2026-12-25', '2026-12-25', false, null],
     ]);
+  });
+});
+
+describe('a loose ficha and its trips', () => {
+  test('a trip to a loose city on one of its days rides inside its ficha, in its day (225)', () => {
+    const p = plan([perf('2026-12-10', 'Lisboa', { line_id: null })], [trip('2026-12-10', 'Lisboa', { line_id: null })]);
+    const s = weekStrip(W2, p);
+    expect(s.pieces.filter((x) => x.t === 'leg')).toEqual([]);
+    expect(stops(s.pieces).map((x) => [x.stop.city, x.trips.map((l) => l.day)])).toEqual([['Lisboa', ['2026-12-10']]]);
+    expect(s.head).toBe(false);
   });
 });

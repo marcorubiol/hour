@@ -140,11 +140,74 @@ describe('MonthGrid — el Mes en tira', () => {
     expect([col(first), first.classList.contains('cal__tray--cutr')]).toEqual(['5/span3', true]);
     expect([col(next), next.classList.contains('cal__tray--cutl')]).toEqual(['1/span2', true]);
     const legs = [...container.querySelectorAll<HTMLElement>('[data-testid="month-leg"]')];
-    // The first trip opens the tray with «gira»; the way back leans with its «?».
+    // The trips are arrows in their day; the way back leans with its «?».
     expect(legs.map((l) => [col(l), l.textContent?.replace(/\s+/g, ' ').trim()])).toEqual([
-      ['5/span1', 'gira →'],
+      ['5/span1', '→'],
       ['2/span1', '→?'],
     ]);
+    // «gira» is said once, on the head of the week it starts in, not where it goes on.
+    expect(texts(weekOf(container, '2026-11-02'), '[data-testid="month-tray-word"]')).toEqual(['gira']);
+    expect(weekOf(container, '2026-11-09').querySelector('[data-testid="month-tray-word"]')).toBeNull();
+  });
+
+  it('a tour that opens with a ficha says «gira» too, and its fichas stand in from the tray', () => {
+    const AUTUMN: TourLine = { id: 'l2', name: 'Gira de otoño', projectId: 'p1' };
+    const { container } = mount({
+      performances: [gig('2026-12-02', 'Reus', { line_id: 'l2' }), gig('2026-12-03', 'Tarragona', { line_id: 'l2' })],
+      dates: [],
+      tourLines: [AUTUMN],
+    });
+    const wk = weekOf(container, '2026-11-30');
+    expect(texts(wk, '[data-testid="month-tray-word"]')).toEqual(['gira']);
+    const stops = [...wk.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(stops.map((s) => s.classList.contains('cal__stop--tour'))).toEqual([true, true]);
+    // The head row comes first: the fichas go on the lane's second row.
+    expect(stops.map((s) => s.style.gridRow.trim())).toEqual(['2', '2']);
+  });
+
+  it('an option leans with its «?», kept outside the fade; «opción» and its hour carry theirs (rule 18)', () => {
+    const { container } = mount({
+      performances: [
+        gig('2026-11-12', 'Manresa', { status: 'hold_1' }),
+        gig('2026-11-13', 'Vic', { status: 'hold_1', start_at: null }),
+        gig('2026-11-13', 'Vic', { start_at: '2026-11-13T19:00:00Z' }),
+      ],
+      dates: [],
+    });
+    const [manresa, vic] = [...container.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(manresa.querySelector('.cal__name-q')?.textContent).toBe('?');
+    expect(manresa.querySelector('.cal__name-t')?.textContent).toBe('Manresa');
+    expect(texts(manresa, '.cal__hh')).toEqual(['20h?']);
+    // A ficha that is not all option: the city stands, the option's word leans with its «?».
+    expect(vic.querySelector('.cal__name-q')).toBeNull();
+    expect(texts(vic, '.cal__hh')).toEqual(['20h', expect.stringMatching(/^\p{L}+\?$/u)]);
+  });
+
+  it('the option whose «decide by» passed holds the screen\'s one amber: the ring and «vence»', () => {
+    const { container } = mount({
+      performances: [gig('2026-12-05', 'Manresa', { status: 'hold_1', hold_notice_days: 30 } as never), gig('2026-12-06', 'Vic', { status: 'hold_1', hold_notice_days: 1 } as never)],
+      dates: [],
+    });
+    const due = [...container.querySelectorAll<HTMLElement>('[data-testid="month-due"]')];
+    expect(due).toHaveLength(1);
+    expect(due[0].closest('[data-testid="month-stop"]')?.textContent).toMatch(/Manresa/);
+    expect(due[0].classList.contains('cal__due--urgent')).toBe(true);
+    expect(due[0].querySelector('.missing-dot--urgent')).not.toBeNull();
+  });
+
+  it('a loose trip says where it goes and whose it is; a meeting says what it is', () => {
+    const { container } = mount({
+      performances: [gig('2026-11-02', 'Reus')],
+      dates: [
+        trip('2026-11-12', 'Lisboa', { line_id: null }),
+        { ...trip('2026-11-13', 'Barcelona', { line_id: null }), kind: 'meeting', title: 'Reunió de producció', all_day: false, starts_at: '2026-11-13T09:00:00Z' } as DateEvent,
+      ],
+      tourLines: [],
+    });
+    const leg = container.querySelector<HTMLElement>('[data-testid="month-leg"]')!;
+    expect(leg.querySelector('.cal__leg-to')?.textContent).toMatch(/Lisboa/);
+    const meeting = [...container.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')].find((s) => s.dataset.first === '2026-11-13')!;
+    expect(meeting.querySelector('.cal__stop-venue')?.textContent).toBe('Reunió de producció');
   });
 
   it('a loose date is a ficha with no tray; two shows in one city one day are one ficha with both marks', () => {
