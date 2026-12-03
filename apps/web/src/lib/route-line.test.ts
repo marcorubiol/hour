@@ -4,7 +4,7 @@
  * piece opens in place.
  */
 import { describe, expect, test } from 'vitest';
-import { markKey, markOpens, packSpans, routeFrame, routeLine, routeStart } from './route-line';
+import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, routeStart } from './route-line';
 import { planTours, tourMarks, type TourLine } from './tour-strip';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
@@ -138,5 +138,39 @@ describe('routeLine: one plan, one line', () => {
   test('the company closed is its own span, drawn as the hatch', () => {
     const line = routeLine(days, p, { closures: [{ id: 'c1', from: '2026-12-11', to: '2026-12-20' }] });
     expect(line.closed[days.indexOf('2026-12-11')]).toMatchObject({ head: true, start: true, rows: 2, end: false });
+  });
+});
+
+describe('nothing is lost in silence (revisión 220, A4)', () => {
+  const days = span('2026-12-01', 12);
+  test('a trip that lands on the stop drawn is its arrow, not a mark of its own', () => {
+    const p = plan([perf('2026-12-05', 'València'), perf('2026-12-07', 'Alacant')], [trip('2026-12-07', 'Alacant')]);
+    const line = routeLine(days, p);
+    const i = days.indexOf('2026-12-07');
+    expect(line.marks[i]?.item.t).toBe('stop');
+    expect(line.arrive[i]).toBe(1);
+    expect(line.extra[i]).toEqual([]);
+  });
+
+  test('a second city the same day is counted, never dropped', () => {
+    const p = plan([perf('2026-12-07', 'Alacant', { start_at: '2026-12-07T17:00:00Z' }), perf('2026-12-07', 'València', { start_at: '2026-12-07T22:00:00Z' })]);
+    const line = routeLine(days, p);
+    const i = days.indexOf('2026-12-07');
+    expect(line.marks[i]?.item.t).toBe('stop');
+    expect(line.extra[i]).toHaveLength(1);
+    expect(line.extra[i]![0]!.t).toBe('stop');
+  });
+
+  test('two cities the same day: the lane draws the one with the firm performance', () => {
+    const p = plan([perf('2026-12-07', 'Alacant', { status: 'hold_1', start_at: '2026-12-07T10:00:00Z' }), perf('2026-12-07', 'València', { start_at: '2026-12-07T22:00:00Z' })]);
+    const line = routeLine(days, p);
+    const m = line.marks[days.indexOf('2026-12-07')]!.item;
+    expect(m.t === 'stop' && m.stop.city).toBe('València');
+  });
+
+  test('the runs break around today and before each month named', () => {
+    const frame = routeFrame(span('2026-11-30', 40), '2026-12-03');
+    const b = routeBreaks(frame, ['2026-12-20']);
+    expect([...b].sort()).toEqual(['2026-12-02', '2026-12-03', '2026-12-20', '2026-12-31']);
   });
 });

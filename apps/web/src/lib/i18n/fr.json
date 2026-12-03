@@ -106,6 +106,8 @@
   "planner.route_closed_until": "Fermé jusqu’au {day}",
   "planner.agenda_fold": "Replier",
   "planner.agenda_unfold": "Déplier",
+  "planner.agenda_fold_label": "Replier l'agenda",
+  "planner.agenda_unfold_label": "Déplier l'agenda",
   "planner.agenda_away": "{who} ne peut pas",
   "planner.agenda_away_t": "{who} ?",
   "planner.agenda_and": "{a} et {b}",

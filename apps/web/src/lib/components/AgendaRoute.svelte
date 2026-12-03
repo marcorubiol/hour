@@ -38,15 +38,19 @@
     tray: { start: boolean; end: boolean } | null;
     closed: { start: boolean; end: boolean } | null;
     aways: (RouteAwayVM | null)[];
+    /** A trip lands that day on the stop drawn: the arrow before the words, as the Month says it. */
+    arrive: boolean;
     /** Where it starts: «València · Teatre El Musical», «→ Barcelona? · tren», «Cerrado hasta el 29». */
     say: { text: string; lean: boolean; quiet: boolean } | null;
     /** «falta Pau Serra». */
     clash: string | null;
     /** The screen's one amber, when it is this row's («vence»). */
     hot: { text: string; urgent: boolean } | null;
-    /** The absences that start here: the face, and «Pau Serra no puede» / «Júlia Mas?». */
+    /** The absences that start here: «Pau Serra no puede» / «Júlia Mas?» (no face: rule 7, a face never under 20 px). */
     awayNames: { name: string; text: string; tentative: boolean }[];
     hh: { text: string; lean: boolean } | null;
+    /** What else the day holds, faint by the hour: «+1». */
+    more: string | null;
     /** A piece opens in place after this row. */
     piece: boolean;
   }
@@ -61,13 +65,13 @@
    * day; the hatch of the company closed), where each stop starts and the
    * hour of each day. The tour is the sunk ground behind its days; today's row
    * the one full piece; a thin rule every Monday; the past dimmed piece by
-   * piece. One CSS grid: a tramo spans its rows from its head, so a finger
-   * touches the tramo, not the row, and it opens in place (ADR-249).
+   * piece. One CSS grid: a tramo spans its rows from its head and is the door
+   * of all of them (line, words and hour), and it opens in place (ADR-249);
+   * today's row, whole, is the door to its day.
    *
    * The geometry is `$lib/route-line`; the words the Agenda's (`AgendaList`).
    */
   import type { Snippet } from 'svelte';
-  import Avatar from '$lib/components/Avatar.svelte';
 
   interface Props {
     rows: RouteRowVM[];
@@ -78,13 +82,20 @@
     /** The month named on its 1st («Enero 2027»). */
     monthWord: (iso: string) => string;
     /** Today's row: the phrase and hour of Hoy's card. */
-    today: Snippet<[string]>;
+    today: Snippet;
+    /** Hoy has a card today: the piece is full; with nothing left of the day, hollow (rule 4). */
+    todayFull: boolean;
+    todayOpen?: boolean;
+    /** «Hoy · jue 3»: the door's name, before the words it shows. */
+    todayLabel: string;
+    onToday: () => void;
     /** What opens in place after a row. */
     piece: Snippet<[string]>;
     onTramo: (key: string, from: Element) => void;
   }
 
-  let { rows, awayLanes, initial, monthWord, today, piece, onTramo }: Props = $props();
+  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo }: Props = $props();
+  const uid = $props.id();
 
   /* A rule per absence lane between the line and what is said (a `repeat()`
      cannot count from a custom property). */
@@ -116,6 +127,7 @@
       class:rt__row--we={row.weekend}
       class:rt__row--past={row.past}
       class:rt__row--today={row.today}
+      class:rt__row--full={row.today && todayFull}
       class:rt__row--clash={Boolean(row.clash)}
       style:--r={at}
       data-row={row.day}
@@ -160,30 +172,41 @@
           ></span>
         {/if}
       {/each}
-      <span class="rt__say">
+      <span class="rt__say" id={row.today ? `${uid}-today` : undefined}>
         {#if row.today}
-          {@render today(row.day)}
+          {@render today()}
         {:else}
-          {#if row.say}<span class="rt__where" class:rt__where--quiet={row.say.quiet} class:guess={row.say.lean}>{row.say.text}</span>{/if}
-          {#if row.hot}<span class="missing-word rt__hot" class:missing-word--urgent={row.hot.urgent} data-testid="route-due"
+          {#if row.arrive}<span class="rt__arrow" data-testid="route-arrive" aria-hidden="true">→</span>{/if}
+          {#if row.say}<span class="rt__where fade-end" class:rt__where--quiet={row.say.quiet} class:guess={row.say.lean}>{row.say.text}</span>{/if}
+          {#if row.hot}<span class="rt__due" class:rt__due--urgent={row.hot.urgent} data-testid="route-due"
               ><i class="missing-dot missing-dot--s" class:missing-dot--urgent={row.hot.urgent} aria-hidden="true"></i>{row.hot.text}</span
             >{/if}
-          {#if row.clash}<span class="rt__clash" data-testid="route-clash">{row.clash}</span>{/if}
         {/if}
+        {#if row.clash}<span class="rt__clash" data-testid="route-clash">{row.clash}</span>{/if}
         {#each row.awayNames as n (n.name)}
-          <span class="rt__who" class:guess={n.tentative} data-testid="route-away-name"
-            ><Avatar size="2xs" name={n.name} home decorative />{n.text}</span
-          >
+          <span class="rt__who fade-end" class:guess={n.tentative} data-testid="route-away-name">{n.text}</span>
         {/each}
       </span>
       {#if !row.today}
-        <span class="rt__hh" class:guess={row.hh?.lean}>{row.hh?.text ?? ''}</span>
+        <span class="rt__hh"
+          >{#if row.more}<span class="rt__more" data-testid="route-more">{row.more}</span>{/if}<span class:guess={row.hh?.lean}>{row.hh?.text ?? ''}</span></span
+        >
       {/if}
-      {#if row.tramo}
+      {#if row.today}
+        <button
+          type="button"
+          class="rt__door rt__door--today"
+          aria-label={todayLabel}
+          aria-describedby={`${uid}-today`}
+          aria-expanded={todayOpen}
+          data-testid="route-today"
+          onclick={onToday}
+        ></button>
+      {:else if row.tramo}
         {@const tr = row.tramo}
         <button
           type="button"
-          class="rt__tramo hit"
+          class="rt__door rt__tramo"
           style:--rows={tr.rows}
           aria-label={tr.label}
           aria-expanded={tr.open}
@@ -243,15 +266,23 @@
       border-end-start-radius: var(--radius-s);
       border-end-end-radius: var(--radius-s);
     }
-    /* TODAY IS THE ONE FULL PIECE (rule 4). */
+    /* TODAY IS THE ONE FULL PIECE (rule 4); with nothing left of it, the
+       same piece hollow, its edge and no fill (the open Agenda's). */
     .rt__row--today .rt__bg {
-      background: var(--surface-focus);
+      border: var(--line-hairline) solid var(--surface-hollow-edge);
       border-radius: var(--radius-s);
     }
-    .rt__row--today > :not(.rt__bg, .rt__tramo) {
+    .rt__row--full .rt__bg {
+      border-color: transparent;
+      background: var(--surface-focus);
+    }
+    .rt__row--full > :not(.rt__bg, .rt__door) {
       color: var(--surface-focus-ink);
     }
-    .rt__row--today .rt__seg:not(.rt__seg--held, .rt__seg--leg) {
+    .rt__row--full .rt__rail {
+      --rt-paper: var(--surface-focus);
+    }
+    .rt__row--full .rt__seg:not(.rt__seg--held, .rt__seg--leg) {
       background: var(--surface-focus-ink);
     }
     .rt__wd,
@@ -280,17 +311,23 @@
     }
     .rt__row.rt__row--today > :is(.rt__wd, .rt__n) {
       font-weight: var(--today-weight);
+    }
+    .rt__row.rt__row--full > :is(.rt__wd, .rt__n) {
       color: var(--surface-focus-ink);
     }
     .rt__hh {
       grid-column: hh;
       justify-self: end;
+      display: flex;
+      gap: var(--space-xs);
       font-size: var(--text-2xs);
       color: var(--text-muted);
     }
 
     /* THE LINE: a hairline down the middle of its column; the tramo over it. */
     .rt__rail {
+      /* The paper a hollow mark is cut from, so the hairline does not run through it. */
+      --rt-paper: var(--body-bg-color);
       grid-column: line;
       position: relative;
       display: grid;
@@ -321,15 +358,20 @@
     .rt__seg--stop.rt__seg--s.rt__seg--e {
       block-size: calc(100% - 2 * var(--space-2xs));
     }
+    .rt__bg--tray ~ .rt__rail {
+      --rt-paper: var(--tour-tray);
+    }
     /* An option: the bar goes dashed (the certainty's material, rule 18). */
     .rt__seg--held {
-      background: transparent;
+      background: var(--rt-paper);
       border: var(--line-hairline) dashed var(--rt-tone, var(--text-color));
     }
     /* A trip: the arrow down the line, no bar. */
     .rt__seg--leg {
       inline-size: auto;
-      background: none;
+      block-size: auto;
+      align-self: center;
+      background: var(--rt-paper);
       line-height: 1;
       color: var(--text-muted);
     }
@@ -379,10 +421,11 @@
       overflow: hidden;
     }
     .rt__where {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: clip;
       color: var(--text-color);
+    }
+    .rt__arrow {
+      flex: none;
+      color: var(--text-muted);
     }
     .rt__where--quiet {
       font-family: var(--font-mono);
@@ -390,8 +433,19 @@
       letter-spacing: var(--tracking-m);
       color: var(--text-muted);
     }
-    .rt__hot {
+    /* THE SCREEN'S ONE AMBER (S1): the ring and «vence», as the Month says it,
+       a step apart from the name it follows. */
+    .rt__due {
       flex: none;
+      display: inline-flex;
+      align-items: center;
+      margin-inline-start: var(--space-xs);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    .rt__due--urgent {
+      font-weight: var(--signal-urgent-weight);
+      color: var(--missing-ink);
     }
     .rt__clash {
       flex: none;
@@ -399,9 +453,6 @@
       font-weight: var(--today-weight);
     }
     .rt__who {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--space-2xs);
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-m);
@@ -409,6 +460,11 @@
     }
     .rt__row--clash .rt__where {
       flex: 0 1 auto;
+    }
+
+    /* «+1»: what else the day holds, faint, by its hour (Hoy's day card). */
+    .rt__more {
+      color: var(--text-faint);
     }
 
     /* THE PAST DIMS PIECE BY PIECE: never a block over a clash. */
@@ -420,11 +476,15 @@
       opacity: var(--season-past-opacity);
     }
 
-    /* THE TRAMO: transparent over its rows; the finger's reach is the `.hit`'s
-       (44 px on a coarse pointer), never a fatter drawing (rule 21). */
-    .rt__tramo {
-      grid-column: line;
-      grid-row: var(--r) / span var(--rows);
+    /* THE DOOR: transparent over its rows, the line, the words and the hour
+       (revisión 220, A2); today's, the whole row.
+       EXCEPTION TO RULE 21, WRITTEN: its reach is the height of its rows and
+       nothing more. A row is 19 px so a month fits a phone (the purpose of
+       this view), and a 44 px reach would cover the tramo next to it: a
+       one-day tramo is a 19 px target on a phone, accepted here (the
+       coordinator, 03-12), as wide as the row. */
+    .rt__door {
+      grid-row: var(--r) / span var(--rows, 1);
       position: relative;
       z-index: 1;
       margin: 0;
@@ -434,10 +494,17 @@
       background: none;
       cursor: pointer;
     }
-    .rt__tramo:hover {
+    .rt__tramo {
+      grid-column: line / -1;
+    }
+    .rt__door--today {
+      grid-column: 1 / -1;
+      margin-inline: calc(-1 * var(--space-xs));
+    }
+    .rt__door:hover {
       background: color-mix(in oklch, var(--text-color) 8%, transparent);
     }
-    .rt__tramo[aria-expanded='true'] {
+    .rt__door[aria-expanded='true'] {
       box-shadow: 0 0 0 var(--line-hairline) var(--border-color-dark);
     }
 

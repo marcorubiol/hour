@@ -93,11 +93,19 @@ describe('AgendaList plegada: la Ruta', () => {
     expect(q(container, 'route-away')).toHaveLength(0);
   });
 
-  it('con «Quién falta», la raya junto a la línea sus días, y la cara y el nombre donde empieza', () => {
+  it('con «Quién falta», la raya junto a la línea sus días y el nombre donde empieza, sin cara (regla 7)', () => {
     const { container } = mount({ ...base, blackouts: [pau], showAbsences: true });
     expect(q(container, 'route-away')).toHaveLength(5);
     expect(row(container, '2026-12-15').querySelector('[data-testid="route-away-name"]')?.textContent).toContain('Pau Serra');
     expect(q(container, 'route-away-name')).toHaveLength(1);
+    expect(container.querySelector('[data-testid="agenda-route"] .avatar, [data-testid="agenda-route"] img')).toBeNull();
+  });
+
+  it('una ausencia que cruza de mes repite el nombre al empezar el mes (revisión 220, M8)', () => {
+    const julia: BlackoutBandVM = { id: 'b2', from: '2026-12-26', to: '2027-01-02', company: false, tentative: true, label: 'Júlia Mas', subject: 'Júlia Mas' };
+    const { container } = mount({ ...base, days: span('2026-11-30', 40), blackouts: [julia], showAbsences: true });
+    expect(row(container, '2026-12-26').querySelector('[data-testid="route-away-name"]')?.textContent).toContain('Júlia Mas');
+    expect(row(container, '2027-01-01').querySelector('[data-testid="route-away-name"]')?.textContent).toContain('Júlia Mas');
   });
 
   it('tocar el tramo abre la bandeja en su sitio, tras su último día; otra vez, la pliega', async () => {
@@ -123,5 +131,77 @@ describe('AgendaList plegada: la Ruta', () => {
     expect(row(container, '2026-12-24').querySelector('.rt__rail--closed')).not.toBeNull();
     expect(row(container, '2026-12-24').textContent).toMatch(/29/);
     expect(row(container, '2026-12-30').querySelector('.rt__rail--closed')).toBeNull();
+  });
+
+  // ── Segunda vuelta (revisión de Neon, 03-12) ──
+  const FP = { id: 'pr-fp', name: 'Fil de Pluja', initials: 'FP', slug: 'fil-de-pluja', workspace_id: 'ws-a' } as PerformanceEvent['project'];
+  function date(day: string, kind: string, over: Partial<DateEvent> = {}): DateEvent {
+    seq += 1;
+    return {
+      id: `d${seq}`,
+      kind,
+      status: 'confirmed',
+      title: null,
+      starts_at: `${day}T11:00:00Z`,
+      ends_at: null,
+      all_day: false,
+      venue_name: null,
+      city: 'Barcelona',
+      line_id: null,
+      project: FP as DateEvent['project'],
+      venue: null,
+      ...over,
+    } as DateEvent;
+  }
+
+  it('la fila es una sola cosa: la barra, la frase y la hora de la función firme, y «+1» por la prensa en duda (A1, A4)', () => {
+    const apolo = perf('2026-12-10', 'Barcelona', { line_id: null, venue_name: 'Sala Apolo', start_at: '2026-12-10T20:30:00Z' });
+    const press = date('2026-12-10', 'press', { status: 'tentative' });
+    const { container } = mount({ ...base, performances: [...tourA, apolo], dates: [press] });
+    const r = row(container, '2026-12-10');
+    expect(r.querySelector('.rt__where')?.textContent).toContain('Sala Apolo');
+    expect(r.querySelector('.rt__hh')?.textContent).toMatch(/21h30/);
+    expect(r.querySelector('.rt__hh')?.textContent).not.toMatch(/12h/);
+    expect(r.querySelector('.rt__hh .guess')).toBeNull();
+    expect(r.querySelector('[data-testid="route-seg"]')?.getAttribute('style')).toContain('--accent');
+    expect(r.querySelector('[data-testid="route-seg"]')?.getAttribute('style')).toBe(
+      row(container, '2026-12-05').querySelector('[data-testid="route-seg"]')?.getAttribute('style'),
+    );
+    expect(r.querySelector('[data-testid="route-more"]')?.textContent).toBe('+1');
+  });
+
+  it('una opción sin hora dice «opción?», como el Mes (M6)', () => {
+    const bilbao = perf('2027-01-16', 'Bilbao', { line_id: null, status: 'proposed', start_at: null });
+    const { container } = mount({ ...base, days: span('2027-01-11', 14), performances: [bilbao] });
+    // The Month's word for an option, with its «?» (the test locale may print the key's own word).
+    expect(row(container, '2027-01-16').querySelector('.rt__hh')?.textContent).toMatch(/^\S+\?$/);
+    expect(row(container, '2027-01-16').querySelector('.rt__hh .guess')).not.toBeNull();
+  });
+
+  it('el viaje dice el nombre de la parada a la que va (M3)', () => {
+    const balma = [perf('2026-12-18', 'Balma'), perf('2026-12-19', 'Balma')];
+    const toulouse = date('2026-12-17', 'travel_day', { all_day: true, starts_at: '2026-12-17T00:00:00Z', city: 'Toulouse', destination_city: 'Toulouse', line_id: 'ln-w', project: VR as DateEvent['project'] } as Partial<DateEvent>);
+    const { container } = mount({ ...base, performances: balma, dates: [toulouse] });
+    const say = row(container, '2026-12-17').querySelector('.rt__where')?.textContent ?? '';
+    expect(say).toContain('Balma');
+    expect(say).not.toContain('Toulouse');
+  });
+
+  it('hoy sin nada por delante: la pieza hueca, sin barra, y toda la fila es su puerta (A2, A5)', async () => {
+    let opened = '';
+    const { container } = mount({ ...base, onDayOpen: (d: string) => (opened = d) });
+    const r = row(container, TODAY);
+    expect(r.classList.contains('rt__row--full')).toBe(false);
+    expect(r.querySelector('[data-testid="route-seg"]')).toBeNull();
+    expect(r.querySelector('[data-testid="route-tramo"]')).toBeNull();
+    await fireEvent.click(r.querySelector('[data-testid="route-today"]')!);
+    expect(opened).toBe(TODAY);
+  });
+
+  it('el tramo es la puerta de toda su fila, no solo de la línea (A2)', () => {
+    const { container } = mount(base);
+    const tramo = row(container, '2026-12-05').querySelector<HTMLElement>('[data-testid="route-tramo"]')!;
+    expect(tramo.classList.contains('hit')).toBe(false);
+    expect(tramo.style.getPropertyValue('--rows')).toBe('2');
   });
 });

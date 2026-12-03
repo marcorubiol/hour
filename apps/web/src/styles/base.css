@@ -881,6 +881,33 @@
     text-transform: none;
   }
 
+  /* A WORD THAT DOES NOT FIT FADES, never «…» nor cut mid-letter (ADR-332,
+     límite conocido): the fade lies on its own trailing air and is live only
+     while it overflows (its own scroll timeline), so a word that fits keeps
+     its last letter. Without scroll timelines a long word is clipped. The
+     Month's names and the Route's words (one fade, revisión 220, M4 y M5). */
+  .fade-end {
+    min-inline-size: 0;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  /* An italic doubt leans past its box: its last letter keeps its slant. */
+  .fade-end.guess {
+    padding-inline-end: var(--space-2xs);
+  }
+  @supports (animation-timeline: scroll()) {
+    .fade-end {
+      animation: fade-end linear both;
+      animation-timeline: scroll(self inline);
+    }
+  }
+  @keyframes fade-end {
+    from,
+    to {
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
+    }
+  }
+
   .visually-hidden,
   .check__input {
     position: absolute;

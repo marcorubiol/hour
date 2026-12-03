@@ -13,6 +13,9 @@
  * - ONE PLAN, ONE LINE (`routeLine`): the stops and trips of `planTours`, the
  *   tray of each tour behind its days, the company closed. Which tour is which
  *   is `$lib/tour-strip`'s, never decided here.
+ * - NOTHING IS LOST IN SILENCE: a day holds one mark on its lane; what else
+ *   it holds is counted (`extra`, the «+1») or, a trip that arrives at the
+ *   stop drawn, said with the arrow (`arrive`).
  */
 import { type PlanEntry, type PlanTour, type PlanTours, type TourLeg, type TourStop } from './tour-strip';
 
@@ -47,6 +50,20 @@ export function routeFrame(days: readonly string[], today: string): RouteFrameRo
 export function routeStart(today: string): string {
   const first = `${today.slice(0, 7)}-01`;
   return addDays(first, -((weekday(first) + 6) % 7));
+}
+
+/**
+ * Where the runs break, besides the pieces open in place: around today (its
+ * row is its own door, never under a tramo's) and before each month named
+ * (a run starts again under the month's name, and an absence says who again).
+ */
+export function routeBreaks(frame: readonly RouteFrameRow[], opens: Iterable<string> = []): Set<string> {
+  const out = new Set(opens);
+  for (const f of frame) {
+    if (f.today) out.add(addDays(f.day, -1)).add(f.day);
+    if (f.monthTurn) out.add(addDays(f.day, -1));
+  }
+  return out;
 }
 
 /** A thing of the line: its days, inclusive. */
@@ -124,6 +141,10 @@ export interface RouteLine {
   trays: (RouteCell<PlanTour> | null)[];
   /** The company closed. */
   closed: (RouteCell<RouteClosure> | null)[];
+  /** Per day, the trips that arrive at the stop drawn there (said with the arrow). */
+  arrive: number[];
+  /** Per day, what it holds that its lane does not draw: a second stop, a trip elsewhere (the «+1»). */
+  extra: RouteMark[][];
 }
 
 /** The key a stop or a trip has on the line; a tour's is its own (`tourKey`). */
@@ -148,10 +169,16 @@ export function routeLine(
     else add(e, null);
   }
   /* ONE LANE PER LINE: a day holds one mark. A trip on a day a stop holds is
-     that stop's (it arrives there); two stops on one day, the first. */
+     that stop's (it arrives there); two stops on one day, the one with the
+     day's main thing (a firm performance, then any, the Agenda's rule), then
+     the first. */
+  const weight = (m: RouteMark, day: string) => {
+    const ms = m.t === 'stop' ? m.stop.marks.filter((x) => x.day === day) : [];
+    return ms.some((x) => x.kind === 'performance' && x.confirmed) ? 0 : ms.some((x) => x.kind === 'performance') ? 1 : 2;
+  };
   const held = new Set<string>();
   const one: RouteSpan<RouteMark>[] = [];
-  for (const s of [...stops].sort((a, b) => (a.first < b.first ? -1 : 1))) {
+  for (const s of [...stops].sort((a, b) => (a.first !== b.first ? (a.first < b.first ? -1 : 1) : weight(a.item, a.first) - weight(b.item, b.first)))) {
     let first = s.first;
     while (first <= s.last && held.has(first)) first = addDays(first, 1);
     if (first > s.last) continue;
@@ -162,8 +189,36 @@ export function routeLine(
     held.add(l.first);
     one.push(l);
   }
+  /* WHAT THE LANE DOES NOT DRAW: a trip that lands on the stop drawn that day
+     (the tour's next stop, or a loose stop's own trip) is its arrow; anything
+     else that day is counted. */
+  const index = new Map(days.map((d, i) => [d, i]));
+  const drawn = new Map<string, RouteMark>();
+  for (const s of one) for (let d = s.first; d <= s.last; d = addDays(d, 1)) drawn.set(d, s.item);
+  const arrive = days.map(() => 0);
+  const extra: RouteMark[][] = days.map(() => []);
+  for (const s of stops) {
+    for (let d = s.first; d <= s.last; d = addDays(d, 1)) {
+      const i = index.get(d);
+      if (i === undefined || s.item.t !== 'stop') continue;
+      if (drawn.get(d) !== s.item) extra[i]!.push(s.item);
+      else arrive[i]! += s.item.stop.trips?.filter((x) => x.day === d).length ?? 0;
+    }
+  }
+  for (const l of legs) {
+    const i = index.get(l.first);
+    if (i === undefined || l.item.t !== 'leg' || drawn.get(l.first) === l.item) continue;
+    const at = drawn.get(l.first);
+    const parts = l.item.tour?.parts ?? [];
+    const k = parts.indexOf(l.item.leg);
+    const next = k >= 0 ? parts[k + 1] : undefined;
+    if (at?.t === 'stop' && next === at.stop) arrive[i]! += 1;
+    else extra[i]!.push(l.item);
+  }
   const lane = (lanes: (RouteCell<RouteMark> | null)[][]) => lanes[0] ?? days.map(() => null);
   return {
+    arrive,
+    extra,
     marks: lane(packSpans(days, one, breaks)),
     trays: packSpans(days, plan.tours.map((t) => ({ key: `${t.key}:${t.first}`, first: t.first, last: t.last, item: t })), breaks)[0] ?? days.map(() => null),
     closed: packSpans(days, closures.map((c) => ({ key: c.id, first: c.from, last: c.to, item: c })), breaks)[0] ?? days.map(() => null),

@@ -141,6 +141,8 @@
   "planner.route_closed_until": "Closed until the {day}",
   "planner.agenda_fold": "Fold",
   "planner.agenda_unfold": "Unfold",
+  "planner.agenda_fold_label": "Fold the agenda",
+  "planner.agenda_unfold_label": "Unfold the agenda",
   "planner.agenda_away": "{who} can't make it",
   "planner.agenda_away_t": "{who}?",
   "planner.agenda_and": "{a} and {b}",

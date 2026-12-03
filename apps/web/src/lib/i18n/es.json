@@ -141,6 +141,8 @@
   "planner.route_closed_until": "Cerrado hasta el {day}",
   "planner.agenda_fold": "Plegar",
   "planner.agenda_unfold": "Abrir",
+  "planner.agenda_fold_label": "Plegar la agenda",
+  "planner.agenda_unfold_label": "Abrir la agenda",
   "planner.agenda_away": "{who} no puede",
   "planner.agenda_away_t": "{who}?",
   "planner.agenda_and": "{a} y {b}",

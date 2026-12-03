@@ -682,7 +682,7 @@
 <!-- A name that fades when long, its «?» kept outside the fade (rule 18:
      the italic and the «?» go together, and the doubt is never what fades). -->
 {#snippet named(text: string, lean: boolean, cls: string)}
-  <span class="cal__name {cls}"><span class="cal__name-t" class:guess={lean}>{text}</span>{#if lean}<span class="cal__name-q guess">?</span>{/if}</span>
+  <span class="cal__name {cls}"><span class="cal__name-t fade-end" class:guess={lean}>{text}</span>{#if lean}<span class="cal__name-q guess">?</span>{/if}</span>
 {/snippet}
 
 <!-- A piece of the lane: a ficha per city, a trip, a hole. `row0` is the
@@ -1108,30 +1108,12 @@
       min-inline-size: 0;
       max-inline-size: 100%;
     }
-    .cal__name-t {
-      min-inline-size: 0;
-      white-space: nowrap;
-      overflow: hidden;
-    }
     .cal__name-q {
       flex: none;
     }
-    /* The fade only where the name does not fit: its own scroll timeline is
-       live only while it overflows, so a name that fits is whole and the
-       «?» follows its last letter, and one that is cut fades before the «?»,
-       never under it. Without scroll timelines a cut name is clipped. */
-    @supports (animation-timeline: scroll()) {
-      .cal__name-t {
-        animation: cal-name-fade linear both;
-        animation-timeline: scroll(self inline);
-      }
-    }
-    @keyframes cal-name-fade {
-      from,
-      to {
-        mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
-      }
-    }
+    /* The fade only where the name does not fit (`.fade-end`, base.css): a
+       name that fits is whole and the «?» follows its last letter, and one
+       that is cut fades before the «?», never under it. */
     .cal__stop-venue {
       min-inline-size: 0;
       max-inline-size: 100%;

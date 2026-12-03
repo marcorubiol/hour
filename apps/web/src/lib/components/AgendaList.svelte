@@ -58,7 +58,7 @@
   import { byClock, quietTail } from '$lib/agenda-items';
   import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
   import { cityKey, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
-  import { markKey, markOpens, packSpans, routeFrame, routeLine } from '$lib/route-line';
+  import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine } from '$lib/route-line';
   import { mergeClosures } from '$lib/month-strip';
   import AgendaRoute, { type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
   import { dayAgenda } from '$lib/day-agenda';
@@ -305,6 +305,8 @@
   const trayRange = (from: string, to: string) => (from === to ? shortDay(from) : t('planner.agenda_range', L, { from: shortDay(from), to: shortDay(to) }));
   const hourOf = (row: Row): string | null => (row.kind === 'date' ? (row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null)) : row.sort ? hourMark(row.sort) : null);
   const held = (sl: Slip) => sl.cert === 'hold' || sl.cert === 'proposed';
+  /** A day's main thing: a firm performance before an option or a press call, then any performance, then its first by the clock. */
+  const mainOf = (rows: readonly Row[]): Row | null => rows.find((r) => r.kind === 'perf' && !held(r.slip)) ?? rows.find((r) => r.kind === 'perf') ?? rows[0] ?? null;
   /** A performance still an option: the one thing a line can decide without opening the day. */
   const isOption = (row: Row): row is Extract<Row, { kind: 'perf' }> => row.kind === 'perf' && performanceStatusFamily(row.perf.status) === 'hold';
   const voiceOf = (row: Row) => tradeFor(row.kind === 'perf' ? perfWorkspaceId(row.perf) : row.date.project?.workspace_id);
@@ -627,9 +629,10 @@
     }
     return out;
   });
+  let routeFrameRows = $derived(routeFrame(days, todayIso));
   let routeLanes = $derived.by(() => {
     if (!folded) return null;
-    const breaks = new Set(routePieces.keys());
+    const breaks = routeBreaks(routeFrameRows, routePieces.keys());
     const closures = mergeClosures(blackouts.filter((b) => b.company)).map((c) => ({ id: c.id ?? c.from, from: c.from, to: c.to }));
     const people = showAbsences ? blackouts.filter((b) => !b.company) : [];
     return {
@@ -637,40 +640,54 @@
       aways: packSpans(days, people.map((b) => ({ key: b.id, first: b.from, last: b.to, item: b })), breaks),
     };
   });
-  /** The route's words for a stop where it starts: «València · Teatre El Musical», «Barcelona · ensayo». */
-  function routeSay(stop: TourStop): RouteRowVM['say'] {
-    const rows = rowsByDay(stop.marks).flatMap((d) => d.rows);
-    const main = rows.find((r) => r.kind === 'perf') ?? rows[0];
+  const rowsOn = (marks: readonly TourMark[], day: string) => rowsByDay(marks).find((d) => d.day === day)?.rows ?? [];
+  /** The route's words for a stop where its run starts, of that day's main thing: «València · Teatre El Musical», «Barcelona · ensayo». */
+  function routeSay(stop: TourStop, main: Row | null, dayRows: readonly Row[]): RouteRowVM['say'] {
     if (!main) return stop.city ? { text: stop.city, lean: false, quiet: false } : null;
-    if (rows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')) {
+    if (dayRows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')) {
       const title = main.kind === 'date' ? main.date.title?.trim() : null;
       return { text: title || dateKindLabel('day_off').toLocaleLowerCase(), lean: false, quiet: true };
     }
-    const lean = rows.every((r) => held(r.slip));
-    const city = cityOf(stop, rows);
-    const venue = venueOf(rows.filter((r) => r.kind === 'perf'));
+    const lean = held(main.slip);
+    const city = cityOf(stop, rowsByDay(stop.marks).flatMap((d) => d.rows));
+    const venue = main.kind === 'perf' ? venueOf([main]) : null;
     const what = main.kind === 'date' ? (main.date.title?.trim() || dateKindLabel(main.date.kind === 'other' && main.date.label ? main.date.label : main.date.kind, voiceOf(main)).toLocaleLowerCase()) : null;
     const second = main.kind === 'perf' ? (venue && venue !== city ? venue : null) : what;
     return { text: `${city}${lean ? '?' : ''}${second ? ` · ${second}` : ''}`, lean, quiet: false };
+  }
+  /** Where a trip goes, by the name of the stop it goes to (a trip to Toulouse that lands in Balma says Balma); the tour's way home, its own. */
+  function legDest(leg: TourLeg, tour: PlanTour | null): string | null {
+    const parts = tour?.parts ?? [];
+    const k = parts.indexOf(leg);
+    const next = k >= 0 ? parts[k + 1] : undefined;
+    return next?.t === 'stop' ? cityOf(next, rowsByDay(next.marks).flatMap((d) => d.rows)) || leg.to : leg.to;
   }
   let routeRows = $derived.by((): RouteRowVM[] => {
     if (!routeLanes) return [];
     const { line, aways } = routeLanes;
     const lastDay = days[days.length - 1] ?? '';
-    return routeFrame(days, todayIso).map((f, i) => {
+    return routeFrameRows.map((f, i) => {
       const cell = line.marks[i] ?? null;
       const m = cell?.item ?? null;
-      const dayRows = m?.t === 'stop' ? (rowsByDay(m.stop.marks).find((d) => d.day === f.day)?.rows ?? []) : [];
+      const dayRows = m?.t === 'stop' ? rowsOn(m.stop.marks, f.day) : [];
       const off = m?.t === 'stop' && dayRows.length > 0 && dayRows.every((r) => r.kind === 'date' && r.date.kind === 'day_off');
       const lm = m?.t === 'leg' ? legMode(m.leg) : null;
-      const firstRow = dayRows[0] ?? lm?.row ?? null;
+      /* THE ROW IS ONE THING (revisión 220, A1): its bar, its words and its
+         hour are the day's main thing, by the open Agenda's own rule. */
+      const main = m?.t === 'stop' ? mainOf(dayRows) : (lm?.row ?? null);
       const clash = m?.t === 'stop' ? clashOn(f.day, new Set(dayRows.flatMap((r) => (r.kind === 'perf' ? [r.perf.id] : [])))) : null;
-      const held_ = m?.t === 'stop' ? dayRows.length > 0 && dayRows.every((r) => held(r.slip)) : legLeans(lm?.row ?? null);
+      const held_ = m?.t === 'stop' ? (main ? held(main.slip) : false) : legLeans(lm?.row ?? null);
       const opens = m ? markOpens(m) : null;
+      /* TODAY IS HOY'S (revisión 220, A5): with nothing left of it, its piece
+         says «Nada previsto» and its bar is not drawn; one rule, `dayAgenda`'s. */
+      const quietToday = f.today && !head;
       let say: RouteRowVM['say'] = null;
       if (cell?.head && m) {
-        if (m.t === 'stop') say = routeSay(m.stop);
-        else say = { text: `→ ${m.leg.to ?? lm!.word}${held_ ? '?' : ''}${m.leg.to ? ` · ${lm!.word.toLocaleLowerCase()}` : ''}`, lean: held_, quiet: false };
+        if (m.t === 'stop') say = routeSay(m.stop, main, dayRows);
+        else {
+          const to = legDest(m.leg, m.tour);
+          say = { text: `→ ${to ?? lm!.word}${held_ ? '?' : ''}${to ? ` · ${lm!.word.toLocaleLowerCase()}` : ''}`, lean: held_, quiet: false };
+        }
       }
       const closed = line.closed[i];
       if (!say && closed?.head) {
@@ -681,14 +698,22 @@
           quiet: true,
         };
       }
-      const hh = firstRow ? hourOf(firstRow) : null;
-      const option = dayRows.find(isOption);
+      const hh = main ? hourOf(main) : null;
       const hot = f.day === urgentDay ? hotOf(dayRows) : null;
+      /* NOTHING IS LOST IN SILENCE (revisión 220, A4): what else the day holds
+         is a «+1» by the hour, as Hoy's day card counts; it opens with its tramo. */
+      const more =
+        (main && m?.t === 'stop' ? dayRows.length - 1 : 0) +
+        line.extra[i]!.reduce((n, x) => n + (x.t === 'stop' ? Math.max(1, rowsOn(x.stop.marks, f.day).length) : 1), 0) +
+        Math.max(0, line.arrive[i]! - 1);
       return {
         ...f,
-        seg: m && !off ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash: Boolean(clash), tone: firstRow?.slip.project ? accentVarFor(firstRow.slip.project) : null } : null,
+        seg:
+          m && !off && !quietToday
+            ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash: Boolean(clash), tone: main?.slip.project ? accentVarFor(main.slip.project) : null }
+            : null,
         tramo:
-          cell?.head && m && !off && opens
+          cell?.head && m && !off && opens && !f.today
             ? { key: entryKey(opens), rows: cell.rows, label: `${shortDay(f.day)} · ${say?.text ?? (opens.t === 'tour' ? list(opens.cities) : '')}`, open: opens.t !== 'leg' && routeIsOpen(opens) }
             : null,
         tray: line.trays[i] ? { start: line.trays[i]!.start, end: line.trays[i]!.end } : null,
@@ -697,6 +722,7 @@
           const a = lane[i];
           return a ? { start: a.start, end: a.end, tentative: a.item.tentative, hit: Boolean(a.item.hit) } : null;
         }),
+        arrive: m?.t === 'stop' && line.arrive[i]! > 0,
         say,
         clash,
         hot: hot ? { text: t('desk.due_due', L), urgent: true } : null,
@@ -708,7 +734,9 @@
           if (clash?.includes(name)) return [];
           return [{ name, text: t(a.item.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who: name }), tentative: a.item.tentative }];
         }),
-        hh: hh ? { text: `${hh}${held_ ? '?' : ''}`, lean: held_ } : option ? { text: t('planner.hold_plain', L), lean: true } : null,
+        // An option with no hour yet says it is there, as the Month does («opción?», revisión 220, M6).
+        hh: hh ? { text: `${hh}${held_ ? '?' : ''}`, lean: held_ } : main?.kind === 'perf' && held_ ? { text: `${t('planner.hold_plain', L)}?`, lean: true } : null,
+        more: more > 0 && !f.today ? t('desk.coming_more', L, { n: more }) : null,
         piece: routePieces.has(f.day),
       };
     });
@@ -986,7 +1014,7 @@
     {@const stop = l.entry}
     {@const byDay = rowsByDay(stop.marks)}
     {@const rows = byDay.flatMap((d) => d.rows)}
-    {@const main = rows.find((r) => r.kind === 'perf') ?? rows[0]}
+    {@const main = mainOf(rows)}
     {#if main && rows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')}
       <!-- A loose day off: no news, a quiet line (ADR-332 § 4); a title someone wrote stays as written. -->
       <p class="ag-quiet" data-testid="agenda-off" data-day={stop.first}>
@@ -1057,20 +1085,12 @@
   {/if}
 {/snippet}
 
-<!-- LA RUTA: today's row is Hoy's phrase and hour (the one full piece), the door to its day. -->
-{#snippet routeToday(day: string)}
-  <button
-    type="button"
-    class="ag-route-now"
-    data-testid="route-today"
-    aria-expanded={onDayOpen ? openDay === day : undefined}
-    onclick={() => onDayOpen?.(day)}
+<!-- LA RUTA: today's row says Hoy's phrase and hour (the one full piece); the row is its door (`AgendaRoute`). -->
+{#snippet routeToday()}
+  <span class="ag-route-now__what fade-end" class:guess={head?.leans}
+    >{#if head}<PhraseView phrase={head.phrase} leans={head.leans} />{:else}{t('desk.piece_none', L)}{/if}</span
   >
-    <span class="ag-route-now__what" class:guess={head?.leans}
-      >{#if head}<PhraseView phrase={head.phrase} leans={head.leans} />{:else}{t('desk.piece_none', L)}{/if}</span
-    >
-    {#if head?.at}<span class="ag-route-now__at">{head.at}</span>{/if}
-  </button>
+  {#if head?.at}<span class="ag-route-now__at">{head.at}</span>{/if}
 {/snippet}
 
 <!-- What a tramo opens on the route: the open Agenda's own piece, in place. -->
@@ -1121,6 +1141,10 @@
       initial={routeInitial}
       monthWord={routeMonth}
       today={routeToday}
+      todayFull={head !== null}
+      todayOpen={onDayOpen ? openDay === todayIso : undefined}
+      todayLabel={`${t('planner.today', L)} · ${shortDay(todayIso)}`}
+      onToday={() => onDayOpen?.(todayIso)}
       piece={routePiece}
       {onTramo}
     />
@@ -1836,26 +1860,9 @@
       color: var(--text-color);
     }
 
-    /* LA RUTA: today's row is Hoy's phrase and hour on the full piece, its door. */
-    .ag-route-now {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-xs);
-      inline-size: 100%;
-      min-inline-size: 0;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      text-align: start;
-      cursor: pointer;
-    }
+    /* LA RUTA: today's row says Hoy's phrase and hour; the whole row is its door (`AgendaRoute`). */
     .ag-route-now__what {
       flex: 1 1 auto;
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
       font-family: var(--font-display);
       font-size: var(--text-m);
     }

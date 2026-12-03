@@ -2759,8 +2759,17 @@
       }
     })(),
   );
+  /* FOLDING DOES NOT MOVE THE OPEN AGENDA (revisión 220, M1): the route
+     reaches back to its Monday; opened again, the Agenda starts where it
+     started before the fold (today, unless months were asked for). */
+  let unfoldedFrom: string | null = null;
   function toggleFolded() {
     agendaFolded = !agendaFolded;
+    if (agendaFolded) unfoldedFrom = agendaFromIso;
+    else {
+      const from = unfoldedFrom ?? agendaOpenIso ?? todayIso;
+      if (agendaFromIso < from) agendaFromIso = from;
+    }
     try {
       localStorage.setItem(FOLD_STORAGE_KEY, agendaFolded ? 'on' : 'off');
     } catch {
@@ -3024,11 +3033,20 @@
     // sees its first day JUMP FORWARD (the one move loading can never
     // make) and resets its own furniture: doors to defaults, the past's
     // line hidden again.
-    agendaFromIso = todayIso;
+    // Folded, the book opens on the route's own Monday, so nothing grows above today after the jump (revisión 220, A3).
+    agendaFromIso = agendaFolded ? routeStart(todayIso) : todayIso;
     agendaEnd = addMonths(now.getFullYear(), now.getMonth() + 1, 0);
     agendaExhausted = false;
     pastExhausted = false;
     await tick();
+    if (agendaFolded) {
+      // The month is whole from its top; today is in it, under the stuck title row.
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const row = document.querySelector<HTMLElement>(`[data-testid="agenda-route"] [data-day="${todayIso}"]`);
+      const r = row?.getBoundingClientRect();
+      if (row && r && r.bottom > window.innerHeight * 0.75) row.scrollIntoView({ behavior: 'instant', block: 'center' });
+      return;
+    }
     // The reset guarantees today's row: the book starts at today, and
     // today's month and week always default open.
     // Only days with something have a row: a quiet today lands on the next.
@@ -3934,17 +3952,20 @@
     onCloseDay={closeDay}
     onStepBack={stepBack}
     onStepNext={stepNext}
-  >
-    {#snippet aside()}
-      {#if view === 'agenda'}
-        <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the
-             drawing's word, not the title's acts: at 390 those four would not fit. -->
-        <button type="button" class="cal__fold hit" data-testid="agenda-fold" onclick={toggleFolded}
-          >{t(agendaFolded ? 'planner.agenda_unfold' : 'planner.agenda_fold', locale)}</button
-        >
-      {/if}
-    {/snippet}
-  </CalToolbar>
+    aside={view === 'agenda' ? foldAct : undefined}
+    asideEnd="var(--agenda-measure)"
+  />
+  <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the drawing's
+       words, ending where its column ends, not with the title's acts: at 390 those four would not fit. -->
+  {#snippet foldAct()}
+    <button
+      type="button"
+      class="cal__fold hit"
+      data-testid="agenda-fold"
+      aria-label={t(agendaFolded ? 'planner.agenda_unfold_label' : 'planner.agenda_fold_label', locale)}
+      onclick={toggleFolded}>{t(agendaFolded ? 'planner.agenda_unfold' : 'planner.agenda_fold', locale)}</button
+    >
+  {/snippet}
 
 
   <!-- THE DAY OPENED IN PLACE (ADR-249, ADR-251): the Month (under its
