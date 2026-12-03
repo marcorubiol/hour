@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **El tiempo sólo cuando cambia algo, 03-12** (tarea 216; ADR-333; en `main`, sin desplegar; sin migración; `CACHE_SCHEMA` 62): en la pieza de Hoy, una línea sólo si la lluvia, el viento, el calor, el frío o el hielo tocan la carga o la función de un espectáculo al aire libre, o un tramo de carretera («Lluvia a las 17h en la carga · Viento fuerte a las 21h en la función»); en ámbar a menos de tres horas, si es la prisa de la pantalla. De MET Norway (gratis también para uso comercial, CC BY 4.0, con su crédito), pedido desde el servidor con el punto de la sala redondeado; el móvil no manda dónde está.
+
 - **El Planificador en tramos: la Agenda y Temporada, 03-12** (tareas 218 y 221; ADR-332; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
   - **La Agenda en tres distancias:** hoy es la pieza llena, con la misma frase que la tarjeta de Hoy; «Lo siguiente» abre la próxima gira o fecha; «Después» va en una línea por gira o por fecha suelta, con los huecos nombrados («3 días libres», «Cerrado del 24 al 29»).
   - **La gira es el tramo:** una bandeja con una ficha por ciudad y el viaje entre ellas. Una fecha suelta no lleva bandeja.
