@@ -36,7 +36,7 @@
    * this file words and draws. It follows the scope (§ 13): the page hands it
    * the scoped rows, and the line under it counts what of yours stays out.
    */
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
@@ -101,6 +101,7 @@
   import { pulseSlip } from '$lib/pulse-feeds.svelte';
   import { accentVarFor } from '$lib/utils/accent';
   import { COUNTED_STATUSES, ordinalMark, tourLastDay, type PerformanceOrdinal } from '$lib/performance-ordinal';
+  import { daySpots, weatherClaim, weatherDay, weatherFinds, weatherPick, weatherWords, type PerformanceWeather, type StageWeather } from '$lib/weather';
 
   interface Props {
     /** Today in order, with its focus (`dayAgenda`); null with nothing left of today. */
@@ -119,6 +120,9 @@
         it, whose first stop is the big line once that show is done. */
     nightDone?: DayAgenda | null;
     nightNext?: DayAgenda | null;
+    /** Tomorrow's calendar day whole (216): the weather reads it once today is
+        done. Not `nightNext`: after midnight that is today again. */
+    tomorrowAll?: DayAgenda | null;
     /** The tour strip's days (`tour.days`), for «Última de la gira» (tarea 212). */
     tourDays?: readonly { iso: string; kind: string }[] | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
@@ -162,6 +166,7 @@
     todayAll = null,
     nightDone = null,
     nightNext = null,
+    tomorrowAll = null,
     tourDays = null,
     outside = null,
     onclearscope,
@@ -740,6 +745,67 @@
     online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
   );
 
+  /* THE WEATHER WHEN IT CHANGES SOMETHING (216, ADR-333): one line, only
+     when rain, wind, heat or cold cross `WEATHER_LIMITS` at the load-in or
+     the show of a performance «al aire libre», or on a road leg; nothing
+     otherwise. Today's still ahead; at night (and on a day with nothing of
+     its own ahead) tomorrow's. The Worker asks MET Norway and says whether
+     a performance is outdoors (`$lib/outdoor`); the browser never sends
+     where it is. A forecast is for now: not kept on the device. */
+  let wxRead = $derived(viewingToday ? weatherDay(todayAll ?? agenda, tomorrowAll, now.getTime()) : null);
+  let wxTomorrow = $derived(Boolean(wxRead?.tomorrow));
+  let wxSpots = $derived(wxRead ? daySpots(wxRead.day?.points ?? [], now.getTime()) : []);
+  let wxPerfIds = $derived([...new Set(wxSpots.filter((s) => s.kind !== 'road').map((s) => s.ref))].sort());
+  let wxLegIds = $derived([...new Set(wxSpots.filter((s) => s.kind === 'road').map((s) => s.ref))].sort());
+  /* One answer per performance and per leg, kept half an hour on its own
+     key (review 11): a leg that ends, or a performance added, asks only what
+     is new, and the line keeps what it said meanwhile (no flicker). Any edit
+     of a performance, a show or a trip invalidates `hoy-weather`
+     (`PERF_FEEDS`, `DATE_FEED_KEYS`). */
+  const wxClient = useQueryClient();
+  const WX_STALE = 30 * 60_000;
+  /** MET Norway's licence page: the credit links it (CC BY 4.0). */
+  const WX_LICENCE = 'https://docs.api.met.no/doc/License';
+  const wxOne = <T,>(key: readonly unknown[], url: string): Promise<T | null> =>
+    wxClient
+      .fetchQuery({ queryKey: ['hoy-weather', ...key, locale], staleTime: WX_STALE, retry: false, meta: { persist: false }, queryFn: ({ signal }) => fetchJSON<T>(url, signal) })
+      .catch(() => null);
+  const wxQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['hoy-weather', wxPerfIds.join(','), wxLegIds.join(',')] as const,
+      enabled: settled && online && wxPerfIds.length + wxLegIds.length > 0,
+      staleTime: WX_STALE,
+      refetchInterval: 60 * 60_000,
+      retry: false,
+      placeholderData: keepPreviousData,
+      meta: { persist: false },
+      queryFn: async () => {
+        const [perfs, legs] = await Promise.all([
+          Promise.all(wxPerfIds.map((id) => wxOne<PerformanceWeather>(['performance', id], `/api/performances/${id}/weather?lang=${locale}`))),
+          Promise.all(wxLegIds.map((id) => wxOne<StageWeather>(['stage', id], `/api/travel-stages/${id}/weather?lang=${locale}`))),
+        ]);
+        return {
+          perfs: Object.fromEntries(wxPerfIds.map((id, i) => [id, perfs[i] ?? null])),
+          legs: Object.fromEntries(wxLegIds.map((id, i) => [id, legs[i] ?? null])),
+        };
+      },
+    })),
+  );
+  let wxPicks = $derived($wxQuery.data ? weatherPick(weatherFinds(wxSpots, $wxQuery.data, now.getTime())) : []);
+  /* Each find in its own performance's voice (review 13): the concert says «concierto». */
+  const wxVoiceOf = (ref: string): Voice | undefined => {
+    const p = wxRead?.day?.points.find((q) => q.ref.of === 'performance' && (q.ref.row as PerformanceEvent).id === ref);
+    return p ? tradeFor(perfWorkspaceId(p.ref.row)) : undefined;
+  };
+  let wxLine = $derived(weatherWords(wxPicks, { locale, hour: (ms, tz) => hour(new Date(ms).toISOString(), tz), voiceOf: wxVoiceOf, tomorrow: wxTomorrow }));
+  /* Grey, unless it is the screen's hurry: rain or wind today within three
+     hours, never in calm (`$lib/signal`, one amber per screen), and only on
+     a piece that loaded. Behind «Llego tarde» and «Salid en…» (review 9),
+     before anything overdue: a storm in forty minutes is now. */
+  let wxRank = $derived(weatherClaim(wxPicks, now.getTime(), { tomorrow: wxTomorrow, loaded: settled && !errored, calm: calm.on }));
+  const wxClaim = urgentClaim(() => wxRank);
+  let wxAmber = $derived(wxRank !== null && wxClaim.holds);
+
   // ── «¿A qué hora salís?» / «Salimos ahora» (ADR-297) ──────────────────
   /* Today's trips in the card (yours, or nobody's answered: ADR-256 § 2),
      each once, with their clock. */
@@ -1317,6 +1383,17 @@
 {/snippet}
 {#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
 
+<!-- 216: the weather when it changes something, one sentence; its credit
+     inside it, a link to the licence (CC BY 4.0: MET Norway's terms ask the
+     credit, the licence and that the line says it is drawn from their data). -->
+{#snippet weather()}
+  {#if wxLine}
+    <p class="piece__wx" class:piece__wx--urgent={wxAmber} role={wxAmber ? 'status' : undefined} data-testid="desk-weather">
+      {wxLine} · <a class="piece__wx-src" href={WX_LICENCE} target="_blank" rel="noopener noreferrer" data-testid="desk-weather-credit">{t('tiempo.source', locale)}</a>
+    </p>
+  {/if}
+{/snippet}
+
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
 {#snippet tomorrow(said = false)}
   {#if tomorrowRows.length > 0}
@@ -1356,6 +1433,7 @@
           <svelte:element this={nightPiece.href ? 'a' : 'span'} href={nightPiece.href} class="piece__what" data-testid="desk-night-first">{nightPiece.lead}</svelte:element>
         </div>
         {#if nightPiece.sub}<div class="piece__sub"><span>{nightPiece.sub}</span></div>{/if}
+        {@render weather()}
       </div>
       {@render pieceActs('card')}
     </div>
@@ -1407,6 +1485,7 @@
           </div>
         {/if}
         {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
+        {@render weather()}
         {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
           >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
       </div>
@@ -1620,6 +1699,7 @@
           </p>
         {/if}
         {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
+        {@render weather()}
       {:else}
         <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
       {/if}
@@ -1798,7 +1878,7 @@
   /* NO WASH OVER THE WHOLE CARD (Marco, 29 and 30-11): under the pointer the
      card keeps its colour; each thing that can be touched says so on its
      own, quietly (the title, a row, an act). */
-  .piece a:not(.piece__act):not(.piece__chat) {
+  .piece a:not(.piece__act):not(.piece__chat):not(.piece__wx-src) {
     color: inherit;
     text-decoration: none;
   }
@@ -1933,6 +2013,37 @@
   }
   .piece__zone {
     margin: 0;
+  }
+  /* 216: the weather's line, in the sub's grey; its credit a link inside the
+     sentence (review 4), fainter, never amber, above the card's door. */
+  .piece__wx {
+    margin: 0;
+    font-size: var(--text-s);
+    line-height: 1.4;
+    color: var(--surface-focus-muted);
+  }
+  .piece--hollow .piece__wx {
+    color: var(--text-muted);
+  }
+  .piece__wx--urgent,
+  .piece--hollow .piece__wx--urgent {
+    color: var(--signal-urgent);
+    font-weight: var(--signal-urgent-weight);
+  }
+  .piece .piece__wx-src {
+    position: relative;
+    z-index: 1;
+    font-weight: normal;
+    color: var(--surface-focus-faint);
+  }
+  .piece--hollow .piece__wx-src {
+    color: var(--text-faint);
+  }
+  .piece .piece__wx-src:hover {
+    color: var(--surface-focus-muted);
+  }
+  .piece--hollow .piece__wx-src:hover {
+    color: var(--text-muted);
   }
   /* The ordinal is a word of its own, before the monogram (tarea 212,
      review of 02-12): never glued to «Estás a las» by a dot. */

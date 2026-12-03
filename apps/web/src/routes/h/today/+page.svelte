@@ -338,6 +338,8 @@
     return agendaPoints(input, nightDay).length > 0 ? dayAgenda(input, nightDay, clockNow) : null;
   });
   let nightNext = $derived(dayAgenda(pulseInput, plusDays(nightDay, 1), clockNow));
+  /** Tomorrow's calendar day, for the weather once today is done (216): after midnight `nightNext` is today. */
+  let tomorrowAll = $derived(pastMidnight ? dayAgenda(pulseInput, plusDays(today, 1), clockNow) : nightNext);
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
   /* THE HOTEL AS DATA (H2, ADR-270): stays across the tour window (14 days back
@@ -1611,6 +1613,7 @@
           {todayAll}
           {nightDone}
           {nightNext}
+          {tomorrowAll}
           tourDays={tourLastDays}
           outside={outsideLine}
           onclearscope={door?.clear}

@@ -53,9 +53,10 @@ describe('invalidateDateFeeds', () => {
         'line-dates',
         'desk-dates',
         'performance-trips',
+        'hoy-weather',
       ]),
     );
-    expect(keys).toHaveLength(6);
+    expect(keys).toHaveLength(7);
   });
 });
 
