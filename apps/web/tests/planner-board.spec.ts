@@ -1,0 +1,161 @@
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { waitForLoaded } from './loaded';
+import { AGENDA_PROJECT, clearAgenda, plantAgenda, type PlantedAgenda } from './agenda-fixture';
+
+const EMAIL = process.env.PW_TEST_EMAIL;
+const PASSWORD = process.env.PW_TEST_PASSWORD;
+
+/**
+ * EL TABLERO SON RUTAS EN PARALELO (ADR-336, tarea 228): the Ruta (the Agenda
+ * folded) with a line per show or per person, on the same rows at the same
+ * height, the same drawing on a phone and on a desk. The Board is back on the
+ * phone as the third view (enmienda ADR-231 § 3). One show on screen opens by
+ * person. A person is one line; faces only in the heads (rule 7). The clash is
+ * seen with «Quién falta» off. A line's tramo opens in place the Agenda's own
+ * piece.
+ *
+ * Plants the Agenda's fortnight (`agenda-fixture.ts`) so there is always a
+ * tramo. Runs against `vite dev` and the suites' Supabase.
+ */
+
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
+
+async function board(page: Page, extra = '&scope=s:playwright', whoOut: 'on' | 'off' = 'off') {
+  await page.addInitScript((v) => localStorage.setItem('hour:planner:who-out', v), whoOut);
+  await page.goto(`/h/planner?view=board${extra}`);
+  await waitForLoaded(page);
+  await expect(page.getByTestId('board-heads')).toBeVisible();
+}
+async function phonePage(browser: Browser) {
+  const ctx = await browser.newContext(PHONE);
+  return { ctx, page: await ctx.newPage() };
+}
+
+test.describe('the board (ADR-336)', () => {
+  test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
+
+  let made: PlantedAgenda | null = null;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await browser.newPage();
+    await page.goto('/h/today');
+    made = await plantAgenda(page);
+    await page.close();
+  });
+
+  test.afterAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await browser.newPage();
+    await page.goto('/h/today');
+    await clearAgenda(page, made);
+    await page.close();
+  });
+
+  test('ON A PHONE THE BOARD IS THE THIRD VIEW, AND AN ADDRESS THAT ASKS FOR IT OPENS IT (enmienda ADR-231 § 3)', async ({ browser }) => {
+    const { ctx, page } = await phonePage(browser);
+    await board(page);
+    await expect(page).toHaveURL(/view=board/);
+    await expect(page.locator('.cal__view:visible')).toHaveCount(3);
+    await expect(page.locator('.cal__view--on')).toHaveText(/^(Board|Tablero)$/);
+    await expect(page.locator('.cal__dial')).toBeVisible();
+    // The Ruta's own drawing: a day a row, the rows of the Ruta's height, nothing sideways.
+    const m = await page.evaluate(() => ({
+      rows: [...new Set([...document.querySelectorAll<HTMLElement>('[data-testid="route-row"]:not(.rt__row--today) .rt__bg')].map((e) => Math.round(e.getBoundingClientRect().height)))],
+      sideways: document.documentElement.scrollWidth - innerWidth,
+      grid: document.querySelectorAll('.board__wrap, .board__cell').length,
+    }));
+    expect(m.grid, 'the old sheet of lanes by weeks is still drawn').toBe(0);
+    expect(m.rows, 'rows of more than one height').toHaveLength(1);
+    expect(m.rows[0]).toBeGreaterThanOrEqual(18);
+    expect(m.rows[0]).toBeLessThanOrEqual(21);
+    expect(m.sideways, 'the board scrolls sideways at 390').toBeLessThanOrEqual(0);
+    // Back from a reload it is still the Board (the phone no longer reads it as the Agenda).
+    await page.reload();
+    await waitForLoaded(page);
+    await expect(page).toHaveURL(/view=board/);
+    await ctx.close();
+  });
+
+  test('THE SAME DRAWING ON A DESK: THE LINES ON THE RUTA’S ROWS, A HEAD EACH', async ({ page }) => {
+    await board(page);
+    const heads = await page.getByTestId('board-head').count();
+    expect(heads).toBeGreaterThan(0);
+    // Every row carries one cell per line, in the heads' order.
+    const cells = await page
+      .locator('[data-testid="route-row"]')
+      .evaluateAll((rows) => [...new Set(rows.map((r) => r.querySelectorAll('[data-testid="board-cell"]').length))]);
+    expect(cells).toEqual([heads]);
+    await expect(page.locator('.cal__arw'), 'the Board is scrolled like the Agenda: no arrows').toHaveCount(0);
+  });
+
+  test('ONE SHOW ON SCREEN OPENS BY PERSON, AND THE ADDRESS SAYS SO; A PERSON IS ONE LINE (ADR-336 § 3 and 4)', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('hour:calendar:group', 'scope'));
+    await board(page, `&scope=p:${AGENDA_PROJECT}`);
+    await expect(page).toHaveURL(/lanes=person/);
+    await expect(page.locator('.cal__dial-v--on')).toHaveText(/^(Person|Persona)$/);
+    const names = await page.getByTestId('board-head').evaluateAll((hs) => hs.map((h) => h.getAttribute('title')));
+    expect(new Set(names).size, 'someone has two lines').toBe(names.length);
+  });
+
+  test('THE DIAL WRITES ITS AXIS, AND A RELOAD KEEPS IT', async ({ page }) => {
+    await board(page, '&scope=s:playwright&lanes=scope');
+    await page.locator('.cal__dial-v', { hasText: /^(Person|Persona)$/ }).click();
+    await expect(page).toHaveURL(/lanes=person/);
+    await page.reload();
+    await waitForLoaded(page);
+    await expect(page.locator('.cal__dial-v--on')).toHaveText(/^(Person|Persona)$/);
+    await page.locator('.cal__dial-v', { hasText: /^(Show|Espectáculo)$/ }).click();
+    await expect(page).toHaveURL(/lanes=scope/);
+  });
+
+  for (const lanes of ['scope', 'person'] as const) {
+    test(`A LINE’S TRAMO OPENS IN PLACE THE AGENDA’S OWN PIECE, AND FOLDS AGAIN (${lanes})`, async ({ browser }) => {
+      const { ctx, page } = await phonePage(browser);
+      await board(page, `&scope=s:playwright&lanes=${lanes}`);
+      const row = page.locator('[data-testid="route-row"]:has(.rt__seg--stop):has([data-testid="board-tramo"])').first();
+      await expect(row).toHaveCount(1);
+      const tramo = row.getByTestId('board-tramo').first();
+      await expect(tramo).toHaveAttribute('aria-expanded', 'false');
+      const box = (await tramo.boundingBox())!;
+      await tramo.click();
+      await expect(tramo).toHaveAttribute('aria-expanded', 'true');
+      const piece = page.locator('.rt__piece').first();
+      await expect(piece.locator('[data-testid="agenda-stop"], [data-testid="agenda-tour"]').first()).toBeVisible();
+      expect((await piece.boundingBox())!.y, 'the piece did not open under its tramo').toBeGreaterThan(box.y);
+      await tramo.click();
+      await expect(page.locator('.rt__piece')).toHaveCount(0);
+      await ctx.close();
+    });
+  }
+
+  test('THE CLASH IS SEEN WITH «QUIÉN FALTA» OFF: ITS SENTENCE ON THE ROW AND ITS RING ON A LINE (ADR-332 § 6)', async ({ page }) => {
+    for (const lanes of ['scope', 'person']) {
+      await board(page, `&scope=s:playwright&lanes=${lanes}`);
+      await expect(page.getByTestId('route-away')).toHaveCount(0);
+      const said = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('[data-testid="route-clash"]')].map((el) => {
+          const row = el.closest('[data-testid="route-row"]')!;
+          const rings = [...row.querySelectorAll<HTMLElement>('[data-testid="board-cell"] .rt__seg--clash')].map((s) => getComputedStyle(s).outlineStyle);
+          return { words: (el.textContent ?? '').trim(), rings };
+        }),
+      );
+      for (const c of said) {
+        expect(c.words, 'a clash with no sentence').not.toBe('');
+        expect(c.rings.length, `${lanes}: a clash on no line`).toBeGreaterThan(0);
+        for (const r of c.rings) expect(r, 'a clash in colour alone').not.toBe('none');
+      }
+    }
+  });
+
+  test('FACES ONLY IN THE HEADS, NEVER IN A 19 PX ROW (rule 7), WITH «QUIÉN FALTA» ON', async ({ browser }) => {
+    const { ctx, page } = await phonePage(browser);
+    await board(page, '&scope=s:playwright&lanes=person', 'on');
+    await expect(page.locator('[data-testid="route-row"] .avatar')).toHaveCount(0);
+    // Each face 20 px or more, and two faces never overlap.
+    const faces = await page.locator('[data-testid="board-heads"] .avatar').evaluateAll((fs) => fs.map((f) => f.getBoundingClientRect()).map((r) => ({ l: r.left, r: r.right, w: r.width })));
+    for (const f of faces) expect(f.w).toBeGreaterThanOrEqual(20);
+    for (let i = 1; i < faces.length; i++) expect(faces[i].l, 'two faces overlap').toBeGreaterThanOrEqual(faces[i - 1].r - 0.5);
+    await ctx.close();
+  });
+});
