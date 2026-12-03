@@ -7,6 +7,7 @@
    * flags) and the URL-sync semantics; this component only renders values
    * and reports gestures up through callbacks.
    */
+  import type { Snippet } from 'svelte';
   import Button from '$lib/components/Button.svelte';
   import Menu from '$lib/components/Menu.svelte';
   import CalNav from './CalNav.svelte';
@@ -38,6 +39,8 @@
     /** The Board's pan, with its dial (CalNav says why only there). */
     onStepBack: (shift?: boolean) => void;
     onStepNext: (shift?: boolean) => void;
+    /** A drawing's own act before «+» (the Agenda's «Plegar» / «Abrir», ADR-332 § 5). */
+    aside?: Snippet;
   }
 
   /** The order the design fixes, and the order the keys follow: three
@@ -61,6 +64,7 @@
     onCloseDay,
     onStepBack,
     onStepNext,
+    aside,
   }: Props = $props();
 
 </script>
@@ -146,6 +150,7 @@
   {/if}
 
   <div class="cal__spacer"></div>
+  {@render aside?.()}
 
   <!-- `＋ date` writes; everything else in this row reads. Outlined since S5
        (ADR-282): the one filled button is the frame's «+». It says WHAT it makes — a bare `+` in a planner is the

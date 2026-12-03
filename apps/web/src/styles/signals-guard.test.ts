@@ -42,6 +42,7 @@ const PALETTE_OK = new Map<string, string>([
 /** The pieces that draw a clash: two things at once. */
 const CLASH_PIECES = new Set([
   'lib/components/AgendaList.svelte',
+  'lib/components/AgendaRoute.svelte',
   'lib/components/MonthGrid.svelte',
   'lib/components/planner/Slip.svelte',
   'lib/components/planner/DayBox.svelte',

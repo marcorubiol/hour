@@ -69,6 +69,7 @@
   } from '$lib/month-events';
   import AgendaList, { type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
   import { TOUR_GAP_MAX, type TourLine } from '$lib/tour-strip';
+  import { routeStart } from '$lib/route-line';
   import { readPreparation } from '$lib/preparation';
   import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon } from '$lib/record-missing';
   import { agendaWords, daysTo, firstDue } from '$lib/agenda-missing';
@@ -2745,6 +2746,45 @@
       // Storage disabled — in-session state still works.
     }
   }
+  /* LA RUTA (ADR-332 § 5): the Agenda folded is a state of the Agenda, not a
+     view. Per device, like «Quién falta»: the per-person view (ADR-192) is a
+     column the server checks, and a fold is how this reader likes the sheet. */
+  const FOLD_STORAGE_KEY = 'hour:planner:agenda-folded';
+  let agendaFolded = $state.raw(
+    (() => {
+      try {
+        return localStorage.getItem(FOLD_STORAGE_KEY) === 'on';
+      } catch {
+        return false;
+      }
+    })(),
+  );
+  function toggleFolded() {
+    agendaFolded = !agendaFolded;
+    try {
+      localStorage.setItem(FOLD_STORAGE_KEY, agendaFolded ? 'on' : 'off');
+    } catch {
+      // Storage disabled — in-session state still works.
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  /* Folded, the month is whole: the route starts on the Monday of the week
+     of the 1st, its past dimmed. The rows come in before the window moves. */
+  $effect(() => {
+    if (view !== 'agenda' || !agendaFolded) return;
+    const want = routeStart(todayIso);
+    if (agendaFromIso <= want) return;
+    void primeAgendaWindow(queryClient, {
+      newFrom: want,
+      newTo: agendaToIso,
+      oldFrom: agendaFromIso,
+      oldTo: agendaToIso,
+      unresolved: scopeUnresolved,
+      filterIds,
+    }).then(() => {
+      if (agendaFromIso > want) agendaFromIso = want;
+    });
+  });
   function jumpToDecisions() {
     setDecisionsOpen(true);
     document.getElementById('cal-decisions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -3891,7 +3931,17 @@
     onCloseDay={closeDay}
     onStepBack={stepBack}
     onStepNext={stepNext}
-  />
+  >
+    {#snippet aside()}
+      {#if view === 'agenda'}
+        <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the
+             drawing's word, not the title's acts: at 390 those four would not fit. -->
+        <button type="button" class="cal__now hit" data-testid="agenda-fold" onclick={toggleFolded}
+          >{t(agendaFolded ? 'planner.agenda_unfold' : 'planner.agenda_fold', locale)}</button
+        >
+      {/if}
+    {/snippet}
+  </CalToolbar>
 
 
   <!-- THE DAY OPENED IN PLACE (ADR-249, ADR-251): the Month (under its
@@ -4230,6 +4280,7 @@
       {openDay}
       dayBody={dayOpenCard}
       onDateOpen={openDate}
+      folded={agendaFolded}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
     />

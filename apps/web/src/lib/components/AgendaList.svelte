@@ -57,7 +57,10 @@
   import { dayKeyInTz, statusWord } from '$lib/planner';
   import { byClock, quietTail } from '$lib/agenda-items';
   import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
-  import { cityKey, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { cityKey, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { markKey, markOpens, packSpans, routeFrame, routeLine } from '$lib/route-line';
+  import { mergeClosures } from '$lib/month-strip';
+  import AgendaRoute, { type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
   import { dayAgenda } from '$lib/day-agenda';
   import { dayHead } from '$lib/day-head';
   import { pulseSlipContext } from '$lib/pulse-feeds.svelte';
@@ -132,6 +135,8 @@
     endBeyond?: { label: string; onGo: () => void };
     /** A date (a trip) opens its sheet, growing from what was touched (ADR-300). */
     onDateOpen?: (d: DateEvent, from?: Element) => void;
+    /** LA RUTA (ADR-332 § 5): the Agenda folded, a day per row on a line. */
+    folded?: boolean;
   }
 
   const L = appLocale();
@@ -170,6 +175,7 @@
     endLabel,
     endBeyond,
     onDateOpen,
+    folded = false,
   }: Props = $props();
 
   /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 25-11-2026): it unfolds where
@@ -588,6 +594,137 @@
       clearTimeout(pullTimer);
     };
   });
+
+  // ── LA RUTA: the Agenda folded (ADR-332 § 5) ─────────────────────────
+  /* The same plan, the same rows, the same pieces: the route only draws
+     them on a line (`$lib/route-line`), a day per row. A tramo opens in
+     place the ficha or the tray the open Agenda draws (ADR-249), not a copy;
+     touched again, it folds. */
+  const routeOpen = new SvelteSet<string>();
+  const entryKey = (e: PlanEntry) => (e.t === 'tour' ? tourKey(e) : markKey(e));
+  /** What holds a day on the route: its tour, else a loose stop. */
+  const holding = (day: string) => plan.entries.find((e) => e.t !== 'leg' && holds(e, day)) ?? null;
+  const routeIsOpen = (e: PlanEntry) => routeOpen.has(entryKey(e)) || (openDay !== null && holding(openDay) === e);
+  type RoutePiece = { t: 'entry'; entry: PlanEntry } | { t: 'day'; day: string };
+  /** The pieces open on the route, by the row they open after. */
+  let routePieces = $derived.by(() => {
+    const out = new Map<string, RoutePiece[]>();
+    if (!folded || days.length === 0) return out;
+    const first = days[0]!;
+    const last = days[days.length - 1]!;
+    const put = (day: string, p: RoutePiece) => {
+      const at = day > last ? last : day;
+      if (at < first) return;
+      out.set(at, [...(out.get(at) ?? []), p]);
+    };
+    for (const e of plan.entries) if (e.t !== 'leg' && routeIsOpen(e)) put(partLast(e), { t: 'entry', entry: e });
+    if (openDay) {
+      const h = holding(openDay);
+      // The open day is drawn inside its ficha; a day of no ficha (an empty one, a trip's) after its own row.
+      const stops = h ? (h.t === 'tour' ? h.parts : [h]) : [];
+      const inside = stops.some((p) => p.t === 'stop' && p.marks.some((m) => m.day === openDay && m.ref));
+      if (!inside) put(openDay, { t: 'day', day: openDay });
+    }
+    return out;
+  });
+  let routeLanes = $derived.by(() => {
+    if (!folded) return null;
+    const breaks = new Set(routePieces.keys());
+    const closures = mergeClosures(blackouts.filter((b) => b.company)).map((c) => ({ id: c.id ?? c.from, from: c.from, to: c.to }));
+    const people = showAbsences ? blackouts.filter((b) => !b.company) : [];
+    return {
+      line: routeLine(days, plan, { closures, breaks }),
+      aways: packSpans(days, people.map((b) => ({ key: b.id, first: b.from, last: b.to, item: b })), breaks),
+    };
+  });
+  /** The route's words for a stop where it starts: «València · Teatre El Musical», «Barcelona · ensayo». */
+  function routeSay(stop: TourStop): RouteRowVM['say'] {
+    const rows = rowsByDay(stop.marks).flatMap((d) => d.rows);
+    const main = rows.find((r) => r.kind === 'perf') ?? rows[0];
+    if (!main) return stop.city ? { text: stop.city, lean: false, quiet: false } : null;
+    if (rows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')) {
+      const title = main.kind === 'date' ? main.date.title?.trim() : null;
+      return { text: title || dateKindLabel('day_off').toLocaleLowerCase(), lean: false, quiet: true };
+    }
+    const lean = rows.every((r) => held(r.slip));
+    const city = cityOf(stop, rows);
+    const venue = venueOf(rows.filter((r) => r.kind === 'perf'));
+    const what = main.kind === 'date' ? (main.date.title?.trim() || dateKindLabel(main.date.kind === 'other' && main.date.label ? main.date.label : main.date.kind, voiceOf(main)).toLocaleLowerCase()) : null;
+    const second = main.kind === 'perf' ? (venue && venue !== city ? venue : null) : what;
+    return { text: `${city}${lean ? '?' : ''}${second ? ` · ${second}` : ''}`, lean, quiet: false };
+  }
+  let routeRows = $derived.by((): RouteRowVM[] => {
+    if (!routeLanes) return [];
+    const { line, aways } = routeLanes;
+    const lastDay = days[days.length - 1] ?? '';
+    return routeFrame(days, todayIso).map((f, i) => {
+      const cell = line.marks[i] ?? null;
+      const m = cell?.item ?? null;
+      const dayRows = m?.t === 'stop' ? (rowsByDay(m.stop.marks).find((d) => d.day === f.day)?.rows ?? []) : [];
+      const off = m?.t === 'stop' && dayRows.length > 0 && dayRows.every((r) => r.kind === 'date' && r.date.kind === 'day_off');
+      const lm = m?.t === 'leg' ? legMode(m.leg) : null;
+      const firstRow = dayRows[0] ?? lm?.row ?? null;
+      const clash = m?.t === 'stop' ? clashOn(f.day, new Set(dayRows.flatMap((r) => (r.kind === 'perf' ? [r.perf.id] : [])))) : null;
+      const held_ = m?.t === 'stop' ? dayRows.length > 0 && dayRows.every((r) => held(r.slip)) : legLeans(lm?.row ?? null);
+      const opens = m ? markOpens(m) : null;
+      let say: RouteRowVM['say'] = null;
+      if (cell?.head && m) {
+        if (m.t === 'stop') say = routeSay(m.stop);
+        else say = { text: `→ ${m.leg.to ?? lm!.word}${held_ ? '?' : ''}${m.leg.to ? ` · ${lm!.word.toLocaleLowerCase()}` : ''}`, lean: held_, quiet: false };
+      }
+      const closed = line.closed[i];
+      if (!say && closed?.head) {
+        const to = closed.item.to;
+        say = {
+          text: closed.item.from === to ? t('planner.bar_closed', L) : t('planner.route_closed_until', L, { day: to > lastDay ? dayWithMonth(to) : sameMonth(f.day, to) ? dayNum(to) : dayWithMonth(to) }),
+          lean: false,
+          quiet: true,
+        };
+      }
+      const hh = firstRow ? hourOf(firstRow) : null;
+      const option = dayRows.find(isOption);
+      const hot = f.day === urgentDay ? hotOf(dayRows) : null;
+      return {
+        ...f,
+        seg: m && !off ? { kind: m.t, start: cell!.start, end: cell!.end, held: held_, clash: Boolean(clash), tone: firstRow?.slip.project ? accentVarFor(firstRow.slip.project) : null } : null,
+        tramo:
+          cell?.head && m && !off && opens
+            ? { key: entryKey(opens), rows: cell.rows, label: `${shortDay(f.day)} · ${say?.text ?? (opens.t === 'tour' ? list(opens.cities) : '')}`, open: opens.t !== 'leg' && routeIsOpen(opens) }
+            : null,
+        tray: line.trays[i] ? { start: line.trays[i]!.start, end: line.trays[i]!.end } : null,
+        closed: closed ? { start: closed.start, end: closed.end } : null,
+        aways: aways.map((lane) => {
+          const a = lane[i];
+          return a ? { start: a.start, end: a.end, tentative: a.item.tentative, hit: Boolean(a.item.hit) } : null;
+        }),
+        say,
+        clash,
+        hot: hot ? { text: t('desk.due_due', L), urgent: true } : null,
+        awayNames: aways.flatMap((lane) => {
+          const a = lane[i];
+          return a?.head ? [{ name: a.item.subject ?? a.item.label, tentative: a.item.tentative }] : [];
+        }),
+        hh: hh ? { text: `${hh}${held_ ? '?' : ''}`, lean: held_ } : option ? { text: t('planner.hold_plain', L), lean: true } : null,
+        piece: routePieces.has(f.day),
+      };
+    });
+  });
+  function onTramo(key: string, from: Element) {
+    const e = plan.entries.find((x) => entryKey(x) === key);
+    if (!e) return;
+    if (e.t === 'leg') {
+      const lm = legMode(e);
+      if (lm.row?.kind === 'date' && onDateOpen) onDateOpen(lm.row.date, from);
+      else onDayOpen?.(e.day);
+      return;
+    }
+    if (routeIsOpen(e)) {
+      routeOpen.delete(key);
+      if (openDay && holds(e, openDay)) onDayOpen?.(openDay);
+    } else routeOpen.add(key);
+  }
+  const routeInitial = (iso: string) => localeWeekdayShort(iso, locale).charAt(0).toLocaleUpperCase();
+  const routeMonth = (iso: string) => `${monthName(iso)} ${iso.slice(0, 4)}`;
 </script>
 
 {#snippet mark(project: Slip['project'] | null | undefined)}
@@ -916,6 +1053,36 @@
   {/if}
 {/snippet}
 
+<!-- LA RUTA: today's row is Hoy's phrase and hour (the one full piece), the door to its day. -->
+{#snippet routeToday(day: string)}
+  <button
+    type="button"
+    class="ag-route-now"
+    data-testid="route-today"
+    aria-expanded={onDayOpen ? openDay === day : undefined}
+    onclick={() => onDayOpen?.(day)}
+  >
+    <span class="ag-route-now__what" class:guess={head?.leans}
+      >{#if head}<PhraseView phrase={head.phrase} leans={head.leans} />{:else}{t('desk.piece_none', L)}{/if}</span
+    >
+    {#if head?.at}<span class="ag-route-now__at">{head.at}</span>{/if}
+  </button>
+{/snippet}
+
+<!-- What a tramo opens on the route: the open Agenda's own piece, in place. -->
+{#snippet routePiece(day: string)}
+  {#each routePieces.get(day) ?? [] as p (p.t === 'day' ? `d${p.day}` : entryKey(p.entry))}
+    {#if p.t === 'day'}
+      {@render opened(p.day)}
+    {:else if p.entry.t === 'tour'}
+      {@const tour = p.entry}
+      {@render tray(tour, () => onTramo(tourKey(tour), document.body))}
+    {:else if p.entry.t === 'stop'}
+      {@render stopCard(p.entry)}
+    {/if}
+  {/each}
+{/snippet}
+
 {#snippet entryOpen(e: PlanEntry)}
   {#if e.t === 'tour'}
     {@render tray(e)}
@@ -943,92 +1110,104 @@
     <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 
-  {#if dist.before.length > 0}
-    <section class="ag__block ag__block--before" data-testid="agenda-before">
-      <BlockHead title={t('planner.agenda_before', L)} />
-      {#each withMonths(dist.before, '') as { line: l, month } (l.key)}
-        {#if month}<h3 class="ag__month">{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
-        {@render line(l, true)}
-      {/each}
-    </section>
-  {/if}
-
-  {#if todayInView}
-    <!-- TODAY IS ALWAYS THE BIG PIECE (rule 4): full with Hoy's phrase, or hollow. -->
-    {#if head}
-      <button
-        type="button"
-        class="ag-now on-focus"
-        class:ag-now--hold={head.leans}
-        data-testid="agenda-today"
-        data-day={todayIso}
-        aria-expanded={onDayOpen ? openDay === todayIso : undefined}
-        onclick={() => onDayOpen?.(todayIso)}
-      >
-        <span class="ag-now__eye">
-          <span class="ag-now__who"
-            >{#if head.eyeProject}<IdentityMark mini accent={accentVarFor(head.eyeProject)} name={head.eyeProject.name} initials={head.eyeProject.initials} />{/if}<span
-              class:ag-now__rel--now={head.eyeNow}>{head.eye || t('planner.today', L)}</span
-            > · {shortDay(todayIso)}</span
-          >
-          {#if head.rest}<span class="ag-now__rest">{head.rest}</span>{/if}
-        </span>
-        <span class="ag-now__lead">
-          <span class="ag-now__what"><PhraseView phrase={head.phrase} leans={head.leans} /></span>
-          {#if head.at}<span class="ag-now__at">{head.at}</span>{/if}
-        </span>
-        {#if head.sub}<span class="ag-now__sub" class:guess={head.leans}>{head.sub}</span>{/if}
-        {#if todaySteps > 0}<span class="ag-now__steps">{stepsFoldLabel(todaySteps)}</span>{/if}
-      </button>
-    {:else}
-      <button
-        type="button"
-        class="ag-now ag-now--hollow"
-        data-testid="agenda-today"
-        data-day={todayIso}
-        aria-expanded={onDayOpen ? openDay === todayIso : undefined}
-        onclick={() => onDayOpen?.(todayIso)}
-      >
-        <span class="ag-now__eye"><span class="ag-now__who">{t('planner.today', L)} · {shortDay(todayIso)}</span></span>
-        <span class="ag-now__lead"><span class="ag-now__what">{t('desk.piece_none', L)}</span></span>
-        {#if dist.next}
-          <span class="ag-now__sub"
-            >{t('desk.piece_next', L, {
-              next:
-                dist.next.t === 'tour'
-                  ? `${t('planner.agenda_tour', L)} · ${list(dist.next.cities)}, ${shortDay(dist.next.first)}`
-                  : dist.next.t === 'stop'
-                    ? `${cityOf(dist.next, rowsByDay(dist.next.marks).flatMap((d) => d.rows))}, ${shortDay(dist.next.first)}`
-                    : `→ ${dist.next.to ?? ''}, ${shortDay(dist.next.day)}`,
-            })}</span
-          >
-        {/if}
-      </button>
+  {#if folded}
+    <AgendaRoute
+      rows={routeRows}
+      awayLanes={routeLanes?.aways.length ?? 0}
+      initial={routeInitial}
+      monthWord={routeMonth}
+      today={routeToday}
+      piece={routePiece}
+      {onTramo}
+    />
+  {:else}
+    {#if dist.before.length > 0}
+      <section class="ag__block ag__block--before" data-testid="agenda-before">
+        <BlockHead title={t('planner.agenda_before', L)} />
+        {#each withMonths(dist.before, '') as { line: l, month } (l.key)}
+          {#if month}<h3 class="ag__month">{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
+          {@render line(l, true)}
+        {/each}
+      </section>
     {/if}
-    {@render opened(todayIso)}
-  {/if}
-  <!-- Also when today is out of the book (a link that names a day starts it there). -->
-  {#if openDay && !openAnchored}{@render opened(openDay)}{/if}
 
-  {#if dist.next}
-    <section class="ag__block" data-testid="agenda-next">
-      <BlockHead title={t('planner.agenda_next', L)} />
-      {@render entryOpen(dist.next)}
-    </section>
-  {/if}
+    {#if todayInView}
+      <!-- TODAY IS ALWAYS THE BIG PIECE (rule 4): full with Hoy's phrase, or hollow. -->
+      {#if head}
+        <button
+          type="button"
+          class="ag-now on-focus"
+          class:ag-now--hold={head.leans}
+          data-testid="agenda-today"
+          data-day={todayIso}
+          aria-expanded={onDayOpen ? openDay === todayIso : undefined}
+          onclick={() => onDayOpen?.(todayIso)}
+        >
+          <span class="ag-now__eye">
+            <span class="ag-now__who"
+              >{#if head.eyeProject}<IdentityMark mini accent={accentVarFor(head.eyeProject)} name={head.eyeProject.name} initials={head.eyeProject.initials} />{/if}<span
+                class:ag-now__rel--now={head.eyeNow}>{head.eye || t('planner.today', L)}</span
+              > · {shortDay(todayIso)}</span
+            >
+            {#if head.rest}<span class="ag-now__rest">{head.rest}</span>{/if}
+          </span>
+          <span class="ag-now__lead">
+            <span class="ag-now__what"><PhraseView phrase={head.phrase} leans={head.leans} /></span>
+            {#if head.at}<span class="ag-now__at">{head.at}</span>{/if}
+          </span>
+          {#if head.sub}<span class="ag-now__sub" class:guess={head.leans}>{head.sub}</span>{/if}
+          {#if todaySteps > 0}<span class="ag-now__steps">{stepsFoldLabel(todaySteps)}</span>{/if}
+        </button>
+      {:else}
+        <button
+          type="button"
+          class="ag-now ag-now--hollow"
+          data-testid="agenda-today"
+          data-day={todayIso}
+          aria-expanded={onDayOpen ? openDay === todayIso : undefined}
+          onclick={() => onDayOpen?.(todayIso)}
+        >
+          <span class="ag-now__eye"><span class="ag-now__who">{t('planner.today', L)} · {shortDay(todayIso)}</span></span>
+          <span class="ag-now__lead"><span class="ag-now__what">{t('desk.piece_none', L)}</span></span>
+          {#if dist.next}
+            <span class="ag-now__sub"
+              >{t('desk.piece_next', L, {
+                next:
+                  dist.next.t === 'tour'
+                    ? `${t('planner.agenda_tour', L)} · ${list(dist.next.cities)}, ${shortDay(dist.next.first)}`
+                    : dist.next.t === 'stop'
+                      ? `${cityOf(dist.next, rowsByDay(dist.next.marks).flatMap((d) => d.rows))}, ${shortDay(dist.next.first)}`
+                      : `→ ${dist.next.to ?? ''}, ${shortDay(dist.next.day)}`,
+              })}</span
+            >
+          {/if}
+        </button>
+      {/if}
+      {@render opened(todayIso)}
+    {/if}
+    <!-- Also when today is out of the book (a link that names a day starts it there). -->
+    {#if openDay && !openAnchored}{@render opened(openDay)}{/if}
 
-  {#if dist.after.length > 0}
-    <section class="ag__block" data-testid="agenda-after">
-      <BlockHead title={t('planner.agenda_after', L)} />
-      {#each withMonths(dist.after, dist.next ? (dist.next.t === 'leg' ? dist.next.day : dist.next.last) : todayIso) as { line: l, month } (l.key)}
-        {#if month}<h3 class="ag__month" data-month={month.slice(0, 7)}>{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
-        {@render line(l, false)}
-      {/each}
-    </section>
-  {/if}
+    {#if dist.next}
+      <section class="ag__block" data-testid="agenda-next">
+        <BlockHead title={t('planner.agenda_next', L)} />
+        {@render entryOpen(dist.next)}
+      </section>
+    {/if}
 
-  {#if !loading && !dist.next && dist.after.length === 0 && dist.before.length === 0 && !head}
-    <p class="ag__empty">{emptyLabel}</p>
+    {#if dist.after.length > 0}
+      <section class="ag__block" data-testid="agenda-after">
+        <BlockHead title={t('planner.agenda_after', L)} />
+        {#each withMonths(dist.after, dist.next ? (dist.next.t === 'leg' ? dist.next.day : dist.next.last) : todayIso) as { line: l, month } (l.key)}
+          {#if month}<h3 class="ag__month" data-month={month.slice(0, 7)}>{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
+          {@render line(l, false)}
+        {/each}
+      </section>
+    {/if}
+
+    {#if !loading && !dist.next && dist.after.length === 0 && dist.before.length === 0 && !head}
+      <p class="ag__empty">{emptyLabel}</p>
+    {/if}
   {/if}
 
   {#if endLabel}
@@ -1651,6 +1830,38 @@
     }
     .ag-away:hover {
       color: var(--text-color);
+    }
+
+    /* LA RUTA: today's row is Hoy's phrase and hour on the full piece, its door. */
+    .ag-route-now {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-xs);
+      inline-size: 100%;
+      min-inline-size: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: start;
+      cursor: pointer;
+    }
+    .ag-route-now__what {
+      flex: 1 1 auto;
+      min-inline-size: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: var(--font-display);
+      font-size: var(--text-m);
+    }
+    .ag-route-now__at {
+      flex: none;
+      margin-inline-start: auto;
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      font-weight: var(--today-weight);
+      font-variant-numeric: tabular-nums;
     }
 
     @media (max-width: 47.999rem) {
