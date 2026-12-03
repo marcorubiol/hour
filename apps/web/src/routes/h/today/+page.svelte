@@ -60,7 +60,7 @@
   import { dualTime, hourMark, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMoment } from '$lib/datetime';
   import { setCommitment } from '$lib/commitments';
   import { plusDays } from '$lib/set-aside';
-  import type { Stay } from '$lib/stay';
+  import { operativeDay, type Stay } from '$lib/stay';
   import { dayKeyInTz, plannerDayHref } from '$lib/planner';
   import { page } from '$app/state';
   import { usePins } from '$lib/stores/pins.svelte';
@@ -310,10 +310,31 @@
   let agendaOn = $derived(agendaDay(pulseInput, clockNow));
   let agenda = $derived(agendaOn ? dayAgenda(pulseInput, agendaOn, clockNow) : null);
   let todayPoints = $derived(agendaPoints(pulseInput, today));
-  /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): today whole (its show done) and
-     tomorrow, for the piece to put tomorrow's first stop in big at night. */
+  /* Today whole, gone by or not: the sentence on changing zone reads it
+     (tarea 211), also on a day that is only the trip. */
   let todayAll = $derived(todayPoints.length > 0 ? dayAgenda(pulseInput, today, clockNow) : null);
-  let tomorrowAgenda = $derived(dayAgenda(pulseInput, plusDays(today, 1), clockNow));
+  /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): the night lasts the operative
+     night (review of 02-12): until 5h it is still the day of the show. The
+     pulse reads performances from today, so after midnight yesterday's are
+     read on their own (a small read, only between 0h and 5h). */
+  let nightDay = $derived(operativeDay(clockNow, viewerTz));
+  let pastMidnight = $derived(nightDay !== today);
+  const nightBeforeQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['night-before-performances', nightDay] as const,
+      enabled: pastMidnight && !scopeUnresolved,
+      staleTime: 30 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ items: PerformanceEvent[] }>(`/api/performances?status=any&from=${nightDay}&to=${nightDay}&limit=50&rosters=1`, signal),
+    })),
+  );
+  let nightDone = $derived.by(() => {
+    if (!pastMidnight) return todayAll;
+    const before = scopePulseInput({ ...rawPulseInput, performances: $nightBeforeQuery.data?.items ?? [] }, scope).performances;
+    const input = { ...pulseInput, performances: [...before, ...pulseInput.performances] };
+    return agendaPoints(input, nightDay).length > 0 ? dayAgenda(input, nightDay, clockNow) : null;
+  });
+  let nightNext = $derived(dayAgenda(pulseInput, plusDays(nightDay, 1), clockNow));
   /** Today's trips that are not yours (ADR-256): one quiet line in the piece. */
   let alsoToday = $derived(theirTrips(pulseInput, today));
   /* THE HOTEL AS DATA (H2, ADR-270): stays across the tour window (14 days back
@@ -473,6 +494,9 @@
     );
     return tourStrip(marks, today, selectedTourDay, names);
   });
+  /* «Última de la gira» (tarea 212): a tour that goes on past what the
+     strip draws has no last day among them. */
+  let tourLastDays = $derived(tour && !tour.beyond ? tour.days : null);
   /** A day to come steps the piece when it has something to draw; else its day sheet opens. */
   const tourSteps = (d: TourStripDay) => d.isToday || (!d.past && agendaPoints(pulseInput, d.iso).length > 0);
   let shownDay = $derived.by(() => {
@@ -490,6 +514,9 @@
      yours, and its own hotel and board unread badge. */
   let shownAgenda = $derived(shownDay ? dayAgenda(pulseInput, shownDay, clockNow) : null);
   let shownAlso = $derived(shownDay ? theirTrips(pulseInput, shownDay) : []);
+  /* The hollow piece is drawn and names what comes: «Lo que viene» does not
+     name it again (17) nor say its amber twice. */
+  let hollowSays = $derived(!shownDay && !agenda && Boolean(hollow));
   // The line of what the scope leaves out takes the scope off (ADR-202 § 14):
   // the frame's field owns clearing it, the line borrows its door.
   const door = scopeDoor();
@@ -1540,7 +1567,7 @@
             {me}
             also={shownAlso}
             stays={hoyStays}
-            tourDays={tour?.days ?? null}
+            tourDays={tourLastDays}
             {locale}
           />
         {:else}
@@ -1550,8 +1577,9 @@
           next={nextThing}
           count={hollow}
           {todayAll}
-          {tomorrowAgenda}
-          tourDays={tour?.days ?? null}
+          {nightDone}
+          {nightNext}
+          tourDays={tourLastDays}
           outside={outsideLine}
           onclearscope={door?.clear}
           now={clockNow}
@@ -1595,7 +1623,7 @@
       <DeskComing
         {tiles}
         open={tilesOpen}
-        far={farNext}
+        far={hollowSays ? null : farNext}
         settled={feeds.settled && !scopeUnresolved}
         errored={feeds.errored}
         onretry={retryFailed}
@@ -1605,7 +1633,7 @@
         {me}
         {locale}
         dots={comingDots}
-        urgentSaid={!shownDay && !agenda && Boolean(hollow?.urgent)}
+        urgentSaid={hollowSays && Boolean(hollow?.urgent)}
         wide={wide.current}
       />
       </div>
