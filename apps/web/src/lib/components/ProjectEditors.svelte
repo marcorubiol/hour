@@ -61,7 +61,7 @@
           : t('project_editors.by_hand', locale);
     return `${name} · ${t(`project_editors.allows_${editorAllows(e)}`, locale)}`;
   }
-  /** The name of a package with what it lets do, for the menu and the dialog. */
+  /** The name of a package with what it lets do, for the dialog's choice. */
   const presetWithAllows = (p: EditorPreset) =>
     `${presetLabel(p)} · ${t(`project_editors.allows_${p === 'direccio' ? 'edits_grants' : 'edits'}`, locale)}`;
 
@@ -101,7 +101,7 @@
     return editorActions(e).map((a) =>
       a.kind === 'set'
         ? {
-            label: t('project_editors.to_preset', locale, { preset: presetWithAllows(a.preset) }),
+            label: t('project_editors.to_preset', locale, { preset: presetLabel(a.preset) }),
             onclick: () => void setEditor(e.user_id, a.preset),
           }
         : {
