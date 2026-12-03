@@ -226,6 +226,24 @@ export type ClashVM = {
   company?: boolean;
 };
 
+/**
+ * THE CLASH THAT IS SAID ALWAYS (ADR-332 § 6): someone in two places, or out
+ * (a person who wrote it down, or the company closed) on a confirmed show of
+ * `ids` that day. The Agenda and the Month say it with «Quién falta» off;
+ * an option or a maybe is the decisions queue's, not this. Null without one.
+ */
+export function firmClash(
+  list: readonly ClashVM[],
+  ids: ReadonlySet<string>,
+  confirmed: (id: string) => boolean,
+): ClashVM | null {
+  for (const c of list) {
+    if (c.severity !== 'people' && c.severity !== 'blackout') continue;
+    if (c.event_ids.some((id) => ids.has(id) && confirmed(id))) return c;
+  }
+  return null;
+}
+
 /** Day bucket of a performance — performed_at is day-level truth. */
 export function perfDayKey(p: Pick<PerformanceEvent, 'performed_at'>): string {
   return p.performed_at.slice(0, 10);
@@ -312,35 +330,6 @@ export function expandDateSpans<D extends DateEvent>(rows: readonly D[], timeZon
     }
   }
   return out;
-}
-
-/**
- * ADR-084 §1 — the days each series touches, across dates AND performances
- * (since `20260829100000` a gig can run several days too). A block is N rows
- * sharing a series_id; which day starts it is derived here on every read,
- * never stored. The month draws it as a band, the Desk as one row.
- *
- * The date's day is the caller's: the month buckets by venue timezone, the
- * Desk by the stored day.
- */
-export function seriesDayMap<D extends { series_id?: string | null }>(
-  dates: readonly D[],
-  dayOfDate: (d: D) => string,
-  performances: readonly Pick<PerformanceEvent, 'series_id' | 'performed_at'>[],
-): Map<string, Set<string>> {
-  const m = new Map<string, Set<string>>();
-  const add = (sid: string | null | undefined, day: string) => {
-    if (!sid) return;
-    (m.get(sid) ?? m.set(sid, new Set<string>()).get(sid)!).add(day);
-  };
-  for (const d of dates) add(d.series_id, dayOfDate(d));
-  for (const p of performances) add(p.series_id, perfDayKey(p));
-  return m;
-}
-
-/** ¿Esta serie es una tanda de verdad? Dos días o más. */
-export function isMultiDayRun(days: Map<string, Set<string>>, sid: string | null | undefined): boolean {
-  return Boolean(sid && (days.get(sid)?.size ?? 0) >= 2);
 }
 
 /** "July 2026" — shared by the page's h1 and the grid's aria-label. */

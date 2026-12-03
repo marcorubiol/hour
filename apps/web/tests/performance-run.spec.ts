@@ -98,28 +98,25 @@ test.describe('a performance that lasts several days (ADR-084 §1)', () => {
     expect([...series][0], 'and it must not be null').toBeTruthy();
   });
 
-  test('the month draws it as ONE bar, not three cards (tarea 165: one line, no hours)', async ({ page }) => {
+  test('the month draws it as ONE ficha over its days, each day its hour (ADR-332 § 2)', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto(`/h/planner?view=month&ym=2031-05&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
-    await expect(page.locator('.cal__run').first()).toBeVisible();
+    await expect(page.locator('[data-testid="month-stop"]').first()).toBeVisible();
     const seen = await page.evaluate((v) => {
-      const runs = [...document.querySelectorAll('.cal__run')].filter((el) =>
+      const stops = [...document.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')].filter((el) =>
         (el.textContent ?? '').includes(v),
       );
       return {
-        bands: runs.length,
-        links: runs[0]?.querySelectorAll('a.cal__bar-door').length ?? 0,
-        lines: runs[0] ? Math.round(runs[0].getBoundingClientRect().height / parseFloat(getComputedStyle(runs[0]).lineHeight)) : 0,
-        cards: [...document.querySelectorAll('.cal__day .slip')].filter((el) =>
-          (el.textContent ?? '').includes(v),
-        ).length,
+        fichas: stops.length,
+        days: stops.reduce((n, el) => n + el.querySelectorAll('.cal__stop-day').length, 0),
+        slips: document.querySelectorAll('.cal__grid .slip').length,
       };
     }, venue);
-    expect(seen.bands, 'the run is one element').toBe(1);
-    // Una función TIENE página: cada día de la barra es un enlace a su día.
-    expect(seen.links, 'each day of a gig run is a link, not a button').toBe(3);
-    expect(seen.lines, 'and it is one line: the hours are the Day’s').toBeLessThanOrEqual(1);
-    expect(seen.cards, 'and it does not ALSO draw as loose cards').toBe(0);
+    // One ficha per city over its days in a row (two if the run crosses a Sunday).
+    expect(seen.fichas, 'the run is one ficha (or two across a Sunday)').toBeGreaterThanOrEqual(1);
+    expect(seen.fichas).toBeLessThanOrEqual(2);
+    expect(seen.days, 'each day of the run in its own column').toBe(3);
+    expect(seen.slips, 'and it does not ALSO draw as loose cards').toBe(0);
   });
 });

@@ -24,7 +24,6 @@ function mount(over: Record<string, unknown> = {}) {
       shownMonth: { year: 2026, month: 11 },
       performances: [],
       dates: [],
-      workspaceSlug: 'muk-cia',
       locale: 'es-ES',
       onDayCreate,
       onDayOpen,
@@ -51,7 +50,7 @@ describe('MonthGrid — crear en el día de la celda', () => {
     expect(headOf(DAY).querySelectorAll('button')).toHaveLength(1);
   });
 
-  it('a card in the cell keeps its own door; the day does not open under it', async () => {
+  it('a ficha draws over its column and lets the press through: the day opens (ADR-299)', async () => {
     const dates = [
       {
         id: 'd1',
@@ -62,18 +61,20 @@ describe('MonthGrid — crear en el día de la celda', () => {
         ends_at: `${DAY}T11:00:00Z`,
         all_day: false,
         venue_name: null,
-        city: null,
-        project: null,
+        city: 'Girona',
+        project: { id: 'p1', name: 'Gota', slug: 'gota', initials: 'GO', accent: null, workspace_id: 'w1' },
         venue: null,
       },
     ];
-    const onDateOpen = vi.fn();
-    const { cellOf, onDayOpen } = mount({ dates, onDateOpen });
-    const slip = cellOf(DAY).querySelector<HTMLElement>('.slip')!;
-    await fireEvent.click(slip.querySelector('button, a') ?? slip);
-    expect(onDayOpen).not.toHaveBeenCalled();
-    // The date opens growing from its slip (ADR-300).
-    expect(onDateOpen).toHaveBeenCalledWith(expect.objectContaining({ kind: dates[0]!.kind }), slip);
+    const { container, cellOf, onDayOpen, onDayCreate } = mount({ dates });
+    const stop = container.querySelector<HTMLElement>('[data-testid="month-stop"]')!;
+    expect(stop.textContent).toMatch(/Girona/);
+    expect(stop.style.gridColumn.replace(/\s/g, '')).toBe('6/span1');
+    // The lane does not take the pointer: the column under it is the door.
+    expect(stop.closest('.cal__lane')).not.toBeNull();
+    await fireEvent.click(cellOf(DAY));
+    expect(onDayOpen).toHaveBeenLastCalledWith(DAY);
+    expect(onDayCreate).not.toHaveBeenCalled();
   });
 
   it('a double click on the free space creates on that day; a single one does not', async () => {
@@ -104,15 +105,21 @@ describe('MonthGrid — crear en el día de la celda', () => {
     expect(onDayCreate).toHaveBeenLastCalledWith('2026-10-27');
     expect(headOf('2026-12-01').dataset.monthStart).toBe('2026-12');
     expect(headOf('2026-12-01').textContent).toMatch(/Diciembre/);
-    expect(headOf('2026-12-01').classList.contains('cal__day--alt')).toBe(true);
-    expect(headOf('2026-11-30').classList.contains('cal__day--alt')).toBe(false);
   });
 
-  it('a hole is named on its first night and not hatched (tarea 165)', () => {
-    const { cellOf } = mount({ gaps: [{ from: '2026-11-24', to: '2026-11-27', nights: 4 }], gapLabel: (n: number) => `${n} noches libres` });
-    expect(cellOf('2026-11-24').textContent).toMatch(/4 noches libres/);
-    expect(cellOf('2026-11-26').textContent).not.toMatch(/libres/);
-    expect(cellOf('2026-11-26').className).not.toMatch(/gap/);
+  it('a hole is named where it starts, «hasta» its end when it leaves the week (ADR-332 § 3)', () => {
+    const { container } = mount({
+      gaps: [
+        { from: '2026-11-24', to: '2026-11-26', nights: 3 },
+        { from: '2026-11-27', to: '2026-12-04', nights: 8 },
+      ],
+      gapLabel: (n: number, until: string | null) => `${n} días libres${until ? ` hasta el ${until}` : ''}`,
+    });
+    const free = [...container.querySelectorAll<HTMLElement>('[data-testid="month-free"]')];
+    expect(free.map((f) => f.querySelector('.cal__free-l')?.textContent)).toEqual(['3 días libres', '8 días libres hasta el 2026-12-05']);
+    // Said once, in the week it starts; the hole is not hatched (the hatch is the closure's).
+    expect(free[0].style.gridColumn.replace(/\s/g, '')).toBe('2/span3');
+    expect(container.querySelector('.cal__closed')).toBeNull();
   });
 
   it('the keyboard: a focused day carries the day `N` opens', () => {
@@ -134,28 +141,6 @@ describe('MonthGrid — crear en el día de la celda', () => {
       vi.advanceTimersByTime(LONG_PRESS_MS);
       expect(onDayCreate).toHaveBeenCalledExactlyOnceWith(DAY);
     });
-  });
-
-  it('«+N más» on a full cell opens the Day, not the quick add', async () => {
-    const dates = [1, 2, 3, 4, 5].map((i) => ({
-      id: `d${i}`,
-      kind: 'rehearsal',
-      status: 'confirmed',
-      title: `Ensayo ${i}`,
-      starts_at: `${DAY}T0${i}:00:00Z`,
-      ends_at: `${DAY}T0${i}:30:00Z`,
-      all_day: false,
-      venue_name: null,
-      city: null,
-      project: null,
-      venue: null,
-    }));
-    const { container, onDayCreate, onDayOpen } = mount({ dates });
-    const more = container.querySelector<HTMLButtonElement>('.cal__day[data-day="' + DAY + '"] [data-testid="month-more"]')!;
-    expect(more.textContent).toMatch(/^\+\d+ /);
-    await fireEvent.click(more);
-    expect(onDayOpen).toHaveBeenCalledExactlyOnceWith(DAY);
-    expect(onDayCreate).not.toHaveBeenCalled();
   });
 
   it('without a door there is no gesture: a double click does nothing', async () => {

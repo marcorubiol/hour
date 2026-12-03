@@ -234,7 +234,7 @@ test.describe('the month (ADR-209)', () => {
     });
   }
 
-  test('ON A PHONE: no sideways scroll, two monograms, and the picked day read under its week', async ({ page }) => {
+  test('ON A PHONE: no sideways scroll, fichas inside their days, and the picked day read under its week', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '&view=month');
     const overflow = await page.evaluate(
@@ -256,16 +256,17 @@ test.describe('the month (ADR-209)', () => {
       }),
     );
     expect(spill, 'a band whose words or rule leave its days').toEqual([]);
-    // No cell draws more than two slips.
-    const most = await page.evaluate(() =>
-      Math.max(
-        0,
-        ...[...document.querySelectorAll('.cal__day')].map(
-          (c) => [...c.querySelectorAll(':scope > .slip')].filter((s) => getComputedStyle(s).display !== 'none').length,
-        ),
-      ),
+    // THE MONTH IN A STRIP (ADR-332 § 3): no slips in cells; each ficha keeps
+    // inside its own days (a long city fades, it does not push the week).
+    await expect(page.locator('.cal__grid .slip')).toHaveCount(0);
+    const wide = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')].filter((el) => {
+        const lane = el.closest('.cal__lane')!.getBoundingClientRect();
+        const r = el.getBoundingClientRect();
+        return r.left < lane.left - 1 || r.right > lane.right + 1;
+      }).length,
     );
-    expect(most).toBeLessThanOrEqual(2);
+    expect(wide, 'a ficha past its week').toBe(0);
     // A tap on a day picks it; the day is drawn under its week.
     const cell = page.locator('.cal__day').nth(10);
     await cell.click({ position: { x: 4, y: 4 } });

@@ -1088,22 +1088,18 @@
 
   /* WHO IS OUT AND HAD A SHOW (tarea 165, Marco «Sí, en rojo», 16-11): a
      firm absence of a PERSON over a confirmed gig they were booked on. The
-     engine already found the collision; this keeps the two halves of it —
-     the absence, whose bar goes red, and the gig, whose monogram does. */
+     engine already found the collision; the absence's bar goes red (the
+     show's own hour says it on its ficha, ADR-332 § 6). */
   let absenceHits = $derived.by(() => {
     const confirmedPerf = new Set(
       scopedPerfs.filter((p) => performanceStatusFamily(p.status) === 'confirmed').map((p) => p.id),
     );
     const blocks = new Set<string>();
-    const perfs = new Set<string>();
     for (const c of conflicts) {
       if (c.severity !== 'blackout' || c.person_ids.length === 0 || !c.availability_block_id) continue;
-      const hit = c.event_ids.filter((id) => confirmedPerf.has(id));
-      if (hit.length === 0) continue;
-      blocks.add(c.availability_block_id);
-      for (const id of hit) perfs.add(id);
+      if (c.event_ids.some((id) => confirmedPerf.has(id))) blocks.add(c.availability_block_id);
     }
-    return { blocks, perfs };
+    return { blocks };
   });
 
   // ── View models for the two projections ──────────────────────────────
@@ -4162,19 +4158,15 @@
       rows={gridWeeks}
       shownMonth={ym}
       gaps={monthGaps}
-      gapLabel={(n) => `${n} ${t('planner.stat_free', locale)}`}
-      gapShortLabel={(n) => t('planner.month_gap_short', locale, { n })}
       onReachEnd={growMonths}
       onReachStart={prependMonth}
       earlierLabel={t('planner.agenda_earlier', locale)}
       {onMonthShown}
-      openDayWord={t('planner.view_day', locale)}
       performances={shownPerfs}
       dates={shownDates}
-      workspaceSlug={defaultWorkspaceSlug}
+      {tourLines}
       {loading}
       onDayCreate={canPlan ? (iso) => openCreate(iso) : undefined}
-      onDateOpen={openDate}
       onDayOpen={openDayHere}
       dayBody={dayOpenCard}
       pick={openDay}
@@ -4184,23 +4176,14 @@
         syncUrl('replace');
       }}
       blackouts={blackoutVMs}
-      aways={awayVMs}
       {clashesByDay}
       showAbsences={whoOut}
-      absenceHitIds={absenceHits.perfs}
       closedWord={t('planner.bar_closed', locale)}
       closedShortWord={t('planner.bar_closed_short', locale)}
       moreAbsentLabel={(n) => t('planner.bar_more_absent', locale, { n })}
       locale={localeTag}
       dateKindLabel={kindLabel}
       openDayLabel={(iso) => t('planner.open_day', locale, { day: spokenDay(iso) })}
-      stateLabel={(status) => {
-        const key = statusFootKey(status);
-        return key ? t(key, locale) : null;
-      }}
-      moreLabel={t('planner.more_n', locale)}
-      releasedLabel={t('planner.released', locale)}
-      expiresLabel={(iso) => holdDeadlineLabel(iso, todayIso, locale, localeTag, true)}
       tourWord={t('planner.bar_tour', locale)}
     />
   {:else if view === 'agenda'}

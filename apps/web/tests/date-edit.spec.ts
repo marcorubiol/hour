@@ -157,7 +157,7 @@ test.describe('date edit path (task 15)', () => {
   const day = runDay();
   let created: CreatedDate | null = null;
 
-  test('month chip opens the dialog; an untouched save never moves the hour', async ({ page }) => {
+  test('the month opens the day, its box the dialog; an untouched save never moves the hour', async ({ page }) => {
     test.setTimeout(90_000);
 
     // Land on a real page first so the relative fetch resolves an origin.
@@ -175,13 +175,16 @@ test.describe('date edit path (task 15)', () => {
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
 
-    // The chip is the openable date card carrying this run's title. Since
-    // ADR-095 §0 the month draws ONE object for both primitives — `Slip` — and
-    // a slip with no page of its own IS the button, so there is no inner hit
-    // target any more. (`.cal__event--date` + `button.cal__event-hit` was the
-    // DateChip markup, which now survives only for multi-day series.)
-    const chip = page.locator('button.slip', { hasText: title });
-    await expect(chip).toBeVisible();
+    // THE MONTH IN A STRIP (ADR-332 § 3): the lane draws, the day opens under
+    // its week (ADR-253), and the date opens from its box in the open day.
+    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await waitForLoaded(page);
+    const chip = page
+      .locator(`[data-testid="day-open"][data-day="${day}"]`)
+      .getByTestId('day-boxes')
+      .locator('a')
+      .filter({ hasText: title });
+    await expect(chip).toBeVisible({ timeout: 15_000 });
     await chip.click();
 
     const dialog = await editFromPeek(page);
@@ -268,12 +271,16 @@ test.describe('date edit path (task 15)', () => {
     page,
   }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=month&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
 
     if (created) {
-      const chip = page.locator('button.slip', { hasText: title });
+      const chip = page
+        .locator(`[data-testid="day-open"][data-day="${day}"]`)
+        .getByTestId('day-boxes')
+        .locator('a')
+        .filter({ hasText: title });
       await expect(chip).toBeVisible();
       await chip.click();
 

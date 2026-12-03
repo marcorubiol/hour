@@ -44,6 +44,7 @@
   import { bookingModeOf } from '$lib/booking-mode';
   import {
     dateSlip,
+    firmClash,
     performanceSlip,
     perfWorkspaceId,
     travelOriginFinder,
@@ -342,14 +343,10 @@
   // ── The clash (ADR-332 § 6): said always, never colour alone ──────────
   /** «falta Pau Serra» on a firm row of that day; null without one. */
   function clashOn(day: string, ids: ReadonlySet<string>): string | null {
-    for (const c of clashesByDay?.get(day) ?? []) {
-      if (c.severity !== 'people' && c.severity !== 'blackout') continue;
-      const hit = c.event_ids.some((id) => ids.has(id) && performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed');
-      if (!hit) continue;
-      if (c.severity === 'people') return t('planner.agenda_clash_two', L, { who: c.who ?? '' });
-      return c.company ? t('planner.bar_closed', L) : t('planner.agenda_clash_out', L, { who: c.who ?? '' });
-    }
-    return null;
+    const c = firmClash(clashesByDay?.get(day) ?? [], ids, (id) => performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed');
+    if (!c) return null;
+    if (c.severity === 'people') return t('planner.agenda_clash_two', L, { who: c.who ?? '' });
+    return c.company ? t('planner.bar_closed', L) : t('planner.agenda_clash_out', L, { who: c.who ?? '' });
   }
   const rowClash = (row: Row) => (row.kind === 'perf' ? clashOn(row.day, new Set([row.perf.id])) : null);
   const perfIdsOf = (tour: PlanTour) => new Set(tour.marks.flatMap((m) => (m.ref?.of === 'performance' ? [m.ref.id] : [])));
