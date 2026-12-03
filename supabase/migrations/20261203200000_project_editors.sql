@@ -64,20 +64,20 @@ CREATE OR REPLACE FUNCTION private.caller_sees_anchor(
  SET search_path TO 'public', 'pg_temp'
 AS $function$
   SELECT (p_project_id IS NULL
-          OR private.model_can_access_project(p_project_id, (SELECT auth.uid())))
+          OR private.model_can_access_project(p_project_id, (SELECT public.current_user_id())))
      AND (p_line_id IS NULL OR EXISTS (
            SELECT 1 FROM public.line l
            WHERE l.id = p_line_id AND l.deleted_at IS NULL
-             AND private.model_can_access_project(l.project_id, (SELECT auth.uid()))))
+             AND private.model_can_access_project(l.project_id, (SELECT public.current_user_id()))))
      AND (p_performance_id IS NULL OR EXISTS (
            SELECT 1 FROM public.performance f
            WHERE f.id = p_performance_id AND f.deleted_at IS NULL
-             AND (private.model_can_access_project(f.project_id, (SELECT auth.uid()))
-                  OR private.reads_performance_through_chain(f.id, (SELECT auth.uid())))))
+             AND (private.model_can_access_project(f.project_id, (SELECT public.current_user_id()))
+                  OR private.reads_performance_through_chain(f.id, (SELECT public.current_user_id())))))
      AND (p_date_id IS NULL OR EXISTS (
            SELECT 1 FROM public."date" d
            WHERE d.id = p_date_id AND d.deleted_at IS NULL
-             AND private.model_can_access_project(d.project_id, (SELECT auth.uid()))));
+             AND private.model_can_access_project(d.project_id, (SELECT public.current_user_id()))));
 $function$;
 
 REVOKE ALL ON FUNCTION private.caller_sees_anchor(uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
@@ -189,7 +189,7 @@ BEGIN
   -- p_modules is accepted and ignored (95): the column is gone and a line
   -- draws its kind's modules (ADR-166). Kept so the signature stays the live one.
   IF v_caller IS NULL THEN
-    RAISE EXCEPTION 'auth.uid() is null — RPC requires authenticated caller'
+    RAISE EXCEPTION 'no session user — RPC requires authenticated caller'
       USING ERRCODE = '42501';
   END IF;
 
@@ -257,7 +257,7 @@ DECLARE
   v_membership  uuid;
 BEGIN
   IF v_caller IS NULL THEN
-    RAISE EXCEPTION 'auth.uid() is null — RPC requires authenticated caller'
+    RAISE EXCEPTION 'no session user — RPC requires authenticated caller'
       USING ERRCODE = '42501';
   END IF;
 
@@ -481,7 +481,7 @@ CREATE POLICY task_insert ON public.task FOR INSERT TO authenticated
   WITH CHECK (
     workspace_id = public.current_workspace_id()
     AND public.is_workspace_internal_member(workspace_id)
-    AND created_by = (SELECT auth.uid())
+    AND created_by = (SELECT public.current_user_id())
     AND private.caller_sees_anchor(project_id, line_id, performance_id, NULL)
   );
 
@@ -490,7 +490,7 @@ CREATE POLICY note_insert ON public.note FOR INSERT TO authenticated
   WITH CHECK (
     workspace_id = public.current_workspace_id()
     AND public.is_workspace_member(workspace_id)
-    AND author_id = (SELECT auth.uid())
+    AND author_id = (SELECT public.current_user_id())
     AND private.caller_sees_anchor(project_id, line_id, performance_id, date_id)
   );
 
