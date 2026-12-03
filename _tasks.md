@@ -86,7 +86,7 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 Decisión: ADR-332. Láminas: `build/coordination/planner-tramos/` (fuera de git). Sin migración. Opus construye la regla y
 las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril antes de integrar.
 - [x] 218 (en main 03-12) La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
-- [ ] 219 Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
+- [x] 219 (en main 03-12) Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
 - [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
 - [x] 221 (en main 03-12) Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado y la bandeja de gira. Carril `claude/planner-temporada` (Neon).
 - [ ] 223 (Marco, 03-12: dentro de este bloque, antes del deploy, para un solo arranque en frío) El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
@@ -94,6 +94,8 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [x] 225 (en main 03-12) Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Decidido (Marco, 03-12): se absorbe como una fila más en su día de la ficha; una ficha por ciudad, sin piezas sueltas detrás. Carril `claude/planner-flecos`.
 - [x] 226 (en main 03-12) Temporada no pinta el renglón de un espacio sin ninguna fecha en la temporada (Marco, 03-12): con «Todo», el espacio personal vacío doblaba la altura y los doce meses no cabían en el móvil. Carril `claude/planner-flecos`.
 - [ ] 228 El Tablero en el mismo lenguaje que el Mes y la Agenda, y visible en el móvil (Marco, 03-12: hoy solo existe en escritorio). Primero la lámina con opciones (carril de diseño, Neon; `build/coordination/planner-tramos/tablero/`); se construye cuando Marco elija y tras 219, 220 y 223, que tocan la misma página.
+- [ ] 229 En escritorio, el raíl «Siguiente» desborda su columna unos 29 px y pisa las pestañas (visto en la revisión del Mes; pasa igual en `main` antes de este bloque).
+- [ ] 230 Agenda: con dos ciudades el mismo día, el día de hoy salió abierto tres veces (visto con datos de prueba del E2E, 03-12); comprobar si es un fallo real.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## El marco (Marco, 2026-12-03)
