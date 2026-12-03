@@ -2,7 +2,7 @@
  * Temporada como año (162, 221; ADR-332 § 7): pure data builder for the
  * Planner's Season zoom. Twelve months starting at `startMonth` (September by
  * default, configurable per workspace); each month is a 31-day strip with one
- * row per company (its stage, ADR-324: a company has no hue), optional tour
+ * row per company with a date in the season (its stage, ADR-324: a company has no hue; 226), optional tour
  * trays (continuous across month boundaries), company-closed days and clashes,
  * past months/days dimmed, and desktop month counts («8 confirmadas · 2 opciones»).
  */
@@ -184,12 +184,7 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
   const calm = Boolean(input.calm);
   const todayYm = input.todayIso.slice(0, 7);
 
-  const companies: SeasonCompany[] = input.workspaces.map((w) => ({
-    id: w.id,
-    name: spaceName(w.name),
-    mark: w.mark_url ?? null,
-  }));
-  const companyIds = new Set(companies.map((c) => c.id));
+  const companyIds = new Set(input.workspaces.map((w) => w.id));
 
   // Company -> iso -> cell
   const cellsByCompany = new Map<string, Map<string, SeasonCell>>();
@@ -202,6 +197,8 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
 
   let totalConfirmed = 0;
   let totalOptions = 0;
+  /** Companies with a date in the season, calm or not: calm hides an option's mark, never its company's row. */
+  const dated = new Set<string>();
 
   for (const p of input.performances) {
     const family = performanceStatusFamily(p.status);
@@ -211,6 +208,7 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
     const wsId = perfWorkspaceId(p);
     if (!wsId || !companyIds.has(wsId)) continue;
 
+    dated.add(wsId);
     const ym = iso.slice(0, 7);
     if (family === 'confirmed') {
       totalConfirmed += 1;
@@ -228,7 +226,6 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
   for (const d of input.dates) {
     const family = dateStatusFamily(d.status);
     if (family === 'released') continue;
-    if (calm && family !== 'confirmed') continue;
     const wsId = d.project?.workspace_id;
     if (!wsId || !companyIds.has(wsId)) continue;
 
@@ -241,6 +238,8 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
     const start = firstIso < season.start ? season.start : firstIso;
     const end = lastIso > season.end ? season.end : lastIso;
     if (end < start) continue;
+    dated.add(wsId);
+    if (calm && family !== 'confirmed') continue;
 
     const label = d.title || d.destination_city || d.origin_city || d.project?.name || null;
     let cur = start;
@@ -250,6 +249,13 @@ export function buildSeasonRows(input: BuildSeasonRowsInput): SeasonRowsModel {
       cur = addDaysIso(cur, 1);
     }
   }
+
+  // A company with no date in the twelve months draws no row (226): with «Todo», an empty
+  // personal space doubled the height and the year no longer fit a phone. Its tour, closed
+  // or clash days alone are not a date: closed with nothing to close is no news.
+  const companies: SeasonCompany[] = input.workspaces
+    .filter((w) => dated.has(w.id))
+    .map((w) => ({ id: w.id, name: spaceName(w.name), mark: w.mark_url ?? null }));
 
   const months: SeasonMonthBlock[] = [];
   for (let offset = 0; offset < 12; offset += 1) {
