@@ -113,14 +113,24 @@ test.describe('the month (ADR-209)', () => {
     expect(new Date(`${first}T00:00:00Z`).getUTCDay()).toBe(1);
     // «week» is not a label of the Month.
     expect(await page.locator('.cal__grid').innerText()).not.toMatch(/\bweek\b/i);
-    // The sheet is closed on the left: the axis and every week carry the edge.
-    const openLeft = await page.evaluate(
-      () =>
-        [...document.querySelectorAll('.cal__wkh, .cal__wkbody')].filter(
-          (el) => parseFloat(getComputedStyle(el).borderLeftWidth) < 1,
-        ).length,
-    );
-    expect(openLeft, 'a week of the Month is open on the left').toBe(0);
+    // The paper has no ruled grid (ADR-332 § 3): one fine rule between weeks
+    // is the whole of the ruling, and neither the axis nor a week draws a
+    // column line (no side edge, no painted column rules).
+    const ruling = await page.evaluate(() => {
+      const weeks = [...document.querySelectorAll<HTMLElement>('.cal__wk')];
+      const sheet = [...document.querySelectorAll<HTMLElement>('.cal__wkh, .cal__wk, .cal__wkc')];
+      return {
+        weeks: weeks.length,
+        unruled: weeks.filter((el) => parseFloat(getComputedStyle(el).borderTopWidth) < 0.5).length,
+        columns: sheet.filter((el) => {
+          const cs = getComputedStyle(el);
+          return parseFloat(cs.borderLeftWidth) > 0 || parseFloat(cs.borderRightWidth) > 0 || cs.backgroundImage !== 'none';
+        }).length,
+      };
+    });
+    expect(ruling.weeks).toBeGreaterThan(1);
+    expect(ruling.unruled, 'a week with no rule above it').toBe(0);
+    expect(ruling.columns, 'a column line on the Month').toBe(0);
   });
 
   test('THE STATUS LINE COUNTS THE MONTH ON SCREEN', async ({ page }) => {

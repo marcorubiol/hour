@@ -97,14 +97,16 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await dlg.getByRole('button', { name: /^add$/i }).click();
     await expect(dlg).toBeHidden({ timeout: 20_000 });
 
-    // Made on the cell's day, and drawn there.
+    // Made on the cell's day, and drawn there: a ficha on the lane over that
+    // day's column (ADR-332 § 3), not a slip inside the cell.
     await expect.poll(async () => (await madeOn(page, venue)).length, { timeout: 15_000 }).toBe(1);
-    await expect(cell.locator('.slip', { hasText: venue })).toBeVisible({ timeout: 15_000 });
+    const drawn = page.locator(`[data-testid="month-stop"]:has(.cal__stop-day[data-day="${DAY}"])`, { hasText: venue });
+    await expect(drawn).toBeVisible({ timeout: 15_000 });
 
     // «Undo» on the notice deletes it for real.
     await page.getByRole('button', { name: /^undo$/i }).click();
     await expect.poll(async () => (await madeOn(page, venue)).length, { timeout: 15_000 }).toBe(0);
-    await expect(cell.locator('.slip', { hasText: venue })).toHaveCount(0, { timeout: 15_000 });
+    await expect(drawn).toHaveCount(0, { timeout: 15_000 });
   });
 
   test('the frame’s «+» adds on the open day (ADR-299)', async ({ page }) => {

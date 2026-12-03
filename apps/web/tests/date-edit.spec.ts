@@ -157,6 +157,17 @@ test.describe('date edit path (task 15)', () => {
   const day = runDay();
   let created: CreatedDate | null = null;
 
+  // Serial mode skips the sweep below once an earlier test fails, and the date
+  // stayed today in the fixture space, redrawing the Agenda of the specs that
+  // follow (seen 03-12). This one runs whatever happened.
+  test.afterAll(async ({ browser }) => {
+    if (!created) return;
+    const page = await browser.newPage();
+    await page.goto('/h/today');
+    await page.evaluate((id) => fetch(`/api/dates/${id}`, { method: 'DELETE' }), created.id);
+    await page.close();
+  });
+
   test('the month opens the day, its box the dialog; an untouched save never moves the hour', async ({ page }) => {
     test.setTimeout(90_000);
 
@@ -205,10 +216,13 @@ test.describe('date edit path (task 15)', () => {
     // THE assertion: the hour survived a save that never touched it.
     expect(after!.starts_at).toBe(storedAt);
 
-    // And the grid shows the edit after a reload, not just the API.
-    await page.reload();
+    // And the month shows the edit after a fresh load, not just the API: the
+    // day still open under its week says the new title (ADR-332 § 3).
+    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
-    await expect(page.locator('button.slip', { hasText: edited })).toBeVisible();
+    await expect(
+      page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-boxes').locator('a').filter({ hasText: edited }),
+    ).toBeVisible({ timeout: 15_000 });
   });
 
   test('the agenda opens the same dialog — a kind change clears what the old kind carried', async ({
