@@ -97,7 +97,7 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 
 ## El marco (Marco, 2026-12-03)
 
-- [ ] 227 Tu cara dentro del campo de buscar también en escritorio, como en la isla del móvil (ADR-305, ADR-306): al final del campo, con su anillo de casa y el punto de presencia, y abre tu cuenta. Sale del pie del raíl. Carril `claude/marco-cara` (Opus); ADR al integrar.
+- [x] 227 (en main 03-12, ADR-333) Tu cara dentro del campo de buscar también en escritorio, como en la isla del móvil (ADR-305, ADR-306): al final del campo, con su anillo de casa y el punto de presencia, y abre tu cuenta. Sale del pie del raíl. Carril `claude/marco-cara` (Opus).
 
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 

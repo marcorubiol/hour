@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Tu cara en el campo de buscar, también en escritorio, 03-12** (tarea 227; ADR-333; en `main`, sin desplegar; sin migración): como en el móvil, tu cara cierra el campo «Buscar en todo» y abre tu cuenta hacia abajo. El pie del raíl queda vacío.
+
 - **El Planificador en tramos: la Agenda y Temporada, 03-12** (tareas 218 y 221; ADR-332; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
   - **La Agenda en tres distancias:** hoy es la pieza llena, con la misma frase que la tarjeta de Hoy; «Lo siguiente» abre la próxima gira o fecha; «Después» va en una línea por gira o por fecha suelta, con los huecos nombrados («3 días libres», «Cerrado del 24 al 29»).
   - **La gira es el tramo:** una bandeja con una ficha por ciudad y el viaje entre ellas. Una fecha suelta no lleva bandeja.
