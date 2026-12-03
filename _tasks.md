@@ -69,11 +69,11 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 
 Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper la calma. Detalle de cada punto:
 `build/coordination/hoy-wow/propuesta.md` (fuera de git). Tres carriles Opus, revisión de Neon antes de integrar.
-- [ ] 208 Día tranquilo: la pieza hueca dice «9 días hasta Girona» y, en gris, lo que hay que cerrar antes (carril `claude/hoy-pieza`).
-- [ ] 209 De noche, tras el bolo: la cifra grande es la primera hora de mañana («Mañana, 9h en el vestíbulo») (`claude/hoy-pieza`).
-- [ ] 210 La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
-- [ ] 211 La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
-- [ ] 212 El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
+- [x] 208 (en main 03-12) Día tranquilo: la pieza hueca dice «9 días hasta Girona» y, en gris, lo que hay que cerrar antes (carril `claude/hoy-pieza`).
+- [x] 209 (en main 03-12) De noche, tras el bolo: la cifra grande es la primera hora de mañana («Mañana, 9h en el vestíbulo») (`claude/hoy-pieza`).
+- [x] 210 (en main 03-12) La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
+- [x] 211 (en main 03-12) La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
+- [x] 212 (en main 03-12) El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
 - [ ] 213 La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
 - [ ] 214 Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
 - [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).

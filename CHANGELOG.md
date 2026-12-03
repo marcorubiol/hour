@@ -6,6 +6,14 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Hoy que impresiona, la pieza: los días que faltan, la noche, la raya de ahora, la zona y el número de la función, 03-12** (tareas 208 a 212; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
+  - **Un día sin nada cuenta:** la pieza hueca dice «9 días hasta Girona» y, debajo, lo que hay que cerrar antes con su aro; en ámbar sólo si es la prisa de la pantalla, y entonces «Lo que viene» no lo repite.
+  - **De noche, mañana:** con la función hecha, de las 22h a las 5h, la pieza dice «Función hecha · València» y en grande la primera hora de mañana («Mañana, 8h30 coche a Teatre Arniches»), con el hotel y lo que hay abierto.
+  - **La raya de ahora** baja por el carril de la escaleta a saltos de minuto, sin tocar el texto.
+  - **Al llegar a otra zona horaria,** una frase: «En Lisboa es una hora menos».
+  - **El número de la función** sólo cuando significa algo: «Estreno», «Función 50», «Última de la gira», «Última de la temporada»; sólo a quien ve el espectáculo entero.
+  - **La pieza ya no se sale por la derecha en el móvil;** la fila de actos va en una línea.
+
 - **Las marcas de identidad: letras lo nuestro, caras la gente, dibujos las organizaciones, 02-12** (ADR-324 a 327; en `main`, sin desplegar; migración aditiva `20261202180000_marks_photos.sql` pendiente de aplicar; `CACHE_SCHEMA` 60):
   - **La compañía es una tarima:** sus letras en serif y minúscula sobre una raya que corre bajo sus espectáculos («mc VR»), sin color; en el selector, la isla del móvil, la Temporada y ⌘K. Puede llevar el símbolo de la compañía en tinta (Ajustes de la compañía).
   - **La gente es un círculo, nunca iniciales:** su foto o, sin foto, la cara en calma (ojos cerrados, sin boca). El equipo y tú lleváis el anillo de casa; la gente de fuera, no. Tu foto se sube en Ajustes › Perfil; la de un contacto, a mano desde su ficha, y se queda en el espacio.
