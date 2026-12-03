@@ -392,7 +392,7 @@
   "planner.board_group": "repartiment",
   "planner.board_group@music": "formació",
   "planner.board_group_label": "{word}, {n} persones: {names}",
-  "planner.board_group_title": "{n} fan el mateix",
+  "planner.board_group_title": "{word}: {n} fan el mateix",
   "planner.board_group_pull": "Separar",
   "planner.board_group_pull_label": "Separar {name} en una línia pròpia, només en aquesta vista",
   "planner.board_apart": "Veure per separat",

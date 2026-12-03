@@ -208,16 +208,30 @@ test.describe('the board (ADR-336)', () => {
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(group).toBeFocused();
-    // One out: a line of their own, said under the heads, and the way back.
+    // One out, the first of them, with the page scrolled down: a line of their own, the way back in view where the
+    // reader is (under the stuck heads), nothing jumps to the top, and the focus stays on the group (the same group:
+    // it keeps its key without its first) or, the group gone, on the head of who was taken out.
     const lines = await page.getByTestId('board-head').count();
+    await page.evaluate(() => scrollTo({ top: 400, behavior: 'instant' }));
     await group.click();
-    await menu.getByTestId('board-group-pull').last().click();
-    await expect(page.getByTestId('board-note')).toBeVisible();
-    await expect(page.getByTestId('board-back')).toBeVisible();
-    if (n > 2) await expect(page.getByTestId('board-group').first().locator('.bgm__pill')).toHaveText(String(n - 1));
+    await menu.getByTestId('board-group-pull').first().click();
+    await expect(page.getByTestId('board-back')).toBeInViewport();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    if (n > 2) {
+      await expect(page.getByTestId('board-group').first()).toBeFocused();
+      await expect(page.getByTestId('board-group').first().locator('.bgm__pill')).toHaveText(String(n - 1));
+    } else await expect(page.locator('[data-board-line^="person:"]:focus')).toHaveCount(1);
+    // Back from the note: the group again, the focus on it, still no jump.
     await page.getByTestId('board-back').click();
-    await expect(page.getByTestId('board-note')).toHaveCount(0);
+    await expect(page.getByTestId('board-back')).toHaveCount(0);
     await expect(page.getByTestId('board-head')).toHaveCount(lines);
+    await expect(page.getByTestId('board-group').first()).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    // The menu opens under the band of heads, never over a name of the second height.
+    await page.getByTestId('board-group').first().click();
+    const band = await page.getByTestId('board-heads').boundingBox();
+    expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(band!.y + band!.height - 0.5);
+    await page.keyboard.press('Escape');
     // «Por separado»: every group undone, the way back said; a view, never stored (a reload groups again).
     await page.getByTestId('board-group').first().click();
     await page.getByTestId('board-group-apart').click();

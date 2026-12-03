@@ -357,7 +357,7 @@
   "planner.board_group": "distribution",
   "planner.board_group@music": "formation",
   "planner.board_group_label": "{word}, {n} personnes : {names}",
-  "planner.board_group_title": "{n} font la même chose",
+  "planner.board_group_title": "{word} : {n} font la même chose",
   "planner.board_group_pull": "Séparer",
   "planner.board_group_pull_label": "Séparer {name} sur sa propre ligne, dans cette vue seulement",
   "planner.board_apart": "Voir séparément",

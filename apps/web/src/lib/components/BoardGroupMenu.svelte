@@ -8,9 +8,16 @@
    *
    * The browser's `popover` (as `ConceptHint`): the top layer, so no cell of
    * the stuck heads clips it; light dismiss and Escape come with it. Here:
-   * the panel set under the pill, inside the screen; the keys of a menu
-   * (arrows, Home, End; Tab leaves); the focus back on the pill, or, when
-   * the pill is gone with its group, on the Board's way back.
+   * the panel set under the band of heads (never over a name of the second
+   * height), from the pill, inside the screen; the keys of a menu (arrows,
+   * Home, End; Tab leaves); the focus back on the pill, or, when the pill is
+   * gone with its group, on the head of who was taken out, else on the
+   * Board's way back. Never a scroll: the reader stays where they read.
+   *
+   * The word: with marks («VR FP», two groups or more) the marks and the ▾
+   * are always seen; «reparto» goes before them only when it fits whole
+   * (else it wraps out of sight and stays in the pill's name and the menu's
+   * title). Alone, «reparto» fades at its end and the ▾ stays.
    */
   import { tick } from 'svelte';
   import Avatar from '$lib/components/Avatar.svelte';
@@ -18,6 +25,8 @@
   interface Props {
     count: number;
     word: string;
+    /** «VR FP»: what tells this group from another (two groups or more). */
+    marks?: string;
     members: readonly { id: string; name: string }[];
     /** The pill's name: «reparto: 4 personas, Anouk Vidal, …». */
     label: string;
@@ -32,7 +41,7 @@
     onPull: (id: string) => void;
     onApart: () => void;
   }
-  let { count, word, members, label, title, pullWord, pullLabel, apartWord, onPull, onApart }: Props = $props();
+  let { count, word, marks, members, label, title, pullWord, pullLabel, apartWord, onPull, onApart }: Props = $props();
 
   const id = $props.id();
   let open = $state(false);
@@ -41,10 +50,12 @@
 
   const items = () => [...(panel?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
 
-  /** Under the pill, from its start; above it if it does not fit; never off the screen. */
+  /** Under the band of heads, from the pill's start; above it if it does not fit; never off the screen. */
   function place() {
     if (!trigger || !panel) return;
-    const b = trigger.getBoundingClientRect();
+    const t = trigger.getBoundingClientRect();
+    const band = trigger.closest('[data-board-band]')?.getBoundingClientRect();
+    const b = { left: t.left, top: band?.top ?? t.top, bottom: band?.bottom ?? t.bottom };
     const gap = parseFloat(getComputedStyle(document.documentElement).fontSize) / 2;
     const w = panel.offsetWidth;
     const h = panel.offsetHeight;
@@ -66,17 +77,20 @@
     } else if (document.activeElement === document.body || panel?.contains(document.activeElement)) back();
   }
 
-  /** The focus back on the pill; with its group gone, on the Board's way back. */
-  function back() {
-    if (trigger?.isConnected) trigger.focus();
-    else document.querySelector<HTMLElement>('[data-board-return]')?.focus();
+  /** The focus back on the pill; with its group gone, on who was taken out; else on the Board's way back. */
+  function back(out?: string) {
+    const to =
+      (trigger?.isConnected ? trigger : null) ??
+      (out ? document.querySelector<HTMLElement>(`[data-board-line="person:${CSS.escape(out)}"]`) : null) ??
+      document.querySelector<HTMLElement>('[data-board-return]');
+    to?.focus({ preventScroll: true });
   }
 
-  async function act(run: () => void) {
+  async function act(run: () => void, out?: string) {
     panel?.hidePopover();
     run();
     await tick();
-    back();
+    back(out);
   }
 
   function onkeydown(e: KeyboardEvent) {
@@ -84,7 +98,7 @@
     const at = list.indexOf(document.activeElement as HTMLElement);
     const go = (i: number) => {
       e.preventDefault();
-      list[(i + list.length) % list.length]?.focus();
+      list[(i + list.length) % list.length]?.focus({ preventScroll: true });
     };
     if (e.key === 'ArrowDown') go(at + 1);
     else if (e.key === 'ArrowUp') go(at - 1);
@@ -107,7 +121,7 @@
 
 <button
   type="button"
-  class="bgm hit"
+  class="bgm hit avatar--2xs"
   bind:this={trigger}
   popovertarget={id}
   aria-haspopup="menu"
@@ -116,13 +130,17 @@
   data-testid="board-group"
 >
   <span class="bgm__pill" aria-hidden="true">{count}</span>
-  <span class="bgm__word fade-end" aria-hidden="true">{word}<span class="bgm__caret">▾</span></span>
+  <!-- In the DOM the marks first: drawn after «reparto» (row-reverse), and «reparto» is what wraps out when they do not fit together. -->
+  <span class="bgm__word" class:bgm__word--marks={Boolean(marks)} aria-hidden="true"
+    ><span class="bgm__tail">{#if marks}{marks}{/if}<span class="bgm__caret">▾</span></span><span class="bgm__label" class:fade-end={!marks}>{word}</span></span
+  >
 </button>
 <div {id} class="bgm__panel" popover="auto" role="menu" tabindex="-1" aria-label={title} bind:this={panel} {ontoggle} {onkeydown} data-testid="board-group-menu">
   <p class="bgm__title" aria-hidden="true">{title}</p>
   {#each members as m (m.id)}
-    <button type="button" role="menuitem" tabindex="-1" class="bgm__row" aria-label={pullLabel(m.name)} onclick={() => act(() => onPull(m.id))} data-testid="board-group-pull">
-      <Avatar size="xs" name={m.name} decorative />
+    <button type="button" role="menuitem" tabindex="-1" class="bgm__row" aria-label={pullLabel(m.name)} onclick={() => act(() => onPull(m.id), m.id)} data-testid="board-group-pull">
+      <!-- The house's face, as everywhere a person of the company is (rule 7); the team list carries no photo. -->
+      <Avatar size="xs" name={m.name} home decorative />
       <span class="bgm__name fade-end">{m.name}</span>
       <span class="bgm__verb">{pullWord}</span>
     </button>
@@ -150,11 +168,11 @@
     .bgm__pill {
       display: grid;
       place-items: center;
-      /* A face's height (`avatar--2xs`), wider: a number, not a person. */
-      block-size: 1.25rem;
-      /* No wider than a face and a hair, so it never touches the next line's (26 px apart at 390). */
-      min-inline-size: 1.375rem;
-      padding-inline: var(--space-2xs);
+      /* A face's measure (the button's `avatar--2xs`): two neighbours never touch, as two faces do not; two figures still fit. */
+      block-size: var(--avatar-size);
+      min-inline-size: var(--avatar-size);
+      box-sizing: border-box;
+      padding-inline: var(--line-hairline);
       border: var(--line-hairline) solid var(--border-color-dark);
       border-radius: var(--radius-circle);
       background: var(--body-bg-color);
@@ -169,17 +187,56 @@
       background: var(--surface-focus);
       color: var(--surface-focus-ink);
     }
+    /* The room a name has (`--bgm-room`, the heads say it), centred on the
+       pill, without widening the button: its margins give back what it takes
+       past the pill. `--bgm-lead` 0 (the first head): from the pill's start,
+       and only as far as the centred word would reach, so it neither hangs
+       over the days' numbers nor runs into the head two lines on. */
     .bgm__word {
-      max-inline-size: 100%;
+      --_lead: var(--bgm-lead, 0.5);
+      --_room: calc(var(--bgm-room, 3rem) - (var(--bgm-room, 3rem) - var(--avatar-size)) * (0.5 - var(--_lead)));
+      --_over: calc(var(--avatar-size) - var(--_room));
+      display: flex;
+      flex-direction: row-reverse;
+      /* Marks wider than the room spill by halves: a hair each side, never as far as the next head. */
+      justify-content: center;
+      column-gap: 0.25em;
+      box-sizing: border-box;
+      inline-size: var(--_room);
+      margin-inline: calc(var(--_over) * var(--_lead)) calc(var(--_over) * (1 - var(--_lead)));
       font-size: var(--text-2xs);
       line-height: 1.2;
       white-space: nowrap;
       color: var(--text-color);
     }
+    /* The marks are always seen: what wraps out of sight is «reparto», never them. */
+    .bgm__word--marks {
+      flex-wrap: wrap;
+      block-size: 1.2em;
+      overflow-x: visible;
+      overflow-y: clip;
+    }
+    .bgm__tail {
+      flex: none;
+    }
+    /* Alone, «reparto» fades past a name's room. In the first head
+       (`--bgm-label-shrink` 0) it keeps its width up to that room and spills
+       by halves, as the marks do: whole, a hair off its box each side. */
+    .bgm__label {
+      flex: 0 var(--bgm-label-shrink, 1) auto;
+      min-inline-size: 0;
+      max-inline-size: calc(var(--bgm-room, 3rem) - 1.25em);
+    }
+    /* ▾ as a letter of the word, not a speck: the word's size, its ink. */
     .bgm__caret {
-      margin-inline-start: 0.15em;
-      font-size: 0.8em;
-      color: var(--text-muted);
+      margin-inline-start: 0.1em;
+      color: var(--text-color);
+    }
+    /* A finger's reach, but never over the next group's pill (`--bgm-reach`: the line's step, set by the heads). */
+    @media (pointer: coarse) {
+      .bgm.hit::after {
+        inset-inline: min(0px, calc((100% - var(--bgm-reach, var(--touch-target))) / 2));
+      }
     }
     .bgm:focus-visible {
       outline: var(--focus-width) solid var(--focus-color);

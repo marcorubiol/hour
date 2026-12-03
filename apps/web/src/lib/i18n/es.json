@@ -392,7 +392,7 @@
   "planner.board_group": "reparto",
   "planner.board_group@music": "formación",
   "planner.board_group_label": "{word}, {n} personas: {names}",
-  "planner.board_group_title": "{n} hacen lo mismo",
+  "planner.board_group_title": "{word}: {n} hacen lo mismo",
   "planner.board_group_pull": "Separar",
   "planner.board_group_pull_label": "Separar a {name} en su propia línea, solo en esta vista",
   "planner.board_apart": "Ver por separado",

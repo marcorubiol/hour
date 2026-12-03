@@ -85,6 +85,8 @@ export interface BoardLine {
   days: readonly string[];
   /** A group's people (ADR-338), in the Board's order: two or more. */
   members?: readonly { id: string; name: string }[];
+  /** With two groups or more, a group's shows by their marks («VR FP»): what tells it from the other. */
+  marks?: string;
 }
 
 /** The people a line is about: a person's one, a group's members; none for a show or «sin reparto». */
@@ -193,8 +195,10 @@ export const showCount = (rows: readonly BoardRow[]) => new Set(rows.flatMap((r)
 export function rankLines(lines: readonly BoardLine[], rows: readonly BoardRow[], { marked = new Set() }: { marked?: ReadonlySet<string> } = {}): BoardLine[] {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const cast = rows.filter((r) => peopleOf({ roster: r.roster, commitments: r.commitments }).personIds.length > 0);
+  // A GROUP COUNTS AS ITS PEOPLE (ADR-338): marked when one of them is; apart as each of them is (they hold the same rows).
+  const isMarked = (l: BoardLine) => marked.has(l.key) || (l.kind === 'group' && lineMembers(l).some((id) => marked.has(personKey(id))));
   const apart = (l: BoardLine) => {
-    if (l.kind !== 'person') return false;
+    if (l.kind !== 'person' && l.kind !== 'group') return false;
     const mine = [...l.ids].flatMap((id) => byId.get(id) ?? []);
     const shows = new Set(mine.flatMap((r) => (r.project ? [r.project.id] : [])));
     if (cast.some((r) => r.project && shows.has(r.project.id) && !l.ids.has(r.id))) return true;
@@ -202,8 +206,26 @@ export function rankLines(lines: readonly BoardLine[], rows: readonly BoardRow[]
     for (const r of mine) byDay.set(r.day, [...(byDay.get(r.day) ?? []), r]);
     return [...byDay.values()].some((d) => new Set(d.map((r) => r.project?.id ?? r.guest)).size > 1 || d.filter((r) => r.kind === 'perf').length > 1);
   };
-  const tier = (l: BoardLine) => (l.ids.size === 0 ? 3 : marked.has(l.key) ? 0 : apart(l) ? 1 : 2);
+  // Nothing of theirs in the rows read (the window): last.
+  const tier = (l: BoardLine) => (![...l.ids].some((id) => byId.has(id)) ? 3 : isMarked(l) ? 0 : apart(l) ? 1 : 2);
   return lines.map((l, k) => ({ l, k, t: tier(l) })).sort((a, b) => a.t - b.t || a.k - b.k).map((x) => x.l);
+}
+
+/**
+ * TAKING SOMEONE OUT MOVES NOBODY ELSE (ADR-338 § 4): the lines drawn, in
+ * the order of the ranking without what was done by hand (`natural`, the
+ * groups as they come). Who was taken out, and who stayed, rank where their
+ * group was; every other line keeps its place. So the «+N» only gives up the
+ * last line seen when the new one does not fit.
+ */
+export function rankAs(drawn: readonly BoardLine[], natural: readonly BoardLine[]): BoardLine[] {
+  const at = new Map<string, number>();
+  natural.forEach((l, k) => {
+    at.set(l.key, k);
+    for (const id of lineMembers(l)) at.set(personKey(id), k);
+  });
+  const of = (l: BoardLine) => at.get(l.key) ?? at.get(personKey(lineMembers(l)[0] ?? '')) ?? natural.length;
+  return drawn.map((l, k) => ({ l, k, r: of(l) })).sort((a, b) => a.r - b.r || a.k - b.k).map((x) => x.l);
 }
 
 /**
@@ -279,8 +301,11 @@ export function groupLines(
     word = '',
   }: { clashed?: ReadonlySet<string>; pulled?: ReadonlySet<string>; apart?: boolean; word?: string } = {},
 ): BoardGrouping {
-  const alone = (l: BoardLine, hand: boolean) => l.kind !== 'person' || !l.id || l.ids.size === 0 || clashed.has(l.id) || (hand && (apart || pulled.has(l.id)));
-  const sig = (l: BoardLine) => [...l.ids].sort().join('|');
+  // What a line holds is read off `rows` (the window the Board compares, `boardWindow`), not off everything loaded.
+  const read = new Set(rows.map((r) => r.id));
+  const held = (l: BoardLine) => [...l.ids].filter((id) => read.has(id)).sort();
+  const alone = (l: BoardLine, hand: boolean) => l.kind !== 'person' || !l.id || held(l).length === 0 || clashed.has(l.id) || (hand && (apart || pulled.has(l.id)));
+  const sig = (l: BoardLine) => held(l).join('|');
   const bySig = (hand: boolean) => {
     const m = new Map<string, BoardLine[]>();
     for (const l of lines) if (!alone(l, hand)) m.set(sig(l), [...(m.get(sig(l)) ?? []), l]);
@@ -307,11 +332,13 @@ export function groupLines(
     const own = groups.length > 1 ? marks(g) : '';
     const said = own ? `${word} ${own}` : word;
     at.set(first.key, {
-      key: `group:${first.id}`,
+      // By what they share, not by who is first: taking the first out keeps the group the same group.
+      key: `group:${hashOf(sig(first))}`,
       kind: 'group',
       id: null,
       name: `${said}: ${g.map((l) => l.name).join(', ')}`,
-      word: said,
+      word,
+      marks: own || undefined,
       project: null,
       ids: first.ids,
       days: first.days,
@@ -323,3 +350,42 @@ export function groupLines(
   const alike = groups.length === 1 && drawn.every((l) => l.kind === 'group' || l.kind === 'nocast');
   return { lines: drawn, groups: groups.length, alike, ...out };
 }
+
+/** A short stable name for a long key (a group's rows): FNV-1a, base 36. */
+function hashOf(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36);
+}
+
+/** The days the Board compares (ADR-338, amended): `from`…`to`, ISO days. */
+export interface BoardWindow {
+  from: string;
+  to: string;
+}
+
+/**
+ * THE WINDOW THE BOARD COMPARES (ADR-338 § 2, amended by the coordinator on
+ * 03-12): who does the same, who has a clash and which lines come first are
+ * read off this window, never off everything loaded (the quiet look-ahead
+ * loads the next month before the reader is near it, and the columns must not
+ * jump for a month nobody sees). It is the window loaded when the Board opens
+ * or the scope changes: while the reader has not moved (`moved` false) it is
+ * what is loaded, the opening's own look-ahead included. Once they move it
+ * grows only to the end of the furthest month they have really reached
+ * (`seen`: the month on screen, as the earlier months asked for or a date
+ * gone to are), and back to where the loaded window starts when earlier
+ * months come. It never shrinks while the scope stays. So a group parts only
+ * when the month where its people differ is in front of the reader, and what
+ * is seen is always true.
+ */
+export function boardWindow(prev: BoardWindow | null, loaded: BoardWindow, { seen = null, moved = false }: { seen?: string | null; moved?: boolean } = {}): BoardWindow {
+  if (!prev) return { ...loaded };
+  const max = (a: string, b: string) => (a > b ? a : b);
+  const end = moved ? (seen ? monthEnd(seen) : prev.to) : loaded.to;
+  return { from: loaded.from < prev.from ? loaded.from : prev.from, to: max(end, prev.to) };
+}
+const monthEnd = (iso: string) => {
+  const [y, m] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).toISOString().slice(0, 10);
+};

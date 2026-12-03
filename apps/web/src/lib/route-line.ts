@@ -122,6 +122,27 @@ export function packSpans<T>(days: readonly string[], spans: readonly RouteSpan<
   return lanes;
 }
 
+/**
+ * SEVERAL ABSENCES ON ONE LINE'S DAY (ADR-338: a group's line carries all its
+ * people's): the packed lanes read as one rule, so no day of any of them is
+ * lost. Firm if one is firm, cutting if one cuts; a cap only where every one
+ * has its cap; `many` when more than one is on that day.
+ */
+export function stackedOn<T extends { tentative?: boolean; hit?: boolean }>(
+  lanes: readonly (readonly (RouteCell<T> | null)[])[],
+  i: number,
+): { start: boolean; end: boolean; tentative: boolean; hit: boolean; many: boolean } | null {
+  const on = lanes.flatMap((l) => (l[i] ? [l[i]!] : []));
+  if (on.length === 0) return null;
+  return {
+    start: on.every((c) => c.start),
+    end: on.every((c) => c.end),
+    tentative: on.every((c) => Boolean(c.item.tentative)),
+    hit: on.some((c) => Boolean(c.item.hit)),
+    many: on.length > 1,
+  };
+}
+
 /** What one line draws, and the tramo a touch opens. */
 export type RouteMark =
   | { t: 'stop'; stop: TourStop; tour: PlanTour | null }
