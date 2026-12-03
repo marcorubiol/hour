@@ -84,10 +84,14 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 
 Decisión: ADR-332. Láminas: `build/coordination/planner-tramos/` (fuera de git). Sin migración. Opus construye la regla y
 las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril antes de integrar.
-- [ ] 218 La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
+- [x] 218 (en main 03-12) La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
 - [ ] 219 Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
 - [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
-- [ ] 221 Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado, el choque; la bandeja de gira al integrarse 218. Carril `claude/planner-temporada` (Neon).
+- [x] 221 (en main 03-12) Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado y la bandeja de gira. Carril `claude/planner-temporada` (Neon).
+- [ ] 223 El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
+- [ ] 224 En el móvil, dos controles de la ficha de una fecha miden menos de 44 px («Confirmed▾» 85×22 y la hora 39×25): `mobile-guard` «vistazo» lo ve ahora que llega a una fecha desde el día abierto. No lo toca este bloque.
+- [ ] 225 Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Falta decidir el dibujo: absorberlo en su día de la ficha o dejarlo como línea.
+- [ ] 226 Marco: decidir Temporada con dos o más compañías en el móvil (no cabe en una pantalla; hoy desplaza) y si un espacio personal vacío cuenta como renglón.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
