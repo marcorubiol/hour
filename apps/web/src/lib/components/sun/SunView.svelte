@@ -124,7 +124,7 @@
   }
 
   let read = $derived<SunRead | null>(
-    point ? readSun({ atMs, lat: point.lat, lng: point.lng, facing: shownFacing, untilMs: win.to, setMs: sunToday?.set ?? null }) : null,
+    point ? readSun({ atMs, lat: point.lat, lng: point.lng, facing: shownFacing, untilMs: win.to, setMs: sunToday?.set ?? null, riseMs: sunToday?.rise ?? null }) : null,
   );
 
   const hm = (atMsValue: number) => hourMark(timeInTz(new Date(atMsValue).toISOString(), tz));

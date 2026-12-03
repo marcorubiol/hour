@@ -151,10 +151,11 @@ describe('sunSide and the decisive sentence', () => {
     const lat = 41.37;
     const lng = 2.157;
     const day = sunDay('2026-07-10', lat, lng);
-    const r = readSun({ atMs: day.rise! - 30 * 60_000, lat, lng, facing: 60, untilMs: day.rise! + 3_600_000, setMs: day.set });
+    const r = readSun({ atMs: day.rise! - 30 * 60_000, lat, lng, facing: 60, untilMs: day.rise! + 3_600_000, setMs: day.set, riseMs: day.rise });
     expect(r.side).toBe('down');
     expect(r.next?.side).toBe('audience');
-    near(r.next!.from, day.rise!, 2);
+    // The glare starts with the sunrise itself, so the sentence never says «sale a las 6h27. Desde las 6h28».
+    expect(r.next!.from).toBe(day.rise);
   });
 
   it('leaves `until` empty when the side lasts past the window', () => {

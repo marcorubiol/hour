@@ -209,6 +209,8 @@ export function readSun(q: {
   untilMs: number;
   /** The day's sunset, to say «hasta la puesta». */
   setMs?: number | null;
+  /** The day's sunrise: a glare that starts as the sun comes up starts then, not the minute after. */
+  riseMs?: number | null;
 }): SunRead {
   const sideAt = (at: number) => sunSide(sunAt(at, q.lat, q.lng), q.facing);
   // The end of a side from `from`: the first minute it is another, else null.
@@ -229,7 +231,9 @@ export function readSun(q: {
     for (let at = q.atMs + 60_000; at <= q.untilMs; at += 60_000) {
       const s = sideAt(at);
       if (!glares(s)) continue;
-      next = { side: s, from: at, ...endOf(s, at) };
+      // Sampled by the minute, a glare that comes with the sunrise would read «sale a las 6h27. Desde las 6h28».
+      const atRise = q.riseMs != null && q.riseMs > q.atMs && Math.abs(at - q.riseMs) <= 120_000;
+      next = { side: s, from: atRise ? q.riseMs! : at, ...endOf(s, at) };
       break;
     }
   }
