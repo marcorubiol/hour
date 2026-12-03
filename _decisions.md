@@ -11183,3 +11183,29 @@ las que caben, las que no tienen nada en el mes a la vista se pliegan tras un «
 
 **Cómo se revierte.** `CarrilsStrip.svelte`, `board-lanes.ts` y `carrils.ts` anteriores al commit de la tarea 228, y
 `boardOffPhone` de ADR-231 § 3.
+
+## [2026-12-03] ADR-337 · El sol se entiende a la primera: veredicto de la función, plano en planta y la cámara que guía (enmienda ADR-328 § 3 y § 6; tarea 217)
+
+**Contexto.** Marco probó la vista del sol (ADR-328) y no la entendía: la frase describía el sol a la hora del
+deslizador en vez de decidir, la rosa mezclaba el cielo y el plano del sitio, la flecha no parecía un mando (y robaba
+el scroll en el móvil) y la cámara era un botón gris sin decir para qué. Además el bloque sólo salía en la página
+completa de la función y no en la hoja, que es como se abre (arreglado antes en `cf810541`). Rediseño de Fable,
+revisado por Neon (12 hallazgos, arreglados).
+
+**Decisión.**
+1. **Arriba, el veredicto de la función entera**, estable del inicio al final: «El sol da de cara al público desde
+   las 21h hasta que se pone, a las 21h26», «…queda de lado: no deslumbra a nadie», «…da de cara a escena; el público
+   lo tiene a la espalda». Sin hora de inicio lo dice y no propone giro.
+2. **Un solo dibujo en planta**: el sol por el borde con su hora; dentro, escena, gradas y en gris lo que el público
+   tiene delante (rayado lo que tiene delante la escena cuando es ella la deslumbrada), con su leyenda. También sin
+   orientación guardada, atenuado.
+3. **Girar se ve y se toca**: un asa en el plano (sólo ella toma el dedo; el scroll sigue), flechas del teclado y dos
+   botones «girar» con «El público mira al noroeste» entre ellos. Se guarda al soltar.
+4. **Hour propone la salida** (azul, `h·`): la orientación con el sol de lado toda la función; si el viento no cambia,
+   dicha como giro («Gira el público 30° a la izquierda»). Tocarla la aplica y la guarda.
+5. **La hora**: el deslizador mueve el sol; Carga, Inicio, Puesta y Desmontaje lo llevan a ese momento. La puesta es
+   siempre un instante con el sol ya bajo el horizonte.
+6. **La cámara** dice para qué sirve («Verlo en el sitio con la cámara»); dentro, una frase guía (gira, levanta o
+   baja el móvil, o «ahí estará el sol: lo que lo tape dará sombra») y «El público mira hacia aquí» guarda la
+   orientación apuntando, con «Guardado» sólo cuando se confirma. En horizontal el pie va al lado. Foco atrapado y
+   devuelto. El cálculo del sol (`sun.ts`) no cambia; se añaden `showSun`, `sideFacing` y `turnBetween`.
