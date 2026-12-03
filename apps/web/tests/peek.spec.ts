@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { waitForLoaded } from './loaded';
+import { dateDoor, openDayWith } from './agenda-open';
 
 const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
@@ -49,7 +50,8 @@ test.describe('the sheet (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const link = page.locator('main a[href*="/performance/"]').first();
+    // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
+    const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
 
@@ -78,7 +80,8 @@ test.describe('the sheet (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const link = page.locator('main a[href*="/performance/"]').first();
+    // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
+    const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
     const peek = page.getByTestId('peek');
@@ -160,8 +163,8 @@ test.describe('the sheet (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    // A date slip is a button (no page of its own); a performance is a link.
-    const slip = page.locator('main button.slip').first();
+    // A date has no page of its own: a trip's line opens its sheet; another date, its box in the open day.
+    const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
     if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
     await slip.click();
 
@@ -197,7 +200,7 @@ test.describe('the sheet (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const slip = page.locator('main button.slip').first();
+    const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
     if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
     await slip.click();
     const peek = page.getByTestId('peek');
@@ -234,8 +237,8 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    // On a phone the Agenda draws a date as its row's button (no page, so no link).
-    const slip = page.locator('main button.slip, main [data-testid="agenda-row"] button.ag__what').first();
+    // On a phone a trip's line opens its sheet; another date, its box in the open day.
+    const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
     if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
     await slip.click();
     const peek = page.getByTestId('peek');
@@ -265,7 +268,8 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const link = page.locator('main a[href*="/performance/"]').first();
+    // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
+    const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     await link.click();
     const peek = page.getByTestId('peek');
@@ -280,7 +284,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await readOnly(page);
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const href = await page.locator('main a[href*="/performance/"]').first().getAttribute('href').catch(() => null);
+    const href = (await (await openDayWith(page, 'a[href*="/performance/"]'))?.getAttribute('href').catch(() => null)) ?? null;
     const m = href ? /\/h\/([^/]+)\/performance\/([^/?#]+)/.exec(href) : null;
     if (!m) test.skip(true, 'no performance ahead in the fixture space');
     await page.goto(`/h/today?scope=s:playwright&peek=performance/${m![1]}/${m![2]}`);
@@ -298,7 +302,8 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
-    const link = page.locator('main a[href*="/performance/"]').first();
+    // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
+    const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
     if ((await link.count()) === 0) test.skip(true, 'no performance ahead in the fixture space');
     // The record answers late, and answers while the sheet is closing.
     await page.route('**/api/performances/**', async (route) => {

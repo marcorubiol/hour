@@ -695,6 +695,7 @@
             data-testid="agenda-row"
             data-day={day}
             data-family={row.slip.cert}
+            data-kind={row.kind === 'date' ? row.date.kind : 'performance'}
           >
             <button
               type="button"
