@@ -33,8 +33,8 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
 ## Producción (verificado 2026-12-03, tarde)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`a530b6ac`**, `dirty:false`, builtAt
-  2026-12-03T17:17Z (versión `aa5fde22`; humo 2/2; `hour-collab` sin cambios). Sale: Hoy que impresiona (la pieza, la
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`cf810541`**, `dirty:false`, builtAt
+  2026-12-03T17:41Z (versión `359820f0`; humo 2/2; `hour-collab` sin cambios; antes `a530b6ac` a las 17:17Z). Sale: Hoy que impresiona (la pieza, la
   gira, la hora doble, Oír el día, el tiempo con MET Norway), la pantalla de camerino, el sol con la cámara, quién
   edita un espectáculo, las caras sugeridas (apagadas sin clave), el Planificador en tramos y la cara en el campo de
   buscar (ADR-328 a 336). `CACHE_SCHEMA` 63. Lo entregado, en `CHANGELOG.md`; los deploys anteriores, en
