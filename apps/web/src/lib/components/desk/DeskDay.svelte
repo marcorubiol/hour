@@ -701,7 +701,7 @@
     online && !fresh && deviceCacheActive() && Boolean(gig || stay.tonight || tomorrowRows.length > 0 || agenda?.points.some((p) => p.what.of === 'stage')),
   );
 
-  /* THE WEATHER WHEN IT CHANGES SOMETHING (216, ADR-330): one line, only
+  /* THE WEATHER WHEN IT CHANGES SOMETHING (216, ADR-332): one line, only
      when rain, wind, heat or cold cross `WEATHER_LIMITS` at the load-in or
      the show of a performance «al aire libre», or on a road leg; nothing
      otherwise. Today's still ahead; at night (and on a day with nothing of

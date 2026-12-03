@@ -1,5 +1,5 @@
 /**
- * Where a performance happens (217, ADR-328; 216, ADR-330): the venue's
+ * Where a performance happens (217, ADR-328; 216, ADR-332): the venue's
  * point in the directory, else its address (or the city) located by the
  * maps provider (ADR-294), with a ticket of the space's geocoding quota and
  * the Worker's cache. The sun view and the weather read it the same way.
