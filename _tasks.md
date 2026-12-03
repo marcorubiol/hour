@@ -103,8 +103,9 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
 - [x] 202 En producción desde `3d33565a` (03-12) con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos` aplicada por § 34; humo verde).
 - [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
-- [ ] 204 (primera parte, a mano, hecha en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327: `workspace_person.face_url`;
-  queda la segunda, las sugerencias) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
+- [ ] 204 (primera parte, a mano, ADR-327: `workspace_person.face_url`; segunda, las sugerencias, hecha en la rama
+  `claude/caras-sugeridas`, ADR-330; sin integrar; pide el secreto `BRAVE_SEARCH_API_KEY` en `hour-web` y la puerta de
+  la 327 en producción) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
   portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
   datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
 - [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
