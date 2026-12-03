@@ -120,24 +120,24 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await expect(page.locator('#shell-rail').getByRole('button', { name: /^Open account menu/ })).toHaveCount(0);
     const barField = page.locator('header .field');
     await expect(barField.getByRole('button', { name: /^Open account menu/ })).toBeVisible();
-    const [fieldBox, meBox, kbdBox, plusBox] = await Promise.all([
+    const [deskFieldBox, deskMeBox, kbdBox, plusBox] = await Promise.all([
       barField.boundingBox(),
       account().boundingBox(),
       barField.locator('.field__kbd').boundingBox(),
       page.locator('header').getByRole('button', { name: 'Add', exact: true }).boundingBox(),
     ]);
-    expect(meBox!.x + meBox!.width, 'you inside the field, at its end').toBeLessThan(fieldBox!.x + fieldBox!.width);
-    expect(kbdBox!.x + kbdBox!.width, '⌘K before you').toBeLessThan(meBox!.x);
+    expect(deskMeBox!.x + deskMeBox!.width, 'you inside the field, at its end').toBeLessThan(deskFieldBox!.x + deskFieldBox!.width);
+    expect(kbdBox!.x + kbdBox!.width, '⌘K before you').toBeLessThan(deskMeBox!.x);
     // The keyboard meets the field, then you.
     await page.locator('header .field__open').focus();
     await page.keyboard.press('Tab');
     await expect(account()).toBeFocused();
     await account().click();
-    const settings = page.getByRole('menuitem', { name: 'All settings' });
-    await expect(settings).toBeVisible();
+    const deskSettings = page.getByRole('menuitem', { name: 'All settings' });
+    await expect(deskSettings).toBeVisible();
     // Down from the field, against its end: never over the «+».
     const menuBox = (await page.getByRole('menu').boundingBox())!;
-    expect(menuBox.y, 'opens down').toBeGreaterThan(meBox!.y + meBox!.height);
+    expect(menuBox.y, 'opens down').toBeGreaterThan(deskMeBox!.y + deskMeBox!.height);
     expect(menuBox.x + menuBox.width, 'clear of the «+»').toBeLessThanOrEqual(plusBox!.x);
     await page.keyboard.press('Escape');
     // No island beside the rail: what you see, the field and the «+» are the bar's.
