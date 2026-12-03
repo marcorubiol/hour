@@ -26,11 +26,25 @@ export function wallSurface(on: boolean, doc: Document = document): void {
     return;
   }
   root.setAttribute(SURFACE, 'wall');
-  const ground = hex(getComputedStyle(root).backgroundColor, doc);
+  const ground = hex(groundOf(doc), doc);
   for (const m of bars) {
     if (!m.hasAttribute(SAVED)) m.setAttribute(SAVED, m.getAttribute('content') ?? '');
     if (ground) m.setAttribute('content', ground);
   }
+}
+
+/**
+ * The screen's ground as the root now resolves it. Read on a probe, not on
+ * <html> (transparent: the body paints the canvas) nor on <body> (its colour
+ * is still fading from the sheet's when this runs).
+ */
+function groundOf(doc: Document): string {
+  const probe = doc.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;transition:none;background-color:var(--bg)';
+  doc.body.append(probe);
+  const color = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return color;
 }
 
 /** A colour as the bar reads it: `oklch()` through a canvas pixel, as hex, so every browser takes it (review v2 11). */
