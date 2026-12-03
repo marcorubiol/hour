@@ -45,7 +45,7 @@ test.describe('httpOnly session', () => {
     expect((await recovered.json()).user.email).toBe(EMAIL);
     expect((await sessionCookies(context)).access).toBeDefined();
 
-    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('button', { name: /^Open account menu/ }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL(/\/login\/?$/);
 

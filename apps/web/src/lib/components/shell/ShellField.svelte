@@ -21,6 +21,11 @@
    * each at its own end, the lupa between them. To make room for a long
    * title the word goes, but whole: «Buscar» is read entire or not at all,
    * never «Bu…»; the lupa stays.
+   *
+   * BESIDE THE RAIL TOO (tarea 227): the bar's field closes with you, the
+   * same piece. ⌘K stays the button's last word and your face comes after
+   * it, the field's last thing; the keyboard meets them in that order, the
+   * field, then you.
    */
   import type { Snippet } from 'svelte';
   import { appLocale, t } from '$lib/i18n';
@@ -34,7 +39,7 @@
     onopen: () => void;
     /** What the search runs in, drawn inside the field (the island's chip). */
     lead?: Snippet;
-    /** What closes the field at its end (the island's: your monogram). */
+    /** What closes the field at its end: your monogram, at every width. */
     trail?: Snippet;
     /** The field's word, when it is not «Buscar en todo» (the island's «Buscar»). */
     label?: string;
@@ -132,6 +137,30 @@
   .field__kbd {
     flex: none;
   }
+  /* YOU, AT THE END (tarea 227): above the field's button like the chip, so
+     its press is its own; as far from the field's end as from its top. */
+  .field--trail {
+    padding-inline-end: var(--space-xs);
+  }
+  .field__trail {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex: none;
+  }
+  /* Your menu lives inside the field: its focus is not the field's (the
+     forms' underline, base.css `.field:focus-within`, would draw). */
+  .field.field--trail:focus-within {
+    border-block-end-color: var(--border-color-dark);
+    box-shadow: none;
+  }
+  /* With you inside, ⌘K keeps to where the bar has room (from 75 rem, the
+     two panes' cut): under it the field would take what-you-see's width. */
+  @media (max-width: 74.999rem) {
+    .field--trail .field__kbd {
+      display: none;
+    }
+  }
   /* On a phone the field is the island's capsule (ADR-305): the whole
      width the «+» leaves, drawn at --control-size-m, its word in the
      margin's ink (never fainter: it is what you read to find it), and what
@@ -158,8 +187,7 @@
     .field--trail {
       padding-inline-end: calc((var(--control-size-m) - var(--control-size-xs)) / 2 - var(--line-hairline));
     }
-    /* The chip's menu lives inside the capsule: its focus is not the field's
-       (the forms' underline, base.css `.field:focus-within`, would draw). */
+    /* The chip's menu lives inside the capsule too. */
     .field.field--lead:focus-within {
       border-block-end-color: var(--border-color-dark);
       box-shadow: none;
@@ -175,13 +203,6 @@
     .field__lead > :global(.menu-wrapper) {
       display: flex;
       min-inline-size: 0;
-    }
-    /* Above the field's button, like the chip: its press is its own. */
-    .field__trail {
-      position: relative;
-      z-index: 1;
-      display: flex;
-      flex: none;
     }
     /* THE WORD, WHOLE OR GONE (ADR-306). The button is one line tall and
        wraps: an empty first item leaves the word on the first line only

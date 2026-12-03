@@ -12,9 +12,10 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  *     20-10 amendment): the same right edge, y and height on the four
  *     lenses, on every view of the Planner, on a record and on Settings. It
  *     cannot move under the cursor because no page draws it;
- *   - you (the account menu) live at the foot of the rail beside it; on a
- *     phone, where there is no rail, inside what-you-see's menu in the
- *     thumb's island (ADR-305): the bar keeps only the clock and calm;
+ *   - you (the account menu) close the search field at every width
+ *     (tarea 227): beside the rail at the end of the bar's field, its menu
+ *     down and clear of the «+»; on a phone at the end of the island's
+ *     capsule (ADR-306): the bar keeps only the clock and calm;
  *   - off a lens it marks the lens you came from, and says so to a reader,
  *     without claiming to be the page;
  *   - on a phone (390) it is a bar at the foot of the screen with the
@@ -107,23 +108,37 @@ test.describe('the sections in the frame (ADR-140)', () => {
     if (!record) test.info().annotations.push({ type: 'skip', description: 'no performance in the fixture space' });
   });
 
-  test('you live at the foot of the rail; on a phone, at the end of the island\'s capsule', async ({ page }) => {
+  test('you live at the end of the search field, beside the rail and on a phone', async ({ page }) => {
     await readOnly(page);
-    const account = () => page.getByRole('button', { name: 'Open account menu' });
+    const account = () => page.getByRole('button', { name: /^Open account menu/ });
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`/h/today${SCOPE}`);
     await waitForLoaded(page);
-    // One account on screen, inside the rail, near its foot; none in the bar.
+    // One account on screen, at the end of the bar's field (tarea 227); none in the rail.
     await expect(account()).toHaveCount(1);
-    await expect(page.locator('#shell-rail').getByRole('button', { name: 'Open account menu' })).toBeVisible();
-    await expect(page.locator('header').getByRole('button', { name: 'Open account menu' })).toHaveCount(0);
-    const rail = (await page.locator('#shell-rail').boundingBox())!;
-    const railMe = (await account().boundingBox())!;
-    expect(railMe.x + railMe.width).toBeLessThanOrEqual(rail.x + rail.width);
-    expect(railMe.y + railMe.height, 'at the foot of the screen').toBeGreaterThan(900 - 100);
+    await expect(page.locator('#shell-rail').getByRole('button', { name: /^Open account menu/ })).toHaveCount(0);
+    const barField = page.locator('header .field');
+    await expect(barField.getByRole('button', { name: /^Open account menu/ })).toBeVisible();
+    const [fieldBox, meBox, kbdBox, plusBox] = await Promise.all([
+      barField.boundingBox(),
+      account().boundingBox(),
+      barField.locator('.field__kbd').boundingBox(),
+      page.locator('header').getByRole('button', { name: 'Add', exact: true }).boundingBox(),
+    ]);
+    expect(meBox!.x + meBox!.width, 'you inside the field, at its end').toBeLessThan(fieldBox!.x + fieldBox!.width);
+    expect(kbdBox!.x + kbdBox!.width, '⌘K before you').toBeLessThan(meBox!.x);
+    // The keyboard meets the field, then you.
+    await page.locator('header .field__open').focus();
+    await page.keyboard.press('Tab');
+    await expect(account()).toBeFocused();
     await account().click();
-    await expect(page.getByRole('menuitem', { name: 'All settings' })).toBeVisible();
+    const settings = page.getByRole('menuitem', { name: 'All settings' });
+    await expect(settings).toBeVisible();
+    // Down from the field, against its end: never over the «+».
+    const menuBox = (await page.getByRole('menu').boundingBox())!;
+    expect(menuBox.y, 'opens down').toBeGreaterThan(meBox!.y + meBox!.height);
+    expect(menuBox.x + menuBox.width, 'clear of the «+»').toBeLessThanOrEqual(plusBox!.x);
     await page.keyboard.press('Escape');
     // No island beside the rail: what you see, the field and the «+» are the bar's.
     await expect(page.locator('.shell__isle')).toHaveCount(0);

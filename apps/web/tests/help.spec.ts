@@ -36,8 +36,8 @@ async function seeAll(page: Page) {
   }, HELP_SEEN);
 }
 
-/** The account menu on screen (the rail's beside it, the top bar's on a phone). */
-const accountMenu = (page: Page) => page.getByRole('button', { name: 'Open account menu' }).locator('visible=true');
+/** The account menu on screen: your face at the end of the search field (the bar's beside the rail, the island's on a phone). */
+const accountMenu = (page: Page) => page.getByRole('button', { name: /^Open account menu/ }).locator('visible=true');
 /** The section's «?» is a row of the account menu since ADR-203 § 1. */
 async function askHelp(page: Page) {
   await accountMenu(page).click();
