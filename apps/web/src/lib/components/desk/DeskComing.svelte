@@ -66,6 +66,8 @@
     dots?: boolean;
     /** From 64rem (the Desk's two columns): a 3×2 calendar grid of day cards. */
     wide?: boolean;
+    /** The hollow piece already says the urgent line (tarea 208): not twice. */
+    urgentSaid?: boolean;
   }
 
   let {
@@ -82,6 +84,7 @@
     locale,
     dots = true,
     wide = false,
+    urgentSaid = false,
   }: Props = $props();
 
   const kindLabel = (kind: SlipKind, voice?: Voice) => t(`planner.kind_${kind}`, locale, undefined, voice);
@@ -136,7 +139,8 @@
       { n: open.rest },
     ),
   );
-  let showOpen = $derived(dots && settled && tiles.length > 0 && (open.urgent !== null || open.rest > 0));
+  // Never an empty box: when the piece says the urgent line, only the rest counts.
+  let showOpen = $derived(dots && settled && tiles.length > 0 && ((open.urgent !== null && !urgentSaid) || open.rest > 0));
   let planner = $derived(lensOn('planner'));
   /** A tile's day in the Planner, else its first thing's record. On the phone
       too, with one thing or five: the tile is a date, so it opens the day
@@ -170,7 +174,8 @@
   /* ONE AMBER PER SCREEN (S1, ADR-284), AND SAID ONCE: the line under the
      tiles («Mañana, Zaragoza: compartir la hoja · Compartir») carries it, if
      nothing more urgent on screen does; the tile says its word in ink. */
-  const urgent = urgentClaim(() => (dots && open.urgent ? dayDiff(open.urgent.day) : null));
+  // The hollow piece says it (`urgentSaid`): the claim is the piece's, not this block's.
+  const urgent = urgentClaim(() => (dots && open.urgent && !urgentSaid ? dayDiff(open.urgent.day) : null));
   const tileAmber = (tile: ComingTile) => amberOn(tile) && !showOpen && urgent.holds;
   let farHref = $derived.by(() => {
     if (!far) return undefined;
@@ -310,7 +315,7 @@
       </ol>
       {#if showOpen}
         <div class="coming__open">
-          {#if open.urgent}
+          {#if open.urgent && !urgentSaid}
             <p class="coming__line" class:coming__line--urgent={urgent.holds} data-testid="desk-coming-urgent">
               <span class="missing-dot missing-dot--s" class:missing-dot--urgent={urgent.holds} aria-hidden="true"></span><span
                 >{urgentLine(open.urgent)}{#if urgentHref}{' · '}<a href={urgentHref}>{urgentVerb(open.urgent)}</a>{/if}</span

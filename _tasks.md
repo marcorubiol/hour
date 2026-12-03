@@ -69,12 +69,12 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 
 Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper la calma. Detalle de cada punto:
 `build/coordination/hoy-wow/propuesta.md` (fuera de git). Tres carriles Opus, revisión de Neon antes de integrar.
-- [ ] 208 Día tranquilo: la pieza hueca dice «9 días hasta Girona» y, en gris, lo que hay que cerrar antes (carril `claude/hoy-pieza`).
-- [ ] 209 De noche, tras el bolo: la cifra grande es la primera hora de mañana («Mañana, 9h en el vestíbulo») (`claude/hoy-pieza`).
-- [ ] 210 La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
-- [ ] 211 La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
-- [ ] 212 El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
-- [ ] 213 La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
+- [x] 208 (en main 03-12) Día tranquilo: la pieza hueca dice «9 días hasta Girona» y, en gris, lo que hay que cerrar antes (carril `claude/hoy-pieza`).
+- [x] 209 (en main 03-12) De noche, tras el bolo: la cifra grande es la primera hora de mañana («Mañana, 9h en el vestíbulo») (`claude/hoy-pieza`).
+- [x] 210 (en main 03-12) La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
+- [x] 211 (en main 03-12) La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
+- [x] 212 (en main 03-12) El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
+- [x] 213 (en main 03-12) La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
 - [ ] 214 Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
 - [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
 - [ ] 216 El tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Decidido (Marco, 02-12): Open-Meteo y una marca «al aire libre» (migración); la puesta de sol, en local con la misma marca. Carril `claude/hoy-tiempo` cuando se integren `claude/hoy-pieza` y `claude/sol` (la línea vive en la pieza; la marca la trae 217).
@@ -100,7 +100,7 @@ Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el
 Letras lo nuestro (la tarima de la compañía, la ficha del espectáculo), caras la gente (foto o cara en calma; anillo de
 casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de su tipo).
 
-- [ ] 202 Integrado en `main` el 02-12 con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos`): falta aplicar la migración a producción por § 34 y desplegar.
+- [x] 202 En producción desde `3d33565a` (03-12) con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos` aplicada por § 34; humo verde).
 - [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
 - [ ] 204 (primera parte, a mano, ADR-327: `workspace_person.face_url`; segunda, las sugerencias, hecha en la rama

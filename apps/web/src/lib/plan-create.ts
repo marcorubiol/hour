@@ -50,6 +50,10 @@ export const PERF_FEEDS = [
   'money-bolos',
   'today-performances',
   'pulse-performances',
+  // The number of the performance (tarea 212): confirming an option moves it.
+  'performance-ordinal',
+  'tour-past-performances',
+  'season-record-performances',
 ] as const;
 
 export async function invalidatePerformanceFeeds(client: Client): Promise<void> {

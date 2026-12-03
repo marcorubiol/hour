@@ -6,7 +6,21 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
-- **Las marcas de identidad: letras lo nuestro, caras la gente, dibujos las organizaciones, 02-12** (ADR-324 a 327; en `main`, sin desplegar; migración aditiva `20261202180000_marks_photos.sql` pendiente de aplicar; `CACHE_SCHEMA` 60):
+- **Hoy que impresiona, la gira: el trazo de las ciudades, su cierre y el de la temporada, 03-12** (tarea 213; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
+  - **La gira dibujada:** sobre la tira de días, una línea de metro con las ciudades donde están (por los hoteles): lo vivido lleno, hoy un aro, lo que queda punteado, y el salto del día («Girona a Zaragoza · unos 310 km»). Sin coordenadas, una línea recta en orden; nombres sólo en el primer punto, el último y hoy.
+  - **Cerrar la gira:** el día después del último, la tira se queda en pasado con «5 días, 4 ciudades, unos 640 km» y una sola puerta a los bolos por cerrar; calla de madrugada y en calma.
+  - **Cerrar la temporada:** en escritorio, la semana tras su última función, una línea con sus funciones, ciudades y países; sólo en sus tres últimos meses y sin nada por delante.
+  - **Al tocar otro día de la gira,** la pieza funde a ese día.
+
+- **Hoy que impresiona, la pieza: los días que faltan, la noche, la raya de ahora, la zona y el número de la función, 03-12** (tareas 208 a 212; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
+  - **Un día sin nada cuenta:** la pieza hueca dice «9 días hasta Girona» y, debajo, lo que hay que cerrar antes con su aro; en ámbar sólo si es la prisa de la pantalla, y entonces «Lo que viene» no lo repite.
+  - **De noche, mañana:** con la función hecha, de las 22h a las 5h, la pieza dice «Función hecha · València» y en grande la primera hora de mañana («Mañana, 8h30 coche a Teatre Arniches»), con el hotel y lo que hay abierto.
+  - **La raya de ahora** baja por el carril de la escaleta a saltos de minuto, sin tocar el texto.
+  - **Al llegar a otra zona horaria,** una frase: «En Lisboa es una hora menos».
+  - **El número de la función** sólo cuando significa algo: «Estreno», «Función 50», «Última de la gira», «Última de la temporada»; sólo a quien ve el espectáculo entero.
+  - **La pieza ya no se sale por la derecha en el móvil;** la fila de actos va en una línea.
+
+- **Las marcas de identidad: letras lo nuestro, caras la gente, dibujos las organizaciones, 02-12** (ADR-324 a 327; en producción desde `3d33565a` el 03-12, con la migración aditiva `20261202180000_marks_photos.sql`; `CACHE_SCHEMA` 60):
   - **La compañía es una tarima:** sus letras en serif y minúscula sobre una raya que corre bajo sus espectáculos («mc VR»), sin color; en el selector, la isla del móvil, la Temporada y ⌘K. Puede llevar el símbolo de la compañía en tinta (Ajustes de la compañía).
   - **La gente es un círculo, nunca iniciales:** su foto o, sin foto, la cara en calma (ojos cerrados, sin boca). El equipo y tú lleváis el anillo de casa; la gente de fuera, no. Tu foto se sube en Ajustes › Perfil; la de un contacto, a mano desde su ficha, y se queda en el espacio.
   - **Una organización de fuera es un cuadrado con el dibujo de su tipo** (sala, festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Hour propone el tipo por el nombre.

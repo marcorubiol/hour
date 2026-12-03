@@ -71,9 +71,9 @@
   import type { AppLate } from '$lib/roadsheet-late';
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
-  import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop } from '$lib/hoy';
-  import { dayHead, dayWords } from '$lib/day-head';
+  import { nowMark, type AgendaPoint, type DayAgenda } from '$lib/day-agenda';
+  import { manyDay, nextWhen, nightTurn, zoneShift, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
+  import { dayHead, dayWords, nightHead, zoneWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
   import Phrase from '$lib/components/Phrase.svelte';
@@ -96,6 +96,7 @@
   import type { NavWorkspace } from '$lib/nav';
   import { pulseSlip } from '$lib/pulse-feeds.svelte';
   import { accentVarFor } from '$lib/utils/accent';
+  import { COUNTED_STATUSES, ordinalMark, tourLastDay, type PerformanceOrdinal } from '$lib/performance-ordinal';
 
   interface Props {
     /** Today in order, with its focus (`dayAgenda`); null with nothing left of today. */
@@ -104,6 +105,18 @@
     todayHad?: boolean;
     /** The first thing after today, however far: what the hollow piece names. */
     next?: PulseNext | null;
+    /** How far it is and what is open before it (`hollowCount`, tarea 208). */
+    count?: HollowCount | null;
+    /** Today whole, gone by or not: what the sentence on changing zone reads
+        (tarea 211), also on a day that is only a trip. */
+    todayAll?: DayAgenda | null;
+    /** The night's two days (tarea 209): the day whose show may be done
+        (today, or yesterday until the operative night ends) and the day after
+        it, whose first stop is the big line once that show is done. */
+    nightDone?: DayAgenda | null;
+    nightNext?: DayAgenda | null;
+    /** The tour strip's days (`tour.days`), for «Última de la gira» (tarea 212). */
+    tourDays?: readonly { iso: string; kind: string }[] | null;
     /** «1 más hoy fuera de MaMeMi» (ADR-202 § 14), or null. */
     outside?: string | null;
     /** The line is a door: it takes the scope off (the frame's field), so
@@ -139,6 +152,11 @@
     agenda,
     todayHad = false,
     next = null,
+    count = null,
+    todayAll = null,
+    nightDone = null,
+    nightNext = null,
+    tourDays = null,
     outside = null,
     onclearscope,
     settled,
@@ -217,12 +235,16 @@
     const _day = agenda?.day;
     const _focus = agenda?.focus;
     const _len = shownIndices.length;
+    const _now = nowAt?.index;
     void _day;
     void _focus;
     void _len;
+    void _now;
     if (!el) return;
 
-    const active = el.querySelector<HTMLElement>('.piece__row--on');
+    // The row the line of now crosses first (tarea 210): it sits above the
+    // next stop, and a fade over it would hide the line.
+    const active = el.querySelector<HTMLElement>('.piece__now')?.closest<HTMLElement>('.piece__row') ?? el.querySelector<HTMLElement>('.piece__row--on');
     if (!active || el.scrollHeight <= el.clientHeight + 1) {
       el.scrollTop = 0;
     } else if (active === el.firstElementChild) {
@@ -255,6 +277,10 @@
       };
     }
   });
+  /* THE LINE OF NOW (tarea 210): 1 px of ink between the row you are in and
+     the next, or inside it in proportion to its time gone; with the page's
+     minute, never the second. Only today: another day has no now. */
+  let nowAt = $derived(viewingToday && agenda ? nowMark(agenda, now) : null);
   function freeAfter(i: number, pos: number): { at: string; tz: string | null; past: boolean } | null {
     if (!agenda) return null;
     const p = agenda.points[i];
@@ -270,11 +296,16 @@
   /* The piece's actions and facts are the performance's (`piecePerformance`):
      the focus when it is one, else the day's main event (on the train, the
      venue is where you are going); with several, the one on or next. */
-  let actionPoint = $derived(agenda ? piecePerformance(agenda) : null);
+  /* DE NOCHE (tarea 209): with the show done, the piece's acts stay that
+     show's (its sheet, its chat, tonight's hotel) whether or not anything of
+     today is still on the clock, and after midnight too. */
+  let turn = $derived(viewingToday ? nightTurn(nightDone, nightNext, now, viewerTz) : null);
+  let actAgenda = $derived(turn ? nightDone : agenda);
+  let actionPoint = $derived(actAgenda ? piecePerformance(actAgenda) : null);
   let actionPerf = $derived(actionPoint ? (actionPoint.ref.row as PerformanceEvent) : null);
-  let actionSlip = $derived(actionPoint && agenda ? pulseSlip(actionPoint.ref, agenda.day, slipCtx) : null);
+  let actionSlip = $derived(actionPoint && actAgenda ? pulseSlip(actionPoint.ref, actAgenda.day, slipCtx) : null);
   /** A gig day: the day has a performance (its main event). */
-  let gig = $derived(Boolean(agenda?.points.some((p) => p.main)));
+  let gig = $derived(Boolean(actAgenda?.points.some((p) => p.main)));
   /* K6 (ADR-272): «+ Gasto» on a gig day, for whoever has Cuentas. The quick
      expense opens on today's bolo by itself (`expenseAnchors`): the
      performance feed does not carry its bolo (the read:money frontier). */
@@ -384,6 +415,38 @@
     })),
   );
   let late = $derived(gig && actionPerf ? ($lateQuery.data?.late ?? null) : null);
+  /* THE NUMBER OF THE PERFORMANCE (tarea 212): on its day, the line above
+     says «Estreno», «Función 50», «Última de la temporada» or «Última de la
+     gira» when it means something; the count is the server's (the whole
+     history, not the pulse's two weeks). Not with several shows a day, not
+     for an option (nothing to count), and only while the piece speaks of
+     that performance: the focus is one of its points (review of 02-12). */
+  let oneShow = $derived(
+    gig &&
+      Boolean(actionPerf) &&
+      !shows &&
+      (COUNTED_STATUSES as readonly string[]).includes(actionPerf!.status) &&
+      focus?.ref.of === 'performance' &&
+      focus.ref.id === actionPerf!.id,
+  );
+  const ordinalQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['performance-ordinal', actionPerf?.id ?? ''] as const,
+      enabled: settled && oneShow,
+      staleTime: 60 * 60_000,
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ ordinal: PerformanceOrdinal }>(`/api/performances/${actionPerf!.id}/ordinal`, signal),
+    })),
+  );
+  let perfMark = $derived(
+    oneShow && agenda ? ordinalMark({ ordinal: $ordinalQuery.data?.ordinal ?? null, tourLast: tourLastDay(tourDays, agenda.day) }) : null,
+  );
+  let markWord = $derived.by(() => {
+    if (!perfMark || !actionPerf) return '';
+    const voice = tradeFor(perfWorkspaceId(actionPerf));
+    if (perfMark.kind === 'number') return t('pieza.mark_number', locale, { n: perfMark.n }, voice);
+    return t(`pieza.mark_${perfMark.kind}`, locale, undefined, voice);
+  });
   let lateShown = $derived(Boolean(late && (late.open || late.last)));
 
   // Who goes, by name: the team feed (one cache with the pulse), else the sheet's people.
@@ -529,13 +592,34 @@
   let headSub = $derived(head?.sub ?? '');
   let headRest = $derived(head?.rest ?? '');
   let yours = $derived(head?.yours ?? false);
+  /* THE SENTENCE ON CHANGING ZONE (tarea 211): landed in another zone, once,
+     under the line of what else and where. */
+  /* Read on today whole (review of 02-12): landed, a day that is only the
+     trip has no agenda left, and the hollow piece says it too. */
+  let zoneLine = $derived.by(() => {
+    if (!viewingToday || !todayAll) return '';
+    const shift = zoneShift(todayAll, now, viewerTz);
+    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: todayAll.day, headAt: head?.at ?? '' }) : '';
+  });
+
+  /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): the show done (`nightTurn`),
+     the big line is the next day's first stop and the line above says, in
+     the past, what is done. The line opens that first stop. */
+  let nightPiece = $derived.by(() => {
+    if (!turn || !nightDone || !nightNext) return null;
+    const out = show.hotel && stay.tonight?.check_out === nightNext.day ? stay.tonight.check_out_time : null;
+    return {
+      ...nightHead(turn, { locale, viewerTz, slipCtx, today: nightDone.day, tomorrow: nightNext.day, checkout: out }),
+      href: pulseSlip(turn.first.ref, nightNext.day, slipCtx).href ?? undefined,
+    };
+  });
 
   /* «MAÑANA» INSIDE THE PIECE (H5, ADR-270; ADR-234 § 3): once nothing of
      today is still ahead, what is decided before sleeping, in the day's own
      rows: leaving the hotel, the first hour (yours when the list names you)
      and tomorrow's hotel when it is another. Tomorrow's tile is not drawn
      again (the page asks `tomorrowInPiece` too). */
-  type TomorrowRow = { key: string; h: string; what: string; href?: string; map?: string[] | null };
+  type TomorrowRow = { key: string; h: string; what: string; href?: string; map?: string[] | null; held?: boolean };
   /* The rows are the next thing's day (not the calendar's tomorrow): at 00:30
      with nothing on the 29th, the hotel you leave on the 30th is the 30th's,
      and the eyebrow says «lunes», not «mañana» (review of 28-11). */
@@ -544,32 +628,36 @@
     const rows: TomorrowRow[] = [];
     const out = show.hotel && stay.tonight && stay.tonight.check_out === next.day ? stay.tonight : null;
     if (out) rows.push({ key: 'out', h: out.check_out_time ? hourMark(out.check_out_time) : '', what: `${t('stay.leaving', locale)} · ${out.name}` });
-    rows.push({ key: 'first', ...firstTomorrow(next), href: nextHref });
+    // The count already says «Mañana, Manresa?»: the row does not say the place again.
+    rows.push({ key: 'first', ...firstTomorrow(next, Boolean(count && count.days === 1)), href: nextHref });
     const sleep = stayOn(stays, next.day).tonight;
     if (show.hotel && sleep && sleep.id !== stay.tonight?.id) rows.push({ key: 'sleep', h: '', what: `${t('ahora.hotel', locale)} · ${sleep.name}`, map: stayMapParts(sleep) });
     return rows;
   });
   /** Tomorrow's first thing, as a row: a train at its hour, your call, or what it is and where. */
-  function firstTomorrow(n: PulseNext): { h: string; what: string } {
+  function firstTomorrow(n: PulseNext, named = false): { h: string; what: string; held: boolean } {
     const sl = pulseSlip(n.ref, n.day, slipCtx);
-    const held = sl.cert === 'hold' || sl.cert === 'proposed' ? '?' : '';
+    const leans = sl.cert === 'hold' || sl.cert === 'proposed';
+    const held = leans ? '?' : '';
     const leg = n.ref.of === 'date' ? timedStages(n.ref.row as DateEvent)[0] : undefined;
     const legTo = leg ? stagePlace(leg.to_city, leg.to_place) : null;
     if (leg?.depart_at)
       return {
+        held: leans,
         h: hour(leg.depart_at, leg.depart_tz ?? n.ref.tz),
         what: [`${cap(t(`planner.mode_${leg.mode}`, locale))}${held}`, legTo ? `${t('planner.slip_to', locale)} ${legTo}` : null].filter(Boolean).join(' '),
       };
-    const where = sl.city || sl.name;
+    const where = named ? '' : sl.city || sl.name;
     if (n.ref.of === 'performance') {
       const row = n.ref.row as PerformanceEvent;
       const st = yourStop(row, me);
       if (st && (st.label || st.key)) {
         const w = cap(st.label || t(momentWordKey(st.key!), locale, undefined, tradeFor(perfWorkspaceId(row))));
-        return { h: hour(st.at, n.ref.tz), what: [`${w}${held}`, where].filter(Boolean).join(' · ') };
+        return { held: leans, h: hour(st.at, n.ref.tz), what: [`${w}${held}`, where].filter(Boolean).join(' · ') };
       }
     }
     return {
+      held: leans,
       h: n.at ? hour(n.at, n.ref.tz) : t('planner.all_day', locale),
       what: [`${cap(kindLabel(sl.kind, tradeFor(perfWorkspaceId(n.ref.row))))}${held}`, where].filter(Boolean).join(' · '),
     };
@@ -629,8 +717,8 @@
   /* Today's legs of your trips, with their clock; the next road leg (a car
      or a taxi) not yet arrived is the one the card answers for. */
   let dayLegs = $derived(
-    agenda
-      ? agenda.points.flatMap((p) => (p.what.of === 'stage' ? [{ ...p.what.stage, tz: p.tz, workspaceId: (p.ref.row as DateEvent).project?.workspace_id ?? null }] : []))
+    actAgenda
+      ? actAgenda.points.flatMap((p) => (p.what.of === 'stage' ? [{ ...p.what.stage, tz: p.tz, workspaceId: (p.ref.row as DateEvent).project?.workspace_id ?? null }] : []))
       : [],
   );
   let road = $derived(nextRoadLeg(dayLegs, now.getTime()));
@@ -895,6 +983,41 @@
     return w ? said(kind, w) : said(kind);
   }
   let nextHref = $derived(next ? (pulseSlip(next.ref, next.day, slipCtx).href ?? undefined) : undefined);
+  /* THE HOLLOW PIECE COUNTS THE DAYS (tarea 208): «9 días hasta Girona»,
+     tomorrow without a figure, and under it what is open of that day, in
+     grey; amber only when that day carries the screen's urgency, and then
+     «Lo que viene» does not say it again (the page's `urgentSaid`). */
+  let nextPlace = $derived.by(() => {
+    if (!next) return { text: '', held: false };
+    const sl = pulseSlip(next.ref, next.day, slipCtx);
+    // An option leans (rule 18): its place and its «?» in one `.guess`.
+    const held = sl.cert === 'hold' || sl.cert === 'proposed';
+    // A trip is named by its ends («Barcelona → Lisboa», ADR-257): counting
+    // to it, its destination.
+    const trip = next.ref.of === 'date' && (next.ref.row as DateEvent).kind === 'travel_day' ? (next.ref.row as DateEvent) : null;
+    const to = trip ? trip.destination_city || (trip.stages ?? []).at(-1)?.to_city || trip.city : null;
+    return { text: `${to || (sl.lead ? sl.name : sl.city || sl.name) || cap(kindLabel(sl.kind))}${held ? '?' : ''}`, held };
+  });
+  /** The count's words around its place: «días hasta » + place + «». */
+  let countWords = $derived.by(() => {
+    if (!count) return ['', ''];
+    const cut = '\u0000';
+    const [pre = '', post = ''] = t(count.days > 1 ? 'pieza.count_days' : 'pieza.count_tomorrow', locale, { place: cut }).split(cut);
+    return [pre, post];
+  });
+  function beforeWord(b: BeforeItem): string {
+    if (b.what === 'hand') return b.name ?? '';
+    if (b.what === 'unanswered') return t('pieza.before_unanswered', locale, { n: b.n });
+    if (b.what === 'roadsheet' && b.n > 1) return t('pieza.before_roadsheet_n', locale, { n: b.n });
+    return t(`pieza.before_${b.what}`, locale);
+  }
+  let beforeLine = $derived(count && count.before.length > 0 ? t('pieza.before', locale, { list: count.before.map(beforeWord).filter(Boolean).join(' · ') }) : '');
+  // «Lo que viene» does not claim it when the piece says it (`urgentSaid`).
+  const beforeClaim = urgentClaim(() => (!agenda && count?.urgent && count.rank !== null ? count.rank : null));
+  let beforeAmber = $derived(Boolean(beforeLine && count?.urgent) && beforeClaim.holds);
+  /* «Antes» is a door to the performance it speaks of (review of 02-12):
+     with a trip and the show the same day, the count opens the trip. */
+  let beforeHref = $derived(count?.door ? (pulseSlip(count.door.ref, count.door.day, slipCtx).href ?? undefined) : undefined);
   /** What comes names you: «estás a las 16h» instead of its own hour (ADR-234). */
   let nextStop = $derived(next && next.ref.of === 'performance' ? yourStop(next.ref.row as PerformanceEvent, me) : null);
 
@@ -921,6 +1044,8 @@
   type ActKey = 'call' | 'map' | 'stay' | 'eat' | 'expense';
   let dayOff = $derived(focus?.ref.of === 'date' && (focus.ref.row as DateEvent).kind === 'day_off');
   let gigPhase = $derived.by((): 'before' | 'at' | 'after' => {
+    // At night with the show done (tarea 209): after, before and after midnight.
+    if (turn) return 'after';
     if (!agenda || !gig) return 'before';
     const ownShows = agenda.points.filter((p) => p.own);
     if (ownShows.length > 0 && ownShows.every((p) => agenda.past[agenda.points.indexOf(p)])) return 'after';
@@ -932,7 +1057,7 @@
   });
   let nextIsMeal = $derived(Boolean(focus?.what.of === 'moment' && (focus.what.key === 'lunch' || focus.what.key === 'dinner')));
   /** Today already had a dinner moment that is past: after the show, skip generic eat. */
-  let hadDinner = $derived(Boolean(agenda?.points.some((p, i) => p.what.of === 'moment' && p.what.key === 'dinner' && agenda.past[i])));
+  let hadDinner = $derived(Boolean(actAgenda?.points.some((p, i) => p.what.of === 'moment' && p.what.key === 'dinner' && actAgenda.past[i])));
   let availableActs = $derived<Record<ActKey, boolean>>({
     call: Boolean(call?.phone),
     map,
@@ -1100,13 +1225,16 @@
     >{/if}
 {/snippet}
 
+<!-- Two acts, the tune and the chat do not fit a phone's card nor the desk's
+     column (review of 02-12): with two acts the tune leaves the folded row
+     for the sheet's. -->
 <!-- THE PIECE'S ACTS: max 2 contextual two-line links on the left + fixed team
      chat button on the right (opening `BoloBoard` directly over Hoy); bottom
      slide bar strictly for team state changes («Salimos ahora»). -->
 {#snippet pieceActs(at: 'card' | 'sheet')}
   {@const shownSmall = cardSmallKeys}
   {@const showChat = canOpenBoard || Boolean(boardHref)}
-  {@const tune = at === 'card' && canTune}
+  {@const tune = canTune && (at === 'card' ? shownSmall.length < 2 : shownSmall.length >= 2)}
   {#if shownSmall.length > 0 || showChat || tune}
     <nav class="piece__acts piece__acts--stacked piece__acts--card" aria-label={t('ahora.actions', locale)} data-testid={at === 'card' ? 'desk-acts' : 'sheet-acts'}>
       {#each shownSmall as k (k)}{@render act(k)}{/each}
@@ -1163,16 +1291,16 @@
 {#snippet sheetActs()}{@render pieceActs('sheet')}{/snippet}
 
 <!-- «Mañana» inside the piece (H5): the day's own rows, under its eyebrow. -->
-{#snippet tomorrow()}
+{#snippet tomorrow(said = false)}
   {#if tomorrowRows.length > 0}
     <div class="piece__tomorrow" data-testid="desk-tomorrow">
-      <span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>
+      {#if !said}<span class="piece__tomorrow-eye">{next ? nextWhen(next.day, night, locale) : t('desk.next_tomorrow', locale)}</span>{/if}
       <ol class="piece__day piece__day--tomorrow">
         {#each tomorrowRows as r (r.key)}
           <li class="piece__row">
             <span class="piece__h">{r.h}</span>
             {#if r.map}<MapLink class="piece__rowwhat piece__factlink" parts={r.map} changeIn="settings">{r.what}</MapLink
-              >{:else}<svelte:element this={r.href ? 'a' : 'span'} href={r.href} class="piece__rowwhat">{r.what}</svelte:element>{/if}
+              >{:else}<svelte:element this={r.href ? 'a' : 'span'} href={r.href} class="piece__rowwhat" class:guess={r.held}>{r.what}</svelte:element>{/if}
           </li>
         {/each}
       </ol>
@@ -1191,6 +1319,18 @@
       <span class="piece__eye"><span class="ghost-line" style:inline-size="30%">&nbsp;</span></span>
       <span class="piece__lead"><span class="ghost-line" style:inline-size="60%">&nbsp;</span></span>
       <span class="piece__sub"><span class="ghost-line" style:inline-size="40%">&nbsp;</span></span>
+    </div>
+  {:else if nightPiece}
+    <!-- Tarea 209: at night, tomorrow in big; in the past and one line above. -->
+    <div class="piece on-focus" data-testid="desk-night">
+      <div class="piece__head">
+        <span class="piece__eye">{@render mark(nightPiece.project, true)}<span class="piece__rel">{nightPiece.eye}</span></span>
+        <div class="piece__lead" class:piece__lead--long={nightPiece.lead.length > 24} aria-live="polite">
+          <svelte:element this={nightPiece.href ? 'a' : 'span'} href={nightPiece.href} class="piece__what" data-testid="desk-night-first">{nightPiece.lead}</svelte:element>
+        </div>
+        {#if nightPiece.sub}<div class="piece__sub"><span>{nightPiece.sub}</span></div>{/if}
+      </div>
+      {@render pieceActs('card')}
     </div>
   {:else if agenda && focus}
     {@const hasSchedule = agenda.points.length > 1 && (!many || many.left.length > 0)}
@@ -1211,7 +1351,10 @@
            stacked directly above the big hour). -->
       <div class="piece__head">
         <span class="piece__eye" data-testid={yours ? 'desk-you-at' : undefined}
-          >{@render mark(head?.eyeProject, true)}{#if eyeLabel}<span class="piece__rel" class:piece__rel--now={eyeNow}>{eyeLabel}</span>{/if}{#if eyeTime}<span
+          >{#if markWord}<span class="piece__rel piece__ordinal" data-testid="desk-ordinal">{markWord}</span>{/if}{@render mark(
+            head?.eyeProject,
+            true,
+          )}{#if eyeLabel}<span class="piece__rel" class:piece__rel--now={eyeNow}>{eyeLabel}</span>{/if}{#if eyeTime}<span
               class="piece__left"
               class:piece__rel--urgent={eyeUrgent}
               role={eyeUrgent ? 'status' : undefined}
@@ -1233,6 +1376,7 @@
             <span class:guess={leans}>{sub}</span>
           </div>
         {/if}
+        {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
         {#if fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
           >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
       </div>
@@ -1279,7 +1423,13 @@
                 aria-current={!shows && i === agenda.focus ? 'time' : undefined}
                 data-testid={p.main ? 'desk-agenda-main' : undefined}
               >
-                <span class="piece__rail" aria-hidden="true"></span>
+                <span class="piece__rail" aria-hidden="true"
+                  >{#if nowAt?.index === i}<span
+                      class="piece__now"
+                      style:--now-at={agenda.current === i ? 0.5 + nowAt.at / 2 : 0}
+                      data-testid="desk-now-line"
+                    ></span>{/if}</span
+                >
                 <span class="piece__h">{p.at ? hour(p.at, p.tz) : t(p.pending ? 'departure.no_hour' : 'planner.all_day', locale)}</span>
                 {#if isMealRow && eatOn}
                   <button type="button" class="piece__rowwhat piece__rowwhat--btn" aria-haspopup="dialog" onclick={(e) => void openEat(e.currentTarget)}>
@@ -1415,12 +1565,38 @@
   {:else}
     <!-- TODAY IS ALWAYS THE BIG PIECE (ADR-202 § 3): hollow, in its place. -->
     <div class="piece piece--hollow" data-testid="desk-hollow">
-      <span class="piece__eye">{cap(t('desk.next_today', locale))}</span>
-      <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
+      <span class="piece__eye"
+        >{cap(t('desk.next_today', locale))}{#if next && count && count.days > 1}<span class="piece__left">{formatDay(next.day, { locale, today })}</span>{/if}</span
+      >
+      {#if next && count}
+        <div class="piece__lead">
+          <svelte:element
+            this={nextHref ? 'a' : 'span'}
+            href={nextHref}
+            class="piece__what piece__count"
+            data-testid="desk-count"
+            aria-label={count.days > 1 ? t('pieza.count_aria', locale, { n: count.days, place: nextPlace.text, day: formatDay(next.day, { locale, today }) }) : undefined}
+            >{#if count.days > 1}<span class="piece__figure">{count.days}</span>{' '}{/if}{countWords[0]}<span class:guess={nextPlace.held}>{nextPlace.text}</span
+            >{countWords[1]}</svelte:element
+          >
+        </div>
+        {#if beforeLine}
+          <!-- Its ring always (rule 23); amber only with hurry. -->
+          <p class="piece__before" class:piece__before--urgent={beforeAmber} role={beforeAmber ? 'status' : undefined} data-testid="desk-before">
+            <span class="missing-dot missing-dot--s" class:missing-dot--urgent={beforeAmber} aria-hidden="true"></span>{#if beforeHref}<a
+                class="piece__before-door"
+                href={beforeHref}>{beforeLine}</a
+              >{:else}{beforeLine}{/if}
+          </p>
+        {/if}
+        {#if zoneLine}<p class="piece__sub piece__zone" data-testid="desk-zone">{zoneLine}</p>{/if}
+      {:else}
+        <div class="piece__lead"><span class="piece__what">{t(todayHad ? 'desk.piece_done' : 'desk.piece_none', locale)}</span></div>
+      {/if}
       <!-- The pocket's word in the hollow piece too (Neon M3): the hotel and tomorrow are kept. -->
       {#if (stayFacts.length > 0 || tomorrowRows.length > 0) && fresh}<span class="piece__fresh" data-testid="desk-fresh">{fresh}</span
         >{:else if pocketed}<span class="piece__fresh piece__pocket" data-testid="desk-pocket">{t('pocket.saved', locale)}</span>{/if}
-      {#if next && tomorrowRows.length === 0}
+      {#if next && !count && tomorrowRows.length === 0}
         <div class="piece__sub">
           {#if nextHref}<a class="piece__next" href={nextHref}>{t('desk.piece_next', locale, { next: nextWords(next) })}</a
             >{:else}<span>{t('desk.piece_next', locale, { next: nextWords(next) })}</span>{/if}
@@ -1478,7 +1654,7 @@
             {/if}
           </nav>
       {/if}
-      {@render tomorrow()}
+      {@render tomorrow(Boolean(count && count.days === 1))}
     </div>
   {/if}
 
@@ -1617,8 +1793,9 @@
   }
   .piece__eye {
     display: flex;
+    flex-wrap: wrap; /* the ordinal and a countdown can outgrow a phone (tarea 212) */
     align-items: center;
-    gap: var(--space-xs);
+    gap: var(--space-2xs) var(--space-xs);
     margin-block-end: var(--space-xs);
     font-family: var(--font-mono);
     font-size: var(--text-xs);
@@ -1707,6 +1884,37 @@
   .piece--hollow {
     gap: var(--space-xs);
     padding-block: var(--space-s);
+  }
+  /* «9 días hasta Girona» (tarea 208, rule 24): one step, the hollow
+     headline's; the figure says itself with weight, not with size. */
+  .piece__figure {
+    font-weight: var(--lead-weight);
+    font-variant-numeric: tabular-nums;
+  }
+  .piece__before-door {
+    color: inherit;
+  }
+  .piece__zone {
+    margin: 0;
+  }
+  /* The ordinal is a word of its own, before the monogram (tarea 212,
+     review of 02-12): never glued to «Estás a las» by a dot. */
+  .piece__ordinal {
+    margin-inline-end: var(--space-xs);
+  }
+  .piece__before {
+    margin: 0;
+    font-size: var(--text-s);
+    line-height: 1.4;
+    color: var(--text-muted);
+  }
+  /* The screen's one amber (`$lib/signal`): amber, a step of weight and the ring. */
+  .piece__before--urgent {
+    color: var(--signal-urgent);
+    font-weight: var(--signal-urgent-weight);
+  }
+  .piece__before .missing-dot {
+    margin-inline-end: var(--space-2xs);
   }
   .piece__tomorrow {
     display: grid;
@@ -1989,6 +2197,24 @@
   .piece__row {
     --leg-faint: var(--surface-focus-muted);
   }
+  /* THE LINE OF NOW (tarea 210, review of 02-12): a short mark of ink on
+     the rail, never across the words. In the row you are in it goes down
+     from its dot (50 %) to the row's foot in proportion to the time gone;
+     free between two rows, on the top edge of the next one. No new colour;
+     it jumps with the minute (the token's transition, none with reduced
+     motion). */
+  .piece__now {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 50%;
+    inset-block-start: calc(var(--now-at) * 100%);
+    inline-size: var(--dot-l);
+    block-size: var(--line-thin);
+    background: var(--surface-focus-ink);
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    transition: inset-block-start var(--transition);
+  }
   .piece__row--past {
     color: var(--surface-focus-faint);
     --leg-faint: var(--surface-focus-faint);
@@ -2026,6 +2252,27 @@
   }
   .piece--hollow .piece__facts dt {
     color: var(--text-faint);
+  }
+  /* A grid item's least is its content's: a long hotel name under «Cómo
+     llegar» beside the tune and the chat widened the whole piece past a
+     phone. The row may shrink and never breaks (review of 02-12): the small
+     line of an act («Hotel Ilunion Aqua 4») ends in an ellipsis, its verb
+     is never cut, and the pair keeps the right edge. */
+  .piece__acts {
+    min-inline-size: 0;
+  }
+  /* The verb is never cut: an act shrinks down to its icon and verb, and
+     only its small line gives way (an ellipsis). */
+  .piece__acts--card :global(.piece__act) {
+    min-inline-size: min-content;
+  }
+  .piece__acts--card :global(.piece__act-stack) {
+    display: grid;
+    justify-items: start;
+  }
+  .piece__acts--card :global(.piece__act-sub) {
+    min-inline-size: 0;
+    max-inline-size: 100%;
   }
   .piece--hollow .piece__acts :global(.piece__act) {
     color: var(--text-muted);

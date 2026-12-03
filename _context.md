@@ -31,10 +31,10 @@ aprueba, el sistema ejecuta y deja auditoría. UI manual e IA leen y escriben lo
 fixtures. Sin billing ni self-service. Modelo ya multi-workspace y multi-account. La beta externa espera a cerrar lo
 de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
-## Producción (verificado 2026-11-29)
+## Producción (verificado 2026-12-03)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`f42fb21f`**, `dirty:false`, builtAt
-  2026-11-30T12:37Z. Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`3d33565a`**, `dirty:false`, builtAt
+  2026-12-03T07:02Z: las marcas de identidad (ADR-324 a 327; `CACHE_SCHEMA` 60; humo verde). Deploys del 28 y 29-11: el repaso de usabilidad (PR 81 a 90, ADR-254 a 292) y la validación en uso
   del 29-11 (PR 91 a 125, ADR-293 a 318): parada con identificador y mapas sin Google, emitir sin salir, «Salimos a…»,
   «Lo que viene» en tira, el Mes que abre el día entero, la ficha como hoja (una altura), Cuentas con un solo aviso,
   la cabecera del móvil, la isla de pulgar, el Planificador que abre la hoja, la ficha «qué ves» con el monograma doble, la ficha por dentro (una pieza en dos tamaños) la comida acordada como parada de la escaleta y la tarjeta que dice una frase, y los fallos de la auditoría y del E2E. `CACHE_SCHEMA` 53. Lo entregado, en `CHANGELOG.md`.
@@ -51,7 +51,7 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
   la puerta es el CI de GitHub (`web` y `collab`).
 - Supabase `hour-phase0` · ref `lqlyorlccnniybezugme` · `eu-central-1`. Plan Pro (Micro) desde el 30-11; el keepalive diario (`keepalive.yml`) ya no hace falta. Si falla tras días sin uso: `dig <ref>.supabase.co`.
 - **Supabase Pro desde el 30-11, cómputo Micro** (tras agotar el Disk IO del plan Free con mediciones contra producción; 25 $/mes; informe `research/infra/2026-11-30-coste-base-al-escalar.md`). Auditoría purgada el 30-11: de 151.000 filas y 196 MB a 5.118 filas y 5,5 MB; la base, de 273 a 82 MB.
-- **Última migración aplicada: `20261130300000`** (`current_user_id_wrapper`, con `20261130200000` `audit_log_retention`; 30-11; backup 46419421840, plan 46420045898, apply 46420190287; RLS 6/6). Antes, `20261130100000` (`meal_slot`, 30-11; backup 46360826598, plan 46361195419, apply 46361313150; después `hour-collab` y `hour-web`; RLS `schedule-slot-meal` 6/6). Antes, `20261129140000` (comprobado con la lista de migraciones de la base). Tras el repaso: `20261129100000` (parada), `110000` (mapas), `120000` (salida del viaje), `140000` (guarda NULL de paradas y billetes). Del repaso, en este orden: `20261128140000` (Cuentas; backup
+- **Última migración aplicada: `20261202180000`** (`marks_photos`, 02-12; backup 46968893546, plan 46969506453, apply 46973077844, plan de confirmación 46973357733). Antes, `20261130300000` (`current_user_id_wrapper`, con `20261130200000` `audit_log_retention`; 30-11; backup 46419421840, plan 46420045898, apply 46420190287; RLS 6/6). Antes, `20261130100000` (`meal_slot`, 30-11; backup 46360826598, plan 46361195419, apply 46361313150; después `hour-collab` y `hour-web`; RLS `schedule-slot-meal` 6/6). Antes, `20261129140000` (comprobado con la lista de migraciones de la base). Tras el repaso: `20261129100000` (parada), `110000` (mapas), `120000` (salida del viaje), `140000` (guarda NULL de paradas y billetes). Del repaso, en este orden: `20261128140000` (Cuentas; backup
   46173361847, apply 46183693157), `20261128130000` a `130400` (Conversaciones; backup 46185570220, apply 46186048646),
   `20261128150000` y `151000` (Hoy; backup 46189251804, apply 46190208952), `20261128180000` (gira; backup 46191459217, apply
   46191846306), `20261128170000` a `173000` (factura; backup 46192190995, apply 46192522892), `20261128200000` (concepto de

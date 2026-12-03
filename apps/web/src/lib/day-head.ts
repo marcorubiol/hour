@@ -6,14 +6,14 @@
  *
  * Vivía dentro de `DeskDay`; aquí se escribe en palabras y no dibuja nada.
  */
-import { dualTime, hourMark } from '$lib/datetime';
+import { dualTime, hourMark, wallClockToInstant } from '$lib/datetime';
 import { LOCALE_TAG, t, tradeFor, type Locale, type Voice } from '$lib/i18n';
 import { holdDeadlineLabel } from '$lib/performance';
 import { statusWord } from '$lib/planner';
 import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
 import { legRoute } from '$lib/travel-stage';
 import { countdownParts, minutesTo } from '$lib/ahora';
-import { manyDay, nextWhen, piecePerformance, showsDay, yourStop } from '$lib/hoy';
+import { manyDay, nextWhen, NIGHT_THEN, piecePerformance, showsDay, yourStop, type NightTurn, type ZoneShift } from '$lib/hoy';
 import { datePhrase, phraseText, showPhrase, type Phrase } from '$lib/phrase';
 import { pulseSlip } from '$lib/pulse-feeds.svelte';
 import type { AgendaPoint, DayAgenda } from '$lib/day-agenda';
@@ -295,4 +295,102 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     leans: Boolean(focus.ref.tentative),
     yours: false,
   };
+}
+
+/**
+ * DE NOCHE, MAÑANA EN GRANDE (tarea 209): the words of `nightTurn`. Above, in
+ * the past and in one line, what is done («Función hecha · Zaragoza»); big,
+ * tomorrow's first stop («Mañana, 9h en el vestíbulo»); under it, what
+ * follows («Check-out 11h · Tren 11h12 a Bilbao»), two things at most. No
+ * summary of the day nor figures.
+ */
+export interface NightHead {
+  eye: string;
+  /** Whose the first stop is: its monogram on the line above. */
+  project: ProjectLite | null | undefined;
+  lead: string;
+  sub: string;
+}
+
+export function nightHead(
+  turn: NightTurn,
+  o: Omit<DayWordsCtx, 'day'> & {
+    today: string;
+    tomorrow: string;
+    /** Tonight's hotel when it is left tomorrow: its check-out (`HH:MM`),
+        a wall time where the show was (the hotel has no zone of its own). */
+    checkout?: string | null;
+  },
+): NightHead {
+  const { locale, viewerTz } = o;
+  const w = dayWords({ ...o, day: o.tomorrow });
+  const voice = tradeFor(perfWorkspaceId(turn.shows[0]!.ref.row));
+  const cities = [...new Set(turn.shows.map((p) => pulseSlip(p.ref, o.today, o.slipCtx)).map((sl) => sl.city || sl.name).filter(Boolean))];
+  const where = cities.length === 1 ? cities[0]! : '';
+  const done = turn.shows.length > 1 ? t('pieza.night_done_n', locale, { n: turn.shows.length }, voice) : t('pieza.night_done', locale, undefined, voice);
+  const eye = [done, where].filter(Boolean).join(' · ');
+
+  /** «tren a Bilbao», «carga en Sala Apolo», «en el vestíbulo». */
+  function what(p: AgendaPoint): string {
+    if (p.what.of === 'stage') {
+      const to = p.what.stage.to_place || p.what.stage.to_city;
+      return [t(`planner.mode_${p.what.mode}`, locale), to ? `${t('planner.slip_to', locale)} ${to}` : null].filter(Boolean).join(' ');
+    }
+    const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
+    // Somebody's own words (a title, a label) stay as written; a word of the
+    // house is lowercase in a sentence. A moment named by hand («Comida en
+    // Casa Pepe») already says where: the venue is not added to it.
+    const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
+    if (label) return label;
+    const own = date?.title?.trim();
+    const word = own || w.word(p).toLocaleLowerCase();
+    const place = date ? date.venue_name : w.placeParts(p, false)[0];
+    return place && !word.toLocaleLowerCase().includes(place.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${place}` : word;
+  }
+  const first = turn.first;
+  const lead = t('pieza.night_first', locale, { time: w.hour(first.at!, first.tz), what: what(first) });
+
+  const later: { at: number; text: string }[] = turn.then.map((p) => ({
+    at: p.from,
+    text:
+      p.what.of === 'stage'
+        ? `${w.cap(t(`planner.mode_${p.what.mode}`, locale))} ${w.hour(p.at!, p.tz)}${p.what.stage.to_city || p.what.stage.to_place ? ` ${t('planner.slip_to', locale)} ${p.what.stage.to_place || p.what.stage.to_city}` : ''}`
+        : `${w.cap(w.word(p))} ${w.hour(p.at!, p.tz)}`,
+  }));
+  // The check-out is said even when it comes before the first stop (it is
+  // still tomorrow's), in its time order.
+  if (o.checkout) {
+    const zone = turn.shows[turn.shows.length - 1]!.tz ?? viewerTz;
+    const at = wallClockToInstant(`${o.tomorrow}T${o.checkout.slice(0, 5)}`, zone);
+    if (at) later.push({ at: Date.parse(at), text: t('pieza.checkout', locale, { time: hourMark(o.checkout) }) });
+  }
+  const sub = later
+    .sort((a, b) => a.at - b.at)
+    .slice(0, NIGHT_THEN)
+    .map((x) => x.text)
+    .join(' · ');
+  return { eye, project: first.ref.row.project, lead, sub };
+}
+
+/**
+ * The sentence of `zoneShift` (tarea 211): «En Lisboa es una hora menos. La
+ * función, a las 21h de aquí.» The piece's hours are already the place's
+ * (`dualTime`'s primary): when its big hour is the performance's own, the
+ * hour is not said twice and the sentence says the hours are the place's.
+ */
+export function zoneWords(shift: ZoneShift, o: DayWordsCtx & { headAt: string }): string {
+  const { locale } = o;
+  const w = dayWords(o);
+  const abs = Math.abs(shift.minutes);
+  const city = shift.city || shift.tz.split('/').pop()!.replace(/_/g, ' ');
+  const more = shift.minutes > 0;
+  const zone =
+    abs === 60
+      ? t(more ? 'pieza.zone_more_one' : 'pieza.zone_less_one', locale, { city })
+      : t(more ? 'pieza.zone_more' : 'pieza.zone_less', locale, { city, d: abs % 60 === 0 ? t('pieza.zone_hours', locale, { n: abs / 60 }) : w.duration(abs) });
+  const show = shift.show;
+  const voice = show ? tradeFor(perfWorkspaceId(show.ref.row)) : undefined;
+  const at = show?.at ? w.hour(show.at, shift.tz) : '';
+  const then = at && at !== o.headAt ? t('pieza.zone_show', locale, { time: at }, voice) : t('pieza.zone_here', locale);
+  return `${zone} ${then}`;
 }
