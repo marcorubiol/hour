@@ -53,6 +53,34 @@ const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00
 /** Ties in a day: what describes the time (an absence, a closure, a hole) before what fills it. */
 const RANK: Record<AgendaLine['t'], number> = { away: 0, closed: 1, free: 2, entry: 3 };
 
+/**
+ * A HOLE IS THE DAYS NOBODY IS MISSING IN IT (one rule, the Agenda's and the
+ * Month's): an absence takes its days out of a hole; what is left of
+ * `AGENDA_FREE_MIN` days or more is named. Without absences, the holes as they
+ * come (those of two days or more).
+ */
+export function freeRuns(
+  gaps: readonly { from: string; nights: number }[],
+  absences: readonly { from: string; to: string }[] = [],
+): { from: string; to: string; nights: number }[] {
+  const out: { from: string; to: string; nights: number }[] = [];
+  for (const g of gaps) {
+    if (g.nights < AGENDA_FREE_MIN) continue;
+    const to = addDays(g.from, g.nights - 1);
+    let run: string[] = [];
+    const flush = () => {
+      if (run.length >= AGENDA_FREE_MIN) out.push({ from: run[0], to: run[run.length - 1], nights: run.length });
+      run = [];
+    };
+    for (let d = g.from; d <= to; d = addDays(d, 1)) {
+      if (absences.some((a) => a.from <= d && d <= a.to)) flush();
+      else run.push(d);
+    }
+    flush();
+  }
+  return out;
+}
+
 export function agendaDistances({ plan, today, gaps = [], closures = [], absences = [], from: start = today }: AgendaDistanceInput): AgendaDistances {
   const before: AgendaLine[] = [];
   const future: PlanEntry[] = [];
@@ -75,21 +103,9 @@ export function agendaDistances({ plan, today, gaps = [], closures = [], absence
   const inTour = (from: string, to: string) => plan.tours.some((t) => t.first <= to && from <= t.last);
   const from = (d: string) => (d < today ? addDays(today, 1) : d);
   const people = absences.filter((a) => a.to > today);
-  // A hole is the days nobody is missing in it: an absence takes its days, what is left of two days or more is named.
   for (const g of gaps) {
-    if (g.nights < AGENDA_FREE_MIN) continue;
-    const to = addDays(g.from, g.nights - 1);
-    if (inTour(g.from, to)) continue;
-    let run: string[] = [];
-    const flush = () => {
-      if (run.length >= AGENDA_FREE_MIN) after.push({ t: 'free', key: `f:${run[0]}`, day: run[0], nights: run.length });
-      run = [];
-    };
-    for (let d = g.from; d <= to; d = addDays(d, 1)) {
-      if (people.some((a) => a.from <= d && d <= a.to)) flush();
-      else run.push(d);
-    }
-    flush();
+    if (inTour(g.from, addDays(g.from, g.nights - 1))) continue;
+    for (const r of freeRuns([g], people)) after.push({ t: 'free', key: `f:${r.from}`, day: r.from, nights: r.nights });
   }
   for (const c of closures) if (c.to > today) after.push({ t: 'closed', key: `c:${c.id}`, day: from(c.from), from: c.from, to: c.to });
   const tourAways = new Map<string, AwayLine[]>();
