@@ -10961,3 +10961,49 @@ día en voz alta, sin IA (el coste de inferencia es el coste real) y sin repetir
 
 **Cómo se revierte.** Quitar `HearMark` de la barra y del carril y el efecto que llena `heard` en `DeskDay`;
 `day-voice.ts` se queda sin uso.
+
+## [2026-12-03] ADR-332 · El Planificador en tramos: la gira es el tramo, Mes en tira, Agenda en tres distancias, Ruta plegada y Temporada como año (enmienda ADR-249 a 253, ADR-323 y la tarea 162)
+
+**Contexto.** Marco (03-12) pidió que el Mes hablara como Hoy. Hoy tiene alturas (una pieza llena, fichas, fondo), la
+frase y el número en serif; el Mes era una rejilla de rayas donde todo pesa igual y en el móvil cada día decía «VR VR
++1»; la Agenda, fichas idénticas de las que caben tres por pantalla, sin pieza llena. Láminas y scripts en
+`build/coordination/planner-tramos/` (fuera de git): `mes-propuestas`, `agenda-propuestas`, `pareja-v2`, `pareja-v3` y
+`temporada-ano`. Marco eligió sobre ellas.
+
+**Decisión.**
+1. **El tramo es la gira** (Marco: «tramo es cuando es gira»). Solo la gira agrupa: una bandeja hundida
+   (`--bg-light`) que lleva dentro una ficha por ciudad y el viaje entre ellas. Una fecha suelta es una ficha sin
+   bandeja ni hilo. Qué es una gira lo dice una sola regla, la de `$lib/tour-strip` (línea de tipo gira, si no el
+   espectáculo, con un día vacío como mucho entre medias), ampliada del entorno de hoy y lo tuyo al periodo entero y a
+   lo que el ámbito enseña. Sin migración.
+2. **Una ficha por ciudad aunque lleve dos fechas** o dos espectáculos el mismo día; la marca va en cada fila.
+3. **Mes en tira.** Sin rejilla de rayas. Cada semana, los números en serif y debajo un carril: fichas de papel por
+   ciudad que abarcan sus días (ciudad, y en escritorio sala; la hora de cada día debajo), la flecha del viaje, la
+   bandeja de la gira que sigue de una semana a la otra, el rayado de compañía cerrada y los huecos nombrados («3 días
+   libres»). Hoy es la única pieza llena: la casilla de su número. El día abierto sigue bajo su semana (ADR-253).
+4. **Agenda en tres distancias**, con nombre y en orden fijo: la pieza llena de hoy (la misma frase y hora que la
+   tarjeta de Hoy), «Lo siguiente» (la próxima gira o fecha, abierta) y «Después» (una línea por gira o fecha suelta).
+   Fuera las etiquetas que no piden nada («1 día», «sin nada»); «faltan» solo en lo abierto; el ámbar, una vez. En
+   escritorio, una columna de lectura; el margen de la derecha solo existe con algo abierto. Sustituye a la ficha de
+   día repetida de ADR-323 en el móvil.
+5. **La Ruta es la Agenda plegada** («Plegar» / «Abrir» junto al título), no una pestaña: una línea vertical, un día
+   por fila a la misma altura, la gira como fondo hundido tras sus días, la fila de hoy llena. Tocar un tramo lo abre
+   en su sitio (ADR-249).
+6. **«Quién falta» enciende las ausencias; el choque se ve siempre** (Marco). La capa es la del Mes de hoy (barra con
+   la cara en calma y el nombre; discontinua, en cursiva y con «?» si no es firme) y vale en Mes, Agenda y Ruta.
+   Un choque (una ausencia que pisa una función, o alguien en dos sitios) sale con el botón apagado, en
+   `--signal-clash` con su frase («sáb 19 · falta Pau») y su estilo de raya; nunca solo color (regla 23).
+7. **Temporada es la vista de año** (Marco: «la idea es hacerse una idea general»): los doce meses de la temporada en
+   una pantalla, un mes por tira y un renglón por compañía (se mantiene la decisión del 16-11), la gira como bandeja,
+   el rayado de cerrado, lo pasado apagado, y el choque. Hoy deja el rojo (regla 20: el rojo es choque) y pasa a la
+   casilla llena. Sin ciudades, horas ni números de día: eso es el Mes, a un toque. Las ausencias no entran en
+   Temporada, solo el choque.
+
+**Propuesto, por validar en uso.** Que «Lo siguiente» abra solo la próxima gira o fecha (y no los siete días); que en
+la Agenda las ausencias dependan de «Quién falta» (hoy la ausencia sale siempre como ficha).
+
+**Límite conocido.** A 390 px un día suelto en una ciudad de nombre largo pierde la última letra en el Mes; se
+desvanece, sin «…».
+
+**Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
+regla ampliada de `tour-strip` se queda sin más lector que Hoy.

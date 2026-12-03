@@ -80,6 +80,16 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 - [ ] 216 El tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Decidido (Marco, 02-12): Open-Meteo y una marca «al aire libre» (migración); la puesta de sol, en local con la misma marca. Carril `claude/hoy-tiempo` cuando se integren `claude/hoy-pieza` y `claude/sol` (la línea vive en la pieza; la marca la trae 217).
 - [x] 217 (en main 03-12; migración pendiente) El sol para decidir dónde poner el espectáculo (Marco, 02-12): en la ficha de una función al aire libre, el recorrido del sol sobre el plano del sitio durante la función (dirección y altura, de la carga al final, y la puesta), con un control «el público mira hacia…» que dice si el sol deslumbra al público o da de cara a quien actúa. Cálculo en local, sin proveedor. Y «Mirar con la cámara» (Marco, 02-12): en el móvil, de pie donde iría el escenario, la cámara con el arco del sol de la función dibujado encima, para ver si un edificio o un árbol lo tapa y dónde caerá la sombra. Trae la marca «al aire libre» (migración) que luego usa 216. Carril `claude/sol`, el primero que se abra al quedar sitio.
 
+## Planificador en tramos (Marco, 2026-12-03: «vamos con tu recomendación»; carriles con Neon y Opus)
+
+Decisión: ADR-332. Láminas: `build/coordination/planner-tramos/` (fuera de git). Sin migración. Opus construye la regla y
+las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril antes de integrar.
+- [ ] 218 La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
+- [ ] 219 Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
+- [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
+- [ ] 221 Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado, el choque; la bandeja de gira al integrarse 218. Carril `claude/planner-temporada` (Neon).
+- [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
+
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 
 Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el nivel más amplio donde sigue siendo verdad (Sala · Espectáculo · Bolo · Función · Viaje · Estancia · Otro evento · Jornada calculada). Vocabulario: **«Hilo»** (nunca «chat»). Tres voces visuales: normal (confirmado), cursiva (propuesto/opción), **azul `--suggest-*` + Aplicar** (propuesta de la app). Residencia queda como evento propio sin forzarla a bolo.
