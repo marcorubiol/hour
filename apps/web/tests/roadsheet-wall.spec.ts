@@ -190,12 +190,30 @@ test.describe('the dressing-room screen', () => {
   });
 });
 
+/** Revokes every wall link of `zzz-e2e-1`, through the app's own endpoint. */
+async function revokeWallLinks(page: Page) {
+  await page.evaluate(async () => {
+    const base = '/api/performances/zzz-e2e-1/roadsheet/shares';
+    const res = await fetch(`${base}?ws=playwright`);
+    if (!res.ok) return;
+    const { items } = (await res.json()) as { items: Array<{ id: string; role: string }> };
+    for (const s of items.filter((x) => x.role === 'wall')) {
+      await fetch(`${base}/${s.id}?ws=playwright`, { method: 'DELETE' });
+    }
+  });
+}
+
 test.describe('the screen own link from «Compartir»', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
   test('create → anonymous open: the screen, no sheet behind it → revoke', async ({ page, browser }) => {
     test.setTimeout(90_000);
     await page.goto('/h/playwright/performance/zzz-e2e-1');
+    await waitForLoaded(page);
+    // Idempotent (review v2 10): a wall link a failed run left behind would
+    // turn «Create link» into the link's own row. Revoke them first.
+    await revokeWallLinks(page);
+    await page.reload();
     await waitForLoaded(page);
     await page.getByTestId('pass-share').click();
     const row = page.locator('dialog[open]').getByTestId('roadsheet-role-wall');
@@ -207,17 +225,19 @@ test.describe('the screen own link from «Compartir»', () => {
     ]);
     expect(response.status()).toBe(201);
     const { share } = (await response.json()) as { share: { id: string; token: string; role: string } };
-    expect(share.role).toBe('wall');
-
-    const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
-    const anonPage = await anon.newPage();
-    await anonPage.goto(`/public/roadsheet/${share.token}?pared=1`);
-    await expect(anonPage.getByTestId('roadsheet-wall')).toBeVisible({ timeout: 15_000 });
-    await expect(anonPage.getByTestId('wall-back')).toHaveCount(0);
-    await anon.close();
-
-    await page.evaluate(async (id) => {
-      await fetch(`/api/performances/zzz-e2e-1/roadsheet/shares/${id}?ws=playwright`, { method: 'DELETE' });
-    }, share.id);
+    try {
+      expect(share.role).toBe('wall');
+      const anon = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+      try {
+        const anonPage = await anon.newPage();
+        await anonPage.goto(`/public/roadsheet/${share.token}?pared=1`);
+        await expect(anonPage.getByTestId('roadsheet-wall')).toBeVisible({ timeout: 15_000 });
+        await expect(anonPage.getByTestId('wall-back')).toHaveCount(0);
+      } finally {
+        await anon.close();
+      }
+    } finally {
+      await revokeWallLinks(page);
+    }
   });
 });
