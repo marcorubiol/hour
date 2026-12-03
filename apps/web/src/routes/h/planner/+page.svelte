@@ -69,6 +69,7 @@
   } from '$lib/month-events';
   import AgendaList, { type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
   import { TOUR_GAP_MAX, type TourLine } from '$lib/tour-strip';
+  import { routeStart } from '$lib/route-line';
   import { readPreparation } from '$lib/preparation';
   import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon } from '$lib/record-missing';
   import { agendaWords, daysTo, firstDue } from '$lib/agenda-missing';
@@ -181,7 +182,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { seasonAt, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart } from '$lib/season-start.svelte';
-  import { buildSeasonRows, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
+  import { buildSeasonRows, seasonClashDays, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
@@ -886,6 +887,14 @@
       closedDaysByCompany: shows('planner', 'blackouts', calm.on)
         ? seasonClosedDays($seasonBlocksQuery.data?.items ?? [])
         : undefined,
+      // The clash is said always (ADR-332 § 6), calm or not: the same engine
+      // over the year, every block it can read, the rows the year draws.
+      clashDaysByCompany: seasonClashDays({
+        performances: seasonPerfs,
+        dates: seasonDates,
+        blocks: $seasonBlocksQuery.data?.items ?? [],
+        viewerTz,
+      }),
     }),
   );
 
@@ -2745,6 +2754,65 @@
       // Storage disabled — in-session state still works.
     }
   }
+  /* LA RUTA (ADR-332 § 5): the Agenda folded is a state of the Agenda, not a
+     view. Per device, like «Quién falta»: the per-person view (ADR-192) is a
+     column the server checks, and a fold is how this reader likes the sheet. */
+  const FOLD_STORAGE_KEY = 'hour:planner:agenda-folded';
+  let agendaFolded = $state.raw(
+    (() => {
+      try {
+        return localStorage.getItem(FOLD_STORAGE_KEY) === 'on';
+      } catch {
+        return false;
+      }
+    })(),
+  );
+  /* FOLDING DOES NOT MOVE THE OPEN AGENDA (revisión 220, M1): the route
+     reaches back to its Monday; opened again, the Agenda starts where it
+     started before the fold (today, unless months were asked for). */
+  let unfoldedFrom: string | null = null;
+  function toggleFolded() {
+    agendaFolded = !agendaFolded;
+    if (agendaFolded) unfoldedFrom = agendaFromIso;
+    else {
+      const from = unfoldedFrom ?? agendaOpenIso ?? todayIso;
+      if (agendaFromIso < from) agendaFromIso = from;
+    }
+    try {
+      localStorage.setItem(FOLD_STORAGE_KEY, agendaFolded ? 'on' : 'off');
+    } catch {
+      // Storage disabled — in-session state still works.
+    }
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+  /* Folded, the month is whole: the route starts on the Monday of the week
+     of the 1st, its past dimmed. The rows come in before the window moves,
+     but only over a window already read: priming from one still on its way
+     seeded the route with the few days added and called it fresh (an empty
+     route, the E2E of the second round). Without it the window just moves
+     and reads itself. */
+  $effect(() => {
+    if (view !== 'agenda' || !agendaFolded) return;
+    const want = routeStart(todayIso);
+    if (agendaFromIso <= want) return;
+    const read = untrack(() =>
+      queryClient.getQueryData(['planner-agenda-performances', { from: agendaFromIso, to: agendaToIso, unresolved: scopeUnresolved, ...filterIds }]),
+    );
+    if (!read || untrack(() => scopeUnresolved)) {
+      agendaFromIso = want;
+      return;
+    }
+    void primeAgendaWindow(queryClient, {
+      newFrom: want,
+      newTo: agendaToIso,
+      oldFrom: agendaFromIso,
+      oldTo: agendaToIso,
+      unresolved: scopeUnresolved,
+      filterIds,
+    }).then(() => {
+      if (agendaFromIso > want) agendaFromIso = want;
+    });
+  });
   function jumpToDecisions() {
     setDecisionsOpen(true);
     document.getElementById('cal-decisions')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2847,7 +2915,10 @@
   let agendaTopDay = $state<string | null>(null);
   let titleYm = $derived.by(() => {
     if (view !== 'agenda' && view !== 'board') return ym;
-    const at = (view === 'agenda' && agendaTopDay) || agendaFromIso;
+    const top = (view === 'agenda' && agendaTopDay) || agendaFromIso;
+    // Folded, the screen holds a month of rows: it is named by the day a week
+    // below the reading edge, not by the lead-in Monday of the month before.
+    const at = view === 'agenda' && agendaFolded ? addDaysIso(top, 6) : top;
     return { year: Number(at.slice(0, 4)), month: Number(at.slice(5, 7)) };
   });
   $effect(() => {
@@ -2981,11 +3052,20 @@
     // sees its first day JUMP FORWARD (the one move loading can never
     // make) and resets its own furniture: doors to defaults, the past's
     // line hidden again.
-    agendaFromIso = todayIso;
+    // Folded, the book opens on the route's own Monday, so nothing grows above today after the jump (revisión 220, A3).
+    agendaFromIso = agendaFolded ? routeStart(todayIso) : todayIso;
     agendaEnd = addMonths(now.getFullYear(), now.getMonth() + 1, 0);
     agendaExhausted = false;
     pastExhausted = false;
     await tick();
+    if (agendaFolded) {
+      // The month is whole from its top; today is in it, under the stuck title row.
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      const row = document.querySelector<HTMLElement>(`[data-testid="agenda-route"] [data-day="${todayIso}"]`);
+      const r = row?.getBoundingClientRect();
+      if (row && r && r.bottom > window.innerHeight * 0.75) row.scrollIntoView({ behavior: 'instant', block: 'center' });
+      return;
+    }
     // The reset guarantees today's row: the book starts at today, and
     // today's month and week always default open.
     // Only days with something have a row: a quiet today lands on the next.
@@ -3891,7 +3971,20 @@
     onCloseDay={closeDay}
     onStepBack={stepBack}
     onStepNext={stepNext}
+    aside={view === 'agenda' ? foldAct : undefined}
+    asideEnd="var(--agenda-measure)"
   />
+  <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the drawing's
+       words, ending where its column ends, not with the title's acts: at 390 those four would not fit. -->
+  {#snippet foldAct()}
+    <button
+      type="button"
+      class="cal__fold hit"
+      data-testid="agenda-fold"
+      aria-label={t(agendaFolded ? 'planner.agenda_unfold_label' : 'planner.agenda_fold_label', locale)}
+      onclick={toggleFolded}>{t(agendaFolded ? 'planner.agenda_unfold' : 'planner.agenda_fold', locale)}</button
+    >
+  {/snippet}
 
 
   <!-- THE DAY OPENED IN PLACE (ADR-249, ADR-251): the Month (under its
@@ -4230,6 +4323,7 @@
       {openDay}
       dayBody={dayOpenCard}
       onDateOpen={openDate}
+      folded={agendaFolded}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
     />
@@ -4350,7 +4444,9 @@
       display: none;
     }
   }
-  .cal__now {
+  /* «Plegar» wears the title's acts' drawing; its own class keeps `.cal__now` the one «Ir a hoy». */
+  .cal__now,
+  .cal__fold {
     padding: var(--space-2xs) var(--space-m);
     border: var(--line-hairline) solid var(--border-color-dark);
     border-radius: var(--btn-border-radius);
@@ -4362,13 +4458,15 @@
     line-height: 1.1;
     cursor: pointer;
   }
-  .cal__now:hover {
+  .cal__now:hover,
+  .cal__fold:hover {
     color: var(--text-color);
   }
   /* Three acts on a phone's title row («Quién falta» in the Month and the
      Agenda, ADR-332 § 6): narrower, so they fit at 390 (the 44 px reach is `.hit`'s). */
   @media (max-width: 47.999rem) {
-    .cal__now {
+    .cal__now,
+    .cal__fold {
       padding-inline: var(--space-xs);
     }
     /* …and closer together, so the last ends on the rule's edge (revisión 218, 12). */

@@ -11154,3 +11154,32 @@ ya usa los dos.
      dice que la línea es un derivado (su FAQ lo pide). No usar «Yr», su logo ni parecer de Yr, NRK o MET.
 8. **La puesta de sol no va en la pieza:** la vista del sol de la ficha (ADR-328) ya la dice donde se decide dónde
    montar; en Hoy sería una segunda cosa que leer.
+
+## [2026-12-03] ADR-336 · El Tablero son rutas en paralelo, también en el móvil (tarea 228; enmienda ADR-095 § 1 y § 2, ADR-123 § 6, ADR-231 § 3, ADR-249 a 251 y la tarea 162; sigue a ADR-332 § 5)
+
+**Contexto.** El Tablero era la única vista del Planificador sin rehacer tras ADR-332 y solo existía en escritorio:
+carriles horizontales por espectáculo o por persona, una ficha por evento. En el móvil `?view=board` caía en la Agenda
+(ADR-249 a 251). Marco (03-12): «hacer el Tablero parecido al Mes y a la Agenda» y poder verlo en el teléfono. Lámina
+con tres propuestas en `build/coordination/planner-tramos/tablero/tablero-propuestas.html` (fuera de git); Marco eligió
+la A.
+
+**Decisión.**
+1. **El Tablero es la Ruta con varias líneas en paralelo** (la Agenda plegada de ADR-332 § 5): el tiempo en vertical,
+   un día por fila a la misma altura, y una línea por espectáculo o por persona. El mismo dibujo en el móvil y en
+   escritorio; a la derecha, la frase del día y su hora.
+2. **Contesta lo que la Agenda y el Mes no contestan:** por espectáculo, qué días coinciden dos obras; por persona,
+   quién está dónde, quién dobla y qué ausencia pisa una función. Un choque son dos cosas en la misma fila: se ve
+   siempre, con su frase (ADR-332 § 6).
+3. **Cada persona, una sola línea.** Hoy `personGroups` repite a quien está en dos espectáculos (13 filas para 7
+   personas en Cia Demo): eso se acaba. Lo que no tiene reparto va en una línea propia, «sin reparto».
+4. **El Tablero vuelve al móvil** como tercera vista junto a Agenda y Mes. Con un solo espectáculo a la vista abre en
+   «por persona», porque «por espectáculo» no diría nada que la Agenda plegada no diga.
+5. **Las mismas piezas:** la bandeja de la gira como fondo hundido, hoy como única fila llena, la opción discontinua y
+   con «?», el rayado de cerrado, «Quién falta» como capa de ausencias, el ámbar una vez. Sin abreviaturas que Hour no
+   usa: lo que no cabe se desvanece.
+
+**Límite conocido.** A 390 px, con seis líneas, la columna de la frase se queda en unos 150 px. Con más personas de
+las que caben, las que no tienen nada en el mes a la vista se pliegan tras un «+N».
+
+**Cómo se revierte.** `CarrilsStrip.svelte`, `board-lanes.ts` y `carrils.ts` anteriores al commit de la tarea 228, y
+`boardOffPhone` de ADR-231 § 3.

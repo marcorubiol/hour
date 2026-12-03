@@ -9,13 +9,16 @@
 
 import { dateStatusFamily } from './date';
 import {
+  expandDateSpans,
+  firmClash,
   perfDayKey,
   perfWorkspaceId,
+  plannerConflicts,
   type DateEvent,
   type PerformanceEvent,
 } from './month-events';
 import { performanceStatusFamily } from './performance';
-import { addDaysIso, dayKeyInTz } from './planner';
+import { addDaysIso, dayKeyInTz, type BlackoutInput } from './planner';
 import { planTours, tourMarks, type TourLine } from './tour-strip';
 import type { AvailabilityItem } from './availability';
 import { DEFAULT_SEASON_START_MONTH, normalizeStartMonth, seasonAt } from './season-year';
@@ -386,6 +389,45 @@ export function seasonClosedDays(
   for (const b of blocks) {
     if (b.person_id !== null || b.certainty === 'tentative') continue;
     for (let iso = b.starts_on, n = 0; iso <= b.ends_on && n < 366; iso = addDaysIso(iso, 1), n++) addDay(out, b.workspace_id, iso);
+  }
+  return out;
+}
+
+/**
+ * The days each company has a clash the Season says (ADR-332 § 7): the firm
+ * one the Month, the Agenda and the Ruta say with «Quién falta» off (`firmClash`
+ * over the same engine, `plannerConflicts`), on the confirmed show it lands on.
+ * Someone in two places or out (a person who wrote it down, or the company
+ * closed); an option, a maybe or a roster nobody entered is not one. Dates of
+ * several days occupy all of them, as in the Month.
+ */
+export function seasonClashDays(input: {
+  performances: ReadonlyArray<PerformanceEvent>;
+  dates: ReadonlyArray<DateEvent>;
+  blocks: ReadonlyArray<BlackoutInput>;
+  viewerTz: string;
+}): Map<string, Set<string>> {
+  const { events, conflicts } = plannerConflicts(
+    input.performances,
+    expandDateSpans(input.dates, input.viewerTz),
+    [...input.blocks],
+    input.viewerTz,
+  );
+  const dayOf = new Map(events.map((e) => [e.id, e.day]));
+  const byDay = new Map<string, typeof conflicts>();
+  for (const c of conflicts) {
+    const day = dayOf.get(c.event_ids[0]);
+    if (day) (byDay.get(day) ?? byDay.set(day, []).get(day)!).push(c);
+  }
+  const confirmed = new Set(
+    input.performances.filter((p) => performanceStatusFamily(p.status) === 'confirmed').map((p) => p.id),
+  );
+  const out = new Map<string, Set<string>>();
+  for (const p of input.performances) {
+    const ws = perfWorkspaceId(p);
+    const day = perfDayKey(p);
+    if (!ws || !confirmed.has(p.id) || !byDay.has(day)) continue;
+    if (firmClash(byDay.get(day)!, new Set([p.id]), (id) => confirmed.has(id))) addDay(out, ws, day);
   }
   return out;
 }

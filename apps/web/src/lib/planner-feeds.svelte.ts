@@ -586,7 +586,8 @@ export function createPlannerFeeds(inputs: PlannerFeedInputs) {
       placeholderData: keepPreviousData,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
         pagedFeed<PerformanceEvent>(
-          (from) => `/api/performances?status=any&${feedParams(k, from, k.to)}`,
+          // Rosters: the Season says the clash (ADR-332 § 7), and a clash is shared people.
+          (from) => `/api/performances?status=any&rosters=1&${feedParams(k, from, k.to)}`,
           (r) => r.performed_at.slice(0, 10),
           k.from,
           signal,

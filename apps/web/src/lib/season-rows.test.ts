@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildSeasonRows, seasonClosedDays, seasonTourDays, type SeasonDaysByCompany } from './season-rows';
+import { buildSeasonRows, seasonClashDays, seasonClosedDays, seasonTourDays, type SeasonDaysByCompany } from './season-rows';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
 const WS_A = { id: 'ws-a', slug: 'muk', name: 'MUK', accent: 'blue' };
@@ -356,5 +356,83 @@ describe('buildSeasonRows (162, 221)', () => {
     ]);
     expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
     expect(out.has('ws-b')).toBe(false);
+  });
+
+  describe('seasonClashDays: the firm clash of the Month, over the year (ADR-332 § 7)', () => {
+    const block = (o: { id: string; workspace_id: string; person_id: string | null; day: string; certainty?: string }) => ({
+      id: o.id,
+      workspace_id: o.workspace_id,
+      person_id: o.person_id,
+      starts_on: o.day,
+      ends_on: o.day,
+      certainty: (o.certainty ?? 'unavailable') as 'unavailable',
+    });
+    const balma = perf({ id: 'balma', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-a', person_ids: ['pau', 'ana'] });
+
+    test('a person out on a confirmed show of theirs marks that company and that day', () => {
+      const out = seasonClashDays({
+        performances: [balma],
+        dates: [],
+        blocks: [block({ id: 'b1', workspace_id: 'ws-a', person_id: 'pau', day: '2026-12-19' })],
+        viewerTz: 'Europe/Madrid',
+      });
+      expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-19']);
+    });
+
+    test('a maybe, an option or someone not on the show is not said', () => {
+      const out = seasonClashDays({
+        performances: [
+          balma,
+          perf({ id: 'opt', performed_at: '2026-12-20', status: 'hold_1', workspace_id: 'ws-a', person_ids: ['pau'] }),
+        ],
+        dates: [],
+        blocks: [
+          block({ id: 'b1', workspace_id: 'ws-a', person_id: 'pau', day: '2026-12-19', certainty: 'tentative' }),
+          block({ id: 'b2', workspace_id: 'ws-a', person_id: 'pau', day: '2026-12-20' }),
+          block({ id: 'b3', workspace_id: 'ws-a', person_id: 'joan', day: '2026-12-19' }),
+        ],
+        viewerTz: 'Europe/Madrid',
+      });
+      expect(out.size).toBe(0);
+    });
+
+    test('someone in two places marks both companies; rosters nobody entered do not', () => {
+      const out = seasonClashDays({
+        performances: [
+          balma,
+          perf({ id: 'sur', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-b', person_ids: ['pau'], project: { id: 'p-2', name: 'Sur', workspace_id: 'ws-b' } as PerformanceEvent['project'] }),
+          perf({ id: 'x1', performed_at: '2027-01-09', status: 'confirmed', workspace_id: 'ws-a' }),
+          perf({ id: 'x2', performed_at: '2027-01-09', status: 'confirmed', workspace_id: 'ws-b', project: { id: 'p-2', name: 'Sur', workspace_id: 'ws-b' } as PerformanceEvent['project'] }),
+        ],
+        dates: [],
+        blocks: [],
+        viewerTz: 'Europe/Madrid',
+      });
+      expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-19']);
+      expect([...(out.get('ws-b') ?? [])]).toEqual(['2026-12-19']);
+    });
+
+    test('a company closed marks only its own show; a date of several days clashes on each of them', () => {
+      const out = seasonClashDays({
+        performances: [
+          balma,
+          perf({ id: 'sur', performed_at: '2027-02-11', status: 'confirmed', workspace_id: 'ws-b', person_ids: ['joan'], project: { id: 'p-2', name: 'Sur', workspace_id: 'ws-b' } as PerformanceEvent['project'] }),
+        ],
+        dates: [
+          dateRow({
+            id: 'res',
+            kind: 'rehearsal',
+            starts_at: '2027-02-10T00:00:00Z',
+            ends_at: '2027-02-12T00:00:00Z',
+            workspace_id: 'ws-a',
+            commitments: [{ person_id: 'joan', state: 'going' }] as DateEvent['commitments'],
+          }),
+        ],
+        blocks: [block({ id: 'c1', workspace_id: 'ws-a', person_id: null, day: '2026-12-19' })],
+        viewerTz: 'Europe/Madrid',
+      });
+      expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-19']);
+      expect([...(out.get('ws-b') ?? [])]).toEqual(['2027-02-11']);
+    });
   });
 });
