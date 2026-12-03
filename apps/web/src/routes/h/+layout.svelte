@@ -816,7 +816,8 @@
       new Set(($projectsQuery.data?.items ?? []).map((p) => p.workspace_id)),
     ),
   );
-  let canLine = $derived(projectIndex.length > 0);
+  // 229 (ADR-334): a line is added to a show the person edits.
+  let canLine = $derived(projectIndex.some((p) => p.canEdit));
   function onCreate(c: PaletteCreate) {
     if (c.kind === 'task') creation.openTask({ title: c.title });
     else if (c.kind === 'conversation') creation.openConversation({ who: c.title });

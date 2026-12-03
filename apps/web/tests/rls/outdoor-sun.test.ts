@@ -28,7 +28,8 @@ import {
  *   default is false;
  * - anon and a session of another space neither read nor write them;
  * - a `viewer` of the space and a guest of one bolo read them and write
- *   neither them nor the show's (`update_project`).
+ *   neither them nor the show's (`update_project`, which since 227 asks for
+ *   Coordinació or Direcció on the show: ADR-334).
  *
  * Corre SOLO después de aplicar la migración. Autolimpiante: una función ZZZ
  * en `zzz-e2e-collab` (espacio `playwright`), borrada al final, y el
@@ -207,13 +208,12 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     if (boloId) await pgRpc('delete_bolo', adminJwt, { p_bolo_id: boloId });
   });
 
-  /** Neither the performance's columns nor (when `project`) the show's flag move. The fixture's limited user is a
-      member of the space, and `update_project` lets any member edit any show of it (its own rule, older than 217):
-      the bolo case checks the performance only. */
-  async function cannotWrite(token: string, perfId: string, projectId: string, project = true) {
+  /** Neither the performance's columns nor the show's flag move. Since 227 (ADR-334) `update_project` asks for
+      Coordinació or Direcció on the show, not the role in the space: the bolo guest is a `member` of the space too,
+      and still cannot touch the show. */
+  async function cannotWrite(token: string, perfId: string, projectId: string) {
     await pgPatch('performance', token, { outdoor: false, audience_facing: 10 }, new URLSearchParams({ id: `eq.${perfId}`, select: 'id' }));
     expect((await readAs(adminJwt, perfId)).rows[0]).toMatchObject({ outdoor: true, audience_facing: 200 });
-    if (!project) return;
     const p = await pgRpc('update_project', token, { p_project_id: projectId, p_patch: { outdoor: true } });
     expect(p.status).not.toBe(200);
     const flag = await pgGet<{ outdoor: boolean }>('project', adminJwt, new URLSearchParams({ id: `eq.${projectId}`, select: 'outdoor' }));
@@ -244,7 +244,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     const r = await readAs(limitedJwt, boloPerf);
     expect(r.status).toBe(200);
     expect(r.rows).toEqual([{ id: boloPerf, outdoor: true, audience_facing: 200 }]);
-    await cannotWrite(limitedJwt, boloPerf, foreignProjectId, false);
+    await cannotWrite(limitedJwt, boloPerf, foreignProjectId);
   });
 
   /* 216, review 15: why the weather's Worker resolves «al aire libre» for a

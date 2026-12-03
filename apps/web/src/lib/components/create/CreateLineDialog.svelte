@@ -33,7 +33,7 @@
 
   let { open = $bindable(false), workspaceId = null, projectId = null }: Props = $props();
 
-  type ProjectLite = { id: string; slug: string; name: string; workspace_id: string };
+  type ProjectLite = { id: string; slug: string; name: string; workspace_id: string; can_edit?: boolean };
   type CreatedLine = { id: string; slug: string | null; project_id: string; workspace_id: string };
 
   const queryClient = useQueryClient();
@@ -53,8 +53,10 @@
   let template = $derived(LINE_TEMPLATES.find((tpl) => tpl.key === templateKey) ?? LINE_TEMPLATES[0]);
 
   let projects = $derived($projectsQ.data?.items ?? []);
+  /** 229 (ADR-334): only shows the person edits take a new line. */
+  let editableProjects = $derived(projects.filter((p) => p.can_edit));
   let projectOptions = $derived(
-    projects
+    editableProjects
       .filter((p) => !workspaceId || p.workspace_id === workspaceId)
       .map((p) => ({ value: p.id, label: p.name })),
   );
@@ -128,7 +130,9 @@
         message:
           err instanceof ApiError && err.status === 409
             ? tr('line.name_taken')
-            : err instanceof Error
+            : err instanceof ApiError && err.status === 403
+              ? tr('line.forbidden')
+              : err instanceof Error
               ? err.message
               : tr('perf.unexpected'),
       });

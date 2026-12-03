@@ -3,7 +3,7 @@
    * Edit-project dialog (ADR-081) — the full project editor and the target of
    * the identity popover's "Edit project →" door. Identity section first (live
    * monogram preview + free-form initials + the 12-swatch color), then name +
-   * description. PATCHed via update_project (owner/admin/member). Seeds from the
+   * description. PATCHed via update_project (Coordinació or Direcció on the show, or the space's owner/admin; ADR-334). Seeds from the
    * project on open; on success invalidates the projects caches so every
    * IdentityMark across the app repaints in place.
    */

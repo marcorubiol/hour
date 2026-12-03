@@ -2083,6 +2083,27 @@
     </div>
     {/snippet}
 
+    {#snippet outdoorToggle()}
+      {#if canEdit && perf!.project}
+        <!-- 217 (ADR-328): «al aire libre», the show's unless this performance says otherwise. -->
+        {@const outdoorNow = isOutdoor(perf, perf!.project)}
+        <div class="perf__outdoor" data-testid="perf-outdoor">
+          <Switch
+            checked={outdoorNow}
+            label={t('sun.outdoor', locale)}
+            disabled={$patchMutation.isPending}
+            onchange={(next) => $patchMutation.mutate({ outdoor: outdoorPatch(next, perf!.project) })}
+          />
+          <span class="perf__outdoor-word">{t('sun.outdoor', locale)}</span>
+          <span class="perf__outdoor-hint"
+            >{perf!.outdoor == null
+              ? t('sun.outdoor_follow', locale)
+              : t(perf!.outdoor ? 'sun.outdoor_on_here' : 'sun.outdoor_off_here', locale)}</span
+          >
+        </div>
+      {/if}
+    {/snippet}
+
     {#snippet sunBlock()}
       <!-- 217 (ADR-328): the sun over the site, only for a performance in the open air. -->
       {#if isOutdoor(perf, perf.project)}
@@ -2143,24 +2164,7 @@
         {/each}
       </ul>
     {/if}
-      {#if canEdit && perf.project}
-        <!-- 217 (ADR-328): «al aire libre», the show's unless this performance says otherwise. -->
-        {@const outdoorNow = isOutdoor(perf, perf.project)}
-        <div class="perf__outdoor" data-testid="perf-outdoor">
-          <Switch
-            checked={outdoorNow}
-            label={t('sun.outdoor', locale)}
-            disabled={$patchMutation.isPending}
-            onchange={(next) => $patchMutation.mutate({ outdoor: outdoorPatch(next, perf.project) })}
-          />
-          <span class="perf__outdoor-word">{t('sun.outdoor', locale)}</span>
-          <span class="perf__outdoor-hint"
-            >{perf.outdoor == null
-              ? t('sun.outdoor_follow', locale)
-              : t(perf.outdoor ? 'sun.outdoor_on_here' : 'sun.outdoor_off_here', locale)}</span
-          >
-        </div>
-      {/if}
+      {@render outdoorToggle()}
       {#if canEdit && showHoldNotice}
         <!-- ADR-080 §2 — discreet, hold-only, saved when it changes. Empty =
              default 30 (the placeholder says it), 0 = no notice. -->
@@ -2789,6 +2793,11 @@
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
         dossier={fichaDossier}
       />
+      <!-- 217 in the sheet too (Marco, 03-12: the sun was only on the full page, and the performance opens as a sheet). -->
+      <div class="perf__sheet-sun">
+        {@render outdoorToggle()}
+        {@render sunBlock()}
+      </div>
       {#if perf!.workspace_id && perf!.id}
         <ExpenseDialog bind:open={directExpenseOpen} anchors={expenseAnchors} anchor={`performance:${perf!.id}`} lockAnchor />
       {/if}
@@ -3699,5 +3708,11 @@
       color: var(--text-muted);
       font-size: var(--text-s);
     }
+  }
+  /* 217 in the sheet: the switch and the sun stand apart from the card above. */
+  .perf__sheet-sun {
+    display: grid;
+    gap: var(--space-l);
+    margin-block-start: var(--space-l);
   }
 </style>
