@@ -5,7 +5,7 @@
  * absences only when «Quién falta» is on.
  */
 import { describe, expect, test } from 'vitest';
-import { agendaDistances } from './agenda-tramos';
+import { agendaDistances, freeRuns } from './agenda-tramos';
 import type { PlanEntry, PlanTour, PlanTours, TourStop } from './tour-strip';
 
 const stop = (first: string, last = first, city = 'Barcelona'): TourStop => ({ t: 'stop', city, first, last, marks: [] });
@@ -92,5 +92,17 @@ describe('agendaDistances, second round (revisión 218)', () => {
     const st: TourStop = { ...stop('2026-12-01', TODAY, 'Girona'), trips: [leg('2026-12-02', 'Girona'), leg(TODAY, 'Girona')] };
     const d = agendaDistances({ plan: plan(st), today: TODAY, from: '2026-11-01' });
     expect((d.before[0] as { entry: TourStop }).entry.trips?.map((l) => l.day)).toEqual(['2026-12-02']);
+  });
+});
+
+describe('freeRuns, the one rule of a hole (the Agenda and the Month)', () => {
+  test('an absence takes its days; what is left of two days or more is named', () => {
+    // 9 free days from 30 Dec; Júlia out 26 Dec to 2 Jan: 3 to 7 Jan are free.
+    expect(freeRuns([{ from: '2026-12-30', nights: 9 }], [{ from: '2026-12-26', to: '2027-01-02' }])).toEqual([
+      { from: '2027-01-03', to: '2027-01-07', nights: 5 },
+    ]);
+    expect(freeRuns([{ from: '2026-12-30', nights: 9 }])).toEqual([{ from: '2026-12-30', to: '2027-01-07', nights: 9 }]);
+    // One day left between two absences is no news.
+    expect(freeRuns([{ from: '2027-01-10', nights: 3 }], [{ from: '2027-01-10', to: '2027-01-10' }, { from: '2027-01-12', to: '2027-01-12' }])).toEqual([]);
   });
 });
