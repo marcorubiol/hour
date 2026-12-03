@@ -4,14 +4,14 @@
    * drawing of 16-11): the Agenda and the Month are scrolled, «Hoy» brings
    * you back. The Day travels to the next day that holds something, which no
    * scroll does, so its arrows stay beside its title until the seven-day
-   * strip replaces them. The Board pans sideways, which a plain wheel does
-   * not, so its arrows ride quietly with its dial.
+   * strip replaces them. The Board is the Ruta with several lines (ADR-336):
+   * scrolled, as the Agenda, so no arrows either.
    */
   import { t, type Locale } from '$lib/i18n';
   import type { PlannerView } from '$lib/planner';
 
   interface Props {
-    view: Extract<PlannerView, 'day' | 'board' | 'season'>;
+    view: Extract<PlannerView, 'day' | 'season'>;
     locale: Locale;
     /** `shift` = una muesca literal, no un salto a plan: el mismo gesto que
         `Shift+← →` en el Planner, con el ratón. La pantalla no lo anuncia
@@ -22,16 +22,14 @@
   let { view, locale, onStepBack, onStepNext }: Props = $props();
 
   /* THE ARROWS SAY WHAT THEY DO IN THIS DRAWING (uso #15): in the Day they
-     travel to the next day that HOLDS something, not to tomorrow, and the
-     board pans a screen. «Next month» was the name on all of them. */
+     travel to the next day that HOLDS something, not to tomorrow. «Next
+     month» was the name on all of them. */
   let stepKeys = $derived(
     view === 'day'
       ? { prev: 'planner.prev_planned', next: 'planner.next_planned' }
-      : view === 'board'
-        ? { prev: 'planner.pan_back', next: 'planner.pan_next' }
-        : view === 'season'
-          ? { prev: 'planner.prev_season', next: 'planner.next_season' }
-          : { prev: 'planner.prev_month', next: 'planner.next_month' },
+      : view === 'season'
+        ? { prev: 'planner.prev_season', next: 'planner.next_season' }
+        : { prev: 'planner.prev_month', next: 'planner.next_month' },
   );
 </script>
 
