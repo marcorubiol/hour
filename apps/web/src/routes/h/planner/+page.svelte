@@ -3939,7 +3939,7 @@
       {#if view === 'agenda'}
         <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the
              drawing's word, not the title's acts: at 390 those four would not fit. -->
-        <button type="button" class="cal__now hit" data-testid="agenda-fold" onclick={toggleFolded}
+        <button type="button" class="cal__fold hit" data-testid="agenda-fold" onclick={toggleFolded}
           >{t(agendaFolded ? 'planner.agenda_unfold' : 'planner.agenda_fold', locale)}</button
         >
       {/if}
@@ -4404,7 +4404,9 @@
       display: none;
     }
   }
-  .cal__now {
+  /* «Plegar» wears the title's acts' drawing; its own class keeps `.cal__now` the one «Ir a hoy». */
+  .cal__now,
+  .cal__fold {
     padding: var(--space-2xs) var(--space-m);
     border: var(--line-hairline) solid var(--border-color-dark);
     border-radius: var(--btn-border-radius);
@@ -4416,13 +4418,15 @@
     line-height: 1.1;
     cursor: pointer;
   }
-  .cal__now:hover {
+  .cal__now:hover,
+  .cal__fold:hover {
     color: var(--text-color);
   }
   /* Three acts on a phone's title row («Quién falta» in the Month and the
      Agenda, ADR-332 § 6): narrower, so they fit at 390 (the 44 px reach is `.hit`'s). */
   @media (max-width: 47.999rem) {
-    .cal__now {
+    .cal__now,
+    .cal__fold {
       padding-inline: var(--space-xs);
     }
     /* …and closer together, so the last ends on the rule's edge (revisión 218, 12). */
