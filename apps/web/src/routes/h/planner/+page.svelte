@@ -82,23 +82,7 @@
   } from '$lib/components/planner/DecisionBand.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import CarrilsStrip from '$lib/components/planner/CarrilsStrip.svelte';
-  import {
-    activeDaySet,
-    boardLaneCount,
-    buildColumns,
-    laneEvents,
-    normalizeAway,
-    personGroups,
-    scopeGroups,
-    type AwayRun,
-    type BoardClash,
-    type BoardColumn,
-    type BoardEventIn,
-    type BoardGroup,
-    type LaneTally,
-    type PlacedEvent,
-  } from '$lib/board-lanes';
+  import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
   import { awayRest, coversDay } from '$lib/away';
   import CalToolbar from '$lib/components/planner/CalToolbar.svelte';
   import CalNav from '$lib/components/planner/CalNav.svelte';
@@ -183,7 +167,6 @@
   import { seasonAt, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart } from '$lib/season-start.svelte';
   import { buildSeasonRows, seasonClashDays, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
-  import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
   import { peekHref } from '$lib/peek';
@@ -245,14 +228,14 @@
       if (dayAsked) return dayIso ?? todayIso;
       // Back from a pase: the drawing's address still names the open day.
       const v = new URL(location.href).searchParams.get('view');
-      return v === 'agenda' || v === 'month' ? dayIso : null;
+      return v === 'agenda' || v === 'month' || v === 'board' ? dayIso : null;
     })(),
   );
   const DAY_FADE = {
     duration:
       typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
   };
-  /** The drawing a day opens in: the Board holds no open day, the Agenda does. */
+  /** The drawing a day opens in when the Day is asked for (ADR-251): the Agenda, or the Month. */
   const dayDrawing = (v: PlannerView | null | undefined): 'agenda' | 'month' =>
     v === 'month' ? 'month' : 'agenda';
 
@@ -390,13 +373,11 @@
     })(),
   );
   /** The view is a drawing that can hold an open day, and one is open (ADR-249). */
-  let dayOpenHere = $derived(openDay !== null && (view === 'agenda' || view === 'month'));
-  // The Board's lane axis (ADR-094, ADR-095 §9) — same persistence chain
-  // as the projection: ?lanes= → localStorage → 'scope'. The dial says
-  // «by scope | person» now; the entity generation (workspace/project) and
-  // the Catalan one are translated once on entry by resolveLaneAxis, so a
-  // stored old word in this key lands on the current vocabulary and the
-  // first write replaces it.
+  let dayOpenHere = $derived(openDay !== null && (view === 'agenda' || view === 'month' || view === 'board'));
+  // The Board's lane axis (ADR-094, ADR-095 § 9, ADR-336 § 4): the one asked
+  // for (the address, or the dial touched); else by person with one show on
+  // screen; else the one this device chose last; else by scope. While the
+  // rows come the answer is provisional and the address does not name it.
   const GROUP_STORAGE_KEY = 'hour:calendar:group';
   function storedGroup(): string | null {
     try {
@@ -405,14 +386,14 @@
       return null;
     }
   }
-  let laneAxis = $state<LaneAxis>(
-    resolveLaneAxis(
-      // `group` is the previous generation of this parameter; read once.
-      new URL(location.href).searchParams.get('lanes') ??
-        new URL(location.href).searchParams.get('group'),
-      storedGroup(),
-    ),
+  let laneAsked = $state<LaneAxis | null>(
+    // `group` is the previous generation of this parameter; read once.
+    normalizeLaneAxis(new URL(location.href).searchParams.get('lanes') ?? new URL(location.href).searchParams.get('group')),
   );
+  /** The axis this device chose by hand last (the dial), the one several shows go back to (revisión 228, H9). */
+  let laneStored = $state(storedGroup());
+  /** What the page itself last wrote as `lanes`: read back from the bar, it is not a choice. */
+  let lanesWritten: LaneAxis | null = null;
 
   /**
    * Rewrite the address bar (the truth) with view · lanes · the month.
@@ -436,8 +417,9 @@
   function syncUrl(mode: 'push' | 'replace' = 'replace', from?: PlannerView) {
     const url = new URL(location.href);
     url.searchParams.set('view', view);
-    if (view === 'board') url.searchParams.set('lanes', laneAxis);
-    else url.searchParams.delete('lanes');
+    // The axis is written once it is known: asked for, or read off the rows.
+    if (view === 'board' && (laneAsked || boardShows !== null)) url.searchParams.set('lanes', (lanesWritten = laneAxis));
+    else if (view !== 'board') url.searchParams.delete('lanes');
     // A horizon has no month: the book-window drawings and Season carry no ym.
     if (view === 'agenda' || view === 'board' || view === 'season') url.searchParams.delete('ym');
     else url.searchParams.set('ym', `${ym.year}-${String(ym.month).padStart(2, '0')}`);
@@ -480,7 +462,7 @@
   }
   /** A day the drawing does not hold is brought into it (ADR-249). */
   function holdDay(iso: string) {
-    if (view === 'agenda') {
+    if (view === 'agenda' || view === 'board') {
       if (iso < agendaFromIso) agendaFromIso = iso;
       if (iso.slice(0, 7) > agendaToIso.slice(0, 7)) {
         agendaEnd = { year: Number(iso.slice(0, 4)), month: Number(iso.slice(5, 7)) };
@@ -490,10 +472,9 @@
       if (ymKey(m) < ymKey(mesFrom) || ymKey(m) > ymKey(mesTo)) openMonthsAt(m);
     }
   }
-  /** A date was tapped: it opens (or folds) where it is. From the Board,
-      the Agenda opens with that day open (ADR-251). */
+  /** A date was tapped: it opens (or folds) where it is (ADR-249, ADR-336: the Board too). */
   function openDayHere(iso: string) {
-    if (view === 'agenda' || view === 'month') {
+    if (view === 'agenda' || view === 'month' || view === 'board') {
       openDay = openDay === iso ? null : iso;
       if (openDay) holdDay(openDay);
       syncUrl('replace');
@@ -501,9 +482,9 @@
     }
     showDay(iso);
   }
-  /** A day to show, never to fold (a clash, a decision, the Board). */
+  /** A day to show, never to fold (a clash, a decision). */
   function showDay(iso: string) {
-    if (view !== 'agenda' && view !== 'month') {
+    if (view !== 'agenda' && view !== 'month' && view !== 'board') {
       openDay = iso;
       view = 'agenda';
       holdDay(iso);
@@ -516,7 +497,8 @@
   }
   function setLaneAxis(g: LaneAxis) {
     if (laneAxis === g) return;
-    laneAxis = g;
+    laneAsked = g;
+    laneStored = g;
     try {
       localStorage.setItem(GROUP_STORAGE_KEY, g);
     } catch {
@@ -552,7 +534,8 @@
     if (nextView && nextView !== untrack(() => view)) view = nextView;
 
     const nextLanes = normalizeLaneAxis(params.get('lanes') ?? params.get('group'));
-    if (nextLanes && nextLanes !== untrack(() => laneAxis)) laneAxis = nextLanes;
+    // The axis the page wrote by its own rule (one show: by person) comes back with the address: not a choice (revisión 228, H9).
+    if (nextLanes && nextLanes !== lanesWritten && nextLanes !== untrack(() => laneAxis)) laneAsked = nextLanes;
 
     /* AND THE TRANSLATION IS WRITTEN BACK, ONCE. Reading a legacy address and
        silently keeping it in the bar is half a translation: the state moved to
@@ -574,7 +557,7 @@
        arriving without it could show it: `setView` has always written it.
        Caught by the ported law on its first run against a deployed origin. */
     const boardWithoutLanes =
-      (nextView ?? untrack(() => view)) === 'board' && !params.get('lanes');
+      (nextView ?? untrack(() => view)) === 'board' && !params.get('lanes') && untrack(() => laneAsked !== null || boardShows !== null);
 
     // A door that opened a stored drawing writes it: the bar says what you see.
     const doorWritten = !params.has('view') && doorView !== PLANNER_DEFAULT_VIEW;
@@ -1138,6 +1121,7 @@
         note: b.note,
         hit: absenceHits.blocks.has(b.id),
         workspaceId: b.workspace_id,
+        personId: b.person_id,
       };
     }),
   );
@@ -1238,6 +1222,7 @@
         rows,
         event_ids: c.event_ids,
         who: people,
+        person_ids: c.person_ids,
       };
     }
     const tentative = c.severity === 'blackout-tentative';
@@ -1264,6 +1249,7 @@
       event_ids: c.event_ids,
       who: company ? workspace : person,
       company,
+      person_ids: c.person_ids,
     };
   }
 
@@ -1297,337 +1283,67 @@
     return accentVarFor({ slug: workspaceSlugById.get(id) ?? null });
   }
 
-  // Person ↔ project attribution (roster-derived) — where a person block
-  // lands under Agrupa per Projecte, and the loom's prep attribution.
-  let projectRosters = $derived.by(() => {
-    const m = new Map<string, Set<string>>();
-    for (const p of scopedPerfs) {
-      if (!p.project || !p.person_ids) continue;
-      const set = m.get(p.project.id) ?? m.set(p.project.id, new Set()).get(p.project.id)!;
-      for (const id of p.person_ids) set.add(id);
-    }
-    return m;
-  });
-
-  /* ── THE BOARD IS ONE DRAWING ON TWO AXES (ADR-094, ADR-095 §2) ────────
-     `by person` is the SAME board — same columns, same cells, same slips —
-     with one row per person. The page's job here is ASSEMBLY only: it owns
-     the feeds, so it feeds the engine ($lib/board-lanes) and hands the
-     result down. Every count, placement, fold and clash weight has ONE
-     writer over there; every word is t()-backed here. The old carrilsLanes/
-     carrilsConnectors builders — the interim shim that still drew the month
-     ribbon — died with this block. This step keeps the board on the month
-     window (`monthFirst..monthLast`); the board spans the BOOK's window (agendaFromIso..agendaToIso),
-     and nothing below assumes an end date. */
-
-  /** The scope, expanded to project ids — null = Everything. One writer
-      for «what is on the sheet», shared by both axes. */
-  let boardScopeProjectIds = $derived.by((): string[] | null => {
-    if (scope.isEmpty) return null;
-    const ids = new Set(scope.projectIds);
-    for (const [id, p] of projectById) {
-      if (scope.workspaceIds.includes(p.workspace_id)) ids.add(id);
-    }
-    return [...ids];
-  });
-  /** Canonical project order — the app's, never token-add order (law 7). */
-  let boardProjects = $derived.by(() =>
-    [...projectById.entries()].map(([id, p]) => ({
-      id,
-      workspace_id: p.workspace_id,
-      name: p.name,
-      accent: accentVarFor(p),
-      initials: p.initials ?? null,
-    })),
-  );
-  /** A person on file in MORE THAN ONE workspace is a shared identity —
-      the portable person, present in two dossiers. The dossier didn't
-      define the word; this derivation is the honest reading of the feed. */
-  let sharedPersonIds = $derived.by(() => {
-    const spaces = new Map<string, Set<string>>();
-    for (const member of $teamQuery.data?.items ?? []) {
-      (spaces.get(member.person_id) ?? spaces.set(member.person_id, new Set()).get(member.person_id)!).add(
-        member.workspace_id,
-      );
-    }
-    return new Set([...spaces].filter(([, ws]) => ws.size > 1).map(([id]) => id));
-  });
-  /** Every calendar row as the board consumes it — THE SLIP travels inside
-      (ADR-095: the board renders the app's one card, never a lookalike).
-      The SCOPED rows, not the drawn ones: the lane tallies count the window,
-      so calm does not thin them (ADR-139 § 5); `boardDrawnCells` drops from
-      the paper what calm does not draw. */
-  /** A performance read through a bolo, without its project (a guest): its
-      own lane, named by the venue (ADR-100 § 1). Null when the project is read. */
-  function boardGuestOf(p: PerformanceEvent): BoardEventIn['guest'] {
-    if (p.project) return null;
-    const ws = perfWorkspaceId(p);
-    if (!ws) return null;
-    const name = p.venue?.name ?? p.venue_name ?? null;
-    return { workspace_id: ws, venue_key: p.venue?.id ?? name ?? '', venue_name: name };
-  }
-
-  let boardEvents = $derived.by((): BoardEventIn[] => {
+  /* ── EL TABLERO SON RUTAS EN PARALELO (ADR-336) ───────────────────────
+     The Ruta (the Agenda folded) with a line per show or per person, on the
+     same rows. The page owns the feeds: it says which lines (`$lib/board-route`)
+     and hands them to the Agenda, which draws them (`AgendaList` `board`). */
+  let boardRows = $derived.by((): BoardRow[] => {
     if (view !== 'board') return [];
-    const out: BoardEventIn[] = [];
-    for (const p of scopedPerfs) {
-      const day = perfDayKey(p);
-      if (day < agendaFromIso || day > agendaToIso) continue;
-      out.push({
-        id: p.id,
-        day,
-        project_id: p.project?.id ?? null,
-        kind: 'perf',
-        cert: performanceStatusFamily(p.status),
-        roster: p.person_ids ?? null,
-        commitments: p.commitments ?? null,
-        // This feed carries no venue id, so the tally's gig identity falls
-        // back to the slip's name — the engine's own documented fallback.
-        venue_id: null,
-        guest: boardGuestOf(p),
-        at: p.start_at ?? null,
-        slip: performanceSlip(p, slipCtxPage),
-      });
-    }
-    for (const d of scopedDates) {
-      const day = dateDayKey(d, viewerTz);
-      if (day < agendaFromIso || day > agendaToIso) continue;
-      out.push({
-        id: d.id,
-        day,
-        project_id: d.project?.id ?? null,
-        kind: d.kind === 'travel_day' ? 'travel' : 'date',
-        cert: dateStatusFamily(d.status),
-        roster: null,
-        commitments: d.commitments ?? null,
-        venue_id: null,
-        at: d.all_day ? null : d.starts_at,
-        slip: dateSlip(d, slipCtxPage),
-      });
-    }
-    return out;
+    return [
+      ...shownPerfs
+        .filter((p) => performanceStatusFamily(p.status) !== 'released')
+        .map((p) => ({
+          id: p.id,
+          day: p.performed_at.slice(0, 10),
+          project: p.project ? { id: p.project.id, name: p.project.name, initials: p.project.initials ?? null, slug: p.project.slug, accent: p.project.accent } : null,
+          kind: 'perf' as const,
+          roster: p.person_ids ?? null,
+          commitments: p.commitments ?? null,
+          guest: p.project ? null : (p.venue?.name ?? p.venue_name ?? null),
+        })),
+      ...shownDates
+        .filter((d) => d.status !== 'cancelled')
+        .map((d) => ({
+          id: d.id,
+          day: dateDayKey(d, viewerTz),
+          project: d.project ? { id: d.project.id, name: d.project.name, initials: d.project.initials ?? null, slug: d.project.slug, accent: d.project.accent } : null,
+          kind: 'date' as const,
+          commitments: d.commitments ?? null,
+        })),
+    ];
   });
-
-  /** Groups + cells in ONE call — lane-birth and placement share a writer
-      (a nocast lane is born the moment an event resolves to nobody). */
-  let boardBase = $derived.by(() => {
-    const groups =
-      view !== 'board'
-        ? []
-        : laneAxis === 'person'
-          ? personGroups({
-              projects: boardProjects,
-              visibleProjectIds: new Set(boardScopeProjectIds ?? boardProjects.map((p) => p.id)),
-              team: $teamQuery.data?.items ?? [],
-              personNames,
-              sharedPersonIds,
-            })
-          : scopeGroups({
-              scopeProjectIds: boardScopeProjectIds,
-              workspaces: ($workspacesQuery.data?.items ?? []).map((w) => ({
-                id: w.id,
-                name: w.name,
-              })),
-              projects: boardProjects,
-            });
-    return laneEvents({
-      axis: laneAxis,
-      groups,
-      events: boardEvents,
-      spaces: ($workspacesQuery.data?.items ?? []).map((w) => ({ id: w.id, name: w.name })),
-    });
+  /** How many shows are on screen, once the rows have answered (null while they come). */
+  let boardShows = $derived(view === 'board' && !loading ? showCount(boardRows) : null);
+  let laneAxis = $derived(boardAxis(laneAsked, laneStored, boardShows));
+  /* ANOTHER SCOPE OPENS BY ITS OWN RULE (revisión 228, H9): one show by
+     person; back to several, the axis chosen by hand last, else by scope. An
+     axis asked for stays with the scope it was asked on. */
+  let scopeSeen: string | null = null;
+  $effect(() => {
+    const key = JSON.stringify(pins.pins);
+    if (scopeSeen !== null && scopeSeen !== key) untrack(() => (laneAsked = null));
+    scopeSeen = key;
   });
-  /** What the board puts on paper: every placed row outside calm, the
-      confirmed ones in it (the same predicate as every other drawing). */
-  let boardDrawnCells = $derived.by(() => {
-    if (shows('planner', 'options', calm.on)) return boardBase.cells;
-    const out = new Map<string, Map<string, PlacedEvent[]>>();
-    for (const [lane, days] of boardBase.cells) {
-      const kept = new Map<string, PlacedEvent[]>();
-      for (const [day, placed] of days) {
-        const firm = placed.filter((pl) => pl.event.cert === 'confirmed');
-        if (firm.length > 0) kept.set(day, firm);
-      }
-      out.set(lane, kept);
-    }
-    return out;
+  /* A BOARD WITH NO `lanes` IN THE BAR is a half-translation (ADR-094): once
+     the rows say which axis it opened on, the address says it too. */
+  $effect(() => {
+    if (view !== 'board' || boardShows === null || new URL(location.href).searchParams.get('lanes') === laneAxis) return;
+    untrack(() => syncUrl());
   });
-
-  /* AN ABSENCE BELONGS TO A PERSON, and each axis says so in its own rows:
-     on the person axis a personal blackout rides that person's lane in
-     every group that has them and a company one rides every person lane of
-     its workspace; on the scope axis a person block rides the project lanes
-     whose rosters name the person, a company block rides every lane of its
-     workspace, and a derived tour rides its own project's lane. Lane KEYS
-     are read off the built groups — the key grammar has one writer (the
-     engine) and this page never re-spells it. */
-  let boardAwayRuns = $derived.by((): AwayRun[] => {
-    if (view !== 'board') return [];
-    const runs: AwayRun[] = [];
-    const inWindow = (from: string, to: string) => to >= agendaFromIso && from <= agendaToIso;
-    const subject = (b: AvailabilityItem): string =>
-      b.person_id === null
-        ? spaceName(workspaceNameById.get(b.workspace_id) ?? '—')
-        : (b.person?.full_name ?? personNames.get(b.person_id) ?? '—');
-    for (const b of visibleBlackouts) {
-      if (!inWindow(b.starts_on, b.ends_on)) continue;
-      for (const g of boardBase.groups) {
-        for (const lane of g.lanes) {
-          let belongs = false;
-          if (laneAxis === 'person') {
-            belongs = b.person_id
-              ? lane.id === b.person_id
-              : lane.kind === 'person' && projectById.get(g.id)?.workspace_id === b.workspace_id;
-          } else if (lane.kind === 'project' && lane.id) {
-            belongs = b.person_id
-              ? (projectRosters.get(lane.id)?.has(b.person_id) ?? false)
-              : projectById.get(lane.id)?.workspace_id === b.workspace_id;
-          }
-          if (belongs) {
-            runs.push(
-              normalizeAway(
-                {
-                  starts_on: b.starts_on,
-                  ends_on: b.ends_on,
-                  certainty: b.certainty,
-                  who: subject(b),
-                },
-                lane.key,
-              ),
-            );
-          }
-        }
-      }
-    }
-    if (laneAxis === 'scope') {
-      // The derived tour (two travel legs) is the project's own absence.
-      for (const [i, band] of aways.entries()) {
-        if (!inWindow(band.from, band.to)) continue;
-        for (const g of boardBase.groups) {
-          const lane = g.lanes.find((l) => l.kind === 'project' && l.id === band.project_id);
-          if (lane) {
-            runs.push(
-              normalizeAway(
-                {
-                  from: band.from,
-                  to: band.to,
-                  who: projectNameById.get(band.project_id) ?? '—',
-                  // Same words as the month's band: `awayVMs` is `aways`
-                  // mapped one to one, so the index is the band.
-                  deduced: awayVMs[i]?.deduced,
-                },
-                lane.key,
-              ),
-            );
-          }
-        }
-      }
-    }
-    return runs;
-  });
-
-  /** The folded timeline. Today is seeded ACTIVE by this page — whether
-      today may fold is the caller's claim, and this caller says never. */
-  let boardColumns = $derived.by((): BoardColumn[] => {
-    if (view !== 'board') return [];
-    const active = activeDaySet({
-      axis: laneAxis,
-      cells: boardDrawnCells,
-      prepDays: [],
-      awayRuns: boardAwayRuns,
-    });
-    if (todayIso >= agendaFromIso && todayIso <= agendaToIso) active.add(todayIso);
-    return buildColumns({ baseIso: agendaFromIso, endIso: agendaToIso, active, todayIso });
-  });
-  /** The engine's month register is unlocalised ('aug' is the fact); the
-      page re-words the whole-month fold label. The italic month-start name
-      goes through the `monthWord` prop instead — same writer, one word. */
-  function boardMonthWord(iso: string): string {
-    return formatMonth(iso, localeTag, 'short').toLowerCase();
-  }
-  let boardWordedColumns = $derived(
-    boardColumns.map((c) => ({
-      ...c,
-      gapLabel:
-        c.kind === 'gap' && c.gapLabel && /^[a-z]+$/.test(c.gapLabel)
-          ? boardMonthWord(c.from)
-          : c.gapLabel,
-    })),
+  let boardLinesAll = $derived(
+    view === 'board'
+      ? boardLines(laneAxis, boardRows, {
+          projects: [...projectById.keys()].map((id) => ({ id })),
+          team: $teamQuery.data?.items ?? [],
+          names: personNames,
+          // The trade's word («sin formación» in music), by the first show on screen.
+          noCast: t('planner.no_cast', locale, undefined, voiceFor(projectById.get(boardRows.find((r) => r.project)?.project?.id ?? '')?.workspace_id)),
+        })
+      : [],
   );
 
-  /** The month's clashes with their ISO day. The full by-day book, not the
-      drawn cells' — the head '!' never asks the filter (law 22). */
-  let boardClashes = $derived.by((): BoardClash[] => {
-    if (view !== 'board') return [];
-    const out: BoardClash[] = [];
-    for (const [day, list] of clashesByDay) {
-      if (day < agendaFromIso || day > agendaToIso) continue;
-      for (const vm of list) out.push({ ...vm, day });
-    }
-    return out;
-  });
-
-  /** Minutes since midnight, viewer clock — the board's now line. Null
-      when today is off the sheet (the mark is only drawn where it is true). */
-  /** Fold state — hoisted so the meta's lane count and the rendered rows
-      share one writer. Furniture: session-only, never the URL. */
-  const boardShut = new SvelteSet<string>();
-
-  let boardNowMinutes = $derived.by((): number | null => {
-    void minuteTick;
-    if (view !== 'board') return null;
-    if (todayIso < agendaFromIso || todayIso > agendaToIso) return null;
-    const d = new Date();
-    return d.getHours() * 60 + d.getMinutes();
-  });
-
-  /* ── the board's words (the component is t()-free) ─────────────────── */
-  function boardTallyCounts(confirmed: number, options: number, notCast: number): string {
-    // A figure never parts from its word (diseño B11: «2 / OPTIONS»).
-    const parts: string[] = [];
-    if (confirmed > 0)
-      parts.push(
-        `${confirmed}\u00a0${t(confirmed === 1 ? 'planner.week_confirmed_one' : 'planner.week_confirmed', locale)}`,
-      );
-    if (options > 0) {
-      parts.push(
-        `${options}\u00a0${t(options === 1 ? 'planner.week_option_one' : 'planner.week_options', locale)}`,
-      );
-    }
-    if (notCast > 0) parts.push(`${notCast}\u00a0${t('planner.no_cast', locale)}`);
-    return parts.join(' · ');
-  }
-  /** The three silences are three different facts (law 9), worded here. */
-  function boardLaneTallyText(ta: LaneTally): string {
-    if (ta.silence === 'dash') return '—';
-    if (ta.silence === 'no_data_yet') return t('planner.board_no_data', locale);
-    // It counts what it draws: two rehearsals are «2 fechas», never «sin fechas».
-    const others =
-      ta.others > 0 ? `${ta.others}\u00a0${t(ta.others === 1 ? 'planner.board_date_one' : 'planner.board_dates', locale)}` : '';
-    if (ta.silence === 'no_dates') return others || t('planner.board_no_dates', locale);
-    return [boardTallyCounts(ta.confirmed, ta.options, ta.notCast), others].filter(Boolean).join(' · ');
-  }
-  function boardGroupTallyText(g: {
-    units: number;
-    confirmed: number;
-    options: number;
-    notCast: number;
-  }): string {
-    const unitKey =
-      laneAxis === 'person'
-        ? g.units === 1
-          ? 'planner.board_person_one'
-          : 'planner.board_people'
-        : g.units === 1
-          ? 'planner.board_project_one'
-          : 'planner.board_projects';
-    const counts = boardTallyCounts(g.confirmed, g.options, g.notCast);
-    const head = `${g.units}\u00a0${t(unitKey, locale)}`;
-    return counts ? `${head} · ${counts}` : head;
-  }
-  /** The slip's state line — the month's own wording, said by this caller
-      too: a board is a different placing, never a different law. */
-  function boardSlipState(sl: SlipVM): string | null {
+  /** The slip's state line — the month's own wording, said by every drawing. */
+  function slipState(sl: SlipVM): string | null {
     if (sl.cert === 'released') return t('planner.released', locale);
     if (sl.cert === 'hold' && sl.hold) {
       const key = statusFootKey(sl.hold.rank ? `hold_${sl.hold.rank}` : 'hold');
@@ -1636,37 +1352,6 @@
       return `${rank} · ${holdDeadlineLabel(sl.hold.expires, todayIso, locale, localeTag, true)}`;
     }
     return null;
-  }
-
-  /* ── the board's gestures ──────────────────────────────────────────── */
-  /** The '+' door already knows its day AND its lane's project — nothing
-      is chosen twice (law 28). The person axis passes null: the dialog
-      asks (ADR-094 §3b). `openCreate` clears the preset first, so the
-      toolbar's own «+ date» never inherits a stale lane. */
-  function openBoardCreate(iso: string, projectId: string | null) {
-    creation.openEvent({ date: iso, projectId });
-  }
-  /** The head's '!' lands on that day's decision card — the same door the
-      old connectors used (jumpToDecisionCard), the band as fallback. */
-  function openClashDay(iso: string) {
-    const d = decisionVMs.find((x) => x.day === iso);
-    if (d) void jumpToDecisionCard(d.id);
-    else jumpToDecisions();
-  }
-  /** A date slip has no page of its own — its vistazo opens here,
-      exactly as it does from the month and the agenda. */
-  function openBoardDate(dateId: string, from?: Element) {
-    const d = shownDates.find((x) => x.id === dateId);
-    if (d) openDate(d, from);
-  }
-  /** Connector gesture — open the band scrolled to that card (§7). */
-  async function jumpToDecisionCard(pairId: string) {
-    setDecisionsOpen(true);
-    await tick();
-    const el =
-      document.getElementById(`cal-decisions-card-${pairId}`) ??
-      document.getElementById('cal-decisions');
-    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // ── The Loom (Agrupa per Persona — ADR-080 §8) ────────────────────────
@@ -1912,7 +1597,7 @@
      visibility handler catches the mark up the moment anyone looks. */
   let minuteTick = $state(0);
   $effect(() => {
-    if (view !== 'day' && view !== 'board') return;
+    if (view !== 'day') return;
     const bump = () => {
       if (!document.hidden) minuteTick++;
     };
@@ -1942,7 +1627,7 @@
   }
   /** What is said only when it is not closed: an option, its rank and deadline, a proposal. */
   function dayState(sl: SlipVM): string | null {
-    return boardSlipState(sl) ?? (sl.cert === 'hold' || sl.cert === 'proposed' ? statusWord(sl.cert) : null);
+    return slipState(sl) ?? (sl.cert === 'hold' || sl.cert === 'proposed' ? statusWord(sl.cert) : null);
   }
   let dayBoxRows = $derived.by(() => {
     const nowMs = Date.now();
@@ -2226,15 +1911,11 @@
   let stepWindow = $derived(
     view === 'day'
       ? { from: selectedDay, to: selectedDay }
-      : view === 'agenda'
+      : view === 'agenda' || view === 'board'
         ? { from: agendaFromIso, to: agendaToIso }
         : { from: gridFrom, to: gridTo },
   );
-  let stepRows = $derived(
-    view === 'board'
-      ? []
-      : rankWaiting(stepFeed, now, { window: stepWindow, concerns: ['task', 'conversation'], proposals: false }).rows,
-  );
+  let stepRows = $derived(rankWaiting(stepFeed, now, { window: stepWindow, concerns: ['task', 'conversation'], proposals: false }).rows);
   let stepsByDay = $derived(waitingByDay(stepRows, now));
   let stepCounts = $derived(new Map([...stepsByDay].map(([day, rows]) => [day, rows.length])));
   let rawProjectById = $derived(new Map(($projectsQuery.data?.items ?? []).map((p) => [p.id, p])));
@@ -2407,7 +2088,7 @@
   }
   /** One amber in the Agenda (ADR-236, `$lib/agenda-missing`). */
   let agendaFirstDue = $derived(
-    view === 'agenda' ? firstDue(shownPerfs.filter((p) => p.status !== 'cancelled').map((p) => ({ id: p.id, items: agendaOpen(p).items }))) : null,
+    view === 'agenda' || view === 'board' ? firstDue(shownPerfs.filter((p) => p.status !== 'cancelled').map((p) => ({ id: p.id, items: agendaOpen(p).items }))) : null,
   );
   function dueWhen(due: string): string {
     const n = daysTo(due, todayIso);
@@ -2767,6 +2448,8 @@
       }
     })(),
   );
+  /** The Ruta is on screen: the Agenda folded, or the Board, which is the Ruta with several lines (ADR-336). */
+  let routeDrawn = $derived(view === 'board' || (view === 'agenda' && agendaFolded));
   /* FOLDING DOES NOT MOVE THE OPEN AGENDA (revisión 220, M1): the route
      reaches back to its Monday; opened again, the Agenda starts where it
      started before the fold (today, unless months were asked for). */
@@ -2792,7 +2475,7 @@
      route, the E2E of the second round). Without it the window just moves
      and reads itself. */
   $effect(() => {
-    if (view !== 'agenda' || !agendaFolded) return;
+    if (!routeDrawn) return;
     const want = routeStart(todayIso);
     if (agendaFromIso <= want) return;
     const read = untrack(() =>
@@ -2915,14 +2598,42 @@
   let agendaTopDay = $state<string | null>(null);
   let titleYm = $derived.by(() => {
     if (view !== 'agenda' && view !== 'board') return ym;
-    const top = (view === 'agenda' && agendaTopDay) || agendaFromIso;
+    const top = agendaTopDay || agendaFromIso;
     // Folded, the screen holds a month of rows: it is named by the day a week
     // below the reading edge, not by the lead-in Monday of the month before.
-    const at = view === 'agenda' && agendaFolded ? addDaysIso(top, 6) : top;
+    const at = routeDrawn ? addDaysIso(top, 6) : top;
     return { year: Number(at.slice(0, 4)), month: Number(at.slice(5, 7)) };
   });
+  /* MORE LINES THAN FIT (ADR-336, «Límite conocido»; revisión 228, H1 and
+     H2): how many fit is measured by the drawing (the phrase never under its
+     minimum); which are seen first, read off the whole loaded window (a clash
+     or an absence of theirs first), so the columns never move while the
+     reader scrolls; the «+N» shows the next ones. */
+  let boardRoom = $state<number | null>(null);
+  let boardPage = $state(0);
+  let boardMarked = $derived.by(() => {
+    const out = new Set<string>();
+    if (view !== 'board' || agendaDays.length === 0) return out;
+    const from = agendaDays[0]!;
+    const to = agendaDays[agendaDays.length - 1]!;
+    for (const [day, cs] of clashesByDay) {
+      if (day < from || day > to) continue;
+      for (const c of cs) {
+        if (laneAxis === 'person') for (const id of c.person_ids ?? []) out.add(`person:${id}`);
+        else for (const l of boardLinesAll) if (c.event_ids.some((id) => l.ids.has(id))) out.add(l.key);
+      }
+    }
+    if (laneAxis === 'person') for (const b of blackoutVMs) if (b.personId && b.from <= to && b.to >= from) out.add(`person:${b.personId}`);
+    return out;
+  });
+  let boardFold = $derived(pageLines(boardLinesAll, rankLines(boardLinesAll, boardRows, { marked: boardMarked }), boardRoom ?? Infinity, boardPage));
+  // Another axis is another set of lines: its first ones first.
   $effect(() => {
-    if (view !== 'agenda') return;
+    void laneAxis;
+    untrack(() => (boardPage = 0));
+  });
+  $effect(() => {
+    if (view !== 'agenda' && view !== 'board') return;
     void agendaDays.length;
     let raf = 0;
     const read = () => {
@@ -3010,7 +2721,7 @@
      row tucks under the bar the same way (`--pin-top`). */
   let calEl = $state<HTMLElement>();
   $effect(() => {
-    if ((view !== 'month' && view !== 'agenda') || !calEl || typeof ResizeObserver === 'undefined') return;
+    if ((view !== 'month' && view !== 'agenda' && view !== 'board') || !calEl || typeof ResizeObserver === 'undefined') return;
     const el = calEl;
     const head = el.querySelector<HTMLElement>('.lenshead');
     if (!head) return;
@@ -3053,12 +2764,13 @@
     // make) and resets its own furniture: doors to defaults, the past's
     // line hidden again.
     // Folded, the book opens on the route's own Monday, so nothing grows above today after the jump (revisión 220, A3).
-    agendaFromIso = agendaFolded ? routeStart(todayIso) : todayIso;
+    const folded = routeDrawn;
+    agendaFromIso = folded ? routeStart(todayIso) : todayIso;
     agendaEnd = addMonths(now.getFullYear(), now.getMonth() + 1, 0);
     agendaExhausted = false;
     pastExhausted = false;
     await tick();
-    if (agendaFolded) {
+    if (folded) {
       // The month is whole from its top; today is in it, under the stuck title row.
       window.scrollTo({ top: 0, behavior: 'instant' });
       const row = document.querySelector<HTMLElement>(`[data-testid="agenda-route"] [data-day="${todayIso}"]`);
@@ -3095,8 +2807,7 @@
       void stepDayToPlanned(-1);
     } else if (view === 'season') {
       seasonYear -= 1;
-    } else if (view === 'agenda') scrollAgendaMonth(-1);
-    else if (view === 'board') panBoard(-1);
+    } else if (view === 'agenda' || view === 'board') scrollAgendaMonth(-1);
     else prevMonth();
   }
   function stepNext(shift = false) {
@@ -3105,8 +2816,7 @@
       void stepDayToPlanned(1);
     } else if (view === 'season') {
       seasonYear += 1;
-    } else if (view === 'agenda') scrollAgendaMonth(1);
-    else if (view === 'board') panBoard(1);
+    } else if (view === 'agenda' || view === 'board') scrollAgendaMonth(1);
     else nextMonth();
   }
   /**
@@ -3236,22 +2946,6 @@
     return latest;
   }
 
-  /** ON THE BOARD THE ARROWS PAN — a screenful at a time. The horizon has
-      no pages and no month steps: growing is the scroll's job (the strip
-      asks the agenda's own probe when the pan reaches the rim). */
-  function panBoard(step: -1 | 1) {
-    const wrap = document.querySelector<HTMLElement>('.board__wrap');
-    wrap?.scrollBy({ left: step * wrap.clientWidth * 0.8, behavior: 'smooth' });
-  }
-  function boardToToday() {
-    const wrap = document.querySelector<HTMLElement>('.board__wrap');
-    const today = wrap?.querySelector<HTMLElement>('.board__head:not(.gap).today');
-    if (wrap && today)
-      wrap.scrollTo({
-        left: Math.max(0, today.offsetLeft - wrap.clientWidth * 0.4),
-        behavior: 'smooth',
-      });
-  }
 
   async function scrollAgendaMonth(step: -1 | 1) {
     const here = visibleAgendaDay() ?? todayIso;
@@ -3330,13 +3024,12 @@
   }
 
   function goToday() {
-    if (view === 'agenda') scrollToToday();
+    if (view === 'agenda' || view === 'board') scrollToToday();
     else if (view === 'season') seasonYear = seasonYearOf(todayIso, seasonStartMonth);
     else if (view === 'day') {
       dayIso = todayIso;
       syncUrl();
-    } else if (view === 'board') boardToToday();
-    else thisMonth();
+    } else thisMonth();
   }
 
   /* ── THE KEYBOARD (ADR-095) ───────────────────────────────────────────
@@ -3376,7 +3069,7 @@
       if (
         (e.key === 'ArrowLeft' || e.key === 'ArrowRight') &&
         el instanceof HTMLElement &&
-        el.closest('.cal__grid, .strip, .board__wrap')
+        el.closest('.cal__grid, .strip')
       ) {
         return;
       }
@@ -3402,7 +3095,7 @@
           return;
         case 'ArrowLeft':
           // ONE DOOR: keys go through the same verbs as the ‹ › buttons —
-          // day travels to plan, agenda scrolls its month, board pans.
+          // day travels to plan, agenda and board scroll their month.
           //
           // SHIFT ES LA EXCEPCIÓN, Y SOLO EN EL DÍA (Marco, 2026-08-29): la
           // ley de viajar a plan es buena para RECORRER la temporada y mala
@@ -3422,8 +3115,8 @@
         case 'n':
         case 'N':
           // A focused day is the day you mean (`$lib/cell-create`): the
-          // month's cell, the season's square, the agenda's row, the
-          // board's cell. With none, the view's day, as every other door.
+          // month's cell, the season's square, the agenda's row. With none,
+          // the view's day, as every other door.
           if (!canPlan) return;
           e.preventDefault();
           openCreate(focusedDay(el) ?? undefined);
@@ -3478,7 +3171,7 @@
     if (view === 'day') return defaultCreateDay(todayIso, { selected: selectedDay });
     // The open day is the day the frame's «+» means (ADR-299): the cell has no «+» of its own.
     if (view === 'month') return defaultCreateDay(todayIso, { selected: openDay, shown: { from: monthFirst, to: monthLast } });
-    return defaultCreateDay(todayIso, { shown: view === 'agenda' ? agendaShownDays() : boardShownDays() });
+    return defaultCreateDay(todayIso, { shown: agendaShownDays() });
   }
   /** The agenda's days on screen: the rows (or shut chapters) between the
       stuck toolbar's underside and the viewport's foot. */
@@ -3491,21 +3184,6 @@
     }
     days.sort();
     return days.length ? { from: days[0], to: days[days.length - 1] } : null;
-  }
-  /** The board's days on screen: the cells of its first lane between the
-      sticky lane labels and the strip's right edge. */
-  function boardShownDays(): { from: string; to: string } | null {
-    const wrap = document.querySelector<HTMLElement>('.board__wrap');
-    if (!wrap) return null;
-    const box = wrap.getBoundingClientRect();
-    const left = wrap.querySelector('.board__corner')?.getBoundingClientRect().right ?? box.left;
-    const days = new Set<string>();
-    for (const el of wrap.querySelectorAll<HTMLElement>('.board__cell[data-day]')) {
-      const r = el.getBoundingClientRect();
-      if (r.right > left && r.left < box.right && el.dataset.day) days.add(el.dataset.day);
-    }
-    const sorted = [...days].sort();
-    return sorted.length ? { from: sorted[0], to: sorted[sorted.length - 1] } : null;
   }
 
   // ── Looking at a date (ADR-139 p1) — every drawing opens its vistazo,
@@ -3650,8 +3328,8 @@
 <section
   class="cal"
   class:cal--calm={calm.on}
-  class:cal--pinned={view === 'month' || view === 'agenda'}
-  data-pinned-head={view === 'month' || view === 'agenda' ? '' : undefined}
+  class:cal--pinned={view === 'month' || view === 'agenda' || view === 'board'}
+  data-pinned-head={view === 'month' || view === 'agenda' || view === 'board' ? '' : undefined}
   aria-busy={busy}
   bind:this={calEl}
 >
@@ -3699,8 +3377,8 @@
          goes here, before «Hoy». The button is `Now` in English,
          not `Today`: a view is called Today. -->
     {#snippet tools()}
-      {#if (view === 'month' || view === 'agenda') && shows('planner', 'blackouts', calm.on)}
-        <!-- «Quién falta» in the Month and the Agenda (ADR-332 § 6).
+      {#if (view === 'month' || view === 'agenda' || view === 'board') && shows('planner', 'blackouts', calm.on)}
+        <!-- «Quién falta» in the Month, the Agenda and the Board (ADR-332 § 6, ADR-336 § 5).
              Calm already takes every absence off the sheet; the button would
              switch on nothing. Off by default; dark while on, so the layer is seen to be on. -->
         <button
@@ -3802,15 +3480,7 @@
              confirmed · 31 nights free`. Caught on screen, 2026-07-31. -->
         <!-- THE AGENDA AND THE BOARD COUNT NOTHING (ADR-095: a window with no
              end is never counted) and no longer name their horizon: the
-             line keeps por decidir, urgente and choques (ADR-209 § 8). The
-             Board keeps its lanes, the one figure it draws whole. -->
-        {#if view === 'board' && shows('planner', 'census', calm.on)}
-          <span class="cal__stat cal__stat--soft"
-            >{t('planner.board_lanes_n', locale, {
-              n: String(boardLaneCount(boardBase.groups, boardShut)),
-            })}</span
-          >
-        {/if}
+             line keeps por decidir, urgente and choques (ADR-209 § 8). -->
         <!-- The Day names its span — where the plan begins and where it
              lets go (first call → last out). A day with nothing says nothing. -->
         {#if view === 'day' && daySpanLabel}
@@ -3969,13 +3639,21 @@
     onPolls={pollProjects.length > 0 ? openPolls : undefined}
     onBlackout={openBlackout}
     onCloseDay={closeDay}
-    onStepBack={stepBack}
-    onStepNext={stepNext}
     aside={view === 'agenda' ? foldAct : undefined}
     asideEnd="var(--agenda-measure)"
   />
   <!-- «Plegar» / «Abrir» (ADR-332 § 5): the Agenda folds into the route. Beside the drawing's
        words, ending where its column ends, not with the title's acts: at 390 those four would not fit. -->
+  <!-- THE BOARD'S «+N» (ADR-336): the lines that do not fit; touched, the next ones are seen instead (revisión 228, H2). -->
+  {#snippet boardMore()}
+    <button
+      type="button"
+      class="cal__fold hit"
+      data-testid="board-more"
+      aria-label={t('planner.board_more_label', locale, { n: boardFold.folded.length })}
+      onclick={() => boardPage++}>{t('planner.board_more', locale, { n: boardFold.folded.length })}</button
+    >
+  {/snippet}
   {#snippet foldAct()}
     <button
       type="button"
@@ -4031,7 +3709,7 @@
           win={dayWin}
           now={dayNow}
           {kindLabel}
-          stateLabel={boardSlipState}
+          stateLabel={slipState}
           stateUrgent={(sl) => Boolean(sl.hold?.expires && sl.hold.expires <= todayIso)}
           stepLabel={(k) => t(`desk.anchor_${k === 'load_in' ? 'loadin' : k}`, locale)}
           hourLabel={(h) => {
@@ -4149,7 +3827,7 @@
       win={dayWin}
       now={dayNow}
       {kindLabel}
-      stateLabel={boardSlipState}
+      stateLabel={slipState}
       stateUrgent={(sl) => Boolean(sl.hold?.expires && sl.hold.expires <= todayIso)}
       stepLabel={(k) => t(`desk.anchor_${k === 'load_in' ? 'loadin' : k}`, locale)}
       hourLabel={(h) => {
@@ -4281,7 +3959,9 @@
       openDayLabel={(iso) => t('planner.open_day', locale, { day: spokenDay(iso) })}
       tourWord={t('planner.bar_tour', locale)}
     />
-  {:else if view === 'agenda'}
+  {:else}
+    <!-- The Agenda; folded, the Ruta (ADR-332 § 5); and the Board, the Ruta
+         with a line per show or per person (ADR-336): one drawing. -->
     <AgendaList
       days={agendaDays}
       performances={shownPerfs}
@@ -4324,48 +4004,11 @@
       dayBody={dayOpenCard}
       onDateOpen={openDate}
       folded={agendaFolded}
+      board={view === 'board'
+        ? { axis: laneAxis, lines: boardFold.shown, label: t(`planner.lanes_${laneAxis}`, locale), aside: boardFold.folded.length > 0 ? boardMore : undefined, onRoom: (n: number) => (boardRoom = n) }
+        : null}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
-    />
-  {:else}
-    <!-- The Board (ADR-094/ADR-095) — one grid, the Slip in its cells; the
-         strip scrolls sideways inside itself, never the page. -->
-    <CarrilsStrip
-      axis={laneAxis}
-      columns={boardWordedColumns}
-      groups={boardBase.groups}
-      cells={boardDrawnCells}
-      countCells={boardBase.cells}
-      awayRuns={boardAwayRuns}
-      clashes={boardClashes}
-      axisWord={t(`planner.lanes_${laneAxis}`, locale)}
-      todayWord={t('planner.today', locale)}
-      weekdayWord={(iso) => localeWeekdayShort(iso, localeTag)}
-      monthWord={boardMonthWord}
-      laneTallyText={boardLaneTallyText}
-      emptyLanesWord={(n, open) => t(`planner.board_empty_lanes${open ? '_hide' : ''}${n === 1 ? '_one' : ''}`, locale, { n })}
-      groupTallyText={boardGroupTallyText}
-      sharedWord={t('planner.board_shared', locale)}
-      teamWord={t('planner.board_team', locale)}
-      noCastWord={(projectId) =>
-        t('planner.no_cast', locale, undefined, voiceFor(projectId ? projectById.get(projectId)?.workspace_id : null))}
-      guestWord={t('planner.board_guest', locale)}
-      awayWord={t('planner.band_away', locale)}
-      tourWord={t('planner.band_tour', locale)}
-      untilLabel={(iso) => t('planner.band_until', locale, { day: localeDayMonth(iso, localeTag) })}
-      emptyLabel={t('planner.empty_month', locale)}
-      createLabel={(iso) => t('planner.new_on', locale, { day: dayMonthLong(iso, localeTag) })}
-      clashDayLabel={(iso) => t('planner.conn_jump', locale, { day: Number(iso.slice(8, 10)) })}
-      {kindLabel}
-      stateLabel={boardSlipState}
-      stateUrgent={(sl) => Boolean(sl.hold?.expires && sl.hold.expires <= todayIso)}
-      onDayCreate={canPlan ? openBoardCreate : undefined}
-      onClashDay={openClashDay}
-      onDateOpen={openBoardDate}
-      nowMinutes={boardNowMinutes}
-      onReachEnd={probePlanAhead}
-      shut={boardShut}
-      {loading}
     />
   {/if}
 </section>

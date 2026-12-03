@@ -46,7 +46,6 @@ const CLASH_PIECES = new Set([
   'lib/components/MonthGrid.svelte',
   'lib/components/planner/Slip.svelte',
   'lib/components/planner/DayBox.svelte',
-  'lib/components/planner/CarrilsStrip.svelte',
   'lib/components/planner/PlannerStatus.svelte',
   'lib/components/planner/SeasonRows.svelte',
   'lib/components/create/CreateEventDialog.svelte',

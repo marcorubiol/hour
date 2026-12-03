@@ -24,8 +24,7 @@
     The voice is the italic, and it is all that travels: a claim leaning is
     legible at 9px in a rail and at 30px in a board cell. A component that
     also has a BOX may add the dotted outline offset off its edge — that is
-    geometry the box owns, and CarrilsStrip's `.board__slot--inf` is where
-    it lives. Everything else opts in with `class="guess"`.
+    geometry the box owns. Everything else opts in with `class="guess"`.
 
     AN OPTION LEANS with the same italic (design-system rule 18, ADR-207):
     a hold or a proposal, drawn without paper for the grain, says its doubt

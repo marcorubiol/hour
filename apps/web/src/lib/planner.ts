@@ -13,7 +13,6 @@ import type { AvailabilityItem } from './availability';
 import type { DateRow } from './date';
 import { decideBy, isHoldStatus, performanceStatusFamily } from './performance';
 import { t, type Locale } from './i18n';
-import { MOBILE_QUERY } from './breakpoints';
 import { zoneDay } from './zone-format';
 
 interface PlannerDay {
@@ -801,26 +800,12 @@ export function plannerYm(raw: string | null | undefined): { year: number; month
 
 /** A token from a URL or from storage → a view, or null if it is neither. */
 export function normalizePlannerView(v: string | null | undefined): PlannerView | null {
-  const n = plannerViewToken(v);
-  return n && boardOffPhone(n);
+  return plannerViewToken(v);
 }
-/** The token as written, without the phone's say: what storage holds. */
+/** The token as written: what storage holds. */
 function plannerViewToken(v: string | null | undefined): PlannerView | null {
   if (v === 'day' || v === 'month' || v === 'agenda' || v === 'board' || v === 'season') return v;
   return (v && VIEW_ALIASES[v]) || null;
-}
-
-/**
- * THE BOARD IS NOT OFFERED ON A PHONE (ADR-231): a sheet of lanes by weeks
- * needs a width a phone has not got. An address or a stored drawing that
- * says Board opens the Agenda there; the bar does not draw the word.
- * `phone` defaults to the screen's own answer (false outside a browser).
- */
-export function boardOffPhone<V extends PlannerView>(v: V, phone = onPhone()): V | 'agenda' {
-  return phone && v === 'board' ? 'agenda' : v;
-}
-function onPhone(): boolean {
-  return typeof matchMedia === 'function' && matchMedia(MOBILE_QUERY).matches;
 }
 
 /**
@@ -897,7 +882,7 @@ export interface WithPlannerView {
 export function plannerEntryView(onScreen: readonly WithPlannerView[]): PlannerEntryView | null {
   for (const w of onScreen) {
     const v = storedEntry(w.planner_view);
-    if (v) return boardOffPhone(v);
+    if (v) return v;
   }
   return null;
 }

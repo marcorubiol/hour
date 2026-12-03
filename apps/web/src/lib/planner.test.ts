@@ -17,7 +17,6 @@ import {
   monthSpanWeeks,
   monthUnderStrip,
   nightsFree,
-  boardOffPhone,
   normalizePlannerView,
   plannerYm,
   performanceRoster,
@@ -98,22 +97,12 @@ describe('normalizePlannerView', () => {
   });
 });
 
-describe('boardOffPhone (ADR-231)', () => {
-  it('turns the Board into the Agenda on a phone', () => {
-    expect(boardOffPhone('board', true)).toBe('agenda');
-  });
-  it('leaves every other view, and the Board off a phone, alone', () => {
-    expect(boardOffPhone('board', false)).toBe('board');
-    for (const v of ['day', 'agenda', 'month'] as const) expect(boardOffPhone(v, true)).toBe(v);
-  });
-  it('a stored Board is still the Board to storage: choosing the Agenda writes it', () => {
+describe('the Board on a phone (ADR-336, enmienda ADR-231 § 3)', () => {
+  it('a phone reads the Board as the Board: from the address and from storage', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     try {
-      expect(normalizePlannerView('board')).toBe('agenda');
-      expect(plannerEntryView([{ id: 'w', planner_view: 'board' }])).toBe('agenda');
-      expect(plannerViewWrites([{ id: 'w', planner_view: 'board' }], 'agenda')).toEqual([
-        { workspace_id: 'w', planner_view: null },
-      ]);
+      expect(normalizePlannerView('board')).toBe('board');
+      expect(plannerEntryView([{ id: 'w', planner_view: 'board' }])).toBe('board');
     } finally {
       vi.unstubAllGlobals();
     }

@@ -1,8 +1,8 @@
 <script lang="ts">
   /**
    * Planner toolbar — [views] · [lanes] · + · ⋯ (the window's ‹ › Now ride
-   * with the title, CalNav, ADR-136),
-   * plus the carrils-only "Agrupa per" row. Pure presentation: the page
+   * with the title, CalNav, ADR-136); the Board's dial «por espectáculo ·
+   * persona» behind its word. Pure presentation: the page
    * owns every piece of state (view/lanes, month window, dialog
    * flags) and the URL-sync semantics; this component only renders values
    * and reports gestures up through callbacks.
@@ -10,9 +10,8 @@
   import type { Snippet } from 'svelte';
   import Button from '$lib/components/Button.svelte';
   import Menu from '$lib/components/Menu.svelte';
-  import CalNav from './CalNav.svelte';
   import { t, type Locale } from '$lib/i18n';
-  import type { LaneAxis } from '$lib/carrils';
+  import type { LaneAxis } from '$lib/board-route';
   import type { PlannerView } from '$lib/planner';
 
   interface Props {
@@ -36,9 +35,6 @@
     onBlackout: () => void;
     /** Leave the Day for the drawing it was opened from (ADR-155). */
     onCloseDay: () => void;
-    /** The Board's pan, with its dial (CalNav says why only there). */
-    onStepBack: (shift?: boolean) => void;
-    onStepNext: (shift?: boolean) => void;
     /** A drawing's own act after its words (the Agenda's «Plegar» / «Abrir», ADR-332 § 5)… */
     aside?: Snippet;
     /** …ending where the drawing's column ends on a desk (a CSS length), not at the page's edge. */
@@ -64,8 +60,6 @@
     onReadMarks,
     onBlackout,
     onCloseDay,
-    onStepBack,
-    onStepNext,
     aside,
     asideEnd,
   }: Props = $props();
@@ -106,7 +100,6 @@
         type="button"
         class="cal__view hit"
         class:cal__view--on={view === v}
-        class:cal__view--board={v === 'board'}
         aria-pressed={view === v}
         onclick={() => onSetView(v)}>{t(`planner.view_${v}`, locale)}</button
       >
@@ -160,7 +153,6 @@
           onclick={() => onSetLaneAxis(g)}>{t(`planner.lanes_${g}`, locale)}</button
         >
       {/each}
-      <span class="cal__pan"><CalNav view="board" {locale} {onStepBack} {onStepNext} /></span>
     </span>
   {/if}
 
@@ -233,12 +225,6 @@
       transition:
         color var(--duration-fast),
         font-size var(--duration-fast);
-    }
-    /* The Board is not offered on a phone (ADR-231, `boardOffPhone`). */
-    @media (max-width: 47.999rem) {
-      .cal__view--board {
-        display: none;
-      }
     }
     .cal__view:hover {
       color: var(--text-muted);
@@ -321,13 +307,6 @@
          the phrase closes at `--space-xs`, a third of the list's spacing. */
       margin-inline-start: calc(var(--space-xs) - var(--space-s));
       align-self: baseline;
-    }
-    /* The Board's ‹ ›: metadata's neighbours, not the title's. */
-    .cal__pan {
-      display: inline-flex;
-      gap: var(--space-2xs);
-      margin-inline-start: var(--space-s);
-      align-self: center;
     }
     .cal__dial-by,
     .cal__dial-v {

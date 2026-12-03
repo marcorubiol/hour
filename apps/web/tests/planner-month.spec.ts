@@ -163,8 +163,8 @@ test.describe('the month (ADR-209)', () => {
       await page.setViewportSize({ width, height: 900 });
       const heights: number[] = [];
       const bars: number[] = [];
-      // The Board is not offered on a phone (ADR-231): there, the two drawings.
-      for (const v of width > 400 ? ['&view=agenda', '&view=month', '&view=board'] : ['&view=agenda', '&view=month']) {
+      // The Board is back on the phone (ADR-336): the three drawings at both widths.
+      for (const v of ['&view=agenda', '&view=month', '&view=board']) {
         const where = `${v} at ${width}`;
         await open(page, v);
         // The Agenda may have nothing to say (no count, nothing to decide):
@@ -297,10 +297,11 @@ test.describe('the month (ADR-209)', () => {
     await expect(page.locator('.cal__now:not(.cal__whoout)')).toHaveText('Go to today');
   });
 
-  test('on a phone the Board is not offered, and an address that asks for it opens the Agenda (ADR-231)', async ({ page }) => {
+  test('on a phone the Board is offered, and an address that asks for it opens it (ADR-336, enmienda ADR-231 § 3)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await open(page, '&view=board');
-    await expect(page.locator('.cal__view--on')).toHaveText('Agenda');
-    await expect(page.locator('.cal__view--board')).toBeHidden();
+    await expect(page.locator('.cal__view--on')).toHaveText('Board');
+    await expect(page.locator('.cal__view:visible')).toHaveCount(3);
+    await expect(page.getByTestId('board-heads')).toBeVisible();
   });
 });

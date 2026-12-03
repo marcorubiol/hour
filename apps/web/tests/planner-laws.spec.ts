@@ -163,15 +163,16 @@ test.describe('planner laws (ADR-095)', () => {
     page,
   }) => {
     // ADR-209 head (16-11): the Agenda and the Month are scrolled, so no
-    // arrows; the Board pans with its dial. The Day had them by its title,
+    // arrows; the Board too, since it is the Ruta with several lines
+    // (ADR-336: it used to pan sideways with ‹ › on its dial). The Day had them by its title,
     // and there is no Day screen any more (ADR-251): its address opens a
     // scrolled drawing with the day open in place, so no arrows there either.
     await planner(page, 'agenda');
     await expect(page.locator('.cal__arw')).toHaveCount(0);
     await expect(page.locator('.lenshead__tools .cal__now:not(.cal__whoout)')).toHaveCount(1);
     await planner(page, 'board');
-    await expect(page.locator('.cal__dial .cal__arw')).toHaveCount(2);
-    await expect(page.locator('.lenshead__aside .cal__arw')).toHaveCount(0);
+    await expect(page.locator('.cal__arw')).toHaveCount(0);
+    await expect(page.locator('.lenshead__tools .cal__now:not(.cal__whoout)')).toHaveCount(1);
     await planner(page, 'day');
     await expect(page.getByTestId('day-open').first()).toBeVisible();
     await expect(page.locator('.cal__arw')).toHaveCount(0);
@@ -270,7 +271,8 @@ test.describe('planner laws (ADR-095)', () => {
 
     await planner(page, 'board');
     await expect(page.locator('.cal__dial')).toHaveCount(1);
-    await expect(page).toHaveURL(/lanes=/);
+    // Written once the rows say which axis it opened on (ADR-336 § 4).
+    await expect(page).toHaveURL(/lanes=(scope|person)/);
   });
 
   test('THE PLANNER HAS NO FILTER — narrowing is scope, and only scope', async ({ page }) => {
