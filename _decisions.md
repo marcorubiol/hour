@@ -11007,3 +11007,29 @@ desvanece, sin «…».
 
 **Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
 regla ampliada de `tour-strip` se queda sin más lector que Hoy.
+
+## [2026-12-03] ADR-332 · El tiempo sólo cuando cambia algo: Open-Meteo desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
+
+**Contexto.** Marco, 02-12: el tiempo en Hoy, con Open-Meteo y la marca «al aire libre» (ADR-328). Un widget del
+tiempo sería ruido; lo que sirve es saber cuándo el tiempo cambia lo que hace una compañía.
+
+**Decisión.**
+1. **Una línea en la pieza, sólo si actúa** (`$lib/weather.ts`): lluvia, viento, calor, frío o hielo por encima de
+   `WEATHER_LIMITS` (un solo sitio: lluvia 0,5 mm/h con 50 % o más, fuerte desde 4 mm; rachas de 50 km/h o viento
+   sostenido de 35 al aire libre, rachas de 70 en carretera; calor desde 32 °C, frío desde 5 °C, hielo a 1 °C con
+   precipitación). Mira la carga y la función de una función al aire libre (`isOutdoor`) y los tramos de carretera
+   de hoy (de noche, y en un día sin nada propio por delante, los de mañana). «Lluvia a las 17h en la carga · Viento
+   fuerte a las 21h en la función». Si nada cruza un umbral, no se dice nada.
+2. **Gris, salvo que sea la prisa de la pantalla:** lluvia o viento de hoy a menos de tres horas reclama el único
+   ámbar (`$lib/signal`); nunca en calma.
+3. **Desde el Worker, nunca desde el navegador:** `GET /api/performances/:id/weather` y
+   `GET /api/travel-stages/:id/weather` piden Open-Meteo con el punto de la sala (el de `/sun`, refactorizado a
+   `$lib/server/performance-place.ts`) o el extremo del tramo, redondeado a dos decimales (un kilómetro), con caché
+   de una hora por punto y hora. El móvil no manda dónde está. En el dispositivo, la previsión no se guarda
+   (`persist: false`): sin `CACHE_SCHEMA`.
+4. **Condiciones de Open-Meteo** (https://open-meteo.com/en/terms, leídas el 03-12): la API gratuita es sólo para
+   uso no comercial; la suscripción da una clave para `customer-api.open-meteo.com`. Con `OPEN_METEO_API_KEY`
+   (secreto de Wrangler) el Worker usa el endpoint de cliente; sin ella, el gratuito (desarrollo y Phase 0). Los datos
+   son CC BY 4.0: la línea enlaza a Open-Meteo.
+5. **La puesta de sol no va en la pieza:** la vista del sol de la ficha (ADR-328) ya la dice donde se decide dónde
+   montar; en Hoy sería una segunda cosa que leer.
