@@ -1,90 +1,120 @@
--- 227 · Quién edita un espectáculo (ADR-334; Marco, 03-12: «la 1»).
+-- 229 · Quién edita un espectáculo (ADR-334; Marco, 03-12: «la 1»).
 --
 -- Editan un espectáculo quienes tienen Coordinació o Direcció en él
 -- (`edit:project_meta`, es decir `membership.can_edit_meta` en el nivel
 -- proyecto) y el owner o admin del espacio, sin tope. El papel en la compañía
 -- (`membership.roles`) y el rol `member` del espacio no dan poder sobre un
--- espectáculo (ADR-082, ADR-100 §4 y §6). Quien crea un espectáculo empieza
--- con Direcció; el derecho lo da o lo quita el admin o quien ya tiene
--- Direcció en ese espectáculo.
+-- espectáculo (ADR-082, ADR-100 §4 y §6). Un invitado (`guest`) nunca edita
+-- ni concede. Quien crea un espectáculo empieza con Direcció; el derecho lo da
+-- o lo quita el admin o quien tiene Direcció en ese espectáculo (su techo
+-- efectivo, no la etiqueta del paquete), y el último con Direcció no se baja.
 --
 -- Cierra las puertas que se lo saltaban:
 --   1. `update_project`: pedía el rol del espacio (owner/admin/member); un
 --      member sin membresía en el proyecto lo escribía a ciegas. Pasa a
 --      `edit:project_meta`, la misma puerta que la política `project_update`
---      y el doc colaborativo (`lib/do/auth.ts`). Firma y cuerpo de la base viva
---      (20261203100000) salvo esa comprobación.
+--      y el doc colaborativo (`lib/do/auth.ts`).
 --   2. `create_line`: pedía el rol del espacio; pasa a lo mismo que su
---      política `line_insert` (`edit:performance` o `edit:project_meta`).
---   3. `create_project`: no daba membresía a quien lo crea, así que un member
---      creaba un espectáculo que ni veía (comprobado en local el 03-12). Ahora
---      quien lo crea sin ser owner/admin queda con Direcció (owner y admin ya
---      lo editan todo; no se les añade fila).
---   4. `create_task` y `create_note` aceptaban colgar una tarea o una nota de
---      un espectáculo, línea, función o fecha que quien escribe no ve. Ahora
---      exigen verlo (`private.caller_sees_anchor`). Lo mismo en las políticas
---      `task_insert` y `note_insert`: `authenticated` tiene INSERT de tabla en
---      `task` y `note`, así que PostgREST directo era la otra puerta.
+--      política `line_insert` (`edit:performance` o `edit:project_meta`), con
+--      un solo error para «no existe» y «sin permiso».
+--   3. `create_project`: quien lo crea sin ser owner/admin queda con Direcció
+--      (antes un member creaba un espectáculo que ni veía).
+--   4. La capa de abajo: `grant_container_preset` y `revoke_membership`, en el
+--      nivel proyecto y con un paquete o una membresía que edita, piden poder
+--      dar el derecho y no se lo dan a un `guest`; `model_has_permission` no
+--      da `edit:project_meta` a un `guest`; `create_workspace_invitation` no
+--      invita a un `guest` con Coordinació o Direcció.
+--   5. Tareas y notas: `create_task`, `create_note`, `delete_task` y las
+--      políticas `task_insert`, `task_update`, `note_insert` y `note_update`
+--      exigen que cada ancla sea del mismo espacio y que quien escribe la vea
+--      (`private.caller_sees_anchor`: espectáculo, línea, función también por
+--      la cadena del bolo, fecha, conversación con la regla de
+--      `conversation_select`, y persona del espacio).
+--   6. `project`: sin INSERT, UPDATE ni DELETE directos para `authenticated`
+--      y `anon` (la app crea y edita sólo por `create_project` y
+--      `update_project`; un PATCH directo cambiaba `status` y `slug`).
 --
 -- Nuevo:
---   5. `project_editors(project)`: quién edita el espectáculo, si quien llama
+--   7. `project_editors(project)`: quién edita el espectáculo, si quien llama
 --      puede editarlo y si puede dar o quitar el derecho, y (sólo a quien
---      puede) a quién se le puede dar. La ficha lo usa en vez del rol del
---      espacio.
---   6. `set_project_editor(project, user, preset)`: da Coordinació o Direcció,
---      o lo quita bajando a Equip (sigue viéndolo), a un miembro del espacio
---      (member o viewer; un invitado de bolo nunca). Sólo admin o Direcció del
---      espectáculo; encima, el techo de `grant_container_preset` (ADR-085, 104).
+--      puede) a quién se le puede dar.
+--   8. `set_project_editor(project, user, preset)`: da Coordinació o Direcció,
+--      o lo quita bajando a Equip (sigue viéndolo, sin los `override` que den
+--      más que Equip), a un miembro del espacio; a un `guest` con fila sólo se
+--      le quita.
 --
 -- ADITIVA según § 34: redefine funciones con su firma viva (sin sobrecargas),
--- añade tres funciones y endurece dos políticas de INSERT. No borra datos ni
--- quita membresías: quien hoy edita por ser member deja de poder hasta que se
--- le dé Coordinació. Antes de aplicar en producción, la consulta de sólo
--- lectura `build/coordination/hoy-wow/permisos-antes-de-aplicar.sql` (fuera de
--- git) dice a quién afecta.
+-- añade funciones, endurece políticas y quita escrituras directas a `project`
+-- que la app no usa. No borra datos ni quita membresías: quien hoy edita por
+-- ser member deja de poder hasta que se le dé Coordinació. Antes de aplicar en
+-- producción, la consulta de sólo lectura
+-- `build/coordination/hoy-wow/permisos-antes-de-aplicar.sql` (fuera de git).
+-- Orden: esta migración antes que el deploy del Worker.
 --
 -- Rollback: las definiciones de `update_project` (20261203100000),
 -- `create_line` (20261110100000), `create_project` (20261011300000),
--- `create_task` (20261022150000) y `create_note` (20261202110000); las
--- políticas `task_insert` y `note_insert` sin `caller_sees_anchor`;
+-- `create_task` y `delete_task` (20261022150000), `create_note`
+-- (20261202110000), `grant_container_preset` y `revoke_membership`
+-- (20261013200000), `model_has_permission` (20261013300000),
+-- `create_workspace_invitation` (20261014200000); las políticas `task_insert`,
+-- `task_update`, `note_insert` y `note_update` sin `caller_sees_anchor`;
+-- GRANT INSERT, UPDATE, DELETE ON public.project TO authenticated, anon;
 -- DROP FUNCTION public.set_project_editor(uuid, uuid, text),
 -- public.project_editors(uuid), private.can_grant_project_editor(uuid, uuid),
--- private.caller_sees_anchor(uuid, uuid, uuid, uuid).
+-- private.other_project_director(uuid, uuid),
+-- private.guard_last_project_director(uuid, uuid, uuid),
+-- private.caller_sees_anchor(uuid, uuid, uuid, uuid, uuid, uuid, uuid).
 
 -- ── 0 · ayudas ───────────────────────────────────────────────────────────────
 
--- ¿Ve quien llama el contenedor del que cuelga algo? Cada ancla nula vale;
--- la de una función también se ve por la cadena del bolo (performance_select).
+-- ¿Es cada ancla de este espacio y la ve quien llama? Cada ancla nula vale.
+-- La función también se ve por la cadena del bolo (performance_select); la
+-- conversación, con la regla de `conversation_select` (privadas incluidas).
 CREATE OR REPLACE FUNCTION private.caller_sees_anchor(
-  p_project_id uuid, p_line_id uuid, p_performance_id uuid, p_date_id uuid
+  p_workspace_id uuid, p_project_id uuid, p_line_id uuid, p_performance_id uuid,
+  p_date_id uuid, p_conversation_id uuid, p_person_id uuid
 )
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT (p_project_id IS NULL
-          OR private.model_can_access_project(p_project_id, (SELECT public.current_user_id())))
+  SELECT p_workspace_id IS NOT NULL
+     AND (p_project_id IS NULL OR EXISTS (
+           SELECT 1 FROM public.project p
+           WHERE p.id = p_project_id AND p.deleted_at IS NULL AND p.workspace_id = p_workspace_id
+             AND private.model_can_access_project(p.id, (SELECT public.current_user_id()))))
      AND (p_line_id IS NULL OR EXISTS (
            SELECT 1 FROM public.line l
-           WHERE l.id = p_line_id AND l.deleted_at IS NULL
+           WHERE l.id = p_line_id AND l.deleted_at IS NULL AND l.workspace_id = p_workspace_id
              AND private.model_can_access_project(l.project_id, (SELECT public.current_user_id()))))
      AND (p_performance_id IS NULL OR EXISTS (
            SELECT 1 FROM public.performance f
-           WHERE f.id = p_performance_id AND f.deleted_at IS NULL
+           WHERE f.id = p_performance_id AND f.deleted_at IS NULL AND f.workspace_id = p_workspace_id
              AND (private.model_can_access_project(f.project_id, (SELECT public.current_user_id()))
                   OR private.reads_performance_through_chain(f.id, (SELECT public.current_user_id())))))
      AND (p_date_id IS NULL OR EXISTS (
            SELECT 1 FROM public."date" d
-           WHERE d.id = p_date_id AND d.deleted_at IS NULL
-             AND private.model_can_access_project(d.project_id, (SELECT public.current_user_id()))));
+           WHERE d.id = p_date_id AND d.deleted_at IS NULL AND d.workspace_id = p_workspace_id
+             AND private.model_can_access_project(d.project_id, (SELECT public.current_user_id()))))
+     AND (p_conversation_id IS NULL OR EXISTS (
+           SELECT 1 FROM public.conversation c
+           WHERE c.id = p_conversation_id AND c.deleted_at IS NULL AND c.workspace_id = p_workspace_id
+             AND private.model_has_permission(c.project_id, 'read:conversation', (SELECT public.current_user_id()))
+             AND (c.private_to IS NULL OR c.private_to = (SELECT public.current_user_id()))))
+     AND (p_person_id IS NULL OR EXISTS (
+           SELECT 1 FROM public.workspace_person wp
+           WHERE wp.workspace_id = p_workspace_id AND wp.person_id = p_person_id
+             AND wp.deleted_at IS NULL));
 $function$;
 
-REVOKE ALL ON FUNCTION private.caller_sees_anchor(uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION private.caller_sees_anchor(uuid, uuid, uuid, uuid) TO authenticated;
+REVOKE ALL ON FUNCTION private.caller_sees_anchor(uuid, uuid, uuid, uuid, uuid, uuid, uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION private.caller_sees_anchor(uuid, uuid, uuid, uuid, uuid, uuid, uuid) TO authenticated;
 
 -- ¿Puede esta persona dar o quitar el derecho de editar este espectáculo?
--- Owner o admin del espacio, o Direcció en el espectáculo.
+-- Owner o admin del espacio, o quien tiene en él al menos lo que da Direcció
+-- (el techo efectivo: una faceta rebajada lo quita aunque el paquete se llame
+-- Direcció). Un invitado nunca.
 CREATE OR REPLACE FUNCTION private.can_grant_project_editor(p_project_id uuid, p_user_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -98,15 +128,60 @@ AS $function$
       ON w.level = 'workspace' AND w.workspace_id = p.workspace_id
      AND w.user_id = p_user_id AND w.accepted_at IS NOT NULL
     WHERE p.id = p_project_id AND p.deleted_at IS NULL
+      AND w.workspace_role <> 'guest'
       AND (w.workspace_role IN ('owner', 'admin')
-           OR EXISTS (
-             SELECT 1 FROM public.membership m
-             WHERE m.level = 'project' AND m.project_id = p.id AND m.user_id = p_user_id
-               AND m.accepted_at IS NOT NULL AND m.can_edit_meta AND m.preset = 'direccio'))
+           OR (EXISTS (
+                 SELECT 1 FROM public.membership m
+                 WHERE m.level = 'project' AND m.project_id = p.id AND m.user_id = p_user_id
+                   AND m.accepted_at IS NOT NULL AND m.can_edit_meta)
+               AND private.can_grant_preset('project', p.id, 'direccio', p_user_id)))
   );
 $function$;
 
 REVOKE ALL ON FUNCTION private.can_grant_project_editor(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- ¿Queda en el espectáculo otra persona, no admin, con Direcció?
+CREATE OR REPLACE FUNCTION private.other_project_director(p_project_id uuid, p_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT EXISTS (
+    SELECT 1 FROM public.membership m
+    WHERE m.level = 'project' AND m.project_id = p_project_id
+      AND m.user_id IS DISTINCT FROM p_user_id
+      AND m.accepted_at IS NOT NULL AND m.can_edit_meta
+      AND private.can_grant_project_editor(p_project_id, m.user_id)
+  );
+$function$;
+
+REVOKE ALL ON FUNCTION private.other_project_director(uuid, uuid) FROM PUBLIC, anon, authenticated;
+
+-- El último con Direcció (sin ser admin) no se baja ni se quita: el
+-- espectáculo quedaría sin nadie que lo lleve salvo el admin.
+CREATE OR REPLACE FUNCTION private.guard_last_project_director(p_project_id uuid, p_target uuid, p_caller uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+BEGIN
+  IF p_target = p_caller
+     AND NOT EXISTS (
+       SELECT 1 FROM public.project p
+       JOIN public.membership w
+         ON w.level = 'workspace' AND w.workspace_id = p.workspace_id AND w.user_id = p_caller
+        AND w.accepted_at IS NOT NULL AND w.workspace_role IN ('owner', 'admin')
+       WHERE p.id = p_project_id)
+     AND private.can_grant_project_editor(p_project_id, p_caller)
+     AND NOT private.other_project_director(p_project_id, p_caller) THEN
+    RAISE EXCEPTION 'the last Direcció of a project cannot step down' USING ERRCODE = '42501';
+  END IF;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION private.guard_last_project_director(uuid, uuid, uuid) FROM PUBLIC, anon, authenticated;
 
 -- ── 1 · update_project: el permiso del espectáculo, no el rol del espacio ─────
 CREATE OR REPLACE FUNCTION public.update_project(p_project_id uuid, p_patch jsonb)
@@ -124,7 +199,7 @@ BEGIN
       USING ERRCODE = '42501';
   END IF;
 
-  -- 227 (ADR-334): Coordinació o Direcció en el espectáculo, u owner/admin del
+  -- 229 (ADR-334): Coordinació o Direcció en el espectáculo, u owner/admin del
   -- espacio; el rol `member` del espacio ya no basta.
   IF NOT private.model_has_permission(p_project_id, 'edit:project_meta', v_caller) THEN
     RAISE EXCEPTION 'caller lacks permission to edit project %', p_project_id
@@ -201,16 +276,12 @@ BEGIN
   FROM public.project
   WHERE id = p_project_id AND deleted_at IS NULL;
 
-  IF v_workspace_id IS NULL THEN
-    RAISE EXCEPTION 'project % not found', p_project_id
-      USING ERRCODE = '42501';
-  END IF;
-
-  -- 227 (ADR-334): quien edita el espectáculo o sus funciones, como `line_insert`.
-  IF NOT (private.model_has_permission(p_project_id, 'edit:performance', v_caller)
-          OR private.model_has_permission(p_project_id, 'edit:project_meta', v_caller)) THEN
-    RAISE EXCEPTION 'caller lacks permission to add a line to project %', p_project_id
-      USING ERRCODE = '42501';
+  -- 229 (ADR-334): quien edita el espectáculo o sus funciones, como
+  -- `line_insert`. «No existe» y «sin permiso», un solo error (sin oráculo).
+  IF v_workspace_id IS NULL
+     OR NOT (private.model_has_permission(p_project_id, 'edit:performance', v_caller)
+             OR private.model_has_permission(p_project_id, 'edit:project_meta', v_caller)) THEN
+    RAISE EXCEPTION 'project not found' USING ERRCODE = '42501';
   END IF;
 
   v_accent      := NULLIF(trim(p_accent), '');
@@ -299,7 +370,7 @@ BEGIN
   )
   RETURNING * INTO v_project;
 
-  -- 227 (ADR-334): quien lo crea empieza con Direcció. Owner y admin ya lo
+  -- 229 (ADR-334): quien lo crea empieza con Direcció. Owner y admin ya lo
   -- editan todo por el espacio: no se les añade fila.
   IF NOT private.model_has_workspace_role(p_workspace_id, v_caller, ARRAY['owner', 'admin']::public.membership_role[]) THEN
     INSERT INTO public.membership (workspace_id, level, project_id, user_id, container_verb, accepted_at, invited_by)
@@ -312,7 +383,274 @@ BEGIN
 END;
 $function$;
 
--- ── 4 · create_task y create_note: sólo de lo que quien escribe ve ───────────
+-- ── 4 · la capa de abajo: paquetes, membresías e invitaciones ────────────────
+
+-- Un `guest` no edita desde una fila de proyecto aunque la tenga (p. ej. un
+-- editor bajado a invitado): ni `edit:project_meta` ni `edit:performance`. El
+-- invitado de un bolo no cambia: su acceso vive en la membresía de bolo, que
+-- aquí no se mira (ADR-142), y en ese nivel no hay paquetes que editen.
+CREATE OR REPLACE FUNCTION private.model_has_permission(p_project_id uuid, p_perm text, p_user_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  SELECT CASE
+    WHEN p_perm = 'read:money'        THEN private.model_has_facet(p_project_id, 'diners',    'view', p_user_id)
+    WHEN p_perm = 'edit:money'        THEN private.model_has_facet(p_project_id, 'diners',    'edit', p_user_id)
+    WHEN p_perm = 'read:conversation' THEN private.model_has_facet(p_project_id, 'converses', 'view', p_user_id)
+    WHEN p_perm = 'edit:conversation' THEN private.model_has_facet(p_project_id, 'converses', 'edit', p_user_id)
+    WHEN p_perm IN ('read:performance', 'edit:performance', 'edit:project_meta') THEN
+      p_user_id IS NOT NULL AND EXISTS (
+        SELECT 1
+        FROM public.project p
+        JOIN public.membership w
+          ON w.level = 'workspace'
+         AND w.workspace_id = p.workspace_id
+         AND w.user_id = p_user_id
+         AND w.accepted_at IS NOT NULL
+        WHERE p.id = p_project_id
+          AND p.deleted_at IS NULL
+          AND (
+            w.workspace_role IN ('owner', 'admin')
+            OR EXISTS (
+              SELECT 1
+              FROM public.membership m
+              WHERE m.level = 'project'
+                AND m.project_id = p.id
+                AND m.user_id = p_user_id
+                AND m.accepted_at IS NOT NULL
+                AND CASE p_perm
+                      WHEN 'read:performance'  THEN true
+                      -- 229 (ADR-334): un invitado nunca edita el espectáculo
+                      -- desde una fila de proyecto (sólo Coordinació y Direcció
+                      -- editan en ese nivel, y no se dan a un invitado).
+                      WHEN 'edit:performance'  THEN m.container_verb = 'edit' AND w.workspace_role <> 'guest'
+                      WHEN 'edit:project_meta' THEN m.can_edit_meta AND w.workspace_role <> 'guest'
+                    END
+            )
+          )
+      )
+    ELSE private.unknown_permission(p_perm)
+  END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.grant_container_preset(p_level container_level, p_container_id uuid, p_user_id uuid, p_preset text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := public.current_user_id();
+  v_ws     uuid;
+  v_id     uuid;
+  v_role   public.membership_role;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT c.workspace_id INTO v_ws
+  FROM private.container_chain(p_level, p_container_id) c
+  WHERE c.level = p_level;
+  IF v_ws IS NULL THEN
+    RAISE EXCEPTION 'container not found' USING ERRCODE = '42501';
+  END IF;
+
+  IF NOT private.can_grant_preset(p_level, p_container_id, p_preset, v_caller) THEN
+    RAISE EXCEPTION 'you can only grant what you hold' USING ERRCODE = '42501';
+  END IF;
+  IF NOT private.model_has_workspace_role(v_ws, p_user_id) THEN
+    RAISE EXCEPTION 'grantee is not a member of this workspace' USING ERRCODE = '42501';
+  END IF;
+
+  -- 229 (ADR-334): en un espectáculo, un invitado no da nada (aunque le quede
+  -- una fila de editor); dar un paquete que edita o cambiar una membresía que
+  -- edita lo hace sólo el admin o Direcció; nunca a un invitado, y el último
+  -- con Direcció no se baja.
+  IF p_level = 'project'
+     AND private.model_has_workspace_role(v_ws, v_caller, ARRAY['guest']::public.membership_role[]) THEN
+    RAISE EXCEPTION 'a guest does not grant in a project' USING ERRCODE = '42501';
+  END IF;
+  IF p_level = 'project' AND (
+       EXISTS (SELECT 1 FROM public.access_preset ap WHERE ap.key = p_preset AND ap.can_edit_meta)
+       OR EXISTS (SELECT 1 FROM public.membership m
+                  WHERE m.level = 'project' AND m.project_id = p_container_id
+                    AND m.user_id = p_user_id AND m.can_edit_meta)) THEN
+    IF NOT private.can_grant_project_editor(p_container_id, v_caller) THEN
+      RAISE EXCEPTION 'only an admin or Direcció of this project grants editing' USING ERRCODE = '42501';
+    END IF;
+    IF EXISTS (SELECT 1 FROM public.access_preset ap WHERE ap.key = p_preset AND ap.can_edit_meta)
+       AND private.model_has_workspace_role(v_ws, p_user_id, ARRAY['guest']::public.membership_role[]) THEN
+      RAISE EXCEPTION 'a guest does not edit a project' USING ERRCODE = '42501';
+    END IF;
+    IF p_preset <> 'direccio' THEN
+      PERFORM private.guard_last_project_director(p_container_id, p_user_id, v_caller);
+    END IF;
+  END IF;
+
+  -- En el espacio el paquete se traduce al rol (plan § 8.5): Direcció es admin
+  -- (ADR-100 §4); cualquier otro quita admin. Sin facetas de espacio.
+  IF p_level = 'workspace' THEN
+    SELECT m.id, m.workspace_role INTO v_id, v_role
+    FROM public.membership m
+    WHERE m.level = 'workspace' AND m.workspace_id = v_ws AND m.user_id = p_user_id;
+    IF v_role = 'owner' THEN
+      RAISE EXCEPTION 'owner transfer is a separate operation' USING ERRCODE = '42501';
+    END IF;
+    UPDATE public.membership
+    SET workspace_role = CASE
+          WHEN p_preset = 'direccio' THEN 'admin'::public.membership_role
+          WHEN workspace_role = 'admin' THEN 'member'::public.membership_role
+          ELSE workspace_role
+        END
+    WHERE id = v_id;
+    RETURN v_id;
+  END IF;
+
+  SELECT m.id INTO v_id FROM public.membership m
+  WHERE m.level = p_level AND m.user_id = p_user_id
+    AND private.membership_container_id(m) = p_container_id;
+
+  IF v_id IS NULL THEN
+    INSERT INTO public.membership (workspace_id, level, project_id, line_id, bolo_id, performance_id,
+                                   user_id, container_verb, accepted_at, invited_by)
+    VALUES (v_ws, p_level,
+            CASE WHEN p_level = 'project' THEN p_container_id END,
+            CASE WHEN p_level = 'line' THEN p_container_id END,
+            CASE WHEN p_level = 'bolo' THEN p_container_id END,
+            CASE WHEN p_level = 'performance' THEN p_container_id END,
+            p_user_id,
+            (SELECT ap.container_verb FROM public.access_preset ap WHERE ap.key = p_preset),
+            now(), v_caller)
+    RETURNING id INTO v_id;
+  ELSIF NOT private.can_manage_membership(v_id, v_caller) THEN
+    RAISE EXCEPTION 'you can only change what you could have granted' USING ERRCODE = '42501';
+  END IF;
+
+  PERFORM private.expand_preset(v_id, p_preset, v_caller);
+  RETURN v_id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.revoke_membership(p_membership_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := public.current_user_id();
+  v_m      public.membership;
+BEGIN
+  SELECT * INTO v_m FROM public.membership WHERE id = p_membership_id;
+  IF v_caller IS NULL OR v_m.id IS NULL OR NOT private.can_manage_membership(v_m.id, v_caller) THEN
+    RAISE EXCEPTION 'membership not found' USING ERRCODE = '42501';
+  END IF;
+  IF v_m.level = 'workspace' THEN
+    RAISE EXCEPTION 'a workspace membership is revoked with revoke_workspace_member' USING ERRCODE = '22023';
+  END IF;
+  -- 229 (ADR-334): quitar a quien edita un espectáculo, sólo el admin o
+  -- Direcció (un invitado no quita nada en un espectáculo); y el último con
+  -- Direcció no se quita.
+  IF v_m.level = 'project' AND (v_m.can_edit_meta
+       OR private.model_has_workspace_role(v_m.workspace_id, v_caller, ARRAY['guest']::public.membership_role[])) THEN
+    IF NOT private.can_grant_project_editor(v_m.project_id, v_caller) THEN
+      RAISE EXCEPTION 'membership not found' USING ERRCODE = '42501';
+    END IF;
+    PERFORM private.guard_last_project_director(v_m.project_id, v_m.user_id, v_caller);
+  END IF;
+  DELETE FROM public.membership WHERE id = v_m.id;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.create_workspace_invitation(p_workspace_id uuid, p_email text, p_role membership_role DEFAULT 'guest'::membership_role, p_project_id uuid DEFAULT NULL::uuid, p_project_role_code text DEFAULT NULL::text, p_expires_days integer DEFAULT 7, p_project_preset text DEFAULT NULL::text)
+ RETURNS TABLE(id uuid, email text, role membership_role, project_id uuid, project_role_code text, expires_at timestamp with time zone, token text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := (SELECT public.current_user_id());
+  v_email text := lower(btrim(p_email));
+  v_token text;
+  v_invitation public.workspace_invitation%ROWTYPE;
+BEGIN
+  IF v_caller IS NULL OR NOT public.is_workspace_admin(p_workspace_id) THEN
+    RAISE EXCEPTION 'workspace admin required' USING ERRCODE = '42501';
+  END IF;
+  IF v_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' THEN
+    RAISE EXCEPTION 'valid email required' USING ERRCODE = '22023';
+  END IF;
+  IF p_role = 'owner' THEN
+    RAISE EXCEPTION 'owner transfer is a separate operation' USING ERRCODE = '22023';
+  END IF;
+  IF p_expires_days < 1 OR p_expires_days > 30 THEN
+    RAISE EXCEPTION 'expiry must be between 1 and 30 days' USING ERRCODE = '22023';
+  END IF;
+  IF (p_project_id IS NULL) <> (p_project_role_code IS NULL) THEN
+    RAISE EXCEPTION 'project and project role must be supplied together'
+      USING ERRCODE = '22023';
+  END IF;
+  IF p_project_preset IS NOT NULL AND (
+       p_project_id IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.access_preset ap WHERE ap.key = p_project_preset)
+     ) THEN
+    RAISE EXCEPTION 'project preset needs a project and must exist' USING ERRCODE = '22023';
+  END IF;
+  -- 229 (ADR-334): un invitado no entra con Coordinació ni Direcció.
+  IF p_role = 'guest' AND EXISTS (
+    SELECT 1 FROM public.access_preset ap WHERE ap.key = p_project_preset AND ap.can_edit_meta
+  ) THEN
+    RAISE EXCEPTION 'a guest does not edit a project' USING ERRCODE = '22023';
+  END IF;
+  IF p_project_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM public.project p
+    JOIN public.workspace_role wr
+      ON wr.workspace_id = p.workspace_id
+     AND wr.code = p_project_role_code
+     AND wr.archived_at IS NULL
+    WHERE p.id = p_project_id
+      AND p.workspace_id = p_workspace_id
+      AND p.deleted_at IS NULL
+  ) THEN
+    RAISE EXCEPTION 'project role does not belong to this workspace'
+      USING ERRCODE = '22023';
+  END IF;
+
+  UPDATE public.workspace_invitation wi
+  SET revoked_at = now()
+  WHERE wi.workspace_id = p_workspace_id
+    AND lower(wi.email::text) = v_email
+    AND wi.accepted_at IS NULL
+    AND wi.revoked_at IS NULL;
+
+  v_token := replace(replace(rtrim(encode(gen_random_bytes(32), 'base64'), '='), '+', '-'), '/', '_');
+  INSERT INTO public.workspace_invitation (
+    workspace_id, email, role, project_id, project_role_code, project_preset, token_hash,
+    invited_by, expires_at
+  ) VALUES (
+    p_workspace_id, v_email, p_role, p_project_id, p_project_role_code,
+    CASE WHEN p_project_id IS NOT NULL THEN coalesce(p_project_preset, 'minim') END,
+    encode(digest(v_token, 'sha256'), 'hex'), v_caller,
+    now() + make_interval(days => p_expires_days)
+  )
+  RETURNING * INTO v_invitation;
+
+  RETURN QUERY SELECT
+    v_invitation.id,
+    v_invitation.email::text,
+    v_invitation.role,
+    v_invitation.project_id,
+    v_invitation.project_role_code,
+    v_invitation.expires_at,
+    v_token;
+END;
+$function$;
+
+-- ── 5 · tareas y notas: sólo de lo que quien escribe ve, y de su espacio ────
 CREATE OR REPLACE FUNCTION public.create_task(p_title text, p_note text DEFAULT NULL::text, p_due_at date DEFAULT NULL::date, p_from_at date DEFAULT NULL::date, p_lead_days integer DEFAULT NULL::integer, p_workspace_id uuid DEFAULT NULL::uuid, p_project_id uuid DEFAULT NULL::uuid, p_line_id uuid DEFAULT NULL::uuid, p_performance_id uuid DEFAULT NULL::uuid, p_conversation_id uuid DEFAULT NULL::uuid)
  RETURNS task
  LANGUAGE plpgsql
@@ -374,9 +712,10 @@ BEGIN
   END IF;
 
   -- 20261022150000: un guest no crea tareas (no las lee).
-  -- 227 (ADR-334): y nadie cuelga una tarea de lo que no ve.
+  -- 229 (ADR-334): y nadie cuelga una tarea de lo que no ve.
   IF v_workspace_id IS NULL OR NOT public.is_workspace_internal_member(v_workspace_id)
-     OR NOT private.caller_sees_anchor(p_project_id, p_line_id, p_performance_id, NULL) THEN
+     OR NOT private.caller_sees_anchor(v_workspace_id, p_project_id, p_line_id, p_performance_id,
+                                       NULL, p_conversation_id, NULL) THEN
     -- Not-found and no-membership collapse (no existence oracle).
     RAISE EXCEPTION 'parent not found' USING ERRCODE = '42501';
   END IF;
@@ -456,9 +795,10 @@ BEGIN
       USING ERRCODE = '22023';
   END IF;
 
-  -- 227 (ADR-334): nadie cuelga una nota de lo que no ve.
+  -- 229 (ADR-334): nadie cuelga una nota de lo que no ve.
   IF v_workspace_id IS NULL OR NOT public.is_workspace_member(v_workspace_id)
-     OR NOT private.caller_sees_anchor(p_project_id, p_line_id, p_performance_id, p_date_id) THEN
+     OR NOT private.caller_sees_anchor(v_workspace_id, p_project_id, p_line_id, p_performance_id,
+                                       p_date_id, NULL, p_person_id) THEN
     RAISE EXCEPTION 'anchor not found' USING ERRCODE = '42501';
   END IF;
 
@@ -475,14 +815,58 @@ BEGIN
 END;
 $function$;
 
--- La otra puerta: INSERT directo por PostgREST.
+CREATE OR REPLACE FUNCTION public.delete_task(p_task_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  v_caller uuid := public.current_user_id();
+  v_task   public.task;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT * INTO v_task
+  FROM public.task
+  WHERE id = p_task_id AND deleted_at IS NULL;
+
+  -- 20261022150000: un guest no borra tareas.
+  -- 229 (ADR-334): ni nadie la de lo que no ve.
+  IF v_task.id IS NULL OR NOT public.is_workspace_internal_member(v_task.workspace_id)
+     OR NOT private.caller_sees_anchor(v_task.workspace_id, v_task.project_id, v_task.line_id,
+                                       v_task.performance_id, NULL, v_task.conversation_id, NULL) THEN
+    -- Not-found and no-membership collapse (no existence oracle).
+    RAISE EXCEPTION 'task not found' USING ERRCODE = '42501';
+  END IF;
+
+  UPDATE public.task SET deleted_at = now()
+  WHERE id = p_task_id AND deleted_at IS NULL;
+END;
+$function$;
+
+-- La otra puerta: INSERT y UPDATE directos por PostgREST.
 DROP POLICY IF EXISTS task_insert ON public.task;
 CREATE POLICY task_insert ON public.task FOR INSERT TO authenticated
   WITH CHECK (
     workspace_id = public.current_workspace_id()
     AND public.is_workspace_internal_member(workspace_id)
     AND created_by = (SELECT public.current_user_id())
-    AND private.caller_sees_anchor(project_id, line_id, performance_id, NULL)
+    AND private.caller_sees_anchor(workspace_id, project_id, line_id, performance_id, NULL, conversation_id, NULL)
+  );
+
+DROP POLICY IF EXISTS task_update ON public.task;
+CREATE POLICY task_update ON public.task FOR UPDATE TO authenticated
+  USING (
+    deleted_at IS NULL
+    AND public.is_workspace_internal_member(workspace_id)
+    AND private.caller_sees_anchor(workspace_id, project_id, line_id, performance_id, NULL, conversation_id, NULL)
+  )
+  WITH CHECK (
+    public.is_workspace_internal_member(workspace_id)
+    AND private.caller_sees_anchor(workspace_id, project_id, line_id, performance_id, NULL, conversation_id, NULL)
   );
 
 DROP POLICY IF EXISTS note_insert ON public.note;
@@ -491,10 +875,23 @@ CREATE POLICY note_insert ON public.note FOR INSERT TO authenticated
     workspace_id = public.current_workspace_id()
     AND public.is_workspace_member(workspace_id)
     AND author_id = (SELECT public.current_user_id())
-    AND private.caller_sees_anchor(project_id, line_id, performance_id, date_id)
+    AND private.caller_sees_anchor(workspace_id, project_id, line_id, performance_id, date_id, NULL, person_id)
   );
 
--- ── 5 · project_editors: quién edita, y si quien mira puede ──────────────────
+DROP POLICY IF EXISTS note_update ON public.note;
+CREATE POLICY note_update ON public.note FOR UPDATE TO authenticated
+  USING (
+    deleted_at IS NULL
+    AND author_id = (SELECT public.current_user_id())
+    AND public.is_workspace_member(workspace_id)
+  )
+  WITH CHECK (
+    author_id = (SELECT public.current_user_id())
+    AND public.is_workspace_member(workspace_id)
+    AND private.caller_sees_anchor(workspace_id, project_id, line_id, performance_id, date_id, NULL, person_id)
+  );
+
+-- ── 6 · project_editors: quién edita, y si quien mira puede ──────────────────
 CREATE OR REPLACE FUNCTION public.project_editors(p_project_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -502,11 +899,13 @@ CREATE OR REPLACE FUNCTION public.project_editors(p_project_id uuid)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 DECLARE
-  v_caller     uuid := public.current_user_id();
-  v_ws         uuid;
-  v_can_grant  boolean;
-  v_editors    jsonb;
-  v_candidates jsonb;
+  v_caller       uuid := public.current_user_id();
+  v_ws           uuid;
+  v_can_grant    boolean;
+  v_caller_admin boolean;
+  v_last_me      boolean;
+  v_editors      jsonb;
+  v_candidates   jsonb;
 BEGIN
   SELECT p.workspace_id INTO v_ws
   FROM public.project p WHERE p.id = p_project_id AND p.deleted_at IS NULL;
@@ -516,9 +915,14 @@ BEGIN
   END IF;
 
   v_can_grant := private.can_grant_project_editor(p_project_id, v_caller);
+  v_caller_admin := private.model_has_workspace_role(v_ws, v_caller, ARRAY['owner', 'admin']::public.membership_role[]);
+  -- El último con Direcció no se puede quitar a sí mismo.
+  v_last_me := v_can_grant AND NOT v_caller_admin
+               AND NOT private.other_project_director(p_project_id, v_caller);
 
   -- Cada miembro del espacio con lo que tiene en este espectáculo: los que lo
-  -- editan, y (sólo a quien puede dar el derecho) a quién se le puede dar.
+  -- editan (y un invitado con fila de editor, para poder quitársela), y (sólo
+  -- a quien puede dar el derecho) a quién se le puede dar.
   WITH people AS (
     SELECT w.user_id, w.workspace_role, m.id AS membership_id, m.preset,
            coalesce(m.can_edit_meta, false) AS edits_show,
@@ -540,10 +944,15 @@ BEGIN
       'via', CASE WHEN e.is_admin THEN 'space' ELSE 'show' END,
       'workspace_role', e.workspace_role,
       'preset', e.preset,
+      -- Lo que de verdad puede: un invitado con fila no edita; da permiso quien
+      -- tiene el techo de Direcció.
+      'edits', e.is_admin OR e.workspace_role <> 'guest',
+      'grants', e.is_admin OR private.can_grant_project_editor(p_project_id, e.user_id),
       'is_me', e.user_id = v_caller,
       'can_remove', v_can_grant AND NOT e.is_admin
+                    AND NOT (e.user_id = v_caller AND v_last_me)
                     AND private.can_manage_membership(e.membership_id, v_caller)
-    ) ORDER BY e.is_admin DESC, e.preset = 'direccio' DESC, e.name NULLS LAST, e.user_id)
+    ) ORDER BY e.is_admin DESC, coalesce(e.preset = 'direccio', false) DESC, e.name NULLS LAST, e.user_id)
     FILTER (WHERE e.is_admin OR e.edits_show), '[]'::jsonb),
     coalesce(jsonb_agg(jsonb_build_object(
       'user_id', e.user_id,
@@ -568,7 +977,7 @@ $function$;
 REVOKE ALL ON FUNCTION public.project_editors(uuid) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.project_editors(uuid) TO authenticated;
 
--- ── 6 · set_project_editor: dar o quitar el derecho ──────────────────────────
+-- ── 7 · set_project_editor: dar o quitar el derecho ──────────────────────────
 CREATE OR REPLACE FUNCTION public.set_project_editor(p_project_id uuid, p_user_id uuid, p_preset text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -579,6 +988,7 @@ DECLARE
   v_caller uuid := public.current_user_id();
   v_ws     uuid;
   v_role   public.membership_role;
+  v_row    uuid;
 BEGIN
   IF v_caller IS NULL THEN
     RAISE EXCEPTION 'authentication required' USING ERRCODE = '42501';
@@ -598,19 +1008,36 @@ BEGIN
   FROM public.membership w
   WHERE w.level = 'workspace' AND w.workspace_id = v_ws AND w.user_id = p_user_id
     AND w.accepted_at IS NOT NULL;
-  -- Un invitado de bolo nunca edita el espectáculo.
-  IF v_role IS NULL OR v_role = 'guest' THEN
+  IF v_role IS NULL THEN
     RAISE EXCEPTION 'grantee is not a member of this workspace' USING ERRCODE = '42501';
+  END IF;
+  -- Un invitado nunca edita el espectáculo; si tiene fila de editor (lo
+  -- bajaron a invitado), sólo se le quita.
+  IF v_role = 'guest' AND p_preset <> 'equip' THEN
+    RAISE EXCEPTION 'a guest does not edit a project' USING ERRCODE = '42501';
   END IF;
   IF v_role IN ('owner', 'admin') THEN
     RAISE EXCEPTION 'an owner or admin already edits every project' USING ERRCODE = '22023';
   END IF;
-  IF p_preset = 'equip' AND NOT EXISTS (
-    SELECT 1 FROM public.membership m
-    WHERE m.level = 'project' AND m.project_id = p_project_id AND m.user_id = p_user_id
-      AND m.can_edit_meta
-  ) THEN
-    RAISE EXCEPTION 'not an editor of this project' USING ERRCODE = '22023';
+
+  SELECT m.id INTO v_row
+  FROM public.membership m
+  WHERE m.level = 'project' AND m.project_id = p_project_id AND m.user_id = p_user_id
+    AND m.can_edit_meta;
+  IF p_preset = 'equip' THEN
+    IF v_row IS NULL THEN
+      RAISE EXCEPTION 'not an editor of this project' USING ERRCODE = '22023';
+    END IF;
+    PERFORM private.guard_last_project_director(p_project_id, p_user_id, v_caller);
+    -- Quitar es quitar: fuera los ajustes a mano que den más que Equip.
+    DELETE FROM public.membership_facet mf
+    WHERE mf.membership_id = v_row AND mf.source = 'override'
+      AND NOT EXISTS (
+        SELECT 1
+        FROM public.access_preset_facet pf
+        JOIN public.facet f ON f.key = pf.facet_key AND f.workspace_id IS NULL
+        WHERE pf.preset_key = 'equip' AND f.id = mf.facet_id
+          AND (pf.verb = mf.verb OR pf.verb = 'edit'));
   END IF;
 
   -- El techo del delegante y quién puede cambiar una membresía ajena.
@@ -620,3 +1047,12 @@ $function$;
 
 REVOKE ALL ON FUNCTION public.set_project_editor(uuid, uuid, text) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.set_project_editor(uuid, uuid, text) TO authenticated;
+
+-- ── 8 · project: sin escrituras directas ─────────────────────────────────────
+-- La app crea por `create_project` y edita por `update_project` (SECURITY
+-- DEFINER); el Worker de colaboración escribe `notes` con la service role. El
+-- UPDATE directo de PostgREST dejaba a Coordinació cambiar `status` y `slug`,
+-- que `update_project` excluye a propósito, y el INSERT directo creaba un
+-- espectáculo sin Direcció para quien lo crea. Las políticas `project_insert`
+-- y `project_update` quedan sin puerta que guardar.
+REVOKE INSERT, UPDATE, DELETE ON public.project FROM authenticated, anon;
