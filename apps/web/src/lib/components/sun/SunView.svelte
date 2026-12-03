@@ -16,10 +16,10 @@
   import { tHere, type Locale } from '$lib/i18n';
   import { hourMark, timeInTz } from '$lib/datetime';
   import {
-    apart,
     bearingFrom,
     defaultStart,
     glareSector,
+    placeLabels,
     polar,
     readSun,
     sunArc,
@@ -30,6 +30,8 @@
     SUNSET_ALT,
     wholeHours,
     windOf,
+    type Box,
+    type PlanLabel,
     type SunRead,
   } from '$lib/sun';
   import BlockHead from '$lib/components/BlockHead.svelte';
@@ -194,18 +196,29 @@
       : [],
   );
   let drawnMarks = $derived(marks.filter((m) => m.drawn).map((m) => ({ ...m, ...polar({ ...m, altitude: Math.max(0, m.altitude) }, R) })));
-  // The words on the plan: each moment with its hour, then the arc's ends; one that would sit on another is left to the list.
+  // The words on the plan: each moment with its hour, then the arc's ends, around «Público» and «Escena»
+  // (written first); one that fits nowhere is left to the list. Sizes in the plan's units (its font is 11).
+  const CHAR = { mono: 6.7, sans: 6 };
+  const LINE = 11;
   let planLabels = $derived.by(() => {
-    const items: Array<{ key: string; x: number; y: number; text: string }> = [];
+    const items: Array<PlanLabel & { text: string }> = [];
     const place = (key: string, p: { x: number; y: number }, text: string) => {
       // Toward the centre from a point near the rim, outward from one near the zenith.
       const r = Math.hypot(p.x, p.y) || 1;
       const k = r > 40 ? -12 / r : 12 / r;
-      items.push({ key, x: p.x + p.x * k, y: p.y + p.y * k + 3, text });
+      const x = p.x + p.x * k;
+      items.push({ key, x, y: p.y + p.y * k + 3, w: text.length * CHAR.mono, h: LINE, anchor: x < 0 ? 'start' : 'end', text });
     };
     for (const m of drawnMarks) place(`m${m.at}`, m, `${t(`sun.${m.key}`, locale)} ${hm(m.at)}`);
-    for (const s of [arc[0], arc[arc.length - 1]]) if (s) place(`a${s.at}`, polar(s, R), hm(s.at));
-    return apart(items, 13);
+    // An end of the arc that is a moment already («Carga 17h») does not say its hour twice.
+    for (const s of [arc[0], arc[arc.length - 1]]) if (s && !drawnMarks.some((m) => hm(m.at) === hm(s.at))) place(`a${s.at}`, polar(s, R), hm(s.at));
+    const word = (p: { x: number; y: number }, text: string): Box => {
+      const half = (text.length * CHAR.sans) / 2;
+      return [p.x - half, p.y - LINE / 2, p.x + half, p.y + LINE / 2];
+    };
+    const taken =
+      shownFacing == null ? [] : [word(figure.crowdWord, t('sun.audience', locale)), word(figure.stageWord, t('sun.stage', locale))];
+    return placeLabels(items, taken, [-118, -118, 118, 118]);
   });
   let disc = $derived(read && isUp(read.sun.altitude) ? polar(read.sun, R) : null);
 
@@ -371,7 +384,7 @@
           <circle class="sun__mark" class:is-start={m.key === 'start'} class:is-set={m.key === 'set'} cx={m.x} cy={m.y} r="3.2" />
         {/each}
         {#each planLabels as l (l.key)}
-          <text class="sun__label" x={l.x} y={l.y} text-anchor={l.x < 0 ? 'start' : 'end'}>{l.text}</text>
+          <text class="sun__label" x={l.x} y={l.y} text-anchor={l.anchor}>{l.text}</text>
         {/each}
       </svg>
     </div>

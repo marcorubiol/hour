@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  apart,
+  placeLabels,
   bearingFrom,
   bearingGap,
   defaultStart,
@@ -268,8 +268,20 @@ describe('the marks', () => {
     expect(d).not.toContain('L0 0');
   });
 
-  it('drops a label sitting on another', () => {
-    expect(apart([{ x: 0, y: 0 }, { x: 4, y: 3 }, { x: 30, y: 0 }], 12)).toEqual([{ x: 0, y: 0 }, { x: 30, y: 0 }]);
+  it('turns a label off a word already written, moves it a line, and drops one that fits nowhere', () => {
+    const l = (key: string, x: number, y: number, anchor: 'start' | 'end') => ({ key, x, y, w: 40, h: 10, anchor });
+    const plan: [number, number, number, number] = [-100, -100, 100, 100];
+    // «Escena» at x 5..40, y −5..5: «Inicio» starting at x 5 would cover it, so it ends there instead.
+    expect(placeLabels([l('inicio', 3, 4, 'start')], [[5, -5, 40, 5]], plan)).toEqual([l('inicio', 3, 4, 'end')]);
+    // Both sides taken on its line: a line up.
+    expect(placeLabels([l('a', 0, 4, 'start')], [[-45, -5, 45, 5]], plan)).toEqual([l('a', 0, -8, 'start')]);
+    // Two labels that would touch («21h25Puesta»): the second moves.
+    const [a, b] = placeLabels([l('a', 0, 0, 'end'), l('b', 1, 0, 'start'), l('c', 1, 0, 'start')], [], plan);
+    expect([a, b]).toEqual([l('a', 0, 0, 'end'), l('b', 1, -12, 'start')]);
+    // Never out of the plan.
+    expect(placeLabels([l('rim', 90, 0, 'start')], [], plan)).toEqual([l('rim', 90, 0, 'end')]);
+    // Hemmed in everywhere: left to the list.
+    expect(placeLabels([l('x', 0, 4, 'start')], [[-60, -30, 60, 30]], plan)).toEqual([]);
   });
 });
 

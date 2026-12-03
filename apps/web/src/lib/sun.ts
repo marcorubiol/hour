@@ -341,12 +341,42 @@ export function glareSector(facing: number, r: number): string {
   return `M${at(a, r)} A${r} ${r} 0 0 1 ${at(b, r)} L${at(b, inner)} A${inner.toFixed(1)} ${inner.toFixed(1)} 0 0 0 ${at(a, inner)} Z`;
 }
 
+/** A box on the plan: left, top, right, bottom (y down, as SVG). */
+export type Box = [number, number, number, number];
+
+export interface PlanLabel {
+  key: string;
+  /** Where the text starts (`start`) or ends (`end`), on its baseline. */
+  x: number;
+  y: number;
+  /** Its size on the plan. */
+  w: number;
+  h: number;
+  anchor: 'start' | 'end';
+}
+
+const boxOf = (l: PlanLabel): Box => (l.anchor === 'start' ? [l.x, l.y - l.h, l.x + l.w, l.y] : [l.x - l.w, l.y - l.h, l.x, l.y]);
+/** Two boxes closer than `pad`: words that touch read as one («21h25Puesta»). */
+const meet = (a: Box, b: Box, pad: number) => a[0] < b[2] + pad && b[0] < a[2] + pad && a[1] < b[3] + pad && b[1] < a[3] + pad;
+const inside = (a: Box, b: Box) => a[0] >= b[0] && a[1] >= b[1] && a[2] <= b[2] && a[3] <= b[3];
+
 /**
- * Labels that do not sit on each other: in order, a label within `gap` of
- * one already kept is left out (the list below the plan still says it).
+ * Labels that sit neither on each other nor on what is already written
+ * (`taken`: the words «Público» and «Escena»), and inside `bounds`. In
+ * order, each is tried on its side, then turned to the other, then a line
+ * above or below; one that fits nowhere is left to the list below the
+ * plan, which still says it.
  */
-export function apart<T extends { x: number; y: number }>(labels: T[], gap: number): T[] {
+export function placeLabels<T extends PlanLabel>(labels: T[], taken: Box[], bounds: Box, pad = 2): T[] {
+  const boxes = [...taken];
   const kept: T[] = [];
-  for (const l of labels) if (!kept.some((k) => Math.hypot(k.x - l.x, k.y - l.y) < gap)) kept.push(l);
+  for (const l of labels) {
+    const other = l.anchor === 'start' ? 'end' : 'start';
+    const tries = [0, -(l.h + pad), l.h + pad].flatMap((dy) => [{ ...l, y: l.y + dy }, { ...l, y: l.y + dy, anchor: other }] as T[]);
+    const fit = tries.find((c) => inside(boxOf(c), bounds) && !boxes.some((b) => meet(b, boxOf(c), pad)));
+    if (!fit) continue;
+    boxes.push(boxOf(fit));
+    kept.push(fit);
+  }
   return kept;
 }
