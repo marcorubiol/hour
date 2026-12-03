@@ -6,7 +6,7 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
-- **El Tablero son rutas en paralelo, también en el móvil, 03-12** (tarea 228; ADR-336; en `main`, sin desplegar; sin migración; `CACHE_SCHEMA` sin cambios): el Tablero deja la rejilla horizontal de fichas y pasa a ser la Agenda plegada con una línea por espectáculo o por persona. Por espectáculo se ve qué días coinciden dos obras; por persona, quién está dónde, quién dobla (la barra partida en dos) y qué ausencia pisa una función. Cada persona sale una sola vez. En el móvil es la tercera vista: se dibujan las líneas que caben sin encoger la frase y el resto va tras «+N». Con un solo espectáculo a la vista abre por persona.
+- **El Tablero son rutas en paralelo, también en el móvil, 03-12** (tarea 228; ADR-336; en producción desde `effa1239`; sin migración; `CACHE_SCHEMA` sin cambios): el Tablero deja la rejilla horizontal de fichas y pasa a ser la Agenda plegada con una línea por espectáculo o por persona. Por espectáculo se ve qué días coinciden dos obras; por persona, quién está dónde, quién dobla (la barra partida en dos) y qué ausencia pisa una función. Cada persona sale una sola vez. En el móvil es la tercera vista: se dibujan las líneas que caben sin encoger la frase y el resto va tras «+N». Con un solo espectáculo a la vista abre por persona.
 
 - **Arreglos tras probar, 03-12** (en producción desde el 03-12, `cf810541`; sin migración): la tarjeta vacía de Hoy que cuenta los días dice «Lo siguiente», no «Hoy»; el sol y el interruptor «Al aire libre» salen también en la hoja de la función (antes sólo en la página completa).
 

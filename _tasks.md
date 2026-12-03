@@ -96,7 +96,7 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [x] 228 (en main 03-12) El Tablero como rutas en paralelo, también en el móvil (Marco eligió la A el 03-12; ADR-336; lámina en `build/coordination/planner-tramos/tablero/`): una línea por espectáculo o por persona sobre la Agenda plegada, cada persona una sola vez. Carril `claude/planner-tablero` (Opus); revisión de pantalla de Neon.
 - [ ] 229 En escritorio, el raíl «Siguiente» desborda su columna unos 29 px y pisa las pestañas (visto en la revisión del Mes; pasa igual en `main` antes de este bloque).
 - [ ] 230 Agenda: con dos ciudades el mismo día, el día de hoy salió abierto tres veces (visto con datos de prueba del E2E, 03-12); comprobar si es un fallo real.
-- [ ] 231 Marco: decidir qué hace el Tablero «por persona» cuando casi todos van a lo mismo (el caso normal): juntar a los que hacen lo mismo en una línea («reparto · 6») y dar línea propia solo a quien se distingue (recomendado; enmienda ADR-336 § 3), dejarlo con tope y «+N» como está, o quitar «por persona» del móvil.
+- [ ] 231 Tablero «por persona»: juntar a los que hacen lo mismo en una línea («reparto · 6») y dar línea propia solo a quien se distingue: quien no va, quien dobla o quien falta (decidido por Marco el 03-12; enmienda ADR-336 § 3). Primero la lámina (Neon, `build/coordination/planner-tramos/tablero/`); el ADR, al construir.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## El marco (Marco, 2026-12-03)
