@@ -1,63 +1,58 @@
 <script lang="ts">
   /**
-   * Month grid presentation for the Calendar lens — weeks × days with
-   * performance/date chips, day numbers, and the quiet per-day "+"
-   * affordance. Calendar v2 (ADR-072/076/078) adds the chip grammar
-   * (solid = commitment, outline = hold, dashed = possibility), travel
-   * direction chips, blackout/away bands and conflict day-marks with the
-   * clash-card popover. Pure presentation over already-scoped rows: the
-   * page owns the feeds, the pins filtering, the conflict engine and the
-   * i18n — this component owns bucketing + layout. Grid math stays in
-   * $lib/planner.
+   * THE MONTH IN A STRIP (ADR-332 § 3, tarea 219). No ruled grid: each week
+   * is its row of numbers in the serif and, under it, a lane. On the lane, a
+   * paper ficha per city over its days in a row (the show's mark and the
+   * city; on a wide screen the venue too), each day's hour under it in its
+   * column; the trip as an arrow in its day; a tour as the sunk tray behind
+   * its days, running on from one week to the next; the company closed
+   * hatched; the holes named where they start. Today is the one full piece:
+   * the cell of its number. The past dims piece by piece.
    *
-   * Class names keep the original `cal__` block from the calendar page —
-   * the e2e specs select `.cal__grid` / `.cal__weekday` (Svelte scoping
-   * keeps them collision-free anyway).
+   * Which tour is which is `planTours` ($lib/tour-strip), the Agenda's rule;
+   * the cut by week and the rows are `weekStrip` ($lib/month-strip). The
+   * page owns the feeds, the scope and the conflict engine; this draws.
    *
-   * Split (2026-07-24): the event types + pure day/label helpers live in
-   * $lib/month-events; everything that happens draws as `Slip`, and the
-   * clash popover is `ClashCard`. There is no second card grammar left in
-   * this file to fork from the first.
+   * «QUIÉN FALTA» (tarea 165): a person's absence is a bar between the
+   * numbers and the lane, with the calm face and the name, only while the
+   * reader asks. The clash is said ALWAYS (ADR-332 § 6): on the city's
+   * ficha, that day's hour in the clash signal with its rule, and its
+   * sentence under it («sáb · falta Pau Serra»); never colour alone.
+   *
+   * THE DAY OPENS IN PLACE under its week (ADR-249, 253), and the whole
+   * column is its door (ADR-299): the lane draws, the day cells under it
+   * take the pointer; the number is the one focusable control of the day.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import { bookingModeOf } from '$lib/booking-mode';
-  import { untrack, type Snippet } from 'svelte';
+  import { tick, untrack, type Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
   import type { Attachment } from 'svelte/attachments';
   import { isFreeSpace, longPress } from '$lib/cell-create';
   import { dayKeyInTz, monthUnderStrip } from '$lib/planner';
-  import { weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth } from '$lib/datetime';
+  import { weekdayLabels, localeMonthShort, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth, dualTime, hourMark, dayMonthLong } from '$lib/datetime';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
+  import Avatar from '$lib/components/Avatar.svelte';
   import { accentVarFor } from '$lib/utils/accent';
-  import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
-  import type { IdentitySibling } from '$lib/utils/identity';
-  import IdentityQuickPanel from '$lib/components/IdentityQuickPanel.svelte';
-  import { performanceStatusFamily, statusFootKey } from '$lib/performance';
-  import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
-  import { statusWord } from '$lib/planner';
-  import { dualTime } from '$lib/datetime';
+  import { marksInform } from '$lib/utils/identity';
+  import { workspacesQueryOptions } from '$lib/nav-queries';
+  import { performanceStatusFamily } from '$lib/performance';
+  import { timedStages } from '$lib/pulse';
+  import { primaryTripMode } from '$lib/travel-stage';
+  import { appLocale, appLocaleTag, t, type Voice } from '$lib/i18n';
+  import { planTours, tourMarks, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { mergeClosures, weekStrip, type StripPiece } from '$lib/month-strip';
+  import { freeRuns } from '$lib/agenda-tramos';
+  import { performanceMissing } from '$lib/record-missing';
+  import { urgentClaim } from '$lib/signal.svelte';
   import {
-    performanceSlip,
-    perfWorkspaceId,
-    dateSlip,
-    type Slip as SlipVM,
-    perfDayKey,
-    seriesDayMap,
-    isMultiDayRun,
-    dateDayKey,
-    deducedPhrase,
+    firmClash,
     formatMonthLabel,
-    perfInstant,
-    travelOriginFinder,
-    type ProjectLite,
-    type PerformanceEvent,
-    type DateEvent,
+    perfWorkspaceId,
     type BlackoutBandVM,
-    type AwayBandVM,
     type ClashVM,
+    type DateEvent,
+    type PerformanceEvent,
   } from '$lib/month-events';
-  import ClashCard from '$lib/components/planner/ClashCard.svelte';
-  import Slip from '$lib/components/planner/Slip.svelte';
 
   interface Props {
     /** THE CONTINUOUS MONTH (ADR-209): weeks Monday→Sunday across several
@@ -65,10 +60,11 @@
     rows: string[][];
     /** The month on screen — the grid's name for a screen reader. */
     shownMonth: { year: number; month: number };
-    /** Free runs of three nights or more (`gapWindows`): hatched, and
-        named on their first day. */
+    /** Closed holes (`closedGapWindows`): named on their first day. */
     gaps?: Array<{ from: string; to: string; nights: number }>;
-    gapLabel?: (nights: number) => string;
+    /** «3 días libres»; with `until`, «9 días libres hasta el 8 de enero». */
+    gapLabel?: (nights: number, until: string | null) => string;
+    /** «9 libres»: the same hole in a column too narrow for the sentence. */
     gapShortLabel?: (nights: number) => string;
     /** The paper's foot came into view: the page adds a month. */
     onReachEnd?: () => void;
@@ -78,411 +74,233 @@
     earlierLabel?: string;
     /** The month that holds the reader's eye changed (scrolling). */
     onMonthShown?: (m: { year: number; month: number }) => void;
-    /** The picked day's door, on a phone: «Día →». */
-    openDayWord?: string;
     /**
-     * THE DAY OPENS IN PLACE (ADR-249). On a phone, the picked day under its
-     * week is drawn by the page — the same «open day» the Agenda opens — and
-     * there is no door to a Day screen. `pick` is the day the page wants
-     * open (a date tapped in Hoy); `onPick` hears every pick, the first one
-     * (today) included, and a fold (null).
+     * THE DAY OPENS IN PLACE (ADR-249): the picked day under its week is
+     * drawn by the page, the same «open day» the Agenda opens. `pick` is the
+     * day the page wants open (a date tapped in Hoy); `onPick` hears every
+     * pick and a fold (null).
      */
     dayBody?: Snippet<[string]>;
     pick?: string | null;
     onPick?: (iso: string | null) => void;
-    /** Already scope-filtered rows — the grid only buckets and renders. */
+    /** Already scope-filtered rows. */
     performances: PerformanceEvent[];
     dates: DateEvent[];
-    /** Fallback slug for chip hrefs when a perf's workspace isn't resolvable. */
-    workspaceSlug: string;
+    /** The lines of kind `tour`: which tour is which (`planTours`). */
+    tourLines?: readonly TourLine[];
     /** Dims the grid while the page's feeds refetch. */
     loading?: boolean;
-    /** When given, a double click or a long press on a day's free space
-        (and `N` on a focused day) reports its ISO date. No «+» (ADR-299). */
+    /** A double click or a long press on a day's free space (and `N` on a
+        focused day) reports its ISO date. No «+» (ADR-299). */
     onDayCreate?: (isoDate: string) => void;
-    /** When given, date chips open — the page owns the edit dialog. */
-    onDateOpen?: (d: DateEvent, from?: Element) => void;
-    /**
-     * The day NUMBER is a door to that day's own drawing.
-     *
-     * The month answers «what is this month shaped like»; the moment you have
-     * found the day you were looking for, the next question is always «what
-     * does that day look like», and the number is the thing your eye is
-     * already on. Out-of-month numbers stay inert — they are orientation, and
-     * the sheet does not own days it is not drawing.
-     */
+    /** Without `dayBody` on a wide screen, a day opens here. */
     onDayOpen?: (isoDate: string) => void;
-    /** Stored blackouts to paint as day-cell bands (page-scoped VMs). */
+    /** Blackouts: the company's closures always, people's with «Quién falta». */
     blackouts?: BlackoutBandVM[];
-    /** Derived away bands — quieter than any blackout, display-only. */
-    aways?: AwayBandVM[];
-    /** Conflicts per ISO day — the day marks + clash-card popovers. */
+    /** Conflicts per ISO day: the clash said on its ficha. */
     clashesByDay?: Map<string, ClashVM[]>;
-    /**
-     * «QUIÉN FALTA» (tarea 165): the people's absences are not on the sheet
-     * until the reader asks. Off, a person's blackout draws nothing; on, it
-     * is a bar with the person's name over the days they are out. A company
-     * closure is not a person and draws either way.
-     */
+    /** «QUIÉN FALTA» (tarea 165): people's absences on the sheet. */
     showAbsences?: boolean;
-    /** The confirmed gigs a person with a written absence was booked on:
-        their monogram takes the red edge while «Quién falta» is on. */
-    absenceHitIds?: ReadonlySet<string>;
-    /** «compañía cerrada» / «cerrado» — the closure bar, long and short. */
+    /** «compañía cerrada» / «cerrado». */
     closedWord?: string;
     closedShortWord?: string;
     /** «+2 más» — the absences past the week's cap. */
     moreAbsentLabel?: (n: number) => string;
     /** BCP47/locale tag for weekday + month labels. */
     locale?: string;
-    /** i18n hooks — the page passes t()-backed fns; defaults follow the session language. */
     dateKindLabel?: (kind: string, voice?: Voice) => string;
-    /** Qué dice el número del día, que ES la puerta al Día. Sin nombre, un
-        número en una esquina no se lee como control ni lo anuncia un lector
-        de pantalla. */
+    /** What the day number says, which IS the door to the day. */
     openDayLabel?: (isoDate: string) => string;
-    /**
-     * The word on a card's FOOT — "confirmat", "1r hold", "proposat".
-     * EVERY card carries one: without it a confirmed gig is a row shorter
-     * than a hold, so the most important thing on the grid reads as the
-     * smallest (Marco, 2026-07-19). Holds show their rank — the family
-     * folds hold_1..3 into one SHAPE (ADR-072 §5), the rank is what is
-     * actually being decided between.
-     */
-    stateLabel?: (status: string) => string | null;
-    /** «more» — the word after the +N door on a full cell. */
-    moreLabel?: string;
-    /** «let go» — the word a released slip carries. */
-    releasedLabel?: string;
-    /** «expires Mon» — the deadline phrase, given the decide-by ISO day. */
-    expiresLabel?: (isoDay: string) => string;
-    /** The word a tour's bar opens with: «gira». */
+    /** The word a tour's tray opens with: «gira». */
     tourWord?: string;
   }
 
-  /** Defaults in the session's language; the page passes its own t(). */
   const L = appLocale();
 
   let {
     rows,
     shownMonth,
     gaps = [],
-    gapLabel = (n: number) => `${n} ${t('planner.stat_free', L)}`,
+    gapLabel = (n: number, until: string | null) =>
+      until ? t('planner.month_free_until', L, { n, day: dayMonthLong(until) }) : t('planner.agenda_free_days', L, { n }),
     gapShortLabel = (n: number) => t('planner.month_gap_short', L, { n }),
     onReachEnd,
     onReachStart,
     earlierLabel = t('planner.agenda_earlier', L),
     onMonthShown,
-    openDayWord = t('planner.view_day', L),
     dayBody,
     pick: pickWanted = null,
     onPick,
     performances,
     dates,
-    workspaceSlug,
+    tourLines = [],
     loading = false,
     onDayCreate,
-    onDateOpen,
     onDayOpen,
     blackouts = [],
-    aways = [],
     clashesByDay,
     showAbsences = false,
-    absenceHitIds,
     closedWord = t('planner.bar_closed', L),
     closedShortWord = t('planner.bar_closed_short', L),
     moreAbsentLabel = (n: number) => t('planner.bar_more_absent', L, { n }),
     locale = appLocaleTag(),
     dateKindLabel = (kind: string) => kind.replace(/_/g, ' '),
     openDayLabel = (iso: string) => t('planner.open_day', L, { day: formatDay(iso, { locale: appLocaleTag() }) }),
-    stateLabel = (status: string) => {
-      const key = statusFootKey(status);
-      return key ? t(key, L) : null;
-    },
-    moreLabel = t('planner.more_n', L),
-    releasedLabel = t('planner.released', L),
-    expiresLabel = (iso: string) => t('planner.expires_on', L, { day: `${iso.slice(8, 10)}/${iso.slice(5, 7)}` }),
     tourWord = t('planner.bar_tour', L),
   }: Props = $props();
-
-  // ── Identity quick-edit (ADR-081): a monogram click opens the editor at a
-  // fixed rect so it escapes the month cells' overflow:hidden. The event stays
-  // a link; the monogram intercepts its own click (preventDefault/stop).
-  let markPop = $state<{ project: ProjectLite; rect: DOMRect } | null>(null);
-  let markPopEl: HTMLElement | undefined = $state();
-  let markSiblings = $derived.by(() => {
-    const m = new Map<string, IdentitySibling>();
-    const add = (p: ProjectLite) =>
-      m.set(p.id, {
-        id: p.id,
-        initials: p.initials,
-        slug: p.slug,
-        name: p.name,
-        accent: p.accent,
-      });
-    for (const p of performances) if (p.project) add(p.project);
-    for (const d of dates) if (d.project) add(d.project);
-    return [...m.values()];
-  });
-  function openMark(e: MouseEvent, project: ProjectLite | null) {
-    if (!project) return;
-    e.preventDefault();
-    e.stopPropagation();
-    markPop = { project, rect: (e.currentTarget as HTMLElement).getBoundingClientRect() };
-  }
-  function markPopStyle(rect: DOMRect): string {
-    const w = 240;
-    const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
-    const left = Math.max(8, Math.min(rect.left, vw - w - 8));
-    return `top: ${rect.bottom + 4}px; left: ${left}px`;
-  }
-  $effect(() => {
-    if (!markPop) return;
-    const onDown = (e: MouseEvent) => {
-      if (!markPopEl?.contains(e.target as Node)) markPop = null;
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') markPop = null;
-    };
-    const t = setTimeout(() => document.addEventListener('mousedown', onDown), 0);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      clearTimeout(t);
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  });
 
   const viewerTz = viewerTimeZone();
   const todayIso = dayKeyInTz(new Date().toISOString(), viewerTz);
 
-  /** The state line: released says `let go`, a hold says its rank and its
-      deadline. A FIRM SHOW AND A PROPOSED ONE BOTH SAY NOTHING — the geometry
-      already carries them, and the `?` on the kind word carries the option. */
-  function slipState(sl: SlipVM): string | null {
-    if (sl.cert === 'released') return releasedLabel;
-    if (sl.cert === 'hold' && sl.hold) {
-      const rank = sl.hold.rank ? stateLabel(`hold_${sl.hold.rank}`) : stateLabel('hold');
-      if (!sl.hold.expires) return rank;
-      // THE MONTH SAYS THE WEEKDAY, NOT THE DATE. `hold · expires 25 jun` is
-      // 21 characters in a 76px box: it wrapped to two lines and then printed
-      // `HOLD · EXPIRES 25/0…`, clipping the one thing on a held card that is
-      // not a maybe. `hold · Thu` is nine, fits on one line, and is the more
-      // useful reading anyway — a deadline inside the next week is a weekday,
-      // and the full date is on the card and in the title.
-      return `${rank} · ${expiresLabel(sl.hold.expires)}`;
+  // A performance without a venue zone reads its workspace's (the Agenda's rule).
+  const workspacesQuery = createQuery(workspacesQueryOptions());
+  let workspaceTzById = $derived(new Map(($workspacesQuery.data?.items ?? []).map((w) => [w.id, w.timezone])));
+
+  // ── The rule: which tour is which (ADR-332 § 1), the Agenda's ─────────
+  /* A released show or a cancelled date makes no tour and draws nothing. */
+  let livePerfs = $derived(performances.filter((p) => performanceStatusFamily(p.status) !== 'released'));
+  let liveDates = $derived(dates.filter((d) => d.status !== 'cancelled'));
+  let plan = $derived.by(() => {
+    const { marks, names } = tourMarks({ performances: livePerfs, dates: liveDates, axis: null, viewerTz, me: null }, { tourLines, everyone: true });
+    return planTours(marks, names);
+  });
+  let closures = $derived(mergeClosures(blackouts.filter((b) => b.company)));
+  let perfById = $derived(new Map(livePerfs.map((p) => [p.id, p])));
+  let dateById = $derived(new Map(liveDates.map((d) => [d.id, d])));
+  /* Marks only when they inform (ADR-286): one show on the sheet says nothing by its mark. */
+  let marksShown = $derived(marksInform([...livePerfs.map((p) => p.project?.id), ...liveDates.map((d) => d.project?.id)]));
+
+  // ── What a mark reads: its row, its hour ─────────────────────────────
+  type Row = { key: string; sort: string; hour: string; held: boolean; perf: PerformanceEvent | null; date: DateEvent | null };
+  const held = (status: string) => {
+    const f = performanceStatusFamily(status);
+    return f === 'hold' || f === 'proposed';
+  };
+  function perfSort(p: PerformanceEvent): string {
+    if (!p.start_at) return '';
+    const tz = p.venue?.timezone ?? workspaceTzById.get(perfWorkspaceId(p) ?? '') ?? null;
+    return dualTime(p.start_at, tz, viewerTz).primary;
+  }
+  function dateSort(d: DateEvent): string {
+    if (!d.all_day) return dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
+    const leg = d.kind === 'travel_day' ? timedStages(d)[0] : undefined;
+    return leg?.depart_at ? dualTime(leg.depart_at, leg.depart_tz ?? d.venue?.timezone, viewerTz).primary : '';
+  }
+  function rowOf(m: TourMark): Row | null {
+    if (m.ref?.of === 'performance') {
+      const p = perfById.get(m.ref.id);
+      if (!p) return null;
+      const sort = perfSort(p);
+      return { key: `p:${p.id}`, sort, hour: hourMark(sort), held: held(p.status), perf: p, date: null };
+    }
+    if (m.ref?.of === 'date') {
+      const d = dateById.get(m.ref.id);
+      if (!d) return null;
+      // A whole-day row is where you are, not an hour; a trip leaves at its first leg, on its first day.
+      const sort = d.all_day && m.at == null && d.kind !== 'travel_day' ? '' : dateSort(d);
+      return { key: `d:${d.id}`, sort, hour: hourMark(sort), held: d.status === 'tentative', perf: null, date: d };
     }
     return null;
   }
-
-  // Same cache key the shell/nav keeps warm — resolves each chip's href to
-  // its own workspace (a perf can belong to a non-current one).
-  const workspacesQuery = createQuery(workspacesQueryOptions());
-  // 229 (ADR-334): the monogram opens the identity editor only on a show the
-  // reader edits (`/api/projects` says so per show); elsewhere it stays part
-  // of the slip, which opens the event.
-  const projectsQuery = createQuery(activeProjectsQueryOptions());
-  let editableProjects = $derived(
-    new Set(($projectsQuery.data?.items ?? []).filter((p) => p.can_edit).map((p) => p.id)),
-  );
-  let workspaceSlugById = $derived(
-    new Map(($workspacesQuery.data?.items ?? []).map((w) => [w.id, w.slug])),
-  );
-  let workspaceTzById = $derived(
-    new Map(($workspacesQuery.data?.items ?? []).map((w) => [w.id, w.timezone])),
-  );
-  /**
-   * ADR-002 — the hold convention this workspace follows. The month can show
-   * several workspaces at once, so the mode is resolved PER CHIP from its
-   * own project's workspace, never once for the whole view.
-   */
-  let workspaceModeById = $derived(
-    new Map(($workspacesQuery.data?.items ?? []).map((w) => [w.id, bookingModeOf(w)])),
-  );
-
-  /* ── ONE OBJECT, NOT TWO CHIPS (ADR-095 §0) ────────────────────────────
-     The cell renders `Slip`, and both primitives reach it through the same
-     normaliser. `PerfChip` and `DateChip` are both gone — the run of days
-     that was `DateChip`'s last excuse is a band now, not a stack of chips.
-
-     THE CELL CAPS AT THREE, and the rest becomes `+N more`. Without the cap
-     the row height is set by the fullest day, and that day can hold nine
-     things — so a quiet week could never look short, which is half of what
-     the month is for. */
-  /* Where a leg began: the one finder ($lib/month-events), the Agenda's too. */
-  let travelOrigin = $derived(travelOriginFinder(performances, dates, viewerTz));
-  let slipCtx = $derived({
-    workspaceSlug,
-    workspaceSlugById,
-    workspaceTzById,
-    workspaceModeById,
-    viewerTz,
-    kindLabel: (k: string) => dateKindLabel(k),
-    statusLabel: (s: string) => statusWord(s, L),
-    viewerTimeLabel: (time: string) => t('planner.viewer_time', L, { time }),
-    fallbackName: (voice: Voice) => t('create.type_performance', L, undefined, voice),
-    dualTime,
-    originOf: travelOrigin,
-  });
-
-  const CELL_CAP = 3;
-  /** On a phone: two monograms and a «+N» (ADR-209). */
-  const CELL_CAP_NARROW = 2;
-
-  /**
-   * The cell's contents in ONE ordered list, because a cap that only counts
-   * gigs is a cap that lets a day with four rehearsals grow anyway.
-   *
-   * Order is the running order of the day: things with an hour first, by the
-   * clock; things without an hour after them. A hold nobody has timed is the
-   * normal case, not an error, so it sorts last rather than to 00:00.
-   *
-   * A multi-day SERIES still renders through `DateChip` — it is a band, not a
-   * slip, and turning it into one element that spans columns is the next step.
-   */
-  function cellSlips(
-    perfs: PerformanceEvent[],
-    groups: DateEvent[][],
-    /** The picked day under its week lists the run's row of that day too:
-        there it is the day read whole, not the sheet. */
-    withRuns = false,
-  ): Array<{
-    key: string;
-    slip: SlipVM;
-    dateGroup?: DateEvent[];
-    dateRow?: DateEvent;
-    sortAt: string;
-  }> {
-    const out: Array<{
-      key: string;
-      slip: SlipVM;
-      dateGroup?: DateEvent[];
-      dateRow?: DateEvent;
-      sortAt: string;
-    }> = [];
-    for (const p of perfs) {
-      // Una tanda salió de la celda: ahora es la banda de la semana, dibujada
-      // UNA vez sobre los días que cubre. Sin esto se dibujaría dos veces.
-      // Y la ley que esto NO rompe: dos funciones DISTINTAS el mismo día
-      // siguen siendo dos cards — solo se va la que comparte serie.
-      if (!withRuns && isRun(p.series_id)) continue;
-      const slip = performanceSlip(p, slipCtx);
-      out.push({ key: p.id, slip, sortAt: perfInstant(p) ?? '~' });
+  /** The rows of one day of a part, in clock order, each once. */
+  function rowsOn(marks: readonly TourMark[], day: string): Row[] {
+    const seen = new Map<string, Row>();
+    for (const m of marks) {
+      if (m.day !== day) continue;
+      const r = rowOf(m);
+      if (r && !seen.has(r.key)) seen.set(r.key, r);
     }
-    for (const g of groups) {
-      // A multi-day run left the cell: it is the week's band now, drawn once
-      // over the days it covers with each day's own hours under it.
-      if (!withRuns && isSeriesBand(g)) continue;
-      out.push({
-        key: g[0].id,
-        slip: dateSlip(g[0], slipCtx),
-        dateRow: g[0],
-        sortAt: g[0].all_day ? '~' : g[0].starts_at,
-      });
+    return [...seen.values()].sort((a, b) => (!a.sort !== !b.sort ? (a.sort ? -1 : 1) : a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0));
+  }
+  const allRows = (marks: readonly TourMark[]) => [...new Set(marks.map((m) => m.day))].sort().flatMap((d) => rowsOn(marks, d));
+  /** The shows' marks on a ficha: one per project, in the order they come. */
+  function projectsOf(rs: readonly Row[]) {
+    const out = new Map<string, NonNullable<PerformanceEvent['project']>>();
+    for (const r of rs) {
+      const p = r.perf?.project ?? r.date?.project;
+      if (p && !out.has(p.id)) out.set(p.id, p as NonNullable<PerformanceEvent['project']>);
     }
-    // `~` sorts after every digit, so the un-timed fall to the bottom without
-    // a second comparator and without pretending to be midnight.
-    //
-    // NOT `localeCompare`, and this is not a style preference: locale collation
-    // reorders punctuation, so `'~'.localeCompare('2')` is -1 and every un-timed
-    // hold jumped to the TOP of its day, above the gig that actually has an
-    // hour. Caught on screen, 2026-07-31. These are ISO strings and a sentinel;
-    // codepoint order is the order we mean.
-    return out.sort((a, b) => (a.sortAt < b.sortAt ? -1 : a.sortAt > b.sortAt ? 1 : 0));
+    return [...out.values()];
   }
-
-  /* ── WHICH TWO COLLIDE ────────────────────────────────────────────────
-     `ClashVM.event_ids` names the pair. It was added to the VM for exactly
-     this and then never read: the month could say THAT something clashed —
-     the `!` on the day number — and never which two, which is the half of the
-     message you can act on.
-
-     A RULE THAT POINTS AT TWO AND SHOWS ONE IS A LIE. Narrow the scope so
-     that only one half of the pair is on the sheet and the rule leaves with
-     it; the mark on the day number stays, because it never asked the filter,
-     and it is the honest thing left to say. */
-  function clashFlags(
-    lead: Array<{ slip: SlipVM }>,
-    clashes: ClashVM[],
-  ): { on: boolean[]; hard: boolean[]; people: boolean[] } {
-    const ids = new Set(clashes.flatMap((c) => c.event_ids));
-    const on = lead.map((e) => ids.has(e.slip.id));
-    const none = on.map(() => false);
-    if (on.filter(Boolean).length < 2) return { on: none, hard: none, people: none };
-    /* THE RULE SPEAKS ABOUT THE CARD IT IS DRAWN ON. Solid when THIS thing is
-       real, dashed while it is still an option.
-
-       Two wrong answers came before it. The first asked «is anything on this
-       date confirmed?», so a day holding one real gig drew every other
-       collision on it as settled — two holds colliding with each other were
-       reported as a hard problem because a third, unrelated thing beside them
-       was inked. The second asked «is the OTHER half of the pair confirmed?»,
-       which inverted the day: the confirmed gig came out dashed and the two
-       holds around it came out solid.
-
-       The answer Marco asked for is the one the rest of this drawing already
-       uses: geometry states the certainty, per object. A solid red rule on a
-       dashed-edged option card is two claims about one thing. */
-    const hard = lead.map((e, i) => on[i] && e.slip.cert === 'confirmed');
-    /* RED IS BOUND TO THE MARK'S OWN TEST. The `!` on the day number goes red
-       for `people` and `blackout` — a real human double-booked, or booked
-       across an absence they wrote down — and the rule beside it must use the
-       same test or the same day prints two levels of alarm about one fact.
-       That contradiction is exactly what Marco read on 9 July: a blue mark
-       next to a red rule. */
-    const people = lead.map(
-      (e, i) =>
-        on[i] &&
-        clashes.some(
-          (c) =>
-            (c.severity === 'people' || c.severity === 'blackout') &&
-            c.event_ids.includes(e.slip.id),
-        ),
-    );
-    return { on, hard, people };
+  /** The venue under a city: one, when every row there names the same. */
+  function venueOf(rs: readonly Row[]): string | null {
+    const names = new Set(rs.map((r) => (r.perf ? r.perf.venue_name || r.perf.venue?.name || '' : r.date?.venue_name || '')).filter(Boolean));
+    return names.size === 1 ? [...names][0]! : null;
   }
+  /** What a date that is no performance is («Reunió de producció», «Residència»): its title, else its kind. */
+  const whatOfDate = (d: DateEvent) => d.title || dateKindLabel(d.kind);
+  /** A ficha of dates only (a meeting, a residency) is no performance: it says what it is under its city (one thing, said once). */
+  function onlyDatesWhat(rs: readonly Row[]): string | null {
+    if (rs.length === 0 || rs.some((r) => !r.date || r.date.kind === 'travel_day')) return null;
+    const names = new Set(rs.map((r) => whatOfDate(r.date!)));
+    return names.size === 1 ? [...names][0]! : null;
+  }
+  const cityOf = (stop: TourStop, rs: readonly Row[]) =>
+    stop.city ?? rs.find((r) => r.perf)?.perf?.venue_name ?? rs[0]?.date?.title ?? rs[0]?.date?.venue_name ?? '';
+  /** A trip's mode word («tren»), its hour and its show; it leans while tentative. */
+  function legWords(leg: TourLeg): { mode: string; hour: string; lean: boolean; project: PerformanceEvent['project'] | null } {
+    const r = rowsOn(leg.marks, leg.day)[0];
+    const d = r?.date;
+    const mode = d ? primaryTripMode(d.stages ?? []) : null;
+    return { mode: mode ? t(`planner.mode_${mode}`, L) : '', hour: r?.hour ?? '', lean: Boolean(r?.held), project: (d?.project as PerformanceEvent['project']) ?? null };
+  }
+  const optionWord = t('planner.hold_plain', L);
+  const wd = (iso: string) => localeWeekdayShort(iso, locale).toLocaleLowerCase();
+  const lower = (s: string) => (s ? s[0]!.toLocaleLowerCase() + s.slice(1) : s);
 
-  /** verb-cal only while the clock is actually running (ADR-080 §2). */
-  function isUrgentHold(sl: SlipVM): boolean {
-    return Boolean(sl.hold?.expires && sl.hold.expires <= todayIso);
+  // ── The clash (ADR-332 § 6): said always, never colour alone ─────────
+  const isConfirmed = (id: string) => performanceStatusFamily(perfById.get(id)?.status ?? '') === 'confirmed';
+  function clashOf(day: string, rs: readonly Row[]): ClashVM | null {
+    const ids = new Set(rs.flatMap((r) => (r.perf ? [r.perf.id] : [])));
+    return ids.size ? firmClash(clashesByDay?.get(day) ?? [], ids, isConfirmed) : null;
+  }
+  function clashWord(c: ClashVM): string {
+    if (c.severity === 'people') return t('planner.agenda_clash_two', L, { who: c.who ?? '' });
+    return c.company ? closedWord : t('planner.agenda_clash_out', L, { who: c.who ?? '' });
   }
 
   let weeks = $derived(rows.map((w) => w.map((iso) => ({ iso }))));
   let label = $derived(formatMonthLabel(shownMonth.year, shownMonth.month, locale));
   let wkLabels = $derived(weekdayLabels(locale));
+  /* A HOLE IS THE DAYS NOBODY IS MISSING IN IT, with «Quién falta» on: the
+     Agenda's one rule (`freeRuns`), so both drawings count the same days. */
+  let runs = $derived(freeRuns(gaps, showAbsences ? blackouts.filter((b) => !b.company) : []));
+  let strips = $derived(rows.map((w) => weekStrip(w, plan, { closures, gaps: runs })));
 
-  /* ── THE PAPER RUNS ON (ADR-209) ─────────────────────────────────────
-     Months follow each other without a page break. What separates them is
-     the GROUND (every other month a step darker, `--month-alt-ground`) and
-     the NAME: the 1st carries the month instead of its number, long where
-     the cell gives room, short where it does not. */
+  // ── One amber per screen (S1, ADR-284): the most pressing option ──────
+  /* The first option on the paper, in time, whose «decide by» has come, by
+     the record's one rule (`performanceMissing`): the Agenda's choice (the
+     nearest thing with hurry), so both drawings ring the same option. It
+     claims the screen's amber, so the queue of decisions and the Month never
+     both paint it. */
+  let hurry = $derived.by(() => {
+    const from = rows[0]?.[0] ?? '';
+    const to = rows[rows.length - 1]?.[6] ?? '';
+    let best: { id: string; day: string; due: string } | null = null;
+    for (const p of livePerfs) {
+      const day = p.performed_at.slice(0, 10);
+      if (day < from || day > to) continue;
+      const m = performanceMissing(
+        { status: p.status, day, hold_notice_days: p.hold_notice_days ?? null, roster: null, commitments: null, hasBolo: null, roadsheetLinks: null },
+        todayIso,
+      ).find((x) => x.kind === 'hold_deadline');
+      if (m?.kind === 'hold_deadline' && (!best || day < best.day)) best = { id: p.id, day, due: m.day };
+    }
+    return best;
+  });
+  const urgent = urgentClaim(() =>
+    hurry ? Math.round((Date.parse(`${hurry.due}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000) : null,
+  );
+  const dueWord = t('desk.due_due', L);
+
+  /* THE PAPER RUNS ON (ADR-209): the 1st carries the month instead of its
+     number, long where the cell gives room, short where it does not. */
   function monthWords(iso: string): { long: string; short: string } {
     const long = formatMonth(iso, locale);
     return { long: `${long.charAt(0).toUpperCase()}${long.slice(1)}`, short: localeMonthShort(iso, locale) };
   }
-  /** Every other month on the darker ground: even months, so a month keeps
-      its tone however the paper grows. */
-  function altMonth(iso: string): boolean {
-    return Number(iso.slice(5, 7)) % 2 === 0;
-  }
-  /** Each free night of a hole, and the length on its first one. */
-  let gapByDay = $derived.by(() => {
-    const m = new Map<string, number>();
-    for (const g of gaps) {
-      for (let d = g.from, i = 0; d <= g.to; d = nextIso(d), i++) m.set(d, i === 0 ? g.nights : 0);
-    }
-    return m;
-  });
-  function nextIso(iso: string): string {
-    const d = new Date(`${iso}T00:00:00Z`);
-    d.setUTCDate(d.getUTCDate() + 1);
-    return d.toISOString().slice(0, 10);
-  }
 
-  /* ON A PHONE THE DAY IS READ UNDER ITS WEEK (ADR-209). A cell there is
-     ~50px: room for two monograms and a «+1», never for a card. Tapping a
-     day selects it, and the day is drawn whole under its week row; the
-     door to the Day is there. Opens on today. */
+  /* ON A PHONE THE DAY IS READ UNDER ITS WEEK (ADR-209). */
   let narrow = $state(false);
   $effect(() => {
     if (typeof matchMedia === 'undefined') return;
@@ -495,16 +313,9 @@
   /** A tapped date opens under its week: always on a phone, and at every
       width when the page draws the open day (ADR-251). */
   let inPlace = $derived(narrow || Boolean(dayBody));
-  /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 20-11-2026: «que haya un
-     poquito de efecto, ahora va a cero»). The picked day unfolds under its
-     week and folds back when another week takes it; inside one week the day
-     only changes, nothing moves. Today is picked a moment after the paper is
-     up, so arriving at the Month shows it opening too. Short, and not at all
-     for a reader who asked for less motion. */
+  /* THE DAY OPENS, IT DOES NOT APPEAR (Marco, 20-11-2026). Only a day asked
+     for (Hoy, a link) opens on arrival (P2, revisión 28-11). */
   let picked = $state<string | null>(null);
-  /* NOT TODAY BY ITSELF (P2, revisión 28-11): opened at today, the day
-     filled the fold and no day ahead was on screen. Only a day asked for
-     (Hoy, a link) opens on arrival; the rest open when tapped. */
   $effect(() => {
     untrack(() => {
       if (picked === null && pickWanted) {
@@ -513,8 +324,6 @@
       }
     });
   });
-  // The page's open day, once it has one, is the picked day: a day asked
-  // for from outside (Hoy, a link) opens here, and a fold there folds here.
   let wantSeen = false;
   $effect(() => {
     const want = pickWanted;
@@ -531,30 +340,36 @@
     picked = picked === iso ? null : iso;
     onPick?.(picked);
   }
-  /** The column of a month's 1st in this week, or -1 (the ink stair). */
-  function firstCol(week: readonly { iso: string }[]): number {
-    return week.findIndex((d) => d.iso.endsWith('-01'));
-  }
+  /* WHAT OPENS IS SEEN (the Agenda's rule, revisión 219 § 2): a day opened
+     low on the paper, or reached from «1 choque», comes into view once it
+     has unfolded, above the thumb's island (the root's scroll padding) and
+     never under the stuck weekday axis; one already in view stays. */
+  $effect(() => {
+    const iso = picked;
+    const grid = gridEl;
+    if (!iso || !grid || !inPlace) return;
+    const id = setTimeout(async () => {
+      await tick();
+      const el = grid.querySelector<HTMLElement>(`[data-testid="month-pick"][data-peek-day="${iso}"]`);
+      if (!el) return;
+      const bar = grid.querySelector<HTMLElement>('.cal__wkh');
+      const edge = bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.getBoundingClientRect().height : 0;
+      el.style.scrollMarginBlockStart = `${Math.ceil(edge)}px`;
+      el.scrollIntoView?.({ block: 'nearest', behavior: calmMotion ? 'instant' : 'smooth' });
+    }, PICK_UNFOLD.duration + 20);
+    return () => clearTimeout(id);
+  });
   function openOrPick(iso: string) {
     if (inPlace) pick(iso);
     else onDayOpen?.(iso);
   }
-  function pickedEntries(iso: string) {
-    return cellSlips(performancesByDay.get(iso) ?? [], groupDates(datesByDay.get(iso) ?? []), true);
-  }
 
-  /* THE FOOT ASKS FOR MORE, AND THE EYE NAMES THE MONTH. A sentinel under the
-     last week asks the page for another month before the reader gets there;
-     the first week read under the stuck strip names the month on screen
-     (`monthUnderStrip`: a week holding a 1st names the new month, the week
-     holding today names today's). */
+  /* THE FOOT ASKS FOR MORE, AND THE EYE NAMES THE MONTH. */
   let footEl = $state<HTMLElement>();
+  let gridEl: HTMLElement | undefined = $state();
   $effect(() => {
     if (!footEl || !onReachEnd || typeof IntersectionObserver === 'undefined') return;
-    // A NEW OBSERVER PER PAPER: one only reports a CHANGE of crossing, so a
-    // foot still in view after a month was added never asked again and the
-    // paper stopped growing at the reader's feet. Re-made with every `rows`,
-    // its first report is the current one.
+    // A new observer per paper: one only reports a CHANGE of crossing.
     void rows;
     const reach = onReachEnd;
     const io = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && reach(), {
@@ -571,11 +386,11 @@
     const read = () => {
       raf = 0;
       const foot = grid.querySelector('.cal__wkh')?.getBoundingClientRect().bottom ?? 0;
-      const weeks = [...grid.querySelectorAll<HTMLElement>('.cal__wk')].map((wk) => {
+      const ws = [...grid.querySelectorAll<HTMLElement>('.cal__wk')].map((wk) => {
         const r = wk.getBoundingClientRect();
         return { monday: wk.dataset.mon ?? '', top: r.top, bottom: r.bottom };
       });
-      const m = monthUnderStrip(weeks, foot, todayIso);
+      const m = monthUnderStrip(ws, foot, todayIso);
       if (m) tell(m);
     };
     const onScroll = () => {
@@ -588,14 +403,10 @@
     };
   });
 
-  /* ON A PHONE THE MONTH OPENS ON THIS WEEK (ADR-231): the paper starts at
-     the month's first week, so on the 19th the reader landed on two weeks
-     already gone. Once per mount, the week holding today is brought up under
-     the stuck strip; the weeks gone stay above, a scroll away. */
+  /* ON A PHONE THE MONTH OPENS ON THIS WEEK (ADR-231). */
   let openedOnToday = false;
   $effect(() => {
     if (openedOnToday || !narrow || !gridEl) return;
-    // A day asked for (ADR-249) is the week brought up; else today's.
     const week = gridEl.querySelector<HTMLElement>(`.cal__wk:has([data-day="${pickWanted ?? todayIso}"])`);
     if (!week) return;
     openedOnToday = true;
@@ -604,666 +415,140 @@
     if (delta > 1) window.scrollBy({ top: delta, behavior: 'instant' as ScrollBehavior });
   });
 
-  // Off-grid buckets (the page's padded dates window can fetch an event a
-  // day outside the grid) simply find no cell.
-  // Gigs lead the cell (they render before dates), and inside them the
-  // SETTLED one leads: a confirmed gig is what the day actually is, a hold
-  // or a proposal is a maybe — a maybe must never sit above the real thing
-  // (Marco, 2026-07-19). Ties break on the working time so the order is
-  // stable rather than feed order.
-  const PERF_RANK: Record<string, number> = { confirmed: 0, hold: 1, proposed: 2 };
-  let performancesByDay = $derived.by(() => {
-    const map = new Map<string, PerformanceEvent[]>();
-    for (const p of performances) {
-      const key = perfDayKey(p);
-      (map.get(key) ?? map.set(key, []).get(key)!).push(p);
-    }
-    for (const list of map.values())
-      list.sort((a, b) => {
-        const ra = PERF_RANK[performanceStatusFamily(a.status)] ?? 9;
-        const rb = PERF_RANK[performanceStatusFamily(b.status)] ?? 9;
-        if (ra !== rb) return ra - rb;
-        return (perfInstant(a) ?? '').localeCompare(perfInstant(b) ?? '');
-      });
-    return map;
-  });
-
-  let datesByDay = $derived.by(() => {
-    const map = new Map<string, DateEvent[]>();
-    for (const d of dates) {
-      const key = dateDayKey(d, viewerTz);
-      (map.get(key) ?? map.set(key, []).get(key)!).push(d);
-    }
-    return map;
-  });
-
-  // ── Multi-day blocks (ADR-084 §1) ────────────────────────────────────
-  // A block is N rows sharing a series_id. The BAND is a rendering of those
-  // rows: which day is an edge is derived here on every paint, never stored.
-  // That is the whole reason for per-day rows — confirm one day of a run and
-  // it simply shows as itself inside the band; there is no stored span to
-  // fall out of sync with the days it claims to cover.
-  // ADR-084 §1 — las funciones también duran varios días desde
-  // `20260829100000`: una tanda es una serie que toca dos días o más, sea de
-  // ensayos o de bolos. La cuenta vive en `seriesDayMap` (la comparte el Desk).
-  let seriesDays = $derived(seriesDayMap(dates, (d) => dateDayKey(d, viewerTz), performances));
-
-  /** ¿Esta serie es una tanda de verdad? Dos días o más. */
-  function isRun(sid: string | null | undefined): boolean {
-    return isMultiDayRun(seriesDays, sid);
-  }
-
-  /**
-   * Sessions of ONE block on one day collapse into a single chip with a
-   * count; anything else stays its own chip.
-   *
-   * A rehearsal day holds a morning and an afternoon and both matter, but a
-   * card cannot grow — so the card shows the first hour and says how many
-   * more there are, and the hover carries all of them. Two different gigs on
-   * a day are NOT this case: those are two things, and both names have to be
-   * readable (Marco, 2026-07-20).
-   */
-  function groupDates(list: DateEvent[]): DateEvent[][] {
-    const out: DateEvent[][] = [];
-    const bySeries = new Map<string, DateEvent[]>();
-    for (const d of list) {
-      if (!d.series_id) {
-        out.push([d]);
-        continue;
-      }
-      const g = bySeries.get(d.series_id);
-      if (g) g.push(d);
-      else {
-        const started = [d];
-        bySeries.set(d.series_id, started);
-        out.push(started);
-      }
-    }
-    // Clock order, so "the first hour" means the earliest one.
-    for (const g of out) if (g.length > 1) g.sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1));
-    return out;
-  }
-
-  /** True while these rows are a real multi-day run — the test the cell uses
-      to hand the group to the band instead of drawing it as a slip. */
-  function isSeriesBand(g: DateEvent[]): boolean {
-    return isRun(g[0]?.series_id);
-  }
-
-  /* ── A RUN OF DAYS IS ONE BAND, NOT N LOOSE CARDS ──────────────────────
-     A block of rehearsals is not one thing lasting five days: it is five
-     entries that share a name, each with its own real hours (the 8th is
-     10–18, the 10th is 10–13). Repeating the same empty card five times is
-     noise; repeating it with DIFFERENT INFORMATION is telling the truth.
-
-     So the run draws once — name, project and place said one time — with a
-     seven-column strip under it carrying each day's own sessions. That strip
-     is the entire argument for per-day rows, and until now the month threw it
-     away: the group rendered as a chip in the first day's cell and the other
-     days got an orphan time box with no name attached to it (seen on screen,
-     2026-07-31 — a bare `12:00–16:00` floating in Sunday).
-
-     A session is a LINE. Two sessions in one day are two lines, never one
-     line with a separator: at a 72px column `10h–14h · 16h–18h` needs 93px
-     and the cell hides its overflow, so it printed `10h–14h · 16h—` and lost
-     an hour. A clipped hour is the one thing this drawing will not do. */
-  /**
-   * UNA CELDA DE BANDA NO SABE DE QUÉ ESTÁ HECHA (ADR-084 §1).
-   *
-   * La banda dibujaba solo tandas de `date`. Desde `20260829100000` una
-   * FUNCIÓN también puede durar varios días, y la ley de arriba —«una tanda es
-   * un elemento, y lleva las horas de cada día»— no cambia por el tipo de fila.
-   * Así que la celda deja de llevar un `DateEvent` y lleva lo que el dibujo
-   * necesita: si hay algo ese día, sus horas, y QUÉ HACE al pulsarla.
-   *
-   * Y ahí está la única asimetría real: una fecha no tiene página y abre su
-   * diálogo (`onDateOpen`), una función SÍ la tiene y es un enlace. Por eso
-   * hay `open` y `href`, y no un solo callback: convertir el enlace de una
-   * función en un botón le quitaría el clic central, el copiar-enlace y el
-   * foco que trae gratis.
-   */
-  type SeriesCell = {
-    iso: string;
-    hours: SlipVM['time'][];
-    /** Hay fila ese día. Un hueco en medio de la tanda es un día sin nada. */
-    filled: boolean;
-    /** With the door pressed: the sheet grows from it (ADR-300). */
-    open: ((from: Element) => void) | null;
-    href: string | null;
-  };
-  type WeekSeries = {
+  // ── «Quién falta»: a person's absence is a bar (tarea 165) ───────────
+  type AbsenceBar = {
     key: string;
-    /** The row this run sits on, 0-based — packed, not stacked. */
     lane: number;
-    colStart: number;
-    colEnd: number;
-    project: ProjectLite | null;
-    kindWord: string;
-    label: string;
-    city: string | null;
-    cert: SlipVM['cert'];
-    title: string;
-    /** La tanda sigue antes / después de esta semana: el lado se dibuja
-        ABIERTO, porque una caja cerrada en los dos lados afirma un final que
-        la tanda no tiene ahí (Marco, 2026-08-30). */
+    col: number;
+    span: number;
     cutLeft: boolean;
     cutRight: boolean;
-    cells: SeriesCell[];
-  };
-  /** Una fila de tanda, ya normalizada: el mínimo que la banda dibuja. */
-  type RunRow = {
-    sid: string;
-    iso: string;
-    /** Para ordenar dentro de un día. Las fechas traen instante; las
-        funciones, la hora que el slip resuelva. */
-    at: string;
-    time: SlipVM['time'];
-    open: ((from: Element) => void) | null;
-    href: string | null;
-  };
-
-  function weekSeries(week: { iso: string }[]): WeekSeries[] {
-    const grouped = new Map<
-      string,
-      { rows: RunRow[]; cols: number[]; head: SlipVM; project: ProjectLite | null; kindWord: string }
-    >();
-    week.forEach((day, ci) => {
-      const push = (r: RunRow, head: SlipVM, project: ProjectLite | null, kindWord: string) => {
-        const g = grouped.get(r.sid) ?? { rows: [], cols: [], head, project, kindWord };
-        g.rows.push(r);
-        if (!g.cols.includes(ci)) g.cols.push(ci);
-        grouped.set(r.sid, g);
-      };
-      for (const d of datesByDay.get(day.iso) ?? []) {
-        if (!isRun(d.series_id)) continue;
-        const sl = dateSlip(d, slipCtx);
-        push(
-          {
-            sid: d.series_id!,
-            iso: day.iso,
-            at: d.starts_at,
-            time: sl.time,
-            open: onDateOpen ? (from) => onDateOpen?.(d, from) : null,
-            href: null,
-          },
-          sl,
-          d.project,
-          dateKindLabel(d.kind),
-        );
-      }
-      for (const p of performancesByDay.get(day.iso) ?? []) {
-        if (!isRun(p.series_id)) continue;
-        const sl = performanceSlip(p, slipCtx);
-        push(
-          {
-            sid: p.series_id!,
-            iso: day.iso,
-            at: perfInstant(p) ?? '~',
-            time: sl.time,
-            open: null,
-            href: sl.href ?? null,
-          },
-          sl,
-          p.project,
-          // La misma resolución que el resto del mes usa para cualquier slip
-          // (`slipCtx.kindLabel`): un bolo dice «show» con la palabra del
-          // vocabulario, no con una segunda opinión propia de esta banda.
-          dateKindLabel(sl.kind, tradeFor(perfWorkspaceId(p))),
-        );
-      }
-    });
-    const out: WeekSeries[] = [];
-    for (const [sid, g] of grouped) {
-      const a = Math.min(...g.cols);
-      const b = Math.max(...g.cols);
-      const head = g.head;
-      const cells: SeriesCell[] = [];
-      for (let c = a; c <= b; c++) {
-        const iso = week[c].iso;
-        const rows = g.rows
-          .filter((r) => r.iso === iso)
-          .sort((x, y) => (x.at < y.at ? -1 : 1));
-        cells.push({
-          iso,
-          hours: rows.map((r) => r.time),
-          filled: rows.length > 0,
-          open: rows[0]?.open ?? null,
-          href: rows[0]?.href ?? null,
-        });
-      }
-      // Los días de la SERIE ENTERA, no los de esta semana: la tanda continúa
-      // si tiene algún día fuera del tramo que esta hoja dibuja aquí.
-      const all = [...(seriesDays.get(sid) ?? [])].sort();
-      const cutL = Boolean(all.length) && all[0] < week[a].iso;
-      const cutR = Boolean(all.length) && all[all.length - 1] > week[b].iso;
-      out.push({
-        key: `${sid}:${week[0].iso}`,
-        lane: 0,
-        colStart: a + 1,
-        colEnd: b + 2,
-        cutLeft: cutL,
-        cutRight: cutR,
-        project: g.project,
-        kindWord: g.kindWord,
-        label: head.name,
-        city: head.city,
-        cert: head.cert,
-        title: head.title,
-        cells,
-      });
-    }
-    out.sort((x, y) => x.colStart - y.colStart);
-    /* LANES ARE PACKED, NOT STACKED. Nth-in-the-list was the row, so a run on
-       Saturday sat on the third row because two unrelated runs earlier in the
-       week had taken the first two — two empty lanes above it, and its own
-       days pushed a third of a cell down for nothing. Two runs that do not
-       share a column share a row. (Unlike a BAND, whose lane is reserved for
-       the whole week precisely so it cannot jump.) */
-    const ends: number[] = [];
-    for (const s of out) {
-      let lane = ends.findIndex((e) => e <= s.colStart);
-      if (lane === -1) lane = ends.length;
-      ends[lane] = s.colEnd;
-      s.lane = lane;
-    }
-    return out;
-  }
-
-  /**
-   * HOW MANY RUN ROWS ACTUALLY SIT OVER THIS DAY — the day's contents start
-   * under the last one, and NOT under the last one of the week.
-   *
-   * The run rows used to be reserved for the whole week: every cell began
-   * below every band, so a Monday with no run at all opened with forty pixels
-   * of nothing between its number and its first card, and a run two days long
-   * put that hole in the other five days (Marco, day 10). A lane is reserved
-   * for a BAND, which must keep its height across the days it spans; a run is
-   * one element on one row, and the days it does not cross owe it nothing.
-   */
-  function runRowsOver(series: readonly { lane: number; colStart: number; colEnd: number }[], di: number): number {
-    let n = 0;
-    for (const s of series) {
-      if (s.colStart <= di + 1 && di + 1 < s.colEnd) n = Math.max(n, s.lane + 1);
-    }
-    return n;
-  }
-
-  /** How many run rows the week needs at all — one more than its last lane. */
-  function runRowCount(series: readonly { lane: number }[]): number {
-    let n = 0;
-    for (const s of series) n = Math.max(n, s.lane + 1);
-    return n;
-  }
-
-  /* THE LEGEND IS NOT A FILTER ANY MORE (ADR-095 §3). Its project entries were
-     the month's own narrowing machine — a second one, a hundred pixels under
-     the scope bar that already does exactly this. What the legend keeps is the
-     part the drawing cannot say on its own (solid / dashed / `!`), and even
-     that leaves the sheet: its subject is the grammar of all four views, not
-     the month, and the foot of a drawing three screens tall is where nobody
-     who needs teaching will ever arrive. */
-
-  /* ── ONE RULE FOR WHAT LASTS (tarea 165, the drawing of 16-11) ────────
-     «Lo que pasa en un día es una línea dentro del día. Lo que dura es una
-     barra que cruza los días, siempre en el mismo sitio: debajo de los
-     números y encima de las líneas.»
-
-     There used to be four kinds of band, each with its own drawing and its
-     own words, at two different heights: the run of days with its per-day
-     hours under the numbers, and absences and tours at the FOOT of the week
-     with dates, arrows and «inferred · out · back». Now every one of them is
-     the same one-line bar in the same rows: a run of days, a tour, a company
-     closure and — only while «Quién falta» is on — a person's absence. The
-     bar says once what it is, where it starts; its length says how long. A
-     bar that comes from last week enters cut on the left, one that goes on
-     leaves cut on the right. */
-  type WeekBand = {
-    key: string;
-    kind: 'closed' | 'absence' | 'tour';
-    colStart: number;
-    colEnd: number;
-    /** Who (a person), where (a tour), or whose (a closure). */
-    subject: string;
-    /** The whole sentence: the title keeps what the bar no longer prints. */
+    who: string;
     label: string;
     tentative: boolean;
-    /** The person was booked on a confirmed gig inside the absence. */
     hit: boolean;
-    accent: string | null;
-    initials: string | null;
-    projectName: string | null;
-    cutLeft: boolean;
-    cutRight: boolean;
   };
-  /* ONE CLOSURE, NOT FIVE. A company that wrote down «maintenance», «a
-     workshop» and «a festival» over the same fortnight is closed over that
-     fortnight: overlapping or touching closures of one company draw as one
-     bar, and the title keeps every reason. Seen on real data (the demo
-     space, 9–19 Nov: five bars stacked over one week). It is «not sure»
-     only if every closure in it is. */
-  let closures = $derived.by((): BlackoutBandVM[] => {
-    const list = blackouts.filter((b) => b.company).sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
-    const out: BlackoutBandVM[] = [];
-    for (const b of list) {
-      const whose = (o: BlackoutBandVM) => o.workspaceId ?? o.subject;
-      const prev = out.findLast((o) => whose(o) === whose(b));
-      if (prev && b.from <= nextIso(prev.to)) {
-        if (b.to > prev.to) prev.to = b.to;
-        prev.tentative = prev.tentative && b.tentative;
-        prev.note = [prev.note, b.note].filter(Boolean).join(' · ') || null;
-      } else {
-        out.push({ ...b });
-      }
-    }
-    return out;
-  });
-  function weekBands(week: { iso: string }[]): WeekBand[] {
-    const first = week[0].iso;
-    const last = week[6].iso;
-    const out: WeekBand[] = [];
-    const clip = (from: string, to: string) => {
-      if (to < first || from > last) return null;
-      const a = week.findIndex((d) => d.iso === (from < first ? first : from)) + 1;
-      const b = week.findIndex((d) => d.iso === (to > last ? last : to)) + 2;
-      return a < 1 || b < 2 ? null : { a, b, cutLeft: from < first, cutRight: to > last };
-    };
-    [...closures, ...blackouts.filter((b) => !b.company)].forEach((bo, i) => {
-      if (!bo.company && !showAbsences) return;
-      const c = clip(bo.from, bo.to);
-      if (!c) return;
-      out.push({
-        key: `bo:${bo.id ?? i}:${first}`,
-        kind: bo.company ? 'closed' : 'absence',
-        colStart: c.a,
-        colEnd: c.b,
-        subject: bo.subject ?? bo.label,
-        label: bo.note ? `${bo.label} · ${bo.note}` : bo.label,
-        tentative: bo.tentative,
-        hit: Boolean(bo.hit) && !bo.tentative,
-        accent: null,
-        initials: null,
-        projectName: null,
-        cutLeft: c.cutLeft,
-        cutRight: c.cutRight,
-      });
-    });
-    aways.forEach((aw, i) => {
-      const c = clip(aw.from, aw.to);
-      if (!c) return;
-      out.push({
-        key: `tour:${aw.project_id}:${i}:${first}`,
-        kind: 'tour',
-        colStart: c.a,
-        colEnd: c.b,
-        // A tour names its PLACE; when nobody wrote it down, nothing is invented.
-        subject: aw.place ?? '',
-        // That it was deduced, and from which two trips, stays in the title.
-        label: `${aw.label}${aw.place ? ` · ${aw.place}` : ''} · ${deducedPhrase(aw.deduced)}`,
-        tentative: false,
-        hit: false,
-        accent: aw.accent,
-        initials: aw.initials,
-        projectName: aw.projectName,
-        cutLeft: c.cutLeft,
-        cutRight: c.cutRight,
-      });
-    });
-    return out.sort((a, b) => a.colStart - b.colStart || b.colEnd - a.colEnd);
-  }
-
-  /** Two absences a week, then «+N más» (Marco, «Sí, las siete», 16-11): a big
-      cast with many absences would otherwise stack five bars over the week. */
+  type MoreBar = { key: string; lane: number; col: number; span: number; n: number; title: string };
+  /** Two absences a week, then «+N más» (Marco, «Sí, las siete», 16-11). */
   const ABSENCE_CAP = 2;
-
-  type Bar =
-    | { kind: 'run'; key: string; lane: number; colStart: number; colEnd: number; run: WeekSeries }
-    | { kind: 'band'; key: string; lane: number; colStart: number; colEnd: number; band: WeekBand }
-    | { kind: 'more'; key: string; lane: number; colStart: number; colEnd: number; n: number; title: string };
-
-  /**
-   * LANES ARE PACKED, NOT STACKED: two bars that do not share a day share a
-   * row. The work of the company (closures, runs, tours) packs first; the
-   * absences pack in the rows under it, so «who is out» never slips between
-   * a residency and the tour beside it.
-   */
-  function packLanes(list: Bar[], from: number): number {
-    const rows: Array<Array<[number, number]>> = [];
-    for (const b of list) {
-      let lane = rows.findIndex((r) => r.every(([a, z]) => b.colEnd <= a || b.colStart >= z));
-      if (lane === -1) lane = rows.push([]) - 1;
-      rows[lane].push([b.colStart, b.colEnd]);
-      b.lane = from + lane;
-    }
-    return from + rows.length;
-  }
-
-  function weekBars(week: { iso: string }[]): Bar[] {
-    const bands = weekBands(week);
-    const work: Bar[] = [
-      ...bands
-        .filter((b) => b.kind === 'closed')
-        .map((band): Bar => ({ kind: 'band', key: band.key, lane: 0, colStart: band.colStart, colEnd: band.colEnd, band })),
-      ...weekSeries(week).map((run): Bar => ({ kind: 'run', key: run.key, lane: 0, colStart: run.colStart, colEnd: run.colEnd, run })),
-      ...bands
-        .filter((b) => b.kind === 'tour')
-        .map((band): Bar => ({ kind: 'band', key: band.key, lane: 0, colStart: band.colStart, colEnd: band.colEnd, band })),
-    ];
-    const next = packLanes(work, 0);
-    const absent = bands.filter((b) => b.kind === 'absence');
-    const shown: Bar[] = absent
-      .slice(0, ABSENCE_CAP)
-      .map((band): Bar => ({ kind: 'band', key: band.key, lane: 0, colStart: band.colStart, colEnd: band.colEnd, band }));
-    const rest = absent.slice(ABSENCE_CAP);
-    if (rest.length > 0) {
-      shown.push({
-        kind: 'more',
-        key: `more:${week[0].iso}`,
+  function weekAbsences(week: readonly string[]): { bars: AbsenceBar[]; more: MoreBar | null; lanes: number } {
+    if (!showAbsences) return { bars: [], more: null, lanes: 0 };
+    const first = week[0];
+    const last = week[6];
+    const all: AbsenceBar[] = [];
+    blackouts.forEach((b, i) => {
+      if (b.company || b.to < first || b.from > last) return;
+      const a = week.indexOf(b.from < first ? first : b.from);
+      const z = week.indexOf(b.to > last ? last : b.to);
+      all.push({
+        key: `ab:${b.id ?? i}:${first}`,
         lane: 0,
-        colStart: Math.min(...rest.map((b) => b.colStart)),
-        colEnd: Math.max(...rest.map((b) => b.colEnd)),
+        col: a,
+        span: z - a + 1,
+        cutLeft: b.from < first,
+        cutRight: b.to > last,
+        who: b.subject ?? b.label,
+        label: b.note ? `${b.label} · ${b.note}` : b.label,
+        tentative: b.tentative,
+        hit: Boolean(b.hit) && !b.tentative,
+      });
+    });
+    all.sort((x, y) => x.col - y.col || y.span - x.span);
+    const bars = all.slice(0, ABSENCE_CAP);
+    const rest = all.slice(ABSENCE_CAP);
+    const rowsUsed: Array<Array<[number, number]>> = [];
+    const place = (b: { col: number; span: number; lane: number }) => {
+      let lane = rowsUsed.findIndex((r) => r.every(([x, y]) => b.col + b.span <= x || b.col >= y));
+      if (lane === -1) lane = rowsUsed.push([]) - 1;
+      rowsUsed[lane].push([b.col, b.col + b.span]);
+      b.lane = lane;
+    };
+    bars.forEach(place);
+    let more: MoreBar | null = null;
+    if (rest.length) {
+      const col = Math.min(...rest.map((b) => b.col));
+      more = {
+        key: `more:${first}`,
+        lane: 0,
+        col,
+        span: Math.max(...rest.map((b) => b.col + b.span)) - col,
         n: rest.length,
         title: rest.map((b) => b.label).join('\n'),
-      });
+      };
+      place(more);
     }
-    packLanes(shown, next);
-    return [...work, ...shown];
+    return { bars, more, lanes: rowsUsed.length };
   }
 
-  /** Lanes in use across a whole week row — every cell reserves this many
-   *  slots so a lane sits at the same height in every day of the week. */
-  /* THE DENSITY ROW IS GONE, and it went by Marco's own hand: «sé que estos
-     puntos estaban en el diseño, pero no veo que realmente funcionen».
-
-     Seven marks per week in four textures — solid, ring, rule, faint dot —
-     asked the reader to hold a four-symbol legend in order to learn what the
-     SEVEN CELLS BESIDE THEM already say at full size, in words, with names on
-     them. It is a miniature of the drawing it is printed next to, and a month
-     is not a chart that needs a sparkline. The counts it summarised survive
-     where they are read: the meta band, once, for the whole window.
-
-     `tourDays` went with it — it had no other reader — and so did the four
-     count words that only its tooltip needed. */
-
-  /**
-   * The week is as tall as its FULLEST day, so a quiet week is visibly short
-   * without drawing anything to say so. Four steps, and the cap is what makes
-   * them mean something (see CELL_CAP).
-   *
-   * Out-of-month days count too, on purpose: without them a week whose only
-   * slip falls on the 1st of the next month asks for 32% of a cell and the
-   * slip comes out taller than the row.
-   */
-  const WEEK_FILL = [0.34, 0.62, 0.85, 1];
-  function weekFill(week: { iso: string }[]): number {
-    let max = 0;
-    for (const d of week) {
-      // A run of days is NOT in the cell — it is the week's own band, on its
-      // own row. Counting it here asked for a full-height cell to hold
-      // nothing, so a week whose only content was one rehearsal block drew as
-      // tall as the busiest week of the month (seen on screen, 2026-07-31).
-      const inCell = (datesByDay.get(d.iso) ?? []).filter((x) => !isSeriesBand([x])).length;
-      const perfsInCell = (performancesByDay.get(d.iso) ?? []).filter(
-        (x) => !isRun(x.series_id),
-      ).length;
-      const n = perfsInCell + inCell;
-      max = Math.max(max, Math.min(n, CELL_CAP));
-    }
-    return WEEK_FILL[max];
-  }
-
-  /* THE HOVERED DAY, in state and not in CSS. A cell is TWO grid items — the
-     number row and the contents, with any run of days between them — so no
-     single element can carry a `:hover` that means «this day» without also
-     lighting the other six. One string, set by both halves. */
+  /* CREAR EN EL HUECO (ADR-139): a double click and a long press on the free
+     space of a day reach the frame's create door; the number row and the
+     day's lane answer alike, as they share the hover. */
   let hoverDay = $state<string | null>(null);
-
-  /* CREAR EN EL HUECO (ADR-139, después). El clic suelto sigue sin abrir nada;
-     el doble clic y la pulsación larga en el hueco libre de un día de esta
-     hoja van a la misma puerta que su «+» (`$lib/cell-create`). Las dos
-     mitades de la celda —la fila del número y el contenido— responden igual,
-     como ya comparten el hover. */
-  type GridDay = { iso: string };
-  function createHere(e: MouseEvent, day: GridDay) {
-    if (!onDayCreate || !isFreeSpace(e.target, e.currentTarget as Element)) return;
+  /** Something is drawn on the day (a ficha, a trip): no hole there to create in. */
+  function occupied(iso: string): boolean {
+    const wi = rows.findIndex((w) => w.includes(iso));
+    if (wi < 0) return false;
+    const col = rows[wi].indexOf(iso);
+    return strips[wi].pieces.some((p) => (p.t === 'stop' ? !p.off : p.t === 'leg') && p.col <= col && col < p.col + p.span);
+  }
+  /* A double press creates only on a true hole, and only with a mouse: on a
+     phone two quick taps open and fold the day, and creating is the long
+     press (ADR-139; revisión 219 § 6). */
+  function createHere(e: MouseEvent, iso: string) {
+    if (!onDayCreate || narrow || occupied(iso) || !isFreeSpace(e.target, e.currentTarget as Element)) return;
     window.getSelection()?.removeAllRanges();
-    onDayCreate(day.iso);
+    onDayCreate(iso);
   }
   /** The second press of a double click would select the nearest word. */
-  function keepSelection(e: MouseEvent, day: GridDay) {
-    if (onDayCreate && e.detail > 1 && isFreeSpace(e.target, e.currentTarget as Element)) {
-      e.preventDefault();
-    }
+  function keepSelection(e: MouseEvent) {
+    if (onDayCreate && e.detail > 1 && isFreeSpace(e.target, e.currentTarget as Element)) e.preventDefault();
   }
-  /* THE WHOLE CELL OPENS THE DAY (ADR-299), at every width, as it already
-     did on a phone. Only a press on the free space: a card, a link, the
-     number's own button and the clash mark keep their own doors. The number
-     stays the one focusable control of the day (keyboard and reader); the
-     cell is just a wider target for the pointer. The second press of a
-     double click is the create gesture's, not a second toggle. */
+  /* THE WHOLE COLUMN OPENS THE DAY (ADR-299). The lane is drawn over the day
+     cells and lets the pointer through, so a press on a ficha opens the day
+     of the column it fell on; the number keeps its own button. The second
+     press of a double click is the create gesture's. */
   function cellClick(e: MouseEvent, iso: string) {
-    if (e.detail > 1) return;
-    const t = e.target as HTMLElement;
-    if (t.closest('.cal__clashcard')) return;
-    const free = narrow ? !t.closest('button, a') : isFreeSpace(e.target, e.currentTarget as Element);
-    if (!free) return;
-    if (narrow || onDayOpen) openOrPick(iso);
+    if (e.detail > 1 && !narrow) return;
+    const free = narrow ? !(e.target as HTMLElement).closest('button, a') : isFreeSpace(e.target, e.currentTarget as Element);
+    if (free && (narrow || onDayOpen || dayBody)) openOrPick(iso);
   }
-  function cellPress(day: GridDay): Attachment<HTMLElement> | undefined {
+  function cellPress(iso: string): Attachment<HTMLElement> | undefined {
     if (!onDayCreate) return undefined;
     const create = onDayCreate;
-    return longPress(() => create(day.iso));
+    return longPress(() => create(iso));
   }
 
-  // ── Clash-card popover — one open at a time, keyed by day. ──────────────
-  let openClash = $state<string | null>(null);
-  let gridEl: HTMLElement | undefined = $state();
-
-  function toggleClash(iso: string) {
-    openClash = openClash === iso ? null : iso;
-  }
-  /** Red before blue: a person double-booked or booked across an absence
-      outranks a tentative absence, which outranks a maybe. */
-  const SEVERITY_RANK: Record<ClashVM['severity'], number> = {
-    people: 0,
-    blackout: 1,
-    'blackout-tentative': 2,
-    possible: 3,
-  };
-  function worstSeverity(list: ClashVM[]): ClashVM['severity'] {
-    return list.reduce((w, c) => (SEVERITY_RANK[c.severity] < SEVERITY_RANK[w] ? c.severity : w), list[0].severity);
-  }
-
-  $effect(() => {
-    if (!openClash || !gridEl) return;
-    const onDown = (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      if (!t.closest('.cal__clashcard') && !t.closest('.cal__mark')) openClash = null;
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') openClash = null;
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  });
+  const place = (p: { col: number; span: number }, row: string) => `grid-row: ${row}; grid-column: ${p.col + 1} / span ${p.span}`;
 </script>
 
-<!-- THE CELL IS NOT A DOOR ANY MORE (Marco, 2026-07-31), and this is a
-     simplification with teeth. It used to be: click anywhere the click did not
-     land on something else, and a create dialog opened. That makes every
-     harmless gesture in the sheet — a stray click while reading, a click to
-     dismiss a popover, a drag that ends nowhere — a request to make a gig.
-     An affordance that fires on «you did not hit anything» is not an
-     affordance, it is a tripwire.
-     The invitation is now ONE explicit control, in the cell's header, and it
-     is the only thing a single click opens the dialog with. The deliberate
-     gestures (a double click or a long press on the free space, `N` on a
-     focused day) reach the same door: none of them can happen by accident.
-     ADR-299 (29-11): the single click on the cell now OPENS THE DAY, at every
-     width, which is harmless; and the cell's «+» left, since the frame has
-     one that takes the open day as its day. Creating still never fires from
-     a single stray click. -->
 <div
   class="cal__grid"
   class:cal__grid--loading={loading}
-  class:cal__grid--doors={Boolean(onDayOpen)}
+  class:cal__grid--doors={Boolean(onDayOpen || dayBody)}
   role="group"
   tabindex="-1"
   aria-label={label}
   bind:this={gridEl}
 >
   {#if onReachStart}
-    <button
-      type="button"
-      class="cal__earlier"
-      data-testid="month-earlier"
-      onclick={onReachStart}>{earlierLabel}</button
-    >
+    <button type="button" class="cal__earlier" data-testid="month-earlier" onclick={onReachStart}>{earlierLabel}</button>
   {/if}
-  <!-- THE WEEKDAY AXIS NEVER GOES. It costs fourteen pixels once for the whole
-       sheet, and there is no weekend wash by law — in this trade Saturday is
-       the best working day — so without the names you cannot tell which column
-       is Saturday except by counting from a number. The axis is the reading. -->
+  <!-- THE WEEKDAY AXIS NEVER GOES: there is no weekend wash by law (in this
+       trade Saturday is the best working day), so the names are the reading. -->
   <div class="cal__wkh">
-    {#each wkLabels as wd, i (i)}
-      <span class="cal__weekday"><span class="cal__wd--l">{wd}</span><span class="cal__wd--s">{wd.slice(0, 1)}</span></span>
+    {#each wkLabels as w, i (i)}
+      <span class="cal__weekday"><span class="cal__wd--l">{w}</span><span class="cal__wd--s">{w.slice(0, 1)}</span></span>
     {/each}
   </div>
-  {#each weeks as week, wi (wi)}
-    {@const bars = weekBars(week)}
-    {@const m1 = firstCol(week)}
-    {@const m0 = wi > 0 ? firstCol(weeks[wi - 1]) : -1}
-    <!-- A ROW OF THE MONTH IS A WEEK, with no gutter and no number
-         (ADR-209): the week is the stronger rule above its Monday. -->
-    <div class="cal__wk" style="--wf: {weekFill(week)}" data-mon={week[0].iso}>
-      <!-- ONE GRID PER WEEK, THREE BANDS OF ROWS: the day numbers on row 1,
-           the runs of days under them, and the day cells on the last row —
-           all of them placed, none of them auto-flowed. A run belongs
-           BETWEEN the number and the day's own contents: above the number it
-           reads as a header for the week, below the contents it lands under
-           the `+N more` door. It is the frame the days sit inside. -->
-      <!-- EL CUERPO DE LA SEMANA: las celdas y su pie, dentro del mismo
-           reglado. Las siete verticales eran un gradiente sobre `.cal__wkc`,
-           que es solo la fila de celdas, así que las líneas morían encima de
-           la banda y una ausencia se leía como algo pegado por debajo del mes
-           en vez de como parte de los días que mide (Marco, en pantalla,
-           2026-08-29). La regla sube aquí: no se duplica, se muda. -->
-      <div
-        class="cal__wkbody"
-        class:cal__wkbody--m1={m1 >= 0}
-        class:cal__wkbody--m0={m0 > 0}
-        style="--m1: {m1}; --m0: {m0}"
-      >
-      <div class="cal__wkc">
+  {#each weeks as week, wi (week[0].iso)}
+    {@const strip = strips[wi]}
+    {@const abs = weekAbsences(rows[wi])}
+    <div class="cal__wk" data-mon={week[0].iso}>
+      <div class="cal__wkc" style="grid-template-rows: auto {'auto '.repeat(abs.lanes)}1fr">
         {#each week as day, di (day.iso)}
-          {@const clashes = clashesByDay?.get(day.iso) ?? []}
           <div
             class="cal__num"
             class:cal__day--today={day.iso === todayIso}
-            class:cal__day--alt={altMonth(day.iso)}
             class:cal__day--past={day.iso < todayIso}
             class:cal__day--sel={inPlace && picked === day.iso}
             data-month-start={day.iso.endsWith('-01') ? day.iso.slice(0, 7) : undefined}
@@ -1272,26 +557,17 @@
             data-day={day.iso}
             onmouseenter={() => (hoverDay = day.iso)}
             onmouseleave={() => (hoverDay = hoverDay === day.iso ? null : hoverDay)}
-            onmousedown={(e) => keepSelection(e, day)}
-            ondblclick={(e) => createHere(e, day)}
-            {@attach cellPress(day)}
+            onmousedown={keepSelection}
+            ondblclick={(e) => createHere(e, day.iso)}
+            {@attach cellPress(day.iso)}
             onclick={(e) => cellClick(e, day.iso)}
             role="presentation"
           >
             <span class="cal__day-head">
-              <!-- A DAY OUTSIDE THE MONTH DRAWS ITS CONTENT AND NEVER ITS
-                   NUMBER (ADR-095). It used to do the opposite — number and
-                   grey wash, the noise without the information. The ABSENCE
-                   of the number is the whole of the mark, and there is no
-                   fade: a weaker CLAIM is not fainter INK. -->
-              <!-- THREE SLOTS, ALWAYS, so the middle one is a real centre and
-                   not «whatever is left». A quiet day draws no mark but keeps
-                   its column. -->
-              <!-- THE 1ST CARRIES ITS MONTH, not its number (ADR-209). -->
-              {#snippet dayWord()}{#if day.iso.endsWith('-01')}{@const mw = monthWords(day.iso)}<span
-                    class="cal__mname cal__mname--l">{mw.long}</span
+              {#snippet dayWord()}{#if day.iso.endsWith('-01')}{@const mw = monthWords(day.iso)}<span class="cal__mname cal__mname--l"
+                    >{mw.long}</span
                   ><span class="cal__mname cal__mname--s">{mw.short}</span>{:else}{Number(day.iso.slice(8, 10))}{/if}{/snippet}
-              {#if onDayOpen}
+              {#if onDayOpen || dayBody}
                 <button
                   type="button"
                   class="cal__day-num"
@@ -1302,293 +578,239 @@
               {:else}
                 <span class="cal__day-num">{@render dayWord()}</span>
               {/if}
-              <!-- No «+» here (ADR-299): the frame's «+» adds, with the open
-                   day as its day; the cell itself opens the day. -->
-              <span></span>
-              <!-- ONE MARK A DAY, AT MOST (tarea 165): its colour is the worst
-                   of the day's clashes, and it opens all of them. Six red and
-                   blue dots on one number said less than one. -->
-              <span class="cal__marks">
-                {#if clashes.length > 0}
-                  <button
-                    type="button"
-                    class="cal__mark"
-                    data-severity={worstSeverity(clashes)}
-                    aria-label={clashes.map((c) => c.title).join(' · ')}
-                    aria-expanded={openClash === day.iso}
-                    onclick={() => toggleClash(day.iso)}></button
-                  >
-                {/if}
-              </span>
+              {#if day.iso === todayIso}<span class="cal__today" aria-hidden="true">{t('planner.month_today', L)}</span>{/if}
             </span>
-            {#if openClash === day.iso}
-              <!-- Bottom rows open upward: a downward card would run off
-                   the foot of the sheet. -->
-              <ClashCard list={clashes} up={wi >= weeks.length - 2} flip={di >= 5} />
-            {/if}
           </div>
         {/each}
-        <!-- THE BARS: everything that lasts, under the numbers and over the
-             day's lines, one line each. -->
-        {#each bars as bar (bar.key)}
-          {@const style = `grid-row: ${bar.lane + 2}; grid-column: ${bar.colStart} / ${bar.colEnd}`}
-          {#if bar.kind === 'run'}
-            {@const s = bar.run}
-            <!-- EACH DAY OF THE BAR IS ITS OWN DOOR. The bar is one line, but a
-                 run is per-day rows: a press on Friday opens Friday's row —
-                 a link for a gig (it has a page), the dialog for a date. -->
-            <span
-              class="cal__bar cal__run"
-              class:cal__bar--cutl={s.cutLeft}
-              class:cal__bar--cutr={s.cutRight}
-              data-family={s.cert}
-              {style}
-              title={s.title}
-            >
-              {#if s.project}
-                <IdentityMark
-                  mini
-                  accent={accentVarFor(s.project)}
-                  name={s.project.name}
-                  initials={s.project.initials}
-                />
-              {/if}
-              <b class="cal__bar-n">{s.label}</b>
-              {#if s.city}<span class="cal__bar-p">{s.city}</span>{/if}
-              <span class="cal__bar-doors" style="grid-template-columns: repeat({s.cells.length}, minmax(0, 1fr))">
-                {#each s.cells as c (c.iso)}
-                  {#if c.filled && c.href}
-                    <a class="cal__bar-door" href={c.href} data-peek-day={c.iso} aria-label="{s.label} · {c.iso}" title="{s.title} · {c.iso}"></a>
-                  {:else if c.filled && c.open}
-                    <button
-                      type="button"
-                      class="cal__bar-door"
-                      data-peek-day={c.iso}
-                      aria-label="{s.label} · {c.iso}"
-                      title="{s.title} · {c.iso}"
-                      onclick={(e) => c.open?.(e.currentTarget)}
-                    ></button>
-                  {:else}
-                    <span></span>
-                  {/if}
-                {/each}
-              </span>
-            </span>
-          {:else if bar.kind === 'band'}
-            {@const b = bar.band}
-            <span
-              class="cal__bar cal__bar--{b.kind}"
-              class:cal__bar--cutl={b.cutLeft}
-              class:cal__bar--cutr={b.cutRight}
-              class:cal__bar--tent={b.tentative}
-              class:cal__bar--hit={b.hit}
-              data-testid="month-bar-{b.kind}"
-              style="{style}{b.accent ? `; --c: ${b.accent}` : ''}"
-              title={b.label}
-            >
-              {#if b.kind === 'tour'}
-                {#if b.accent}
-                  <IdentityMark mini accent={b.accent} name={b.projectName} initials={b.initials} />
-                {/if}
-                <span class="cal__bar-w">{tourWord}</span>
-                {#if b.subject}<span class="cal__bar-p">{b.subject}</span>{/if}
-              {:else if b.kind === 'closed'}
-                <span class="cal__bar-w cal__bar-w--l">{closedWord}{#if b.tentative}?{/if}</span><span
-                  class="cal__bar-w cal__bar-w--s">{closedShortWord}{#if b.tentative}?{/if}</span
-                >
-              {:else}
-                <span class="cal__bar-n">{b.subject}{#if b.tentative}?{/if}</span>
-              {/if}
-            </span>
-          {:else}
-            <span class="cal__bar cal__bar--more" data-testid="month-bar-more" {style} title={bar.title}
-              >{moreAbsentLabel(bar.n)}</span
-            >
-          {/if}
+        <!-- The day cells: the doors under the bars and the lane. -->
+        {#each week as day, di (day.iso)}
+          <div
+            class="cal__day"
+            class:cal__day--sel={inPlace && picked === day.iso}
+            style="grid-row: 2 / -1; grid-column: {di + 1}"
+            data-day={day.iso}
+            onmouseenter={() => (hoverDay = day.iso)}
+            onmouseleave={() => (hoverDay = hoverDay === day.iso ? null : hoverDay)}
+            onmousedown={keepSelection}
+            ondblclick={(e) => createHere(e, day.iso)}
+            {@attach cellPress(day.iso)}
+            onclick={(e) => cellClick(e, day.iso)}
+            role="presentation"
+          ></div>
         {/each}
-    {#each week as day, di (day.iso)}
-      {@const perfs = performancesByDay.get(day.iso) ?? []}
-      {@const runRows = runRowsOver(bars, di)}
-      {@const runLanes = runRowCount(bars)}
-      {@const dateGroups = groupDates(datesByDay.get(day.iso) ?? [])}
-      {@const entries = cellSlips(perfs, dateGroups)}
-      {@const overflow = entries.length - CELL_CAP}
-      {@const lead = entries.slice(0, CELL_CAP)}
-      {@const cf = clashFlags(lead, clashesByDay?.get(day.iso) ?? [])}
-      <!-- A DATE IS A PLACE, SO A NEW DATE IS MADE AT THE PLACE (ADR-095 §7).
-           THE CELL ITSELF is the door — not a button laid over its foot. The
-           old `+` was absolute, reserved 16px of a foot that reserves 10, and
-           covered the bottom half of anything below it: clicks meant for one
-           control fired the other. `opacity: 0` hides a thing; it does not stop
-           it being hit. The hint is a `::after` with no pointer-events, and the
-           handler only fires when the click landed on nothing else.
-           And the door is THIS MONTH'S only: you cannot point at a day that is
-           not on this sheet and mean it. -->
-      <div
-        class="cal__day"
-        class:cal__day--today={day.iso === todayIso}
-        class:cal__day--alt={altMonth(day.iso)}
-        class:cal__day--past={day.iso < todayIso}
-        class:cal__day--sel={inPlace && picked === day.iso}
-        style="grid-row: {runRows + 2} / {runLanes + 3}; grid-column: {di + 1}"
-        data-day={day.iso}
-        onmouseenter={() => (hoverDay = day.iso)}
-        onmouseleave={() => (hoverDay = hoverDay === day.iso ? null : hoverDay)}
-        onmousedown={(e) => keepSelection(e, day)}
-        ondblclick={(e) => createHere(e, day)}
-        {@attach cellPress(day)}
-        onclick={(e) => cellClick(e, day.iso)}
-        role="presentation"
-      >
-        {#if gapByDay.get(day.iso)}
-          {@const n = gapByDay.get(day.iso) ?? 0}
-          <span class="cal__gap"
-            ><span class="cal__gap--l">{gapLabel(n)}</span><span class="cal__gap--s">{gapShortLabel(n)}</span></span
+        <!-- «QUIÉN FALTA»: between the numbers and the fichas, the calm face and
+             the name; leaning, dashed and «?» while not sure; cut where it goes on. -->
+        {#each abs.bars as b (b.key)}
+          <span
+            class="cal__bar cal__bar--absence"
+            class:cal__bar--cutl={b.cutLeft}
+            class:cal__bar--cutr={b.cutRight}
+            class:cal__bar--tent={b.tentative}
+            class:cal__bar--hit={b.hit}
+            data-testid="month-bar-absence"
+            style={place(b, String(b.lane + 2))}
+            title={b.label}
+            ><!-- One day on a phone has room for the first name or the face, not both: the name
+                 says who (the face is the calm one, the same for all; § 8). -->{#if !(narrow && b.span === 1)}<Avatar
+                size="2xs"
+                name={b.who}
+                home
+                decorative
+              />{/if}<span class="cal__bar-n" class:guess={b.tentative}
+              >{narrow && b.span === 1 ? b.who.split(' ')[0] : b.who}{#if b.tentative}?{/if}</span
+            ></span
+          >
+        {/each}
+        {#if abs.more}
+          <span class="cal__bar cal__bar--more" data-testid="month-bar-more" style={place(abs.more, String(abs.more.lane + 2))} title={abs.more.title}
+            >{moreAbsentLabel(abs.more.n)}</span
           >
         {/if}
-        <!-- Three, then a door. The cap is what lets a quiet week look short:
-             the row is as tall as its fullest day, and without it that day can
-             hold nine things. -->
-        {#each lead as entry, ei (entry.key)}
-          <!-- MONOGRAMS ALWAYS (ADR-209): with the city where the cell gives
-               room, the monogram alone (stacked) where it does not. -->
-          <Slip
-            slip={entry.slip}
-            placing="compact"
-            ground="bare"
-            kindLabel={(k, voice) => dateKindLabel(k, voice)}
-            stateLabel={slipState}
-            stateUrgent={isUrgentHold(entry.slip)}
-            showCountry={false}
-            clash={cf.on[ei] ? (cf.hard[ei] ? 'hard' : 'soft') : 'none'}
-            clashPeople={cf.people[ei]}
-            absent={showAbsences && Boolean(absenceHitIds?.has(entry.slip.id))}
-            onMarkOpen={entry.slip.project && editableProjects.has(entry.slip.project.id) ? openMark : undefined}
-            onOpen={entry.dateRow && onDateOpen ? (el) => onDateOpen?.(entry.dateRow!, el) : undefined}
-          />
-        {/each}
-        {#if overflow > 0}
-          <!-- The door is the Day, like the steps' below: the rest of a full
-               cell is read there, not added to (it opened the quick add). -->
-          <button
-            type="button"
-            class="cal__more cal__more--l"
-            data-testid="month-more"
-            disabled={!onDayOpen}
-            onclick={() => onDayOpen?.(day.iso)}>+{overflow} {moreLabel}</button
-          >
-        {/if}
-        <!-- Two and «+1» on a phone: the third slip steps aside (CSS). -->
-        {#if entries.length > CELL_CAP_NARROW}
-          <span class="cal__more cal__more--s" aria-hidden="true">+{entries.length - CELL_CAP_NARROW}</span>
-        {/if}
-
-      </div>
-    {/each}
-      </div>
+        <div
+          class="cal__lane"
+          style="grid-row: {abs.lanes + 2}; grid-column: 1 / -1; grid-template-rows: {strip.head ? 'auto ' : ''}repeat({strip.lanes}, auto)"
+        >
+          {#each strip.trays as tray (tray.key)}
+            <span
+              class="cal__tray"
+              class:cal__tray--cutl={tray.cutLeft}
+              class:cal__tray--cutr={tray.cutRight}
+              class:cal__tray--past={tray.tour.last < todayIso}
+              data-testid="month-tray"
+              style={place(tray, '1 / -1')}
+              title="{tourWord} · {tray.tour.name ?? tray.tour.cities.join(', ')}"
+            ></span>
+            <!-- «gira», once, where the tour starts: with a trip or with a ficha. -->
+            {#if !tray.cutLeft}<span class="cal__tray-w" data-testid="month-tray-word" style={place(tray, '1')}>{tourWord}</span>{/if}
+          {/each}
+          {#each strip.closed as c (c.key)}
+            <span
+              class="cal__closed"
+              class:cal__closed--tent={c.tentative}
+              class:cal__closed--cutl={c.cutLeft}
+              class:cal__closed--cutr={c.cutRight}
+              data-testid="month-bar-closed"
+              style={place(c, '1 / -1')}
+              title={c.note ?? closedWord}
+              ><span class="cal__closed-w cal__closed-w--l" class:guess={c.tentative}>{closedWord}{#if c.tentative}?{/if}</span><span
+                class="cal__closed-w cal__closed-w--s"
+                class:guess={c.tentative}>{closedShortWord}{#if c.tentative}?{/if}</span
+              ></span
+            >
+          {/each}
+          {#each strip.pieces as piece (piece.key)}
+            {@render pieceOf(piece, strip.head ? 2 : 1)}
+          {/each}
+        </div>
       </div>
     </div>
-    {#if inPlace && picked && week.some((d) => d.iso === picked)}
+    {#if inPlace && dayBody && picked && week.some((d) => d.iso === picked)}
       {@const iso = picked}
-      {@const list = pickedEntries(iso)}
-      <!-- The picked day, whole, under its week (ADR-209). -->
-      {#if dayBody}
-      <div
-        class="cal__pick cal__pick--open"
-        data-testid="month-pick"
-        data-peek-day={iso}
-        transition:slide|global={PICK_UNFOLD}
-      >
+      <!-- The picked day, whole, under its week (ADR-209, 253). -->
+      <div class="cal__pick cal__pick--open" data-testid="month-pick" data-peek-day={iso} transition:slide|global={PICK_UNFOLD}>
         {@render dayBody(iso)}
       </div>
-      {:else}
-      <div class="cal__pick" data-testid="month-pick" data-peek-day={iso} transition:slide|global={PICK_UNFOLD}>
-        <h3 class="cal__pick-h">
-          {localeWeekdayShort(iso, locale)} {Number(iso.slice(8, 10))} {localeMonthShort(iso, locale)}
-          {#if onDayOpen}
-            <button type="button" class="cal__pick-go" onclick={() => onDayOpen?.(iso)}
-              aria-label={openDayLabel(iso)}
-              >{openDayWord} →</button
-            >
-          {/if}
-        </h3>
-        {#each list as entry (entry.key)}
-          <Slip
-            slip={entry.slip}
-            placing="row"
-            absent={showAbsences && Boolean(absenceHitIds?.has(entry.slip.id))}
-            kindLabel={(k, voice) => dateKindLabel(k, voice)}
-            stateLabel={slipState}
-            stateUrgent={isUrgentHold(entry.slip)}
-            onOpen={entry.dateRow && onDateOpen ? (el) => onDateOpen?.(entry.dateRow!, el) : undefined}
-          />
-        {/each}
-      </div>
-      {/if}
     {/if}
   {/each}
   <div class="cal__foot" bind:this={footEl} aria-hidden="true"></div>
 </div>
 
-{#if markPop}
-  <div class="cal__markpop" bind:this={markPopEl} style={markPopStyle(markPop.rect)}>
-    <IdentityQuickPanel
-      project={markPop.project}
-      siblings={markSiblings}
-      onclose={() => (markPop = null)}
-    />
-  </div>
-{/if}
+{#snippet mark(project: PerformanceEvent['project'] | null | undefined)}
+  {#if project && marksShown}<IdentityMark mini accent={accentVarFor(project)} name={project.name} initials={project.initials} />{/if}
+{/snippet}
+
+<!-- A name that fades when long, its «?» kept outside the fade (rule 18:
+     the italic and the «?» go together, and the doubt is never what fades). -->
+{#snippet named(text: string, lean: boolean, cls: string)}
+  <span class="cal__name {cls}"><span class="cal__name-t" class:guess={lean}>{text}</span>{#if lean}<span class="cal__name-q guess">?</span>{/if}</span>
+{/snippet}
+
+<!-- A piece of the lane: a ficha per city, a trip, a hole. `row0` is the
+     lane's first row of pieces (the second when a tour opens its head). -->
+{#snippet pieceOf(piece: StripPiece, row0: number)}
+  {@const style = place(piece, String(piece.lane + row0))}
+  {@const past = (piece.t === 'stop' ? piece.days[piece.days.length - 1] : piece.t === 'leg' ? piece.leg.day : '9999') < todayIso}
+  {#if piece.t === 'stop' && piece.off}
+    {@const d = allRows(piece.stop.marks)[0]?.date}
+    <span class="cal__off" class:cal__piece--past={past} data-testid="month-off" {style}
+      >{d?.title || lower(dateKindLabel(d?.kind ?? 'day_off'))}</span
+    >
+  {:else if piece.t === 'stop'}
+    {@const rs = allRows(piece.stop.marks)}
+    {@const lean = rs.length > 0 && rs.every((r) => r.held)}
+    {@const city = cityOf(piece.stop, rs)}
+    {@const projects = projectsOf(rs)}
+    <!-- Two shows in one ficha: each hour carries its own mark (ADR-332 § 2). -->
+    {@const perRow = projects.length > 1}
+    {@const what = onlyDatesWhat(rs)}
+    {@const venue = what ?? venueOf(rs)}
+    {@const byDay = piece.days.map((day) => ({ day, rs: rowsOn(piece.stop.marks, day) }))}
+    {@const clashes = byDay.flatMap(({ day, rs: dr }) => {
+      const c = clashOf(day, dr);
+      return c ? [{ day, c }] : [];
+    })}
+    <div
+      class="cal__stop"
+      class:cal__stop--tour={piece.tour !== null}
+      class:cal__stop--hold={lean}
+      class:cal__stop--cutl={piece.cutLeft}
+      class:cal__stop--cutr={piece.cutRight}
+      class:cal__stop--clash={clashes.length > 0}
+      class:cal__piece--past={past && clashes.length === 0}
+      data-testid="month-stop"
+      data-first={piece.days[0]}
+      {style}
+    >
+      <span class="cal__stop-head">
+        {#if !perRow}{#each projects as p (p.id)}{@render mark(p)}{/each}{/if}
+        {@render named(city, lean, 'cal__stop-city')}
+      </span>
+      {#if venue && venue !== city}<span class="cal__stop-venue" class:cal__stop-venue--what={what !== null} class:guess={lean}>{venue}</span>{/if}
+      <span class="cal__stop-days" style="grid-template-columns: repeat({piece.span}, minmax(0, 1fr))">
+        {#each byDay as { day, rs: dr } (day)}
+          {@const hit = clashes.find((x) => x.day === day)}
+          <span class="cal__stop-day" class:cal__stop-day--past={day < todayIso && !hit} data-day={day}>
+            {#each piece.trips.filter((l) => l.day === day) as leg, j (j)}
+              {@const tw = legWords(leg)}
+              {#if tw.hour}<span class="cal__trip" class:guess={tw.lean}>→{tw.hour}{#if tw.lean}?{/if}</span>{/if}
+            {/each}
+            {#each dr as r (r.key)}
+              <span class="cal__row">
+                {#if perRow}{@render mark(r.perf?.project ?? (r.date?.project as PerformanceEvent['project']))}{/if}
+                {#if r.hour}
+                  <span
+                    class="cal__hh"
+                    class:guess={r.held}
+                    class:cal__hh--clash={Boolean(hit && r.perf && hit.c.event_ids.includes(r.perf.id))}>{r.hour}{#if r.held}?{/if}</span
+                  >
+                {:else if r.held && r.perf}
+                  <!-- An option with no hour yet still says it is there (the drawing). -->
+                  {@render named(optionWord, true, 'cal__hh cal__hh--word')}
+                {/if}
+                {#if perRow && r.date && r.date.kind !== 'travel_day'}<span class="cal__hh-what" class:guess={r.held}>{whatOfDate(r.date)}</span>{/if}
+              </span>
+              {#if hurry && r.perf?.id === hurry.id}
+                <!-- The screen's one amber (S1): the option whose «decide by» is nearest. -->
+                <span class="cal__due" class:cal__due--urgent={urgent.holds} data-testid="month-due"
+                  ><i class="missing-dot missing-dot--s" class:missing-dot--urgent={urgent.holds} aria-hidden="true"></i>{dueWord}</span
+                >
+              {/if}
+            {/each}
+          </span>
+        {/each}
+      </span>
+      {#each clashes as { day, c } (day)}
+        <span class="cal__clash" data-testid="month-clash">{wd(day)} · {clashWord(c)}</span>
+      {/each}
+    </div>
+  {:else if piece.t === 'leg'}
+    {@const w = legWords(piece.leg)}
+    <!-- A loose trip says where it goes and whose it is (the Agenda's line). -->
+    {@const dest = piece.tour === null ? piece.leg.to : null}
+    <span class="cal__leg" class:cal__leg--tour={piece.tour !== null} class:cal__piece--past={past} data-testid="month-leg" {style} title={piece.leg.to ?? undefined}>
+      {#if dest}<span class="cal__leg-to">{@render mark(w.project)}{@render named(dest, w.lean, 'cal__leg-dest')}</span>{/if}
+      <span class="cal__leg-arrow" class:guess={w.lean}>→{#if w.lean && !dest}?{/if}</span>
+      {#if w.hour || w.mode}<span class="cal__leg-hh" class:guess={w.lean}
+          >{#if w.mode}<span class="cal__leg-mode">{w.mode}</span>{/if} {w.hour}</span
+        >{/if}
+    </span>
+  {:else}
+    <span class="cal__free" data-testid="month-free" {style}
+      ><span class="cal__free-l">{gapLabel(piece.nights, piece.until)}</span><span class="cal__free-s" aria-hidden="true"
+        >{gapShortLabel(piece.nights)}</span
+      ></span
+    >
+  {/if}
+{/snippet}
 
 <style>
   @layer components {
-    /* THE SHEET · a stack of week blocks, not one flat grid of 42 cells.
-       A row of the month IS a week, and a week that has to carry a gutter, a
-       density row and a band spanning columns cannot be seven loose cells of
-       somebody else's grid. */
-    /* THE SHEET IS NOT A WIDGET. It had a 1px border, a large radius,
-       `overflow: hidden` and a card fill — a rounded panel sitting on the
-       page, which is the shape of a component and not the shape of a month.
-       The design draws PAPER: the rules of the grid are the only lines, the
-       ground is the page's own, and nothing is clipped at a corner. The fill
-       also broke the column ruling — the cells painted `--card` OVER the
-       gradient that draws the seven verticals (see `.cal__wkc`). */
-    /* LA REJILLA NO ANIMA SU COLOR, Y ESTO ARREGLA EL FLASH.
-       `:where(html, body, *)` en base.css da a TODO elemento
-       `transition: background-color, color, border-color` — pensado para que
-       un cambio de tema funda en vez de saltar. El efecto colateral: cada
-       hairline anima su color cuando cambia por cualquier motivo, incluido que
-       Svelte reutilice el elemento al pasar de mes. La interpolación arranca
-       en tinta plena y baja hasta el 9% del token, así que durante ~0,2s se
-       pinta una regla SEIS VECES más oscura cruzando la hoja entera. Marco lo
-       vio tres veces y no se reproducía: es un transitorio, y solo apareció
-       ralentizando la CPU a 1/8 y midiendo píxeles —el DOM decía «0.547 de
-       alfa en oklab», que es una interpolación en vuelo—.
-       Una pauta de calendario es ESTRUCTURA, no estado: no tiene nada que
-       fundir. El apagado es local a propósito; estrechar la regla global es
-       otra conversación (`_tasks.md § 39`). */
+    /* A calendar's lines are structure, not state: nothing to fade (the
+       global colour transition flashed a rule six times too dark, `_tasks.md § 39`). */
     .cal__wk,
     .cal__wkh,
-    .cal__wkbody,
     .cal__wkc,
     .cal__day {
       transition: none;
     }
 
     .cal__grid {
-      /* A compact card is one line (ADR-209): three of them and the number
-         make a full day. Lines and not boxes since the drawing of 16-11, so
-         the full day is three lines of the body's small step and its foot. */
-      --cal-cell-h: 4rem;
-      /* The air between a card and the column rule beside it. One number,
-         because the day cell and the run that crosses it have to agree —
-         they are siblings of the week grid, not parent and child. */
-      /* Measured: at 5px the cell keeps a slip above its 142px step (the end
-         hour stays); a step of the space scale crossed it. Exact, in rem. */
-      --cal-cell-pad: 0.3125rem;
+      /* ONE AXIS PER COLUMN (revisión 219 § 3): the air between a piece and
+         its column's edge, the air of the number in its cell, and so where
+         the ink of a column starts: the weekday, the number, the city and
+         each day's hour all begin at `--cal-ink` from the column's start,
+         by construction (a ficha's padding is what is left of it). */
+      --cal-pad: var(--space-2xs);
+      --cal-head-pad: var(--space-s);
+      --cal-ink: calc(var(--cal-pad) + var(--cal-head-pad));
+      /* How far a tour's tray shows around its fichas, on every side. */
+      --cal-tray-in: var(--space-xs);
       display: flex;
       flex-direction: column;
       transition: opacity var(--transition);
+    }
+    .cal__grid--loading {
+      opacity: 0.6;
     }
     .cal__earlier {
       display: block;
@@ -1609,121 +831,526 @@
     .cal__earlier:focus-visible {
       color: var(--text-color);
     }
-    /* THE SHEET IS CLOSED ON BOTH SIDES (the drawing, 16-11): the column
-       rules sit on each day's right edge, so the first column had none on
-       its left and the month read open there. The axis and every week carry
-       the left edge; the axis shares the day rules, so its words sit in the
-       columns they name. Its foot is the first week's own top rule. */
+
+    /* THE AXIS STAYS, under the stuck title (Marco, 16-11): the page
+       measures where it sticks; the weeks pass under it. */
     .cal__wkh {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       margin-block-start: var(--space-s);
-      border-block-start: var(--line-hairline) solid var(--border-color-light);
-      /* THE AXIS STAYS, under the stuck title (Marco, 16-11): mid-month the
-         title says which month and the axis which column is Saturday. The
-         page measures where it sticks; the weeks pass under it. */
       position: sticky;
       inset-block-start: var(--month-axis-top, var(--header-height));
       z-index: 2;
       background-color: var(--bg);
     }
-    .cal__wkh,
-    .cal__wkbody {
-      border-inline-start: var(--line-hairline) solid var(--border-color-light);
-      background-image: linear-gradient(to right, var(--border-color-light) 0 1px, transparent 1px);
-      background-size: calc(100% / 7) 100%;
-      background-position: -1px 0;
-      background-repeat: repeat-x;
+    .cal__weekday {
+      padding: var(--space-xs) var(--cal-pad) var(--space-xs) var(--cal-ink);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-xl);
+      color: var(--text-faint);
+      text-transform: uppercase;
     }
-    /* THE WEEK IS A RULE, NOT A COLUMN (ADR-209): the line above each
-       Monday is one step stronger than the day rules. */
+    .cal__wd--s,
+    .cal__mname--s,
+    .cal__closed-w--s {
+      display: none;
+    }
+
+    /* A WEEK: its numbers, its bars and its lane. One fine rule between
+       weeks is the whole of the ruling (no column lines: ADR-332 § 3). */
     .cal__wk {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      border-block-start: var(--line-hairline) solid var(--border-color-dark);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
     }
-    /* The seven days. The 1px rules ARE the grid — a background-image column
-       ruling, so a cell can never be pushed out of alignment by a border. */
+    .cal__wkc {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
     .cal__num {
       position: relative;
       min-inline-size: 0;
-      padding: var(--space-xs) var(--space-xs) var(--space-2xs);
+      padding: var(--space-xs) var(--cal-pad) var(--space-2xs);
+      container-type: inline-size;
+    }
+    .cal__day {
+      min-inline-size: 0;
+    }
+    .cal__grid--doors .cal__num,
+    .cal__grid--doors .cal__day {
+      cursor: pointer;
     }
 
-    /* ── THE BAR · everything that lasts, one line (tarea 165) ──────────
-       A run of days, a tour, a company closure and a person's absence draw
-       the same object in the same rows: under the numbers, over the day's
-       lines. The bar says once what it is, where it starts, and its length
-       says how long. Its air is the cell's own, so a bar and a line on the
-       day beside it begin on the same edge. */
+    /* THE NUMBER IN THE SERIF (the drawing): the place is the reading, the
+       number the way in. Past days step back; the number keeps its door. */
+    /* «HOY» never leaves its cell: where the number and the word do not fit
+       on one line (two figures at 390), the word goes under the number. */
+    .cal__day-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 0 var(--space-xs);
+      padding: var(--line-hairline) var(--cal-head-pad);
+      border-radius: var(--radius-s);
+    }
+    .cal__day-num {
+      padding: 0;
+      border: 0;
+      background: none;
+      font-family: var(--font-display);
+      font-size: var(--text-l);
+      line-height: 1.1;
+      color: var(--text-color);
+      font-variant-numeric: tabular-nums;
+    }
+    .cal__day--past .cal__day-num {
+      color: var(--text-faint);
+    }
+    button.cal__day-num {
+      cursor: pointer;
+      transition: color var(--duration-fast);
+    }
+    .cal__num[data-hover] button.cal__day-num,
+    button.cal__day-num:hover {
+      color: var(--text-color);
+    }
+    button.cal__day-num:focus-visible {
+      outline: var(--focus-width) solid var(--focus-color);
+      outline-offset: 2px;
+      border-radius: var(--radius-xs);
+    }
+    /* The reach is the `::after`'s (base.css) and the whole column's: the
+       number takes no width it does not draw (it pushed «HOY» out, § 4). */
+    @media (pointer: coarse) {
+      button.cal__day-num {
+        min-block-size: 1.5rem;
+        text-align: start;
+      }
+    }
+    /* THE MONTH ON ITS 1ST, in the same serif one step up (ADR-209). */
+    .cal__mname {
+      font-size: var(--text-l);
+      font-weight: var(--month-name-weight);
+    }
+    @container (max-width: 5rem) {
+      .cal__mname--l {
+        display: none;
+      }
+      .cal__mname--s {
+        display: inline;
+      }
+    }
+
+    /* TODAY IS THE ONE FULL PIECE (ADR-332 § 3): the cell of its number on
+       the focus surface. Red is the clash's (rule 20). */
+    .cal__day--today .cal__day-head {
+      background: var(--surface-focus);
+      color: var(--surface-focus-ink);
+    }
+    .cal__day--today .cal__day-num,
+    .cal__day--today[data-hover] button.cal__day-num {
+      color: var(--surface-focus-ink);
+    }
+    .cal__today {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--surface-focus-muted);
+    }
+    /* The open day: its number underlined, the door it came through. */
+    .cal__num.cal__day--sel .cal__day-head {
+      box-shadow: inset 0 calc(-1 * var(--line-thick)) currentColor;
+      border-end-start-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    /* ── THE LANE (ADR-332 § 3) ─────────────────────────────────────────
+       Drawn over the day cells and transparent to the pointer: what is on
+       it is read; the column under it is the door (ADR-299). */
+    .cal__lane {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      min-block-size: var(--touch-target);
+      padding-block: var(--space-2xs) var(--space-s);
+      pointer-events: none;
+    }
+
+    /* THE TOUR · the sunk tray behind its days (rule 2: the ground). It
+       leaves open by Sunday and enters open by Monday. */
+    .cal__tray {
+      border-radius: var(--radius-l);
+      background: var(--tour-tray);
+    }
+    /* «gira», once, where the tour starts, on its own head row. */
+    .cal__tray-w {
+      align-self: start;
+      min-inline-size: 0;
+      padding: var(--cal-tray-in) 0 0 var(--cal-ink);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      line-height: 1;
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--text-faint);
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .cal__tray--cutl {
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+    .cal__tray--cutr {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+
+    /* THE COMPANY CLOSED · the hatch, over its days, named once. */
+    .cal__closed {
+      display: flex;
+      align-items: center;
+      min-inline-size: 0;
+      /* One closure keeps one body from a week to the next (§ 11). */
+      min-block-size: var(--control-size-m);
+      margin-inline: var(--cal-pad);
+      padding-inline: calc(var(--cal-ink) - var(--cal-pad)) var(--space-xs);
+      border-radius: var(--radius-s);
+      background: var(--closed-hatch);
+      overflow: hidden;
+    }
+    .cal__closed--cutl {
+      margin-inline-start: 0;
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+    .cal__closed--cutr {
+      margin-inline-end: 0;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+    .cal__closed--tent {
+      border: var(--line-hairline) dashed var(--border-color-dark);
+    }
+    .cal__closed-w {
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-l);
+      text-transform: uppercase;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    /* A FICHA (rule 2): raised paper, a fine rule, a large radius. One per
+       city over its days; the hour of each day in its own column. */
+    .cal__stop {
+      /* Its edges (margin, border) on each side; its start padding is what
+         is left to the column's ink, so the city starts on the axis. */
+      --m-s: var(--cal-pad);
+      --m-e: var(--cal-pad);
+      --b-s: var(--line-hairline);
+      --b-e: var(--line-hairline);
+      --pad-e: var(--space-xs);
+      display: flex;
+      flex-direction: column;
+      gap: var(--line-hairline);
+      min-inline-size: 0;
+      margin-block: var(--space-2xs);
+      margin-inline: var(--m-s) var(--m-e);
+      padding-block: var(--space-xs);
+      padding-inline: calc(var(--cal-ink) - var(--m-s) - var(--b-s)) var(--pad-e);
+      border: var(--line-hairline) solid var(--border-color-light);
+      border-inline-width: var(--b-s) var(--b-e);
+      border-radius: var(--radius-l);
+      background: var(--bg-ultra-light);
+      overflow: hidden;
+    }
+    /* On a tour's tray the ficha stands in from it on every side: the tray
+       shows around it (the Agenda's tray, § 1). */
+    .cal__stop--tour {
+      --m-s: calc(var(--cal-pad) + var(--cal-tray-in));
+      --m-e: calc(var(--cal-pad) + var(--cal-tray-in));
+      margin-block: var(--cal-tray-in);
+    }
+    .cal__stop--cutl {
+      --m-s: 0px;
+      --b-s: 0px;
+      border-start-start-radius: 0;
+      border-end-start-radius: 0;
+    }
+    .cal__stop--cutr {
+      --m-e: 0px;
+      --b-e: 0px;
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+    /* Everything there an option: no paper yet, a dashed edge (rule 18). */
+    .cal__stop--hold {
+      background: transparent;
+      border-style: dashed;
+      border-color: var(--border-color-dark);
+    }
+    .cal__stop-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-2xs) var(--space-xs);
+      min-inline-size: 0;
+    }
+    .cal__stop-head :global(.mark) {
+      flex: none;
+    }
+    /* A LONG NAME FADES, IT IS NOT CUT WITH «…» (ADR-332, límite conocido).
+       The fade lies on the name's own trailing air, so a name that fits
+       keeps its last letter; its «?» stands outside the fade and is drawn
+       back over that air (rule 18: the doubt never fades). */
+    .cal__name {
+      display: flex;
+      flex: 0 1 auto;
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    .cal__name-t {
+      min-inline-size: 0;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .cal__name-q {
+      flex: none;
+    }
+    /* The fade only where the name does not fit: its own scroll timeline is
+       live only while it overflows, so a name that fits is whole and the
+       «?» follows its last letter, and one that is cut fades before the «?»,
+       never under it. Without scroll timelines a cut name is clipped. */
+    @supports (animation-timeline: scroll()) {
+      .cal__name-t {
+        animation: cal-name-fade linear both;
+        animation-timeline: scroll(self inline);
+      }
+    }
+    @keyframes cal-name-fade {
+      from,
+      to {
+        mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
+      }
+    }
+    .cal__stop-venue {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-s)), transparent);
+    }
+    .cal__stop-city {
+      font-size: var(--text-s);
+      font-weight: var(--lead-weight);
+      color: var(--text-color);
+    }
+    .cal__stop-venue {
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+    }
+    /* THE DAYS RUN ON THE WEEK'S OWN COLUMNS (§ 3): the row of days takes
+       back the ficha's edges on both sides, so each day is exactly its
+       column and its hour starts on the column's ink, under its number. */
+    .cal__stop-days {
+      display: grid;
+      margin-block-start: var(--space-2xs);
+      margin-inline: calc(-1 * var(--cal-ink)) calc(-1 * (var(--m-e) + var(--b-e) + var(--pad-e)));
+    }
+    .cal__stop-day {
+      display: flex;
+      flex-direction: column;
+      align-items: start;
+      min-inline-size: 0;
+      padding-inline: var(--cal-ink) var(--cal-pad);
+    }
+    /* The last day ends where the ficha's paper ends, not under its edge:
+       an «opción?» or a «vence» there is never clipped. */
+    .cal__stop-day:last-child {
+      padding-inline-end: calc(var(--m-e) + var(--b-e) + var(--pad-e));
+    }
+    .cal__row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0 var(--space-2xs);
+      min-inline-size: 0;
+      max-inline-size: 100%;
+    }
+    .cal__row :global(.mark) {
+      flex: none;
+    }
+    /* In a ficha of two shows, what a date that is no performance is. */
+    .cal__hh-what {
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      font-size: var(--text-2xs);
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-xs)), transparent);
+    }
+    /* THE SCREEN'S ONE AMBER (S1): the ring and «vence»; in ink when the
+       screen's amber is another block's. */
+    .cal__due {
+      display: inline-flex;
+      align-items: center;
+      font-size: var(--text-xs);
+      line-height: 1.3;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .cal__due--urgent {
+      font-weight: var(--signal-urgent-weight);
+      color: var(--missing-ink);
+    }
+    .cal__hh,
+    .cal__trip {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      line-height: 1.4;
+      color: var(--text-color);
+      white-space: nowrap;
+    }
+    .cal__trip {
+      color: var(--text-muted);
+    }
+    .cal__stop-day--past .cal__hh,
+    .cal__stop-day--past .cal__trip {
+      color: var(--text-faint);
+    }
+    /* THE CLASH (ADR-332 § 6, rule 23): the hour in its signal with its
+       rule's style, and the sentence under it; with «Quién falta» off too. */
+    .cal__hh--clash {
+      font-weight: var(--signal-urgent-weight);
+      color: var(--signal-clash);
+      /* The clash's rule under the hour, in its style (solid; double where
+         colour is not enough): a border, never an underline (the guard). */
+      border-block-end: var(--line-thick) var(--signal-clash-style) var(--signal-clash);
+    }
+    .cal__clash {
+      font-size: var(--text-xs);
+      font-weight: var(--signal-urgent-weight);
+      line-height: 1.3;
+      color: var(--signal-clash);
+    }
+    /* THE PAST DIMS PIECE BY PIECE, never as a block holding a clash or the
+       keyboard's focus (SeasonRows' rule): its words step back, the mark too. */
+    .cal__piece--past .cal__stop-city,
+    .cal__piece--past .cal__stop-venue,
+    .cal__piece--past.cal__leg,
+    .cal__piece--past.cal__off {
+      color: var(--text-faint);
+    }
+    .cal__piece--past :global(.mark) {
+      opacity: var(--season-past-opacity);
+    }
+
+    /* THE TRIP · an arrow in its day, with its hour (and its mode where
+       there is room); it leans with its «?» while not settled. */
+    .cal__leg {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-inline-size: 0;
+      margin: var(--space-2xs) var(--cal-pad);
+      padding-block: var(--space-xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    /* A loose trip: its show's mark and where it goes, over the arrow. */
+    .cal__leg-to {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+      max-inline-size: 100%;
+      font-family: var(--font-body);
+      font-size: var(--text-xs);
+      color: var(--text-color);
+    }
+    .cal__leg-to :global(.mark) {
+      flex: none;
+    }
+    .cal__piece--past .cal__leg-to {
+      color: var(--text-faint);
+    }
+    .cal__leg-arrow {
+      font-family: var(--font-body);
+      font-size: var(--text-m);
+      line-height: 1;
+    }
+
+    /* A day off, a hole: the margin voice, said where it starts. */
+    .cal__off,
+    .cal__free {
+      align-self: center;
+      min-inline-size: 0;
+      margin-inline: var(--cal-pad);
+      padding-inline: calc(var(--cal-ink) - var(--cal-pad)) var(--space-xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      letter-spacing: var(--tracking-s);
+      color: var(--text-muted);
+    }
+    /* A day off's name breaks between words, never inside one, in two lines
+       at most; a word longer than its column fades on its trailing air as a
+       city does (it was broken letter by letter at 390). */
+    .cal__off {
+      max-block-size: 2lh;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-xs)), transparent);
+    }
+    /* A hole in a column too narrow for its sentence says its number. */
+    .cal__free {
+      container-type: inline-size;
+    }
+    .cal__free-s {
+      display: none;
+    }
+    @container (max-width: 7rem) {
+      .cal__free-l {
+        display: none;
+      }
+      .cal__free-s {
+        display: inline;
+      }
+    }
+    .cal__hh--word {
+      color: var(--text-muted);
+    }
+
+    /* ── «QUIÉN FALTA» · a person out: the calm face, the name ──────────── */
     .cal__bar {
       display: flex;
       align-items: center;
       gap: var(--space-xs);
       min-inline-size: 0;
-      margin: var(--line-hairline) var(--cal-cell-pad) var(--space-2xs);
+      margin: var(--line-hairline) var(--cal-pad) var(--space-2xs);
       padding: var(--line-hairline) var(--space-xs);
-      border: var(--line-hairline) solid transparent;
-      border-radius: var(--radius-xs);
-      font: inherit;
+      border: var(--line-hairline) solid var(--border-color-dark);
+      border-radius: var(--radius-circle);
       font-size: var(--text-xs);
       line-height: 1.3;
       color: var(--text-color);
-      text-align: start;
-      text-decoration: none;
       white-space: nowrap;
       overflow: hidden;
+      pointer-events: none;
     }
-    .cal__run {
-      position: relative;
-    }
-    .cal__bar-doors {
-      position: absolute;
-      inset: 0;
-      display: grid;
-    }
-    .cal__bar-door {
-      padding: 0;
-      border: 0;
-      background: none;
-      cursor: pointer;
-    }
-    .cal__bar-door:hover {
-      background: color-mix(in oklch, var(--text-color) 6%, transparent);
-    }
-    .cal__bar-door:focus-visible {
-      outline: var(--focus-width) solid var(--focus-color);
-      outline-offset: calc(-1 * var(--focus-width));
-    }
-    .cal__bar :global(.mark) {
+    .cal__bar :global(.avatar) {
       flex: none;
     }
+    /* A long name fades on its own trailing air, as a city does. */
     .cal__bar-n {
-      font-weight: 400;
       min-inline-size: 0;
+      padding-inline-end: var(--space-xs);
       overflow: hidden;
-      text-overflow: ellipsis;
+      mask-image: linear-gradient(to right, black calc(100% - var(--space-xs)), transparent);
     }
-    .cal__bar-p {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-size: var(--text-2xs);
-      color: var(--text-muted);
-    }
-    .cal__bar-w {
-      flex: 0 1 auto;
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-    }
-    /* A BAR THAT GOES ON IS OPEN ON THAT SIDE (Marco, 2026-08-30): closing
-       both halves of a ten-day run claims two ends that do not exist. The
-       margin goes with the edge, so the open side meets the column rule. */
     .cal__bar--cutr {
       margin-inline-end: 0;
       border-inline-end-width: 0;
@@ -1736,768 +1363,77 @@
       border-start-start-radius: 0;
       border-end-start-radius: 0;
     }
-
-    /* The work that lasts: the slip's own paper and edge, because a run IS a
-       slip with a longer life. */
-    .cal__run {
-      background: var(--bg-ultra-light);
-      border-color: color-mix(in oklch, var(--text-color) 15%, var(--border-color-light));
-    }
-    /* …and the same certainty grammar, so a tentative run says «not sure» at
-       exactly the volume a tentative gig does. */
-    .cal__run[data-family='hold'],
-    .cal__run[data-family='proposed'] {
+    .cal__bar--tent {
       border-style: dashed;
-      border-color: color-mix(in oklch, var(--text-color) 13%, var(--border-color-light));
-    }
-    .cal__run[data-family='hold'] .cal__bar-n,
-    .cal__run[data-family='proposed'] .cal__bar-n {
-      font-style: italic;
       color: var(--text-muted);
     }
-    .cal__run[data-family='released'] {
-      border-style: dotted;
-      background: transparent;
-    }
-    .cal__run[data-family='released'] .cal__bar-n {
-      text-decoration: line-through;
-      color: var(--text-faint);
-    }
-
-    /* A tour wears its company's colour: a tinted ground and a stronger edge
-       where it starts. It was deduced from two trips, and the title says so. */
-    .cal__bar--tour {
-      --c: var(--text-muted);
-      background: color-mix(in oklch, var(--c) 14%, var(--bg));
-      border-inline-start: var(--line-thick) solid var(--c);
-    }
-    .cal__bar--tour.cal__bar--cutl {
-      border-inline-start-width: 0;
-    }
-
-    /* The company is closed: the hatch is kept for this and only this, and it
-       draws whichever question you are asking — it affects them all. */
-    .cal__bar--closed {
-      background: var(--closed-hatch), var(--bg);
-      border-color: var(--border-color-light);
-      color: var(--text-muted);
-    }
-    .cal__bar-w--s {
-      display: none;
-    }
-    .cal__bar--closed.cal__bar--tent {
-      border-style: dashed;
-      border-color: var(--text-muted);
-      font-style: italic;
-    }
-
-    /* A person who is out: their name on a quiet ground. Not sure yet, and
-       the bar leans, dashes and asks «?». Booked on a confirmed gig, and it
-       goes red (Marco, «Sí, en rojo», 16-11). */
-    .cal__bar--absence {
-      background: var(--border-color-light);
-      border-color: var(--border-color-light);
-    }
-    .cal__bar--absence.cal__bar--tent {
-      background: none;
-      border-style: dashed;
-      border-color: var(--text-muted);
-      color: var(--text-muted);
-      font-style: italic;
-    }
-    .cal__bar--absence.cal__bar--hit {
+    /* Booked on a confirmed gig while out (Marco, «Sí, en rojo», 16-11). */
+    /* Its rule thick enough to be drawn double where colour is not enough
+       (rule 23: a 1px double paints single). */
+    .cal__bar--hit {
       border-color: var(--signal-clash);
+      border-style: var(--signal-clash-style);
+      border-width: var(--signal-clash-rule);
       color: var(--signal-clash);
       background: var(--signal-clash-wash);
     }
     .cal__bar--more {
+      border-color: transparent;
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-m);
       color: var(--text-muted);
     }
 
-    /* Las siete verticales viven AQUÍ y no en la fila de celdas, para que
-       lleguen hasta abajo del día — el pie de la semana es parte del día que
-       mide, no una tira suelta debajo del mes. */
-    .cal__wkbody {
-      min-inline-size: 0;
-    }
-    .cal__wkc {
-      display: grid;
-      grid-template-columns: repeat(7, minmax(0, 1fr));
-      align-items: stretch;
-    }
-
-    .cal__grid--loading {
-      opacity: 0.6;
-    }
-
-    /* The weekday axis is a LABEL, not a header bar: a filled band turns the
-       row into a table chrome the month does not have. One hairline under it
-       is the whole of the separation. */
-    /* Its inset is the day number's, so the word and the number under it
-       start on one line. A phone's cell takes the initial (the drawing). */
-    .cal__weekday {
-      padding: var(--space-xs);
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-xl);
-      color: var(--text-faint);
-      text-transform: uppercase;
-    }
-
-    .cal__day {
-      /* The CELL decides what a slip can afford — measured, never declared. */
-      container-type: inline-size;
-      position: relative;
-      min-block-size: calc(var(--cal-cell-h) * var(--wf, 1));
-      min-inline-size: 0;
-      display: flex;
-      flex-direction: column;
-      /* THE FOOT RESERVES THE HINT, it does not lend it space. The hint is
-         10px tall at `bottom: 1px` — eleven — and the foot only held back
-         nine, so on a full cell it printed straight over the last card.
-         An affordance that covers the thing it is offered beside is worse
-         than no affordance: you cannot read what is already there.
-         (Marco asked to see this exact case before trusting it. He was
-         right to: 2026-07-31, day 9, two gigs and a clash.) */
-      padding: var(--line-hairline) var(--cal-cell-pad) var(--space-s);
-      row-gap: var(--space-2xs);
-      overflow: hidden;
-    }
-
-    .cal__more {
-      align-self: flex-start;
-      margin-block-start: var(--space-2xs);
-      padding: 0;
-      border: 0;
-      background: none;
-      cursor: pointer;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-      color: var(--text-faint);
-    }
-    .cal__more:hover {
-      color: var(--text-muted);
-    }
-    .cal__more:disabled {
-      cursor: default;
-      color: var(--text-faint);
-    }
-    /* ── THE MONTH'S OWN MARKS (ADR-209) ─────────────────────────────── */
-    /* Every other month on a ground one step darker. The ground is
-       translucent, so the day rules under it (`.cal__wkbody`) show through:
-       a rule of its own doubled them. */
-    .cal__day--alt {
-      background-color: var(--month-alt-ground);
-    }
-    /* A hole to sell is SAID, not hatched (tarea 165): its length, in the
-       margin voice, where it starts. The hatch is the closed company's. */
-    .cal__gap {
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-m);
-      text-transform: uppercase;
-      color: var(--text-muted);
-      white-space: nowrap;
-    }
-    .cal__gap--s,
-    .cal__mname--s,
-    .cal__more--s,
-    .cal__wd--s {
-      display: none;
-    }
-    @media (max-width: 47.999rem) {
-      .cal__wd--l,
-      .cal__bar-w--l,
-      .cal__bar-p {
-        display: none;
-      }
-      .cal__bar-w--s {
-        display: inline;
-      }
-      .cal__bar {
-        padding-inline: var(--space-2xs);
-        gap: var(--space-2xs);
-      }
-      .cal__wd--s {
-        display: inline;
-      }
-    }
-    /* On a phone the short label may take two lines: «4 / libres». */
-    .cal__gap--s {
-      white-space: normal;
-    }
-    /* A day already lived stays a door, in its own ink; only what is on it
-       steps back (the number keeps 4.5:1). */
-    .cal__day--past :global(.slip) {
-      opacity: 0.62;
-    }
-    /* ONE FRAME ROUND THE PICKED DAY. Its number and its contents are two
-       cells of the week's grid, and an outline on each drew two boxes with a
-       rule between them; each draws its three sides. */
-    .cal__num.cal__day--sel {
-      box-shadow:
-        inset 0 var(--line-hairline) var(--text-color),
-        inset var(--line-hairline) 0 var(--text-color),
-        inset calc(-1 * var(--line-hairline)) 0 var(--text-color);
-    }
-    .cal__day.cal__day--sel {
-      box-shadow:
-        inset 0 calc(-1 * var(--line-hairline)) var(--text-color),
-        inset var(--line-hairline) 0 var(--text-color),
-        inset calc(-1 * var(--line-hairline)) 0 var(--text-color);
-    }
-    /* The month's name is a step OVER the numbers, not beside them: it is
-       what the eye finds when the month changes (the drawing, 16-11). */
-    .cal__mname {
-      font-family: var(--font-display);
-      font-size: var(--text-l);
-      font-weight: var(--month-name-weight);
-      line-height: 1;
-      color: var(--text-color);
-    }
-    /* THE BORDER BETWEEN TWO MONTHS IS A STAIR IN INK (Marco, 16-11: «el
-       primer día de mes que tiene el nombre se debería destacar»): over the
-       new month's days in the week of its 1st, down the 1st's left edge, and
-       over the days of the next week that still sit under the old month.
-       Lines over the tone and the hatch, never a ground: neither is covered,
-       and the cell keeps its width. */
-    .cal__wkbody {
-      position: relative;
-    }
-    .cal__wkbody--m1::before,
-    .cal__wkbody--m0::after {
-      content: '';
-      position: absolute;
-      inset-block-start: 0;
-      border-block-start: var(--line-hairline) solid var(--month-rule);
-      pointer-events: none;
-    }
-    .cal__wkbody--m1::before {
-      inset-block-end: 0;
-      inset-inline: calc(100% / 7 * var(--m1)) 0;
-      /* A 1st on a Monday has the sheet's edge for its left side. */
-      border-inline-start: calc(min(var(--m1), 1) * var(--line-hairline)) solid var(--month-rule);
-    }
-    .cal__wkbody--m0::after {
-      inset-inline-start: 0;
-      inline-size: calc(100% / 7 * var(--m0));
-    }
-    /* The cell decides what it can say: below a phone's cell, the short
-       month, two monograms and «+N». */
-    @container (max-width: 5rem) {
-      .cal__gap--l,
-      .cal__more--l,
-      .cal__day > :global(.slip:nth-child(n + 3)) {
-        display: none;
-      }
-      .cal__gap--s,
-      .cal__more--s {
-        display: inline;
-      }
-    }
-    .cal__num {
-      container-type: inline-size;
-    }
-    @container (max-width: 5rem) {
-      .cal__mname--l {
-        display: none;
-      }
-      .cal__mname--s {
-        display: inline;
-      }
-    }
-    @media (max-width: 47.999rem) {
-      /* On a phone a tap on the day picks it; the slips are read under the
-         week, where they are whole. */
-      .cal__day :global(.slip) {
-        pointer-events: none;
-      }
-    }
     .cal__pick {
       display: grid;
       gap: var(--space-2xs);
-      padding: var(--space-s) 0;
-      border-block-start: var(--line-hairline) solid var(--border-color-light);
-    }
-    /* The open day carries its own card (DayOpen): no rule above it. */
-    .cal__pick--open {
       padding: var(--space-xs) 0;
-      border-block-start: 0;
-    }
-    .cal__pick-h {
-      display: flex;
-      align-items: baseline;
-      gap: var(--space-s);
-      margin: 0;
-      font-family: var(--font-display);
-      font-size: var(--text-m);
-      font-weight: 400;
-    }
-    .cal__pick-go {
-      margin-inline-start: auto;
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-2xs);
-      letter-spacing: var(--tracking-l);
-      text-transform: uppercase;
-      color: var(--text-muted);
-      cursor: pointer;
-      text-decoration: none;
     }
 
-    /* TODAY IS INK AND A WASH — never a filled pill. The pill was the loudest
-       object on the whole sheet: a black disc that outranked every gig on it,
-       to say something the reader already knows (it is the one date they did
-       not have to look up). Colour is project identity and nothing else, and
-       the same law governs all four drawings: today is the cell's 4% wash and
-       one step of weight on its number. */
-    .cal__day--today {
-      background-color: var(--today-wash);
-    }
-    /* And underlined, as the drawing marks it: the wash alone is 4%. */
-    .cal__day--today .cal__day-num {
-      font-weight: var(--today-weight);
-      color: var(--today-ink);
-      text-decoration: none;
-    }
-
-    /* The number is the size of what the day holds, not over it: in the
-       drawing it is a margin figure and the places are the reading. */
-    .cal__day-num {
-      padding: 0;
-      border: 0;
-      background: none;
-      font-family: var(--font-mono);
-      font-size: var(--text-s);
-      line-height: 1;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
-    }
-    /* The door to the day was 9×15px under a finger (móvil #2, WCAG 2.5.8):
-       on touch it takes a 24px target, around the same number. */
-    @media (pointer: coarse) {
-      button.cal__day-num {
-        min-inline-size: 1.5rem;
-        min-block-size: 1.5rem;
-        text-align: start;
+    /* ── A PHONE (ADR-209): a column is ~50px. The mark sits over the city,
+       the hour under; venue and the trip's mode stay for the wide screen. */
+    @media (max-width: 47.999rem) {
+      .cal__grid {
+        --cal-pad: var(--line-hairline);
+        --cal-head-pad: calc(var(--space-xs) + var(--space-2xs));
+        --cal-tray-in: var(--space-2xs);
+      }
+      .cal__wd--l,
+      .cal__closed-w--l,
+      .cal__stop-venue,
+      .cal__leg-mode {
+        display: none;
+      }
+      .cal__wd--s,
+      .cal__closed-w--s {
+        display: inline;
+      }
+      .cal__hh-what {
+        display: none;
+      }
+      .cal__day-head {
+        column-gap: var(--space-2xs);
+      }
+      .cal__day-num {
+        font-size: var(--text-m);
+      }
+      .cal__stop {
+        --pad-e: var(--space-2xs);
+        border-radius: var(--radius-m);
+      }
+      .cal__bar {
+        gap: var(--space-2xs);
+        padding-inline: var(--space-2xs);
+      }
+      .cal__stop-city {
+        font-size: var(--text-xs);
+      }
+      .cal__hh,
+      .cal__trip,
+      .cal__clash {
+        font-size: var(--text-2xs);
       }
     }
-    /* EL NÚMERO ES LA PUERTA AL DÍA, y hasta hoy no lo parecía.
-       Solo se oscurecía al pasar, que es lo que hace la tinta cuando algo se
-       enfoca — no dice «esto se pulsa». El subrayado sí, y es el registro más
-       callado que hay para decirlo: no añade forma, no compite con las cards,
-       y desaparece cuando no hace falta. Nada de píldoras — hoy mismo es una
-       tinta y un lavado, no un disco. */
-    button.cal__day-num {
-      cursor: pointer;
-      text-decoration: none;
-      transition: color var(--duration-fast);
-    }
-    /* The whole cell is the door (ADR-299): pointing anywhere in it says
-       so on the number, the one thing that names the door. */
-    .cal__grid--doors .cal__num,
-    .cal__grid--doors .cal__day {
-      cursor: pointer;
-    }
-    .cal__num[data-hover] button.cal__day-num,
-    button.cal__day-num:hover {
-      color: var(--text-color);
-    }
-    button.cal__day-num:focus-visible {
-      outline: var(--focus-width) solid var(--focus-color);
-      outline-offset: 2px;
-      border-radius: var(--radius-xs);
-    }
-
-    /* THREE COLUMNS, so the middle is a TRUE centre: the number holds the
-       left, the marks hold the right, and the invitation sits on the cell's
-       own axis whatever their widths. `space-between` on a flex row cannot do
-       this — it centres between the neighbours, so the invitation would slide
-       sideways on any day that happens to carry a mark. */
-    .cal__day-head {
-      display: grid;
-      grid-template-columns: 1fr auto 1fr;
-      align-items: center;
-      gap: var(--space-xs);
-      min-block-size: 1rem;
-    }
-    .cal__day-head > :first-child {
-      justify-self: start;
-    }
-    .cal__day-head > :last-child {
-      justify-self: end;
-    }
-
-    /* ══ ONE MARK, ONE MEANING ══════════════════════════════════════════
-       There is something to DECIDE on this day. That is the whole message.
-
-       It used to be four badges — a filled red disc, a dashed circle with a
-       `?`, a red ring, an amber dashed ring — which read as four different
-       KINDS of problem when there is one problem seen at four moments. Worse,
-       the `!`/`?` fork said «this one is urgent» in a slot that cannot carry
-       urgency: WHEN a hold's clock runs out is said by the hold chip inside
-       the slip, in words, where you can act on it. The number's mark only
-       says THAT there is a call to make.
-
-       And the circles were the loudest objects in a cell full of gigs, for a
-       flag. Now it is a glyph: red when people actually collide, verb-cal
-       when they do not — the one colour law the Planner already declares
-       (red is conflict and only conflict; verb-cal is a call to make). */
-    .cal__marks {
-      display: inline-flex;
-      gap: var(--space-2xs);
-      margin-inline-start: auto;
-    }
-    /* THE CLASH IS A DOT (ADR-209): the same red point the Agenda will
-       carry, small enough never to reach the next day's number. */
-    .cal__grid :global(.cal__mark) {
-      --mark-fg: var(--info);
-      flex: none;
-      inline-size: var(--dot-m);
-      block-size: var(--dot-m);
-      padding: 0;
-      border: 0;
-      border-radius: 50%;
-      background: var(--mark-fg);
-      cursor: pointer;
-    }
-    .cal__grid :global(.cal__mark:hover) {
-      outline: var(--line-hairline) solid var(--mark-fg);
-      outline-offset: var(--line-hairline);
-    }
-    /* Red is a REAL clash of people, and nothing else earns it. */
-    .cal__grid :global(.cal__mark[data-severity='people']),
-    .cal__grid :global(.cal__mark[data-severity='blackout']) {
-      --mark-fg: var(--signal-clash);
-    }
-    .cal__grid :global(.cal__mark--static) {
-      cursor: default;
-    }
-
-    .cal__markpop {
-      position: fixed;
-      z-index: var(--z-sticky);
-    }
-
-    /* ── Event chip — the hold grammar (ADR-072 §5): project accent on
-       the left rail (--c); the STATUS family redeclares the chip
-       variables (solid tint = confirmed, outline = hold, dashed =
-       possibility), never the properties.
-       The chips render in PerfChip/DateChip (styleless children) — every
-       .cal__event* rule stays HERE, anchored :global under .cal__grid, so
-       the hand-tuned card grammar remains ONE rule-set for all cards. */
-    .cal__grid :global(.cal__event) {
-      --chip-bg: var(--bg-ultra-light);
-      /* Hold's hatch rides as an IMAGE so the family still only redeclares
-         variables, never properties (philosophy §3). */
-      --chip-bg-image: none;
-      --chip-fg: var(--text-color);
-      /* The project accent IS the whole border of the card — no left rail —
-         and it is ONE mix for every family (Marco, 2026-07-19). The border
-         says WHOSE this is; settledness is said by the fill, the dash and
-         the radius. Mixing it differently per family made two cards of the
-         same project read as two different colours. */
-      --chip-border-color: color-mix(
-        in oklch,
-        var(--c, var(--border-color-dark)) 45%,
-        var(--border-color-light)
-      );
-      --chip-border-style: solid;
-      /* Square until settled — see the radius rule below. */
-      --chip-radius: var(--radius-none);
-      /* Flat by default; only the settled gig earns lift (see below). */
-      --chip-shadow: none;
-      display: flex;
-      flex-direction: column;
-      gap: var(--line-hairline);
-      font-size: var(--text-xs);
-      line-height: 1.3;
-      padding: var(--space-2xs) var(--space-xs);
-      border-radius: var(--chip-radius);
-      border: var(--line-hairline) var(--chip-border-style) var(--chip-border-color);
-      box-shadow: var(--chip-shadow);
-      background-color: var(--chip-bg);
-      background-image: var(--chip-bg-image);
-      color: var(--chip-fg);
-      text-decoration: none;
-      overflow: hidden;
-      min-inline-size: 0;
-    }
-
-    /* The radius is EARNED. Only a settled thing gets rounded corners; a
-       hold, a proposal, a tentative rehearsal keeps square ones — propose
-       five weeks of rehearsals and the three that never get confirmed keep
-       reading as unsettled without anyone having to read the word (Marco,
-       2026-07-19). One rule for gigs and dates alike: the family is the
-       whole story, so the shape stays true wherever the grammar is used. */
-    .cal__grid :global(.cal__event[data-family='confirmed']) {
-      --chip-radius: var(--radius-s);
-    }
-
-    /* Card rows: name + monogram on top, place + time under, state at the
-       foot. Monogram and time never shrink; the name and city take the
-       squeeze so a long venue can't push the meta out of the cell. */
-    .cal__grid :global(.cal__event-top),
-    .cal__grid :global(.cal__event-line) {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
-    }
-    .cal__grid :global(.cal__event-line) {
-      color: var(--text-muted);
-    }
-    .cal__grid :global(.cal__event-city) {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      min-inline-size: 0;
-    }
-    /* The ISO code rides INSIDE the city span so the two ellipsis together
-       as one place — a truncated "Barcelo…" must not leave a stranded "FR"
-       claiming to be somewhere it isn't. */
-    .cal__grid :global(.cal__event-cc) {
-      font-style: normal;
-      font-family: var(--font-mono);
-      font-size: 0.85em;
-      letter-spacing: var(--mono-letter-spacing);
-      color: var(--text-faint);
-      margin-inline-start: 0.35em;
-    }
-    /* The chip's foot — hold rank on a gig, kind word on a date. */
-    .cal__grid :global(.cal__event-foot),
-    .cal__grid :global(.cal__event-kind) {
-      margin-block-start: var(--line-hairline);
-      padding-block-start: var(--line-hairline);
-      border-block-start: var(--line-hairline) solid
-        color-mix(in oklch, var(--c, var(--border-color-dark)) 16%, var(--border-color-light));
-    }
-    .cal__grid :global(.cal__event-foot) {
-      font-family: var(--font-mono);
-      font-size: 0.85em;
-      letter-spacing: var(--mono-letter-spacing-loose);
-      color: var(--text-faint);
-    }
-    .cal__grid :global(a.cal__event:hover),
-    .cal__grid :global(.cal__event--openable:hover) {
-      filter: brightness(0.97);
-    }
-
-    /* A date chip that can be opened (task 15). The hit target is a bare
-       button stretched over the card — see DateChip for why it is a
-       sibling and not a wrapper. It sits UNDER the monogram and OVER the
-       text, which is inert anyway. */
-    .cal__grid :global(.cal__event--openable) {
-      position: relative;
-      cursor: pointer;
-    }
-    .cal__grid :global(.cal__event-hit) {
-      all: unset;
-      position: absolute;
-      inset: 0;
-      cursor: pointer;
-    }
-    .cal__grid :global(.cal__event-hit:focus-visible) {
-      outline: var(--focus-width) solid var(--focus-color);
-      outline-offset: -2px;
-    }
-
-    /* The settled gig is the day's anchor: it leads the cell AND lifts off
-       it. Lift is earned like the radius — a hold stays flat on the page. */
-    .cal__grid :global(.cal__event--perf[data-family='confirmed']) {
-      --chip-bg: color-mix(in oklch, var(--c, var(--border-color-dark)) 13%, var(--bg-ultra-light));
-      --chip-shadow: var(--box-shadow-lift);
-    }
-    /* Lift needs room to land: the cell's 2px gap is thinner than the
-       shadow, so whatever follows a lifted gig would sit inside it. Only
-       the chip actually behind one pays the extra space — a lone gig, or
-       the last in the cell, keeps the tight rhythm (Marco, 2026-07-19). */
-    .cal__grid :global(.cal__event--perf[data-family='confirmed'] + .cal__event) {
-      margin-block-start: var(--space-xs);
-    }
-    /* Options — held or proposed, gig or date — are ONE card (Marco
-       2026-07-23): the family ALONE drives the "not settled" grammar, so a
-       held gig and a tentative rehearsal share the exact same rule, texture
-       and dashed edge — no per-type branch to drift apart. Solid fill stays
-       reserved for settled things. (Travel carries no family, so it keeps its
-       bare form; tentative blackout bands keep their own accent hatch.) */
-    .cal__grid :global(.cal__event[data-family='hold']),
-    .cal__grid :global(.cal__event[data-family='proposed']) {
-      --chip-bg: var(--bg-ultra-light);
-      /* The "not settled" texture: a faint neutral dot stipple — pencilled in,
-         not inked. Grey, never the project accent; colour lives in the dashed
-         border and the monogram, so the month reads calm, not multicolour. */
-      --chip-bg-image: radial-gradient(
-        color-mix(in oklch, var(--text-color) 11%, transparent) 1px,
-        transparent 1.3px
-      );
-      background-size: 7px 7px;
-      --chip-border-style: dashed;
-    }
-    /* Ink is the one axis that still steps by depth: held a shade quieter, and
-       proposed — the least committed — the faintest, and the SAME on a gig or
-       a date. A gig's base ink is full strength (the settled tint needs it),
-       so held gigs are pulled to muted here; dates already sit muted. */
-    .cal__grid :global(.cal__event--perf[data-family='hold']) {
-      --chip-fg: var(--text-muted);
-    }
-    .cal__grid :global(.cal__event[data-family='proposed']) {
-      --chip-fg: var(--text-faint);
-    }
-    /* RELEASED — was real, isn't any more (ADR-095 §0, the fourth certainty).
-       It is kept as MEMORY, not dropped: what you let go of is the thing you
-       most need to see when you look back at the month. Struck through and at
-       the faintest ink, with a dotted edge — dotted is a fourth line style, so
-       it can never be confused with held/proposed (dashed) or firm (solid).
-       Before this rule existed `cancelled` fell into `proposed`, and then into
-       the BASE chip style once it stopped being proposed — which is the
-       confirmed look. A gig the company lost would have drawn as real. */
-    .cal__grid :global(.cal__event[data-family='released']) {
-      --chip-fg: var(--text-faint);
-      --chip-bg: transparent;
-      --chip-border-style: dotted;
-    }
-    .cal__grid :global(.cal__event[data-family='released'] .cal__event-name),
-    .cal__grid :global(.cal__event[data-family='released'] .cal__event-time),
-    .cal__grid :global(.cal__event[data-family='released'] .cal__event-city) {
-      text-decoration: line-through;
-    }
-
-    .cal__grid :global(.cal__event-name) {
-      /* The chip's title — bold on EVERY kind (gig, rehearsal, residency,
-         press, day-off) so it reads apart from its city/time line and foot.
-         Settled-vs-held is said by fill, dash, hatch and radius, not weight. */
-      font-weight: 600;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      min-inline-size: 0;
-    }
-
-    /* Date chip — quieter ink than a gig, mono small-caps kind label at the
-       foot. Tentative dates read as possibility through the shared option
-       grammar above (dashed + square + dot texture); a held date keeps this
-       base muted ink and a proposed one drops to the faintest via the shared
-       proposed rule; confirmed stays the quiet solid form. */
-    .cal__grid :global(.cal__event--date) {
-      --chip-fg: var(--text-muted);
-    }
-
-    /* A multi-day block reads as one strip across the cells. The join is
-       VISUAL only — every day is still its own row carrying its own state,
-       so a confirmed day inside a tentative run shows as itself and the
-       strip tells the truth about a half-confirmed week. The chip bleeds
-       into the cell padding so the run crosses the grid's hairline. */
-    /* THE RUN NO LONGER BLEEDS INTO ITS NEIGHBOUR. It used to simulate a band
-       with negative inline margins, which worked while the sheet was ONE flat
-       grid of 42 cells: the bleed landed inside the next cell of the same grid.
-       Now that a week is its own block, the bleed escapes the week and prints
-       past the right edge of the sheet — visible on 2026-07-31 with a Sat→Sun
-       rehearsal.
-       The real fix is the law this drawing still owes: a thing that lasts more
-       than a day is ONE element that spans columns (`grid-column: a / b`), not
-       N chips glued edge to edge. Until that lands the run stays inside its own
-       day, which is honest and does not lie about where the week ends. */
-    .cal__grid :global(.cal__event--run) {
-      margin-inline: 0;
-      border-radius: 0;
-    }
-    .cal__grid :global(.cal__event--run-first) {
-      margin-inline-start: 0;
-      border-inline-start: var(--line-hairline) var(--chip-border-style) var(--chip-border-color);
-      border-start-start-radius: var(--chip-radius);
-      border-end-start-radius: var(--chip-radius);
-    }
-    .cal__grid :global(.cal__event--run-last) {
-      margin-inline-end: 0;
-      border-inline-end: var(--line-hairline) var(--chip-border-style) var(--chip-border-color);
-      border-start-end-radius: var(--chip-radius);
-      border-end-end-radius: var(--chip-radius);
-    }
-    /* Continuation day: its hours sit at the run's right edge, so the times
-       line up down the week instead of drifting with each label. */
-    .cal__grid :global(.cal__event-line--cont) {
-      justify-content: flex-end;
-    }
-    .cal__grid :global(.cal__event--off) {
-      --chip-fg: var(--text-faint);
-      border-inline-start-style: dotted;
-    }
-
-    .cal__grid :global(.cal__event-kind) {
-      font-style: normal;
-      font-family: var(--font-mono);
-      font-size: 0.85em;
-      letter-spacing: var(--mono-letter-spacing-loose);
-      text-transform: uppercase;
-      color: var(--text-faint);
-      flex: none;
-    }
-
-    /* Travel chip — shares the SAME container as every other option (Marco
-       2026-07-23): it carries a data-family, so the shared grammar above gives
-       it the chip fill, the dashed edge when tentative and the earned radius
-       when confirmed — no bare exception. Only its CONTENT stays its own: mono
-       text where the direction arrows carry the meaning, on one row. */
-    .cal__grid :global(.cal__event--travel) {
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      letter-spacing: var(--mono-letter-spacing);
-      color: color-mix(in oklch, var(--c, var(--text-muted)) 55%, var(--text-muted));
-      /* Row so the monogram pins RIGHT like every other chip (Marco,
-         2026-07-23). The text span takes the squeeze and ellipsizes — the
-         base chip's column flex + a bare text node defeated text-overflow,
-         which is why this used to be display:block with the mark inline-left. */
-      flex-direction: row;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-2xs);
-      min-inline-size: 0;
-    }
-    .cal__grid :global(.cal__travel-text) {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      min-inline-size: 0;
-    }
-
-    /* Venue wall time on the chip (timezone rule) — quiet mono prefix;
-       the viewer's clock rides as a fainter courtesy when it differs. */
-    .cal__grid :global(.cal__event-time) {
-      font-family: var(--font-mono);
-      font-size: var(--text-xs);
-      font-style: normal;
-      color: var(--text-faint);
-      flex: none;
-    }
-    .cal__grid :global(.cal__event-time i) {
-      font-style: normal;
-      color: color-mix(in oklch, var(--text-faint) 62%, transparent);
-      /* Svelte trims the leading space inside <i> — restore the gap here. */
-      margin-inline-start: var(--space-2xs);
-    }
-    /* "+2" — the day holds more sessions than the card can print. It reads as
-       part of the time rather than as a badge, because it is the same fact
-       continued: the hover carries the hours themselves. */
-    .cal__grid :global(.cal__event-time i.cal__event-more) {
-      color: color-mix(in oklch, var(--text-faint) 85%, var(--text-color));
-      margin-inline-start: 0.3em;
-    }
-
-    /* ── Blackout bands (ADR-078 §4/§5): company = full-width quiet ink,
-       person = availability-accent tint + name, tentative = hatched +
-       dashed. Derived away band (§6) is QUIETER still — transparent,
-       dotted top border, faint mono label. Bands sit at the cell floor,
-       full-bleed across the cell padding. */
-    /* Reserved-but-empty lane: invisible, holds height only so the bands
-       above/below keep their row across every day of the week. */
   }
 </style>

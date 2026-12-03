@@ -332,6 +332,10 @@
        style. A theme without chroma, where red turns to ink, sets `double`
        so a clash keeps a mark of its own (never `dashed`: that is team). */
     --signal-clash-style: solid;
+    /* How thick that line is where it is a frame (the month's bar): a
+       hairline while solid; a theme that sets `double` makes it thick, as a
+       1px double paints single (rule 23). */
+    --signal-clash-rule: var(--line-hairline);
     --signal-clash-strong: var(--danger-dark);
     --signal-clash-wash: color-mix(in oklch, var(--danger) 10%, var(--bg));
     --signal-error: var(--danger);
@@ -1493,6 +1497,7 @@
     --tag-red-bg: oklch(90% 0 0); --tag-red-fg: oklch(15% 0 0);
     /* Red turns to ink: a clash keeps a mark of its own (rule 23). */
     --signal-clash-style: double;
+    --signal-clash-rule: var(--line-thick);
   }
   :root[data-theme="monocromo"][data-mode="dark"] {
     --primary: oklch(92% 0 0);
@@ -1671,6 +1676,7 @@
     --signal-urgent-weight: 900;
     --lead-weight: 900;
     --signal-clash-style: double;
+    --signal-clash-rule: var(--line-thick);
     --step-hour: 5rem;
     --chooser-inline: 26rem;
     --box-shadow-1: 0 0 0 var(--line) color-mix(in oklch, var(--primary) 40%, transparent);

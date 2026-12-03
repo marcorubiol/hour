@@ -280,18 +280,22 @@ test.describe('planner laws (ADR-095)', () => {
     await expect(page.locator('.cal__legend-item')).toHaveCount(0);
   });
 
-  test('THE CELL CAPS AT THREE, AND THE REST IS A DOOR', async ({ page }) => {
-    // Without the cap the row height is set by the fullest day, so a quiet week
-    // could never look short — which is half of what a month is for.
+  test('THE MONTH IS A STRIP: no cells of slips, a ficha per city (ADR-332 § 3)', async ({ page }) => {
+    // The ruled grid where every day weighed the same is gone: each week is
+    // its numbers and a lane, with one ficha per city over its days.
     await planner(page, 'month');
-    const over = await page.evaluate(() => {
-      const bad: number[] = [];
-      document.querySelectorAll('.cal__day').forEach((cell, i) => {
-        if (cell.querySelectorAll(':scope > .slip, :scope > .cal__event').length > 3) bad.push(i);
-      });
-      return bad;
-    });
-    expect(over, 'these cells drew more than three slips').toEqual([]);
+    const seen = await page.evaluate(() => ({
+      slips: document.querySelectorAll('.cal__grid .slip, .cal__grid .cal__event').length,
+      cities: [...document.querySelectorAll('.cal__wk')].map((wk) => {
+        const names = [...wk.querySelectorAll('[data-testid="month-stop"]')].map(
+          (s) => `${s.getAttribute('data-first')}|${s.querySelector('.cal__stop-city')?.textContent ?? ''}`,
+        );
+        return names.length - new Set(names).size;
+      }),
+    }));
+    expect(seen.slips, 'a slip drawn on the month').toBe(0);
+    expect(Math.max(0, ...seen.cities), 'two fichas for one city and day').toBe(0);
+
   });
 
   test('EVERY VIEW WORD IS WIRED', async ({ page }) => {
@@ -395,60 +399,45 @@ test.describe('the sheet', () => {
     }
   });
 
-  test('TODAY IS INK AND A WASH — never a filled pill', async ({ page }) => {
-    // Colour is project identity and nothing else. A black disc on the one
-    // date the reader did not have to look up outranked every gig on the
-    // sheet.
+  test('TODAY IS THE ONE FULL PIECE — the cell of its number, never red (ADR-332 § 3)', async ({ page }) => {
+    // Today is the one filled piece of the month (the focus surface); red is
+    // the clash's and only the clash's (rule 20).
     await planner(page, 'month');
-    const num = page.locator('.cal__day--today .cal__day-num').first();
-    if ((await num.count()) === 0) test.skip(true, 'today is not on this sheet');
-    const paint = await num.evaluate((el) => {
-      const cs = getComputedStyle(el);
-      return { bg: cs.backgroundColor, radius: parseFloat(cs.borderTopLeftRadius) };
+    const head = page.locator('.cal__num.cal__day--today .cal__day-head').first();
+    if ((await head.count()) === 0) test.skip(true, 'today is not on this sheet');
+    const paint = await page.evaluate(() => {
+      const el = document.querySelector('.cal__num.cal__day--today .cal__day-head')!;
+      return {
+        today: getComputedStyle(el).backgroundColor,
+        filled: [...document.querySelectorAll('.cal__day-head')].filter((h) => !/rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(h).backgroundColor)).length,
+      };
     });
-    expect(paint.bg).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
-    expect(paint.radius).toBe(0);
+    expect(paint.today).not.toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
+    expect(paint.filled, 'one full piece on the sheet').toBe(1);
+
   });
 
-  test('ONE MARK, ONE MEANING — a day says THAT there is a call, never how bad', async ({
-    page,
-  }) => {
-    // It used to fork into `!` and `?` by whether a clock was running, which
-    // read as two kinds of problem where there is one seen at two moments.
-    // WHEN it is due is the hold chip's job, in words, inside the slip.
-    // Since ADR-209 the mark is a dot with no glyph at all: the same point
-    // in every day, its colour the only grade.
+  test('NO MARK ON THE NUMBER: the clash is said on its ficha (ADR-332 § 6)', async ({ page }) => {
     await planner(page, 'month');
-    const glyphs = await page.evaluate(() => [
-      ...new Set([...document.querySelectorAll('.cal__mark')].map((el) => el.textContent?.trim())),
-    ]);
-    expect(glyphs.filter((g) => g !== ''), 'a glyph is a second meaning').toEqual([]);
+    await expect(page.locator('.cal__mark, .cal__clashcard')).toHaveCount(0);
   });
 
-  test('ONE MARK A DAY AT MOST (tarea 165)', async ({ page }) => {
+  test('A RUN OF DAYS IS ONE FICHA, named, with each day under its column', async ({ page }) => {
+    // A run is one ficha over its days (ADR-332 § 2), its city said once,
+    // each day's hour in its own column.
     await planner(page, 'month');
-    const most = await page.evaluate(() =>
-      Math.max(0, ...[...document.querySelectorAll('.cal__num')].map((n) => n.querySelectorAll('.cal__mark').length)),
-    );
-    expect(most, 'six dots on one number said less than one').toBeLessThanOrEqual(1);
-  });
-
-  test('A RUN OF DAYS IS ONE BAR, named, on one line (tarea 165)', async ({ page }) => {
-    // The month used to draw the group as a chip in the first day and leave
-    // the others an orphan time box; then as a band with each day's hours.
-    // Since the drawing of 16-11 whatever lasts is one line: the hours are
-    // the Day's.
-    await planner(page, 'month');
-    const runs = await page.evaluate(() =>
-      [...document.querySelectorAll<HTMLElement>('.cal__run')].map((el) => ({
-        named: (el.querySelector('.cal__bar-n')?.textContent ?? '').length > 0,
-        lines: Math.round(el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight)),
+    const stops = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')].map((el) => ({
+        named: (el.querySelector('.cal__stop-city')?.textContent ?? '').trim().length > 0,
+        span: Number(/span\s*(\d+)/.exec(el.style.gridColumn)?.[1] ?? 1),
+        days: el.querySelectorAll('.cal__stop-day').length,
       })),
     );
-    for (const r of runs) {
-      expect(r.named, 'a run that never says its name').toBe(true);
-      expect(r.lines, 'a run is one line').toBeLessThanOrEqual(1);
+    for (const s of stops) {
+      expect(s.named, 'a ficha that never says its city').toBe(true);
+      expect(s.days, 'a day of the ficha without its column').toBe(s.span);
     }
+
   });
 });
 
@@ -497,49 +486,29 @@ test.describe('the monogram', () => {
 test.describe('the clash', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
-  test('THE MARK AND THE RULE NEVER DISAGREE ABOUT HOW BAD IT IS', async ({ page }) => {
-    // One day printed a BLUE `!` on the number and a RED rule down the two
-    // cards beneath it — two levels of alarm about one collision. The rule's
-    // colour is now bound to the mark's own test (people/blackout → red,
-    // everything else → the «decide» blue), so the two cannot drift apart.
+  test('THE CLASH IS SAID IN WORDS AND RULE, NEVER COLOUR ALONE (rule 23)', async ({ page }) => {
+    // With «Quién falta» off, a clash on a firm show is the hour in the clash
+    // signal with its rule, and its sentence under the ficha («sáb · falta …»).
     await planner(page, 'month');
-    const days = await page.evaluate(() =>
-      [...document.querySelectorAll('.cal__wkc')].flatMap((wk) =>
-        [...wk.querySelectorAll('.cal__day')]
-          .map((cell, i) => {
-            const rules = [...cell.querySelectorAll('.slip[data-clash]')];
-            if (rules.length === 0) return null;
-            const num = wk.querySelectorAll('.cal__num')[i];
-            const mark = num?.querySelector('.cal__mark');
-            return {
-              // A dot since ADR-209: its colour is its ground.
-              markRed: mark ? getComputedStyle(mark).backgroundColor : null,
-              ruleRed: rules.map((r) => getComputedStyle(r).borderLeftColor),
-            };
-          })
-          .filter(Boolean),
-      ),
+    const said = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>('[data-testid="month-clash"]')].map((el) => {
+        const stop = el.closest('[data-testid="month-stop"]');
+        const hour = stop?.querySelector<HTMLElement>('.cal__hh--clash');
+        return {
+          words: (el.textContent ?? '').trim(),
+          hour: Boolean(hour),
+          rule: hour ? getComputedStyle(hour).borderBottomStyle : 'none',
+          same: hour ? getComputedStyle(hour).color === getComputedStyle(el).color : false,
+        };
+      }),
     );
-    // Every day that draws a rule also draws a mark: the rule is the pair, the
-    // mark is the day, and a pair implies a day.
-    for (const d of days) {
-      expect(d!.markRed, 'a clash rule with no mark above it').not.toBeNull();
-      // Same hue family on both. `!` and the rule are the same fact.
-      // Third field, and NEVER the last one: `color-mix` emits an alpha
-      // (`oklch(L C H / A)`), so a greedy «last number before the paren» reads
-      // 0.65 as the hue and every mixed rule looks like a disagreement. The
-      // law was wrong, not the drawing — checked against the real values.
-      const HUE = /oklch\(\s*[\d.%]+\s+[\d.]+\s+([\d.]+)/;
-      const markHue = HUE.exec(d!.markRed!)?.[1];
-      for (const rule of d!.ruleRed) {
-        const ruleHue = HUE.exec(rule)?.[1];
-        if (markHue && ruleHue) {
-          expect(Math.abs(Number(markHue) - Number(ruleHue)), 'mark and rule disagree').toBeLessThan(
-            40,
-          );
-        }
-      }
+    for (const c of said) {
+      expect(c.words, 'a clash with no sentence').toMatch(/·/);
+      expect(c.hour, 'a sentence with no hour marked').toBe(true);
+      expect(c.rule, 'the hour in colour alone').not.toBe('none');
+      expect(c.same, 'the hour and its sentence in two signals').toBe(true);
     }
+
   });
 });
 

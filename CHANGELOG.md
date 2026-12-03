@@ -16,7 +16,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
   - **Decidir una opción desde su línea** («Decidir ›») y las notas de un día desde el pie de su ficha («1 nota ›»). Las notas al margen y los pasos por día dejan la Agenda: están en el día abierto.
   - **Temporada como año:** los doce meses en una pantalla, un mes por tira y un renglón por compañía; la gira como bandeja, la compañía cerrada rayada, lo pasado apagado, y hoy como casilla llena en vez de en rojo.
   - **Flecos (225 y 226):** un viaje a la ciudad de una ficha de varios días va dentro de la ficha, en su día; y Temporada no pinta el renglón de un espacio sin fechas, así que con «Todo» los doce meses vuelven a caber en el móvil.
-  - Falta: el choque en Temporada (pide leer el reparto de toda la temporada), el Mes en tira (219) y la Agenda plegada (220).
+  - **El Mes en tira (219):** sin rejilla de rayas. Cada semana, los números y debajo una ficha por ciudad con la hora de cada día; la gira en su bandeja, de una semana a la siguiente; el viaje como flecha; los huecos nombrados («3 días libres»); hoy como única pieza llena. «Quién falta» pone la barra de cada ausencia con su nombre, y el choque sale siempre en la ficha («sáb · falta Pau Serra»). Tocar una ficha abre su día, bajo su semana.
+  - Falta: el choque en Temporada (pide leer el reparto de toda la temporada) y la Agenda plegada (220).
 
 - **Oír el día, 03-12** (tarea 215; ADR-331; en `main`, sin desplegar; sin migración): un altavoz junto a Calma lee el día en tres frases de regidor («En 50 minutos, Calentamiento. Función a las 20. Pendiente: 3 sin decir «voy».»), con la voz del idioma de la app, sin red ni IA. De noche, con la función hecha, dice mañana; en calma y de noche calla lo pendiente. Sin voces en el navegador, no aparece.
 

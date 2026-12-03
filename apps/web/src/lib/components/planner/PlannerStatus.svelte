@@ -124,10 +124,15 @@
          drawing and drawn in the other, it moved the bar between the Agenda
          and the Month (each reads its own window, so one had a clash the
          other did not). One line that never moves beats one line saved. */
+      /* The scroll clips, so the line keeps a touch's reach of room around
+         its asks (their 44px `::after`), given back by its margin: the bar
+         under it does not move (revisión 219 § 9). */
       .pstat__line {
         flex-wrap: nowrap;
         overflow-x: auto;
         overflow-y: hidden;
+        padding-block: calc((var(--touch-target) - 1lh) / 2);
+        margin-block: calc((1lh - var(--touch-target)) / 2);
         overscroll-behavior-x: contain;
         scrollbar-width: none;
         mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent);

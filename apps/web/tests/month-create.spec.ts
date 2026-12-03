@@ -97,14 +97,16 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await dlg.getByRole('button', { name: /^add$/i }).click();
     await expect(dlg).toBeHidden({ timeout: 20_000 });
 
-    // Made on the cell's day, and drawn there.
+    // Made on the cell's day, and drawn there: a ficha on the lane over that
+    // day's column (ADR-332 § 3), not a slip inside the cell.
     await expect.poll(async () => (await madeOn(page, venue)).length, { timeout: 15_000 }).toBe(1);
-    await expect(cell.locator('.slip', { hasText: venue })).toBeVisible({ timeout: 15_000 });
+    const drawn = page.locator(`[data-testid="month-stop"]:has(.cal__stop-day[data-day="${DAY}"])`, { hasText: venue });
+    await expect(drawn).toBeVisible({ timeout: 15_000 });
 
     // «Undo» on the notice deletes it for real.
     await page.getByRole('button', { name: /^undo$/i }).click();
     await expect.poll(async () => (await madeOn(page, venue)).length, { timeout: 15_000 }).toBe(0);
-    await expect(cell.locator('.slip', { hasText: venue })).toHaveCount(0, { timeout: 15_000 });
+    await expect(drawn).toHaveCount(0, { timeout: 15_000 });
   });
 
   test('the frame’s «+» adds on the open day (ADR-299)', async ({ page }) => {
@@ -142,7 +144,7 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await page.keyboard.press('Escape');
   });
 
-  test('«+N more» on a full cell opens that Day, not the quick add', async ({ page }) => {
+  test('a full day is one ficha per city; its column opens that Day, not the quick add', async ({ page }) => {
     test.setTimeout(90_000);
     await page.goto('/h/today');
     const stamp = Date.now();
@@ -160,9 +162,12 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
       { project: FIXTURE_PROJECT_ID, day: FULL_DAY, base: `${MARK} full ${stamp}` },
     );
     await openMonth(page);
-    const more = page.locator(`.cal__day[data-day="${FULL_DAY}"] [data-testid="month-more"]`);
-    await expect(more).toBeVisible({ timeout: 15_000 });
-    await more.click();
+    // No «+N más» any more (ADR-332 § 3): five shows on one day with no city
+    // are one ficha on the lane, and the column under it is the day's door.
+    const stops = page.locator(`[data-testid="month-stop"][data-first="${FULL_DAY}"]`);
+    await expect(stops.first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('[data-testid="month-more"]')).toHaveCount(0);
+    await page.locator(`.cal__day[data-day="${FULL_DAY}"]`).click({ position: { x: 8, y: 4 } });
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     // The day opens in place under its week (ADR-251), not a Day screen.
     await expect(page.locator(`[data-testid="day-open"][data-day="${FULL_DAY}"]`)).toBeVisible();

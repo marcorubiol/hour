@@ -1,19 +1,23 @@
 /**
- * Lo que dura es una barra (tarea 165, el dibujo «Mes por compañía» del
- * 16-11): una tanda, una gira, el cierre de la compañía y —solo con «Quién
- * falta»— la ausencia de una persona dibujan la misma barra de una línea,
- * bajo los números. Las ausencias no salen por defecto; con el botón, dos
- * por semana y «+N más»; en rojo si esa persona tenía función confirmada, y
- * entonces el monograma de esa función lleva el borde rojo. Un punto por día.
+ * El Mes en tira (ADR-332 § 3 y § 6, tarea 219): sobre el carril de cada
+ * semana, una ficha por ciudad que abarca sus días con la hora de cada día
+ * en su columna; la gira como bandeja hundida que sigue de una semana a la
+ * otra; la compañía cerrada rayada siempre. «Quién falta» enciende las
+ * ausencias (barra con la cara y el nombre entre los números y el carril, dos
+ * por semana y «+N más», «?» si no es firme, en rojo si tenía función). El
+ * choque se dice siempre, en la ficha: la hora con su señal y la frase.
  */
 import { QueryClient } from '@tanstack/svelte-query';
-import { fireEvent, render } from '@testing-library/svelte';
+import { render } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import MonthGrid from './MonthGrid.svelte';
 import { monthSpanWeeks } from '$lib/planner';
-import type { AwayBandVM, BlackoutBandVM, ClashVM, DateEvent, PerformanceEvent } from '$lib/month-events';
+import type { BlackoutBandVM, ClashVM, DateEvent, PerformanceEvent } from '$lib/month-events';
+import type { TourLine } from '$lib/tour-strip';
 
 const project = { id: 'p1', name: 'Gota', slug: 'gota', initials: 'GO', accent: null, workspace_id: 'w1' };
+const other = { id: 'p2', name: 'Fil', slug: 'fil', initials: 'FP', accent: null, workspace_id: 'w1' };
+const WINTER: TourLine = { id: 'l1', name: 'Gira de invierno', projectId: 'p1' };
 
 function absence(id: string, from: string, to: string, who: string, over: Partial<BlackoutBandVM> = {}): BlackoutBandVM {
   return { id, from, to, company: false, tentative: false, label: `${who} · no disponible`, subject: who, ...over };
@@ -29,49 +33,52 @@ const closure: BlackoutBandVM = {
   subject: 'Muk Cia',
 };
 
-const tour: AwayBandVM = {
-  from: '2026-11-09',
-  to: '2026-11-12',
-  label: 'Gota de gira',
-  project_id: 'p1',
-  accent: 'var(--accent-3)',
-  initials: 'GO',
-  projectName: 'Gota',
-  place: 'A Coruña',
-  deduced: { word: 'deducida', legs: 'ida 8 nov · vuelta 13 nov' },
-};
-
-function rehearsal(id: string, day: string): DateEvent {
+let seq = 0;
+function gig(day: string, city: string, over: Partial<PerformanceEvent> = {}): PerformanceEvent {
+  seq += 1;
   return {
-    id,
-    kind: 'rehearsal',
+    id: `g${seq}`,
+    slug: `g${seq}`,
+    performed_at: day,
     status: 'confirmed',
-    title: 'Residencia de creación',
-    starts_at: `${day}T09:00:00Z`,
-    ends_at: `${day}T13:00:00Z`,
-    all_day: false,
+    start_at: `${day}T19:00:00Z`,
+    venue_name: `Teatre ${city}`,
+    city,
+    country: 'es',
+    line_id: null,
+    project,
+    workspace_id: 'w1',
+    venue: { name: `Teatre ${city}`, city, timezone: 'Europe/Madrid' },
+    ...over,
+  } as unknown as PerformanceEvent;
+}
+function trip(day: string, to: string, over: Partial<DateEvent> = {}): DateEvent {
+  seq += 1;
+  return {
+    id: `t${seq}`,
+    kind: 'travel_day',
+    status: 'confirmed',
+    title: null,
+    starts_at: `${day}T00:00:00Z`,
+    ends_at: null,
+    all_day: true,
     venue_name: null,
-    city: 'Valdemora',
+    city: to,
+    destination_city: to,
+    line_id: 'l1',
     project,
     venue: null,
-    series_id: 'run1',
+    ...over,
   } as unknown as DateEvent;
 }
 
-const gig = {
-  id: 'g1',
-  slug: 'g1',
-  performed_at: '2026-11-17',
-  status: 'confirmed',
-  start_at: '2026-11-17T20:00:00Z',
-  venue_name: null,
-  city: 'Girona',
-  country: 'es',
-  line_id: null,
-  project,
-  workspace_id: 'w1',
-  venue: { name: 'Teatre Municipal', city: 'Girona', timezone: 'Europe/Madrid' },
-} as unknown as PerformanceEvent;
+// A tour from Fri 6 to Tue 10 Nov: train to Girona, Girona Sat 7 and Sun 8, Lleida Mon 9, back Tue 10.
+const tour = {
+  performances: [gig('2026-11-07', 'Girona', { line_id: 'l1' }), gig('2026-11-08', 'Girona', { line_id: 'l1' }), gig('2026-11-09', 'Lleida', { line_id: 'l1' })],
+  dates: [trip('2026-11-06', 'Girona'), trip('2026-11-10', 'Barcelona', { status: 'tentative' })],
+};
+const loose = gig('2026-11-16', 'Manresa');
+const both = [gig('2026-11-19', 'Vic'), gig('2026-11-19', 'Vic', { project: other as never, start_at: '2026-11-19T10:00:00Z' })];
 
 const absences = [
   absence('a1', '2026-11-16', '2026-11-18', 'Clara', { hit: true }),
@@ -86,13 +93,11 @@ function mount(over: Record<string, unknown> = {}) {
     props: {
       rows: monthSpanWeeks({ year: 2026, month: 11 }, { year: 2026, month: 11 }),
       shownMonth: { year: 2026, month: 11 },
-      performances: [gig],
-      dates: [rehearsal('r1', '2026-11-02'), rehearsal('r2', '2026-11-03'), rehearsal('r3', '2026-11-04')],
-      workspaceSlug: 'muk-cia',
+      performances: [...tour.performances, loose, ...both],
+      dates: tour.dates,
+      tourLines: [WINTER],
       locale: 'es-ES',
       blackouts: [...absences, closure],
-      aways: [tour],
-      absenceHitIds: new Set(['g1']),
       closedWord: 'compañía cerrada',
       closedShortWord: 'cerrado',
       tourWord: 'gira',
@@ -105,110 +110,169 @@ function mount(over: Record<string, unknown> = {}) {
 
 const texts = (root: HTMLElement, sel: string) =>
   [...root.querySelectorAll<HTMLElement>(sel)].map((e) => e.textContent?.replace(/\s+/g, ' ').trim());
+const col = (el: Element) => (el as HTMLElement).style.gridColumn.replace(/\s/g, '');
+const weekOf = (root: HTMLElement, monday: string) => root.querySelector<HTMLElement>(`.cal__wk[data-mon="${monday}"]`)!;
 
-describe('MonthGrid — lo que dura es una barra', () => {
-  it('a run of days is ONE bar with its name and place, and no hours per day', () => {
+describe('MonthGrid — el Mes en tira', () => {
+  it('no ruled cells: the old chips, runs and day marks are gone', () => {
     const { container } = mount();
-    const runs = container.querySelectorAll<HTMLElement>('.cal__run');
-    expect(runs).toHaveLength(1);
-    expect(runs[0].textContent).toMatch(/Residencia de creación/);
-    expect(runs[0].textContent).toMatch(/Valdemora/);
-    expect(runs[0].textContent).not.toMatch(/\d{1,2}h|09:00|hasta|días/);
-    expect(runs[0].style.gridColumn.replace(/\s/g, '')).toBe('1/4');
+    expect(container.querySelector('.slip, .cal__run, .cal__mark, [data-testid="month-more"]')).toBeNull();
   });
 
-  it('each day of the run is its own door, and the picked day lists its row', async () => {
-    const opened: string[] = [];
-    let grewFrom: Element | undefined;
+  it('a ficha per city over its days, the hour of each day in its column', () => {
+    const { container } = mount();
+    const wk = weekOf(container, '2026-11-02');
+    const stops = [...wk.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(stops.map((s) => [s.querySelector('.cal__stop-city')?.textContent, col(s)])).toEqual([
+      ['Girona', '6/span2'],
+    ]);
+    const days = [...stops[0].querySelectorAll<HTMLElement>('.cal__stop-day')];
+    expect(days.map((d) => [d.dataset.day, d.textContent?.trim()])).toEqual([
+      ['2026-11-07', '20h'],
+      ['2026-11-08', '20h'],
+    ]);
+  });
+
+  it('a tour is a tray, cut open by Sunday and by Monday where it goes on; the trip an arrow in its day', () => {
+    const { container } = mount();
+    const first = weekOf(container, '2026-11-02').querySelector<HTMLElement>('[data-testid="month-tray"]')!;
+    const next = weekOf(container, '2026-11-09').querySelector<HTMLElement>('[data-testid="month-tray"]')!;
+    expect([col(first), first.classList.contains('cal__tray--cutr')]).toEqual(['5/span3', true]);
+    expect([col(next), next.classList.contains('cal__tray--cutl')]).toEqual(['1/span2', true]);
+    const legs = [...container.querySelectorAll<HTMLElement>('[data-testid="month-leg"]')];
+    // The trips are arrows in their day; the way back leans with its «?».
+    expect(legs.map((l) => [col(l), l.textContent?.replace(/\s+/g, ' ').trim()])).toEqual([
+      ['5/span1', '→'],
+      ['2/span1', '→?'],
+    ]);
+    // «gira» is said once, on the head of the week it starts in, not where it goes on.
+    expect(texts(weekOf(container, '2026-11-02'), '[data-testid="month-tray-word"]')).toEqual(['gira']);
+    expect(weekOf(container, '2026-11-09').querySelector('[data-testid="month-tray-word"]')).toBeNull();
+  });
+
+  it('a tour that opens with a ficha says «gira» too, and its fichas stand in from the tray', () => {
+    const AUTUMN: TourLine = { id: 'l2', name: 'Gira de otoño', projectId: 'p1' };
     const { container } = mount({
-      onDateOpen: (d: DateEvent, from?: Element) => {
-        opened.push(d.id);
-        grewFrom = from;
-      },
+      performances: [gig('2026-12-02', 'Reus', { line_id: 'l2' }), gig('2026-12-03', 'Tarragona', { line_id: 'l2' })],
+      dates: [],
+      tourLines: [AUTUMN],
     });
-    const doors = container.querySelectorAll<HTMLButtonElement>('.cal__run .cal__bar-door');
-    expect(doors).toHaveLength(3);
-    await fireEvent.click(doors[2]);
-    expect(opened).toEqual(['r3']);
-    // The sheet grows from the door pressed, and the door says its day (ADR-300).
-    expect(grewFrom).toBe(doors[2]);
-    expect(doors[2].dataset.peekDay).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const wk = weekOf(container, '2026-11-30');
+    expect(texts(wk, '[data-testid="month-tray-word"]')).toEqual(['gira']);
+    const stops = [...wk.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(stops.map((s) => s.classList.contains('cal__stop--tour'))).toEqual([true, true]);
+    // The head row comes first: the fichas go on the lane's second row.
+    expect(stops.map((s) => s.style.gridRow.trim())).toEqual(['2', '2']);
   });
 
-  it('a tour is a bar with «gira» and its place; the deduction stays in the title', () => {
-    const { container } = mount();
-    const [bar] = container.querySelectorAll<HTMLElement>('[data-testid="month-bar-tour"]');
-    expect(bar.textContent?.replace(/\s+/g, ' ')).toMatch(/gira A Coruña/);
-    expect(bar.textContent).not.toMatch(/deducida|ida|vuelta/);
-    expect(bar.title).toMatch(/deducida/);
-  });
-
-  it('the company closure draws always, hatched and named', () => {
-    const { container } = mount();
-    expect(texts(container, '[data-testid="month-bar-closed"]')[0]).toMatch(/compañía cerrada/);
-  });
-
-  it('overlapping closures of one company are one bar; another company with the same name is its own', () => {
-    const shut = (id: string, from: string, to: string, ws: string): BlackoutBandVM => ({
-      ...closure, id, from, to, workspaceId: ws,
-    });
+  it('an option leans with its «?», kept outside the fade; «opción» and its hour carry theirs (rule 18)', () => {
     const { container } = mount({
-      blackouts: [shut('s1', '2026-11-09', '2026-11-12', 'w1'), shut('s2', '2026-11-11', '2026-11-14', 'w1'), shut('s3', '2026-11-10', '2026-11-11', 'w2')],
+      performances: [
+        gig('2026-11-12', 'Manresa', { status: 'hold_1' }),
+        gig('2026-11-13', 'Vic', { status: 'hold_1', start_at: null }),
+        gig('2026-11-13', 'Vic', { start_at: '2026-11-13T19:00:00Z' }),
+      ],
+      dates: [],
     });
-    expect(container.querySelectorAll('[data-testid="month-bar-closed"]')).toHaveLength(2);
+    const [manresa, vic] = [...container.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(manresa.querySelector('.cal__name-q')?.textContent).toBe('?');
+    expect(manresa.querySelector('.cal__name-t')?.textContent).toBe('Manresa');
+    expect(texts(manresa, '.cal__hh')).toEqual(['20h?']);
+    // A ficha that is not all option: the city stands, the option's word leans with its «?».
+    expect(vic.querySelector('.cal__stop-city .cal__name-q')).toBeNull();
+    expect(texts(vic, '.cal__hh')).toEqual(['20h', expect.stringMatching(/^\p{L}+\?$/u)]);
+  });
+
+  it('the option whose «decide by» passed holds the screen\'s one amber: the ring and «vence»', () => {
+    const { container } = mount({
+      performances: [gig('2026-12-05', 'Manresa', { status: 'hold_1', hold_notice_days: 30 } as never), gig('2026-12-06', 'Vic', { status: 'hold_1', hold_notice_days: 1 } as never)],
+      dates: [],
+    });
+    const due = [...container.querySelectorAll<HTMLElement>('[data-testid="month-due"]')];
+    expect(due).toHaveLength(1);
+    expect(due[0].closest('[data-testid="month-stop"]')?.textContent).toMatch(/Manresa/);
+    expect(due[0].classList.contains('cal__due--urgent')).toBe(true);
+    expect(due[0].querySelector('.missing-dot--urgent')).not.toBeNull();
+  });
+
+  it('a loose trip says where it goes and whose it is; a meeting says what it is', () => {
+    const { container } = mount({
+      performances: [gig('2026-11-02', 'Reus')],
+      dates: [
+        trip('2026-11-12', 'Lisboa', { line_id: null }),
+        { ...trip('2026-11-13', 'Barcelona', { line_id: null }), kind: 'meeting', title: 'Reunió de producció', all_day: false, starts_at: '2026-11-13T09:00:00Z' } as DateEvent,
+      ],
+      tourLines: [],
+    });
+    const leg = container.querySelector<HTMLElement>('[data-testid="month-leg"]')!;
+    expect(leg.querySelector('.cal__leg-to')?.textContent).toMatch(/Lisboa/);
+    const meeting = [...container.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')].find((s) => s.dataset.first === '2026-11-13')!;
+    expect(meeting.querySelector('.cal__stop-venue')?.textContent).toBe('Reunió de producció');
+  });
+
+  it('a loose date is a ficha with no tray; two shows in one city one day are one ficha with both marks', () => {
+    const { container } = mount();
+    const wk = weekOf(container, '2026-11-16');
+    expect(wk.querySelector('[data-testid="month-tray"]')).toBeNull();
+    const stops = [...wk.querySelectorAll<HTMLElement>('[data-testid="month-stop"]')];
+    expect(stops.map((s) => s.querySelector('.cal__stop-city')?.textContent)).toEqual(['Manresa', 'Vic']);
+    expect(stops[1].querySelectorAll('.mark').length).toBe(2);
+    expect(texts(stops[1], '.cal__hh')).toEqual(['11h', '20h']);
+  });
+
+  it('the company closure is hatched and named, always', () => {
+    const { container } = mount();
+    expect(texts(container, '[data-testid="month-bar-closed"] .cal__closed-w--l')).toEqual(['compañía cerrada']);
   });
 
   it('absences are off the sheet until «Quién falta» is on', () => {
     const { container } = mount();
     expect(container.querySelector('[data-testid="month-bar-absence"]')).toBeNull();
     expect(container.querySelector('[data-testid="month-bar-more"]')).toBeNull();
-    expect(container.querySelector('.slip[data-absent]')).toBeNull();
   });
 
-  it('on: two absences a week, then «+N más», a «?» when not sure, red when they had a show', () => {
+  it('on: the face and the name, two a week then «+N más», a «?» when not sure, red when they had a show', () => {
     const { container } = mount({ showAbsences: true });
     const bars = [...container.querySelectorAll<HTMLElement>('[data-testid="month-bar-absence"]')];
     expect(bars.map((b) => b.textContent?.trim())).toEqual(['Clara', 'Iván?']);
+    expect(bars.every((b) => b.querySelector('.avatar'))).toBe(true);
     expect(bars[0].classList.contains('cal__bar--hit')).toBe(true);
     expect(bars[1].classList.contains('cal__bar--tent')).toBe(true);
-    expect(bars[1].classList.contains('cal__bar--hit')).toBe(false);
+    expect(bars[1].querySelector('.guess')).not.toBeNull();
     const more = container.querySelector<HTMLElement>('[data-testid="month-bar-more"]')!;
     expect(more.textContent).toBe('+2 más');
     expect(more.title).toMatch(/Noa/);
     expect(more.title).toMatch(/Txell/);
-    // The gig the absent person was booked on: its monogram takes the red edge.
-    expect(container.querySelector('.slip[data-absent]')).not.toBeNull();
   });
 
-  it('the bars sit between the number and the day: the day starts under them', () => {
+  it('the bars sit between the numbers and the lane', () => {
     const { container } = mount({ showAbsences: true });
-    const day = container.querySelector<HTMLElement>('.cal__day[data-day="2026-11-17"]')!;
-    // Two absence rows over the 17th: the day's contents start on row 4.
-    expect(day.style.gridRow.replace(/\s/g, '')).toMatch(/^4\//);
+    const wk = weekOf(container, '2026-11-16');
+    const lane = wk.querySelector<HTMLElement>('.cal__lane')!;
+    // Two absence rows (the «+N» packs beside Iván), then the lane.
+    expect(lane.style.gridRow.replace(/\s/g, '')).toBe('4');
   });
 
-  it('one mark a day, at most, and it opens every clash of the day', async () => {
-    const clash = (title: string, severity: ClashVM['severity']): ClashVM => ({
+  it('the clash is said always, «Quién falta» off: the hour in its signal and the sentence', () => {
+    const clash = (severity: ClashVM['severity'], ids: string[]): ClashVM => ({
       severity,
-      event_ids: ['g1'],
-      title,
-      body: `${title} body`,
+      event_ids: ids,
+      title: 'x',
+      body: 'x',
       rows: [],
+      who: 'Pau Serra',
     });
     const { container } = mount({
-      clashesByDay: new Map([['2026-11-17', [clash('Dos a la vez', 'possible'), clash('Fuera ese día', 'blackout')]]]),
+      clashesByDay: new Map([
+        ['2026-11-16', [clash('blackout', [loose.id])]],
+        // An option or a maybe is the decisions queue's, not this.
+        ['2026-11-19', [clash('possible', [both[0].id])]],
+      ]),
     });
-    const marks = container.querySelectorAll<HTMLButtonElement>('.cal__num[data-day="2026-11-17"] .cal__mark');
-    expect(marks).toHaveLength(1);
-    expect(marks[0].dataset.severity).toBe('blackout');
-    await fireEvent.click(marks[0]);
-    const card = container.querySelector<HTMLElement>('.cal__clashcard')!;
-    expect(card.textContent).toMatch(/Dos a la vez/);
-    expect(card.textContent).toMatch(/Fuera ese día/);
-  });
-
-  it('the steps of a day are not on the Month any more', () => {
-    const { container } = mount();
-    expect(container.querySelector('[data-testid="month-steps"]')).toBeNull();
+    const said = [...container.querySelectorAll<HTMLElement>('[data-testid="month-clash"]')];
+    expect(said).toHaveLength(1);
+    expect(said[0].textContent).toMatch(/^lun · .*Pau Serra/);
+    const hour = said[0].closest('[data-testid="month-stop"]')!.querySelector<HTMLElement>('.cal__hh--clash')!;
+    expect(hour.textContent).toBe('20h');
   });
 });
