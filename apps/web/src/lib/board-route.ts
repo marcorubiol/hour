@@ -16,7 +16,12 @@
  *   the rest wait behind a «+N» that changes which are seen. Which come first
  *   is read off the whole loaded window, so the columns never move while the
  *   reader scrolls.
+ * - WHO DOES THE SAME SHARES A LINE (ADR-338, tarea 231): by person, those
+ *   with exactly the same rows (dates, performances, trips) over the loaded
+ *   window are one line, a group; who stands apart (does not go, doubles,
+ *   has a clash) keeps a line of their own the whole window.
  */
+import { firmClash } from './month-events';
 import { peopleOf, type Commitment, type TeamItem } from './people';
 
 /**
@@ -66,7 +71,7 @@ export interface BoardRow {
 
 export interface BoardLine {
   key: string;
-  kind: 'show' | 'guest' | 'person' | 'nocast';
+  kind: 'show' | 'guest' | 'person' | 'nocast' | 'group';
   /** The project (show), the person; null for «sin reparto» and a guest's. */
   id: string | null;
   /** The whole name: what is heard, and the head's title. */
@@ -78,7 +83,13 @@ export interface BoardLine {
   ids: ReadonlySet<string>;
   /** Their days. */
   days: readonly string[];
+  /** A group's people (ADR-338), in the Board's order: two or more. */
+  members?: readonly { id: string; name: string }[];
 }
+
+/** The people a line is about: a person's one, a group's members; none for a show or «sin reparto». */
+export const lineMembers = (l: Pick<BoardLine, 'kind' | 'id' | 'members'>): string[] =>
+  l.kind === 'group' ? (l.members ?? []).map((m) => m.id) : l.kind === 'person' && l.id ? [l.id] : [];
 
 const showKey = (id: string) => `show:${id}`;
 const guestKey = (name: string) => `guest:${name}`;
@@ -208,4 +219,107 @@ export function pageLines(lines: readonly BoardLine[], ranked: readonly BoardLin
   const at = ((page % pages) + pages) % pages;
   const on = new Set(ranked.slice(at * fit, (at + 1) * fit).map((l) => l.key));
   return { shown: lines.filter((l) => on.has(l.key)), folded: lines.filter((l) => !on.has(l.key)) };
+}
+
+/**
+ * WHO HAS A CLASH in the loaded window (ADR-338 § 5): the people of every
+ * clash the Board rings (`firmClash`, the Ruta's own rule: someone in two
+ * places, or out over a confirmed show), between `from` and `to`. A closed
+ * company is nobody's: it rings every line.
+ */
+export function clashedPeople<C extends { severity: string; event_ids: readonly string[]; person_ids?: readonly string[] }>(
+  byDay: ReadonlyMap<string, readonly C[]>,
+  from: string,
+  to: string,
+  confirmed: (id: string) => boolean,
+): Set<string> {
+  const out = new Set<string>();
+  for (const [day, cs] of byDay) {
+    if (day < from || day > to) continue;
+    for (const c of cs) if (firmClash([c], new Set(c.event_ids), confirmed)) for (const id of c.person_ids ?? []) out.add(id);
+  }
+  return out;
+}
+
+export interface BoardGrouping {
+  /** The lines to draw, a group where its first member was. */
+  lines: BoardLine[];
+  /** How many groups were made. */
+  groups: number;
+  /** Nobody stands apart: one group holds everyone (ADR-338 § 6). */
+  alike: boolean;
+  /** Who was taken out by hand and would otherwise be in a group, in the Board's order. */
+  pulled: { id: string; name: string; word: string }[];
+  /** «por separado» is on and there was a group to undo. */
+  apart: boolean;
+}
+
+/**
+ * WHO DOES THE SAME SHARES A LINE (ADR-338). By person: two people share a
+ * line when they hold exactly the same rows of the loaded window (dates,
+ * performances, trips: an absence that cuts nothing is no row, so it never
+ * parts anybody). Who stands apart keeps their own line the whole window:
+ * who does not go (other rows), who doubles (more rows), who has a clash
+ * (`clashed`, even one day: the group's number is then true on every row).
+ * A line with nothing loaded stays a person (a group of nothing says
+ * nothing). One alike is no group: a person, with their face.
+ *
+ * View state only, never stored (§ 4): `pulled` (taken out by hand) and
+ * `apart` («por separado») keep those out. Groups are worded `word`; with
+ * two or more, each also by its shows' marks («reparto VR»), so they are
+ * told apart.
+ */
+export function groupLines(
+  lines: readonly BoardLine[],
+  rows: readonly BoardRow[],
+  {
+    clashed = new Set(),
+    pulled = new Set(),
+    apart = false,
+    word = '',
+  }: { clashed?: ReadonlySet<string>; pulled?: ReadonlySet<string>; apart?: boolean; word?: string } = {},
+): BoardGrouping {
+  const alone = (l: BoardLine, hand: boolean) => l.kind !== 'person' || !l.id || l.ids.size === 0 || clashed.has(l.id) || (hand && (apart || pulled.has(l.id)));
+  const sig = (l: BoardLine) => [...l.ids].sort().join('|');
+  const bySig = (hand: boolean) => {
+    const m = new Map<string, BoardLine[]>();
+    for (const l of lines) if (!alone(l, hand)) m.set(sig(l), [...(m.get(sig(l)) ?? []), l]);
+    return [...m.values()].filter((g) => g.length > 1);
+  };
+  const groups = bySig(true);
+  // Who is out by hand only, against the grouping without it.
+  const could = bySig(false).flat();
+  const out = { pulled: could.filter((l) => !apart && pulled.has(l.id!)).map((l) => ({ id: l.id!, name: l.name, word: l.word })), apart: apart && could.length > 0 };
+  if (groups.length === 0) return { lines: [...lines], groups: 0, alike: false, ...out };
+
+  const projectOf = new Map(rows.map((r) => [r.id, r.project]));
+  const marks = (g: BoardLine[]) => {
+    const seen = new Map<string, string>();
+    for (const id of g[0]!.ids) {
+      const p = projectOf.get(id);
+      if (p) seen.set(p.id, p.initials ?? p.name);
+    }
+    return [...seen.values()].join(' ');
+  };
+  const at = new Map<string, BoardLine>();
+  for (const g of groups) {
+    const first = g[0]!;
+    const own = groups.length > 1 ? marks(g) : '';
+    const said = own ? `${word} ${own}` : word;
+    at.set(first.key, {
+      key: `group:${first.id}`,
+      kind: 'group',
+      id: null,
+      name: `${said}: ${g.map((l) => l.name).join(', ')}`,
+      word: said,
+      project: null,
+      ids: first.ids,
+      days: first.days,
+      members: g.map((l) => ({ id: l.id!, name: l.name })),
+    });
+  }
+  const inGroup = new Set(groups.flat().map((l) => l.key));
+  const drawn = lines.flatMap((l) => (at.has(l.key) ? [at.get(l.key)!] : inGroup.has(l.key) ? [] : [l]));
+  const alike = groups.length === 1 && drawn.every((l) => l.kind === 'group' || l.kind === 'nocast');
+  return { lines: drawn, groups: groups.length, alike, ...out };
 }

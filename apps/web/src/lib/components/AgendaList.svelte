@@ -59,7 +59,7 @@
   import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
   import { cityKey, partFirst, partLast, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
   import { markKey, markOpens, packSpans, routeBreaks, routeFrame, routeLine, type RouteFrameRow, type RouteLine, type RouteMark } from '$lib/route-line';
-  import type { BoardLine, LaneAxis } from '$lib/board-route';
+  import { lineMembers, type BoardLine, type LaneAxis } from '$lib/board-route';
   import { mergeClosures } from '$lib/month-strip';
   import AgendaRoute, { type RouteHeadVM, type RouteLaneVM, type RouteRowVM } from '$lib/components/AgendaRoute.svelte';
   import { dayAgenda } from '$lib/day-agenda';
@@ -139,7 +139,16 @@
     /** LA RUTA (ADR-332 § 5): the Agenda folded, a day per row on a line. */
     folded?: boolean;
     /** EL TABLERO (ADR-336): the Ruta with a line per show or per person (`$lib/board-route`). */
-    board?: { axis: LaneAxis; lines: readonly BoardLine[]; label: string; aside?: Snippet; onRoom?: (n: number) => void } | null;
+    board?: {
+      axis: LaneAxis;
+      lines: readonly BoardLine[];
+      label: string;
+      aside?: Snippet;
+      onRoom?: (n: number) => void;
+      /** A group's head and menu (ADR-338), and the quiet line under the heads. */
+      groupHead?: Snippet<[RouteHeadVM]>;
+      note?: Snippet;
+    } | null;
   }
 
   const L = appLocale();
@@ -730,7 +739,9 @@
     return board.lines.map((ln) => {
       const sub = { ...input, performances: livePerfs.filter((p) => ln.ids.has(p.id)), dates: liveDates.filter((d) => ln.ids.has(d.id)) };
       const { marks, names } = tourMarks(sub, { tourLines, everyone: true });
-      const mine = ln.kind === 'person' ? people.filter((b) => b.personId === ln.id) : [];
+      // A group's absences go down its one line, its people's all (ADR-338: an absence that cuts nothing parts nobody).
+      const who = lineMembers(ln);
+      const mine = people.filter((b) => Boolean(b.personId) && who.includes(b.personId!));
       return {
         ln,
         line: routeLine(days, planTours(marks, names), { breaks }),
@@ -757,7 +768,7 @@
     /* THE CLASH IS SEEN ALWAYS (ADR-332 § 6), by the Ruta's rule; by person,
        only on the line of whom it is about (or on every line, the company closed). */
     const c = m?.t === 'stop' ? firmOn(f.day, ids) : null;
-    const mineClash = Boolean(c) && (board!.axis !== 'person' || c!.company === true || (b.ln.id !== null && (c!.person_ids ?? []).includes(b.ln.id)));
+    const mineClash = Boolean(c) && (board!.axis !== 'person' || c!.company === true || lineMembers(b.ln).some((id) => (c!.person_ids ?? []).includes(id)));
     const whole = cell?.head && m && !off && !f.today ? wholeOf(markOpens(m)) : null;
     const tray = b.line.trays[i];
     const a = b.away?.[i];
@@ -791,7 +802,15 @@
   }
   let boardHeads = $derived(
     board?.lines.map(
-      (l): RouteHeadVM => ({ key: l.key, kind: l.kind, name: l.name, word: l.word, accent: l.project ? accentVarFor({ slug: l.project.slug ?? null, accent: l.project.accent }) : null, initials: l.project?.initials ?? null }),
+      (l): RouteHeadVM => ({
+        key: l.key,
+        kind: l.kind,
+        name: l.name,
+        word: l.word,
+        accent: l.project ? accentVarFor({ slug: l.project.slug ?? null, accent: l.project.accent }) : null,
+        initials: l.project?.initials ?? null,
+        members: l.members,
+      }),
     ),
   );
 
@@ -1270,6 +1289,8 @@
       heads={boardHeads}
       headsAside={board?.aside}
       headsLabel={board?.label}
+      groupHead={board?.groupHead}
+      headsNote={board?.note}
       initial={routeInitial}
       monthWord={routeMonth}
       today={routeToday}

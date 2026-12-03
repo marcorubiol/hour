@@ -48,16 +48,18 @@
     tramo: RouteTramoVM | null;
   }
 
-  /** A line's head (ADR-336): a person's face and name, a show's mark, «sin reparto». */
+  /** A line's head (ADR-336): a person's face and name, a show's mark, «sin reparto»; a group's number (ADR-338). */
   export interface RouteHeadVM {
     key: string;
-    kind: 'show' | 'guest' | 'person' | 'nocast';
+    kind: 'show' | 'guest' | 'person' | 'nocast' | 'group';
     /** The whole name: heard, and the title. */
     name: string;
     /** What is written under the face («Pau»). */
     word: string;
     accent?: string | null;
     initials?: string | null;
+    /** A group's people (ADR-338), drawn by `groupHead`. */
+    members?: readonly { id: string; name: string }[];
   }
 
   export interface RouteRowVM extends RouteFrameRow {
@@ -130,11 +132,15 @@
     headsAside?: Snippet;
     /** The heads' row, as a whole, for a screen reader («Por persona»). */
     headsLabel?: string;
+    /** A group's head (ADR-338): its number, its word and its menu, drawn by whoever keeps the view's state. */
+    groupHead?: Snippet<[RouteHeadVM]>;
+    /** A line under the heads: «Todo el reparto hace lo mismo», who was taken out, and the way back (ADR-338 § 4 and 6). */
+    headsNote?: Snippet;
     /** THE BOARD: how many lines fit with the phrase at its minimum (revisión 228, H2). */
     onFit?: (n: number) => void;
   }
 
-  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo, heads, headsAside, headsLabel, onFit }: Props = $props();
+  let { rows, awayLanes, initial, monthWord, today, todayFull, todayOpen, todayLabel, onToday, piece, onTramo, heads, headsAside, headsLabel, groupHead, headsNote, onFit }: Props = $props();
   let board = $derived(heads !== undefined);
   const uid = $props.id();
 
@@ -179,8 +185,8 @@
   /* GRID ROWS: a day each, a month's name before its 1st, a piece after the
      row it opens from. Counted once so a tramo can span its rows. */
   let placed = $derived.by(() => {
-    // The Board's heads take the first row.
-    let r = board ? 2 : 1;
+    // The Board's heads take the first row; its note, the next.
+    let r = board ? (headsNote ? 3 : 2) : 1;
     return rows.map((row) => {
       const month = row.monthTurn ? r++ : 0;
       const at = r++;
@@ -208,7 +214,10 @@
     <li class="rt__heads" aria-label={headsLabel} data-testid="board-heads" bind:this={headsEl}>
       {#each heads as h, k (h.key)}
         <span class="rt__head rt__head--{h.kind}" style:grid-column={`line ${k + 1}`} title={h.name} data-testid="board-head">
-          {#if h.kind === 'person'}
+          {#if h.kind === 'group' && groupHead}
+            <!-- A GROUP IS NOT A PERSON (ADR-338 § 3): its number where a face would be, its word where a name would be. -->
+            {@render groupHead(h)}
+          {:else if h.kind === 'person'}
             <!-- No house ring: every line here is of the house, and the ring would push the faces into each other at 390. -->
             <Avatar size="2xs" name={h.name} decorative />
           {:else if h.kind === 'show' && h.initials}
@@ -217,12 +226,13 @@
             <!-- A face's room, empty: «sin reparto» is said at the names' height (revisión 228, H11). -->
             <span class="rt__head-blank avatar--2xs" aria-hidden="true"></span>
           {/if}
-          {#if h.kind !== 'show' || !h.initials}<span class="rt__head-word fade-end" aria-hidden={h.kind === 'person' ? undefined : 'true'}>{h.word}</span>{/if}
-          <span class="visually-hidden">{h.name}</span>
+          {#if h.kind !== 'group' && (h.kind !== 'show' || !h.initials)}<span class="rt__head-word fade-end" aria-hidden={h.kind === 'person' ? undefined : 'true'}>{h.word}</span>{/if}
+          {#if h.kind !== 'group'}<span class="visually-hidden">{h.name}</span>{/if}
         </span>
       {/each}
       {#if headsAside}<span class="rt__heads-aside">{@render headsAside()}</span>{/if}
     </li>
+    {#if headsNote}<li class="rt__note" data-testid="board-note">{@render headsNote()}</li>{/if}
   {/if}
   {#each placed as { row, month, at, after } (row.day)}
     {#if month}
@@ -798,6 +808,34 @@
       max-inline-size: none;
       margin-inline-start: var(--space-2xs);
       font-style: italic;
+    }
+    /* The group's word reads at its own height of the two on a phone, as a name does. */
+    @media (max-width: 47.999rem) {
+      .rt__head:nth-child(even) :global(.bgm__word) {
+        margin-block-start: 1.2em;
+      }
+    }
+    .rt__head--group :global(.bgm__word) {
+      max-inline-size: calc(2 * (var(--route-board-lane) + var(--space-xs)));
+    }
+    /* UNDER THE HEADS, A QUIET LINE (ADR-338 § 4 and 6): what the grouping
+       says when it says something (all alike, someone taken out) and the
+       way out or back. Not stuck: it is read once, the heads stay. */
+    .rt__note {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      margin-inline: calc(-1 * var(--space-xs));
+      margin-block: var(--space-xs);
+      padding: var(--space-2xs) var(--space-2xs) var(--space-2xs) var(--space-s);
+      border-radius: var(--radius-s);
+      background: var(--bg-light);
+      color: var(--text-muted);
+      font-size: var(--text-xs);
     }
     .rt__heads-aside {
       grid-column: say / -1;

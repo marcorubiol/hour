@@ -82,7 +82,9 @@
   } from '$lib/components/planner/DecisionBand.svelte';
   import { SvelteSet } from 'svelte/reactivity';
   import { fade } from 'svelte/transition';
-  import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
+  import { boardAxis, boardLines, clashedPeople, groupLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow, type LaneAxis } from '$lib/board-route';
+  import BoardGroupMenu from '$lib/components/BoardGroupMenu.svelte';
+  import type { RouteHeadVM } from '$lib/components/AgendaRoute.svelte';
   import { awayRest, coversDay } from '$lib/away';
   import CalToolbar from '$lib/components/planner/CalToolbar.svelte';
   import CalNav from '$lib/components/planner/CalNav.svelte';
@@ -1318,10 +1320,19 @@
   /* ANOTHER SCOPE OPENS BY ITS OWN RULE (revisión 228, H9): one show by
      person; back to several, the axis chosen by hand last, else by scope. An
      axis asked for stays with the scope it was asked on. */
+  /* Who is taken out of a group by hand, and «por separado» (ADR-338 § 4): the view's, never stored. */
+  const boardPulled = new SvelteSet<string>();
+  let boardApart = $state(false);
   let scopeSeen: string | null = null;
   $effect(() => {
     const key = JSON.stringify(pins.pins);
-    if (scopeSeen !== null && scopeSeen !== key) untrack(() => (laneAsked = null));
+    if (scopeSeen !== null && scopeSeen !== key)
+      untrack(() => {
+        laneAsked = null;
+        // Another scope is another board: its own groups, as they come (ADR-338 § 4).
+        boardPulled.clear();
+        boardApart = false;
+      });
     scopeSeen = key;
   });
   /* A BOARD WITH NO `lanes` IN THE BAR is a half-translation (ADR-094): once
@@ -1330,14 +1341,15 @@
     if (view !== 'board' || boardShows === null || new URL(location.href).searchParams.get('lanes') === laneAxis) return;
     untrack(() => syncUrl());
   });
+  // The trade's words («sin formación», «formación» in music), by the first show on screen.
+  let boardVoice = $derived(voiceFor(projectById.get(boardRows.find((r) => r.project)?.project?.id ?? '')?.workspace_id));
   let boardLinesAll = $derived(
     view === 'board'
       ? boardLines(laneAxis, boardRows, {
           projects: [...projectById.keys()].map((id) => ({ id })),
           team: $teamQuery.data?.items ?? [],
           names: personNames,
-          // The trade's word («sin formación» in music), by the first show on screen.
-          noCast: t('planner.no_cast', locale, undefined, voiceFor(projectById.get(boardRows.find((r) => r.project)?.project?.id ?? '')?.workspace_id)),
+          noCast: t('planner.no_cast', locale, undefined, boardVoice),
         })
       : [],
   );
@@ -2626,7 +2638,24 @@
     if (laneAxis === 'person') for (const b of blackoutVMs) if (b.personId && b.from <= to && b.to >= from) out.add(`person:${b.personId}`);
     return out;
   });
-  let boardFold = $derived(pageLines(boardLinesAll, rankLines(boardLinesAll, boardRows, { marked: boardMarked }), boardRoom ?? Infinity, boardPage));
+  /* WHO DOES THE SAME SHARES A LINE (ADR-338): by person, over the loaded
+     window (the rows and the clashes the Board has), so it changes when more
+     months load or the scope changes, never while the reader scrolls. */
+  let boardGrouping = $derived.by(() => {
+    if (laneAxis !== 'person' || agendaDays.length === 0) return groupLines(boardLinesAll, boardRows);
+    const confirmed = new Set(shownPerfs.filter((p) => performanceStatusFamily(p.status) === 'confirmed').map((p) => p.id));
+    return groupLines(boardLinesAll, boardRows, {
+      clashed: clashedPeople(clashesByDay, agendaDays[0]!, agendaDays[agendaDays.length - 1]!, (id) => confirmed.has(id)),
+      pulled: boardPulled,
+      apart: boardApart,
+      word: t('planner.board_group', locale, undefined, boardVoice),
+    });
+  });
+  let boardNoted = $derived(boardGrouping.alike || boardGrouping.apart || boardGrouping.pulled.length > 0);
+  const listWords = (names: readonly string[]) => new Intl.ListFormat(localeTag, { type: 'conjunction' }).format(names);
+  let boardFold = $derived(
+    pageLines(boardGrouping.lines, rankLines(boardGrouping.lines, boardRows, { marked: boardMarked }), boardRoom ?? Infinity, boardPage),
+  );
   // Another axis is another set of lines: its first ones first.
   $effect(() => {
     void laneAxis;
@@ -3654,6 +3683,45 @@
       onclick={() => boardPage++}>{t('planner.board_more', locale, { n: boardFold.folded.length })}</button
     >
   {/snippet}
+  <!-- A GROUP'S HEAD (ADR-338 § 3 and 4): its number, its word, and who they are, each one out to a line of their own. -->
+  {#snippet boardGroupHead(h: RouteHeadVM)}
+    {@const people = h.members ?? []}
+    <BoardGroupMenu
+      count={people.length}
+      word={h.word}
+      members={people}
+      label={t('planner.board_group_label', locale, { word: h.word, n: people.length, names: listWords(people.map((m) => m.name)) })}
+      title={t('planner.board_group_title', locale, { n: people.length })}
+      pullWord={t('planner.board_group_pull', locale)}
+      pullLabel={(name) => t('planner.board_group_pull_label', locale, { name })}
+      apartWord={t('planner.board_apart', locale)}
+      onPull={(id) => boardPulled.add(id)}
+      onApart={() => (boardApart = true)}
+    />
+  {/snippet}
+  <!-- UNDER THE HEADS (ADR-338 § 4 and 6): everyone alike and the way out, or who is out and the way back. -->
+  {#snippet boardNote()}
+    {#if boardGrouping.apart || boardGrouping.pulled.length > 0}
+      <span
+        >{boardGrouping.apart
+          ? t('planner.board_apart_on', locale)
+          : t('planner.board_pulled', locale, { names: listWords(boardGrouping.pulled.map((p) => p.word)) })}</span
+      >
+      <button
+        type="button"
+        class="cal__fold cal__fold--s hit"
+        data-board-return
+        data-testid="board-back"
+        onclick={() => {
+          boardPulled.clear();
+          boardApart = false;
+        }}>{t('planner.board_back', locale)}</button
+      >
+    {:else}
+      <span>{t('planner.board_alike', locale, undefined, boardVoice)}</span>
+      <button type="button" class="cal__fold cal__fold--s hit" data-testid="board-apart" onclick={() => (boardApart = true)}>{t('planner.board_apart', locale)}</button>
+    {/if}
+  {/snippet}
   {#snippet foldAct()}
     <button
       type="button"
@@ -4005,7 +4073,15 @@
       onDateOpen={openDate}
       folded={agendaFolded}
       board={view === 'board'
-        ? { axis: laneAxis, lines: boardFold.shown, label: t(`planner.lanes_${laneAxis}`, locale), aside: boardFold.folded.length > 0 ? boardMore : undefined, onRoom: (n: number) => (boardRoom = n) }
+        ? {
+            axis: laneAxis,
+            lines: boardFold.shown,
+            label: t(`planner.lanes_${laneAxis}`, locale),
+            aside: boardFold.folded.length > 0 ? boardMore : undefined,
+            onRoom: (n: number) => (boardRoom = n),
+            groupHead: boardGroupHead,
+            note: boardNoted ? boardNote : undefined,
+          }
         : null}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
       notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
@@ -4100,6 +4176,11 @@
     font-style: normal;
     line-height: 1.1;
     cursor: pointer;
+  }
+  /* In the Board's quiet line under the heads (ADR-338): its size, not a title's. */
+  .cal__fold--s {
+    padding-inline: var(--space-s);
+    font-size: var(--text-xs);
   }
   .cal__now:hover,
   .cal__fold:hover {

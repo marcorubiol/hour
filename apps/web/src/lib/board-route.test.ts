@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardAxis, boardLines, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow } from './board-route';
+import { boardAxis, boardLines, clashedPeople, groupLines, lineMembers, normalizeLaneAxis, pageLines, rankLines, showCount, type BoardRow } from './board-route';
 import type { TeamItem } from './people';
 
 const VR = { id: 'pr-vr', name: 'Vol Ras', initials: 'VR' };
@@ -127,5 +127,121 @@ describe('rankLines and pageLines (revisión 228, H1 and H2)', () => {
     expect(keys(next.shown)).toEqual(keys(lines.filter((l) => !first.shown.includes(l))).slice(0, 3));
     expect(pageLines(lines, ranked, 3, Math.ceil(lines.length / 3))).toEqual(first);
     expect(pageLines(lines, ranked, 0.5, 0).shown).toHaveLength(1);
+  });
+});
+
+describe('groupLines (ADR-338, tarea 231)', () => {
+  const cast = [
+    member('anouk', 'Anouk Vidal', ['pr-vr']),
+    member('bernat', 'Bernat Roca', ['pr-vr']),
+    member('julia', 'Júlia Mas', ['pr-vr']),
+    member('laia', 'Laia Font', ['pr-vr']),
+    member('pau', 'Pau Serra', ['pr-vr']),
+    member('marco', 'Marco Rubiol', ['pr-vr', 'pr-fp']),
+    member('ona', 'Ona Bosch', ['pr-fp']),
+  ];
+  const all = ['anouk', 'bernat', 'julia', 'laia', 'pau', 'marco'];
+  const plan: BoardRow[] = [
+    { id: 'tren', day: '2026-12-04', project: VR, kind: 'date', commitments: all.map((person_id) => ({ person_id, state: 'going' as const })) },
+    { id: 'vlc', day: '2026-12-05', project: VR, kind: 'perf', roster: all },
+    { id: 'apolo', day: '2026-12-10', project: VR, kind: 'perf', roster: all },
+    { id: 'prensa', day: '2026-12-10', project: FP, kind: 'date', commitments: [{ person_id: 'marco', state: 'going' }, { person_id: 'ona', state: 'going' }] },
+    { id: 'balma', day: '2026-12-19', project: VR, kind: 'perf', roster: all },
+    { id: 'reunio', day: '2026-12-22', project: null, kind: 'date' },
+  ];
+  const lines = boardLines('person', plan, { team: cast, noCast: 'sin reparto' });
+  const keys = (ls: readonly { key: string }[]) => ls.map((l) => l.key);
+  const group = (ls: readonly { kind: string }[]) => ls.find((l) => l.kind === 'group') as ReturnType<typeof boardLines>[number] | undefined;
+
+  it('who does exactly the same shares a line, where the first of them was; who doubles keeps their own', () => {
+    const g = groupLines(lines, plan, { word: 'reparto' });
+    // Marco doubles on the 10th (VR and the FP press): apart; Ona does only FP: apart.
+    expect(keys(g.lines)).toEqual(['group:anouk', 'person:marco', 'person:ona', 'nocast']);
+    expect(group(g.lines)!.members!.map((m) => m.id)).toEqual(['anouk', 'bernat', 'julia', 'laia', 'pau']);
+    expect(group(g.lines)!.word).toBe('reparto');
+    expect(group(g.lines)!.name).toBe('reparto: Anouk Vidal, Bernat Roca, Júlia Mas, Laia Font, Pau Serra');
+    expect([...group(g.lines)!.ids].sort()).toEqual(['apolo', 'balma', 'tren', 'vlc']);
+    expect(g).toMatchObject({ groups: 1, alike: false, pulled: [], apart: false });
+  });
+  it('who has a clash, even one day, keeps a line of their own the whole window (C1)', () => {
+    const g = groupLines(lines, plan, { clashed: new Set(['pau']), word: 'reparto' });
+    expect(keys(g.lines)).toEqual(['group:anouk', 'person:pau', 'person:marco', 'person:ona', 'nocast']);
+    expect(group(g.lines)!.members).toHaveLength(4);
+  });
+  it('who does not go to one of them keeps their own line', () => {
+    const missing = plan.map((r) => (r.id === 'balma' ? { ...r, roster: all.filter((p) => p !== 'laia') } : r));
+    const g = groupLines(boardLines('person', missing, { team: cast }), missing, { word: 'reparto' });
+    expect(keys(g.lines)).toEqual(['group:anouk', 'person:laia', 'person:marco', 'person:ona', 'nocast']);
+  });
+  it('an absence that cuts nothing is no row: it never parts anybody', () => {
+    // Absences are not rows of the Board; only `clashed` (a firm clash) parts.
+    expect(groupLines(lines, plan, { clashed: new Set(), word: 'reparto' }).groups).toBe(1);
+  });
+  it('one alike is no group: a person with their face', () => {
+    const two = plan.filter((r) => r.id !== 'prensa');
+    const g = groupLines(boardLines('person', two, { team: cast }), two, { clashed: new Set(['anouk', 'bernat', 'julia', 'laia', 'pau']) });
+    // Marco now alone with nothing to share: nobody is grouped.
+    expect(g.groups).toBe(0);
+    expect(g.lines.every((l) => l.kind !== 'group')).toBe(true);
+  });
+  it('nobody stands apart: one line, said alike, «sin reparto» still its own', () => {
+    const same = plan.filter((r) => r.id !== 'prensa');
+    const g = groupLines(boardLines('person', same, { team: cast.filter((m) => m.person_id !== 'ona') }), same, { word: 'reparto' });
+    expect(keys(g.lines)).toEqual(['group:anouk', 'nocast']);
+    expect(g.alike).toBe(true);
+    expect(group(g.lines)!.members).toHaveLength(6);
+  });
+  it('a line with nothing loaded stays a person', () => {
+    const g = groupLines(boardLines('person', plan, { team: [...cast, member('lluc', 'Lluc Bas', ['pr-vr']), member('nil', 'Nil Pou', ['pr-vr'])] }), plan, { word: 'reparto' });
+    expect(keys(g.lines)).toContain('person:lluc');
+    expect(keys(g.lines)).toContain('person:nil');
+    expect(g.alike).toBe(false);
+  });
+  it('two groups at once: each by its shows’ marks, so they are told apart', () => {
+    const two: BoardRow[] = [
+      { id: 'v1', day: '2026-12-05', project: VR, kind: 'perf', roster: ['anouk', 'bernat'] },
+      { id: 'f1', day: '2026-12-06', project: FP, kind: 'perf', roster: ['ona', 'marco'] },
+    ];
+    const g = groupLines(boardLines('person', two, { team: cast }), two, { word: 'reparto' });
+    expect(g.groups).toBe(2);
+    expect(g.lines.filter((l) => l.kind === 'group').map((l) => l.word)).toEqual(['reparto VR', 'reparto FP']);
+    expect(g.alike).toBe(false);
+  });
+  it('taken out by hand: their own line, said back; «por separado» undoes every group', () => {
+    const g = groupLines(lines, plan, { pulled: new Set(['julia']), word: 'reparto' });
+    expect(keys(g.lines)).toEqual(['group:anouk', 'person:julia', 'person:marco', 'person:ona', 'nocast']);
+    expect(g.pulled).toEqual([{ id: 'julia', name: 'Júlia Mas', word: 'Júlia' }]);
+    // Pulling the first: the group moves to the next of them, the person keeps their place.
+    expect(keys(groupLines(lines, plan, { pulled: new Set(['anouk']) }).lines)).toEqual(['person:anouk', 'group:bernat', 'person:marco', 'person:ona', 'nocast']);
+    const sep = groupLines(lines, plan, { apart: true, pulled: new Set(['julia']) });
+    expect(sep.groups).toBe(0);
+    expect(keys(sep.lines)).toEqual(keys(lines));
+    expect(sep).toMatchObject({ apart: true, pulled: [] });
+    // With nothing to group, «por separado» is nothing to undo.
+    expect(groupLines(lines, plan, { apart: true, clashed: new Set(all) }).apart).toBe(false);
+  });
+  it('a group never stands for a person: by show nothing groups', () => {
+    const byShow = boardLines('scope', plan, { projects: [VR, FP] });
+    expect(groupLines(byShow, plan).lines).toEqual(byShow);
+  });
+  it('lineMembers: a person their one, a group its people, a show nobody', () => {
+    const g = groupLines(lines, plan);
+    expect(lineMembers(group(g.lines)!)).toHaveLength(5);
+    expect(lineMembers(lines.find((l) => l.id === 'ona')!)).toEqual(['ona']);
+    expect(lineMembers(lines.find((l) => l.kind === 'nocast')!)).toEqual([]);
+  });
+});
+
+describe('clashedPeople (ADR-338 § 5)', () => {
+  const byDay = new Map([
+    ['2026-12-19', [{ severity: 'blackout', event_ids: ['balma'], person_ids: ['pau'] }]],
+    ['2026-12-20', [{ severity: 'blackout-tentative', event_ids: ['balma2'], person_ids: ['julia'] }]],
+    ['2026-12-21', [{ severity: 'people', event_ids: ['x', 'y'], person_ids: ['marco'] }]],
+    ['2027-03-01', [{ severity: 'blackout', event_ids: ['far'], person_ids: ['ona'] }]],
+  ]);
+  it('the people of a clash the Board rings, in the loaded window; a maybe or an option rings nobody', () => {
+    const ok = (id: string) => id !== 'y';
+    expect([...clashedPeople(byDay, '2026-12-01', '2027-01-31', ok)].sort()).toEqual(['marco', 'pau']);
+    expect([...clashedPeople(byDay, '2026-12-01', '2027-01-31', () => false)]).toEqual([]);
   });
 });
