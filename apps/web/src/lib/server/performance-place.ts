@@ -4,9 +4,9 @@
  * maps provider (ADR-294), with a ticket of the space's geocoding quota and
  * the Worker's cache. The sun view and the weather read it the same way.
  */
-import { cached, quotaTaker, workerCache } from '$lib/server/maps/call';
+import { quotaTaker, workerCache } from '$lib/server/maps/call';
 import { mapsSetup } from '$lib/server/maps';
-import { whereIs } from '$lib/server/maps-flows';
+import { locateFirst } from '$lib/server/maps-flows';
 import { jwtSubject } from '$lib/server/auth';
 
 export type PlaceRow = {
@@ -26,9 +26,11 @@ export const PLACE_SELECT = 'workspace_id,city,country,venue:venue_id(address,ci
 
 export type SunPlace = { point: { lat: number; lng: number } | null; from: 'directory' | 'address' | 'city' | null };
 
-/** Seconds a lookup's answer is kept, a miss included (a found point stays a week in `whereIs`'s own cache). */
-const MISS_TTL = 30 * 60;
-
+/**
+ * The venue's point in the directory, else its address, else its city,
+ * through `locateFirst` (a miss kept half an hour when the provider's terms
+ * allow it; a spent quota or an error never kept, review 6).
+ */
 export async function placeOf(row: PlaceRow, o: { platform: App.Platform; jwt: string; lang: string }): Promise<SunPlace> {
   const dir = row.venue?.directory;
   if (dir?.latitude != null && dir.longitude != null) return { point: { lat: dir.latitude, lng: dir.longitude }, from: 'directory' };
@@ -38,19 +40,7 @@ export async function placeOf(row: PlaceRow, o: { platform: App.Platform; jwt: s
   const address = street ? [street, city, country].filter(Boolean).join(', ') : null;
   const town = city ? [city, country].filter(Boolean).join(', ') : null;
   if (!address && !town) return { point: null, from: null };
-  const cache = workerCache(o.platform);
-  const setup = mapsSetup(o.platform.env, { fetch, cache, take: quotaTaker(o.platform.env, jwtSubject(o.jwt), row.workspace_id) });
-  if (!setup) return { point: null, from: null };
-  // The whole answer, a miss too, for half an hour: a place the provider does not find costs one ticket, not one per open.
-  return cached<SunPlace>(cache, ['sun-place', address, town, o.lang], MISS_TTL, async () => {
-    if (address) {
-      const point = await whereIs(setup, address, o.lang);
-      if (point) return { point, from: 'address' };
-    }
-    if (town) {
-      const point = await whereIs(setup, town, o.lang);
-      if (point) return { point, from: 'city' };
-    }
-    return { point: null, from: null };
-  });
+  const setup = mapsSetup(o.platform.env, { fetch, cache: workerCache(o.platform), take: quotaTaker(o.platform.env, jwtSubject(o.jwt), row.workspace_id) });
+  const got = await locateFirst(setup, [address, town], o.lang);
+  return got ? { point: got.point, from: got.i === 0 ? 'address' : 'city' } : { point: null, from: null };
 }

@@ -112,6 +112,68 @@ export async function whereIs(setup: MapsSetup | null, address: string, lang = '
   }
 }
 
+/** Seconds a lookup that found nothing is kept (216, review 6 and 10): a place the provider does not know costs a ticket per half hour, not one per open. */
+export const MISS_TTL = 30 * 60;
+
+/** A lookup that failed (a spent quota, a provider's error): never kept as «not found». */
+class LookupFailed extends Error {}
+
+/**
+ * The first of `queries` the provider finds (an address, then its city),
+ * with its index; null when none is found or the lookup failed. The whole
+ * answer, a miss too, is kept `MISS_TTL` in the Worker when the locator's
+ * terms let a point be kept (`geoTtl > 0`; TomTom never, clause 11.4), and
+ * never after a failure: a spent quota or an error asks again next time.
+ */
+export async function locateFirst(setup: MapsSetup | null, queries: readonly (string | null)[], lang = 'es'): Promise<{ point: Point; i: number } | null> {
+  if (!setup || queries.every((q) => !q)) return null;
+  const forId = setup.search?.id ?? setup.route?.id ?? 'none';
+  const geo = locatorFor(setup, forId);
+  if (!geo) return null;
+  const look = async (): Promise<{ point: Point | null; i: number }> => {
+    for (const [i, q] of queries.entries()) {
+      if (!q) continue;
+      let point: Point | null;
+      try {
+        point = await locate(setup, forId, q, lang);
+      } catch (err) {
+        if (!(err instanceof QuotaSpent)) console.warn('[maps] where:', failWord(err));
+        throw new LookupFailed();
+      }
+      if (point) return { point, i };
+    }
+    return { point: null, i: -1 };
+  };
+  try {
+    const got = await cached(geo.geoTtl > 0 ? setup.call.cache : null, ['where-first', geo.id, queries, lang], MISS_TTL, look);
+    return got.point ? { point: got.point, i: got.i } : null;
+  } catch (err) {
+    if (err instanceof LookupFailed) return null;
+    throw err;
+  }
+}
+
+/**
+ * The ends of a leg the weather reads (216, review 10): its departure, and
+ * its arrival only when the leg says when it arrives (the line has no spot
+ * there otherwise, `legSpots`). A venue's point in the directory is taken
+ * as it is, never located; anything else is the address to locate.
+ */
+export function weatherEnds(
+  s: StageForMaps & { from_venue?: { directory?: { latitude: number | null; longitude: number | null } | null } | null; to_venue?: { directory?: { latitude: number | null; longitude: number | null } | null } | null },
+): { from: Point | string | null; to: Point | string | null } {
+  const { origin, destination } = stageEnds(s);
+  const pointOf = (d: { latitude: number | null; longitude: number | null } | null | undefined): Point | null =>
+    d?.latitude != null && d.longitude != null ? { lat: d.latitude, lng: d.longitude } : null;
+  const depart = s.depart_at ? Date.parse(s.depart_at) : NaN;
+  const arrive = s.arrive_at ? Date.parse(s.arrive_at) : NaN;
+  const arrives = Number.isFinite(arrive) && (!Number.isFinite(depart) || arrive > depart);
+  return {
+    from: pointOf(s.from_venue?.directory) ?? origin,
+    to: arrives ? (pointOf(s.to_venue?.directory) ?? destination) : null,
+  };
+}
+
 /**
  * G3: the departure for a road leg to arrive at its hour, with traffic. The
  * written leg is the answer whenever no provider with traffic can be asked

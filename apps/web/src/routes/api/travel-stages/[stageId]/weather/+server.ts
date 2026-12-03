@@ -3,10 +3,12 @@
  *
  * The forecast at each end of a road leg (a car, a taxi between cities) of
  * today or tomorrow, for Hoy's line («Nieve a las 9h en la carretera»). The
- * ends are located as «Sales a las…» locates them (`stageEnds`, `whereIs`:
- * a week in the Worker's cache, a ticket of the space's geocoding quota on
- * a miss); an end not found, or a leg that is not by road or not within the
- * next two days, answers null and MET Norway is not asked.
+ * ends are `weatherEnds`: a venue's point in the directory as it is, else
+ * the address located by `locateFirst` (a ticket of the space's geocoding
+ * quota; a miss kept half an hour where the provider allows it, a failure
+ * never); the arrival only when the leg says when it arrives. An end not
+ * found, or a leg that is not by road or not within the next two days,
+ * answers null and MET Norway is not asked.
  *
  * Auth: the session's JWT; the leg is read through RLS (not yours = 404).
  */
@@ -19,7 +21,8 @@ import { json, UUID_RE } from '$lib/server/http';
 import { jwtSubject } from '$lib/server/auth';
 import { quotaTaker, workerCache } from '$lib/server/maps/call';
 import { mapsSetup } from '$lib/server/maps';
-import { stageEnds, whereIs } from '$lib/server/maps-flows';
+import { locateFirst, weatherEnds } from '$lib/server/maps-flows';
+import type { Point } from '$lib/server/maps/types';
 import { readStage } from '$lib/server/maps-stage';
 import { forecast } from '$lib/server/weather';
 import { isRoad, urbanTaxi } from '$lib/leave';
@@ -44,8 +47,9 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     if (!isRoad(stage.mode) || urbanTaxi(stage) || !Number.isFinite(depart) || depart > now + 2.5 * DAY || depart < now - DAY) return json(none);
     const cache = workerCache(platform);
     const setup = mapsSetup(platform.env, { fetch, cache, take: quotaTaker(platform.env, jwtSubject(jwt), stage.workspace_id) });
-    const { origin, destination } = stageEnds(stage);
-    const [a, b] = await Promise.all([origin ? whereIs(setup, origin, lang) : null, destination ? whereIs(setup, destination, lang) : null]);
+    const ends = weatherEnds(stage);
+    const where = async (end: Point | string | null) => (typeof end === 'string' ? ((await locateFirst(setup, [end], lang))?.point ?? null) : end);
+    const [a, b] = await Promise.all([where(ends.from), where(ends.to)]);
     const o = { fetch, cache, contact: platform.env.MET_NORWAY_CONTACT };
     const [from, to] = await Promise.all([a ? forecast(o, a, now) : null, b ? forecast(o, b, now) : null]);
     return json({ from, to } satisfies StageWeather);
