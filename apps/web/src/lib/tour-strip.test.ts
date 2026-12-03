@@ -209,6 +209,14 @@ describe('fourteen days at most', () => {
     expect(s.total).toBe(TOUR_MAX_DAYS);
     expect(s.days[s.total - 1].iso).toBe(TODAY);
     expect(s.todayIndex).toBe(TOUR_MAX_DAYS);
+    expect(s.beyond).toBeUndefined();
+  });
+
+  test('a tour that goes on past the window says so, and the drawn days say which are confirmed (tarea 212)', () => {
+    const shows = Array.from({ length: 27 }, (_, i) => perf(new Date(Date.UTC(2026, 10, 15 + i)).toISOString().slice(0, 10)));
+    expect(strip(shows)!.beyond).toBe(true);
+    const held = strip([perf(TODAY), perf(new Date(Date.parse(`${TODAY}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10), { status: 'hold' } as Partial<PerformanceEvent>)])!;
+    expect(held.days.map((d) => d.confirmed ?? false)).toEqual([true, false]);
   });
 });
 
