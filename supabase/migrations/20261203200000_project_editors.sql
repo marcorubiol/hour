@@ -23,8 +23,8 @@
 --      `set_membership_facet`, en el espectáculo y por debajo (línea, bolo,
 --      función), con un paquete o una membresía que edita (o, en facetas,
 --      Diners o Converses), piden poder dar el derecho en el espectáculo de la
---      cadena y no se lo dan a un `guest`; en el espectáculo un `guest` no da,
---      no quita ni toca facetas; el último con Direcció no se rebaja tampoco
+--      cadena y no se lo dan a un `guest`; en el espectáculo y en la línea un
+--      `guest` no da, no quita ni toca facetas (en su bolo, sí: ADR-142); el último con Direcció no se rebaja tampoco
 --      por facetas; bajar de un paquete que edita borra los ajustes a mano que
 --      den más (después de mirar el techo). `model_has_permission` y
 --      `model_has_facet` no dan nada a un `guest` desde el espacio o el
@@ -512,13 +512,14 @@ BEGIN
     RAISE EXCEPTION 'grantee is not a member of this workspace' USING ERRCODE = '42501';
   END IF;
 
-  -- 229 (ADR-334): en un espectáculo, un invitado no da nada (aunque le quede
-  -- una fila de editor). En él y por debajo (línea, bolo, función), dar un
+  -- 229 (ADR-334): en un espectáculo o una línea, un invitado no da nada
+  -- (aunque le quede una fila de editor); da, como mucho, en su bolo o su
+  -- función. En el espectáculo y por debajo (línea, bolo, función), dar un
   -- paquete que edita o cambiar una membresía que edita lo hace sólo el admin
   -- o Direcció del espectáculo de la cadena; nunca a un invitado, y el último
   -- con Direcció no se baja. El invitado de un bolo sigue dando y quitando
   -- Mínim y Equip en su bolo (ADR-142 § 1 y § 7).
-  IF p_level = 'project'
+  IF p_level IN ('project', 'line')
      AND private.model_has_workspace_role(v_ws, v_caller, ARRAY['guest']::public.membership_role[]) THEN
     RAISE EXCEPTION 'a guest does not grant in a project' USING ERRCODE = '42501';
   END IF;
@@ -617,9 +618,10 @@ BEGIN
   END IF;
   -- 229 (ADR-334): quitar a quien edita un espectáculo, en él o por debajo,
   -- sólo el admin o Direcció del espectáculo de la cadena (un invitado no
-  -- quita nada en un espectáculo); y el último con Direcció no se quita.
+  -- quita nada en un espectáculo ni en una línea); y el último con Direcció no
+  -- se quita.
   IF v_m.can_edit_meta
-     OR (v_m.level = 'project'
+     OR (v_m.level IN ('project', 'line')
          AND private.model_has_workspace_role(v_m.workspace_id, v_caller, ARRAY['guest']::public.membership_role[])) THEN
     IF NOT private.can_grant_project_editor(
          (SELECT c.id FROM private.container_chain(v_m.level, private.membership_container_id(v_m)) c
@@ -786,7 +788,8 @@ BEGIN
     RAISE EXCEPTION 'workspace-level facets are not decided yet' USING ERRCODE = '0A000';
   END IF;
 
-  -- 229 (ADR-334): en un espectáculo un invitado no toca facetas. En él y por
+  -- 229 (ADR-334): en un espectáculo o una línea un invitado no toca facetas
+  -- (en su bolo o su función, sí, dentro de su techo). En el espectáculo y por
   -- debajo, tocar las de una membresía que edita, o dar o quitar Diners o
   -- Converses, lo hace sólo el admin o Direcció del espectáculo de la cadena.
   -- Y el último con Direcció no se rebaja ninguna faceta de su paquete.
@@ -795,7 +798,7 @@ BEGIN
     FROM private.container_chain(v_m.level, private.membership_container_id(v_m)) c
     WHERE c.level = 'project';
     SELECT f.key INTO v_key FROM public.facet f WHERE f.id = p_facet_id;
-    IF v_m.level = 'project'
+    IF v_m.level IN ('project', 'line')
        AND private.model_has_workspace_role(v_m.workspace_id, v_caller, ARRAY['guest']::public.membership_role[]) THEN
       RAISE EXCEPTION 'a guest does not change facets in a project' USING ERRCODE = '42501';
     END IF;

@@ -223,9 +223,10 @@ describe.skipIf(!envReady() || !limitedEnvReady() || !externalEnvReady())('quié
       await role(extRole, 'guest');
       expect((await grant(limited, 'line', extId, 'coordinacio')).status).toBe(403);
       await role(extRole, 'member');
-      // Direcció turned guest grants nothing that edits.
+      // Direcció turned guest grants nothing that edits, nor anything on the line.
       await role(limitedRole, 'guest');
       expect((await grant(limited, 'line', extId, 'coordinacio')).status).toBe(403);
+      expect((await grant(limited, 'line', extId, 'equip')).status).toBe(403);
       expect(await rowOf('line', extId)).toBeUndefined();
     } finally {
       await clean();
