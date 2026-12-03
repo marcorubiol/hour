@@ -1375,30 +1375,6 @@
       color-mix(in srgb, var(--black) 50%, transparent);
   }
 
-  /* THE DRESSING-ROOM SCREEN IS DARK (214, review 9), whatever the reader's
-     mode or theme: a dressing room is dim. Scoped to the screen
-     (`.wall-surface`) instead of borrowing `data-mode` from <html>, and on
-     the root from the first paint when `theme-init.js` sees `?pared=1` on a
-     public sheet (`data-surface="wall"`), so it never flashes light. Only the
-     tokens the screen reads, on the dark primitives. `--wall-past` is what
-     has gone by: far back but still read, 4.1:1 on the canvas (the first
-     pass's 2.5:1 was under AA for large text). */
-  :root[data-surface="wall"],
-  .wall-surface {
-    color-scheme: dark;
-    --base: var(--dark-base);
-    --neutral: var(--dark-neutral);
-    --bg: var(--base);
-    --text-color: var(--neutral);
-    --heading-color: var(--neutral);
-    --text-muted: color-mix(in oklab, var(--neutral), var(--base) 14%);
-    --text-faint: color-mix(in oklab, var(--neutral), var(--base) 26%);
-    --wall-past: color-mix(in oklab, var(--neutral), var(--base) 40%);
-    --border-color-dark: color-mix(in oklch, var(--neutral) 22%, transparent);
-    background: var(--bg);
-    color: var(--text-color);
-  }
-
   /* Smooth color transitions on theme swap (browsers without View
      Transitions API still get a gradual fade). Limit to color/bg
      props so geometry doesn't animate. */
@@ -1710,6 +1686,33 @@
     --duration-fast: 0s;
     --duration-slow: 0s;
     --morph-duration: 0s;
+  }
+
+  /* THE DRESSING-ROOM SCREEN IS DARK (214, review 9), whatever the reader's
+     mode or theme: a dressing room is dim. Scoped to the screen
+     (`.wall-surface`) instead of borrowing `data-mode` from <html>, and on
+     the root from the first paint when `theme-init.js` sees `?pared=1` on a
+     public sheet (`data-surface="wall"`), so it never flashes light. Only the
+     tokens the screen reads, on the dark primitives. Last in the layer, after
+     the themes: at their specificity it must win, or a saved `monocromo`,
+     `punk`, `teatro` or `custom` paints the root light before the screen
+     mounts (review v2 4). `--wall-past` is what has gone by: far back but
+     still read, 4.6:1 on the canvas, AA for its smallest text too (the
+     folded line, the asides, a crowded day's rows; review v2 9). */
+  :root[data-surface="wall"],
+  .wall-surface {
+    color-scheme: dark;
+    --base: var(--dark-base);
+    --neutral: var(--dark-neutral);
+    --bg: var(--base);
+    --text-color: var(--neutral);
+    --heading-color: var(--neutral);
+    --text-muted: color-mix(in oklab, var(--neutral), var(--base) 14%);
+    --text-faint: color-mix(in oklab, var(--neutral), var(--base) 26%);
+    --wall-past: color-mix(in oklab, var(--neutral), var(--base) 35%);
+    --border-color-dark: color-mix(in oklch, var(--neutral) 22%, transparent);
+    background: var(--bg);
+    color: var(--text-color);
   }
 }
 
