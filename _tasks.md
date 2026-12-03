@@ -74,7 +74,7 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 - [x] 210 (en main 03-12) La raya de ahora en la escaleta de la pieza, a saltos de minuto (`claude/hoy-pieza`).
 - [x] 211 (en main 03-12) La frase al llegar a otra zona horaria («En Lisboa es una hora menos») (`claude/hoy-pieza`).
 - [x] 212 (en main 03-12) El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
-- [ ] 213 La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
+- [x] 213 (en main 03-12) La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
 - [ ] 214 Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
 - [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
 - [ ] 216 El tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Decidido (Marco, 02-12): Open-Meteo y una marca «al aire libre» (migración); la puesta de sol, en local con la misma marca. Carril `claude/hoy-tiempo` cuando se integren `claude/hoy-pieza` y `claude/sol` (la línea vive en la pieza; la marca la trae 217).

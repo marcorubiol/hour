@@ -6,6 +6,12 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Hoy que impresiona, la gira: el trazo de las ciudades, su cierre y el de la temporada, 03-12** (tarea 213; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
+  - **La gira dibujada:** sobre la tira de días, una línea de metro con las ciudades donde están (por los hoteles): lo vivido lleno, hoy un aro, lo que queda punteado, y el salto del día («Girona a Zaragoza · unos 310 km»). Sin coordenadas, una línea recta en orden; nombres sólo en el primer punto, el último y hoy.
+  - **Cerrar la gira:** el día después del último, la tira se queda en pasado con «5 días, 4 ciudades, unos 640 km» y una sola puerta a los bolos por cerrar; calla de madrugada y en calma.
+  - **Cerrar la temporada:** en escritorio, la semana tras su última función, una línea con sus funciones, ciudades y países; sólo en sus tres últimos meses y sin nada por delante.
+  - **Al tocar otro día de la gira,** la pieza funde a ese día.
+
 - **Hoy que impresiona, la pieza: los días que faltan, la noche, la raya de ahora, la zona y el número de la función, 03-12** (tareas 208 a 212; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
   - **Un día sin nada cuenta:** la pieza hueca dice «9 días hasta Girona» y, debajo, lo que hay que cerrar antes con su aro; en ámbar sólo si es la prisa de la pantalla, y entonces «Lo que viene» no lo repite.
   - **De noche, mañana:** con la función hecha, de las 22h a las 5h, la pieza dice «Función hecha · València» y en grande la primera hora de mañana («Mañana, 8h30 coche a Teatre Arniches»), con el hotel y lo que hay abierto.
