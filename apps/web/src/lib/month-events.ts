@@ -22,6 +22,8 @@ export type ProjectLite = {
       applied — IdentityMark falls back to initials derived from name. */
   initials?: string | null;
   workspace_id: string;
+  /** «Al aire libre» (217); absent on a database without it. */
+  outdoor?: boolean;
 };
 
 export type PerformanceEvent = {
@@ -38,6 +40,8 @@ export type PerformanceEvent = {
   start_at: string | null;
   loadout_at?: string | null;
   wrap_at?: string | null;
+  /** «Al aire libre», null = as its show (217, `$lib/outdoor`); absent on a database without it. */
+  outdoor?: boolean | null;
   /** ADR-090 P3 — the whole running order, free moments included, in its
       order. Read through `dayMoments`, never directly. */
   schedule?: ScheduleMoment[] | null;

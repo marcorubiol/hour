@@ -1,7 +1,8 @@
 <script lang="ts">
   /**
-   * The rail: the clock (the way home), calm, the pulse, and you at its foot
-   * (ADR-140, enmienda del 20-10). Since tarea 132 it holds nothing else: the
+   * The rail: the clock (the way home), calm and the pulse. You left its foot
+   * for the end of the search field (tarea 227), and nothing took your place.
+   * Since tarea 132 it holds nothing else: the
    * search and the scope live in the frame's one field (ADR-202 § 12), whose
    * palette lists the saved scopes and the recents. Narrower for it
    * (`--rail-width`).
@@ -11,7 +12,6 @@
    * piece, and the sheet that hung from the clock is gone.
    */
   import { localeWeekdayLong, localeMonthShort, localDayISO } from '$lib/datetime';
-  import type { Snippet } from 'svelte';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import CalmMark from './CalmMark.svelte';
   import HearMark from './HearMark.svelte';
@@ -28,13 +28,9 @@
     /** In Settings the pulse (Ahora / Siguiente) says nothing about what is
         on screen: you came to change one thing, not to plan. */
     inSettings?: boolean;
-    /** You, at the foot of the rail (ADR-140, enmienda del 20-10): the
-        account menu and the presence, as Linear, Slack or Notion put them.
-        The layout owns both, so it hands them in. */
-    me?: Snippet;
   }
 
-  let { clockNow, clockTime, inSettings = false, me }: Props = $props();
+  let { clockNow, clockTime, inSettings = false }: Props = $props();
 
   // Session locale — feeds both Intl (rail clock) and the dictionary (lens
   // labels). /h is client-only (ssr = false), so navigator is safe at init.
@@ -74,13 +70,10 @@
   {#if !inSettings}
     <RailPulse now={clockNow} {locale} />
   {/if}
-  {#if me}
-    <div class="side-me">{@render me()}</div>
-  {/if}
 </aside>
 
 <style>
-  /* ── the rail: clock, calm, pulse, you (tarea 132). The scopes it listed
+  /* ── the rail: clock, calm, pulse (tarea 132, 227). The scopes it listed
      since Scope v2 live in the frame's field and its palette now. */
   .shell__side {
     inline-size: var(--rail-width);
@@ -181,30 +174,5 @@
     letter-spacing: var(--mono-letter-spacing-loose);
     text-transform: uppercase;
     color: var(--text-faint);
-  }
-
-  /* You, at the very foot: the auto margin takes what the clock and the
-     pulse leave. Sticky to the bottom of the screen, so a rail longer than
-     the screen never pushes the account out of reach; it wears the rail's
-     ground to pass over the pulse under it. The monogram lands on the same
-     inset as the clock. */
-  .side-me {
-    display: none;
-    margin-block-start: auto;
-  }
-  @media (min-width: 48rem) {
-    .side-me {
-      position: sticky;
-      inset-block-end: 0;
-      display: flex;
-      align-items: center;
-      gap: var(--space-s);
-      padding-block: var(--space-s) var(--space-l);
-      padding-inline: var(--space-2xs);
-      background: var(--bg-light);
-    }
-    .shell__side {
-      padding-block-end: 0;
-    }
   }
 </style>
