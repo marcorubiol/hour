@@ -34,6 +34,20 @@ export function seasonTail(day: string, startMonth: number): { end: string; near
   return { end, near: day >= from };
 }
 
+/**
+ * WHO HEARS THE COUNT (review of 02-12). A count under RLS is of what the
+ * caller sees: a technician invited to the 47th would hear «Estreno», a
+ * member of one project «Última de la temporada». So the figure is said only
+ * to whoever reads the whole show (`read:performance` on its project: a
+ * member of the space with that project), and the season's last only to
+ * whoever reads the whole space (its owner or an admin). Nothing is counted
+ * for the others; they hear nothing.
+ */
+export function ordinalAccess(o: { readsProject: boolean; workspaceRole: string | null | undefined }): { count: boolean; season: boolean } {
+  const whole = o.workspaceRole === 'owner' || o.workspaceRole === 'admin';
+  return { count: o.readsProject, season: o.readsProject && whole };
+}
+
 export const isMilestone = (n: number) => n === 50 || (n >= 100 && n % 100 === 0);
 
 export type OrdinalMark = { kind: 'premiere' } | { kind: 'number'; n: number } | { kind: 'season_last' } | { kind: 'tour_last' };
@@ -48,8 +62,15 @@ export function ordinalMark(o: { ordinal: PerformanceOrdinal | null; tourLast: b
   return null;
 }
 
-/** Is `day` the tour strip's last day with a performance, in a tour of more than one? */
-export function tourLastDay(days: readonly { iso: string; kind: string }[] | null | undefined, day: string): boolean {
+/**
+ * Is `day` the tour's last day with a performance? Only of confirmed ones
+ * (review of 02-12): `day` has one, so does another day before it, and no
+ * day after it has a performance at all (an option after it may still make
+ * the tour longer). A strip whose tour goes on past what it draws
+ * (`beyond`) has no last day: the caller passes none.
+ */
+export function tourLastDay(days: readonly { iso: string; kind: string; confirmed?: boolean }[] | null | undefined, day: string): boolean {
   const shows = (days ?? []).filter((d) => d.kind === 'performance');
-  return shows.length > 1 && shows[shows.length - 1]!.iso === day;
+  const sure = shows.filter((d) => d.confirmed);
+  return sure.length > 1 && sure[sure.length - 1]!.iso === day && shows[shows.length - 1]!.iso === day;
 }

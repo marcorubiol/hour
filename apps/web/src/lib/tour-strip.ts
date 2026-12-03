@@ -21,6 +21,7 @@ import { pulseRows, type PulseInputRows } from './pulse';
 import { notYourTrip } from './day-agenda';
 import { addDaysIso, dayKeyInTz } from './planner';
 import type { Stay } from './stay';
+import { performanceStatusFamily } from './performance';
 
 /** At most this many days are drawn; a longer tour is windowed around today. */
 export const TOUR_MAX_DAYS = 14;
@@ -40,6 +41,8 @@ export interface TourMark {
   kind: Exclude<TourDayKind, 'rest'> | 'stay' | 'off';
   /** The day's place: a city, else the venue or the title. */
   label: string | null;
+  /** A performance of the `confirmed` family (tarea 212: «Última de la gira» counts only those). */
+  confirmed?: boolean;
 }
 
 export interface TourStripDay {
@@ -52,6 +55,8 @@ export interface TourStripDay {
   isToday: boolean;
   /** Before today: already lived. */
   past: boolean;
+  /** The day has a confirmed performance (tarea 212). */
+  confirmed?: boolean;
 }
 
 export interface TourStrip {
@@ -65,6 +70,9 @@ export interface TourStrip {
   todayIndex: number;
   /** 1-based index of the day the piece shows (today unless stepped away). */
   activeIndex: number;
+  /** The tour goes on past the last day drawn (the 14-day window or the
+      reach cut it): no drawn day is its last (tarea 212). */
+  beyond?: boolean;
 }
 
 /** A tour line, as the page knows it from the lines already read. */
@@ -106,7 +114,13 @@ export function tourMarks(
       const p = r.row;
       const keys = keysOf(p.line_id, project?.id);
       if (keys.length === 0) continue;
-      marks.push({ day: p.performed_at.slice(0, 10), keys, kind: 'performance', label: clean(p.city) ?? clean(p.venue?.city) ?? clean(p.venue_name) });
+      marks.push({
+        day: p.performed_at.slice(0, 10),
+        keys,
+        kind: 'performance',
+        label: clean(p.city) ?? clean(p.venue?.city) ?? clean(p.venue_name),
+        confirmed: performanceStatusFamily(p.status) === 'confirmed',
+      });
       continue;
     }
     const d = r.row;
@@ -211,10 +225,14 @@ export function tourStrip(
       kind: top ? dayKind(top.kind) : 'rest',
       isToday: day === today,
       past: day < today,
+      ...(own.some((m) => m.confirmed) ? { confirmed: true } : {}),
     });
   }
   const todayIndex = days.findIndex((d) => d.isToday) + 1;
-  const strip: TourStrip = { key, name: names.get(key) ?? null, days, total, todayIndex, activeIndex: todayIndex };
+  // Does the run go on after the last day drawn? Read on every mark, not
+  // only the near ones: a tour of three weeks is not over on day 14.
+  const beyond = marks.some((m) => m.keys.includes(key) && m.day > last && dayDiff(m.day, last) <= TOUR_GAP_MAX + 1);
+  const strip: TourStrip = { key, name: names.get(key) ?? null, days, total, todayIndex, activeIndex: todayIndex, ...(beyond ? { beyond } : {}) };
   return focusTourDay(strip, focus);
 }
 

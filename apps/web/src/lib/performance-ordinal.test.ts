@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COUNTED_STATUSES, isMilestone, ordinalMark, seasonTail, tourLastDay } from './performance-ordinal';
+import { COUNTED_STATUSES, isMilestone, ordinalAccess, ordinalMark, seasonTail, tourLastDay } from './performance-ordinal';
 
 describe('el número de la función (tarea 212)', () => {
   it('counts the confirmed family only', () => {
@@ -24,13 +24,27 @@ describe('el número de la función (tarea 212)', () => {
   });
   it('the tour\'s last day with a performance, only in a tour of more than one', () => {
     const days = [
-      { iso: '2026-12-05', kind: 'performance' },
-      { iso: '2026-12-06', kind: 'performance' },
+      { iso: '2026-12-05', kind: 'performance', confirmed: true },
+      { iso: '2026-12-06', kind: 'performance', confirmed: true },
       { iso: '2026-12-07', kind: 'travel' },
     ];
     expect(tourLastDay(days, '2026-12-06')).toBe(true);
     expect(tourLastDay(days, '2026-12-05')).toBe(false);
     expect(tourLastDay(days.slice(0, 1), '2026-12-05')).toBe(false);
     expect(tourLastDay(null, '2026-12-05')).toBe(false);
+  });
+  it('only confirmed ones count, and an option after it may still make the tour longer (review of 02-12)', () => {
+    const sure = { kind: 'performance', confirmed: true };
+    // An option on the last day is not «la última».
+    expect(tourLastDay([{ iso: '2026-12-05', ...sure }, { iso: '2026-12-06', kind: 'performance' }], '2026-12-06')).toBe(false);
+    // An option after the last confirmed one: not yet.
+    expect(tourLastDay([{ iso: '2026-12-04', ...sure }, { iso: '2026-12-05', ...sure }, { iso: '2026-12-06', kind: 'performance' }], '2026-12-05')).toBe(false);
+  });
+  it('who hears the count: the figure to whoever reads the show, the season to the space\'s owner or admin', () => {
+    expect(ordinalAccess({ readsProject: false, workspaceRole: null })).toEqual({ count: false, season: false });
+    expect(ordinalAccess({ readsProject: false, workspaceRole: 'member' })).toEqual({ count: false, season: false });
+    expect(ordinalAccess({ readsProject: true, workspaceRole: 'member' })).toEqual({ count: true, season: false });
+    expect(ordinalAccess({ readsProject: true, workspaceRole: 'admin' })).toEqual({ count: true, season: true });
+    expect(ordinalAccess({ readsProject: true, workspaceRole: 'owner' })).toEqual({ count: true, season: true });
   });
 });
