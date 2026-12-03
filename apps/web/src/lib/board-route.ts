@@ -1,0 +1,186 @@
+/**
+ * EL TABLERO SON RUTAS EN PARALELO (ADR-336, tarea 228): the Ruta (the
+ * Agenda folded, `$lib/route-line`) with a line per show or per person on
+ * the same rows. This module says WHICH lines and what each one holds; the
+ * rows, the tours and the words stay the Ruta's.
+ *
+ * - THE DIAL ONLY RELABELS THE LINES (ADR-094): «by scope» is a line per
+ *   show, «by person» a line per person. Never a third axis.
+ * - A PERSON IS ONE LINE (ADR-336 § 3): someone in two shows is one line,
+ *   each day's tramo in the tone of the show they are in that day. What has
+ *   nobody on it is a line of its own, «sin reparto» (ADR-147: nobody is
+ *   guessed), last.
+ * - WITH ONE SHOW, BY PERSON (§ 4): by scope would only repeat the Ruta.
+ * - MORE LINES THAN FIT: those with nothing in the month on screen fold
+ *   behind a «+N» (§ «Límite conocido»).
+ */
+import { peopleOf, type Commitment, type TeamItem } from './people';
+
+/**
+ * The Board's dial: «by scope | person» (ADR-094). The URL vocabulary is
+ * English and stable (ADR-095 § 9); older words are translated once on entry.
+ */
+export type LaneAxis = 'scope' | 'person';
+
+const LANE_ALIASES: Record<string, LaneAxis> = {
+  workspace: 'scope',
+  project: 'scope',
+  espai: 'scope',
+  projecte: 'scope',
+  persona: 'person',
+};
+
+/** A token from a URL or storage → a lane axis, or null if it is neither. */
+export function normalizeLaneAxis(v: string | null | undefined): LaneAxis | null {
+  if (v === 'scope' || v === 'person') return v;
+  return (v && LANE_ALIASES[v]) || null;
+}
+
+/**
+ * The axis the Board opens on: the one asked for (the address, or the dial
+ * touched), else by person when one show is on screen (§ 4), else the one
+ * this device chose last, else by scope. `shows` is null while the rows are
+ * on their way: the answer is then provisional and not written anywhere.
+ */
+export function boardAxis(asked: string | null | undefined, stored: string | null | undefined, shows: number | null): LaneAxis {
+  return normalizeLaneAxis(asked) ?? (shows === 1 ? 'person' : (normalizeLaneAxis(stored) ?? 'scope'));
+}
+
+/** A row of the plan, as the Board reads it: whose it is and who is on it. */
+export interface BoardRow {
+  id: string;
+  day: string;
+  project: { id: string; name: string; initials?: string | null } | null;
+  /** A performance's roster (ADR-147: the record). */
+  roster?: readonly string[] | null;
+  /** Each person's «voy» / «no voy» (ADR-103). */
+  commitments?: readonly Commitment[] | null;
+  /** A row read through a bolo without its project: the venue names its line (ADR-100 § 1). */
+  guest?: string | null;
+}
+
+export interface BoardLine {
+  key: string;
+  kind: 'show' | 'guest' | 'person' | 'nocast';
+  /** The project (show), the person; null for «sin reparto» and a guest's. */
+  id: string | null;
+  /** The whole name: what is heard, and the head's title. */
+  name: string;
+  /** The head's word: a person by their first name unless two lines share it. */
+  word: string;
+  project: BoardRow['project'];
+  /** The rows of the plan this line draws. */
+  ids: ReadonlySet<string>;
+  /** Their days. */
+  days: readonly string[];
+}
+
+const showKey = (id: string) => `show:${id}`;
+const guestKey = (name: string) => `guest:${name}`;
+const personKey = (id: string) => `person:${id}`;
+export const NOCAST_LINE = 'nocast';
+
+function collect(rows: readonly BoardRow[], keyOf: (r: BoardRow) => string[]) {
+  const out = new Map<string, { ids: Set<string>; days: Set<string> }>();
+  for (const r of rows) {
+    for (const k of keyOf(r)) {
+      const e = out.get(k) ?? out.set(k, { ids: new Set(), days: new Set() }).get(k)!;
+      e.ids.add(r.id);
+      e.days.add(r.day);
+    }
+  }
+  return out;
+}
+const sortedDays = (s: Set<string> | undefined) => [...(s ?? [])].sort();
+
+/**
+ * The lines of the Board, in their order.
+ * - By scope: a line per show that has rows, in the app's project order
+ *   (`projects`, law 7: two scopes holding the same shows draw the same
+ *   board), then a guest's lines by venue.
+ * - By person: a line per person, the team's order first (who is on file for
+ *   a show on screen), then anybody else a row names; «sin reparto» last,
+ *   only when a row has nobody.
+ */
+export function boardLines(
+  axis: LaneAxis,
+  rows: readonly BoardRow[],
+  {
+    projects = [],
+    team = [],
+    names = new Map(),
+    noCast = '',
+  }: {
+    /** The app's project order (the shows the scope can show). */
+    projects?: readonly { id: string }[];
+    team?: readonly TeamItem[];
+    names?: ReadonlyMap<string, string>;
+    /** «sin reparto», worded by the page. */
+    noCast?: string;
+  } = {},
+): BoardLine[] {
+  if (axis === 'scope') {
+    const held = collect(rows, (r) => (r.project ? [showKey(r.project.id)] : r.guest ? [guestKey(r.guest)] : []));
+    const projectOf = new Map(rows.flatMap((r) => (r.project ? [[r.project.id, r.project] as const] : [])));
+    const order = [...new Set([...projects.map((p) => p.id), ...projectOf.keys()])];
+    const shows: BoardLine[] = order.flatMap((id) => {
+      const h = held.get(showKey(id));
+      const project = projectOf.get(id);
+      if (!h || !project) return [];
+      return [{ key: showKey(id), kind: 'show' as const, id, name: project.name, word: project.initials ?? project.name, project, ids: h.ids, days: sortedDays(h.days) }];
+    });
+    const guests = [...new Set(rows.flatMap((r) => (!r.project && r.guest ? [r.guest] : [])))]
+      .sort((a, b) => a.localeCompare(b))
+      .map((g): BoardLine => {
+        const h = held.get(guestKey(g))!;
+        return { key: guestKey(g), kind: 'guest', id: null, name: g, word: g, project: null, ids: h.ids, days: sortedDays(h.days) };
+      });
+    return [...shows, ...guests];
+  }
+
+  const held = collect(rows, (r) => {
+    const people = peopleOf({ roster: r.roster, commitments: r.commitments }).personIds;
+    return people.length > 0 ? people.map(personKey) : [NOCAST_LINE];
+  });
+  const onScreen = new Set(rows.flatMap((r) => (r.project ? [r.project.id] : [])));
+  const order: string[] = [];
+  for (const m of team) if (!order.includes(m.person_id) && (m.project_ids ?? []).some((id) => onScreen.has(id))) order.push(m.person_id);
+  for (const k of held.keys()) if (k !== NOCAST_LINE && !order.includes(k.slice(personKey('').length))) order.push(k.slice(personKey('').length));
+  const fullName = (id: string) => names.get(id) ?? team.find((m) => m.person_id === id)?.full_name ?? id;
+  const people: BoardLine[] = order.map((id) => {
+    const h = held.get(personKey(id));
+    return { key: personKey(id), kind: 'person', id, name: fullName(id), word: '', project: null, ids: h?.ids ?? new Set(), days: sortedDays(h?.days) };
+  });
+  /* A PERSON BY THEIR FIRST NAME, as a company says it, unless two lines
+     share it: then both by their whole name (never an initial, Hour does
+     not abbreviate; what does not fit fades). */
+  const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
+  const count = new Map<string, number>();
+  for (const p of people) count.set(first(p.name), (count.get(first(p.name)) ?? 0) + 1);
+  for (const p of people) p.word = (count.get(first(p.name)) ?? 0) > 1 ? p.name : first(p.name);
+  const nobody = held.get(NOCAST_LINE);
+  if (nobody) people.push({ key: NOCAST_LINE, kind: 'nocast', id: null, name: noCast, word: noCast, project: null, ids: nobody.ids, days: sortedDays(nobody.days) });
+  return people;
+}
+
+/** How many shows the scope has on screen: one, and the Board opens by person (§ 4). */
+export const showCount = (rows: readonly BoardRow[]) => new Set(rows.flatMap((r) => (r.project ? [r.project.id] : r.guest ? [`g:${r.guest}`] : []))).size;
+
+/**
+ * MORE LINES THAN FIT (ADR-336, «Límite conocido»): past `room`, the lines
+ * with nothing in `month` (YYYY-MM) fold behind a «+N». A line with
+ * something in the month never folds, whatever the room; «sin reparto»
+ * neither, while it holds anything.
+ */
+export function foldLines(lines: readonly BoardLine[], month: string, room: number): { shown: BoardLine[]; folded: BoardLine[] } {
+  if (lines.length <= room) return { shown: [...lines], folded: [] };
+  const busy = (l: BoardLine) => l.days.some((d) => d.startsWith(month));
+  return { shown: lines.filter(busy), folded: lines.filter((l) => !busy(l)) };
+}
+
+/**
+ * How many lines a Board holds before the phrase column gets too thin to
+ * say a city (measured at 390 px, `claude-planner-tablero.md`): six on a
+ * phone; on a desk the column is wide.
+ */
+export const BOARD_ROOM = { phone: 6, desk: 14 } as const;
