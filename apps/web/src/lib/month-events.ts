@@ -4,7 +4,7 @@
  * the agenda and the feeds import types and bucketing rules without
  * touching the component. Grid math stays in $lib/planner.
  */
-import { dayKeyInTz } from '$lib/planner';
+import { conflictsFor, dayKeyInTz, type BlackoutInput, type Conflict, type PlannerEvent } from '$lib/planner';
 import { hourMark, formatMonth } from '$lib/datetime';
 import { appLocaleTag, tradeFor, type Voice } from '$lib/i18n';
 import { decideBy, performanceStatusFamily, type StatusFamily } from '$lib/performance';
@@ -236,16 +236,50 @@ export type ClashVM = {
  * `ids` that day. The Agenda and the Month say it with «Quién falta» off;
  * an option or a maybe is the decisions queue's, not this. Null without one.
  */
-export function firmClash(
-  list: readonly ClashVM[],
+export function firmClash<C extends { severity: string; event_ids: readonly string[] }>(
+  list: readonly C[],
   ids: ReadonlySet<string>,
   confirmed: (id: string) => boolean,
-): ClashVM | null {
+): C | null {
   for (const c of list) {
     if (c.severity !== 'people' && c.severity !== 'blackout') continue;
     if (c.event_ids.some((id) => ids.has(id) && confirmed(id))) return c;
   }
   return null;
+}
+
+/**
+ * THE CONFLICT ENGINE'S FEED (ADR-072 § 1), one construction for every
+ * drawing: the window's (Month, Agenda, Ruta, through `createPlannerEngine`)
+ * and the Season's year. Cancelled rows and rows without a project make no
+ * event; a performance brings its roster (`?rosters=1`), any row its «voy»
+ * (ADR-103). `events` comes back too: the window also reads their days.
+ */
+export function plannerConflicts(
+  performances: readonly PerformanceEvent[],
+  dates: readonly DateEvent[],
+  blackouts: BlackoutInput[],
+  timeZone: string,
+): { events: PlannerEvent[]; conflicts: Conflict[] } {
+  const events: PlannerEvent[] = [];
+  const rosters: Record<string, string[]> = {};
+  const committed: Record<string, string[]> = {};
+  const going = (row: { id: string; commitments?: Commitment[] | null }) => {
+    const ids = (row.commitments ?? []).filter((c) => c.state === 'going').map((c) => c.person_id);
+    if (ids.length > 0) committed[row.id] = ids;
+  };
+  for (const p of performances) {
+    going(p);
+    if (p.person_ids) rosters[p.id] = p.person_ids;
+    if (p.status === 'cancelled' || !p.project) continue;
+    events.push({ id: p.id, day: perfDayKey(p), project_id: p.project.id, workspace_id: p.project.workspace_id });
+  }
+  for (const d of dates) {
+    going(d);
+    if (d.status === 'cancelled' || !d.project) continue;
+    events.push({ id: d.id, day: dateDayKey(d, timeZone), project_id: d.project.id, workspace_id: d.project.workspace_id });
+  }
+  return { events, conflicts: conflictsFor(events, rosters, blackouts, committed) };
 }
 
 /** Day bucket of a performance — performed_at is day-level truth. */

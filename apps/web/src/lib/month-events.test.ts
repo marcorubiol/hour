@@ -9,6 +9,7 @@
 
 import { describe, expect, test } from 'vitest';
 import {
+  plannerConflicts,
   runSheetSteps,
   perfInstant,
   performanceSlip,
@@ -356,5 +357,33 @@ describe('dates of several days (Marco, 2026-10-18)', () => {
     const trip = dateRow({ kind: 'travel_day', all_day: true, starts_at: '2026-11-16T00:00:00Z', ends_at: '2026-11-18T00:00:00Z' });
     const one = dateRow({ id: 'o', all_day: true, starts_at: '2026-11-16T00:00:00Z', ends_at: null });
     expect(expandDateSpans([trip, one], tz)).toEqual([trip, one]);
+  });
+});
+
+describe('plannerConflicts: the engine feed every drawing shares', () => {
+  const project = (id: string, ws: string) => ({ id, slug: id, name: id, workspace_id: ws });
+  test('rosters and «voy» join the engine; cancelled rows and rows without a project make no event', () => {
+    const { events, conflicts } = plannerConflicts(
+      [
+        { id: 'p1', performed_at: '2026-12-19', status: 'confirmed', project: project('a', 'ws-a'), person_ids: ['pau'] },
+        { id: 'p2', performed_at: '2026-12-19', status: 'cancelled', project: project('b', 'ws-b'), person_ids: ['pau'] },
+        { id: 'p3', performed_at: '2026-12-19', status: 'confirmed', project: null, person_ids: ['pau'] },
+      ] as never,
+      [
+        {
+          id: 'd1',
+          kind: 'rehearsal',
+          status: 'confirmed',
+          starts_at: '2026-12-19T00:00:00Z',
+          all_day: true,
+          project: project('c', 'ws-c'),
+          commitments: [{ person_id: 'pau', state: 'going' }],
+        },
+      ] as never,
+      [],
+      'Europe/Madrid',
+    );
+    expect(events.map((e) => e.id)).toEqual(['p1', 'd1']);
+    expect(conflicts).toEqual([{ severity: 'people', event_ids: ['p1', 'd1'], person_ids: ['pau'] }]);
   });
 });

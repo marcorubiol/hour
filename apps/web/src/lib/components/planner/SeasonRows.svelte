@@ -108,6 +108,8 @@
       class:season__cell--other={cell?.kind === 'other'}
       title={label}
       aria-label={label}
+      data-day={d.iso}
+      data-company={row.company.id}
       onclick={() => onDay(d.iso)}
     >
       {#if cell || hasClash}
