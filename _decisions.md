@@ -11047,22 +11047,32 @@ Marco, 03-12, sobre el informe `build/coordination/hoy-wow/permisos-espectaculo.
 5. **Las puertas se igualan, también las de abajo.** `update_project` y `create_line` preguntaban el rol del espacio
    (un member sin membresía escribía a ciegas un espectáculo que no veía); ahora preguntan lo mismo que sus
    políticas y el doc colaborativo, y `create_line` responde igual si el espectáculo no existe que si no se puede.
-   Las reglas de 3 y 4 viven en `grant_container_preset` y `revoke_membership`, no sólo en `set_project_editor`.
-   `project` no admite INSERT, UPDATE ni DELETE directos por PostgREST (la app usa `create_project` y
+   Las reglas de 3 y 4 viven en `grant_container_preset`, `revoke_membership` y `set_membership_facet`, no sólo en
+   `set_project_editor`, y valen también por debajo del espectáculo (línea, bolo, función): dar o quitar un paquete
+   que edita, tocar las facetas de una membresía que edita o dar o quitar Diners o Converses lo hace sólo el admin o
+   Direcció del espectáculo de la cadena, nunca a un invitado. Un invitado no da, no quita ni toca facetas en el
+   espectáculo ni en la línea (en su bolo sí, Mínim o Equip, ADR-142), no mueve caducidades, no acepta una
+   invitación que edita y no tiene facetas por el espacio o el espectáculo (las de su bolo no cambian). El último con
+   Direcció no se rebaja tampoco por facetas, y el owner o admin con fila no cuenta como otra Direcció. Dejar de
+   editar borra los ajustes a mano que dan más que el paquete nuevo, después de mirar el techo de quien lo hace.
+   `project` no admite INSERT, UPDATE, DELETE ni TRUNCATE directos por PostgREST (la app usa `create_project` y
    `update_project`; un PATCH directo cambiaba `status` y `slug`). Tareas y notas sólo cuelgan de un espectáculo,
-   línea, función, fecha, conversación o persona del mismo espacio y que quien escribe ve, al crearlas (RPC e
-   INSERT) y al editar o borrar una tarea.
+   línea, función, fecha, conversación o persona del mismo espacio y que quien escribe ve (una persona, con la regla
+   de `workspace_person_select` y sólo para un miembro interno), al crearlas (RPC e INSERT), al editar o borrar una
+   tarea y al mover una nota de día. Si el ancla se borró, editar o borrar lo que colgaba de ella queda al owner o
+   admin.
 6. **Interfaz.** La ficha del espectáculo pregunta a la base si quien mira puede editarlo (`project_editors`, por
    `/api/projects/[id]/editors`) en vez de deducirlo del rol del espacio, y enseña «Quién lo edita»: cada permiso
    con lo que deja hacer («Coordinación · edita», «Dirección · edita y da permiso»), para que no se lea como el rol
    del reparto, y «El rol en la compañía no da permiso». Quien puede da Coordinació o Direcció a un miembro del
-   espacio, cambia una por otra o la quita; si no queda nadie a quien darlo, lo dice y lleva a invitar.
+   espacio, cambia una por otra o la quita; si no queda nadie a quien darlo, lo dice y lleva a invitar (a quien
+   administra) o a pedirlo a la administración (a Direcció).
    `/api/projects` y el arranque dicen `can_edit` por espectáculo (`accessible_project_ids`), y con eso el Mes
    abre el editor de identidad, Inicio y la paleta ofrecen crear línea y el diálogo de línea lista espectáculos
    (`CACHE_SCHEMA` 63). Las notas del espectáculo, a quien no lo edita, se leen sin caja de escribir.
 
 **Orden de despliegue:** la migración antes que el Worker. Si el Worker llegara antes, `editors` cae a
-`has_permission(id, 'edit:project_meta')` y la ficha sigue editando para quien puede, sin la lista.
+`has_permission(id, 'edit:project_meta')` y la ficha sigue editando para quien puede, sin el bloque.
 
 **Antes de aplicar en producción**, la consulta de sólo lectura `build/coordination/hoy-wow/permisos-antes-de-aplicar.sql`
 (fuera de git) dice qué members dejan de poder editar qué espectáculos, quién lo ha hecho desde la purga del 30-11 y
