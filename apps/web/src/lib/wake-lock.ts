@@ -57,7 +57,10 @@ export function keepAwake(
       }
       sentinel = s;
       s.addEventListener('release', () => {
-        if (sentinel === s) sentinel = null;
+        // A lock already let go (hidden, or replaced by a newer one) says
+        // nothing: its late `release` must not undo a lock now held.
+        if (sentinel !== s) return;
+        sentinel = null;
         say('tap');
       });
       say('held');

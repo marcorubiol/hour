@@ -70,6 +70,24 @@ describe('keepAwake: the screen stays on while the page shows', () => {
     stop();
   });
 
+  it('a late release of the old lock says nothing once a new one is held (review v2 5)', async () => {
+    const f = fakes();
+    const states: AwakeState[] = [];
+    const stop = keepAwake({ nav: f.nav, doc: f.doc as never, onchange: (s) => states.push(s) });
+    await tick();
+    f.doc.visibilityState = 'hidden';
+    f.doc.dispatchEvent(new Event('visibilitychange'));
+    f.doc.visibilityState = 'visible';
+    f.doc.dispatchEvent(new Event('visibilitychange'));
+    await tick();
+    expect(f.request).toHaveBeenCalledTimes(2);
+    expect(states.at(-1)).toBe('held');
+    // The browser delivers the first lock's `release` only now.
+    f.sentinels[0]!.dispatchEvent(new Event('release'));
+    expect(states.at(-1)).toBe('held');
+    stop();
+  });
+
   it('a lock the browser released is asked for again, not taken as held', async () => {
     const f = fakes();
     const stop = keepAwake({ nav: f.nav, doc: f.doc as never });
