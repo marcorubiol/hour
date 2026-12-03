@@ -65,3 +65,32 @@ describe('agendaDistances', () => {
     expect(days(d.after)).toEqual(['away@04']);
   });
 });
+
+describe('agendaDistances, second round (revisión 218)', () => {
+  const leg = (day: string, to: string) => ({ t: 'leg' as const, day, to, marks: [] });
+
+  test('an absence inside a tour is the tour\'s, never a line after it', () => {
+    const t = tour('2026-12-17', '2026-12-21');
+    const d = agendaDistances({ plan: plan(stop('2026-12-04'), t, stop('2026-12-22')), today: TODAY, absences: [{ id: 'a', from: '2026-12-19', to: '2026-12-19' }] });
+    expect(days(d.after)).toEqual(['entry@17', 'entry@22']);
+    expect(d.tourAways.get('line:x:2026-12-17')?.map((a) => a.id)).toEqual(['a']);
+  });
+
+  test('a hole is the days nobody is missing: an absence across its start leaves the rest named', () => {
+    const d = agendaDistances({ plan: plan(stop('2026-12-04')), today: TODAY, gaps: [{ from: '2026-12-30', nights: 9 }], absences: [{ id: 'j', from: '2026-12-26', to: '2027-01-02' }] });
+    expect(days(d.after).sort()).toEqual(['away@26', 'free@03']);
+    expect(d.after.find((l) => l.t === 'free')).toMatchObject({ nights: 5 });
+  });
+
+  test('a rehearsal of yesterday and today: yesterday stays in «Antes»', () => {
+    const d = agendaDistances({ plan: plan(stop('2026-12-02', TODAY), stop('2026-12-05')), today: TODAY, from: '2026-11-01' });
+    expect(d.before).toHaveLength(1);
+    expect(d.before[0]).toMatchObject({ t: 'entry', entry: { first: '2026-12-02', last: '2026-12-02' } });
+  });
+
+  test('a loose trip and the show it reaches that day are one line', () => {
+    const d = agendaDistances({ plan: plan(stop('2026-12-04'), leg('2027-02-10', 'Lisboa'), stop('2027-02-10', '2027-02-10', 'Lisboa')), today: TODAY });
+    expect(d.after).toHaveLength(1);
+    expect(d.after[0]).toMatchObject({ t: 'entry', entry: { t: 'stop', city: 'Lisboa' }, trip: { t: 'leg', to: 'Lisboa' } });
+  });
+});

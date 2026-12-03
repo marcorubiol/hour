@@ -36,7 +36,7 @@
    * distances `$lib/agenda-tramos`; the page owns the feeds, this draws.
    */
   import { createQuery } from '@tanstack/svelte-query';
-  import type { Snippet } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { slide } from 'svelte/transition';
   import { SvelteSet } from 'svelte/reactivity';
   import { marksInform } from '$lib/utils/identity';
@@ -55,7 +55,7 @@
   } from '$lib/month-events';
   import { dayKeyInTz, statusWord } from '$lib/planner';
   import { byClock, quietTail } from '$lib/agenda-items';
-  import { agendaDistances, type AgendaLine } from '$lib/agenda-tramos';
+  import { agendaDistances, tourKey, type AgendaLine, type AwayLine } from '$lib/agenda-tramos';
   import { cityKey, planTours, tourMarks, type PlanEntry, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
   import { dayAgenda } from '$lib/day-agenda';
   import { dayHead } from '$lib/day-head';
@@ -67,6 +67,8 @@
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import Avatar from '$lib/components/Avatar.svelte';
   import BlockHead from '$lib/components/BlockHead.svelte';
+  import HoldDecide from '$lib/components/HoldDecide.svelte';
+  import { addToast } from '$lib/components/Toast.svelte';
   import PhraseView from '$lib/components/Phrase.svelte';
   import type { StepVM } from '$lib/components/planner/PlannerSteps.svelte';
   import { performanceStatusFamily } from '$lib/performance';
@@ -104,6 +106,8 @@
     gaps?: ReadonlyArray<{ from: string; nights: number }>;
     /** The one rule of «Falta» (ADR-211 § 3), already windowed and worded. */
     missingOf?: (perf: PerformanceEvent) => AgendaMissing;
+    /** How many of my notes each day holds: the open ficha says so at its foot, which opens the day. */
+    notesByDay?: Map<string, number>;
     /** The next steps that wait on each day: today's piece counts them. */
     stepsByDay?: Map<string, StepVM[]>;
     /** «14 pasos ›». */
@@ -150,6 +154,7 @@
     noHourWord = t('planner.no_hour', L),
     gaps = [],
     missingOf,
+    notesByDay,
     stepsByDay,
     stepsFoldLabel = (n: number) => `${t('planner.steps_n', L, { n })} ›`,
     onDayOpen,
@@ -276,6 +281,8 @@
   const wd = (iso: string) => localeWeekdayShort(iso, locale).toLocaleLowerCase();
   /** «sáb 5». */
   const shortDay = (iso: string) => `${wd(iso)} ${dayNum(iso)}`;
+  /** «sáb 26 dic»: a day whose month is not the one around it. */
+  const dayWithMonth = (iso: string) => localeDayMonth(iso, locale);
   const sameMonth = (a: string, b: string) => a.slice(0, 7) === b.slice(0, 7);
   /** Two days of one month by their numbers («17», «21»); across months, with theirs. */
   function bareSpan(from: string, to: string): [string, string] {
@@ -291,6 +298,8 @@
   const trayRange = (from: string, to: string) => (from === to ? shortDay(from) : t('planner.agenda_range', L, { from: shortDay(from), to: shortDay(to) }));
   const hourOf = (row: Row): string | null => (row.kind === 'date' ? (row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null)) : row.sort ? hourMark(row.sort) : null);
   const held = (sl: Slip) => sl.cert === 'hold' || sl.cert === 'proposed';
+  /** A performance still an option: the one thing a line can decide without opening the day. */
+  const isOption = (row: Row): row is Extract<Row, { kind: 'perf' }> => row.kind === 'perf' && performanceStatusFamily(row.perf.status) === 'hold';
   const voiceOf = (row: Row) => tradeFor(row.kind === 'perf' ? perfWorkspaceId(row.perf) : row.date.project?.workspace_id);
   /** What a row is, in one word or its own title: «Función», «Ensayo», «Reunió de producció». */
   function whatOf(row: Row): string {
@@ -314,6 +323,15 @@
     const mode = d ? primaryTripMode(d.stages ?? []) : null;
     return { word: cap(mode ? t(`planner.mode_${mode}`, L) : dateKindLabel('travel_day')), row };
   }
+  /** A trip leans with its «?» while it is an option or tentative. */
+  const legLeans = (row: Row | null) => (row ? held(row.slip) || (row.kind === 'date' && row.date.status === 'tentative') : false);
+  /** The second thing of a line's day, in its kind's short word («prensa?», «avión»): a title stays on the open ficha. */
+  function alsoWordOf(row: Row): string {
+    const d = row.kind === 'date' ? row.date : null;
+    const mode = d && d.kind === 'travel_day' ? primaryTripMode(d.stages ?? []) : null;
+    const word = mode ? t(`planner.mode_${mode}`, L) : row.kind === 'perf' ? t('planner.kind_show', L, undefined, voiceOf(row)) : dateKindLabel(d!.kind === 'other' && d!.label ? d!.label : d!.kind, voiceOf(row));
+    return `${word.toLocaleLowerCase()}${held(row.slip) ? '?' : ''}`;
+  }
   /** «mañana» when it is; else «lun 7». */
   const legDay = (day: string) => (day === addDays(todayIso, 1) ? t('desk.next_tomorrow', L) : shortDay(day));
   const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
@@ -334,9 +352,15 @@
     return null;
   }
   const rowClash = (row: Row) => (row.kind === 'perf' ? clashOn(row.day, new Set([row.perf.id])) : null);
+  const perfIdsOf = (tour: PlanTour) => new Set(tour.marks.flatMap((m) => (m.ref?.of === 'performance' ? [m.ref.id] : [])));
+  /** A tour's absences («Quién falta» on), but those its clash already says: one day, a firm show missing them. */
+  function toursAways(tour: PlanTour): AwayLine[] {
+    const ids = perfIdsOf(tour);
+    return (dist.tourAways.get(tourKey(tour)) ?? []).filter((a) => !(a.from === a.to && clashOn(a.from, ids)));
+  }
   /** A folded tour's first clash: «sáb 19 · falta Pau Serra». */
   function tourClash(tour: PlanTour): string | null {
-    const ids = new Set(tour.marks.flatMap((m) => (m.ref?.of === 'performance' ? [m.ref.id] : [])));
+    const ids = perfIdsOf(tour);
     for (const day of [...new Set(tour.marks.map((m) => m.day))].sort()) {
       const c = clashOn(day, ids);
       if (c) return `${shortDay(day)} · ${c}`;
@@ -351,15 +375,25 @@
   // ── One amber per screen (S1, ADR-284) ───────────────────────────────
   let urgentDay = $derived.by(() => {
     const near = dist.next ? [dist.next] : [];
-    for (const l of dist.after) if (l.t === 'entry' && l.entry.t === 'stop') near.push(l.entry);
+    // Folded tours too: an option overdue inside one is the screen's amber (revisión 218, 1).
+    for (const l of dist.after) if (l.t === 'entry' && l.entry.t !== 'leg') near.push(l.entry);
     for (const e of near) {
-      const marks = e.t === 'tour' ? e.marks : e.marks;
-      for (const { day, rows } of rowsByDay(marks)) {
+      if (e.t === 'leg') continue;
+      for (const { day, rows } of rowsByDay(e.marks)) {
         if (rows.some((r) => r.kind === 'perf' && missingOf?.(r.perf)?.words.some((w) => w.urgent))) return day;
       }
     }
     return null;
   });
+  /** A folded tour's one hurry (the screen's amber, when it is its): the word and its day. */
+  function hotOf(rows: readonly Row[]): { word: AgendaMissing['words'][number]; day: string } | null {
+    for (const r of rows) {
+      if (r.kind !== 'perf') continue;
+      const word = missingOf?.(r.perf)?.words.find((w) => w.urgent && urgent.holds);
+      if (word) return { word, day: r.day };
+    }
+    return null;
+  }
   const urgent = urgentClaim(() =>
     urgentDay ? Math.round((Date.parse(`${urgentDay}T00:00:00Z`) - Date.parse(`${todayIso}T00:00:00Z`)) / 86_400_000) : null,
   );
@@ -367,17 +401,78 @@
   // ── What opens in place ──────────────────────────────────────────────
   /** Tours of «Después» opened in their place. */
   const openTours = new SvelteSet<string>();
-  const tourId = (tour: PlanTour) => `${tour.key}:${tour.first}`;
   const holds = (e: PlanEntry, day: string) => (e.t === 'leg' ? e.day === day : e.first <= day && day <= e.last);
+  const awayHolds = (l: AgendaLine, day: string) => l.t === 'away' && l.day === day;
+  /* A DAY OPENED FROM ELSEWHERE OPENS ITS TOUR (revisión 218, 2): the clash
+     of the status line, an absence inside it. The day is drawn where it
+     lives, never under today out of its place. */
+  $effect(() => {
+    const day = openDay;
+    if (!day) return;
+    for (const l of [...dist.before, ...dist.after]) {
+      if (l.t === 'entry' && l.entry.t === 'tour' && holds(l.entry, day)) openTours.add(tourKey(l.entry));
+    }
+  });
   /** The open day is drawn where it was touched; a day drawn nowhere opens under today. */
   let openAnchored = $derived.by(() => {
     if (!openDay) return true;
     if (openDay === todayIso) return true;
     if (dist.next && holds(dist.next, openDay)) return true;
     return [...dist.before, ...dist.after].some(
-      (l) => l.t === 'entry' && l.entry.t !== 'leg' && holds(l.entry, openDay!) && (l.entry.t === 'stop' || openTours.has(tourId(l.entry))),
+      (l) => awayHolds(l, openDay!) || (l.t === 'entry' && l.entry.t !== 'leg' && holds(l.entry, openDay!) && (l.entry.t === 'stop' || openTours.has(tourKey(l.entry)))),
     );
   });
+  /* WHAT OPENS IS SEEN: a day opened below the fold (a phone, a ficha of three
+     days) comes into view once it has unfolded; one already in view stays. */
+  let lastOpen: string | null = null;
+  $effect(() => {
+    const day = openDay;
+    if (!day || day === lastOpen) {
+      lastOpen = day;
+      return;
+    }
+    lastOpen = day;
+    const id = setTimeout(async () => {
+      await tick();
+      const el = document.querySelector<HTMLElement>(`.ag__open[data-day="${day}"]`);
+      const r = el?.getBoundingClientRect();
+      if (el && r && (r.top < 0 || r.bottom > window.innerHeight)) el.scrollIntoView({ block: 'nearest', behavior: calmMotion ? 'auto' : 'smooth' });
+    }, DAY_UNFOLD.duration + 20);
+    return () => clearTimeout(id);
+  });
+
+  // ── Deciding an option from its line (the coordinator, 03-12) ─────────
+  /** The option whose «Confirmar · Soltar» is open under its line. */
+  let deciding = $state<string | null>(null);
+  function holdSaved(next: 'confirmed' | 'cancelled', undo: () => Promise<void>) {
+    deciding = null;
+    addToast({
+      tone: 'success',
+      message: t(next === 'confirmed' ? 'desk.hold_confirmed' : 'desk.hold_released', L),
+      duration: 8000,
+      action: {
+        label: t('ui.undo', L),
+        run: () =>
+          void undo().then(
+            () => addToast({ tone: 'info', message: t('ui.undone', L) }),
+            (err: unknown) => addToast({ tone: 'danger', title: t('ui.not_undone', L), message: err instanceof Error ? err.message : t('perf.unexpected', L) }),
+          ),
+      },
+    });
+  }
+  const holdFailed = (message: string) => addToast({ tone: 'danger', title: t('planner.dec_not_saved', L), message });
+
+  /** «1 nota», over a ficha's days; the first day with one is the door. */
+  function notesOf(days: readonly string[]): { n: number; day: string } | null {
+    let n = 0;
+    let first: string | null = null;
+    for (const d of days) {
+      const k = notesByDay?.get(d) ?? 0;
+      if (k > 0 && !first) first = d;
+      n += k;
+    }
+    return first ? { n, day: first } : null;
+  }
 
   /* THE LIST STOPS GROWING WHERE THE PLAN STOPS: a quiet last month turns
      the sentinel off and the page looks ahead once. */
@@ -390,7 +485,7 @@
 
   /** Month turns inside a block: a line's month heading when it changes. */
   function withMonths(lines: readonly AgendaLine[], from: string): { line: AgendaLine; month: string | null }[] {
-    let month = from.slice(0, 7);
+    let month = from.slice(0, 7); // '' titles the block's first month
     return lines.map((line) => {
       const m = line.day.slice(0, 7);
       const turned = m !== month;
@@ -510,8 +605,66 @@
   {/if}
 {/snippet}
 
+<!-- An option decides from its line (the coordinator, 03-12): «Decidir» opens
+     the one piece that confirms or releases (`HoldDecide`), under the line. -->
+{#snippet decide(row: Row, hot: boolean)}
+  {#if row.kind === 'perf'}
+    <div class="ag-decide" data-testid="agenda-decide">
+      <button
+        type="button"
+        class="ag-decide__door hit"
+        class:ag-decide__door--hot={hot}
+        aria-expanded={deciding === row.perf.id}
+        onclick={() => (deciding = deciding === row.perf.id ? null : row.perf.id)}>{t('desk.urgent_verb_hold', L)} ›</button
+      >
+      {#if deciding === row.perf.id}
+        <div class="ag-decide__acts" transition:slide={DAY_UNFOLD}>
+          <HoldDecide id={row.perf.id} status={row.perf.status} locale={L} onsaved={holdSaved} onfailed={holdFailed} />
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
+<!-- «Falta», each word with its ring (rule 23): amber only for the screen's one hurry. -->
+{#snippet missWords(words: AgendaMissing['words'], cls: string)}
+  {#each words as w (w.text)}<span class="missing-word {cls}" class:missing-word--urgent={w.urgent && urgent.holds} data-testid="agenda-missing"
+      >{#if w.dot}<i class="missing-dot missing-dot--s" class:missing-dot--urgent={w.urgent && urgent.holds} aria-hidden="true"></i>{/if}{w.text}</span
+    >{/each}
+{/snippet}
+
+<!-- An absence with «Quién falta» on: the face of the house, the name, its days. -->
+{#snippet awayLine(l: AwayLine)}
+  {@const b = blackoutById.get(l.id)}
+  {@const who = b?.subject ?? b?.label ?? ''}
+  {@const one = sameMonth(l.from, l.to)}
+  {@const at = (d: string) => (one ? shortDay(d) : dayWithMonth(d))}
+  {@const span =
+    l.from === l.to
+      ? shortDay(l.from)
+      : l.to === addDays(l.from, 1)
+        ? t('planner.agenda_and', L, { a: at(l.from), b: at(l.to) })
+        : l.to > (days.at(-1) ?? l.to)
+          ? t('planner.agenda_days_from', L, { day: shortDay(l.from) })
+          : t('planner.agenda_days_span', L, { from: at(l.from), to: at(l.to) })}
+  <button
+    type="button"
+    class="ag-quiet ag-away away-line"
+    class:away-line--tent={b?.tentative}
+    aria-expanded={onDayOpen ? openDay === l.day : undefined}
+    data-testid="agenda-away"
+    data-day={l.day}
+    onclick={() => onDayOpen?.(l.day)}
+    ><Avatar size="2xs" name={who} home decorative /><span class:guess={b?.tentative}
+      >{span} · {t(b?.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who })}</span
+    ></button
+  >
+  {#if openDay === l.day}{@render opened(l.day)}{/if}
+{/snippet}
+
 <!-- A ficha per city (ADR-332 § 2): its city in serif, the venue under it,
-     a row per day: day, what, «faltan» (open only), hour. -->
+     a row per day: day, what, «faltan» (open only), hour; an option says
+     «Decidir» under its row; the ficha's notes, one line at its foot. -->
 {#snippet stopCard(stop: TourStop)}
   {@const byDay = rowsByDay(stop.marks)}
   {@const rows = byDay.flatMap((d) => d.rows)}
@@ -519,9 +672,10 @@
   {@const one = projects.length === 1}
   {@const venue = venueOf(rows)}
   {@const lean = rows.length > 0 && rows.every((r) => held(r.slip))}
-  <article class="ag-stop" data-testid="agenda-stop" data-first={stop.first}>
-    <header class="ag-stop__head">
-      <span class="ag-stop__mark">{#if one}{@render mark(projects[0])}{/if}</span>
+  {@const notes = notesOf(byDay.map((d) => d.day))}
+  <article class="ag-stop" class:ag-stop--hold={lean} data-testid="agenda-stop" data-first={stop.first}>
+    <header class="ag-stop__head" class:ag-stop__head--bare={!one || !marksShown}>
+      {#if one && marksShown}<span class="ag-stop__mark">{@render mark(projects[0])}</span>{/if}
       <span class="ag-stop__where">
         <span class="ag-stop__city" class:guess={lean}>{cityOf(stop, rows)}{#if lean}?{/if}</span>
         {#if venue && venue !== cityOf(stop, rows)}<span class="ag-stop__venue">{venue}</span>{/if}
@@ -548,26 +702,27 @@
               aria-expanded={onDayOpen ? openDay === day : undefined}
               onclick={(e) => (row.kind === 'date' && row.date.kind === 'travel_day' && onDateOpen ? onDateOpen(row.date, e.currentTarget) : onDayOpen?.(day))}
             >
-              <span class="ag-row__day">{i === 0 ? shortDay(day) : ''}</span>
+              <span class="ag-row__day" class:guess={held(row.slip)}>{i === 0 ? shortDay(day) : ''}</span>
               <span class="ag-row__what">
                 {#if !one}{@render mark(row.slip.project)}{/if}
                 <span class:guess={held(row.slip)}>{whatOf(row)}{#if held(row.slip)}?{/if}</span>
-                {#each miss?.words ?? [] as w (w.text)}<span
-                    class="missing-word ag-row__miss"
-                    class:missing-word--urgent={w.urgent && urgent.holds}
-                    data-testid="agenda-missing"
-                    >{#if w.dot}<i class="missing-dot missing-dot--s" aria-hidden="true"></i>{/if}{w.text}</span
-                  >{/each}
+                {@render missWords(miss?.words ?? [], 'ag-row__miss')}
                 {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
               </span>
               <span class="ag-row__hh" class:guess={held(row.slip)}
                 >{#if hh}{hh}{:else if miss?.noTime}<span class="missing-word">{noHourWord}</span>{/if}</span
               >
             </button>
+            {#if isOption(row)}{@render decide(row, Boolean(miss?.words.some((w) => w.urgent && urgent.holds)))}{/if}
           </li>
         {/each}
       {/each}
     </ul>
+    {#if notes}
+      <button type="button" class="ag-stop__notes hit" data-testid="agenda-notes" onclick={() => onDayOpen?.(notes.day)}
+        >{t(notes.n === 1 ? 'planner.agenda_note_one' : 'planner.agenda_note_n', L, { n: notes.n })} ›</button
+      >
+    {/if}
   </article>
   {#each byDay as { day } (day)}{@render opened(day)}{/each}
 {/snippet}
@@ -576,31 +731,32 @@
      an option leans with its «?» and its thread goes dashed. -->
 {#snippet legLine(leg: TourLeg, last: boolean)}
   {@const lm = legMode(leg)}
-  {@const sl = lm.row?.slip}
-  {@const lean = sl ? held(sl) || lm.row?.kind === 'date' && lm.row.date.status === 'tentative' : false}
+  {@const lean = legLeans(lm.row)}
   {@const hh = lm.row ? hourOf(lm.row) : null}
   <p class="ag-leg" class:ag-leg--guess={lean} data-testid="agenda-leg" data-day={leg.day}>
     <button
       type="button"
       class="ag-leg__door"
-      class:guess={lean}
       onclick={(e) => (lm.row?.kind === 'date' && onDateOpen ? onDateOpen(lm.row.date, e.currentTarget) : onDayOpen?.(leg.day))}
-      ><span class="ag-leg__arrow" aria-hidden="true">→</span>
-      {lm.word}{#if last && leg.to}{' '}{t('planner.slip_to', L)} {leg.to}{/if}{#if lean}?{/if} · {legDay(leg.day)}{#if hh}{' '}· {hh}{/if}</button
+      ><span class="ag-leg__arrow" aria-hidden="true">→</span><span class:guess={lean}
+        >{lm.word}{#if last && leg.to}{' '}{t('planner.slip_to', L)} {leg.to}{/if}{#if lean}?{/if} · {legDay(leg.day)}{#if hh}{' '}· {hh}{/if}</span
+      ></button
     >
   </p>
 {/snippet}
 
-<!-- THE TOUR OPEN: a sunk tray, its head, a ficha per city, the trips between. -->
+<!-- THE TOUR OPEN: a sunk tray, its head, a ficha per city, the trips between;
+     its absences («Quién falta» on) at its foot, inside it. -->
 {#snippet tray(tour: PlanTour, fold?: () => void)}
   <section class="ag-tray" data-testid="agenda-tour" data-first={tour.first}>
     <svelte:element
       this={fold ? 'button' : 'header'}
       class="ag-tray__head"
+      class:ag-tray__head--fold={Boolean(fold)}
       {...fold ? { type: 'button', onclick: fold, 'aria-expanded': 'true' } : {}}
     >
       <span class="ag-tray__name"><b>{t('planner.agenda_tour', L)}</b> · {list(tour.cities)}</span>
-      <span class="ag-tray__span">{trayRange(tour.first, tour.last)}</span>
+      <span class="ag-tray__span">{trayRange(tour.first, tour.last)}{#if fold}<span class="ag-tray__fold" aria-hidden="true">›</span>{/if}</span>
     </svelte:element>
     {#each tour.parts as part, i (part.t === 'leg' ? `l${part.day}${part.to}` : `s${part.first}${part.city}`)}
       {#if part.t === 'leg'}
@@ -609,6 +765,7 @@
         {@render stopCard(part)}
       {/if}
     {/each}
+    {#each toursAways(tour) as a (a.key)}{@render awayLine(a)}{/each}
   </section>
 {/snippet}
 
@@ -622,30 +779,11 @@
       {l.from === l.to ? t('planner.agenda_closed_day', L, { day: a }) : t('planner.agenda_closed_span', L, { from: a, to: b })}
     </p>
   {:else if l.t === 'away'}
-    {@const b = blackoutById.get(l.id)}
-    {@const who = b?.subject ?? b?.label ?? ''}
-    {@const span =
-      l.from === l.to
-        ? shortDay(l.from)
-        : l.to === addDays(l.from, 1)
-          ? t('planner.agenda_and', L, { a: shortDay(l.from), b: shortDay(l.to) })
-          : l.to > (days.at(-1) ?? l.to)
-            ? t('planner.agenda_days_from', L, { day: shortDay(l.from) })
-            : t('planner.agenda_days_span', L, { from: shortDay(l.from), to: shortDay(l.to) })}
-    <button
-      type="button"
-      class="ag-quiet ag-away away-line"
-      class:away-line--tent={b?.tentative}
-      data-testid="agenda-away"
-      onclick={() => onDayOpen?.(l.day)}
-      ><Avatar size="2xs" name={who} decorative /><span class:guess={b?.tentative}
-        >{span} · {t(b?.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who })}</span
-      ></button
-    >
+    {@render awayLine(l)}
   {:else if l.entry.t === 'tour'}
     {@const tour = l.entry}
-    {#if openTours.has(tourId(tour))}
-      {@render tray(tour, () => openTours.delete(tourId(tour)))}
+    {#if openTours.has(tourKey(tour))}
+      {@render tray(tour, () => openTours.delete(tourKey(tour)))}
     {:else}
       {@const rows = rowsByDay(tour.marks).flatMap((d) => d.rows)}
       {@const perfs = rows.filter((r) => r.kind === 'perf')}
@@ -657,7 +795,9 @@
       {@const count = shows && options ? t('planner.agenda_and', L, { a: shows, b: options }) : (shows ?? options)}
       {@const venue = venueOf(perfs)}
       {@const clash = tourClash(tour)}
+      {@const hot = hotOf(perfs)}
       {@const projects = projectsOf(rows)}
+      {@const aways = toursAways(tour)}
       <button
         type="button"
         class="ag-line ag-line--tour"
@@ -666,14 +806,21 @@
         aria-expanded="false"
         data-testid="agenda-tour-line"
         data-first={tour.first}
-        onclick={() => openTours.add(tourId(tour))}
+        onclick={() => openTours.add(tourKey(tour))}
       >
         <span class="ag-line__date">{lineDate(tour.first, tour.last)}</span>
         <span class="ag-line__mark">{#if projects.length === 1}{@render mark(projects[0])}{/if}</span>
         <span class="ag-line__main">
           <span class="ag-line__strong"><b>{t('planner.agenda_tour', L)}</b> · {list(tour.cities)}</span>
           {#if count || venue}<span class="ag-line__sub">{[count, venue].filter(Boolean).join(' · ')}</span>{/if}
+          {#if hot}<span class="ag-line__hot">{@render missWords([hot.word], 'ag-row__miss')} · {shortDay(hot.day)}</span>{/if}
           {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
+          {#each aways as a (a.key)}
+            {@const b = blackoutById.get(a.id)}
+            <span class="ag-line__away" class:guess={b?.tentative} data-testid="agenda-tour-away"
+              >{shortDay(a.day)} · {t(b?.tentative ? 'planner.agenda_away_t' : 'planner.agenda_away', L, { who: b?.subject ?? b?.label ?? '' })}</span
+            >
+          {/each}
         </span>
         <span class="ag-line__end" aria-hidden="true">›</span>
       </button>
@@ -684,21 +831,16 @@
     {@const rows = byDay.flatMap((d) => d.rows)}
     {@const main = rows.find((r) => r.kind === 'perf') ?? rows[0]}
     {#if main && rows.every((r) => r.kind === 'date' && r.date.kind === 'day_off')}
-      <!-- A loose day off: no news, a quiet line (ADR-332 § 4). -->
-      <p class="ag-quiet" data-testid="agenda-off" data-day={stop.first}>{lineDate(stop.first, stop.last)} · {whatOf(main).toLocaleLowerCase()}</p>
+      <!-- A loose day off: no news, a quiet line (ADR-332 § 4); a title someone wrote stays as written. -->
+      <p class="ag-quiet" data-testid="agenda-off" data-day={stop.first}>
+        {lineDate(stop.first, stop.last)} · {main.kind === 'date' && main.date.title?.trim() ? main.date.title.trim() : dateKindLabel('day_off').toLocaleLowerCase()}
+      </p>
     {:else if main}
       {@const firstDay = rows.filter((r) => r.day === main.day)}
       {@const also = firstDay.find((r) => r !== main)}
       {@const venue = venueOf([main])}
-      {@const alsoWord = also ? `${whatOf(also).toLocaleLowerCase()}${held(also.slip) ? '?' : ''}` : null}
-      {@const alsoAt = also ? hourOf(also) : null}
-      {@const sub = [
-        main.kind === 'date' ? whatOf(main) : null,
-        venue && !whatOf(main).includes(venue) ? venue : null,
-        alsoWord ? (alsoAt ? t('planner.agenda_also_at', L, { what: alsoWord, time: alsoAt }) : t('planner.agenda_also', L, { what: alsoWord })) : null,
-      ]
-        .filter(Boolean)
-        .join(' · ')}
+      {@const trip = l.trip ? legMode(l.trip) : null}
+      {@const tripAt = trip?.row ? hourOf(trip.row) : null}
       {@const miss = main.kind === 'perf' ? missingOf?.(main.perf) : undefined}
       {@const hot = miss?.words.find((w) => w.urgent && urgent.holds)}
       {@const clash = rowClash(main)}
@@ -718,19 +860,26 @@
         <span class="ag-line__mark">{@render mark(main.slip.project)}</span>
         <span class="ag-line__main">
           <span class="ag-line__strong" class:guess={lean}>{cityOf(stop, rows)}{#if lean}?{/if}</span>
-          {#if sub}<span class="ag-line__sub">{sub}</span>{/if}
-          {#if hot}<span class="missing-word missing-word--urgent ag-line__hot" data-testid="agenda-missing"
-              ><i class="missing-dot missing-dot--s missing-dot--urgent" aria-hidden="true"></i>{hot.text}</span
-            >{/if}
+          <span class="ag-line__sub"
+            >{#each [trip ? `${trip.word}${tripAt ? ` ${tripAt}` : ''}` : null, main.kind === 'date' ? whatOf(main) : null, venue && !whatOf(main).includes(venue) ? venue : null].filter(Boolean) as part, i (i)}{i > 0 ? ' · ' : ''}{part}{/each}{#if also}
+              {@const alsoAt = hourOf(also)}
+              {@const alsoWord = alsoWordOf(also)}
+              {' · '}{#if also.slip.project?.id !== main.slip.project?.id}{@render mark(also.slip.project)}{' '}{/if}<span class:guess={held(also.slip)}
+                >{alsoAt ? t('planner.agenda_also_at', L, { what: alsoWord, time: alsoAt }) : t('planner.agenda_also', L, { what: alsoWord })}</span
+              >{/if}</span
+          >
+          {#if hot}<span class="ag-line__hot">{@render missWords([hot], 'ag-row__miss')}</span>{/if}
           {#if clash}<span class="ag-clash" data-testid="agenda-clash">{clash}</span>{/if}
         </span>
         <span class="ag-line__end ag-line__hh" class:guess={lean}>{hourOf(main) ?? ''}</span>
       </button>
+      {#if isOption(main)}{@render decide(main, Boolean(hot))}{/if}
       {#if openDay && holds(stop, openDay)}{@render opened(openDay)}{/if}
     {/if}
   {:else}
     {@const leg = l.entry}
     {@const lm = legMode(leg)}
+    {@const lean = legLeans(lm.row)}
     <button
       type="button"
       class="ag-line"
@@ -739,13 +888,13 @@
       data-day={leg.day}
       onclick={(e) => (lm.row?.kind === 'date' && onDateOpen ? onDateOpen(lm.row.date, e.currentTarget) : onDayOpen?.(leg.day))}
     >
-      <span class="ag-line__date">{shortDay(leg.day)}</span>
+      <span class="ag-line__date" class:guess={lean}>{shortDay(leg.day)}</span>
       <span class="ag-line__mark">{@render mark(lm.row?.slip.project)}</span>
       <span class="ag-line__main">
-        <span class="ag-line__strong">→ {leg.to ?? lm.word}</span>
-        <span class="ag-line__sub">{lm.word}</span>
+        <span class="ag-line__strong" class:guess={lean}>→ {leg.to ?? lm.word}{#if lean}?{/if}</span>
+        <span class="ag-line__sub" class:guess={lean}>{lm.word}</span>
       </span>
-      <span class="ag-line__end ag-line__hh">{lm.row ? (hourOf(lm.row) ?? '') : ''}</span>
+      <span class="ag-line__end ag-line__hh" class:guess={lean}>{lm.row ? (hourOf(lm.row) ?? '') : ''}</span>
     </button>
   {/if}
 {/snippet}
@@ -760,7 +909,7 @@
   {/if}
 {/snippet}
 
-<div class="ag" class:ag--loading={loading} data-help-step="planner-agenda">
+<div class="ag" class:ag--loading={loading} class:ag--bare={!marksShown} data-help-step="planner-agenda">
   {#if onReachStart}
     <button
       type="button"
@@ -780,7 +929,7 @@
   {#if dist.before.length > 0}
     <section class="ag__block ag__block--before" data-testid="agenda-before">
       <BlockHead title={t('planner.agenda_before', L)} />
-      {#each withMonths(dist.before, dist.before[0]!.day) as { line: l, month } (l.key)}
+      {#each withMonths(dist.before, '') as { line: l, month } (l.key)}
         {#if month}<h3 class="ag__month">{monthName(month)} <small class="ag__month-yr">{month.slice(0, 4)}</small></h3>{/if}
         {@render line(l, true)}
       {/each}
@@ -846,6 +995,7 @@
   {#if dist.next}
     <section class="ag__block" data-testid="agenda-next">
       <BlockHead title={t('planner.agenda_next', L)} />
+      {#if dist.nextTrip}{@render legLine(dist.nextTrip, false)}{/if}
       {@render entryOpen(dist.next)}
     </section>
   {/if}
@@ -879,16 +1029,25 @@
   @layer components {
     /* ONE READING COLUMN (ADR-332 § 4): the measure of the drawing. What
        opens in place brings its own margin (the open day's notes and steps
-       sit on its right, ADR-252): the margin exists only with something open. */
+       sit on its right, ADR-252), beside the column: opening a day moves
+       nothing already on screen (revisión 218, 10). The list is as wide as
+       column and margin; every piece keeps the column's measure, the open
+       day reaches into the room the margin has. */
     .ag {
+      container: agenda / inline-size;
       display: grid;
       gap: var(--space-m);
       align-content: start;
-      max-inline-size: var(--agenda-measure);
+      max-inline-size: calc(var(--agenda-measure) + var(--agenda-open-margin));
       transition: opacity var(--transition);
     }
-    .ag:has(.ag__open) {
-      max-inline-size: calc(var(--agenda-measure) + var(--agenda-open-margin));
+    .ag > * {
+      max-inline-size: var(--agenda-measure);
+    }
+    .ag__open {
+      --ag-room: clamp(0px, 100cqi - var(--agenda-measure), var(--agenda-open-margin));
+      inline-size: calc(100% + var(--ag-room));
+      min-inline-size: 0;
     }
     .ag--loading {
       opacity: 0.6;
@@ -908,16 +1067,14 @@
       font-style: italic;
       color: var(--text-faint);
     }
-    .ag__open {
-      min-inline-size: 0;
-    }
 
-    /* «↑ earlier months»: hidden and heightless until the overpull summons
-       it or the keyboard focuses it; never display:none. */
+    /* «↑ earlier months»: the one way back on a phone (no wheel to overpull),
+       so it stays, quiet and tucked against what follows. */
     .ag__earlier {
       display: block;
       inline-size: 100%;
-      padding-block: var(--space-xs);
+      margin-block-end: calc(-1 * var(--space-s));
+      padding-block: var(--space-2xs);
       border: 0;
       background: none;
       text-align: center;
@@ -966,6 +1123,11 @@
     .ag-stop,
     .ag__month {
       scroll-margin-block-start: var(--month-axis-top, calc(var(--header-height) + 3rem));
+    }
+    /* One rule under a heading, not two: the first line after it drops its own. */
+    .ag__month + .ag-line,
+    :global(.block-head) + .ag-line {
+      border-block-start: 0;
     }
     .ag__month {
       margin: var(--space-s) 0 0;
@@ -1078,12 +1240,18 @@
 
     /* ── THE TOUR · a sunk tray (rule 2: the ground), fichas on it ── */
     .ag-tray {
-      --ag-thread: calc(var(--space-m) + var(--mark-mini) * 5 / 3);
+      /* The thread falls under the centre of the ficha's mark: its padding,
+         its edge and half the 5:3 box. */
+      --ag-stop-pad: var(--space-m);
+      --ag-thread: calc(var(--ag-stop-pad) + var(--line-hairline) + var(--mark-mini) * 5 / 6);
       display: grid;
       gap: var(--space-2xs);
       padding: var(--space-s);
       border-radius: var(--radius-l);
-      background: var(--bg-light);
+      background: var(--tour-tray);
+    }
+    .ag--bare .ag-tray {
+      --ag-thread: var(--ag-stop-pad);
     }
     .ag-tray__head {
       display: flex;
@@ -1097,8 +1265,19 @@
       text-align: start;
       color: inherit;
     }
-    button.ag-tray__head {
+    /* The open tour of «Después» folds from its head: a whole touch's reach,
+       and its chevron says so. */
+    .ag-tray__head--fold {
+      align-items: center;
+      min-block-size: var(--touch-target);
+      padding-block: 0;
       cursor: pointer;
+    }
+    .ag-tray__fold {
+      display: inline-block;
+      margin-inline-start: var(--space-xs);
+      rotate: -90deg;
+      font-family: var(--font-body);
     }
     .ag-tray__name {
       font-size: var(--text-m);
@@ -1127,6 +1306,12 @@
     .ag-stop:has(.ag-row--open) {
       border-color: var(--text-color);
     }
+    /* A city where everything is an option: no paper yet, a dashed edge (rule 18). */
+    .ag-stop--hold {
+      background: transparent;
+      border-style: dashed;
+      border-color: var(--border-color-dark);
+    }
     .ag-stop__head {
       display: grid;
       grid-template-columns: calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr);
@@ -1135,8 +1320,25 @@
       padding-block-end: var(--space-xs);
       border-block-end: var(--line-hairline) solid var(--border-color-light);
     }
+    .ag-stop__head--bare {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .ag-stop__mark {
       display: flex;
+    }
+    /* «1 nota ›»: the ficha's notes, one quiet line at its foot; it opens the day. */
+    .ag-stop__notes {
+      justify-self: start;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .ag-stop__notes:hover {
+      color: var(--text-color);
     }
     .ag-stop__where {
       display: grid;
@@ -1200,6 +1402,11 @@
       text-transform: none;
       white-space: nowrap;
     }
+    /* The ring sits on the word's middle, a breath before it (revisión 218, 19). */
+    .ag-row__miss .missing-dot--s {
+      vertical-align: 0.15em;
+      margin-inline-end: var(--space-xs);
+    }
     .ag-row__miss:not(.missing-word--urgent) {
       color: var(--text-muted);
     }
@@ -1226,11 +1433,51 @@
       font-weight: var(--signal-urgent-weight);
       color: var(--signal-clash);
     }
-    /* The rule hangs in the ficha's margin: the row's columns stay in line. */
-    .ag-row--clash .ag-row__door {
-      margin-inline-start: calc(-1 * (var(--space-xs) + var(--line-thick)));
-      padding-inline-start: var(--space-xs);
+    /* The rule hangs in the ficha's margin, drawn apart from the row: its
+       columns (the day, the hour) stay where every row has them. */
+    .ag-row--clash,
+    .ag-line--clash {
+      position: relative;
+    }
+    .ag-row--clash::before,
+    .ag-line--clash::before {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-start: calc(-1 * (var(--space-xs) + var(--line-thick)));
       border-inline-start: var(--line-thick) var(--signal-clash-style) var(--signal-clash);
+    }
+    /* On a folded tour the rule is its tray's edge, clipped by its corners. */
+    .ag-line--tour.ag-line--clash {
+      overflow: hidden;
+    }
+    .ag-line--tour.ag-line--clash::before {
+      inset-inline-start: 0;
+    }
+
+    /* «Decidir» under an option's line: the door to the one piece that confirms or releases it. */
+    .ag-decide {
+      display: grid;
+      gap: var(--space-xs);
+      padding-block-end: var(--space-xs);
+      padding-inline-start: calc(3.5rem + var(--space-s));
+    }
+    .ag-decide__door {
+      justify-self: start;
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--text-s);
+      color: var(--text-color);
+      cursor: pointer;
+    }
+    .ag-decide__door--hot {
+      color: var(--signal-urgent);
+      font-weight: var(--signal-urgent-weight);
+    }
+    .ag-decide__acts {
+      max-inline-size: 24rem;
     }
 
     /* THE THREAD OF THE TRIP: a rule down the tray at the city's edge, the
@@ -1247,8 +1494,9 @@
       border: 0;
       border-inline-start: var(--line-hairline) solid var(--border-color-dark);
       background: none;
-      font: inherit;
+      font-family: inherit;
       font-size: var(--text-m);
+      line-height: inherit;
       text-align: start;
       color: var(--text-muted);
       cursor: pointer;
@@ -1281,14 +1529,19 @@
       color: inherit;
       cursor: pointer;
     }
+    /* A folded tour: its thin tray bleeds into the gutter so its date, mark
+       and name sit on the same rails as every other line. */
     .ag-line--tour {
+      margin-inline: calc(-1 * var(--space-s));
+      inline-size: calc(100% + 2 * var(--space-s));
       padding-inline: var(--space-s);
       border: 0;
       border-radius: var(--radius-l);
-      background: var(--bg-light);
+      background: var(--tour-tray);
     }
-    .ag-line--clash {
-      border-inline-start: var(--line-thick) var(--signal-clash-style) var(--signal-clash);
+    .ag-line--tour + .ag-line,
+    .ag-line + .ag-line--tour {
+      border-block-start: 0;
     }
     .ag-line--past {
       color: var(--text-muted);
@@ -1299,9 +1552,18 @@
       color: var(--text-muted);
       white-space: nowrap;
     }
+    /* The mark keeps to the first line, by the name (baseline), however long
+       the line, lifted to the name's middle: a box centres on letters, not on
+       the line under them. */
     .ag-line__mark {
       display: flex;
-      align-self: center;
+      translate: 0 -0.17em;
+    }
+    .ag--bare .ag-line {
+      grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    }
+    .ag--bare .ag-line__mark {
+      display: none;
     }
     .ag-line__main {
       display: flex;
@@ -1328,6 +1590,11 @@
     }
     .ag-line__hot {
       font-size: var(--text-s);
+    }
+    .ag-line__away {
+      font-family: var(--font-mono);
+      font-size: var(--text-xs);
+      color: var(--text-faint);
     }
     .ag-line__end {
       color: var(--text-muted);
@@ -1372,7 +1639,11 @@
       .ag-line {
         grid-template-columns: 3.75rem calc(var(--mark-mini) * 5 / 3) minmax(0, 1fr) auto; /* «sáb 12» at 390 */
       }
+      .ag--bare .ag-line {
+        grid-template-columns: 3.75rem minmax(0, 1fr) auto;
+      }
       .ag-tray {
+        --ag-stop-pad: var(--space-s);
         padding: var(--space-xs);
       }
       .ag-stop {

@@ -2649,6 +2649,12 @@
   // empty and the writer is simply not passed down (no write UI over a
   // missing table — same convention as blackouts).
   let notesAbsent = $derived(Boolean($agendaNotesQuery.data?.absent));
+  /** How many of my notes each day holds: the open ficha says «1 nota ›» (the coordinator, 03-12). */
+  let noteCountByDay = $derived.by(() => {
+    const m = new Map<string, number>();
+    for (const n of $agendaNotesQuery.data?.items ?? []) if (!noteRemovals.hidden.has(n.id)) m.set(n.on_day, (m.get(n.on_day) ?? 0) + 1);
+    return m;
+  });
   /** Where an anchorless note falls (`$lib/note`): the margin writer only
       asks when the day itself offers a choice; this answers every other day. */
   let noteFallback = $derived(
@@ -4222,6 +4228,7 @@
       dayBody={dayOpenCard}
       onDateOpen={openDate}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
+      notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
     />
   {:else}
     <!-- The Board (ADR-094/ADR-095) — one grid, the Slip in its cells; the
@@ -4360,6 +4367,10 @@
   @media (max-width: 47.999rem) {
     .cal__now {
       padding-inline: var(--space-xs);
+    }
+    /* …and closer together, so the last ends on the rule's edge (revisión 218, 12). */
+    .cal__now + .cal__now {
+      margin-inline-start: calc(var(--space-xs) - var(--space-s));
     }
   }
   /* «Quién falta» on: dark, so the layer is seen to be on (the drawing). */

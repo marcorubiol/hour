@@ -327,9 +327,12 @@
     /* THE AGENDA'S MEASURE (ADR-211): the drawing's reading column; the Day
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
-    /* ADR-332 § 4: what opens in place brings its margin (notes, steps):
-       the column grows by this only while something is open. */
+    /* ADR-332 § 4: what opens in place brings its margin (notes, steps),
+       beside the column: the column keeps its width and its place. */
     --agenda-open-margin: 22rem;
+    /* THE TOUR'S TRAY (ADR-332 § 1): the sunk ground behind the days of a tour,
+       one token for the Season, the Month and the Agenda. */
+    --tour-tray: var(--bg-light);
 
     /* SUGGESTED — what Hour puts in front of you that is not yours yet: the
        next thing's card, a proposal, a «¿vas?». A semantic tone on --info,
@@ -1464,6 +1467,8 @@
     --tag-green-bg: oklch(93% 0 0); --tag-green-fg: oklch(22% 0 0);
     --tag-purple-bg: oklch(93% 0 0); --tag-purple-fg: oklch(22% 0 0);
     --tag-red-bg: oklch(90% 0 0); --tag-red-fg: oklch(15% 0 0);
+    /* Red turns to ink: a clash keeps a mark of its own (rule 23). */
+    --signal-clash-style: double;
   }
   :root[data-theme="monocromo"][data-mode="dark"] {
     --primary: oklch(92% 0 0);

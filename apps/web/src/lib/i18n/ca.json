@@ -147,6 +147,8 @@
   "planner.agenda_options_n": "{n} opcions",
   "planner.agenda_also_at": "i {what} a les {time}",
   "planner.agenda_also": "i {what}",
+  "planner.agenda_note_one": "1 nota",
+  "planner.agenda_note_n": "{n} notes",
   "planner.note_placeholder": "Escriu una nota…",
   "planner.note_company": "la companyia",
   "planner.note_delete": "Esborra la nota",

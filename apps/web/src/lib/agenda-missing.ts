@@ -47,7 +47,8 @@ export function agendaWords(
   const mine = first?.id === id ? first : null;
   const n = items.length - (mine ? 1 : 0);
   const words: AgendaWord[] = [];
-  if (mine) words.push({ text: `${mine.text} · ${say.when(mine.due)}`, urgent: true });
+  // «Falta» carries its ring always, with hurry too (rule 23, ADR-319).
+  if (mine) words.push({ text: `${mine.text} · ${say.when(mine.due)}`, urgent: true, dot: true });
   if (n > 0) words.push(mine ? { text: say.more(n), urgent: false } : { text: say.toClose(n), urgent: false, dot: true });
   return words;
 }

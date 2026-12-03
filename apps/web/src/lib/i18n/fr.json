@@ -112,6 +112,8 @@
   "planner.agenda_options_n": "{n} options",
   "planner.agenda_also_at": "et {what} à {time}",
   "planner.agenda_also": "et {what}",
+  "planner.agenda_note_one": "1 note",
+  "planner.agenda_note_n": "{n} notes",
   "planner.note_placeholder": "Écrire une note…",
   "planner.note_company": "la compagnie",
   "planner.note_delete": "Supprimer la note",

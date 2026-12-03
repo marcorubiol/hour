@@ -152,18 +152,46 @@ describe('planTours: the tours of a period', () => {
     expect((p.loose[0] as TourStop).marks).toHaveLength(2);
   });
 
-  test('with no tour line, the project is the tour; one lonely day is not', () => {
+  test('with no tour line, the project is a tour only when it goes to two cities', () => {
     const p = plan(
       [
         perf('2027-07-10', 'Barcelona', { project: FP, line_id: null }),
         perf('2027-07-11', 'Barcelona', { project: FP, line_id: null }),
         perf('2027-03-14', 'Sevilla', { project: FP, line_id: null }),
+        perf('2027-03-15', 'Córdoba', { project: FP, line_id: null }),
+        perf('2027-05-02', 'Bilbao', { project: FP, line_id: null }),
       ],
       [],
       [],
     );
-    expect(p.tours.map((t) => [t.key, t.name, t.first, t.last])).toEqual([['project:pr-fp', 'Fil de Pluja', '2027-07-10', '2027-07-11']]);
-    expect(p.loose.map((x) => partFirst(x))).toEqual(['2027-03-14']);
+    expect(p.tours.map((t) => [t.key, t.name, t.first, t.last])).toEqual([['project:pr-fp', 'Fil de Pluja', '2027-03-14', '2027-03-15']]);
+    // The Grec, two days in one city with no tour line: a ficha of two days, no tray.
+    expect(p.loose.map((x) => [x.t, partFirst(x), x.t === 'stop' ? x.last : null])).toEqual([
+      ['stop', '2027-05-02', '2027-05-02'],
+      ['stop', '2027-07-10', '2027-07-11'],
+    ]);
+  });
+
+  test('a tour line is a tour in one city too', () => {
+    const p = plan([perf('2026-12-18', 'Balma'), perf('2026-12-19', 'Balma')]);
+    expect(p.tours.map((t) => t.cities)).toEqual([['Balma']]);
+  });
+
+  test('a city the tour comes back to is said again', () => {
+    const p = plan([perf('2027-03-15', 'Barcelona'), perf('2027-03-16', 'Zaragoza'), perf('2027-03-17', 'Barcelona')]);
+    expect(p.tours[0].cities).toEqual(['Barcelona', 'Zaragoza', 'Barcelona']);
+  });
+
+  test('with every hour known, the hours order the day', () => {
+    const p = plan(
+      [
+        perf('2026-12-06', 'València'),
+        perf('2026-12-07', 'València', { start_at: '2026-12-07T22:00:00Z' }),
+        perf('2026-12-07', 'Alacant', { start_at: '2026-12-07T17:00:00Z' }),
+      ],
+      [trip('2026-12-07', 'Alacant', { stages: [{ depart_at: '2026-12-07T07:30:00Z', arrive_at: '2026-12-07T10:00:00Z' }] } as unknown as Partial<DateEvent>)],
+    );
+    expect(shape(p.tours[0])).toEqual(['València:06-06', '→Alacant@07', 'Alacant:07-07', 'València:07-07']);
   });
 
   test('two empty days break a tour; one does not', () => {
@@ -178,7 +206,7 @@ describe('planTours: the tours of a period', () => {
     const p = plan(
       [
         perf('2026-12-05', 'Lyon', { project: FP, line_id: null }),
-        perf('2026-12-06', 'Lyon', { project: FP, line_id: null }),
+        perf('2026-12-06', 'Grenoble', { project: FP, line_id: null }),
         perf('2026-12-05', 'Girona'),
         perf('2026-12-06', 'Girona'),
       ],

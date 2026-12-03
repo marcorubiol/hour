@@ -101,10 +101,25 @@ describe('AgendaList', () => {
     expect(q(container, 'agenda-away')).toHaveLength(0);
   });
 
-  it('con «Quién falta» encendido, la ausencia es una línea en su sitio', () => {
-    const { container } = mount({ ...base, blackouts: [pau], showAbsences: true });
+  it('con «Quién falta» encendido, la ausencia es una línea en su sitio; dentro de una gira, la dice la gira', () => {
+    const outside: BlackoutBandVM = { ...pau, id: 'b2', from: '2026-12-15', to: '2026-12-16' };
+    const { container } = mount({ ...base, blackouts: [pau, outside], showAbsences: true });
     expect(q(container, 'agenda-away')).toHaveLength(1);
-    expect(q(container, 'agenda-away')[0].textContent).toContain('Pau Serra');
+    expect(q(container, 'agenda-away')[0].getAttribute('data-day')).toBe('2026-12-15');
+    expect(q(container, 'agenda-tour-away')[0].textContent).toContain('Pau Serra');
+  });
+
+  it('la ausencia que es el choque de la gira no se repite', () => {
+    const { container } = mount({ ...base, clashesByDay: new Map([['2026-12-19', [clash]]]), blackouts: [pau], showAbsences: true });
+    expect(q(container, 'agenda-clash')).toHaveLength(1);
+    expect(q(container, 'agenda-tour-away')).toHaveLength(0);
+  });
+
+  it('una opción se decide desde su línea, sin abrir el día; la ficha dice sus notas al pie', () => {
+    const { container } = mount({ ...base, todayIso: '2026-12-16', notesByDay: new Map([['2026-12-19', 2]]) });
+    const next = container.querySelector('[data-testid="agenda-next"]')!;
+    expect(next.querySelectorAll('[data-testid="agenda-decide"]')).toHaveLength(1);
+    expect(next.querySelector('[data-testid="agenda-notes"]')?.textContent).toMatch(/^2 \S+ ›$/);
   });
 
   it('la compañía cerrada se dice siempre', () => {
