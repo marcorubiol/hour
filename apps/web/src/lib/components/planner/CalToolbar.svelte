@@ -7,6 +7,7 @@
    * flags) and the URL-sync semantics; this component only renders values
    * and reports gestures up through callbacks.
    */
+  import type { Snippet } from 'svelte';
   import Button from '$lib/components/Button.svelte';
   import Menu from '$lib/components/Menu.svelte';
   import CalNav from './CalNav.svelte';
@@ -38,6 +39,10 @@
     /** The Board's pan, with its dial (CalNav says why only there). */
     onStepBack: (shift?: boolean) => void;
     onStepNext: (shift?: boolean) => void;
+    /** A drawing's own act after its words (the Agenda's «Plegar» / «Abrir», ADR-332 § 5)… */
+    aside?: Snippet;
+    /** …ending where the drawing's column ends on a desk (a CSS length), not at the page's edge. */
+    asideEnd?: string;
   }
 
   /** The order the design fixes, and the order the keys follow: three
@@ -61,6 +66,8 @@
     onCloseDay,
     onStepBack,
     onStepNext,
+    aside,
+    asideEnd,
   }: Props = $props();
 
 </script>
@@ -85,11 +92,7 @@
      what made nine states of the board look like nine views. Two values now,
      not three (ADR-094): workspace and project were both «a thing you
      booked», and the scope bar already owns how many of those you see. -->
-<div class="cal__toolbar">
-  <!-- THE VIEW WORDS OPEN THE ROW, in all five drawings (ADR-136). The
-       window's controls went up beside the title they move, so nothing here
-       is reserved for a drawing that has no window: the Season's row starts
-       where every other row starts. -->
+{#snippet viewWords()}
   <div
     class="cal__views"
     class:cal__views--calm={!views}
@@ -128,6 +131,22 @@
       </span>
     {/if}
   </div>
+{/snippet}
+
+<div class="cal__toolbar">
+  <!-- THE VIEW WORDS OPEN THE ROW, in all five drawings (ADR-136). The
+       window's controls went up beside the title they move, so nothing here
+       is reserved for a drawing that has no window: the Season's row starts
+       where every other row starts. -->
+  {#if aside}
+    <!-- The drawing's own act keeps to its words and to its column (revisión 220, M7). -->
+    <div class="cal__lead" style:--cal-lead={asideEnd}>
+      {@render viewWords()}
+      <span class="cal__aside">{@render aside()}</span>
+    </div>
+  {:else}
+    {@render viewWords()}
+  {/if}
 
   {#if view === 'board'}
     <span class="cal__dial">
@@ -377,6 +396,22 @@
     .cal__spacer {
       flex: 1;
     }
+    /* The words and the drawing's own act, as wide as its column at most:
+       the act ends where the column ends, the rest of the row is the spacer's. */
+    .cal__lead {
+      display: flex;
+      /* The words keep the row's baseline, as when they stand alone. */
+      align-items: baseline;
+      align-self: baseline;
+      gap: var(--space-m);
+      flex: 1000 1 auto;
+      max-inline-size: var(--cal-lead, none);
+      min-inline-size: 0;
+    }
+    .cal__aside {
+      display: flex;
+      margin-inline-start: auto;
+    }
 
     /* ── the two on the right, at the row's own height ────────────────
        They were the shared `Button` at size `s` — 44px tall next to a 28px
@@ -450,6 +485,12 @@
       }
       .cal__spacer {
         display: none;
+      }
+      .cal__lead {
+        flex: 1 1 0;
+        gap: var(--space-s);
+        align-items: center;
+        align-self: center;
       }
       /* IN THE DAY, THE WAY OUT IS THE ×, so on a phone the three drawings
          step aside (Marco, 2026-11-01, ADR-155): the row keeps «Día ×», and
