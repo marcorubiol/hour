@@ -413,7 +413,7 @@
       if (l.t === 'entry' && l.entry.t === 'tour' && holds(l.entry, day)) openTours.add(tourKey(l.entry));
     }
   });
-  /** The open day is drawn where it was touched; a day drawn nowhere opens under today. */
+  /** The open day is drawn where it was touched; a day drawn nowhere opens under today (or first, when today is out of the book). */
   let openAnchored = $derived.by(() => {
     if (!openDay) return true;
     if (openDay === todayIso) return true;
@@ -990,8 +990,9 @@
       </button>
     {/if}
     {@render opened(todayIso)}
-    {#if openDay && !openAnchored}{@render opened(openDay)}{/if}
   {/if}
+  <!-- Also when today is out of the book (a link that names a day starts it there). -->
+  {#if openDay && !openAnchored}{@render opened(openDay)}{/if}
 
   {#if dist.next}
     <section class="ag__block" data-testid="agenda-next">
@@ -1118,8 +1119,9 @@
     .ag__sentinel {
       block-size: var(--line-hairline);
     }
-    /* A landing (`Now`, ‹ ›) goes under the stuck title row. */
-    .ag-line,
+    /* A landing (`Now`, ‹ ›) goes under the stuck title row: whatever has a
+       day is where `Now` can land (`firstAgendaPlaceFrom` reads `data-day`). */
+    [data-day],
     .ag-tray,
     .ag-stop,
     .ag__month {

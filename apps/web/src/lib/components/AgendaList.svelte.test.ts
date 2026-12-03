@@ -8,6 +8,7 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createRawSnippet } from 'svelte';
 import AgendaList from './AgendaList.svelte';
 import type { BlackoutBandVM, ClashVM, DateEvent, PerformanceEvent } from '$lib/month-events';
 
@@ -120,6 +121,14 @@ describe('AgendaList', () => {
     const next = container.querySelector('[data-testid="agenda-next"]')!;
     expect(next.querySelectorAll('[data-testid="agenda-decide"]')).toHaveLength(1);
     expect(next.querySelector('[data-testid="agenda-notes"]')?.textContent).toMatch(/^2 \S+ ›$/);
+  });
+
+  it('un día pedido por dirección se abre aunque hoy quede fuera del libro y el día no tenga nada', () => {
+    const dayBody = createRawSnippet((day: () => string) => ({ render: () => `<p>${day()}</p>` }));
+    const { container } = mount({ ...base, days: span('2026-12-10', 20), openDay: '2026-12-12', onDayOpen: () => {}, dayBody });
+    const open = q(container, 'agenda-day');
+    expect(open).toHaveLength(1);
+    expect(open[0]!.getAttribute('data-day')).toBe('2026-12-12');
   });
 
   it('la compañía cerrada se dice siempre', () => {
