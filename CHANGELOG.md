@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Oír el día, 03-12** (tarea 215; ADR-331; en `main`, sin desplegar; sin migración): un altavoz junto a Calma lee el día en tres frases de regidor («En 50 minutos, Calentamiento. Función a las 20. Pendiente: 3 sin decir «voy».»), con la voz del idioma de la app, sin red ni IA. De noche, con la función hecha, dice mañana; en calma y de noche calla lo pendiente. Sin voces en el navegador, no aparece.
+
 - **Caras sugeridas, apagada hasta tener clave, 03-12** (tarea 204, segunda parte; ADR-330; en `main`, sin desplegar; sin migración): en la ficha de un contacto de fuera sin foto, «Buscar su cara» propone fotos de la web (Brave) para que el espacio elija una o ninguna. Sin la clave `BRAVE_SEARCH_API_KEY` en `hour-web` el botón no aparece.
 
 - **El sol para decidir dónde montar, con la cámara, y la pantalla de camerino, 03-12** (tareas 217 y 214; ADR-328 y ADR-329; en `main`, sin desplegar; migraciones aditivas `20261203100000_outdoor_sun.sql` y `20261202214000_roadsheet_wall_share.sql` pendientes de aplicar; `CACHE_SCHEMA` 61):
