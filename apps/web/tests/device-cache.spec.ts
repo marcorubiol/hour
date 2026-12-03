@@ -123,7 +123,7 @@ test.describe('device cache', () => {
     await reopened.close();
 
     // Logout: the record, the memory and the cached user go.
-    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('button', { name: /^Open account menu/ }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL(/\/login\/?$/);
     expect(await readRecord(page)).toBeNull();
@@ -140,7 +140,7 @@ test.describe('device cache', () => {
     const own = (await (await page.request.get('/api/workspaces')).json()) as { items: { slug: string }[] };
     expect(second.workspaces).toEqual(own.items.map((w) => w.slug).sort());
 
-    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('button', { name: /^Open account menu/ }).click();
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL(/\/login\/?$/);
     expect(await readRecord(page)).toBeNull();

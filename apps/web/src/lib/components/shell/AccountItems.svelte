@@ -1,9 +1,9 @@
 <script lang="ts">
   /**
    * YOU, AS MENU ROWS: your name with the way out, who else is on, Ajustes,
-   * the section's help and the theme. The rows of `AccountMenu`, at the foot
-   * of the desktop rail and, on a phone, at the end of the island's capsule
-   * (ADR-306). Rows only (`li`): the host draws the menu.
+   * the section's help and the theme. The rows of `AccountMenu`, your face at
+   * the end of the search field at every width (ADR-306, tarea 227). Rows
+   * only (`li`): the host draws the menu.
    */
   import { goto } from '$app/navigation';
   import Avatar from '$lib/components/Avatar.svelte';
@@ -30,7 +30,7 @@
         Recent before the session dies (see the /h layout). */
     rememberWorkingScope: () => void;
     /** The network presence count: with someone else on, a line under your
-        name (ADR-204). The rail does not pass it: its foot keeps the words. */
+        name (ADR-204). */
     presence?: number | null;
     /** The host menu's close. */
     close: (returnFocus?: boolean) => void;
