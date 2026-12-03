@@ -57,7 +57,8 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
     return jsonNoStore(editors);
   } catch (err) {
     // A Worker deployed before its migration (PGRST202: no such function) still says, from the
-    // permission every gate shares, whether the caller edits; the list waits for the migration.
+    // permission every gate shares, whether the caller edits; the list waits for the migration
+    // (`pending`: the block is not drawn).
     if (err instanceof PostgrestError && err.code === 'PGRST202') return fallback(ctx.env, ctx.jwt, ctx.projectId, locals.requestId);
     return rpcError(err, 'GET /api/projects/[id]/editors', locals.requestId, true);
   }
@@ -66,7 +67,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
 async function fallback(env: SupabaseEnv, jwt: string, projectId: string, requestId: string | undefined): Promise<Response> {
   try {
     const { data } = await pgPostRpc<boolean>(env, 'has_permission', jwt, { p_project_id: projectId, p_perm: 'edit:project_meta' });
-    const answer: ProjectEditors = { project_id: projectId, can_edit: data[0] === true, can_grant: false, editors: [], candidates: [] };
+    const answer: ProjectEditors = { project_id: projectId, can_edit: data[0] === true, can_grant: false, editors: [], candidates: [], pending: true };
     return jsonNoStore(answer);
   } catch (err) {
     return rpcError(err, 'GET /api/projects/[id]/editors', requestId, true);

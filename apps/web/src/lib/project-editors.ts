@@ -44,6 +44,8 @@ export interface ProjectEditors {
   editors: ProjectEditor[];
   /** Sólo para quien puede dar: miembros del espacio que aún no lo editan. */
   candidates: EditorCandidate[];
+  /** La lista espera a la migración (un Worker desplegado antes que ella): sólo vale `can_edit`. */
+  pending?: boolean;
 }
 
 export function projectEditorsQueryOptions(projectId: string | null | undefined) {
@@ -60,6 +62,16 @@ export function projectEditorsQueryOptions(projectId: string | null | undefined)
 /** Editar el espectáculo: sólo si la base lo dice. Sin respuesta (cargando, error), no. */
 export function canEditShow(data: ProjectEditors | null | undefined): boolean {
   return data?.can_edit === true;
+}
+
+/** El bloque «Quién lo edita» se pinta cuando la base da la lista, no con la respuesta de reserva. */
+export function showsEditors(data: ProjectEditors | null | undefined): data is ProjectEditors {
+  return data != null && data.pending !== true;
+}
+
+/** ¿Cambia algo de quien mira? Entonces cambia también lo que dicen `/api/projects` y los accesos. */
+export function touchesMe(data: ProjectEditors, userId: string): boolean {
+  return data.editors.some((e) => e.is_me && e.user_id === userId);
 }
 
 /** Lo que se dice junto al nombre: el rol del espacio o el paquete del espectáculo. */
@@ -95,10 +107,14 @@ export function editorActions(e: ProjectEditor): EditorAction[] {
 /**
  * El pie del bloque: dar permiso, decir por qué no hay a quién (se da a
  * miembros del espacio y ya lo tienen todos), o nada si quien mira no concede.
+ * Sin nadie a quien darlo, el admin va a Espacios y roles ('nobody'); quien
+ * tiene Direcció sin administrar no puede invitar allí: se le dice que lo pida
+ * a la administración ('ask').
  */
-export type EditorsFoot = 'add' | 'nobody' | 'none';
+export type EditorsFoot = 'add' | 'nobody' | 'ask' | 'none';
 
 export function editorsFoot(data: ProjectEditors | null | undefined): EditorsFoot {
   if (!data?.can_grant) return 'none';
-  return data.candidates.length > 0 ? 'add' : 'nobody';
+  if (data.candidates.length > 0) return 'add';
+  return data.editors.some((e) => e.is_me && e.via === 'space') ? 'nobody' : 'ask';
 }

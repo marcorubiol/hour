@@ -4944,6 +4944,7 @@
   "project_editors.allows_nothing": "invitado, no edita",
   "project_editors.nobody": "El permiso se da a miembros del espacio, y no queda ninguno sin él. Para sumar a alguien, invítalo como miembro en",
   "project_editors.nobody_link": "Espacios y roles →",
+  "project_editors.nobody_ask": "El permiso se da a miembros del espacio, y no queda ninguno sin él. Para sumar a alguien, pide a la administración del espacio que lo invite como miembro.",
   "project_editors.remove_confirm@music": "{name} deja de editar este proyecto. Lo sigue viendo, con Equipo.",
   "project_editors.preset_coordinacio@music": "Edita el proyecto, sus conciertos y la gira, y ve el dinero.",
   "project_editors.forbidden@music": "Sólo la administración o quien tiene Dirección en el proyecto da o quita este permiso.",

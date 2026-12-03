@@ -27,7 +27,7 @@ describe('GET /api/projects/[id]/editors (229, ADR-334)', () => {
     });
     const res = await GET(event());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ project_id: ID, can_edit: true, can_grant: false, editors: [], candidates: [] });
+    expect(await res.json()).toEqual({ project_id: ID, can_edit: true, can_grant: false, editors: [], candidates: [], pending: true });
   });
 
   it('a show the caller does not see is a 404', async () => {

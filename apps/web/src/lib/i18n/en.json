@@ -4944,6 +4944,7 @@
   "project_editors.allows_nothing": "guest, does not edit",
   "project_editors.nobody": "Permission goes to members of the space, and none is left without it. To add someone, invite them as a member in",
   "project_editors.nobody_link": "Workspaces & roles →",
+  "project_editors.nobody_ask": "Permission goes to members of the space, and none is left without it. To add someone, ask the space’s administration to invite them as a member.",
   "project_editors.remove_confirm@music": "{name} stops editing this project. They still see it, with Team.",
   "project_editors.preset_coordinacio@music": "Edits the project, its concerts and the tour, and sees the money.",
   "project_editors.forbidden@music": "Only an admin or someone with Direction on the project gives or removes this permission.",

@@ -49,7 +49,7 @@
   import ProjectAudience from '$lib/components/audience/ProjectAudience.svelte';
   import ProjectRiderSection from '$lib/components/ProjectRiderSection.svelte';
   import ProjectEditors from '$lib/components/ProjectEditors.svelte';
-  import { canEditShow, projectEditorsQueryOptions } from '$lib/project-editors';
+  import { canEditShow, projectEditorsQueryOptions, showsEditors } from '$lib/project-editors';
 
   const locale = appLocale();
 
@@ -350,7 +350,7 @@
     </section>
   {/if}
 
-  {#if project && $editorsQuery.data}
+  {#if project && showsEditors($editorsQuery.data)}
     <!-- «Quién lo edita» (229, ADR-334): Coordinació, Direcció, and the space's admins. -->
     <ProjectEditors projectId={project.id} projectName={project.name} {workspaceSlug} data={$editorsQuery.data} {locale} />
   {/if}

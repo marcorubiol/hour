@@ -5,6 +5,8 @@ import {
   editorAllows,
   editorsFoot,
   editorTerm,
+  showsEditors,
+  touchesMe,
   type ProjectEditor,
   type ProjectEditors,
 } from './project-editors';
@@ -79,7 +81,26 @@ describe('project editors (229, ADR-334)', () => {
     const pau = { user_id: 'u2', person_id: null, name: 'Pau', preset: null };
     expect(editorsFoot(undefined)).toBe('none');
     expect(editorsFoot(data({ candidates: [pau] }))).toBe('none');
-    expect(editorsFoot(data({ can_grant: true }))).toBe('nobody');
+    const admin = editor({ via: 'space', workspace_role: 'owner', preset: null, is_me: true });
+    expect(editorsFoot(data({ can_grant: true, editors: [admin] }))).toBe('nobody');
     expect(editorsFoot(data({ can_grant: true, candidates: [pau] }))).toBe('add');
+  });
+
+  it('Direcció who is not an admin is told to ask the administration, without the link (Neon v2)', () => {
+    const me = editor({ preset: 'direccio', grants: true, is_me: true });
+    const owner = editor({ user_id: 'u0', via: 'space', workspace_role: 'owner', preset: null });
+    expect(editorsFoot(data({ can_grant: true, editors: [owner, me] }))).toBe('ask');
+  });
+
+  it('the block waits for the list: the fallback before the migration is not drawn (Neon v2)', () => {
+    expect(showsEditors(undefined)).toBe(false);
+    expect(showsEditors(data({ can_edit: true, pending: true }))).toBe(false);
+    expect(showsEditors(data({ editors: [editor()] }))).toBe(true);
+  });
+
+  it('a change to oneself also refreshes what says can_edit (Neon v2)', () => {
+    const d = data({ editors: [editor({ user_id: 'me', is_me: true }), editor({ user_id: 'u2' })] });
+    expect(touchesMe(d, 'me')).toBe(true);
+    expect(touchesMe(d, 'u2')).toBe(false);
   });
 });

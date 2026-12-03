@@ -4944,6 +4944,7 @@
   "project_editors.allows_nothing": "invité, ne modifie pas",
   "project_editors.nobody": "Le droit se donne aux membres de l’espace, et aucun n’en manque. Pour ajouter quelqu’un, invitez-le comme membre dans",
   "project_editors.nobody_link": "Espaces et rôles →",
+  "project_editors.nobody_ask": "Le droit se donne aux membres de l’espace, et aucun n’en manque. Pour ajouter quelqu’un, demandez à l’administration de l’espace de l’inviter comme membre.",
   "project_editors.remove_confirm@music": "{name} ne modifie plus ce projet. Il ou elle le voit toujours, avec Équipe.",
   "project_editors.preset_coordinacio@music": "Modifie le projet, ses concerts et la tournée, et voit l’argent.",
   "project_editors.forbidden@music": "Seuls l’administration ou une personne avec Direction sur le projet donnent ou retirent ce droit.",

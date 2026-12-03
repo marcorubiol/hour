@@ -22,12 +22,15 @@
   import { addToast } from '$lib/components/Toast.svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { ApiError, mutateJSON } from '$lib/api';
+  import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
+  import { conversationAccessQueryOptions } from '$lib/conversation-access';
   import { type Locale, tHere } from '$lib/i18n';
   import {
     editorActions,
     editorAllows,
     editorsFoot,
     editorTerm,
+    touchesMe,
     type EditorPreset,
     type ProjectEditor,
     type ProjectEditors,
@@ -73,6 +76,12 @@
     try {
       await mutateJSON('POST', `/api/projects/${projectId}/editors`, { user_id: userId, preset });
       void queryClient.invalidateQueries({ queryKey: ['project-editors', projectId] });
+      // Bajarse uno mismo cambia lo que dicen la lista de espectáculos (`can_edit`) y los accesos.
+      if (touchesMe(data, userId)) {
+        void queryClient.invalidateQueries({ queryKey: ['projects'] });
+        void queryClient.invalidateQueries({ queryKey: moneyAccessAnyQueryOptions().queryKey });
+        void queryClient.invalidateQueries({ queryKey: conversationAccessQueryOptions().queryKey });
+      }
       return true;
     } catch (err) {
       addToast({
@@ -167,6 +176,8 @@
         >{t('project_editors.nobody_link', locale)}</a
       >
     </p>
+  {:else if foot === 'ask'}
+    <p class="editors__hint" data-testid="project-editors-nobody">{t('project_editors.nobody_ask', locale)}</p>
   {/if}
 </section>
 

@@ -4944,6 +4944,7 @@
   "project_editors.allows_nothing": "convidat, no edita",
   "project_editors.nobody": "El permís es dona a membres de l’espai, i no en queda cap sense. Per sumar-hi algú, convida’l com a membre a",
   "project_editors.nobody_link": "Espais i rols →",
+  "project_editors.nobody_ask": "El permís es dona a membres de l’espai, i no en queda cap sense. Per sumar-hi algú, demana a l’administració de l’espai que el convidi com a membre.",
   "project_editors.remove_confirm@music": "{name} deixa d’editar aquest projecte. El continua veient, amb Equip.",
   "project_editors.preset_coordinacio@music": "Edita el projecte, els seus concerts i la gira, i veu els diners.",
   "project_editors.forbidden@music": "Només l’administració o qui té Direcció al projecte dona o treu aquest permís.",

@@ -889,7 +889,7 @@ DECLARE
 BEGIN
   SELECT wi.* INTO v_invitation
   FROM public.workspace_invitation wi
-  JOIN auth.users au
+  JOIN auth.users au  -- auth-directo: la invitación se casa con el correo confirmado de la cuenta, que sólo vive ahí
     ON au.id = v_caller
    AND au.email_confirmed_at IS NOT NULL
    AND lower(au.email::text) = lower(wi.email::text)
