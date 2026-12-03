@@ -42,7 +42,9 @@ export async function openDayWith(page: Page, inside: string, tries = 6): Promis
   const n = Math.min(await doors.count(), tries);
   for (let i = 0; i < n; i++) {
     const door = doors.nth(i);
-    if (/→/.test((await door.locator('.ag-line__strong').textContent().catch(() => null)) ?? '')) continue;
+    // A row has no strong word: asking its text would wait out the test.
+    const strong = door.locator('.ag-line__strong');
+    if ((await strong.count()) > 0 && /→/.test((await strong.textContent()) ?? '')) continue;
     await door.click();
     const open = main.getByTestId('day-open').first();
     await expect(open).toBeVisible({ timeout: 15_000 });
