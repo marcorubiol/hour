@@ -6,6 +6,12 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **El sol para decidir dónde montar, con la cámara, y la pantalla de camerino, 03-12** (tareas 217 y 214; ADR-328 y ADR-329; en `main`, sin desplegar; migraciones aditivas `20261203100000_outdoor_sun.sql` y `20261202214000_roadsheet_wall_share.sql` pendientes de aplicar; `CACHE_SCHEMA` 61):
+  - **«Al aire libre»:** un interruptor en el espectáculo (Rider técnico) y la excepción en cada función (Detalles).
+  - **El sol de una función al aire libre,** en su ficha: la rosa con Público y Escena, el arco del sol de la carga al final, la puesta, la hora que se mueve y la flecha «el público mira hacia…» que se guarda; la frase decide («Desde las 19h, de cara al público hasta que se pone, a las 21h26»). En tinta, sin ámbar; cálculo en el móvil, sin proveedor.
+  - **Mirar con la cámara:** en el móvil, la cámara con el recorrido del sol encima, para ver qué lo tapa y dónde cae la sombra. Nada sale del móvil; la brújula puede desviarse unos grados y hay ajuste fino.
+  - **Pantalla de camerino:** la hoja de ruta en modo pared para una tableta en el atril: reloj grande, lo que está en curso, la siguiente entrada con su cuenta atrás, lo pasado plegado, la pantalla sin apagarse y refresco cada 2 minutos. Tiene su propio enlace («Compartir» › pantalla de camerino) que sólo da la escaleta, la obra y la sala; un enlace personal nunca la abre, y no cuenta como hoja compartida.
+
 - **Hoy que impresiona, la gira: el trazo de las ciudades, su cierre y el de la temporada, 03-12** (tarea 213; en `main`, sin desplegar; sin migración; sin subir `CACHE_SCHEMA`):
   - **La gira dibujada:** sobre la tira de días, una línea de metro con las ciudades donde están (por los hoteles): lo vivido lleno, hoy un aro, lo que queda punteado, y el salto del día («Girona a Zaragoza · unos 310 km»). Sin coordenadas, una línea recta en orden; nombres sólo en el primer punto, el último y hoy.
   - **Cerrar la gira:** el día después del último, la tira se queda en pasado con «5 días, 4 ciudades, unos 640 km» y una sola puerta a los bolos por cerrar; calla de madrugada y en calma.
