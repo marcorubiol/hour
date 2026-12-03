@@ -751,7 +751,7 @@
   }
   let boardHeads = $derived(
     board?.lines.map(
-      (l): RouteHeadVM => ({ key: l.key, kind: l.kind, name: l.name, word: l.word, accent: l.project ? accentVarFor(l.project) : null, initials: l.project?.initials ?? null }),
+      (l): RouteHeadVM => ({ key: l.key, kind: l.kind, name: l.name, word: l.word, accent: l.project ? accentVarFor({ slug: l.project.slug ?? null, accent: l.project.accent }) : null, initials: l.project?.initials ?? null }),
     ),
   );
 

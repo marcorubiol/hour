@@ -24,7 +24,7 @@
  * hide it from the one surface built to catch it.
  *
  * Everything here is pure and day-precision, same contract as $lib/planner
- * and $lib/carrils.
+ * and $lib/board-route.
  */
 
 import { keepsVerdict, type ViewScope } from './view-scope';
