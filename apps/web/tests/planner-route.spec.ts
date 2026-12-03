@@ -108,6 +108,7 @@ test.describe('the route (ADR-332 § 5)', () => {
       const hit = (el: Element | null) => {
         if (!el) return null;
         const r = el.getBoundingClientRect();
+        if (r.width < 1) return 'none'; // a day with no hour has nothing to touch there
         const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
         return at?.closest('button')?.getAttribute('data-testid') ?? null;
       };
@@ -135,7 +136,7 @@ test.describe('the route (ADR-332 § 5)', () => {
     for (const d of doors) {
       expect(d.pseudo, `${d.day}: a reach drawn past its rows`).toBe(false);
       expect(d.words, `${d.day}: touching its words does nothing`).toBe(d.own);
-      if (d.own === 'route-tramo') expect(d.hour, `${d.day}: touching its hour does nothing`).toBe(d.own);
+      if (d.own === 'route-tramo' && d.hour !== 'none') expect(d.hour, `${d.day}: touching its hour does nothing`).toBe(d.own);
     }
     const sorted = [...doors].sort((a, b) => a.top - b.top);
     for (let i = 1; i < sorted.length; i++) {

@@ -400,7 +400,9 @@
        the act ends where the column ends, the rest of the row is the spacer's. */
     .cal__lead {
       display: flex;
-      align-items: center;
+      /* The words keep the row's baseline, as when they stand alone. */
+      align-items: baseline;
+      align-self: baseline;
       gap: var(--space-m);
       flex: 1000 1 auto;
       max-inline-size: var(--cal-lead, none);
@@ -487,6 +489,8 @@
       .cal__lead {
         flex: 1 1 0;
         gap: var(--space-s);
+        align-items: center;
+        align-self: center;
       }
       /* IN THE DAY, THE WAY OUT IS THE ×, so on a phone the three drawings
          step aside (Marco, 2026-11-01, ADR-155): the row keeps «Día ×», and

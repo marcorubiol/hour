@@ -2778,11 +2778,22 @@
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
   /* Folded, the month is whole: the route starts on the Monday of the week
-     of the 1st, its past dimmed. The rows come in before the window moves. */
+     of the 1st, its past dimmed. The rows come in before the window moves,
+     but only over a window already read: priming from one still on its way
+     seeded the route with the few days added and called it fresh (an empty
+     route, the E2E of the second round). Without it the window just moves
+     and reads itself. */
   $effect(() => {
     if (view !== 'agenda' || !agendaFolded) return;
     const want = routeStart(todayIso);
     if (agendaFromIso <= want) return;
+    const read = untrack(() =>
+      queryClient.getQueryData(['planner-agenda-performances', { from: agendaFromIso, to: agendaToIso, unresolved: scopeUnresolved, ...filterIds }]),
+    );
+    if (!read || untrack(() => scopeUnresolved)) {
+      agendaFromIso = want;
+      return;
+    }
     void primeAgendaWindow(queryClient, {
       newFrom: want,
       newTo: agendaToIso,
