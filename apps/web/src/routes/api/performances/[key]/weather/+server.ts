@@ -4,10 +4,10 @@
  * The forecast where a performance «al aire libre» happens, for Hoy's line
  * («Lluvia a las 14h en la carga»): `outdoor` is the one rule
  * (`$lib/outdoor`); when it is false, or the performance is not within the
- * next two days, or its place is not known, `hours` is null and Open-Meteo
+ * next two days, or its place is not known, `hours` is null and MET Norway
  * is not asked. The place is `placeOf`, the
  * sun view's; the forecast, `$lib/server/weather` (the Worker's cache per
- * point and hour).
+ * point, as MET Norway's terms ask).
  *
  * A database without migration 20261203100000 (217) has no `outdoor`: the
  * read answers «not outdoor» (42703), as the performance's detail does.
@@ -59,7 +59,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     if (!Number.isFinite(day) || day < now - DAY || day > now + 2.5 * DAY) return json({ ...none, outdoor: true });
     const place = await placeOf(row, { platform, jwt, lang });
     if (!place.point) return json({ ...none, outdoor: true });
-    const hours = await forecast({ fetch, cache: workerCache(platform), key: platform.env.OPEN_METEO_API_KEY }, place.point, now);
+    const hours = await forecast({ fetch, cache: workerCache(platform), contact: platform.env.MET_NORWAY_CONTACT }, place.point, now);
     return json({ outdoor: true, hours } satisfies PerformanceWeather);
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/performances/[key]/weather', requestId: locals.requestId }, { passUpstream: [401, 403] });

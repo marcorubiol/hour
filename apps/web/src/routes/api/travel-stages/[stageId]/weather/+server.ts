@@ -6,7 +6,7 @@
  * ends are located as «Sales a las…» locates them (`stageEnds`, `whereIs`:
  * a week in the Worker's cache, a ticket of the space's geocoding quota on
  * a miss); an end not found, or a leg that is not by road or not within the
- * next two days, answers null and Open-Meteo is not asked.
+ * next two days, answers null and MET Norway is not asked.
  *
  * Auth: the session's JWT; the leg is read through RLS (not yours = 404).
  */
@@ -46,7 +46,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     const setup = mapsSetup(platform.env, { fetch, cache, take: quotaTaker(platform.env, jwtSubject(jwt), stage.workspace_id) });
     const { origin, destination } = stageEnds(stage);
     const [a, b] = await Promise.all([origin ? whereIs(setup, origin, lang) : null, destination ? whereIs(setup, destination, lang) : null]);
-    const o = { fetch, cache, key: platform.env.OPEN_METEO_API_KEY };
+    const o = { fetch, cache, contact: platform.env.MET_NORWAY_CONTACT };
     const [from, to] = await Promise.all([a ? forecast(o, a, now) : null, b ? forecast(o, b, now) : null]);
     return json({ from, to } satisfies StageWeather);
   } catch (err) {

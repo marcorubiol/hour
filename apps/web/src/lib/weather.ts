@@ -5,7 +5,7 @@
  * «Lluvia a las 14h en la carga · Viento fuerte a las 21h en la función».
  * When nothing crosses a threshold, nothing is said.
  *
- * Pure and clock-free: the Worker asks Open-Meteo (`$lib/server/weather`),
+ * Pure and clock-free: the Worker asks MET Norway (`$lib/server/weather`),
  * the piece hands the hours here. The thresholds live in ONE place,
  * `WEATHER_LIMITS`; the order of what weighs more, in `WEATHER_ORDER`.
  */
@@ -17,13 +17,12 @@ import { t, type Locale, type Voice } from './i18n';
 import type { AgendaPoint, DayAgenda } from './day-agenda';
 
 /**
- * One hour of forecast, as Open-Meteo gives it: two kinds of number under
- * one `t` (review 3).
- * - INSTANT, the value AT `t`: `temp`, `wind` (`temperature_2m`,
- *   `wind_speed_10m`).
+ * One hour of forecast: two kinds of number under one `t` (review 3).
+ * - INSTANT, the value AT `t`: `temp`, `wind`.
  * - INTERVAL, the hour BEFORE `t`, [t − 1 h, t): `rain`, `prob`, `gust`,
- *   `code` (`precipitation`, `precipitation_probability`,
- *   `wind_gusts_10m`, `weather_code`).
+ *   `sky`.
+ * A number the provider does not give in a zone is null, and what it would
+ * say is not said there.
  */
 export interface WeatherHour {
   t: number;
@@ -37,8 +36,8 @@ export interface WeatherHour {
   wind: number | null;
   /** Strongest gust in the hour before `t`, km/h. */
   gust: number | null;
-  /** WMO weather code of the hour before `t`. */
-  code: number | null;
+  /** What the sky did in the hour before `t`: thunder, snow, or nothing to say. */
+  sky: 'storm' | 'snow' | null;
 }
 
 /**
@@ -50,7 +49,7 @@ export interface WeatherHour {
  * - Wind: gusts of 50 km/h or a steady 35 km/h outdoors (light structures,
  *   backdrops, a mast); on the road only gusts of 70 km/h (a high van).
  * - Heat from 32 °C, cold from 5 °C down (outdoors; the road never says it).
- * - Ice: 1 °C or less with any precipitation (0.1 mm), or freezing rain.
+ * - Ice: 1 °C or less with any precipitation (0.1 mm).
  */
 export const WEATHER_LIMITS = {
   rainMm: 0.5,
@@ -64,11 +63,6 @@ export const WEATHER_LIMITS = {
   iceC: 1,
   iceMm: 0.1,
 } as const;
-
-/** WMO codes: thunderstorm, snow, freezing drizzle or rain. */
-const STORM = new Set([95, 96, 99]);
-const SNOW = new Set([71, 73, 75, 77, 85, 86]);
-const FREEZING = new Set([56, 57, 66, 67]);
 
 export type WeatherWhat = 'storm' | 'snow' | 'ice' | 'wind' | 'rain_heavy' | 'rain' | 'heat' | 'cold';
 /** What weighs more first. */
@@ -89,11 +83,10 @@ export type StageWeather = { from: WeatherHour[] | null; to: WeatherHour[] | nul
 export function intervalSays(h: WeatherHour, kind: SpotKind, cold: number | null = h.temp): WeatherWhat | null {
   const L = WEATHER_LIMITS;
   const road = kind === 'road';
-  const code = h.code ?? -1;
   const rain = h.rain ?? 0;
-  if (STORM.has(code)) return 'storm';
-  if (SNOW.has(code)) return 'snow';
-  if (FREEZING.has(code) || (cold !== null && cold <= L.iceC && rain >= L.iceMm)) return 'ice';
+  if (h.sky === 'storm') return 'storm';
+  if (h.sky === 'snow') return 'snow';
+  if (cold !== null && cold <= L.iceC && rain >= L.iceMm) return 'ice';
   if ((h.gust ?? 0) >= (road ? L.roadGustKmh : L.gustKmh)) return 'wind';
   const likely = h.prob === null || h.prob >= L.rainProb;
   if (rain >= L.heavyMm && likely) return 'rain_heavy';

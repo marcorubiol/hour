@@ -33,7 +33,7 @@ const at = (local: string, day = DAY) => {
 };
 const iso = (local: string, day = DAY) => new Date(at(local, day)).toISOString();
 
-const dry = (t: number, o: Partial<WeatherHour> = {}): WeatherHour => ({ t, temp: 22, rain: 0, prob: 0, wind: 8, gust: 15, code: 1, ...o });
+const dry = (t: number, o: Partial<WeatherHour> = {}): WeatherHour => ({ t, temp: 22, rain: 0, prob: 0, wind: 8, gust: 15, sky: null, ...o });
 /** A day of hours from 00h to 23h local, dry, with some hours (local «HH:00» = the hour ENDING then) changed. */
 function dayHours(changes: Record<string, Partial<WeatherHour>> = {}): WeatherHour[] {
   return Array.from({ length: 24 }, (_, i) => {
@@ -101,9 +101,8 @@ describe('the thresholds', () => {
     expect(weatherSays(dry(0, { gust: 60 }), 'road')).toBeNull();
     expect(weatherSays(dry(0, { gust: 72 }), 'road')).toBe('wind');
     expect(weatherSays(dry(0, { temp: 38 }), 'road')).toBeNull();
-    expect(weatherSays(dry(0, { code: 73 }), 'road')).toBe('snow');
+    expect(weatherSays(dry(0, { sky: 'snow' }), 'road')).toBe('snow');
     expect(weatherSays(dry(0, { temp: 0, rain: 0.3, prob: 80 }), 'road')).toBe('ice');
-    expect(weatherSays(dry(0, { code: 66 }), 'road')).toBe('ice');
   });
   test('outdoors: gusts of 50 or a steady 35, heat from 32, cold from 5 down', () => {
     expect(weatherSays(dry(0, { gust: 52 }), 'show')).toBe('wind');
@@ -114,7 +113,7 @@ describe('the thresholds', () => {
     expect(weatherSays(dry(0, { temp: 6 }), 'show')).toBeNull();
   });
   test('a storm weighs more than anything', () => {
-    expect(weatherSays(dry(0, { code: 95, rain: 6, gust: 80 }), 'show')).toBe('storm');
+    expect(weatherSays(dry(0, { sky: 'storm', rain: 6, gust: 80 }), 'show')).toBe('storm');
   });
 });
 
@@ -219,7 +218,7 @@ describe('the answers, the pick and the words', () => {
   });
   test('a road leg reads the end it is at', () => {
     const legSpot = legSpots(car, TZ);
-    const snowAtArrival = dayHours({ '11:00': { code: 73 } });
+    const snowAtArrival = dayHours({ '11:00': { sky: 'snow' } });
     const picks = weatherPick(weatherFinds(legSpot, { perfs: {}, legs: { 's-car': { from: dayHours(), to: snowAtArrival } } }, at('08:00')));
     expect(weatherWords(picks, { locale: 'es', hour })).toBe('Nieve a las 10h en la carretera');
   });

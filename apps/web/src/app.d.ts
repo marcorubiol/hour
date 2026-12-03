@@ -88,12 +88,12 @@ declare global {
     /** `tomtom` | `google` | `none`; sin él, el primero con clave. */
     MAPS_ROUTE_PROVIDER?: string;
     /**
-     * El tiempo de Hoy (216, ADR-333): clave de cliente de Open-Meteo, secreto
-     * de Wrangler. Con ella el Worker llama a `customer-api.open-meteo.com`
-     * (uso comercial); sin ella, al gratuito (sólo uso no comercial). Sólo la
-     * lee $lib/server/weather.ts; nunca llega al cliente.
+     * El tiempo de Hoy (216, ADR-333): MET Norway no pide clave, pide un
+     * User-Agent que identifique la app. Lleva el sitio de Hour; con esta
+     * variable (no secreta) añade un contacto genérico del proyecto, nunca
+     * uno personal. Sólo la lee $lib/server/weather.ts.
      */
-    OPEN_METEO_API_KEY?: string;
+    MET_NORWAY_CONTACT?: string;
   }
 
   /**
