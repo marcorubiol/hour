@@ -15,6 +15,7 @@
   import Switch from '$lib/components/Switch.svelte';
   import { projectPreparationQueryOptions } from '$lib/nav-queries';
   import { ownedStore } from '$lib/owned-store.svelte';
+  import { invalidatePerformanceFeeds } from '$lib/plan-create';
   import {
     MANUAL_NAME_MAX,
     PREPARATION_MAX,
@@ -135,8 +136,9 @@
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       await queryClient.invalidateQueries({ queryKey: ['project-preparation'] });
       if (project) await queryClient.invalidateQueries({ queryKey: ['project', project.slug] });
-      // Calendar chips read the perf/date feeds — refetch so they repaint too.
-      await queryClient.invalidateQueries({ queryKey: ['planner-performances'] });
+      // Calendar chips read the perf/date feeds — refetch so they repaint too;
+      // every performance feed carries the show's «al aire libre» (216).
+      await invalidatePerformanceFeeds(queryClient);
       await queryClient.invalidateQueries({ queryKey: ['planner-dates'] });
       addToast({ tone: 'success', message: t('project.updated', locale) });
       close();

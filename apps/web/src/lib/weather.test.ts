@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 import {
   daySpots,
   legSpots,
+  mayBeOutdoor,
   performanceSpots,
   spotFind,
   WEATHER_LIMITS,
@@ -164,6 +165,24 @@ describe('the spots of a performance and a leg', () => {
     const a = dayAgenda({ performances: [perf()], dates: [trip], viewerTz: TZ }, DAY, new Date(at('08:00')));
     expect(daySpots(a.points, at('08:00')).map((s) => `${s.kind}${s.end ? `:${s.end}` : ''}`)).toEqual(['road:from', 'road:to', 'load', 'show']);
     expect(daySpots(a.points, at('18:00')).map((s) => s.kind)).toEqual(['show']);
+  });
+});
+
+describe('only what may be outdoors is asked (review 11)', () => {
+  const show = { id: 'pr', slug: 'pr', name: 'Gota', workspace_id: 'ws-a' };
+  test('its own «no», or a show that says no without its own word: not asked', () => {
+    expect(mayBeOutdoor({ outdoor: false, project: { ...show, outdoor: true } })).toBe(false);
+    expect(mayBeOutdoor({ outdoor: null, project: { ...show, outdoor: false } })).toBe(false);
+  });
+  test('its own «yes», a show that says yes, or nobody known (a bolo guest, a database without 217): asked', () => {
+    expect(mayBeOutdoor({ outdoor: true, project: { ...show, outdoor: false } })).toBe(true);
+    expect(mayBeOutdoor({ outdoor: null, project: { ...show, outdoor: true } })).toBe(true);
+    expect(mayBeOutdoor({ outdoor: null, project: null })).toBe(true);
+    expect(mayBeOutdoor({ project: show })).toBe(true);
+  });
+  test('a day with a hall show asks nothing of it', () => {
+    const a = dayAgenda({ performances: [perf({ outdoor: false })], dates: [], viewerTz: TZ }, DAY, new Date(at('08:00')));
+    expect(daySpots(a.points, at('08:00'))).toEqual([]);
   });
 });
 

@@ -186,8 +186,20 @@ export function legSpots(leg: WeatherLeg, tz: string | null): WeatherSpot[] {
 }
 
 /**
- * The spots of a day still ahead: each performance's load-in and show once
- * (whether it is outdoors is the server's to say), each road leg's ends.
+ * Might the performance be outdoors (216, review 11)? Only what is known
+ * indoor is left out: its own «no», or no word of its own and a show that
+ * says no. Unknown (a bolo guest does not read the show; a database without
+ * 217) asks: the server has the last word (`isOutdoor`).
+ */
+export function mayBeOutdoor(p: Pick<PerformanceEvent, 'outdoor' | 'project'>): boolean {
+  if (p.outdoor === false) return false;
+  if (p.outdoor == null && p.project?.outdoor === false) return false;
+  return true;
+}
+
+/**
+ * The spots of a day still ahead: each performance that may be outdoors,
+ * its load-in and its show once; each road leg's ends.
  */
 export function daySpots(points: readonly AgendaPoint[], nowMs: number): WeatherSpot[] {
   const out: WeatherSpot[] = [];
@@ -197,7 +209,7 @@ export function daySpots(points: readonly AgendaPoint[], nowMs: number): Weather
       const row = p.ref.row as PerformanceEvent;
       if (seen.has(row.id)) continue;
       seen.add(row.id);
-      out.push(...performanceSpots(row, p.tz));
+      if (mayBeOutdoor(row)) out.push(...performanceSpots(row, p.tz));
     } else if (p.what.of === 'stage') {
       out.push(...legSpots(p.what.stage, p.tz));
     }

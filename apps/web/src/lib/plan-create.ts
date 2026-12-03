@@ -57,6 +57,8 @@ export const PERF_FEEDS = [
   'performance-ordinal',
   'tour-past-performances',
   'season-record-performances',
+  // Hoy's weather (216): «al aire libre» or the running order changed.
+  'hoy-weather',
 ] as const;
 
 export async function invalidatePerformanceFeeds(client: Client): Promise<void> {

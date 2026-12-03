@@ -36,7 +36,7 @@
    * this file words and draws. It follows the scope (§ 13): the page hands it
    * the scoped rows, and the line under it counts what of yours stays out.
    */
-  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+  import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
   import SlideAct from '$lib/components/SlideAct.svelte';
@@ -757,19 +757,30 @@
   let wxSpots = $derived(wxRead ? daySpots(wxRead.day?.points ?? [], now.getTime()) : []);
   let wxPerfIds = $derived([...new Set(wxSpots.filter((s) => s.kind !== 'road').map((s) => s.ref))].sort());
   let wxLegIds = $derived([...new Set(wxSpots.filter((s) => s.kind === 'road').map((s) => s.ref))].sort());
+  /* One answer per performance and per leg, kept half an hour on its own
+     key (review 11): a leg that ends, or a performance added, asks only what
+     is new, and the line keeps what it said meanwhile (no flicker). Any edit
+     of a performance, a show or a trip invalidates `hoy-weather`
+     (`PERF_FEEDS`, `DATE_FEED_KEYS`). */
+  const wxClient = useQueryClient();
+  const WX_STALE = 30 * 60_000;
+  const wxOne = <T,>(key: readonly unknown[], url: string): Promise<T | null> =>
+    wxClient
+      .fetchQuery({ queryKey: ['hoy-weather', ...key, locale], staleTime: WX_STALE, retry: false, meta: { persist: false }, queryFn: ({ signal }) => fetchJSON<T>(url, signal) })
+      .catch(() => null);
   const wxQuery = createQuery(
     ownedStore(() => ({
       queryKey: ['hoy-weather', wxPerfIds.join(','), wxLegIds.join(',')] as const,
       enabled: settled && online && wxPerfIds.length + wxLegIds.length > 0,
-      staleTime: 30 * 60_000,
+      staleTime: WX_STALE,
       refetchInterval: 60 * 60_000,
       retry: false,
+      placeholderData: keepPreviousData,
       meta: { persist: false },
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const ask = <T,>(url: string) => fetchJSON<T>(url, signal).catch(() => null);
+      queryFn: async () => {
         const [perfs, legs] = await Promise.all([
-          Promise.all(wxPerfIds.map((id) => ask<PerformanceWeather>(`/api/performances/${id}/weather?lang=${locale}`))),
-          Promise.all(wxLegIds.map((id) => ask<StageWeather>(`/api/travel-stages/${id}/weather?lang=${locale}`))),
+          Promise.all(wxPerfIds.map((id) => wxOne<PerformanceWeather>(['performance', id], `/api/performances/${id}/weather?lang=${locale}`))),
+          Promise.all(wxLegIds.map((id) => wxOne<StageWeather>(['stage', id], `/api/travel-stages/${id}/weather?lang=${locale}`))),
         ]);
         return {
           perfs: Object.fromEntries(wxPerfIds.map((id, i) => [id, perfs[i] ?? null])),

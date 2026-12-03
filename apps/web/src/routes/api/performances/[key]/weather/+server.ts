@@ -3,8 +3,9 @@
  *
  * The forecast where a performance «al aire libre» happens, for Hoy's line
  * («Lluvia a las 14h en la carga»): `outdoor` is the one rule
- * (`$lib/outdoor`); when it is false, or the performance is not within the
- * next two days, or its place is not known, `hours` is null and MET Norway
+ * (`$lib/outdoor`), read for a bolo guest too (`outdoorFor`); when the
+ * performance is not within the next two days, or not outdoors, or its
+ * place is not known, `hours` is null and MET Norway
  * is not asked. The place is `placeOf`, the
  * sun view's; the forecast, `$lib/server/weather` (the Worker's cache per
  * point, as MET Norway's terms ask).
@@ -21,13 +22,12 @@ import { isUuid } from '$lib/server/performance-bundle';
 import { PostgrestError, pgGet, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { json } from '$lib/server/http';
-import { PLACE_SELECT, placeOf, type PlaceRow } from '$lib/server/performance-place';
+import { outdoorFor, PLACE_SELECT, placeOf, type PlaceRow } from '$lib/server/performance-place';
 import { forecast } from '$lib/server/weather';
 import { workerCache } from '$lib/server/maps/call';
-import { isOutdoor } from '$lib/outdoor';
 import type { PerformanceWeather } from '$lib/weather';
 
-type Row = PlaceRow & { performed_at: string; outdoor: boolean | null; project: { outdoor: boolean | null } | null };
+type Row = PlaceRow & { performed_at: string; outdoor: boolean | null; project_id: string | null; project: { outdoor: boolean | null } | null };
 
 const DAY = 86_400_000;
 
@@ -44,7 +44,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     let row: Row | undefined;
     try {
       const { data } = await pgGet<Row>(env, 'performance', jwt, {
-        search: new URLSearchParams({ select: `${PLACE_SELECT},performed_at,outdoor,project:project_id(outdoor)`, id: `eq.${params.key}`, deleted_at: 'is.null', limit: '1' }),
+        search: new URLSearchParams({ select: `${PLACE_SELECT},performed_at,outdoor,project_id,project:project_id(outdoor)`, id: `eq.${params.key}`, deleted_at: 'is.null', limit: '1' }),
       });
       row = data[0];
     } catch (err) {
@@ -52,11 +52,11 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
       throw err;
     }
     if (!row) return json({ error: 'not_found' }, 404);
-    if (!isOutdoor(row, row.project)) return json(none);
-    // Only the next two days (and today's, whatever the zone): never a forecast for a far date.
+    // Only the next two days (and today's, whatever the zone): never a forecast for a far date, nor a read for it.
     const day = Date.parse(`${row.performed_at}T12:00:00Z`);
     const now = Date.now();
-    if (!Number.isFinite(day) || day < now - DAY || day > now + 2.5 * DAY) return json({ ...none, outdoor: true });
+    if (!Number.isFinite(day) || day < now - DAY || day > now + 2.5 * DAY) return json(none);
+    if (!(await outdoorFor(row, platform.env))) return json(none);
     const place = await placeOf(row, { platform, jwt, lang });
     if (!place.point) return json({ ...none, outdoor: true });
     const hours = await forecast({ fetch, cache: workerCache(platform), contact: platform.env.MET_NORWAY_CONTACT }, place.point, now);

@@ -44,3 +44,36 @@ export async function placeOf(row: PlaceRow, o: { platform: App.Platform; jwt: s
   const got = await locateFirst(setup, [address, town], o.lang);
   return got ? { point: got.point, from: got.i === 0 ? 'address' : 'city' } : { point: null, from: null };
 }
+
+/**
+ * WHETHER A PERFORMANCE IS OUTDOORS, for the session that just read it (216,
+ * review 15). The guest of a bolo reads the performance but not its show
+ * (RLS): `project` comes null, and a street performance that follows its
+ * show (`outdoor` null) would read «not outdoor». Then the Worker reads the
+ * show's one flag with the service role, for the performance the session's
+ * JWT already read, and nothing else of the show. Without the service key,
+ * or when that read fails: the performance's own word, else no; never kept,
+ * so the next open asks again.
+ */
+export async function outdoorFor(
+  row: { outdoor: boolean | null; project_id: string | null; project: { outdoor: boolean | null } | null },
+  env: { PUBLIC_SUPABASE_URL: string; SUPABASE_SERVICE_ROLE_KEY?: string },
+  fetchFn: typeof fetch = fetch,
+): Promise<boolean> {
+  if (row.outdoor != null) return row.outdoor;
+  if (row.project) return row.project.outdoor ?? false;
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key || !row.project_id) return false;
+  try {
+    const url = new URL('/rest/v1/project', env.PUBLIC_SUPABASE_URL);
+    url.search = new URLSearchParams({ id: `eq.${row.project_id}`, select: 'outdoor', limit: '1' }).toString();
+    const res = await fetchFn(url.toString(), {
+      headers: { apikey: key, accept: 'application/json', ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}) },
+    });
+    if (!res.ok) return false;
+    const rows = (await res.json()) as { outdoor?: boolean | null }[];
+    return rows[0]?.outdoor === true;
+  } catch {
+    return false;
+  }
+}

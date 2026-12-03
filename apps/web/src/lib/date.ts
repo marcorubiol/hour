@@ -145,6 +145,8 @@ const DATE_FEED_KEYS = [
   ['line-dates'],
   ['desk-dates'],
   ['performance-trips'],
+  // Hoy's weather (216): a road leg's hours or ends changed.
+  ['hoy-weather'],
 ] as const;
 
 /**
