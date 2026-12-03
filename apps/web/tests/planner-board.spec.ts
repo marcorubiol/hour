@@ -123,6 +123,10 @@ test.describe('the board (ADR-336)', () => {
       const piece = page.locator('.rt__piece').first();
       await expect(piece.locator('[data-testid="agenda-stop"], [data-testid="agenda-tour"]').first()).toBeVisible();
       expect((await piece.boundingBox())!.y, 'the piece did not open under its tramo').toBeGreaterThan(box.y);
+      // What is open is marked once, the door touched (revisión 228, H4), and it is in view.
+      await expect(page.locator('.rt__door--on')).toHaveCount(1);
+      await expect(tramo).toHaveClass(/rt__door--on/);
+      await expect(piece).toBeInViewport();
       await tramo.click();
       await expect(page.locator('.rt__piece')).toHaveCount(0);
       await ctx.close();
@@ -146,6 +150,29 @@ test.describe('the board (ADR-336)', () => {
         for (const r of c.rings) expect(r, 'a clash in colour alone').not.toBe('none');
       }
     }
+  });
+
+  test('AT 390 THE PHRASE NEVER GOES UNDER ITS MINIMUM; «+N» CHANGES WHICH LINES ARE SEEN, NOT HOW MANY (revisión 228, H2)', async ({ browser }) => {
+    const { ctx, page } = await phonePage(browser);
+    await board(page, '&scope=s:playwright&lanes=person');
+    const sayMin = () =>
+      page.evaluate(() => Math.min(...[...document.querySelectorAll<HTMLElement>('[data-testid="route-row"]:not(.rt__row--today) .rt__say')].map((e) => e.getBoundingClientRect().width)));
+    expect(await sayMin()).toBeGreaterThanOrEqual(149.5);
+    const heads = () => page.getByTestId('board-head').evaluateAll((hs) => hs.map((h) => h.getAttribute('title')));
+    const before = await heads();
+    if (await page.getByTestId('board-more').count()) {
+      await page.getByTestId('board-more').click();
+      const after = await heads();
+      expect(after.length).toBeLessThanOrEqual(before.length);
+      expect(after.some((n) => before.includes(n)), 'the «+N» added lines instead of changing them').toBe(false);
+      expect(await sayMin()).toBeGreaterThanOrEqual(149.5);
+    }
+    // The columns do not move while the reader scrolls into another month (H1).
+    const still = await heads();
+    await page.evaluate(() => window.scrollBy(0, 2000));
+    await page.waitForTimeout(400);
+    expect(await heads()).toEqual(still);
+    await ctx.close();
   });
 
   test('FACES ONLY IN THE HEADS, NEVER IN A 19 PX ROW (rule 7), WITH «QUIÉN FALTA» ON', async ({ browser }) => {
