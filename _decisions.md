@@ -11089,7 +11089,7 @@ ya usa los dos.
 8. **La puesta de sol no va en la pieza:** la vista del sol de la ficha (ADR-328) ya la dice donde se decide dónde
    montar; en Hoy sería una segunda cosa que leer.
 
-## [2026-12-03] ADR-334 · El Tablero son rutas en paralelo, también en el móvil (tarea 228; enmienda ADR-095 § 1 y § 2, ADR-123 § 6, ADR-231 § 3, ADR-249 a 251 y la tarea 162; sigue a ADR-332 § 5)
+## [2026-12-03] ADR-336 · El Tablero son rutas en paralelo, también en el móvil (tarea 228; enmienda ADR-095 § 1 y § 2, ADR-123 § 6, ADR-231 § 3, ADR-249 a 251 y la tarea 162; sigue a ADR-332 § 5)
 
 **Contexto.** El Tablero era la única vista del Planificador sin rehacer tras ADR-332 y solo existía en escritorio:
 carriles horizontales por espectáculo o por persona, una ficha por evento. En el móvil `?view=board` caía en la Agenda
