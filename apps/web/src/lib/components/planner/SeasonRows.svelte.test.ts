@@ -168,6 +168,57 @@ describe('SeasonRows (221, ADR-332 § 7)', () => {
     expect(container.querySelectorAll('.mark__stage')).toHaveLength(24);
   });
 
+  it('draws each company its own layers, today over a tour or a closed day, and pads February', () => {
+    const model = buildSeasonRows({
+      year: 2026,
+      todayIso: '2026-12-03',
+      viewerTz: 'Europe/Madrid',
+      workspaces: [WS_A, WS_B],
+      performances: [
+        perf({ id: 'p1', performed_at: '2026-12-03', status: 'confirmed', workspace_id: 'ws-a' }),
+        perf({ id: 'p2', performed_at: '2026-12-19', status: 'confirmed', workspace_id: 'ws-b', city: 'Lleida' }),
+      ],
+      dates: [],
+      tourDaysByCompany: new Map([['ws-a', new Set(['2026-12-02', '2026-12-03', '2026-12-04'])]]),
+      closedDaysByCompany: new Map([['ws-b', new Set(['2026-12-03', '2027-02-28'])]]),
+      clashDaysByCompany: new Map([['ws-b', new Set(['2026-12-19'])]]),
+    });
+    const { container } = render(SeasonRows, {
+      props: { model, locale: 'es', onMonth: vi.fn(), onDay: vi.fn() },
+    });
+
+    const rowsOf = (ym: string) =>
+      [...container.querySelector(`[data-season-month="${ym}"]`)!.querySelectorAll('.season__row')].map((r) => ({
+        cells: [...r.querySelectorAll<HTMLButtonElement>('button.season__cell')],
+        pads: r.querySelectorAll('.season__cell--pad').length,
+      }));
+    const [a, b] = rowsOf('2026-12');
+
+    // Today is the filled piece in both rows, and still says what lies under it.
+    const todayA = a!.cells[2]!;
+    expect(todayA.classList.contains('season__cell--today')).toBe(true);
+    expect(todayA.classList.contains('season__cell--tour')).toBe(true);
+    expect(todayA.classList.contains('season__cell--confirmed')).toBe(true);
+    expect(todayA.getAttribute('aria-label')).toMatch(/gira/i);
+    const todayB = b!.cells[2]!;
+    expect(todayB.classList.contains('season__cell--today')).toBe(true);
+    expect(todayB.classList.contains('season__cell--closed')).toBe(true);
+    expect(todayB.getAttribute('aria-label')).toContain('compañía cerrada');
+
+    // One company's layer never leaks into the other's row.
+    expect(b!.cells[2]!.classList.contains('season__cell--tour')).toBe(false);
+    expect(a!.cells[2]!.classList.contains('season__cell--closed')).toBe(false);
+    expect(b!.cells[18]!.classList.contains('season__cell--clash')).toBe(true);
+    expect(a!.cells[18]!.classList.contains('season__cell--clash')).toBe(false);
+
+    // February: 28 days and three pads per row, the closure on its last day.
+    for (const row of rowsOf('2027-02')) {
+      expect(row.cells).toHaveLength(28);
+      expect(row.pads).toBe(3);
+    }
+    expect(rowsOf('2027-02')[1]!.cells[27]!.classList.contains('season__cell--closed')).toBe(true);
+  });
+
   it('shows the empty message when there are no companies', () => {
     const model = buildSeasonRows({
       year: 2026,

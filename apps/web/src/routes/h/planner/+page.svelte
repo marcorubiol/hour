@@ -173,6 +173,7 @@
     createPlannerFeeds,
     monthSeedWindow,
     primeAgendaWindow,
+    seasonAvailabilityQueryOptions,
   } from '$lib/planner-feeds.svelte';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import PlannerStatus from '$lib/components/planner/PlannerStatus.svelte';
@@ -180,7 +181,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { seasonAt, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart } from '$lib/season-start.svelte';
-  import { buildSeasonRows } from '$lib/season-rows';
+  import { buildSeasonRows, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
@@ -856,6 +857,13 @@
     for (const l of scope.lines) allowed.add(l.workspaceId);
     return all.filter((w) => allowed.has(w.id));
   });
+  // The Season's closures: the Desk's season feed (same key and shape, ADR-117),
+  // over the twelve months on screen.
+  const seasonBlocksQuery = createQuery(
+    ownedStore(() => seasonAvailabilityQueryOptions(activeSeason.start, activeSeason.end, view === 'season')),
+  );
+  let seasonPerfs = $derived(($seasonPerfQuery.data?.items ?? []).filter(perfInScope));
+  let seasonDates = $derived(($seasonDatesQuery.data?.items ?? []).filter(dateInScope));
   let seasonModel = $derived(
     buildSeasonRows({
       year: seasonYear,
@@ -864,8 +872,18 @@
       viewerTz,
       calm: calm.on,
       workspaces: seasonWorkspaces,
-      performances: ($seasonPerfQuery.data?.items ?? []).filter(perfInScope),
-      dates: ($seasonDatesQuery.data?.items ?? []).filter(dateInScope),
+      performances: seasonPerfs,
+      dates: seasonDates,
+      // The tray is what is drawn: calm keeps a tour of options out with them.
+      tourDaysByCompany: seasonTourDays({
+        performances: seasonPerfs.filter(perfDrawn),
+        dates: seasonDates.filter(dateDrawn),
+        viewerTz,
+        tourLines,
+      }),
+      closedDaysByCompany: shows('planner', 'blackouts', calm.on)
+        ? seasonClosedDays($seasonBlocksQuery.data?.items ?? [])
+        : undefined,
     }),
   );
 

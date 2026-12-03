@@ -237,7 +237,7 @@
     .season--multi .season__days,
     .season__group {
       display: grid;
-      grid-template-columns: var(--season-month-col) var(--season-co-col) repeat(31, minmax(0, 1fr)) var(--season-counts-col);
+      grid-template-columns: var(--season-month-col) [rows-start] var(--season-co-col) repeat(31, minmax(0, 1fr)) [rows-end] var(--season-counts-col);
       align-items: center;
     }
 
@@ -322,7 +322,7 @@
     }
 
     .season__rows {
-      grid-column: 2 / 34;
+      grid-column: rows;
       display: grid;
       /* Same-cascade fallback before subgrid. */
       grid-template-columns: var(--season-co-col) repeat(31, minmax(0, 1fr));
@@ -368,7 +368,7 @@
     }
 
     .season__counts--group {
-      grid-column: 34;
+      grid-column: rows-end / -1;
       align-self: center;
     }
 
@@ -518,7 +518,7 @@
 
       .season--multi .season__days,
       .season__group {
-        grid-template-columns: var(--season-month-col) var(--season-co-col) repeat(31, minmax(0, 1fr));
+        grid-template-columns: var(--season-month-col) [rows-start] var(--season-co-col) repeat(31, minmax(0, 1fr)) [rows-end];
       }
 
       .season__dnum {

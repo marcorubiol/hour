@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { buildSeasonRows, type SeasonDaysByCompany } from './season-rows';
+import { buildSeasonRows, seasonClosedDays, seasonTourDays, type SeasonDaysByCompany } from './season-rows';
 import type { DateEvent, PerformanceEvent } from './month-events';
 
 const WS_A = { id: 'ws-a', slug: 'muk', name: 'MUK', accent: 'blue' };
@@ -63,14 +63,11 @@ describe('buildSeasonRows (162, 221)', () => {
     expect(dec.days[1]!.isPast).toBe(true);
     expect(dec.days[2]!.isToday).toBe(true);
     expect(dec.days[2]!.isPast).toBe(false);
-    expect(dec.days[2]!.showOnPhone).toBe(true);
     expect(dec.days[3]!.isPast).toBe(false);
     // 2026-12-05 is Saturday
     expect(dec.days[4]!.isWeekend).toBe(true);
-    expect(dec.days[4]!.showOnPhone).toBe(true);
     // 2026-12-02 is Wednesday
     expect(dec.days[1]!.isWeekend).toBe(false);
-    expect(dec.days[1]!.showOnPhone).toBe(false);
 
     // Optional layers default to empty without breaking
     expect(dec.rows[0]!.tour.size).toBe(0);
@@ -254,5 +251,54 @@ describe('buildSeasonRows (162, 221)', () => {
 
     expect([...decA.clashes]).toEqual([19]);
     expect([...decB.clashes]).toEqual([20]);
+  });
+
+  describe('seasonTourDays: the tray from the tour rule (planTours)', () => {
+    const tourLines = [{ id: 'l-gira', name: 'Gira de invierno', projectId: 'p-1' }];
+
+    test('a tour line with shows in two cities fills its company first to last, a loose show none', () => {
+      const out = seasonTourDays({
+        viewerTz: 'Europe/Madrid',
+        tourLines,
+        performances: [
+          perf({ id: 't1', performed_at: '2026-12-04', status: 'confirmed', workspace_id: 'ws-a', city: 'Zaragoza', line_id: 'l-gira' }),
+          perf({ id: 't2', performed_at: '2026-12-06', status: 'hold', workspace_id: 'ws-a', city: 'Huesca', line_id: 'l-gira' }),
+          perf({
+            id: 'solo',
+            performed_at: '2026-12-20',
+            status: 'confirmed',
+            workspace_id: 'ws-b',
+            city: 'Sevilla',
+            project: { id: 'p-2', slug: 'otro', name: 'Otro', workspace_id: 'ws-b' },
+          }),
+        ],
+        dates: [dateRow({ id: 'v1', starts_at: '2026-12-05T00:00:00Z', workspace_id: 'ws-a', destination_city: 'Huesca', line_id: 'l-gira' })],
+      });
+      expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-04', '2026-12-05', '2026-12-06']);
+      expect(out.has('ws-b')).toBe(false);
+    });
+
+    test('a cancelled show makes no tour', () => {
+      const out = seasonTourDays({
+        viewerTz: 'Europe/Madrid',
+        tourLines,
+        performances: [
+          perf({ id: 't1', performed_at: '2026-12-04', status: 'confirmed', workspace_id: 'ws-a', city: 'Zaragoza', line_id: 'l-gira' }),
+          perf({ id: 't2', performed_at: '2026-12-05', status: 'cancelled', workspace_id: 'ws-a', city: 'Huesca', line_id: 'l-gira' }),
+        ],
+        dates: [],
+      });
+      expect(out.size).toBe(0);
+    });
+  });
+
+  test('seasonClosedDays: only firm company blocks, every day of them, by company', () => {
+    const out = seasonClosedDays([
+      { workspace_id: 'ws-a', person_id: null, starts_on: '2026-12-30', ends_on: '2027-01-01', certainty: 'unavailable' },
+      { workspace_id: 'ws-a', person_id: null, starts_on: '2027-02-10', ends_on: '2027-02-10', certainty: 'tentative' },
+      { workspace_id: 'ws-b', person_id: 'pau', starts_on: '2026-12-19', ends_on: '2026-12-19', certainty: 'unavailable' },
+    ]);
+    expect([...(out.get('ws-a') ?? [])]).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
+    expect(out.has('ws-b')).toBe(false);
   });
 });
