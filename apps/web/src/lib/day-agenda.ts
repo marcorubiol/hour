@@ -364,8 +364,8 @@ export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
 }
 
 /**
- * THE LINE OF NOW (tarea 210): where in the day's rows a 1 px line of ink
- * says «now». Inside the point you are in, in proportion to the time gone of
+ * THE LINE OF NOW (tarea 210): where in the day's rows a short mark of ink
+ * on the rail says «now» (never across the words, review of 02-12). Inside the point you are in, in proportion to the time gone of
  * its `from`..`to` (`at`, 0 to 1, read as a share of its row); free between
  * two points, on the edge of the next one (`at` 0). A row's time ends where
  * the next row's begins. Before the day starts or once it is over, none:
@@ -374,6 +374,10 @@ export function agendaNow(input: PulseInputRows, now: Date): AgendaNow {
  */
 export function nowMark(a: Pick<DayAgenda, 'points' | 'current' | 'next' | 'past'>, now: Date): { index: number; at: number } | null {
   const t = now.getTime();
+  const cur = a.current !== null ? a.points[a.current] : null;
+  // An all-day row in course (a day off, a residency) is where you are, not
+  // what you are doing: the line waits on the edge of the next timed row.
+  if (cur && !cur.at) return a.next !== null ? { index: a.next, at: 0 } : null;
   if (a.current !== null) {
     const p = a.points[a.current];
     // Its row ends where the next row begins: a load-in runs to the

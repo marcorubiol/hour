@@ -412,3 +412,13 @@ describe('the line of now (tarea 210)', async () => {
     expect(nowMark(dayAgenda(input, DAY, at('06:00')), at('06:00'))).toBeNull();
   });
 });
+
+describe('the line of now, review of 02-12 (tarea 210)', async () => {
+  const { nowMark } = await import('./day-agenda');
+  test('an all-day row in course: the line waits on the edge of the next timed row', () => {
+    const off = { performances: [], dates: [date({ id: 'off', all_day: true, starts_at: `${DAY}T00:00:00Z`, ends_at: null }), date({ id: 'b', starts_at: iso('13:00'), ends_at: iso('14:00') })], viewerTz: TZ };
+    const a = dayAgenda(off, DAY, at('10:00'));
+    expect(a.points[a.current!]?.at).toBeNull();
+    expect(nowMark(a, at('10:00'))).toEqual({ index: a.next, at: 0 });
+  });
+});
