@@ -45,6 +45,8 @@ export interface TourMark {
   label: string | null;
   /** Where it is, when the row knows it (a hotel's pin, ADR-270): never guessed. */
   point?: Point | null;
+  /** The tour line the row itself names (`line:<id>`); a row without one joins its project's lines without owning them. */
+  line?: string | null;
 }
 
 export interface TourStripDay {
@@ -129,6 +131,7 @@ export function tourMarks(
     return [project, ...(linesOfProject.get(projectId) ?? [])];
   };
 
+  const own = (lineId: string | null | undefined) => (lineId && lineById.has(lineId) ? `line:${lineId}` : null);
   const marks: TourMark[] = [];
   for (const r of pulseRows(input)) {
     const project = r.row.project;
@@ -137,7 +140,7 @@ export function tourMarks(
       const p = r.row;
       const keys = keysOf(p.line_id, project?.id);
       if (keys.length === 0) continue;
-      marks.push({ day: p.performed_at.slice(0, 10), keys, kind: 'performance', label: clean(p.city) ?? clean(p.venue?.city) ?? clean(p.venue_name) });
+      marks.push({ day: p.performed_at.slice(0, 10), keys, kind: 'performance', label: clean(p.city) ?? clean(p.venue?.city) ?? clean(p.venue_name), line: own(p.line_id) });
       continue;
     }
     const d = r.row;
@@ -147,7 +150,7 @@ export function tourMarks(
     const travel = d.kind === 'travel_day' || Boolean(d.stages?.length);
     const kind: TourMark['kind'] = travel ? 'travel' : d.kind === 'day_off' ? 'off' : 'date';
     const label = travel ? (clean(d.destination_city) ?? clean(d.city)) : (clean(d.city) ?? clean(d.title) ?? clean(d.venue_name));
-    for (const day of dateDays(d, d.venue?.timezone || input.viewerTz)) marks.push({ day, keys, kind, label });
+    for (const day of dateDays(d, d.venue?.timezone || input.viewerTz)) marks.push({ day, keys, kind, label, line: own(d.line_id) });
   }
   for (const s of opts.stays ?? []) {
     const keys = keysOf(null, s.project_id);
@@ -207,14 +210,20 @@ export function tourStrip(
   const near = marks.filter((m) => Math.abs(dayDiff(m.day, today)) <= TOUR_REACH);
   const byKey = new Map<string, Set<string>>();
   for (const m of near) for (const k of m.keys) byKey.set(k, (byKey.get(k) ?? new Set()).add(m.day));
+  // A tour line is a tour only with a day of its own: rows without a line
+  // join every tour line of their project, and alone they would make an
+  // old line (last winter's) a tour again.
+  const owned = new Map<string, Set<string>>();
+  for (const m of near) if (m.line) owned.set(m.line, (owned.get(m.line) ?? new Set()).add(m.day));
+
 
   // Inside a tour today; else (213b) one that ended yesterday, one day more.
   const yesterday = addDaysIso(today, -1);
   let closed = false;
-  let best = bestRun(byKey, today);
+  let best = bestRun(byKey, owned, today);
   if (!best) {
     if (living < today) return null;
-    best = bestRun(byKey, yesterday, true);
+    best = bestRun(byKey, owned, yesterday, true);
     closed = true;
   }
   if (!best) return null;
@@ -276,12 +285,16 @@ export function tourStrip(
   return focusTourDay(strip, focus);
 }
 
-/** The longest run of two marked days or more holding `day` (or, `ending`, ending on it). */
-function bestRun(byKey: ReadonlyMap<string, Set<string>>, day: string, ending = false) {
+/**
+ * The longest run of two marked days or more holding `day` (or, `ending`,
+ * ending on it). A line's run needs one day of its own (`owned`).
+ */
+function bestRun(byKey: ReadonlyMap<string, Set<string>>, owned: ReadonlyMap<string, Set<string>>, day: string, ending = false) {
   let best: { key: string; first: string; last: string; marked: number } | null = null;
   for (const [key, set] of byKey) {
     const run = runAround([...set].sort(), day);
     if (!run || run.marked < 2 || (ending && run.last !== day)) continue;
+    if (key.startsWith('line:') && ![...(owned.get(key) ?? [])].some((d) => d >= run.first && d <= run.last)) continue;
     const span = dayDiff(run.last, run.first);
     const bestSpan = best ? dayDiff(best.last, best.first) : -1;
     const better =

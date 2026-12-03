@@ -199,6 +199,23 @@ describe('what counts as the tour', () => {
   });
 });
 
+describe('a tour line needs a day of its own', () => {
+  test('rows without a line never make last winter’s line a tour again', () => {
+    const winter: TourLine = { id: 'ln-hivern', name: 'Gira d’hivern', projectId: 'pr-gota' };
+    const s = strip(
+      [perf('2026-11-27', { line_id: 'ln-otono' }), perf(TODAY, { line_id: 'ln-otono' }), perf('2026-11-29', { line_id: 'ln-otono' })],
+      // A residency without a line, one day longer than the tour: it alone used to make the winter line win.
+      [date('2026-11-26', { kind: 'residency' as DateEvent['kind'], ends_at: '2026-11-29T00:00:00Z', city: 'Lisboa' })],
+      { tourLines: [winter, TOUR] },
+    )!;
+    expect(s.key).toBe('line:ln-otono');
+    expect(s.name).toBe('Gira de otoño');
+    // Alone, rows without a line are the project's tour, not a line's.
+    const p = strip([perf('2026-11-27'), perf(TODAY)], [], { tourLines: [winter] })!;
+    expect(p.key).toBe('project:pr-gota');
+  });
+});
+
 describe('fourteen days at most', () => {
   test('a long tour is windowed with today in view, leaning forward', () => {
     const shows = Array.from({ length: 27 }, (_, i) => perf(new Date(Date.UTC(2026, 10, 15 + i)).toISOString().slice(0, 10)));
