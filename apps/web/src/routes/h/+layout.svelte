@@ -6,8 +6,8 @@
    * builder — the manual pin UI (card chips, breadcrumb pin, ScopeStrip)
    * died 2026-07-17. Applying a scope from a non-lens surface lands on /h/today.
    * The top bar is the field · the sections (LensSwitcher, ADR-140, against
-   * the right edge since the 20-10 amendment). The account menu and the
-   * presence live at the foot of the rail. On a phone there is no rail: the
+   * the right edge since the 20-10 amendment). You (the account menu and the
+   * presence) close the field, at every width (tarea 227). On a phone there is no rail: the
    * bar is one row, the clock with the date and calm (ADR-303); what you see,
    * the field with you at its end, and the «+» are the thumb's island over
    * the bar of sections at the foot (ADR-305, ADR-306). The clock is the way home: Hoy
@@ -33,7 +33,6 @@
   import { onDestroy, onMount, untrack } from 'svelte';
   import { ownedStore } from '$lib/owned-store.svelte';
   import SettingsNav from '$lib/components/SettingsNav.svelte';
-  import PresenceBadge from '$lib/components/PresenceBadge.svelte';
   import BrandMark from '$lib/components/BrandMark.svelte';
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
@@ -933,6 +932,19 @@
   >
 {/snippet}
 
+<!-- YOU, AT THE END OF THE FIELD (ADR-306, tarea 227): one face at every
+     width, its menu down from the bar's field and up from the island. -->
+{#snippet face(direction: 'up' | 'down')}
+  <AccountMenu
+    {workspaceSlug}
+    {menuWorkspaceSlug}
+    {inSettings}
+    {rememberWorkingScope}
+    {direction}
+    presence={networkPresence?.count ?? null}
+  />
+{/snippet}
+
 <!-- Tab close / hard navigation away: the working combo registers before
      the page dies (remember() persists synchronously to localStorage). -->
 <svelte:window onpagehide={() => rememberWorkingScope()} onkeydown={onPaletteKey} />
@@ -981,7 +993,9 @@
             />
           </span>
           <div class="shell__search">
-            <ShellField onopen={openPaletteFresh} />
+            <ShellField onopen={openPaletteFresh}>
+              {#snippet trail()}{@render face('down')}{/snippet}
+            </ShellField>
           </div>
           {@render addButton()}
         </div>
@@ -1005,19 +1019,7 @@
     </header>
 
     {#if !phone.current && scopeRail.component}
-      <scopeRail.component {clockNow} {clockTime} {inSettings}>
-        {#snippet me()}
-          <AccountMenu
-            {workspaceSlug}
-            {menuWorkspaceSlug}
-            {inSettings}
-            {rememberWorkingScope}
-            direction="up"
-            align="start"
-          />
-          <PresenceBadge count={networkPresence?.count ?? null} />
-        {/snippet}
-      </scopeRail.component>
+      <scopeRail.component {clockNow} {clockTime} {inSettings} />
     {/if}
 
     {#if inSettings}
@@ -1086,18 +1088,7 @@
               isle
             />
           {/snippet}
-          {#snippet trail()}
-            <AccountMenu
-              {workspaceSlug}
-              {menuWorkspaceSlug}
-              {inSettings}
-              {rememberWorkingScope}
-              direction="up"
-              align="end"
-              presence={networkPresence?.count ?? null}
-              isle
-            />
-          {/snippet}
+          {#snippet trail()}{@render face('up')}{/snippet}
         </ShellField>
         {@render addButton()}
       </div>
@@ -1327,7 +1318,7 @@
     /* Search · sections (ADR-140, enmienda del 20-10). The search opens the
        bar on the page's left edge and gives way first; the sections keep
        their whole width against the right edge, so their box is the same on
-       every page. You live at the foot of the rail. */
+       every page. You live at the field's end (tarea 227). */
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas: 'lead lenses';
     align-items: center;

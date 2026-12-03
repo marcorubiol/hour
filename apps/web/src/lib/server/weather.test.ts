@@ -44,7 +44,7 @@ function memCache() {
 
 afterEach(() => vi.restoreAllMocks());
 
-describe('MET Norway from the Worker (216, ADR-333)', () => {
+describe('MET Norway from the Worker (216, ADR-335)', () => {
   test('the complete endpoint, two decimals (their limit is four), and an identifying User-Agent', () => {
     const url = new URL(forecastUrl(roundPoint({ lat: 41.98234, lng: 2.82411 })));
     expect(`${url.origin}${url.pathname}`).toBe(MET_FORECAST);

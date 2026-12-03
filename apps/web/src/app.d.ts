@@ -88,7 +88,7 @@ declare global {
     /** `tomtom` | `google` | `none`; sin él, el primero con clave. */
     MAPS_ROUTE_PROVIDER?: string;
     /**
-     * El tiempo de Hoy (216, ADR-333): MET Norway no pide clave, pide un
+     * El tiempo de Hoy (216, ADR-335): MET Norway no pide clave, pide un
      * User-Agent que identifique la app. Lleva el sitio de Hour; con esta
      * variable (no secreta) añade un contacto genérico del proyecto, nunca
      * uno personal. Sólo la lee $lib/server/weather.ts.

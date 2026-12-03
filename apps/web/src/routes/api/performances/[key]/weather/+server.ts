@@ -1,5 +1,5 @@
 /**
- * GET /api/performances/:id/weather → `{ outdoor, hours }` (216, ADR-333).
+ * GET /api/performances/:id/weather → `{ outdoor, hours }` (216, ADR-335).
  *
  * The forecast where a performance «al aire libre» happens, for Hoy's line
  * («Lluvia a las 14h en la carga»): `outdoor` is the one rule

@@ -1,5 +1,5 @@
 /**
- * MET Norway's Locationforecast 2.0, from the Worker only (216, ADR-333).
+ * MET Norway's Locationforecast 2.0, from the Worker only (216, ADR-335).
  * The browser never calls it and never sends where it is: the point is the
  * venue's (or a leg's end), rounded to two decimals (about a kilometre),
  * which is also the cache's key, so every company playing the same square

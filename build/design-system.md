@@ -212,6 +212,9 @@ está, Ajustes, la ayuda, el tema). El menú de la ficha es solo «Qué ves». A
 cápsula y el «+» dibujados a 40, la ficha a 28, ceñida a sus casillas y en un papel un paso más oscuro que la cápsula
 (`--isle-chip-bg`) (ADR-313). Sin raya encima: un velo corto que no guarda sitio. Al buscar, la cápsula
 se abre en campo al pie, encima del teclado, y el «+» pasa a ×.
+En escritorio tu cara es la misma pieza y cierra el campo «Buscar en todo» de la barra (tarea 227): «⌘K» va antes
+(desde 75 rem; por debajo se va para no quitarle sitio a qué ves), la cara es lo último, el foco pasa del campo a la
+cara, y su menú abre hacia abajo pegado a su borde final, sin tapar el «+». El pie del raíl queda vacío.
 **El menú, la leyenda (ADR-313):** la compañía con su tarima, en minúscula, peso 500 y tinta de título; escalera
 exacta (cada nivel empieza donde empieza el texto del de arriba: un paso es una casilla y `--pick-name-gap`, 8 px); filas
 de 44 dibujadas en el móvil (32 en el escritorio) y una raya entre compañías. Lo elegido, en papel elevado con su raya y

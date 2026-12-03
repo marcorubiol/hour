@@ -1,9 +1,11 @@
 <script lang="ts">
   /**
-   * The account menu: your monogram, and your rows (`AccountItems`). At the
-   * foot of the desktop rail, and on a phone at the end of the island's
-   * capsule (`isle`, ADR-306): drawn at --control-size-xs with the finger's
-   * 44px, the presence dot back on it, its menu up and against its edge.
+   * YOUR FACE: your monogram at the end of the search field, and your rows
+   * (`AccountItems`). One piece at every width (tarea 227): on a phone at
+   * the end of the island's capsule, its menu up (ADR-306); beside the rail
+   * at the end of the bar's field, its menu down. Drawn at
+   * --control-size-xs with the finger's 44px, the presence dot on it, its
+   * menu against its end edge, so it never covers the «+» after the field.
    */
   import Avatar from '$lib/components/Avatar.svelte';
   import Menu from '$lib/components/Menu.svelte';
@@ -23,17 +25,12 @@
     inSettings: boolean;
     /** Shared with the shell's scope model (see the /h layout). */
     rememberWorkingScope: () => void;
-    /** Where the menu opens from its monogram: up from the foot of the rail
-        (ADR-140, enmienda del 20-10). */
+    /** Where the menu opens: up from the island at a phone's foot, down
+        from the bar's field. */
     direction?: 'up' | 'down';
-    align?: 'start' | 'end';
-    /** The network presence count, the island only (ADR-204): with someone
-        else on, a dot on the monogram, the figure in the trigger's name and
-        a line in the menu. The rail does not pass it: its foot keeps the
-        words (ADR-193 § 2). */
+    /** The network presence count (ADR-204): with someone else on, a dot on
+        the monogram, the figure in the trigger's name and a line in the menu. */
     presence?: number | null;
-    /** The island's face: inside the search capsule (ADR-306). */
-    isle?: boolean;
   }
 
   let {
@@ -42,9 +39,7 @@
     inSettings,
     rememberWorkingScope,
     direction = 'down',
-    align = 'end',
     presence = null,
-    isle = false,
   }: Props = $props();
 
   const locale = appLocale();
@@ -66,9 +61,9 @@
 
 <Menu
   {direction}
-  {align}
+  align="end"
   label={triggerLabel}
-  triggerClass={isle ? 'kebab account--isle hit' : 'kebab'}
+  triggerClass="kebab account hit"
   triggerAttrs={{ 'data-help-return': '' }}
 >
   {#snippet trigger()}
@@ -80,22 +75,22 @@
 </Menu>
 
 <style>
-  /* THE ISLAND'S FACE (ADR-306): your monogram fills a --control-size-xs
-     circle at the capsule's end; the dot is cut out of the capsule's paper.
-     Open, it turns over like the chip at the other end. */
-  :global(.kebab.account--isle) {
+  /* YOUR FACE (ADR-306, tarea 227): your monogram fills a --control-size-xs
+     circle at the field's end; the dot is cut out of the field's paper.
+     Open, it turns over like the chip at the island's other end. */
+  :global(.kebab.account) {
     inline-size: var(--control-size-xs);
     block-size: var(--control-size-xs);
   }
-  :global(.kebab.account--isle .avatar) {
+  :global(.kebab.account .avatar) {
     --avatar-size: var(--control-size-xs);
     --avatar-bg: var(--bg-light);
     --avatar-color: var(--text-muted);
   }
-  :global(.kebab.account--isle .avatar-signal) {
+  :global(.kebab.account .avatar-signal) {
     --avatar-signal-ring: var(--bg-ultra-light);
   }
-  :global(.kebab.account--isle[aria-expanded='true'] .avatar) {
+  :global(.kebab.account[aria-expanded='true'] .avatar) {
     --avatar-bg: var(--heading-color);
     --avatar-color: var(--bg);
   }

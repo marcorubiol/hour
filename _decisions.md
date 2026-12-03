@@ -11008,7 +11008,22 @@ desvanece, sin «…».
 **Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
 regla ampliada de `tour-strip` se queda sin más lector que Hoy.
 
-## [2026-12-03] ADR-333 · El tiempo sólo cuando cambia algo: MET Norway desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
+## [2026-12-03] ADR-333 · Tu cara cierra el campo de buscar también en escritorio (tarea 227; enmienda ADR-305 y ADR-306)
+
+**Contexto.** En el móvil tu cara vive al final de la cápsula de buscar (ADR-305, ADR-306); en escritorio vivía al pie
+del raíl. Marco (03-12): «en escritorio también lo podemos hacer así, para que haya esta coherencia».
+
+**Decisión.**
+1. En escritorio, tu cara cierra el campo «Buscar en todo» con la misma pieza que la isla del móvil (`AccountMenu`, un
+   solo dibujo colocado desde `+layout.svelte`), con su anillo de casa y el punto de presencia. Su menú abre hacia
+   abajo, pegado a su borde final, y nunca tapa el «+».
+2. «⌘K» va antes de la cara y solo desde 75 rem: a 1024 px le quitaba sitio a «qué ves». El foco va del campo a la cara.
+3. El pie del raíl queda vacío. La presencia es, en los dos tamaños, el punto sobre la cara y la línea dentro del menú;
+   el recuento en palabras del pie del raíl desaparece.
+
+**Cómo se revierte.** Devolver la variante de raíl de `AccountMenu` y el `me` de `ScopeRail` (commit `cf9932a1`).
+
+## [2026-12-03] ADR-335 · El tiempo sólo cuando cambia algo: MET Norway desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
 
 **Contexto.** Marco, 02-12: el tiempo en Hoy, con la marca «al aire libre» (ADR-328). Un widget del tiempo sería
 ruido; lo que sirve es saber cuándo el tiempo cambia lo que hace una compañía. Se empezó con Open-Meteo; la revisión de
