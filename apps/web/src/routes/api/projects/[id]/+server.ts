@@ -132,7 +132,8 @@ export const PATCH: RequestHandler = async ({ request, params, platform, locals 
  * The project's «Qué preparamos para una función» list (ADR-221), whatever
  * its status: the pass and the settings read it for a project the active
  * list may not hold (draft, archived, past the list's limit). `preparation`
- * is null when the project has none (the default list). RLS scopes the read.
+ * is null when the project has none (the default list). Also its `notes`,
+ * read-only (229). RLS scopes the read.
  */
 export const GET: RequestHandler = async ({ request, params, platform, locals }) => {
   if (!platform?.env) return json({ error: 'platform_unavailable' }, 500);
@@ -142,11 +143,18 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
   const id = params.id ?? '';
   if (!UUID_RE.test(id)) return json({ error: 'invalid_id' }, 400);
   try {
-    const search = new URLSearchParams({ select: 'id,custom_fields', id: `eq.${id}`, deleted_at: 'is.null', limit: '1' });
-    const { data } = await pgGet<{ id: string; custom_fields: { preparation?: unknown } | null }>(env, 'project', jwt, { search });
+    const search = new URLSearchParams({ select: 'id,custom_fields,notes', id: `eq.${id}`, deleted_at: 'is.null', limit: '1' });
+    const { data } = await pgGet<{ id: string; custom_fields: { preparation?: unknown } | null; notes: string | null }>(
+      env,
+      'project',
+      jwt,
+      { search },
+    );
     const row = data[0];
     if (!row) return json({ error: 'not_found' }, 404);
-    return json({ project: { id: row.id, preparation: row.custom_fields?.preparation ?? null } });
+    // `notes` (229): the show's shared notes as the collaborative doc last wrote them, for whoever reads
+    // the show without editing it (the doc itself is a write channel, `lib/do/auth.ts`).
+    return json({ project: { id: row.id, preparation: row.custom_fields?.preparation ?? null, notes: row.notes } });
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/projects/[id]', requestId: locals.requestId }, { passUpstream: [401, 403] });
   }

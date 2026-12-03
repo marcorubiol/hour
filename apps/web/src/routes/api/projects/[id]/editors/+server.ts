@@ -1,5 +1,5 @@
 /**
- * Quién edita un espectáculo (227, ADR-334).
+ * Quién edita un espectáculo (229, ADR-334).
  *
  *   GET  → `project_editors`: quién lo edita, si quien llama puede editarlo y
  *          si puede dar o quitar el derecho (404 si no ve el espectáculo).
@@ -13,7 +13,7 @@
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
-import { pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { PostgrestError, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore } from '$lib/server/http';
 import type { ProjectEditors } from '$lib/project-editors';
@@ -56,9 +56,22 @@ export const GET: RequestHandler = async ({ request, params, platform, locals })
     if (!editors) return jsonNoStore({ error: 'not_found' }, 404);
     return jsonNoStore(editors);
   } catch (err) {
+    // A Worker deployed before its migration (PGRST202: no such function) still says, from the
+    // permission every gate shares, whether the caller edits; the list waits for the migration.
+    if (err instanceof PostgrestError && err.code === 'PGRST202') return fallback(ctx.env, ctx.jwt, ctx.projectId, locals.requestId);
     return rpcError(err, 'GET /api/projects/[id]/editors', locals.requestId, true);
   }
 };
+
+async function fallback(env: SupabaseEnv, jwt: string, projectId: string, requestId: string | undefined): Promise<Response> {
+  try {
+    const { data } = await pgPostRpc<boolean>(env, 'has_permission', jwt, { p_project_id: projectId, p_perm: 'edit:project_meta' });
+    const answer: ProjectEditors = { project_id: projectId, can_edit: data[0] === true, can_grant: false, editors: [], candidates: [] };
+    return jsonNoStore(answer);
+  } catch (err) {
+    return rpcError(err, 'GET /api/projects/[id]/editors', requestId, true);
+  }
+}
 
 export const POST: RequestHandler = async ({ request, params, platform, locals }) => {
   const ctx = context(request, platform, params.id);

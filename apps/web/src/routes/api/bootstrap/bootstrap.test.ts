@@ -42,6 +42,7 @@ describe('GET /api/bootstrap', () => {
       if (url.includes('/rest/v1/line?')) return new Response(JSON.stringify([{ id: 'l1' }]));
       if (url.includes('/rest/v1/user_profile?')) return new Response(JSON.stringify([{ person_id: null, full_name: 'Marco' }]));
       if (url.endsWith('/rpc/money_access_any')) return new Response(JSON.stringify(true));
+      if (url.endsWith('/rpc/accessible_project_ids')) return new Response(JSON.stringify(['p1']));
       if (url.endsWith('/rpc/conversation_access')) return new Response(JSON.stringify([{ read: true, edit: false }]));
       if (url.includes('/rest/v1/desk_set_aside?')) return new Response(JSON.stringify([{ items: { 'task-1': '2026-11-30' } }]));
       if (url.includes('/rest/v1/performance?')) return new Response(JSON.stringify([]));
@@ -59,7 +60,7 @@ describe('GET /api/bootstrap', () => {
     expect(body.workspaces).toEqual({
       items: [{ id: 'w1', slug: 'muk', my_role: 'owner', my_preset: null, view_scope: null, planner_view: null, calendar_scope: null }],
     });
-    expect(body.projects).toEqual({ items: [{ id: 'p1', preparation: ['a'] }] });
+    expect(body.projects).toEqual({ items: [{ id: 'p1', preparation: ['a'], can_edit: true }] });
     expect(body.money_access).toEqual({ read_money: true });
     expect(body.conversation_access).toEqual({ read: true, edit: false });
     expect(body.set_aside).toEqual({ items: { 'task-1': '2026-11-30' } });

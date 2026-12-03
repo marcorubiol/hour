@@ -212,13 +212,16 @@
             {:else}
               <EmptyLine text={t('hall.no_lines', locale, undefined, tradeFor(unit.workspaceId))} />
             {/each}
-            <div class="pcard__new">
-              <button
-                type="button"
-                class="creator"
-                onclick={() => creation.openLine({ workspaceId: unit.workspaceId, projectId: unit.id })}
-              >{t('hall.new_line', locale)}</button>
-            </div>
+            <!-- 229 (ADR-334): a line is added by whoever edits the show. -->
+            {#if unit.canEdit}
+              <div class="pcard__new">
+                <button
+                  type="button"
+                  class="creator"
+                  onclick={() => creation.openLine({ workspaceId: unit.workspaceId, projectId: unit.id })}
+                >{t('hall.new_line', locale)}</button>
+              </div>
+            {/if}
           </div>
         </article>
       {/each}

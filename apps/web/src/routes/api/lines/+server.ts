@@ -176,7 +176,8 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       {
         codes: {
           '22023': { status: 400, error: 'rpc_error' },
-          '42501': { status: 403, error: 'rpc_error' },
+          // 229 (ADR-334): «no existe» y «sin permiso» son el mismo 42501.
+          '42501': { status: 403, error: 'forbidden' },
           '23505': { status: 409, error: 'rpc_error' },
         },
         passUpstream: [],

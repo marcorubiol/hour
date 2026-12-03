@@ -91,10 +91,22 @@
 
   // 217 (ADR-328): «al aire libre», the show's; its performances follow unless they say otherwise.
   const queryClient = useQueryClient();
-  // Who edits the show (227, ADR-334): Coordinació or Direcció on it, or the space's owner/admin. The database
+  // Who edits the show (229, ADR-334): Coordinació or Direcció on it, or the space's owner/admin. The database
   // says so (`project_editors`); the role in the space does not. Until it answers, nothing is offered.
   const editorsQuery = createQuery(ownedStore(() => projectEditorsQueryOptions(project?.id)));
   let canEditProject = $derived(canEditShow($editorsQuery.data));
+  // The shared notes are a collaborative doc, a write channel: whoever reads the show without editing it
+  // reads what the doc last wrote (`project.notes`), never a box that types into nothing (229).
+  const notesQuery = createQuery(
+    ownedStore(() => ({
+      queryKey: ['project-notes', project?.id ?? ''] as const,
+      enabled: Boolean(project?.id) && $editorsQuery.data?.can_edit === false,
+      meta: { persist: false },
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        fetchJSON<{ project: { notes: string | null } }>(`/api/projects/${project!.id}`, signal),
+    })),
+  );
+  let notesText = $derived($notesQuery.data?.project.notes?.trim() ?? '');
   const outdoorMutation = createMutation({
     mutationFn: (outdoor: boolean) => mutateJSON('PATCH', `/api/projects/${project!.id}`, { outdoor }),
     onSuccess: () => {
@@ -261,11 +273,19 @@
   {#if project}
     <section class="project__notes" aria-label={t('person.notes', locale)}>
       <BlockHead title={t('person.notes', locale)} />
-      <YNotes
-        targetTable="project"
-        targetId={project.id}
-        placeholder={t('project.notes_ph', locale)}
-      />
+      {#if canEditProject}
+        <YNotes
+          targetTable="project"
+          targetId={project.id}
+          placeholder={t('project.notes_ph', locale)}
+        />
+      {:else if $notesQuery.isSuccess}
+        {#if notesText}
+          <p class="project__notes-text" data-testid="project-notes-readonly">{notesText}</p>
+        {:else}
+          <EmptyLine text={t('project.notes_none', locale)} />
+        {/if}
+      {/if}
     </section>
   {/if}
 
@@ -331,8 +351,8 @@
   {/if}
 
   {#if project && $editorsQuery.data}
-    <!-- «Quién lo edita» (227, ADR-334): Coordinació, Direcció, and the space's admins. -->
-    <ProjectEditors projectId={project.id} projectName={project.name} data={$editorsQuery.data} {locale} />
+    <!-- «Quién lo edita» (229, ADR-334): Coordinació, Direcció, and the space's admins. -->
+    <ProjectEditors projectId={project.id} projectName={project.name} {workspaceSlug} data={$editorsQuery.data} {locale} />
   {/if}
 </article>
 
@@ -342,6 +362,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-s);
+  }
+  .project__notes-text {
+    margin: 0;
+    font-size: var(--text-s);
+    line-height: var(--text-line-height);
+    white-space: pre-wrap;
   }
 
   .project__lines {

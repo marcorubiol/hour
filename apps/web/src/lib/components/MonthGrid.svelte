@@ -29,7 +29,7 @@
   import { weekdayLabels, localeMonthShort, localeDayMonth, localeWeekdayShort, viewerTimeZone, formatDay, formatMonth } from '$lib/datetime';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { accentVarFor } from '$lib/utils/accent';
-  import { workspacesQueryOptions } from '$lib/nav-queries';
+  import { activeProjectsQueryOptions, workspacesQueryOptions } from '$lib/nav-queries';
   import type { IdentitySibling } from '$lib/utils/identity';
   import IdentityQuickPanel from '$lib/components/IdentityQuickPanel.svelte';
   import { performanceStatusFamily, statusFootKey } from '$lib/performance';
@@ -278,6 +278,13 @@
   // Same cache key the shell/nav keeps warm — resolves each chip's href to
   // its own workspace (a perf can belong to a non-current one).
   const workspacesQuery = createQuery(workspacesQueryOptions());
+  // 229 (ADR-334): the monogram opens the identity editor only on a show the
+  // reader edits (`/api/projects` says so per show); elsewhere it stays part
+  // of the slip, which opens the event.
+  const projectsQuery = createQuery(activeProjectsQueryOptions());
+  let editableProjects = $derived(
+    new Set(($projectsQuery.data?.items ?? []).filter((p) => p.can_edit).map((p) => p.id)),
+  );
   let workspaceSlugById = $derived(
     new Map(($workspacesQuery.data?.items ?? []).map((w) => [w.id, w.slug])),
   );
@@ -1456,7 +1463,7 @@
             clash={cf.on[ei] ? (cf.hard[ei] ? 'hard' : 'soft') : 'none'}
             clashPeople={cf.people[ei]}
             absent={showAbsences && Boolean(absenceHitIds?.has(entry.slip.id))}
-            onMarkOpen={openMark}
+            onMarkOpen={entry.slip.project && editableProjects.has(entry.slip.project.id) ? openMark : undefined}
             onOpen={entry.dateRow && onDateOpen ? (el) => onDateOpen?.(entry.dateRow!, el) : undefined}
           />
         {/each}

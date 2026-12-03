@@ -97,6 +97,12 @@
   let inviteProjectRole = $state('performer');
   // El acceso lo da el paquete; el rol es etiqueta. Por defecto, Mínim (ADR-085 §11).
   let inviteProjectPreset = $state<'minim' | 'equip' | 'coordinacio' | 'direccio'>('minim');
+  // Turning the invitation into a guest's takes away a package that edits.
+  $effect(() => {
+    if (inviteRole === 'guest' && (inviteProjectPreset === 'coordinacio' || inviteProjectPreset === 'direccio')) {
+      inviteProjectPreset = 'equip';
+    }
+  });
   let latestInviteUrl = $state('');
 
   const inviteMember = createMutation({
@@ -317,8 +323,11 @@
       <Select id="invite-project-preset" label={t('settings.access_project_preset', locale)} bind:value={inviteProjectPreset} disabled={!inviteProjectId}>
         <option value="minim">{t('preset.minim', locale)}</option>
         <option value="equip">{t('preset.equip', locale)}</option>
-        <option value="coordinacio">{t('preset.coordinacio', locale)}</option>
-        <option value="direccio">{t('preset.direccio', locale)}</option>
+        <!-- 229 (ADR-334): a guest never edits a show, so is never invited with Coordinació or Direcció. -->
+        {#if inviteRole !== 'guest'}
+          <option value="coordinacio">{t('preset.coordinacio', locale)}</option>
+          <option value="direccio">{t('preset.direccio', locale)}</option>
+        {/if}
       </Select>
       <Button
         disabled={!inviteEmail || $inviteMember.isPending}

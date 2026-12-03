@@ -1,7 +1,9 @@
 <script lang="ts">
   /**
-   * «Quién lo edita» (227, ADR-334): en la ficha del espectáculo, quién tiene
+   * «Quién lo edita» (229, ADR-334): en la ficha del espectáculo, quién tiene
    * Coordinació o Direcció en él y quién lo edita por administrar el espacio.
+   * Cada permiso se dice con lo que deja hacer («edita», «edita y da
+   * permiso»), para que no se lea como el rol en la compañía del reparto.
    * Quien puede (admin, o Direcció aquí) da el derecho a un miembro del espacio,
    * cambia su paquete o lo quita (baja a Equip: sigue viéndolo). Lo que no
    * puedes no se pinta; quien sólo lee, lee la lista sin aviso.
@@ -15,15 +17,16 @@
   import ConfirmDialog from '$lib/components/ConfirmDialog.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import Menu, { type MenuAction } from '$lib/components/Menu.svelte';
-  import Segmented from '$lib/components/Segmented.svelte';
+  import Radio from '$lib/components/Radio.svelte';
   import Select from '$lib/components/Select.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { useQueryClient } from '@tanstack/svelte-query';
   import { ApiError, mutateJSON } from '$lib/api';
   import { type Locale, tHere } from '$lib/i18n';
   import {
-    canAddEditor,
     editorActions,
+    editorAllows,
+    editorsFoot,
     editorTerm,
     type EditorPreset,
     type ProjectEditor,
@@ -34,24 +37,33 @@
   interface Props {
     projectId: string;
     projectName: string;
+    /** Where to invite someone into the space (Ajustes, Espacios y roles). */
+    workspaceSlug: string;
     data: ProjectEditors;
     locale: Locale;
   }
 
-  let { projectId, projectName, data, locale }: Props = $props();
+  let { projectId, projectName, workspaceSlug, data, locale }: Props = $props();
   const t = tHere();
   const queryClient = useQueryClient();
 
   const nameOf = (e: { name: string | null }) => e.name?.trim() || t('threads.someone', locale);
   const presetLabel = (p: EditorPreset) => t(`settings.facets_preset_${p}`, locale);
 
+  /** The permission and what it lets do: «Coordinación · edita», never a bare word that reads as a role. */
   function termOf(e: ProjectEditor): string {
     const term = editorTerm(e);
-    if (term.kind === 'space') {
-      return t('project_editors.by_space', locale, { role: t(`settings.role_${term.role}`, locale) });
-    }
-    return term.preset ? presetLabel(term.preset) : t('project_editors.by_hand', locale);
+    const name =
+      term.kind === 'space'
+        ? t('project_editors.by_space', locale, { role: t(`settings.role_${term.role}`, locale) })
+        : term.preset
+          ? presetLabel(term.preset)
+          : t('project_editors.by_hand', locale);
+    return `${name} · ${t(`project_editors.allows_${editorAllows(e)}`, locale)}`;
   }
+  /** The name of a package with what it lets do, for the menu and the dialog. */
+  const presetWithAllows = (p: EditorPreset) =>
+    `${presetLabel(p)} · ${t(`project_editors.allows_${p === 'direccio' ? 'edits_grants' : 'edits'}`, locale)}`;
 
   let busy = $state(false);
 
@@ -89,7 +101,7 @@
     return editorActions(e).map((a) =>
       a.kind === 'set'
         ? {
-            label: t('project_editors.to_preset', locale, { preset: presetLabel(a.preset) }),
+            label: t('project_editors.to_preset', locale, { preset: presetWithAllows(a.preset) }),
             onclick: () => void setEditor(e.user_id, a.preset),
           }
         : {
@@ -108,9 +120,7 @@
   let aUser = $state('');
   let aPreset = $state<EditorPreset>('coordinacio');
   let candidateOptions = $derived(data.candidates.map((c) => ({ value: c.user_id, label: nameOf(c) })));
-  const presetOptions = $derived(
-    (['coordinacio', 'direccio'] as const).map((p) => ({ value: p, label: presetLabel(p) })),
-  );
+  let foot = $derived(editorsFoot(data));
 
   function openAdd() {
     aUser = data.candidates[0]?.user_id ?? '';
@@ -145,23 +155,34 @@
       </li>
     {/each}
   </ul>
-  <p class="editors__hint">{t('project_editors.rule', locale)}</p>
-  {#if canAddEditor(data)}
+  <p class="editors__hint">{t('project_editors.rule', locale)} {t('project_editors.not_role', locale)}</p>
+  {#if foot === 'add'}
     <div class="editors__add">
       <Button variant="secondary" size="s" onclick={openAdd}>{t('project_editors.add', locale)}</Button>
     </div>
+  {:else if foot === 'nobody'}
+    <p class="editors__hint" data-testid="project-editors-nobody">
+      {t('project_editors.nobody', locale)}
+      <a class="link-arrow" href={`/h/${workspaceSlug}/settings?section=workspaces`}
+        >{t('project_editors.nobody_link', locale)}</a
+      >
+    </p>
   {/if}
 </section>
 
 <Dialog bind:open={addOpen} title={t('project_editors.add_title', locale, { name: projectName })} size="s">
   <div class="editors__fields">
     <Select label={t('project_editors.field_person', locale)} options={candidateOptions} bind:value={aUser} required />
-    <Segmented
-      label={t('project_editors.field_preset', locale)}
-      options={presetOptions}
-      bind:value={aPreset}
-      helper={t(`project_editors.preset_${aPreset}`, locale)}
-    />
+    <!-- One choice per line, with what it lets do: a two-segment switch broke in two at this width (Neon 13). -->
+    <fieldset class="editors__choice">
+      <legend>{t('project_editors.field_preset', locale)}</legend>
+      {#each ['coordinacio', 'direccio'] as const as p (p)}
+        <div class="editors__option" data-testid={`project-editor-preset-${p}`}>
+          <Radio name="project-editor-preset" value={p} bind:group={aPreset} label={presetWithAllows(p)} />
+          <p class="editors__option-hint">{t(`project_editors.preset_${p}`, locale)}</p>
+        </div>
+      {/each}
+    </fieldset>
   </div>
   {#snippet actions()}
     <Button variant="quiet" onclick={() => (addOpen = false)}>{t('threads.cancel', locale)}</Button>
@@ -220,6 +241,26 @@
     }
     .editors__add {
       display: flex;
+    }
+    .editors__choice {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-s);
+      margin: 0;
+      padding: 0;
+      border: 0;
+    }
+    .editors__choice legend {
+      margin-block-end: var(--space-xs);
+      font-size: var(--text-s);
+      font-weight: 500;
+    }
+    .editors__option-hint {
+      margin: 0;
+      padding-inline-start: calc(var(--check-size) + var(--space-s));
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+      line-height: var(--text-line-height);
     }
     .editors__fields {
       display: flex;

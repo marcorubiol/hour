@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canAddEditor,
   canEditShow,
   editorActions,
+  editorAllows,
+  editorsFoot,
   editorTerm,
   type ProjectEditor,
   type ProjectEditors,
@@ -15,6 +16,8 @@ const editor = (over: Partial<ProjectEditor> = {}): ProjectEditor => ({
   via: 'show',
   workspace_role: 'member',
   preset: 'coordinacio',
+  edits: true,
+  grants: false,
   is_me: false,
   can_remove: true,
   ...over,
@@ -29,7 +32,7 @@ const data = (over: Partial<ProjectEditors> = {}): ProjectEditors => ({
   ...over,
 });
 
-describe('project editors (227, ADR-334)', () => {
+describe('project editors (229, ADR-334)', () => {
   it('edits only when the database says so; loading or an error is no', () => {
     expect(canEditShow(undefined)).toBe(false);
     expect(canEditShow(null)).toBe(false);
@@ -49,6 +52,13 @@ describe('project editors (227, ADR-334)', () => {
     expect(editorTerm(editor({ preset: null }))).toEqual({ kind: 'show', preset: null });
   });
 
+  it('says what the permission lets do, not a role: edits, edits and grants, or nothing for a guest', () => {
+    expect(editorAllows(editor())).toBe('edits');
+    expect(editorAllows(editor({ preset: 'direccio', grants: true }))).toBe('edits_grants');
+    expect(editorAllows(editor({ via: 'space', workspace_role: 'owner', preset: null, grants: true }))).toBe('edits_grants');
+    expect(editorAllows(editor({ workspace_role: 'guest', edits: false }))).toBe('nothing');
+  });
+
   it('offers the other package and removing, only when the database lets', () => {
     expect(editorActions(editor({ preset: 'coordinacio' }))).toEqual([{ kind: 'set', preset: 'direccio' }, { kind: 'remove' }]);
     expect(editorActions(editor({ preset: 'direccio' }))).toEqual([{ kind: 'set', preset: 'coordinacio' }, { kind: 'remove' }]);
@@ -56,12 +66,20 @@ describe('project editors (227, ADR-334)', () => {
     expect(editorActions(editor({ via: 'space', workspace_role: 'admin', can_remove: true }))).toEqual([]);
   });
 
-  it('adding needs the right to grant and someone left to give it to', () => {
-    expect(canAddEditor(undefined)).toBe(false);
-    expect(canAddEditor(data({ can_grant: true }))).toBe(false);
-    expect(canAddEditor(data({ candidates: [{ user_id: 'u2', person_id: null, name: 'Pau', preset: null }] }))).toBe(false);
-    expect(
-      canAddEditor(data({ can_grant: true, candidates: [{ user_id: 'u2', person_id: null, name: 'Pau', preset: null }] })),
-    ).toBe(true);
+  it('a hand-made package can become either one; a guest can only be taken off (Neon 13, 2)', () => {
+    expect(editorActions(editor({ preset: null }))).toEqual([
+      { kind: 'set', preset: 'coordinacio' },
+      { kind: 'set', preset: 'direccio' },
+      { kind: 'remove' },
+    ]);
+    expect(editorActions(editor({ workspace_role: 'guest', edits: false }))).toEqual([{ kind: 'remove' }]);
+  });
+
+  it('the foot: give permission, say why there is nobody to give it to, or nothing (Neon 13)', () => {
+    const pau = { user_id: 'u2', person_id: null, name: 'Pau', preset: null };
+    expect(editorsFoot(undefined)).toBe('none');
+    expect(editorsFoot(data({ candidates: [pau] }))).toBe('none');
+    expect(editorsFoot(data({ can_grant: true }))).toBe('nobody');
+    expect(editorsFoot(data({ can_grant: true, candidates: [pau] }))).toBe('add');
   });
 });

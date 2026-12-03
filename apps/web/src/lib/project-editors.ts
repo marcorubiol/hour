@@ -1,8 +1,9 @@
 /**
- * Quién edita un espectáculo (227, ADR-334): lo que dice `project_editors`
+ * Quién edita un espectáculo (229, ADR-334): lo que dice `project_editors`
  * (20261203200000). Editan quienes tienen Coordinació o Direcció en él y el
- * owner o admin del espacio; el papel en la compañía no cuenta. Lo da o lo
- * quita el admin o quien tiene Direcció en ese espectáculo.
+ * owner o admin del espacio; el rol en la compañía no cuenta, y un invitado
+ * nunca edita. Lo da o lo quita el admin o quien tiene Direcció en ese
+ * espectáculo.
  */
 
 import { fetchJSON } from '$lib/api';
@@ -19,6 +20,10 @@ export interface ProjectEditor {
   via: 'space' | 'show';
   workspace_role: 'owner' | 'admin' | 'member' | 'viewer' | 'guest';
   preset: string | null;
+  /** Lo edita de verdad: un invitado con fila de editor, no. */
+  edits: boolean;
+  /** Además da y quita el permiso (admin, o el techo de Direcció aquí). */
+  grants: boolean;
   is_me: boolean;
   can_remove: boolean;
 }
@@ -45,6 +50,8 @@ export function projectEditorsQueryOptions(projectId: string | null | undefined)
   return {
     queryKey: ['project-editors', projectId ?? null] as const,
     enabled: Boolean(projectId),
+    // Permisos: se preguntan cada vez, nunca de una copia guardada en el dispositivo.
+    meta: { persist: false },
     queryFn: ({ signal }: { signal: AbortSignal }) =>
       fetchJSON<ProjectEditors>(`/api/projects/${projectId}/editors`, signal),
   };
@@ -63,16 +70,35 @@ export function editorTerm(e: ProjectEditor): EditorTerm {
   return { kind: 'show', preset: e.preset === 'direccio' || e.preset === 'coordinacio' ? e.preset : null };
 }
 
+/** Lo que el permiso deja hacer, dicho junto a su nombre (no es el rol en la compañía). */
+export type EditorAllows = 'edits' | 'edits_grants' | 'nothing';
+
+export function editorAllows(e: ProjectEditor): EditorAllows {
+  if (!e.edits) return 'nothing';
+  return e.grants ? 'edits_grants' : 'edits';
+}
+
 /** Lo que se puede hacer con alguien de la lista: cambiar de paquete o quitarlo. */
 export type EditorAction = { kind: 'set'; preset: EditorPreset } | { kind: 'remove' };
 
 export function editorActions(e: ProjectEditor): EditorAction[] {
   if (!e.can_remove || e.via !== 'show') return [];
-  const other: EditorPreset = e.preset === 'direccio' ? 'coordinacio' : 'direccio';
-  return [{ kind: 'set', preset: other }, { kind: 'remove' }];
+  const remove: EditorAction = { kind: 'remove' };
+  // Un invitado no edita: sólo se le quita la fila que le quedó.
+  if (!e.edits) return [remove];
+  const term = editorTerm(e);
+  const preset = term.kind === 'show' ? term.preset : null;
+  const others = (['coordinacio', 'direccio'] as const).filter((p) => p !== preset);
+  return [...others.map((p): EditorAction => ({ kind: 'set', preset: p })), remove];
 }
 
-/** Hay a quién dar el derecho: quien mira puede y queda alguien del espacio sin él. */
-export function canAddEditor(data: ProjectEditors | null | undefined): boolean {
-  return Boolean(data?.can_grant && data.candidates.length > 0);
+/**
+ * El pie del bloque: dar permiso, decir por qué no hay a quién (se da a
+ * miembros del espacio y ya lo tienen todos), o nada si quien mira no concede.
+ */
+export type EditorsFoot = 'add' | 'nobody' | 'none';
+
+export function editorsFoot(data: ProjectEditors | null | undefined): EditorsFoot {
+  if (!data?.can_grant) return 'none';
+  return data.candidates.length > 0 ? 'add' : 'nobody';
 }

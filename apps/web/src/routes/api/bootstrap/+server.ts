@@ -22,6 +22,7 @@ import { TASK_SELECT, normalizeTaskItem, type TaskDbItem } from '$lib/task';
 import { STAGE_SELECT } from '$lib/travel-stage';
 import { withMyRole, type OwnMembership } from '$lib/workspace-role';
 import { PostgrestError, pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { editableProjectIds } from '$lib/server/project-editable';
 import { DATE_SELECT } from '$lib/server/date-select';
 import { TURN_EMBEDS, setLastTurnEmbed } from '$lib/server/conversation-overview';
 import { fetchMissingFacts, type MissingFacts } from '$lib/server/missing-facts';
@@ -67,13 +68,20 @@ async function loadProjects(env: SupabaseEnv, jwt: string) {
     order: 'updated_at.desc',
     limit: '50',
   });
-  const { data } = await pgGet<Record<string, unknown> & { custom_fields: { preparation?: unknown } | null }>(
-    env,
-    'project',
-    jwt,
-    { search },
-  );
-  return { items: data.map(({ custom_fields, ...p }) => ({ ...p, preparation: custom_fields?.preparation ?? null })) };
+  const [{ data }, editable] = await Promise.all([
+    pgGet<Record<string, unknown> & { id: string; custom_fields: { preparation?: unknown } | null }>(env, 'project', jwt, {
+      search,
+    }),
+    // 229 (ADR-334): the same `can_edit` as GET /api/projects, which this slice seeds.
+    editableProjectIds(env, jwt),
+  ]);
+  return {
+    items: data.map(({ custom_fields, ...p }) => ({
+      ...p,
+      preparation: custom_fields?.preparation ?? null,
+      can_edit: editable.has(p.id),
+    })),
+  };
 }
 
 async function loadLines(env: SupabaseEnv, jwt: string) {

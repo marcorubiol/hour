@@ -87,6 +87,8 @@ export type RawProject = {
   preparation?: unknown;
   /** 217 (ADR-328): a street show; its performances are in the open air unless they say otherwise. */
   outdoor?: boolean;
+  /** 229 (ADR-334): the caller edits this show (`edit:project_meta`); absent is no. */
+  can_edit?: boolean;
 };
 
 export type NavProject = {
@@ -102,6 +104,8 @@ export type NavProject = {
   /** The show's own mark (its accent and monogram), for a list of shows:
       the selector at the top (S10). */
   mark?: { accent: string; initials: string | null };
+  /** 229 (ADR-334): the caller edits it (and so adds lines to it). */
+  canEdit?: boolean;
 };
 
 export type RawLine = {
@@ -148,6 +152,7 @@ export function buildProjectIndex(
       workspaceName: ws.name,
       accent: accentVarFor(ws),
       mark: { accent: accentVarFor(p), initials: p.initials ?? null },
+      ...(p.can_edit ? { canEdit: true } : {}),
     });
   }
   return out;

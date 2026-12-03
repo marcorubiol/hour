@@ -20,6 +20,7 @@ import { extractAccessToken } from '$lib/auth';
 import type { Enums, Tables } from '$lib/db-types';
 import { PostgrestError, pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
+import { editableProjectIds } from '$lib/server/project-editable';
 import { json } from '$lib/server/http';
 
 const ALLOWED_STATUSES: ReadonlyArray<Enums<'project_status'> | 'any'> = [
@@ -179,9 +180,18 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       search.set('select', COLS);
       data = (await pgGet<Row>(env, 'project', jwt, { search })).data.map((p) => ({ ...p, outdoor: false }));
     }
+    // 229 (ADR-334): whether the caller edits each show (`edit:project_meta`:
+    // Coordinació or Direcció on it, or owner/admin of its space), so a screen
+    // offers editing only where it saves. One call for the whole list; if it
+    // fails, nothing is offered (never everything).
+    const editable = await editableProjectIds(env, jwt);
     // «Qué preparamos» (ADR-221) travels as `preparation`; the rest of
     // `custom_fields` stays on the server.
-    const items = data.map(({ custom_fields, ...p }) => ({ ...p, preparation: custom_fields?.preparation ?? null }));
+    const items = data.map(({ custom_fields, ...p }) => ({
+      ...p,
+      preparation: custom_fields?.preparation ?? null,
+      can_edit: editable.has(p.id),
+    }));
     return json({ items });
   } catch (err) {
     return pgErrorResponse(
