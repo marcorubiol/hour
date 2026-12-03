@@ -298,6 +298,29 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
 }
 
 /**
+ * A point said inside a sentence: «tren a Bilbao», «carga en Sala Apolo»,
+ * «Quedada en el vestíbulo». Somebody's own words (a title, a label) stay as
+ * written; a word of the house is lowercase. `place: false` leaves the place
+ * out (a sentence before already said it). The night's line and the day said
+ * aloud (`$lib/day-voice`) speak with it.
+ */
+export function pointWhat(p: AgendaPoint, w: ReturnType<typeof dayWords>, locale: Locale, place = true): string {
+  if (p.what.of === 'stage') {
+    const to = p.what.stage.to_place || p.what.stage.to_city;
+    return [t(`planner.mode_${p.what.mode}`, locale), to ? `${t('planner.slip_to', locale)} ${to}` : null].filter(Boolean).join(' ');
+  }
+  const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
+  // A moment named by hand («Comida en Casa Pepe») already says where: the
+  // venue is not added to it.
+  const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
+  if (label) return label;
+  const own = date?.title?.trim();
+  const word = own || w.word(p).toLocaleLowerCase();
+  const where = place ? (date ? date.venue_name : w.placeParts(p, false)[0]) : null;
+  return where && !word.toLocaleLowerCase().includes(where.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${where}` : word;
+}
+
+/**
  * DE NOCHE, MAÑANA EN GRANDE (tarea 209): the words of `nightTurn`. Above, in
  * the past and in one line, what is done («Función hecha · Zaragoza»); big,
  * tomorrow's first stop («Mañana, 9h en el vestíbulo»); under it, what
@@ -330,23 +353,7 @@ export function nightHead(
   const done = turn.shows.length > 1 ? t('pieza.night_done_n', locale, { n: turn.shows.length }, voice) : t('pieza.night_done', locale, undefined, voice);
   const eye = [done, where].filter(Boolean).join(' · ');
 
-  /** «tren a Bilbao», «carga en Sala Apolo», «en el vestíbulo». */
-  function what(p: AgendaPoint): string {
-    if (p.what.of === 'stage') {
-      const to = p.what.stage.to_place || p.what.stage.to_city;
-      return [t(`planner.mode_${p.what.mode}`, locale), to ? `${t('planner.slip_to', locale)} ${to}` : null].filter(Boolean).join(' ');
-    }
-    const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
-    // Somebody's own words (a title, a label) stay as written; a word of the
-    // house is lowercase in a sentence. A moment named by hand («Comida en
-    // Casa Pepe») already says where: the venue is not added to it.
-    const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
-    if (label) return label;
-    const own = date?.title?.trim();
-    const word = own || w.word(p).toLocaleLowerCase();
-    const place = date ? date.venue_name : w.placeParts(p, false)[0];
-    return place && !word.toLocaleLowerCase().includes(place.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${place}` : word;
-  }
+  const what = (p: AgendaPoint) => pointWhat(p, w, locale);
   const first = turn.first;
   const lead = t('pieza.night_first', locale, { time: w.hour(first.at!, first.tz), what: what(first) });
 

@@ -10934,3 +10934,30 @@ simulado (sin clave, búsqueda, puerta, límite, firma).
 Elegir el encuadre (siempre el centro, como a mano).
 
 **Cómo se revierte.** Revertir el commit; y `wrangler secret delete BRAVE_SEARCH_API_KEY` si se puso.
+
+## [2026-12-03] ADR-331 · Oír el día: tres frases de regidor, oídas y no dibujadas, con su botón junto a Calma (tarea 215; amplía ADR-229 § 4)
+
+**Contexto.** Quien conduce o lleva las manos ocupadas no puede leer la pieza de Hoy. La propuesta 215 pide decir el
+día en voz alta, sin IA (el coste de inferencia es el coste real) y sin repetir en pantalla lo que la pieza ya dice.
+
+**Decisión.**
+1. **Tres frases deterministas** (`$lib/day-voice`, `dayVoice`), con voz de regidor: lo de ahora o lo siguiente con su
+   hora («Ahora, carga en Sala Apolo, hasta las 17»), la hora que importa (la de la función; si no, lo que sigue; sin
+   nada más hoy, mañana) y una cosa pendiente (el viaje sin hora, la opción vencida o lo primero que falta de la función
+   de hoy, `beforeOf`, la misma regla que «Antes»). Se construyen sobre lo que la pieza sabe (`dayWords`, la agenda, la
+   noche, la cuenta de la pieza hueca) y en los cuatro idiomas (`oir.*`). Las horas se escriben para una voz («a las
+   11:12», «à 11 h 12», «at 11:12 am»), nunca «11h12».
+2. **Calma y la noche no dicen lo pendiente** (`quiet`: calma o `workQuiet`); de noche, con la función hecha, dicen
+   «Función hecha», la primera parada de mañana y lo siguiente.
+3. **El botón vive junto a Calma, en sus dos casas** (la barra del móvil, a su izquierda; el carril de escritorio, bajo
+   ella, al final de la fecha), sólo mientras Hoy tiene un día que decir. Un círculo de la altura de Calma, con nombre
+   accesible «Oír el día» y 44 px de dedo; mientras habla se rellena, como Calma encendida, y dice «Parar». No va en la
+   fila de actos de la pieza: dos actos, ajustes y chat ya la llenan en 390 (revisión del 02-12), y un tercero la
+   rompería. Junto al reloj tiene un sitio fijo en todas las tarjetas (la hueca, la de noche, la de gira), que una
+   persona con TDAH encuentra sin buscar.
+4. **La voz es la del dispositivo** (`speechSynthesis`), en el idioma de la app, con la voz de ese idioma si existe
+   (`voiceFor`). Sin `speechSynthesis` o sin ninguna voz, el botón no aparece. Tocar otra vez para; para también al
+   salir de Hoy y al ocultar la página.
+
+**Cómo se revierte.** Quitar `HearMark` de la barra y del carril y el efecto que llena `heard` en `DeskDay`;
+`day-voice.ts` se queda sin uso.

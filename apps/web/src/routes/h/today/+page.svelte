@@ -1599,6 +1599,7 @@
             also={shownAlso}
             stays={hoyStays}
             tourDays={tourLastDays}
+            {listOf}
             {locale}
           />
         {:else}
@@ -1626,6 +1627,7 @@
           {me}
           also={alsoToday}
           stays={hoyStays}
+          {listOf}
           {locale}
         />
         {/if}
