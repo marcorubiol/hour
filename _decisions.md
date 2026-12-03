@@ -11008,7 +11008,22 @@ desvanece, sin «…».
 **Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
 regla ampliada de `tour-strip` se queda sin más lector que Hoy.
 
-## [2026-12-03] ADR-334 · Quién edita un espectáculo: Coordinació o Direcció en él, no el rol del espacio (tarea 227; cumple ADR-082, ADR-100 §4 y §6, ADR-104)
+## [2026-12-03] ADR-333 · Tu cara cierra el campo de buscar también en escritorio (tarea 227; enmienda ADR-305 y ADR-306)
+
+**Contexto.** En el móvil tu cara vive al final de la cápsula de buscar (ADR-305, ADR-306); en escritorio vivía al pie
+del raíl. Marco (03-12): «en escritorio también lo podemos hacer así, para que haya esta coherencia».
+
+**Decisión.**
+1. En escritorio, tu cara cierra el campo «Buscar en todo» con la misma pieza que la isla del móvil (`AccountMenu`, un
+   solo dibujo colocado desde `+layout.svelte`), con su anillo de casa y el punto de presencia. Su menú abre hacia
+   abajo, pegado a su borde final, y nunca tapa el «+».
+2. «⌘K» va antes de la cara y solo desde 75 rem: a 1024 px le quitaba sitio a «qué ves». El foco va del campo a la cara.
+3. El pie del raíl queda vacío. La presencia es, en los dos tamaños, el punto sobre la cara y la línea dentro del menú;
+   el recuento en palabras del pie del raíl desaparece.
+
+**Cómo se revierte.** Devolver la variante de raíl de `AccountMenu` y el `me` de `ScopeRail` (commit `cf9932a1`).
+
+## [2026-12-03] ADR-334 · Quién edita un espectáculo: Coordinació o Direcció en él, no el rol del espacio (tarea 229; cumple ADR-082, ADR-100 §4 y §6, ADR-104)
 
 Marco, 03-12, sobre el informe `build/coordination/hoy-wow/permisos-espectaculo.md` (fuera de git): «la 1».
 
@@ -11047,3 +11062,69 @@ contenedor; y, si se quiere la figura de «quien lleva el espectáculo», como e
 **Cómo se revierte.** Las definiciones anteriores de las cinco funciones y de las políticas `task_insert` y
 `note_insert` (listadas en la cabecera de la migración) y `DROP` de las cuatro funciones nuevas; la ficha vuelve a
 `writesSpaceIn`.
+
+## [2026-12-03] ADR-335 · El tiempo sólo cuando cambia algo: MET Norway desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
+
+**Contexto.** Marco, 02-12: el tiempo en Hoy, con la marca «al aire libre» (ADR-328). Un widget del tiempo sería
+ruido; lo que sirve es saber cuándo el tiempo cambia lo que hace una compañía. Se empezó con Open-Meteo; la revisión de
+Neon (03-12) leyó sus condiciones: el plan gratuito es para uso no comercial, y Hour con compañías reales es comercial.
+Marco, 03-12: MET Norway en su lugar, gratis también para uso comercial. Numerado ADR-330 y ADR-332 en la rama; `main`
+ya usa los dos.
+
+**Decisión.**
+1. **Una línea en la pieza, sólo si actúa** (`$lib/weather.ts`): lluvia, viento, calor, frío, hielo, nieve o tormenta
+   por encima de `WEATHER_LIMITS` (un solo sitio: lluvia 0,5 mm/h con 50 % o más, fuerte desde 4 mm; rachas de 50 km/h
+   o viento sostenido de 35 al aire libre, rachas de 70 en carretera; calor desde 32 °C, frío desde 5 °C, hielo a 1 °C
+   o menos con precipitación). Mira la carga (hasta su fin escrito si lo tiene) y la función de una función al aire
+   libre, y los tramos de carretera. «Lluvia a las 17h en la carga · Viento fuerte a las 21h en la función». Si nada
+   cruza un umbral, no se dice nada. Cada hallazgo con la voz de su función («en el concierto»); «a la 1h» en singular;
+   calor y frío sin dos puntos («Calor de 34° a las 14h en la carga»); en inglés «during the load-in».
+2. **Qué día lee** (`weatherDay`): hoy mientras quede algo de hoy (`dayLeft`, la idea de día acabado de la noche,
+   `pointOver`: una función a las 22h30 lo retiene a las 22h05; una función o un viaje de hoy sin hora, todo el día);
+   acabado o vacío, el día de calendario siguiente («Mañana: …»), nunca el siguiente de la noche, que pasada la
+   medianoche es hoy.
+3. **Instantes frente a horas:** temperatura y viento sostenido son del instante; lluvia, su probabilidad, rachas y
+   cielo, de la hora anterior. Lo de una hora nunca se anuncia antes del inicio de su tramo (`max(inicio de la hora,
+   inicio del tramo)`, dicho en la hora del sitio); un instante vale media hora a cada lado.
+4. **Gris, salvo que sea la prisa de la pantalla:** lluvia, viento, hielo, nieve o tormenta de hoy a menos de tres
+   horas reclama el único ámbar (`$lib/signal`) con rango `RANK_NOW + 2`: detrás de «Llego tarde» y «Salid en…»,
+   delante de lo vencido; sólo con la pieza cargada y sin error, nunca en calma.
+5. **Desde el Worker, nunca desde el navegador:** `GET /api/performances/:id/weather` y
+   `GET /api/travel-stages/:id/weather` piden la previsión con el punto de la sala (el del directorio, si no su
+   dirección o su ciudad, `$lib/server/performance-place.ts`, compartido con `/sun`) o el extremo del tramo (el punto
+   del directorio de la sala si lo tiene; la llegada sólo si el tramo dice cuándo llega), redondeado a dos decimales
+   (un kilómetro). El móvil no manda dónde está. Localizar una dirección (`locateFirst`) guarda el «no encontrado»
+   media hora donde el proveedor deja guardar, nunca un fallo (cuota agotada o error) y nada con TomTom (`geoTtl` 0).
+6. **Sólo se pide lo que puede ser al aire libre:** `/api/performances` trae `outdoor` de la función y del espectáculo
+   (sin la migración de 217, se relee sin ellos), y el cliente no pide las de sala; una respuesta por función y por
+   tramo en su propia clave (`hoy-weather`), sin parpadeo, invalidada al editar una función, un espectáculo o un
+   viaje. `CACHE_SCHEMA` 62. El invitado de un bolo lee la función pero no su espectáculo: si la función sigue al
+   espectáculo, el Worker lee esa sola marca con la service role (`outdoorFor`), sin guardarla. En el dispositivo, la
+   previsión no se guarda (`persist: false`).
+7. **MET Norway, Locationforecast 2.0** (`api.met.no/weatherapi/locationforecast/2.0/complete`), condiciones leídas el
+   03-12 en https://docs.api.met.no/doc/TermsOfService, https://docs.api.met.no/doc/FAQ,
+   https://docs.api.met.no/doc/License, https://docs.api.met.no/doc/locationforecast/HowTO,
+   https://docs.api.met.no/doc/locationforecast/datamodel y
+   https://api.met.no/weatherapi/locationforecast/2.0/documentation:
+   - Gratis para cualquier uso, también comercial, bajo CC BY 4.0 y NLOD 2.0; tráfico total por debajo de 20
+     peticiones por segundo. Sin garantía: si falla, la línea calla.
+   - Un `User-Agent` que identifique la app con su sitio o un contacto (sin él, 403): `Hour/1.0
+     https://hour.zerosense.studio`, más `MET_NORWAY_CONTACT` (variable no secreta del Worker) si se pone un correo
+     genérico del proyecto. Nunca uno personal.
+   - Nunca repetir antes de `Expires`; volver a pedir con `If-Modified-Since` (un 304 conserva lo guardado); peticiones
+     idénticas no más de cada 30 min en los nórdicos ni de cada 3 h en el resto (el Worker toma el mayor de `Expires` y
+     ese suelo; nórdico = trae la probabilidad por hora); como mucho 4 decimales; un 429 pide frenar: el punto queda en
+     pausa 3 min y se sirve lo guardado; un 203 avisa de versión obsoleta y se registra. Timeout de 4 s. El registro
+     dice el código, nunca el punto. La caché es por punto (no por hora): todas las compañías que tocan en la misma
+     plaza comparten una petición.
+   - Variables por hora: en `compact`, temperatura, viento, precipitación de la hora siguiente y símbolo; rachas y
+     probabilidad, sólo en `complete`, y según su documentación la probabilidad por hora es del modelo nórdico y las
+     rachas no constan fuera de él. Lo que una zona no da queda nulo y ese aviso no se dice allí (fuera de los nórdicos,
+     el viento se mide por el sostenido; la lluvia por su cantidad). Pasos horarios en las primeras 60 h en los
+     nórdicos; fuera, su documentación no dice hasta cuándo.
+   - Cielo: el `symbol_code` con «thunder» es tormenta y con «snow», nieve (https://github.com/metno/weathericons); el
+     aguanieve no es ninguna de las dos y no hay símbolo de lluvia helada: el hielo lo dice la regla de 1 °C.
+   - Atribución: «A partir de datos de MET Norway, CC BY 4.0» dentro de la frase, enlazando su licencia; «a partir de»
+     dice que la línea es un derivado (su FAQ lo pide). No usar «Yr», su logo ni parecer de Yr, NRK o MET.
+8. **La puesta de sol no va en la pieza:** la vista del sol de la ficha (ADR-328) ya la dice donde se decide dónde
+   montar; en Hoy sería una segunda cosa que leer.

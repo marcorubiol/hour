@@ -246,4 +246,22 @@ describe.skipIf(!envReady() || !limitedEnvReady())('al aire libre: a viewer and 
     expect(r.rows).toEqual([{ id: boloPerf, outdoor: true, audience_facing: 200 }]);
     await cannotWrite(limitedJwt, boloPerf, foreignProjectId);
   });
+
+  /* 216, review 15: why the weather's Worker resolves «al aire libre» for a
+     guest (`outdoorFor`): the guest reads the performance, never its show,
+     so the show's flag does not reach it. */
+  it('the guest of one bolo does not read its show: the project embed comes null', async () => {
+    await pgPatch('performance', adminJwt, { outdoor: null }, new URLSearchParams({ id: `eq.${boloPerf}`, select: 'id' }));
+    try {
+      const r = await pgGet<{ id: string; outdoor: boolean | null; project_id: string; project: unknown }>(
+        'performance',
+        limitedJwt,
+        new URLSearchParams({ id: `eq.${boloPerf}`, select: 'id,outdoor,project_id,project:project_id(outdoor)' }),
+      );
+      expect(r.status).toBe(200);
+      expect(r.rows).toEqual([{ id: boloPerf, outdoor: null, project_id: foreignProjectId, project: null }]);
+    } finally {
+      await pgPatch('performance', adminJwt, { outdoor: true }, new URLSearchParams({ id: `eq.${boloPerf}`, select: 'id' }));
+    }
+  });
 });

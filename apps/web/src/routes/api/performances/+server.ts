@@ -44,7 +44,7 @@ import type { RequestHandler } from './$types';
 import * as v from 'valibot';
 import { extractAccessToken } from '$lib/auth';
 import { PerformanceCreateSchema } from '$lib/performance';
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
+import { PostgrestError, pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { fetchPerformanceRosters } from '$lib/server/rosters';
 import { fetchMissingFacts, type MissingFacts } from '$lib/server/missing-facts';
@@ -121,6 +121,8 @@ type ProjectLite = {
   accent: string | null;
   initials: string | null;
   workspace_id: string;
+  /** «Al aire libre» of the show (217); absent on a database without it. */
+  outdoor?: boolean;
 };
 
 type PerformanceItem = {
@@ -147,6 +149,8 @@ type PerformanceItem = {
   project: ProjectLite | null;
   /** Present only on ?notice=1 fetches (decisions queue, ADR-080 §2). */
   hold_notice_days?: number | null;
+  /** «Al aire libre» of the performance, null = as its show (217); absent on a database without it. */
+  outdoor?: boolean | null;
 };
 
 type PerformanceDbItem = Omit<PerformanceItem, TimeslotField | 'schedule'> & {
@@ -192,37 +196,39 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   const uniqueProjectIds = [...new Set(projectIds)];
   const workspaceIds = parseUuidList(workspace_ids);
 
+  /* `outdoor`, the performance's and its show's (216, review 11): Hoy asks
+     the weather only of what may be outdoors. A database without 217's
+     migration has neither: 42703, and the feed is read again without them. */
+  const select = (outdoor: boolean) => [
+    'id,slug,performed_at,status,venue_id,venue_name,city,country',
+    ...(outdoor ? ['outdoor'] : []),
+    // The row's own space: the project embed is null for whoever reads the
+    // performance through a bolo (a guest, ADR-100 § 1, plan 2026-10-22
+    // § 3.4), and the slip, the scope and the clock still need its space.
+    'workspace_id,project_id,line_id,conversation_id',
+    // ADR-084 §1 — sin esto el mes no puede saber que tres noches son una
+    // tanda. NO es dinero: es una etiqueta de agrupación, así que no toca la
+    // frontera de `read:money` (a diferencia de `bolo_id`, que sigue fuera).
+    'series_id',
+    // ADR-090: the five timeslots are `schedule_slot` rows; the items keep
+    // their five fields, derived below.
+    SCHEDULE_SLOT_EMBED,
+    // The logistics/hospitality/technical CONTENT stays out of the feed
+    // (heavy, and the month never shows it).
+    // ADR-103 — each person's «voy / no voy» on a gig.
+    COMMITMENTS_EMBED,
+    ...(notice === '1' ? ['hold_notice_days'] : []),
+    // «Qué preparamos» (ADR-221): only the hand things' state, not the rest
+    // of custom_fields; Hoy's count and the Agenda read it with `missing`.
+    ...(missing === '1' ? ['prep:custom_fields->preparation'] : []),
+    'venue:venue_id(id,name,city,country,timezone)',
+    `project:project_id(id,slug,name,accent,initials,workspace_id${outdoor ? ',outdoor' : ''})`,
+  ].join(',');
   const search = new URLSearchParams();
   // No fee columns here: this reads the BASE table (RLS = edit:performance), so
   // fees would leak past the read:money gate. The money door is
   // /api/money/performances over performance_redacted (ADR-041/056).
-  search.set(
-    'select',
-    [
-      'id,slug,performed_at,status,venue_id,venue_name,city,country',
-      // The row's own space: the project embed is null for whoever reads the
-      // performance through a bolo (a guest, ADR-100 § 1, plan 2026-10-22
-      // § 3.4), and the slip, the scope and the clock still need its space.
-      'workspace_id,project_id,line_id,conversation_id',
-      // ADR-084 §1 — sin esto el mes no puede saber que tres noches son una
-      // tanda. NO es dinero: es una etiqueta de agrupación, así que no toca la
-      // frontera de `read:money` (a diferencia de `bolo_id`, que sigue fuera).
-      'series_id',
-      // ADR-090: the five timeslots are `schedule_slot` rows; the items keep
-      // their five fields, derived below.
-      SCHEDULE_SLOT_EMBED,
-      // The logistics/hospitality/technical CONTENT stays out of the feed
-      // (heavy, and the month never shows it).
-      // ADR-103 — each person's «voy / no voy» on a gig.
-      COMMITMENTS_EMBED,
-      ...(notice === '1' ? ['hold_notice_days'] : []),
-      // «Qué preparamos» (ADR-221): only the hand things' state, not the rest
-      // of custom_fields; Hoy's count and the Agenda read it with `missing`.
-      ...(missing === '1' ? ['prep:custom_fields->preparation'] : []),
-      'venue:venue_id(id,name,city,country,timezone)',
-      'project:project_id(id,slug,name,accent,initials,workspace_id)',
-    ].join(','),
-  );
+  search.set('select', select(true));
 
   if (uniqueProjectIds.length > 0 && workspaceIds.length > 0) {
     search.set(
@@ -245,7 +251,14 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
   search.set('limit', String(limit));
 
   try {
-    const { data: rows } = await pgGet<PerformanceDbItem>(env, 'performance', jwt, { search });
+    let rows: PerformanceDbItem[];
+    try {
+      ({ data: rows } = await pgGet<PerformanceDbItem>(env, 'performance', jwt, { search }));
+    } catch (err) {
+      if (!(err instanceof PostgrestError && err.code === '42703')) throw err;
+      search.set('select', select(false));
+      ({ data: rows } = await pgGet<PerformanceDbItem>(env, 'performance', jwt, { search }));
+    }
     const base: PerformanceItem[] = rows.map(withSchedule);
     const [facts, personIdsByPerformance] = await Promise.all([
       missing === '1' ? fetchMissingFacts(env, jwt, base) : ({} as Record<string, MissingFacts>),
