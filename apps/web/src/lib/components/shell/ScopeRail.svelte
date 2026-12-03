@@ -14,6 +14,7 @@
   import type { Snippet } from 'svelte';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import CalmMark from './CalmMark.svelte';
+  import HearMark from './HearMark.svelte';
   import ClockFigures from './ClockFigures.svelte';
   import RailPulse from './RailPulse.svelte';
   import ConceptHint from '$lib/components/ConceptHint.svelte';
@@ -56,6 +57,10 @@
       <time class="side-clock__time" datetime={clockTime}><ClockFigures time={clockTime} /></time>
       <p class="side-clock__date">{clockDate}</p>
     </a>
+    <!-- «Oír el día» (tarea 215), only while Hoy has a day to say: under
+         Calm, at the end of the date it says. The row has no room beside
+         Calm, and a row of its own would move the rail between lenses. -->
+    <span class="side-hear"><HearMark /></span>
     <!-- Calm and its «i» are one thing at the clock's other end. -->
     <span class="side-calm-row">
       <!-- The mark, the same as the phone's top bar (ADR-202 § 11). -->
@@ -138,6 +143,20 @@
     /* The «i» reaches the row's whole height, Calma's: no dead band above
        or below the ring (29-11). */
     --hint-reach: var(--control-size-s);
+  }
+  .side-hear {
+    grid-area: 1 / 2;
+    align-self: end;
+    justify-self: end;
+    position: relative;
+    display: inline-flex;
+  }
+  .side-hear:empty {
+    display: none;
+  }
+  /* The date gives way to it: cut before it, never under it. */
+  .side-clock:has(.side-hear :global(.hearmark)) .side-clock__date {
+    padding-inline-end: calc(var(--control-size-s) + var(--space-xs));
   }
   /* Rule 5 (design-system.md): the clock is the largest display figure
      outside the filled piece, matching the mobile top bar in Newsreader. */

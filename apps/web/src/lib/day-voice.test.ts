@@ -128,6 +128,12 @@ describe('dayVoice (tarea 215)', () => {
     expect(voice({ performances: [p], dates: [trip] }, at('11:30'))).toEqual(['Ahora, tren a Delicias, hasta las 12:40.', 'Función en Teatro Principal a las 21.']);
   });
 
+  test('nothing else today: the second sentence says tomorrow, as the piece does', () => {
+    const rehearsal = date({ id: 'd-reh', kind: 'rehearsal', title: 'Pasada', all_day: false, starts_at: iso('10:00'), ends_at: iso('14:00'), venue_name: 'La Central' });
+    const next = { day: TOMORROW, at: iso('10:00', TOMORROW), ref: { of: 'date', id: 'd-t', row: date({ id: 'd-t' }), tz: TZ } } as unknown as PulseNext;
+    expect(voice({ dates: [rehearsal] }, at('11:00'), { next, countPlace: 'València' })).toEqual(['Ahora, Pasada en La Central, hasta las 14.', 'Mañana, València, a las 10.']);
+  });
+
   test('a trip without its hour asks for it in the third sentence', () => {
     const trip = date({ id: 'd-pending', destination_city: 'Palma' } as Partial<DateEvent>);
     const lines = voice({ dates: [trip] }, at('09:00'));
@@ -182,5 +188,19 @@ describe('dayVoice (tarea 215)', () => {
     expect(voiceText(voice({ performances: [show()] }, now, { open }, 'ca'))).toBe('Ara, càrrega a Sala Apolo, fins a les 17. Funció a les 21. Pendent: full de ruta sense compartir.');
     expect(voiceText(voice({ performances: [show()] }, now, { open }, 'en'))).toBe('Now, load-in in Sala Apolo, until 5 pm. Show at 9 pm. Pending: road sheet not shared.');
     expect(voiceText(voice({ performances: [show()] }, now, { open }, 'fr'))).toBe('Maintenant, montage à Sala Apolo, jusqu’à 17 h. Représentation à 21 h. En attente : feuille de route non partagée.');
+  });
+});
+
+describe('voiceFor: the voice of the app\'s language', async () => {
+  const { voiceFor } = await import('./day-voice-speak.svelte');
+  const v = (lang: string, o: { default?: boolean; localService?: boolean } = {}) => ({ lang, default: false, localService: true, ...o });
+  test('its exact tag first, then the same language, the device\'s own before a remote one', () => {
+    expect(voiceFor([v('en-GB'), v('es-MX'), v('es-ES', { localService: false }), v('es-ES')], 'es')).toEqual(v('es-ES'));
+    expect(voiceFor([v('en-US'), v('fr-CA')], 'fr')).toEqual(v('fr-CA'));
+    expect(voiceFor([v('ca_ES')], 'ca')).toEqual(v('ca_ES'));
+  });
+  test('no voice of the language: null (the browser picks by `lang`)', () => {
+    expect(voiceFor([v('en-GB'), v('de-DE')], 'ca')).toBeNull();
+    expect(voiceFor([], 'es')).toBeNull();
   });
 });

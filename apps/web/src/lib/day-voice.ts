@@ -19,6 +19,7 @@
  * 12», «at 11:12 am», never «11h12», which a voice spells out.
  */
 import { dualTime, wallClockToInstant } from '$lib/datetime';
+import { addDaysIso } from '$lib/planner';
 import { t, tradeFor, type Locale } from '$lib/i18n';
 import { perfWorkspaceId, type DateEvent, type PerformanceEvent } from '$lib/month-events';
 import { minutesTo } from '$lib/ahora';
@@ -86,6 +87,14 @@ export function dayVoice(i: DayVoiceInput): string[] {
   /** «Carga en Sala Apolo a las 9.» */
   const call = (p: AgendaPoint, place = true) => w.cap(t('oir.next', locale, { what: said(p, place), at: at(p.at!, p.tz) }));
 
+  /** «Mañana, Girona, a las 20.»: the next thing, tomorrow, at your hour when the list names you. */
+  function tomorrowLine(next: PulseNext): string {
+    const place = (i.countPlace ?? '').replace(/\?$/, '');
+    const stop = next.ref.of === 'performance' ? yourStop(next.ref.row as PerformanceEvent, i.me) : null;
+    const hourAt = stop?.at ?? next.at;
+    return hourAt ? t('oir.count_tomorrow_at', locale, { place, at: at(hourAt, next.ref.tz) }) : t('oir.count_tomorrow', locale, { place });
+  }
+
   /* AT NIGHT, THE SHOW DONE: what is done, tomorrow's first stop and what follows. */
   if (i.night) {
     const { turn } = i.night;
@@ -111,15 +120,7 @@ export function dayVoice(i: DayVoiceInput): string[] {
   if (!agenda || !focus) {
     const first = t(i.todayHad ? 'oir.none_more' : 'oir.none', locale);
     if (!i.next || !i.count) return [first];
-    const place = (i.countPlace ?? '').replace(/\?$/, '');
-    const stop = i.next.ref.of === 'performance' ? yourStop(i.next.ref.row as PerformanceEvent, i.me) : null;
-    const hourAt = stop?.at ?? i.next.at;
-    const second =
-      i.count.days > 1
-        ? t('oir.count_days', locale, { n: i.count.days, place })
-        : hourAt
-          ? t('oir.count_tomorrow_at', locale, { place, at: at(hourAt, i.next.ref.tz) })
-          : t('oir.count_tomorrow', locale, { place });
+    const second = i.count.days > 1 ? t('oir.count_days', locale, { n: i.count.days, place: (i.countPlace ?? '').replace(/\?$/, '') }) : tomorrowLine(i.next);
     const b = !i.quiet ? i.count.before[0] : undefined;
     const third = b ? end(t('pieza.before', locale, { list: beforeWord(b, locale) })) : null;
     return [first, second, ...(third ? [third] : [])];
@@ -184,6 +185,8 @@ export function dayVoice(i: DayVoiceInput): string[] {
     const after = agenda.points.find((p, k) => k > from && ahead(p) && (!spoken || p.from >= spoken.from));
     const matter = ahead(ownPoint) ? ownPoint : after;
     if (matter) lines.push(call(matter, !samePlace(matter)));
+    // Nothing else today: tomorrow, as the piece says it under the day (H5).
+    else if (i.next && i.countPlace && i.next.day === addDaysIso(i.today, 1)) lines.push(tomorrowLine(i.next));
   }
 
   /* 3 · ONE THING OPEN OR WAITING (never in calm nor at night). */
