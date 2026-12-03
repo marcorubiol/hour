@@ -16,6 +16,7 @@
  */
 import { devices, expect, test, type Page } from '@playwright/test';
 import { waitForLoaded } from './loaded';
+import { openDayWith } from './agenda-open';
 
 const EMAIL = process.env.PW_TEST_EMAIL ?? '';
 const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
@@ -133,6 +134,8 @@ test.describe('The phone (ADR-248)', () => {
     test(`${r.name} fits a phone and every control takes a finger`, async ({ page }) => {
       await page.goto(`${r.from}${r.from.includes('?') ? '&' : '?'}${SCOPE}`);
       await waitForLoaded(page);
+      // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
+      if (r.from.includes('view=agenda')) await openDayWith(page, r.link.source.includes('peek') ? 'a[href*="peek="]' : 'a[href*="/performance/"]');
       const hrefs = await page.locator('main a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
       const href = hrefs.find((h) => r.link.test(h));
       test.skip(!href, `no ${r.name} in the fixture's lens`);

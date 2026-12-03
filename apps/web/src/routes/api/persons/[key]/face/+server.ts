@@ -14,59 +14,10 @@
  */
 
 import type { RequestHandler } from './$types';
-import * as v from 'valibot';
-import { extractAccessToken } from '$lib/auth';
-import { jwtSubject } from '$lib/server/auth';
-import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
 import { pgErrorResponse } from '$lib/server/errors';
 import { jsonNoStore } from '$lib/server/http';
-import { deletePrivateFile, putPrivateFile, readFileUpload } from '$lib/server/files';
-
-type Ctx = Parameters<RequestHandler>[0];
-const Uuid = v.pipe(v.string(), v.uuid());
-const ERRORS = { codes: { '42501': { status: 404, error: 'not_found' } } };
-
-interface Gate {
-  env: SupabaseEnv;
-  jwt: string;
-  sub: string;
-  bucket: R2Bucket;
-  ws: string;
-  person: string;
-}
-
-function guard({ request, params, url, platform }: Ctx): Gate | Response {
-  const bucket = platform?.env?.MEDIA;
-  if (!platform?.env || !bucket) return jsonNoStore({ error: 'platform_unavailable' }, 500);
-  const jwt = extractAccessToken(request);
-  const sub = jwt ? jwtSubject(jwt) : null;
-  if (!jwt || !sub) return jsonNoStore({ error: 'missing_authorization' }, 401);
-  const ws = url.searchParams.get('workspace_id') ?? '';
-  if (!v.is(Uuid, params.key) || !v.is(Uuid, ws)) return jsonNoStore({ error: 'not_found' }, 404);
-  return { env: platform.env as unknown as SupabaseEnv, jwt, sub, bucket, ws: ws.toLowerCase(), person: params.key.toLowerCase() };
-}
-
-/** The face the dossier carries now (RLS: none for whoever cannot read it). */
-async function current(g: Gate): Promise<string | null> {
-  const { data } = await pgGet<{ face_url: string | null }>(g.env, 'workspace_person', g.jwt, {
-    search: { workspace_id: `eq.${g.ws}`, person_id: `eq.${g.person}`, deleted_at: 'is.null', select: 'face_url' },
-  });
-  return data[0]?.face_url ?? null;
-}
-
-/** Through the gate: throws 42501 for whoever may not write this dossier. */
-async function write(g: Gate, url: string | null): Promise<void> {
-  await pgPostRpc(g.env, 'set_workspace_person_face', g.jwt, { p_workspace_id: g.ws, p_person_id: g.person, p_face_url: url });
-}
-
-/** The old file goes, unless another dossier of the space carries the same face. */
-async function dropOld(g: Gate, old: string | null, now: string | null) {
-  if (!old || old === now) return;
-  const { data } = await pgGet<{ person_id: string }>(g.env, 'workspace_person', g.jwt, {
-    search: { workspace_id: `eq.${g.ws}`, face_url: `eq.${old}`, select: 'person_id', limit: '1' },
-  });
-  if (!data[0]) await deletePrivateFile(g.bucket, old);
-}
+import { putPrivateFile, readFileUpload } from '$lib/server/files';
+import { FACE_ERRORS as ERRORS, currentFace as current, dropOldFace as dropOld, faceGuard as guard, writeFace as write } from '$lib/server/workspace-person-face';
 
 export const POST: RequestHandler = async (event) => {
   const g = guard(event);

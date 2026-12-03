@@ -33,6 +33,11 @@ export function dayWords(ctx: DayWordsCtx) {
   const cap = (s: string) => (s ? s[0].toLocaleUpperCase() + s.slice(1) : s);
   /** «7h30», never «07h30»: one register in the whole piece (S4, review M7). */
   const hour = (iso: string, tz: string | null) => hourMark(dualTime(iso, tz, viewerTz).primary).replace(/^0(\d)/, '$1');
+  /** The hour on the viewer's clock when the place's is another; '' when they agree. */
+  const homeHour = (iso: string, tz: string | null) => {
+    const d = dualTime(iso, tz, viewerTz).secondary;
+    return d ? hourMark(d).replace(/^0(\d)/, '$1') : '';
+  };
   const nbsp = (s: string) => s.replace(/ /g, ' ');
   /** «1 h 20 min», one figure that never breaks. */
   function duration(minutes: number): string {
@@ -90,7 +95,7 @@ export function dayWords(ctx: DayWordsCtx) {
     const rank = statusWord(sl.hold.rank ? `hold_${sl.hold.rank}` : 'hold', locale);
     return sl.hold.expires ? `${rank} · ${holdDeadlineLabel(sl.hold.expires, today, locale, LOCALE_TAG[locale], true)}` : rank;
   }
-  return { kindLabel, cap, hour, duration, inWords, word, placeParts, place, holdLabel };
+  return { kindLabel, cap, hour, homeHour, duration, inWords, word, placeParts, place, holdLabel };
 }
 
 export interface DayHead {
@@ -106,6 +111,8 @@ export interface DayHead {
   what: string;
   /** The event's hour, at the phrase's size (amended rule 6); '' without one. */
   at: string;
+  /** The same hour on the clock of the one who looks, when the place's is another (Marco, 03-12); '' when equal. */
+  atHome?: string;
   /** Multiple show hours (ADR-207 + Marco/Opus 30-11): each hour with its past state,
       so the separator `·` and finished shows render in faint ink. */
   atParts?: { text: string; past: boolean }[];
@@ -275,6 +282,7 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
       phrase: yoursPhrase,
       what: phraseText(yoursPhrase),
       at: w.hour(yours.at, actionPoint.tz),
+      atHome: w.homeHour(yours.at, actionPoint.tz),
       sub,
       rest: w.inWords(minutesTo(yours.at, now)),
       leans: Boolean(focus.ref.tentative),
@@ -289,12 +297,36 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
     phrase,
     what: phraseText(phrase),
     at: eventAt ? w.hour(eventAt, eventPoint.tz) : '',
+    atHome: eventAt ? w.homeHour(eventAt, eventPoint.tz) : '',
     gap: Boolean(focus.pending),
     sub,
     rest,
     leans: Boolean(focus.ref.tentative),
     yours: false,
   };
+}
+
+/**
+ * A point said inside a sentence: «tren a Bilbao», «carga en Sala Apolo»,
+ * «Quedada en el vestíbulo». Somebody's own words (a title, a label) stay as
+ * written; a word of the house is lowercase. `place: false` leaves the place
+ * out (a sentence before already said it). The night's line and the day said
+ * aloud (`$lib/day-voice`) speak with it.
+ */
+export function pointWhat(p: AgendaPoint, w: ReturnType<typeof dayWords>, locale: Locale, place = true): string {
+  if (p.what.of === 'stage') {
+    const to = p.what.stage.to_place || p.what.stage.to_city;
+    return [t(`planner.mode_${p.what.mode}`, locale), to ? `${t('planner.slip_to', locale)} ${to}` : null].filter(Boolean).join(' ');
+  }
+  const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
+  // A moment named by hand («Comida en Casa Pepe») already says where: the
+  // venue is not added to it.
+  const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
+  if (label) return label;
+  const own = date?.title?.trim();
+  const word = own || w.word(p).toLocaleLowerCase();
+  const where = place ? (date ? date.venue_name : w.placeParts(p, false)[0]) : null;
+  return where && !word.toLocaleLowerCase().includes(where.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${where}` : word;
 }
 
 /**
@@ -330,23 +362,7 @@ export function nightHead(
   const done = turn.shows.length > 1 ? t('pieza.night_done_n', locale, { n: turn.shows.length }, voice) : t('pieza.night_done', locale, undefined, voice);
   const eye = [done, where].filter(Boolean).join(' · ');
 
-  /** «tren a Bilbao», «carga en Sala Apolo», «en el vestíbulo». */
-  function what(p: AgendaPoint): string {
-    if (p.what.of === 'stage') {
-      const to = p.what.stage.to_place || p.what.stage.to_city;
-      return [t(`planner.mode_${p.what.mode}`, locale), to ? `${t('planner.slip_to', locale)} ${to}` : null].filter(Boolean).join(' ');
-    }
-    const date = p.ref.of === 'date' ? (p.ref.row as DateEvent) : null;
-    // Somebody's own words (a title, a label) stay as written; a word of the
-    // house is lowercase in a sentence. A moment named by hand («Comida en
-    // Casa Pepe») already says where: the venue is not added to it.
-    const label = p.what.of === 'moment' ? p.what.label?.trim() : null;
-    if (label) return label;
-    const own = date?.title?.trim();
-    const word = own || w.word(p).toLocaleLowerCase();
-    const place = date ? date.venue_name : w.placeParts(p, false)[0];
-    return place && !word.toLocaleLowerCase().includes(place.toLocaleLowerCase()) ? `${word} ${t('phrase.at', locale)} ${place}` : word;
-  }
+  const what = (p: AgendaPoint) => pointWhat(p, w, locale);
   const first = turn.first;
   const lead = t('pieza.night_first', locale, { time: w.hour(first.at!, first.tz), what: what(first) });
 
@@ -374,15 +390,17 @@ export function nightHead(
 
 /**
  * The sentence of `zoneShift` (tarea 211): «En Lisboa es una hora menos. La
- * función, a las 21h de aquí.» The piece's hours are already the place's
- * (`dualTime`'s primary): when its big hour is the performance's own, the
- * hour is not said twice and the sentence says the hours are the place's.
+ * función, a las 21h de Lisboa, las 22h de Barcelona.» Always the place's
+ * hour first and the one you come from beside it (Marco, 03-12: «siempre la
+ * hora de allí, y las dos»); with no performance ahead, whose hours they are.
  */
-export function zoneWords(shift: ZoneShift, o: DayWordsCtx & { headAt: string }): string {
+export function zoneWords(shift: ZoneShift, o: DayWordsCtx): string {
   const { locale } = o;
   const w = dayWords(o);
   const abs = Math.abs(shift.minutes);
-  const city = shift.city || shift.tz.split('/').pop()!.replace(/_/g, ' ');
+  const cityOf = (tz: string) => tz.split('/').pop()!.replace(/_/g, ' ');
+  const city = shift.city || cityOf(shift.tz);
+  const from = shift.fromCity || cityOf(shift.fromTz);
   const more = shift.minutes > 0;
   const zone =
     abs === 60
@@ -390,7 +408,8 @@ export function zoneWords(shift: ZoneShift, o: DayWordsCtx & { headAt: string })
       : t(more ? 'pieza.zone_more' : 'pieza.zone_less', locale, { city, d: abs % 60 === 0 ? t('pieza.zone_hours', locale, { n: abs / 60 }) : w.duration(abs) });
   const show = shift.show;
   const voice = show ? tradeFor(perfWorkspaceId(show.ref.row)) : undefined;
-  const at = show?.at ? w.hour(show.at, shift.tz) : '';
-  const then = at && at !== o.headAt ? t('pieza.zone_show', locale, { time: at }, voice) : t('pieza.zone_here', locale);
+  const then = show?.at
+    ? t('pieza.zone_show', locale, { time: w.hour(show.at, shift.tz), city, home: w.hour(show.at, shift.fromTz), from }, voice)
+    : t('pieza.zone_here', locale, { city });
   return `${zone} ${then}`;
 }

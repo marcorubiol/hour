@@ -76,9 +76,23 @@ Ideas para que Hoy impresione en un día de bolo y en uno de oficina sin romper 
 - [x] 212 (en main 03-12) El número de la función sólo cuando significa algo: estreno, 50, 100, última de la gira, última de la temporada (`claude/hoy-pieza`).
 - [x] 213 (en main 03-12) La gira como trazo de ciudades sobre la tira, el cierre de la gira y de la temporada en una línea, y la transición del día (`claude/hoy-gira`).
 - [x] 214 (en main 03-12; migración pendiente) Pantalla de camerino: modo pared de la hoja de ruta pública, con reloj, próxima entrada y pantalla sin apagarse (`claude/hoy-camerino`).
-- [ ] 215 «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
+- [x] 215 (en main 03-12) «Oír el día»: tres frases deterministas leídas en voz (después de 208 a 212, mismo fichero).
 - [ ] 216 El tiempo sólo cuando cambia algo («Lluvia a las 14h en la carga»). Decidido (Marco, 02-12): Open-Meteo y una marca «al aire libre» (migración); la puesta de sol, en local con la misma marca. Carril `claude/hoy-tiempo` cuando se integren `claude/hoy-pieza` y `claude/sol` (la línea vive en la pieza; la marca la trae 217).
 - [x] 217 (en main 03-12; migración pendiente) El sol para decidir dónde poner el espectáculo (Marco, 02-12): en la ficha de una función al aire libre, el recorrido del sol sobre el plano del sitio durante la función (dirección y altura, de la carga al final, y la puesta), con un control «el público mira hacia…» que dice si el sol deslumbra al público o da de cara a quien actúa. Cálculo en local, sin proveedor. Y «Mirar con la cámara» (Marco, 02-12): en el móvil, de pie donde iría el escenario, la cámara con el arco del sol de la función dibujado encima, para ver si un edificio o un árbol lo tapa y dónde caerá la sombra. Trae la marca «al aire libre» (migración) que luego usa 216. Carril `claude/sol`, el primero que se abra al quedar sitio.
+
+## Planificador en tramos (Marco, 2026-12-03: «vamos con tu recomendación»; carriles con Neon y Opus)
+
+Decisión: ADR-332. Láminas: `build/coordination/planner-tramos/` (fuera de git). Sin migración. Opus construye la regla y
+las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril antes de integrar.
+- [x] 218 (en main 03-12) La regla de gira para el Planificador (`tour-strip`: el periodo entero y lo que el ámbito enseña) y la Agenda en tres distancias: pieza llena de hoy, «Lo siguiente» abierto, «Después» en una línea; una columna en escritorio; el choque siempre. Carril `claude/planner-agenda` (Opus).
+- [ ] 219 Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
+- [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
+- [x] 221 (en main 03-12) Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado y la bandeja de gira. Carril `claude/planner-temporada` (Neon).
+- [ ] 223 (Marco, 03-12: dentro de este bloque, antes del deploy, para un solo arranque en frío) El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
+- [ ] 224 En el móvil, dos controles de la ficha de una fecha miden menos de 44 px («Confirmed▾» 85×22 y la hora 39×25): `mobile-guard` «vistazo» lo ve ahora que llega a una fecha desde el día abierto. No lo toca este bloque.
+- [ ] 225 Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Decidido (Marco, 03-12): se absorbe como una fila más en su día de la ficha; una ficha por ciudad, sin piezas sueltas detrás. Carril `claude/planner-flecos`.
+- [ ] 226 Temporada no pinta el renglón de un espacio sin ninguna fecha en la temporada (Marco, 03-12): con «Todo», el espacio personal vacío doblaba la altura y los doce meses no cabían en el móvil. Carril `claude/planner-flecos`.
+- [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
 
@@ -103,8 +117,9 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
 - [x] 202 En producción desde `3d33565a` (03-12) con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos` aplicada por § 34; humo verde).
 - [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
-- [ ] 204 (primera parte, a mano, hecha en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327: `workspace_person.face_url`;
-  queda la segunda, las sugerencias) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
+- [ ] 204 (primera parte, a mano, ADR-327: `workspace_person.face_url`; segunda, las sugerencias, hecha en la rama
+  `claude/caras-sugeridas`, ADR-330; sin integrar; pide el secreto `BRAVE_SEARCH_API_KEY` en `hour-web` y la puerta de
+  la 327 en producción) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
   portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
   datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
 - [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre

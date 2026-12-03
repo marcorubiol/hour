@@ -10892,3 +10892,118 @@ Ninguno de los tres papeles sirve: todos llevan reparto y equipo, y `venue` adem
 **Cómo se revierte.** Revertir el commit; el rollback de la migración está en su cabecera (revocar los enlaces de pared
 y devolver las dos funciones y el CHECK). No cambia `CACHE_SCHEMA`: la clave y la forma de la respuesta pública son las
 mismas.
+
+## [2026-12-02] ADR-330 · Caras sugeridas: Hour busca la cara de alguien de fuera en Brave y el espacio elige una, o ninguna (sigue a ADR-327 § 3; tarea 204, segunda parte)
+
+**Contexto.** ADR-327 dejó la cara de un contacto a mano y aplazó las sugerencias. Marco (02-12): que Hour sugiera la
+cara de una persona de fuera y él la confirme.
+
+**Decidido.**
+1. **Un gesto, nunca solo.** En el diálogo de editar persona, con la ficha sin cara, «Buscar su cara» pide hasta 6
+   candidatas y las enseña como propuestas de Hour (`Proposal`, ADR-326: azul, la `h·`, la cara en su círculo, sin
+   verbo). Tocar una la guarda; no elegir ninguna no deja rastro. Una línea discreta dice de dónde salen: «Fotos
+   encontradas en la web; elige solo si es esa persona».
+2. **Proveedor: Brave Search API, imágenes** (`/res/v1/images/search`, `X-Subscription-Token`, `safesearch=strict`).
+   La consulta la arma el servidor con el dossier, no la pantalla: nombre, organización y ciudad, entre comillas las
+   partes de varias palabras. La clave es el secreto de Wrangler `BRAVE_SEARCH_API_KEY` (`build/setup.md`); sin ella,
+   `GET …/face/suggest` dice `available: false` y el gesto no aparece.
+3. **Nada de Brave se guarda.** Se busca en cada gesto. Las miniaturas (solo de `imgs.search.brave.com`) las descarga el
+   servidor y viajan dentro de la respuesta como `data:` (la CSP de la app solo deja `img-src 'self' data:`; además, una
+   URL de fuera sería un píxel espía). La imagen original solo se descarga cuando se toca.
+4. **La descarga no es un proxy abierto.** Cada candidata lleva una firma HMAC (con la propia clave de Brave) de espacio,
+   persona, URL y caducidad (15 min); sin ella, 410. La descarga: solo http(s), sin credenciales ni puerto, fuera
+   `localhost`, `.local`, `.internal`, nombres sin punto, literales IPv6 y las IPv4 privadas, de bucle, de enlace local,
+   CGNAT y multicast (el parser ya normaliza `2130706433` y `0x7f.1`); cada redirección pasa el mismo filtro (3 como
+   mucho); solo JPEG, PNG, WebP o GIF; 3 MB y 8 s (las miniaturas, 250 KB y 5 s).
+5. **El recorte lo hace la pantalla, por el camino de la subida a mano.** Un Worker no decodifica imágenes, así que el
+   servidor devuelve la elegida y la pantalla la pasa por `uploadFace` (cuadrado del centro, 256 px, JPEG) a
+   `POST /api/persons/<id>/face`, que la guarda con `set_workspace_person_face`. Si la original no llega, se usa la
+   miniatura. La puerta y la escritura son las de ADR-327, ahora en `$lib/server/workspace-person-face.ts`.
+6. **Límite y puerta.** Las dos POST pasan antes la puerta de escribir la cara (quien no puede, 404, y Brave no se
+   pregunta). Búsquedas: 20 al día por espacio y 3 por persona (KV `RATE_LIMIT`, ventana fija; sin KV, sin límite,
+   como el resto). Cuenta la búsqueda que llegó a Brave, no la que falló.
+
+**Sin cambios de datos.** Ni migración, ni columna, ni `CACHE_SCHEMA`: la respuesta de la persona no cambia.
+
+**Construido.** `$lib/server/face-suggest.ts` (consulta, parser, filtro, descarga, firma), `api/persons/[key]/face/suggest`,
+`FacePick` (`suggest`), la ficha de persona, `face.suggest*` en es, ca, en y fr, `BRAVE_SEARCH_API_KEY` en `app.d.ts`.
+Tests sin red: parser, filtro (22 casos), descarga (tope, tipo, redirección a una privada) y el endpoint con `fetch`
+simulado (sin clave, búsqueda, puerta, límite, firma).
+
+**Queda fuera.** Probarlo con la clave de verdad (no hay); que funcione depende de que ADR-327 esté en producción.
+Elegir el encuadre (siempre el centro, como a mano).
+
+**Cómo se revierte.** Revertir el commit; y `wrangler secret delete BRAVE_SEARCH_API_KEY` si se puso.
+
+## [2026-12-03] ADR-331 · Oír el día: tres frases de regidor, oídas y no dibujadas, con su botón junto a Calma (tarea 215; amplía ADR-229 § 4)
+
+**Contexto.** Quien conduce o lleva las manos ocupadas no puede leer la pieza de Hoy. La propuesta 215 pide decir el
+día en voz alta, sin IA (el coste de inferencia es el coste real) y sin repetir en pantalla lo que la pieza ya dice.
+
+**Decisión.**
+1. **Tres frases deterministas** (`$lib/day-voice`, `dayVoice`), con voz de regidor: lo de ahora o lo siguiente con su
+   hora («Ahora, carga en Sala Apolo, hasta las 17»), la hora que importa (la de la función; si no, lo que sigue; sin
+   nada más hoy, mañana) y una cosa pendiente (el viaje sin hora, la opción vencida o lo primero que falta de la función
+   de hoy, `beforeOf`, la misma regla que «Antes»). Se construyen sobre lo que la pieza sabe (`dayWords`, la agenda, la
+   noche, la cuenta de la pieza hueca) y en los cuatro idiomas (`oir.*`). Las horas se escriben para una voz («a las
+   11:12», «à 11 h 12», «at 11:12 am»), nunca «11h12».
+2. **Calma y la noche no dicen lo pendiente** (`quiet`: calma o `workQuiet`); de noche, con la función hecha, dicen
+   «Función hecha», la primera parada de mañana y lo siguiente.
+3. **El botón vive junto a Calma, en sus dos casas** (la barra del móvil, a su izquierda; el carril de escritorio, bajo
+   ella, al final de la fecha), sólo mientras Hoy tiene un día que decir. Un círculo de la altura de Calma, con nombre
+   accesible «Oír el día» y 44 px de dedo; mientras habla se rellena, como Calma encendida, y dice «Parar». No va en la
+   fila de actos de la pieza: dos actos, ajustes y chat ya la llenan en 390 (revisión del 02-12), y un tercero la
+   rompería. Junto al reloj tiene un sitio fijo en todas las tarjetas (la hueca, la de noche, la de gira), que una
+   persona con TDAH encuentra sin buscar.
+4. **La voz es la del dispositivo** (`speechSynthesis`), en el idioma de la app, con la voz de ese idioma si existe
+   (`voiceFor`). Sin `speechSynthesis` o sin ninguna voz, el botón no aparece. Tocar otra vez para; para también al
+   salir de Hoy y al ocultar la página.
+
+**Cómo se revierte.** Quitar `HearMark` de la barra y del carril y el efecto que llena `heard` en `DeskDay`;
+`day-voice.ts` se queda sin uso.
+
+## [2026-12-03] ADR-332 · El Planificador en tramos: la gira es el tramo, Mes en tira, Agenda en tres distancias, Ruta plegada y Temporada como año (enmienda ADR-249 a 253, ADR-323 y la tarea 162)
+
+**Contexto.** Marco (03-12) pidió que el Mes hablara como Hoy. Hoy tiene alturas (una pieza llena, fichas, fondo), la
+frase y el número en serif; el Mes era una rejilla de rayas donde todo pesa igual y en el móvil cada día decía «VR VR
++1»; la Agenda, fichas idénticas de las que caben tres por pantalla, sin pieza llena. Láminas y scripts en
+`build/coordination/planner-tramos/` (fuera de git): `mes-propuestas`, `agenda-propuestas`, `pareja-v2`, `pareja-v3` y
+`temporada-ano`. Marco eligió sobre ellas.
+
+**Decisión.**
+1. **El tramo es la gira** (Marco: «tramo es cuando es gira»). Solo la gira agrupa: una bandeja hundida
+   (`--bg-light`) que lleva dentro una ficha por ciudad y el viaje entre ellas. Una fecha suelta es una ficha sin
+   bandeja ni hilo. Qué es una gira lo dice una sola regla, la de `$lib/tour-strip` (línea de tipo gira, si no el
+   espectáculo, con un día vacío como mucho entre medias), ampliada del entorno de hoy y lo tuyo al periodo entero y a
+   lo que el ámbito enseña. Sin migración.
+2. **Una ficha por ciudad aunque lleve dos fechas** o dos espectáculos el mismo día; la marca va en cada fila.
+3. **Mes en tira.** Sin rejilla de rayas. Cada semana, los números en serif y debajo un carril: fichas de papel por
+   ciudad que abarcan sus días (ciudad, y en escritorio sala; la hora de cada día debajo), la flecha del viaje, la
+   bandeja de la gira que sigue de una semana a la otra, el rayado de compañía cerrada y los huecos nombrados («3 días
+   libres»). Hoy es la única pieza llena: la casilla de su número. El día abierto sigue bajo su semana (ADR-253).
+4. **Agenda en tres distancias**, con nombre y en orden fijo: la pieza llena de hoy (la misma frase y hora que la
+   tarjeta de Hoy), «Lo siguiente» (la próxima gira o fecha, abierta) y «Después» (una línea por gira o fecha suelta).
+   Fuera las etiquetas que no piden nada («1 día», «sin nada»); «faltan» solo en lo abierto; el ámbar, una vez. En
+   escritorio, una columna de lectura; el margen de la derecha solo existe con algo abierto. Sustituye a la ficha de
+   día repetida de ADR-323 en el móvil.
+5. **La Ruta es la Agenda plegada** («Plegar» / «Abrir» junto al título), no una pestaña: una línea vertical, un día
+   por fila a la misma altura, la gira como fondo hundido tras sus días, la fila de hoy llena. Tocar un tramo lo abre
+   en su sitio (ADR-249).
+6. **«Quién falta» enciende las ausencias; el choque se ve siempre** (Marco). La capa es la del Mes de hoy (barra con
+   la cara en calma y el nombre; discontinua, en cursiva y con «?» si no es firme) y vale en Mes, Agenda y Ruta.
+   Un choque (una ausencia que pisa una función, o alguien en dos sitios) sale con el botón apagado, en
+   `--signal-clash` con su frase («sáb 19 · falta Pau») y su estilo de raya; nunca solo color (regla 23).
+7. **Temporada es la vista de año** (Marco: «la idea es hacerse una idea general»): los doce meses de la temporada en
+   una pantalla, un mes por tira y un renglón por compañía (se mantiene la decisión del 16-11), la gira como bandeja,
+   el rayado de cerrado, lo pasado apagado, y el choque. Hoy deja el rojo (regla 20: el rojo es choque) y pasa a la
+   casilla llena. Sin ciudades, horas ni números de día: eso es el Mes, a un toque. Las ausencias no entran en
+   Temporada, solo el choque.
+
+**Propuesto, por validar en uso.** Que «Lo siguiente» abra solo la próxima gira o fecha (y no los siete días); que en
+la Agenda las ausencias dependan de «Quién falta» (hoy la ausencia sale siempre como ficha).
+
+**Límite conocido.** A 390 px un día suelto en una ciudad de nombre largo pierde la última letra en el Mes; se
+desvanece, sin «…».
+
+**Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
+regla ampliada de `tour-strip` se queda sin más lector que Hoy.

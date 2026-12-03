@@ -391,17 +391,7 @@ export function hollowCount(
   for (const x of tile?.all ?? []) {
     if (x.ref.of !== 'performance') continue;
     const row = x.ref.row as PerformanceEvent;
-    const list = row.project?.id ? o.listOf?.(row.project.id) : undefined;
-    // «Sin bolo» is the money's, said in Cuentas: not before a trip.
-    for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') add(x, BEFORE_OF[m.kind], 1);
-    for (const m of manualOpenSoon(row, today, list)) add(x, 'hand', 1, m.name);
-    // Who is on the list and has not said «voy» nor «no voy» (ADR-256),
-    // when the project's list asks for the team at all.
-    if (row.status === 'confirmed' && thingOn(list, 'team')) {
-      const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
-      const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
-      if (open > 0) add(x, 'unanswered', open);
-    }
+    for (const b of beforeOf(row, today, row.project?.id ? o.listOf?.(row.project.id) : undefined)) add(x, b.what, b.n, b.name);
   }
   const u = tile?.urgent && o.urgentDay === next.day ? tile.urgent : null;
   // The urgent thing goes first; a hand thing is matched by its name, so a
@@ -417,6 +407,26 @@ export function hollowCount(
     rank: amber ? dayDiff(u!.day, today) : null,
     door: before.length === 0 ? null : (amber ? u!.item : null) ?? firstOpen,
   };
+}
+
+/**
+ * What is still open of one performance, in the kinds «Antes» says, most
+ * urgent kind first: the one rule (`missingSoon`, ADR-211 § 3), its hand
+ * things, and who is on the list without a «voy» nor a «no voy» (ADR-256)
+ * when the project's list asks for the team. «Sin bolo» is the money's, said
+ * in Cuentas. The hollow piece counts it for the next day (`hollowCount`);
+ * the day said aloud names the first one of today (`$lib/day-voice`).
+ */
+export function beforeOf(row: PerformanceEvent, today: string, list: Preparation | undefined): BeforeItem[] {
+  const out: BeforeItem[] = [];
+  for (const m of missingSoon(row, today, list)) if (m.kind !== 'no_bolo') out.push({ what: BEFORE_OF[m.kind], n: 1 });
+  for (const m of manualOpenSoon(row, today, list)) out.push({ what: 'hand', n: 1, name: m.name });
+  if (row.status === 'confirmed' && thingOn(list, 'team')) {
+    const answered = new Set((row.commitments ?? []).map((c) => c.person_id));
+    const open = new Set((row.person_ids ?? []).filter((id) => !answered.has(id))).size;
+    if (open > 0) out.push({ what: 'unanswered', n: open });
+  }
+  return out.sort((a, b) => BEFORE_ORDER.indexOf(a.what) - BEFORE_ORDER.indexOf(b.what));
 }
 
 /**
@@ -587,7 +597,7 @@ export function nightTurn(done: Pick<DayAgenda, 'points'> | null, next: Pick<Day
 /**
  * THE SENTENCE ON CHANGING ZONE (tarea 211). A day of travel that crosses
  * into another zone (Barcelona to Lisboa): once a leg that changes zone has
- * arrived, the piece says how far the clock moved («En Lisboa es una hora
+ * arrived, or on its way (Marco, 03-12), the piece says how far the clock moved («En Lisboa es una hora
  * menos») and the hour of today's performance there. The leg is the LAST
  * one landed that changes zone (a return the same day says the way back);
  * its origin is its departure zone, else the zone of the one who looks; its
@@ -602,6 +612,9 @@ export interface ZoneShift {
   minutes: number;
   tz: string;
   city: string | null;
+  /** Where the leg left from: its zone and its city, so the sentence says both hours (Marco, 03-12). */
+  fromTz: string;
+  fromCity: string | null;
   show: AgendaPoint | null;
 }
 
@@ -619,18 +632,21 @@ export function zoneShift(a: Pick<DayAgenda, 'points'>, now: Date, viewerTz: str
   const shows = a.points.filter((p) => p.own);
   const show = shows.length === 1 ? shows[0]! : null;
   const legs = a.points.flatMap((p) => (p.what.of === 'stage' ? [{ stage: p.what.stage, tz: p.tz }] : []));
-  for (let i = legs.length - 1; i >= 0; i--) {
+  // The day of the trip says it before landing too (Marco, 03-12: «siempre la hora de allí, y las dos»): the
+  // last leg landed that changes zone, else the first still to land.
+  const order = [...legs.keys()].reverse().filter((i) => legs[i]!.stage.arrive_at && Date.parse(legs[i]!.stage.arrive_at!) <= t);
+  const ahead = [...legs.keys()].filter((i) => !order.includes(i));
+  for (const i of [...order, ...ahead]) {
     const { stage, tz } = legs[i]!;
-    if (!stage.arrive_at || Date.parse(stage.arrive_at) > t) continue;
     const from = stage.depart_tz ?? tz ?? viewerTz;
     const to = stage.arrive_tz ?? (i === legs.length - 1 ? (show?.tz ?? null) : null);
     if (!to || from === to) continue;
     const a0 = zoneOffset(from, now);
     const a1 = zoneOffset(to, now);
     if (a0 === null || a1 === null || a1 === a0) continue;
-    const ahead = show && show.at && show.from > t ? show : null;
+    const next = show && show.at && show.from > t ? show : null;
     const city = stage.to_city || (show && show.tz === to ? (show.ref.row as PerformanceEvent).city : null) || null;
-    return { minutes: a1 - a0, tz: to, city, show: ahead };
+    return { minutes: a1 - a0, tz: to, city, fromTz: from, fromCity: stage.from_city || null, show: next };
   }
   return null;
 }

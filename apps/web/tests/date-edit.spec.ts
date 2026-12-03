@@ -214,22 +214,19 @@ test.describe('date edit path (task 15)', () => {
     test.setTimeout(90_000);
     if (!created) test.skip(true, 'no fixture date from the first test');
 
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
-    await waitForLoaded(page);
-    // THE DIARY DRAWS THE MONTH'S SLIP now (ADR-095 §0) — `ag__row` was the
-    // second implementation of one card and died with the rework, so the row
-    // is located as what it is, and by the kind the slip itself declares.
+    // THE AGENDA OPENS THE DAY IN PLACE (ADR-332 § 4, ADR-249): the address
+    // names the day, and the date opens from its box in the open day.
     //
     // AND IT IS LOOKED FOR INSIDE `main`, because the diary is no longer the
-    // only place that draws this object. Since ADR-096 the rail's pulse draws
-    // a slip too — whatever is next — and this spec's fixture date IS what is
-    // next for as long as it exists, so an unscoped `.slip` resolved to two on
-    // 2026-08-27 and the test died of strict mode. The furniture lives in the
-    // `complementary`, the diary in `main`; the day the pulse and the diary
-    // agree is exactly the day the distinction matters.
+    // only place that draws this object: since ADR-096 the rail's pulse draws
+    // a slip too, and this spec's fixture date IS what is next for as long as
+    // it exists (strict mode died of two on 2026-08-27).
+    await page.goto(`/h/planner?view=agenda&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await waitForLoaded(page);
     const diary = page.locator('main');
-    // THE AGENDA DRAWS ITS OWN ROW (ADR-211): the date opens from its words.
-    const row = diary.getByTestId('agenda-row').filter({ hasText: title }).locator('.ag__what');
+    const open = diary.locator(`[data-testid="day-open"][data-day="${day}"]`);
+    await expect(open).toBeVisible({ timeout: 15_000 });
+    const row = open.getByTestId('day-boxes').locator('a').filter({ hasText: title });
     await expect(row).toBeVisible();
     await row.click();
 

@@ -72,7 +72,11 @@
   import { peopleOf } from '$lib/people';
   import { timedStages, type PulseNext } from '$lib/pulse';
   import { nowMark, type AgendaPoint, type DayAgenda } from '$lib/day-agenda';
-  import { manyDay, nextWhen, nightTurn, zoneShift, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, yourStop, type BeforeItem, type HollowCount } from '$lib/hoy';
+  import { beforeOf, manyDay, nextWhen, nightTurn, zoneShift, piecePerformance, rowsSayCity, showsDay, tomorrowInPiece, whoGoes, workQuiet, yourStop, type HollowCount } from '$lib/hoy';
+  import { beforeWord, countPlace, dayVoice } from '$lib/day-voice';
+  import { heard } from '$lib/day-voice-speak.svelte';
+  import { useCalm } from '$lib/stores/calm.svelte';
+  import type { Preparation } from '$lib/preparation';
   import { dayHead, dayWords, nightHead, zoneWords } from '$lib/day-head';
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
@@ -148,6 +152,8 @@
     stays?: readonly Stay[];
     /** Calm (ADR-139 § 5): the weather's line stays, never in amber. */
     calm?: boolean;
+    /** A project's preparation list: what is still open of today's performance, said aloud (tarea 215). */
+    listOf?: (projectId: string) => Preparation | undefined;
     locale: Locale;
   }
 
@@ -177,6 +183,7 @@
     also = [],
     stays = [],
     calm = false,
+    listOf,
     locale,
   }: Props = $props();
 
@@ -603,7 +610,7 @@
   let zoneLine = $derived.by(() => {
     if (!viewingToday || !todayAll) return '';
     const shift = zoneShift(todayAll, now, viewerTz);
-    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: todayAll.day, headAt: head?.at ?? '' }) : '';
+    return shift ? zoneWords(shift, { locale, viewerTz, slipCtx, day: todayAll.day }) : '';
   });
 
   /* DE NOCHE, MAÑANA EN GRANDE (tarea 209): the show done (`nightTurn`),
@@ -616,6 +623,42 @@
       ...nightHead(turn, { locale, viewerTz, slipCtx, today: nightDone.day, tomorrow: nightNext.day, checkout: out }),
       href: pulseSlip(turn.first.ref, nightNext.day, slipCtx).href ?? undefined,
     };
+  });
+
+  /* OÍR EL DÍA (tarea 215): the day in three sentences, heard and not drawn
+     (they would repeat the piece), for the mark beside Calm. Today only;
+     calm and the night say nothing open, and at night it says tomorrow. */
+  const calm = useCalm();
+  let voiceLines = $derived.by(() => {
+    if (!viewingToday || !settled || errored) return null;
+    const checkout = (o: Stay | null) => (show.hotel && o ? stayClock(o.check_out_time) : null);
+    const perf = actionPerf && actionPerf.performed_at.slice(0, 10) === today ? actionPerf : null;
+    return dayVoice({
+      locale,
+      viewerTz,
+      slipCtx,
+      day: agenda?.day ?? today,
+      today,
+      now,
+      me,
+      agenda,
+      night: turn && nightDone && nightNext ? { turn, done: nightDone.day, next: nightNext.day, checkout: stay.tonight?.check_out === nightNext.day ? checkout(stay.tonight) : null } : null,
+      todayHad,
+      next,
+      count,
+      countPlace: nextPlace.text,
+      checkout: checkout(leaving),
+      holdPast: Boolean(pastHold),
+      open: perf ? beforeOf(perf, today, perf.project?.id ? listOf?.(perf.project.id) : undefined) : [],
+      quiet: calm.on || workQuiet(now, viewerTz),
+    });
+  });
+  $effect(() => {
+    heard.lines = voiceLines;
+    heard.locale = locale;
+  });
+  $effect(() => () => {
+    heard.lines = null;
   });
 
   /* «MAÑANA» INSIDE THE PIECE (H5, ADR-270; ADR-234 § 3): once nothing of
@@ -1036,17 +1079,7 @@
      tomorrow without a figure, and under it what is open of that day, in
      grey; amber only when that day carries the screen's urgency, and then
      «Lo que viene» does not say it again (the page's `urgentSaid`). */
-  let nextPlace = $derived.by(() => {
-    if (!next) return { text: '', held: false };
-    const sl = pulseSlip(next.ref, next.day, slipCtx);
-    // An option leans (rule 18): its place and its «?» in one `.guess`.
-    const held = sl.cert === 'hold' || sl.cert === 'proposed';
-    // A trip is named by its ends («Barcelona → Lisboa», ADR-257): counting
-    // to it, its destination.
-    const trip = next.ref.of === 'date' && (next.ref.row as DateEvent).kind === 'travel_day' ? (next.ref.row as DateEvent) : null;
-    const to = trip ? trip.destination_city || (trip.stages ?? []).at(-1)?.to_city || trip.city : null;
-    return { text: `${to || (sl.lead ? sl.name : sl.city || sl.name) || cap(kindLabel(sl.kind))}${held ? '?' : ''}`, held };
-  });
+  let nextPlace = $derived(next ? countPlace(next, next.day, slipCtx, (k) => cap(kindLabel(k as SlipKind))) : { text: '', held: false });
   /** The count's words around its place: «días hasta » + place + «». */
   let countWords = $derived.by(() => {
     if (!count) return ['', ''];
@@ -1054,13 +1087,7 @@
     const [pre = '', post = ''] = t(count.days > 1 ? 'pieza.count_days' : 'pieza.count_tomorrow', locale, { place: cut }).split(cut);
     return [pre, post];
   });
-  function beforeWord(b: BeforeItem): string {
-    if (b.what === 'hand') return b.name ?? '';
-    if (b.what === 'unanswered') return t('pieza.before_unanswered', locale, { n: b.n });
-    if (b.what === 'roadsheet' && b.n > 1) return t('pieza.before_roadsheet_n', locale, { n: b.n });
-    return t(`pieza.before_${b.what}`, locale);
-  }
-  let beforeLine = $derived(count && count.before.length > 0 ? t('pieza.before', locale, { list: count.before.map(beforeWord).filter(Boolean).join(' · ') }) : '');
+  let beforeLine = $derived(count && count.before.length > 0 ? t('pieza.before', locale, { list: count.before.map((b) => beforeWord(b, locale)).filter(Boolean).join(' · ') }) : '');
   // «Lo que viene» does not claim it when the piece says it (`urgentSaid`).
   const beforeClaim = urgentClaim(() => (!agenda && count?.urgent && count.rank !== null ? count.rank : null));
   let beforeAmber = $derived(Boolean(beforeLine && count?.urgent) && beforeClaim.holds);
@@ -1433,6 +1460,9 @@
                 >{/each}</span
             >{:else if headAt}<span class="piece__at">{headAt}</span>{/if}
         </div>
+        <!-- The place's hour leads; the viewer's, beside it when it is another (Marco, 03-12). Landed, the zone
+             sentence says both, so this keeps quiet. -->
+        {#if head?.atHome && headAt && !zoneLine && !(head.atParts && head.atParts.length > 1)}<p class="piece__home" data-testid="desk-at-home">{t('pieza.at_home', locale, { time: head.atHome })}</p>{/if}
         {#if sub}
           <div class="piece__sub">
             <span class:guess={leans}>{sub}</span>
@@ -1938,6 +1968,13 @@
   .piece__at-sep,
   .piece__at-past {
     color: var(--surface-focus-faint);
+  }
+  .piece__home {
+    margin: 0;
+    text-align: end;
+    font-size: var(--text-s);
+    font-variant-numeric: tabular-nums;
+    color: var(--surface-focus-muted);
   }
   /* NOTHING TODAY, A SMALLER PIECE (ADR-234, amending ADR-202 § 3): still in
      its place and hollow, but what waits and what comes lead the screen. */
@@ -2483,6 +2520,11 @@
   .piece__day :global(a.piece__rowwhat) {
     position: relative;
     z-index: 2;
+  }
+  /* A row that opens the map (tomorrow's hotel) is MapLink's own anchor: it
+     takes the piece's ink, never the page's link blue on the dark surface. */
+  .piece__day :global(a.piece__factlink) {
+    color: inherit;
   }
   /* 44 px to the thumb without spacing the day out (review M8): the row's
      link reaches up and down to the touch target, invisibly. */

@@ -58,7 +58,6 @@
     type BlackoutBandVM,
     type ClashVM,
     type DateEvent,
-    type NoteEvent,
     type ProjectLite,
     type PerformanceEvent,
     performanceSlip,
@@ -68,14 +67,14 @@
     momentWordKey,
     type Slip as SlipVM,
   } from '$lib/month-events';
-  import AgendaList, { type AgendaDecision, type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
+  import AgendaList, { type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
+  import type { TourLine } from '$lib/tour-strip';
   import { readPreparation } from '$lib/preparation';
   import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon } from '$lib/record-missing';
   import { agendaWords, daysTo, firstDue } from '$lib/agenda-missing';
   import { dayFiltersShown, dayFilterRows, hourOfClock, type DayFilter } from '$lib/day-lines';
   import { noteFallback as noteFallbackOf, noteFallbackBody } from '$lib/note';
   import DecisionBand, {
-    decisionText,
     type ConcurrenceVM,
     type DecisionOptionVM,
     type DecisionVM,
@@ -174,6 +173,7 @@
     createPlannerFeeds,
     monthSeedWindow,
     primeAgendaWindow,
+    seasonAvailabilityQueryOptions,
   } from '$lib/planner-feeds.svelte';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import PlannerStatus from '$lib/components/planner/PlannerStatus.svelte';
@@ -181,7 +181,7 @@
   import { clashesInSeason, closedGapWindows } from '$lib/season';
   import { seasonAt, seasonYearOf } from '$lib/season-year';
   import { screenSeasonStart } from '$lib/season-start.svelte';
-  import { buildSeasonRows } from '$lib/season-rows';
+  import { buildSeasonRows, seasonClosedDays, seasonTourDays } from '$lib/season-rows';
   import { normalizeLaneAxis, resolveLaneAxis, type LaneAxis } from '$lib/carrils';
   import type { AvailabilityItem } from '$lib/availability';
   import { dayMonthLong, hourMark, localeDayMonth, localeDayMonthNear, localeMonthShort, localeWeekdayShort, dualTime, viewerTimeZone, formatDay, formatMonth, formatDayLong } from '$lib/datetime';
@@ -665,6 +665,8 @@
     buildLineIndex(($workspacesQuery.data?.items ?? []) as NavWorkspace[], ($linesQuery.data?.items as RawLine[]) ?? []),
   );
   let scope = $derived(resolveScope(pins.pins, ($workspacesQuery.data?.items ?? []) as NavWorkspace[], lineIndex, projectIndex));
+  /** The tour lines: which tour is which in the Agenda (ADR-332 § 1, `planTours`). */
+  let tourLines = $derived<TourLine[]>(lineIndex.filter((l) => l.kind === 'tour').map((l) => ({ id: l.id, name: l.name, projectId: l.projectId })));
   // Project and line pins scope through project ids (the endpoint filters
   // by project_ids ∪ workspace_ids); the exact-line narrowing happens
   // client-side.
@@ -855,6 +857,13 @@
     for (const l of scope.lines) allowed.add(l.workspaceId);
     return all.filter((w) => allowed.has(w.id));
   });
+  // The Season's closures: the Desk's season feed (same key and shape, ADR-117),
+  // over the twelve months on screen.
+  const seasonBlocksQuery = createQuery(
+    ownedStore(() => seasonAvailabilityQueryOptions(activeSeason.start, activeSeason.end, view === 'season')),
+  );
+  let seasonPerfs = $derived(($seasonPerfQuery.data?.items ?? []).filter(perfInScope));
+  let seasonDates = $derived(($seasonDatesQuery.data?.items ?? []).filter(dateInScope));
   let seasonModel = $derived(
     buildSeasonRows({
       year: seasonYear,
@@ -863,8 +872,18 @@
       viewerTz,
       calm: calm.on,
       workspaces: seasonWorkspaces,
-      performances: ($seasonPerfQuery.data?.items ?? []).filter(perfInScope),
-      dates: ($seasonDatesQuery.data?.items ?? []).filter(dateInScope),
+      performances: seasonPerfs,
+      dates: seasonDates,
+      // The tray is what is drawn: calm keeps a tour of options out with them.
+      tourDaysByCompany: seasonTourDays({
+        performances: seasonPerfs.filter(perfDrawn),
+        dates: seasonDates.filter(dateDrawn),
+        viewerTz,
+        tourLines,
+      }),
+      closedDaysByCompany: shows('planner', 'blackouts', calm.on)
+        ? seasonClosedDays($seasonBlocksQuery.data?.items ?? [])
+        : undefined,
     }),
   );
 
@@ -1211,6 +1230,7 @@
         body: t('planner.clash_people_body', locale, { people }),
         rows,
         event_ids: c.event_ids,
+        who: people,
       };
     }
     const tentative = c.severity === 'blackout-tentative';
@@ -1235,6 +1255,8 @@
           }),
       rows,
       event_ids: c.event_ids,
+      who: company ? workspace : person,
+      company,
     };
   }
 
@@ -2423,27 +2445,6 @@
   });
   let clashesOpen = $state(false);
 
-  // ── Inline decision bands for the agenda book (ADR-080 §4 surfaced at
-  // the day) — the SAME derived queue the DecisionBand renders, indexed by
-  // day and pre-localized so AgendaList stays t()-free. The agenda wraps
-  // the two contested holds under a reason header; the pick/release
-  // actions stay in the DecisionBand above (no duplicate write UI). ──────
-  let agendaDecisionsByDay = $derived.by(() => {
-    const m = new Map<string, AgendaDecision[]>();
-    for (const d of decisionVMs) {
-      // THE SAME SENTENCE AS THE DRAWER (DecisionBand is its one writer): the
-      // agenda said «on two bookings the same day» where the drawer said
-      // «is in both — only one can be confirmed», for one decision.
-      const reason = decisionText(d, locale);
-      (m.get(d.day) ?? m.set(d.day, []).get(d.day)!).push({
-        ids: [d.a.id, d.b.id],
-        reason,
-        severity: d.level,
-      });
-    }
-    return m;
-  });
-
   // Agenda status foot: confirmed → "confirmat", holds → "1r/2n/3r hold"
   // (statusFootKey already maps both); anything else keeps the plain label.
   function agendaStatusLabel(status: string): string {
@@ -2662,19 +2663,16 @@
     }
   }
 
-  // ── The margin's post-its (ADR-093) — my notes over the book's window. ──
-  let notesByDay = $derived.by(() => {
-    const map = new Map<string, NoteEvent[]>();
-    for (const n of $agendaNotesQuery.data?.items ?? []) {
-      if (noteRemovals.hidden.has(n.id)) continue;
-      (map.get(n.on_day) ?? map.set(n.on_day, []).get(n.on_day)!).push(n);
-    }
-    return map;
-  });
   // Pre-migration DB → the feed marks itself absent → the margin reads
   // empty and the writer is simply not passed down (no write UI over a
   // missing table — same convention as blackouts).
   let notesAbsent = $derived(Boolean($agendaNotesQuery.data?.absent));
+  /** How many of my notes each day holds: the open ficha says «1 nota ›» (the coordinator, 03-12). */
+  let noteCountByDay = $derived.by(() => {
+    const m = new Map<string, number>();
+    for (const n of $agendaNotesQuery.data?.items ?? []) if (!noteRemovals.hidden.has(n.id)) m.set(n.on_day, (m.get(n.on_day) ?? 0) + 1);
+    return m;
+  });
   /** Where an anchorless note falls (`$lib/note`): the margin writer only
       asks when the day itself offers a choice; this answers every other day. */
   let noteFallback = $derived(
@@ -3623,8 +3621,9 @@
          goes here, before «Hoy». The button is `Now` in English,
          not `Today`: a view is called Today. -->
     {#snippet tools()}
-      {#if view === 'month' && shows('planner', 'blackouts', calm.on)}
-        <!-- Calm already takes every absence off the sheet; the button would
+      {#if (view === 'month' || view === 'agenda') && shows('planner', 'blackouts', calm.on)}
+        <!-- «Quién falta» in the Month and the Agenda (ADR-332 § 6).
+             Calm already takes every absence off the sheet; the button would
              switch on nothing. Off by default; dark while on, so the layer is seen to be on. -->
         <button
           type="button"
@@ -4212,22 +4211,18 @@
       workspaceSlug={defaultWorkspaceSlug}
       {loading}
       blackouts={blackoutVMs}
-      aways={awayVMs}
+      showAbsences={whoOut && shows('planner', 'blackouts', calm.on)}
       {clashesByDay}
-      decisionsByDay={agendaDecisionsByDay}
+      {tourLines}
+      me={myPersonId}
       {todayIso}
       locale={localeTag}
       dateKindLabel={kindLabel}
       statusLabel={agendaStatusLabel}
       emptyLabel={t('planner.empty_month', locale)}
       noHourWord={t('planner.no_hour', locale)}
-      toWord={t('planner.slip_to', locale)}
       gaps={agendaGaps}
-      gapLabel={(n) => `${n} ${t('planner.stat_free', locale)}`}
       missingOf={agendaMissing}
-      castOf={(p) => (p.person_ids || p.commitments ? goingOf(p) : null)}
-      noCastWord={(voice) => t('planner.no_cast', locale, undefined, voice)}
-      twoPlacesLabel={t('planner.agenda_two_places', locale)}
       stepsFoldLabel={(n) => `${n === 1 ? t('planner.steps_one', locale) : t('planner.steps_n', locale, { n })} ›`}
       onReachEnd={probePlanAhead}
       onReachStart={agendaFromIso <= agendaFloorIso || pastExhausted ? undefined : loadAllEarlier}
@@ -4249,25 +4244,9 @@
       onDayOpen={openDayHere}
       {openDay}
       dayBody={dayOpenCard}
-      decideCardLabel={t('planner.dec_card', locale)}
-      awayUntilWord={t('planner.away_until', locale)}
-      awayLeftWord={t('planner.away_left', locale, { n: '{n}' })}
-      awayLeftOneWord={t('planner.away_left_one', locale)}
-      awayBackWord={t('planner.away_back', locale)}
-      onConfirm={(id) => $decideMutation.mutate({ id, status: 'confirmed' })}
-      pendingId={decisionPendingId}
-      confirmLabel={t('planner.dec_confirm_short', locale)}
       onDateOpen={openDate}
-      notesByDay={shows('planner', 'margin', calm.on) ? notesByDay : undefined}
       stepsByDay={shows('planner', 'margin', calm.on) ? stepVMsByDay : undefined}
-      stepsLabel={t('planner.steps', locale)}
-      onNoteCreate={notesAbsent ? undefined : createNote}
-      onNoteDelete={notesAbsent ? undefined : deleteNote}
-      noteFallbackLabel={noteFallback.label}
-      noteFallbackIsSpace={Boolean(noteFallback.workspace_id)}
-      notePlaceholder={t('planner.note_placeholder', locale)}
-      noteAddLabel={t('planner.note_add', locale)}
-      noteDeleteLabel={t('planner.note_delete', locale)}
+      notesByDay={shows('planner', 'margin', calm.on) ? noteCountByDay : undefined}
     />
   {:else}
     <!-- The Board (ADR-094/ADR-095) — one grid, the Slip in its cells; the
@@ -4400,6 +4379,17 @@
   }
   .cal__now:hover {
     color: var(--text-color);
+  }
+  /* Three acts on a phone's title row («Quién falta» in the Month and the
+     Agenda, ADR-332 § 6): narrower, so they fit at 390 (the 44 px reach is `.hit`'s). */
+  @media (max-width: 47.999rem) {
+    .cal__now {
+      padding-inline: var(--space-xs);
+    }
+    /* …and closer together, so the last ends on the rule's edge (revisión 218, 12). */
+    .cal__now + .cal__now {
+      margin-inline-start: calc(var(--space-xs) - var(--space-s));
+    }
   }
   /* «Quién falta» on: dark, so the layer is seen to be on (the drawing). */
   .cal__whoout[aria-pressed='true'] {

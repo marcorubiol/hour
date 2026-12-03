@@ -40,6 +40,7 @@
   import ScopePicker from '$lib/components/shell/ScopePicker.svelte';
   import { companySpaces, defaultCreateSpace } from '$lib/scope-picker';
   import CalmMark from '$lib/components/shell/CalmMark.svelte';
+  import HearMark from '$lib/components/shell/HearMark.svelte';
   import ClockFigures from '$lib/components/shell/ClockFigures.svelte';
   import PullRefresh from '$lib/components/shell/PullRefresh.svelte';
   import { MediaQuery } from 'svelte/reactivity';
@@ -997,6 +998,8 @@
            blanks (ADR-208): beside the rail it lives in it. Never both on
            screen. -->
       <div class="shell__calm">
+        <!-- «Oír el día» (tarea 215), only while Hoy has a day to say. -->
+        <HearMark />
         <CalmMark />
       </div>
     </header>
@@ -1515,6 +1518,7 @@
     }
     .shell__calm {
       display: inline-flex;
+      gap: var(--space-xs);
     }
     /* The sections are fixed to the foot of the screen (LensSwitcher): no
        cell of their own in the bar. */
