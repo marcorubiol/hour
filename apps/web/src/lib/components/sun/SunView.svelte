@@ -421,6 +421,7 @@
             </g>
           {/if}
         </svg>
+        {#if shownFacing != null}<p class="sun__legend" data-testid="sun-legend">{t('sun.fan_legend', locale)}</p>{/if}
 
         <div class="sun__turn">
           {#if canEdit}
@@ -805,5 +806,12 @@
       display: flex;
       gap: var(--space-s);
     }
+  }
+  /* The grey fan says its name: what the audience has ahead (Marco, 03-12). */
+  .sun__legend {
+    margin: 0;
+    font-size: var(--text-s);
+    color: var(--text-muted);
+    text-align: center;
   }
 </style>

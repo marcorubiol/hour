@@ -4848,6 +4848,7 @@
   "sun.moments": "Portar el sol a un moment del dia",
   "sun.facing_label": "Cap on mira el públic",
   "sun.facing_value": "El públic mira {dir}",
+  "sun.fan_legend": "En gris, el que el públic té al davant: si el sol baix hi cau, l’enlluerna.",
   "sun.audience": "Públic",
   "sun.stage": "Escena",
   "sun.dir.n": "al nord",

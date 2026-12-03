@@ -4848,6 +4848,7 @@
   "sun.moments": "Move the sun to a moment of the day",
   "sun.facing_label": "Where the audience looks",
   "sun.facing_value": "The audience looks {dir}",
+  "sun.fan_legend": "In grey, what the audience faces: a low sun in there is in their eyes.",
   "sun.audience": "Audience",
   "sun.stage": "Stage",
   "sun.dir.n": "north",

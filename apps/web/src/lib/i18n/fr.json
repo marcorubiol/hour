@@ -4848,6 +4848,7 @@
   "sun.moments": "Amener le soleil à un moment de la journée",
   "sun.facing_label": "Vers où regarde le public",
   "sun.facing_value": "Le public regarde {dir}",
+  "sun.fan_legend": "En gris, ce que le public a devant lui : un soleil bas dedans l’éblouit.",
   "sun.audience": "Public",
   "sun.stage": "Scène",
   "sun.dir.n": "au nord",
