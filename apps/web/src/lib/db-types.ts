@@ -10539,6 +10539,7 @@ export type Database = {
           workspace_trade: string
         }[]
       }
+      project_editors: { Args: { p_project_id: string }; Returns: Json }
       propose_directory_change: {
         Args: {
           p_directory_id?: string
@@ -11517,6 +11518,10 @@ export type Database = {
       set_performance_preparation: {
         Args: { p_estado: string; p_performance_id: string; p_thing: string }
         Returns: Json
+      }
+      set_project_editor: {
+        Args: { p_preset: string; p_project_id: string; p_user_id: string }
+        Returns: string
       }
       set_roadsheet_share_expiry: {
         Args: { p_last_day: string; p_share_id: string }
