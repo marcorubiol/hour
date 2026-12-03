@@ -100,7 +100,7 @@ Acordado desde cero (sin arrastrar la estructura anterior): cada dato vive en el
 Letras lo nuestro (la tarima de la compañía, la ficha del espectáculo), caras la gente (foto o cara en calma; anillo de
 casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de su tipo).
 
-- [ ] 202 Integrado en `main` el 02-12 con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos`): falta aplicar la migración a producción por § 34 y desplegar.
+- [x] 202 En producción desde `3d33565a` (03-12) con 203 a 207 (ADR-324 a 327; migración `20261202180000_marks_photos` aplicada por § 34; humo verde).
 - [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
 - [ ] 204 (primera parte, a mano, hecha en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327: `workspace_person.face_url`;
