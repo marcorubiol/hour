@@ -88,10 +88,10 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [ ] 219 Mes en tira: fichas por ciudad, bandeja de gira, flecha del viaje, «Quién falta» con cara y nombre, el choque siempre. Después de 218 (lee su regla). Carril `claude/planner-mes` (Opus).
 - [ ] 220 La Ruta: la Agenda plegada («Plegar» / «Abrir»). Después de 218 (mismo fichero).
 - [x] 221 (en main 03-12) Temporada como año: doce tiras en una pantalla, hoy sin rojo, cerrado rayado, lo pasado apagado y la bandeja de gira. Carril `claude/planner-temporada` (Neon).
-- [ ] 223 El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
+- [ ] 223 (Marco, 03-12: dentro de este bloque, antes del deploy, para un solo arranque en frío) El choque en Temporada (ADR-332 § 7): pide `&rosters=1` en `planner-season-performances` y pasar el motor de choques sobre la temporada; sube `CACHE_SCHEMA` de 61 a 62.
 - [ ] 224 En el móvil, dos controles de la ficha de una fecha miden menos de 44 px («Confirmed▾» 85×22 y la hora 39×25): `mobile-guard` «vistazo» lo ve ahora que llega a una fecha desde el día abierto. No lo toca este bloque.
-- [ ] 225 Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Falta decidir el dibujo: absorberlo en su día de la ficha o dejarlo como línea.
-- [ ] 226 Marco: decidir Temporada con dos o más compañías en el móvil (no cabe en una pantalla; hoy desplaza) y si un espacio personal vacío cuenta como renglón.
+- [ ] 225 Agenda: un viaje a la misma ciudad dentro de una ficha suelta de varios días sale como línea aparte tras la ficha (`looseParts` / `withTrips`). Decidido (Marco, 03-12): se absorbe como una fila más en su día de la ficha; una ficha por ciudad, sin piezas sueltas detrás. Carril `claude/planner-flecos`.
+- [ ] 226 Temporada no pinta el renglón de un espacio sin ninguna fecha en la temporada (Marco, 03-12): con «Todo», el espacio personal vacío doblaba la altura y los doce meses no cabían en el móvil. Carril `claude/planner-flecos`.
 - [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
 
 ## Mapa de lugares y ficha abierta v5 (Marco, 2026-12-01)
