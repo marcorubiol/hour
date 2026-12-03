@@ -4765,6 +4765,7 @@
   "offline.queue_many": "{n} modifications enregistrées hors ligne · en attente d'envoi",
   "offline.queue_retry": "Envoyer maintenant",
   "offline.queue_syncing": "Envoi…",
+  "pieza.count_eye": "À venir",
   "pieza.count_days": "jours avant {place}",
   "pieza.count_tomorrow": "Demain, {place}",
   "pieza.count_aria": "{n} jours avant {place}, le {day}",

@@ -1675,7 +1675,7 @@
     <!-- TODAY IS ALWAYS THE BIG PIECE (ADR-202 § 3): hollow, in its place. -->
     <div class="piece piece--hollow" data-testid="desk-hollow">
       <span class="piece__eye"
-        >{cap(t('desk.next_today', locale))}{#if next && count && count.days > 1}<span class="piece__left">{formatDay(next.day, { locale, today })}</span>{/if}</span
+        >{next && count ? t('pieza.count_eye', locale) : cap(t('desk.next_today', locale))}{#if next && count && count.days > 1}<span class="piece__left">{formatDay(next.day, { locale, today })}</span>{/if}</span
       >
       {#if next && count}
         <div class="piece__lead">

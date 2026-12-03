@@ -4765,6 +4765,7 @@
   "offline.queue_many": "{n} cambios guardados sin conexión · pendientes de enviar",
   "offline.queue_retry": "Enviar ahora",
   "offline.queue_syncing": "Enviando…",
+  "pieza.count_eye": "Lo siguiente",
   "pieza.count_days": "días hasta {place}",
   "pieza.count_tomorrow": "Mañana, {place}",
   "pieza.count_aria": "{n} días hasta {place}, el {day}",

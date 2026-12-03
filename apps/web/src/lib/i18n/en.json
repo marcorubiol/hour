@@ -4765,6 +4765,7 @@
   "offline.queue_many": "{n} changes saved offline · waiting to sync",
   "offline.queue_retry": "Sync now",
   "offline.queue_syncing": "Syncing…",
+  "pieza.count_eye": "Next",
   "pieza.count_days": "days to {place}",
   "pieza.count_tomorrow": "Tomorrow, {place}",
   "pieza.count_aria": "{n} days to {place}, on {day}",

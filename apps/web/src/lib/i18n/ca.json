@@ -4765,6 +4765,7 @@
   "offline.queue_many": "{n} canvis desats sense connexió · pendents d'enviar",
   "offline.queue_retry": "Enviar ara",
   "offline.queue_syncing": "Enviant…",
+  "pieza.count_eye": "El següent",
   "pieza.count_days": "dies fins a {place}",
   "pieza.count_tomorrow": "Demà, {place}",
   "pieza.count_aria": "{n} dies fins a {place}, el {day}",
