@@ -11008,7 +11008,7 @@ desvanece, sin «…».
 **Cómo se revierte.** `MonthGrid`, `AgendaList` y `SeasonRows` anteriores a los commits de las tareas 218 a 221; la
 regla ampliada de `tour-strip` se queda sin más lector que Hoy.
 
-## [2026-12-03] ADR-332 · El tiempo sólo cuando cambia algo: Open-Meteo desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
+## [2026-12-03] ADR-333 · El tiempo sólo cuando cambia algo: Open-Meteo desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
 
 **Contexto.** Marco, 02-12: el tiempo en Hoy, con Open-Meteo y la marca «al aire libre» (ADR-328). Un widget del
 tiempo sería ruido; lo que sirve es saber cuándo el tiempo cambia lo que hace una compañía.

@@ -1,5 +1,5 @@
 /**
- * 216 (ADR-332): the weather's line says something only when it acts.
+ * 216 (ADR-333): the weather's line says something only when it acts.
  */
 import { describe, expect, test } from 'vitest';
 import {

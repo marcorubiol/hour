@@ -1,5 +1,5 @@
 /**
- * GET /api/travel-stages/:id/weather → `{ from, to }` (216, ADR-332).
+ * GET /api/travel-stages/:id/weather → `{ from, to }` (216, ADR-333).
  *
  * The forecast at each end of a road leg (a car, a taxi between cities) of
  * today or tomorrow, for Hoy's line («Nieve a las 9h en la carretera»). The
