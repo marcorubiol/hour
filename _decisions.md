@@ -11035,18 +11035,34 @@ Marco, 03-12, sobre el informe `build/coordination/hoy-wow/permisos-espectaculo.
    no cambian.
 2. **Quien crea un espectáculo empieza con Direcció.** Owner y admin no reciben fila: ya lo editan todo. No se aplica
    hacia atrás: un espectáculo que creó un member antes de hoy no le da nada (la consulta previa lo lista).
-3. **Lo da o lo quita** el admin del espacio o quien ya tiene Direcció en ese espectáculo; Coordinació edita pero no
-   concede. Encima, el techo del delegante (ADR-085 §10, ADR-104). Se da a un `member` o `viewer` del espacio,
-   nunca a un invitado (`guest`): el invitado de un bolo no edita el espectáculo. Quitar baja a Equip: sigue
-   viéndolo.
-4. **Las puertas se igualan.** `update_project` y `create_line` preguntaban el rol del espacio (un member sin
-   membresía escribía a ciegas un espectáculo que no veía); ahora preguntan lo mismo que sus políticas y el doc
-   colaborativo. `create_task` y `create_note`, y su INSERT directo por PostgREST, ya no cuelgan nada de un
-   espectáculo, línea, función o fecha que quien escribe no ve.
-5. **Interfaz.** La ficha del espectáculo pregunta a la base si quien mira puede editarlo (`project_editors`, por
-   `/api/projects/[id]/editors`) en vez de deducirlo del rol del espacio, y enseña «Quién lo edita»: quién lo edita
-   por el espacio y quién por su paquete; quien puede, da Coordinació o Direcció a un miembro del espacio, cambia
-   una por otra o la quita (`set_project_editor`, sobre `grant_container_preset`).
+3. **Lo da o lo quita** el admin del espacio o quien tiene Direcció en ese espectáculo, medida por su techo
+   efectivo (lo que da Direcció, facetas incluidas; una faceta rebajada lo quita aunque el paquete se llame así);
+   Coordinació edita pero no concede. Encima, el techo del delegante (ADR-085 §10, ADR-104). Se da a un `member` o
+   `viewer` del espacio, nunca a un invitado (`guest`). Quitar baja a Equip (sigue viéndolo) y borra los ajustes a
+   mano que daban más que Equip. El último con Direcció, si no es admin, no se baja ni se quita.
+4. **Un invitado no edita ni concede en un espectáculo**, aunque le quede una fila de editor (lo bajaron a invitado):
+   `model_has_permission` no le da `edit:project_meta` ni `edit:performance` desde una fila de proyecto (el invitado
+   de un bolo no cambia: su acceso es la membresía de bolo, ADR-142), no da ni quita nada en un espectáculo, y no se
+   le invita con Coordinació o Direcció. Su fila se le puede quitar desde «Quién lo edita».
+5. **Las puertas se igualan, también las de abajo.** `update_project` y `create_line` preguntaban el rol del espacio
+   (un member sin membresía escribía a ciegas un espectáculo que no veía); ahora preguntan lo mismo que sus
+   políticas y el doc colaborativo, y `create_line` responde igual si el espectáculo no existe que si no se puede.
+   Las reglas de 3 y 4 viven en `grant_container_preset` y `revoke_membership`, no sólo en `set_project_editor`.
+   `project` no admite INSERT, UPDATE ni DELETE directos por PostgREST (la app usa `create_project` y
+   `update_project`; un PATCH directo cambiaba `status` y `slug`). Tareas y notas sólo cuelgan de un espectáculo,
+   línea, función, fecha, conversación o persona del mismo espacio y que quien escribe ve, al crearlas (RPC e
+   INSERT) y al editar o borrar una tarea.
+6. **Interfaz.** La ficha del espectáculo pregunta a la base si quien mira puede editarlo (`project_editors`, por
+   `/api/projects/[id]/editors`) en vez de deducirlo del rol del espacio, y enseña «Quién lo edita»: cada permiso
+   con lo que deja hacer («Coordinación · edita», «Dirección · edita y da permiso»), para que no se lea como el rol
+   del reparto, y «El rol en la compañía no da permiso». Quien puede da Coordinació o Direcció a un miembro del
+   espacio, cambia una por otra o la quita; si no queda nadie a quien darlo, lo dice y lleva a invitar.
+   `/api/projects` y el arranque dicen `can_edit` por espectáculo (`accessible_project_ids`), y con eso el Mes
+   abre el editor de identidad, Inicio y la paleta ofrecen crear línea y el diálogo de línea lista espectáculos
+   (`CACHE_SCHEMA` 63). Las notas del espectáculo, a quien no lo edita, se leen sin caja de escribir.
+
+**Orden de despliegue:** la migración antes que el Worker. Si el Worker llegara antes, `editors` cae a
+`has_permission(id, 'edit:project_meta')` y la ficha sigue editando para quien puede, sin la lista.
 
 **Antes de aplicar en producción**, la consulta de sólo lectura `build/coordination/hoy-wow/permisos-antes-de-aplicar.sql`
 (fuera de git) dice qué members dejan de poder editar qué espectáculos, quién lo ha hecho desde la purga del 30-11 y
@@ -11059,9 +11075,9 @@ de `20261203100000_outdoor_sun` («owner/admin/member del espacio»); una migrac
 contenedor; y, si se quiere la figura de «quien lleva el espectáculo», como etiqueta encima de esto, no como permiso
 (ADR-105).
 
-**Cómo se revierte.** Las definiciones anteriores de las cinco funciones y de las políticas `task_insert` y
-`note_insert` (listadas en la cabecera de la migración) y `DROP` de las cuatro funciones nuevas; la ficha vuelve a
-`writesSpaceIn`.
+**Cómo se revierte.** Las definiciones anteriores de las funciones y políticas que redefine, el GRANT de escritura
+directa en `project` y `DROP` de las funciones nuevas (todo listado en la cabecera de la migración); la ficha vuelve
+a `writesSpaceIn` y las demás puertas dejan de mirar `can_edit`.
 
 ## [2026-12-03] ADR-335 · El tiempo sólo cuando cambia algo: MET Norway desde el Worker y la marca «al aire libre» (tarea 216; sigue a ADR-328)
 
