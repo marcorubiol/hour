@@ -53,7 +53,7 @@ describe('fetchMissingFacts', () => {
         return new Response(
           JSON.stringify(
             body.p_performance_id === 'pf-1'
-              ? [{ expires_at: null }, { expires_at: '2026-11-19T00:00:00Z' }]
+              ? [{ expires_at: null }, { expires_at: '2026-11-19T00:00:00Z' }, { role: 'wall', expires_at: null }]
               : [],
           ),
         );

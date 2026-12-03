@@ -20,7 +20,7 @@ import { wallClockToInstant } from './datetime';
 import { addDaysIso, dayKeyInTz } from './planner';
 import { roadsheetDay, type RoadsheetDayPoint } from './roadsheet-day';
 import { NIGHT_ENDS_HOUR, operativeDay } from './stay';
-import type { Roadsheet } from './roadsheet';
+import { shareExpired, type Roadsheet } from './roadsheet';
 
 export interface WallView {
   /** How many points have started: the «now» line sits before `points[started]`. */
@@ -212,4 +212,17 @@ export function wallRefetch(pared: boolean) {
 /** The address a link is shared at: the screen's own carries `?pared=1`, so it is dark from the first paint. */
 export function publicSheetPath(token: string, role: string): string {
   return `/public/roadsheet/${token}${role === WALL_ROLE ? `?${WALL_PARAM}=1` : ''}`;
+}
+
+/**
+ * THE LINKS THAT SHARE THE SHEET (review v2 3): live ones, without the
+ * screen's. A `wall` link carries no sheet, so it does not put out «Hoja sin
+ * compartir» nor count as one more link; Compartir shows it on its own row.
+ * The same rule as `list_roadsheet_share_counts`.
+ */
+export function sheetLinksLive(
+  links: ReadonlyArray<{ role?: string | null; expires_at: string | null }>,
+  now: Date = new Date(),
+): number {
+  return links.filter((l) => l.role !== WALL_ROLE && (!l.expires_at || !shareExpired(l.expires_at, now))).length;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { roadsheetDay, type RoadsheetDayPoint } from './roadsheet-day';
 import { formatClock } from './datetime';
-import { glueUnits, isWall, msToNextMinute, publicSheetPath, WALL_REFRESH_MS, wallMode, wallRefetch, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
+import { glueUnits, isWall, sheetLinksLive, msToNextMinute, publicSheetPath, WALL_REFRESH_MS, wallMode, wallRefetch, wallDay, wallLinkGone, wallPast, wallPoints, wallRows, wallView } from './roadsheet-wall';
 import type { Roadsheet, RoadsheetTrip } from './roadsheet';
 
 const TZ = 'Europe/Madrid';
@@ -376,5 +376,23 @@ describe('wallRefetch: how often the public sheet reads again (review v2 2 and 8
   });
   it('a failed read that is not the link (no network) keeps trying', () => {
     expect(wallRefetch(true)(state('wall', { error: new TypeError('Failed to fetch') }))).toBe(WALL_REFRESH_MS);
+  });
+});
+
+describe('sheetLinksLive: the links that share the sheet (review v2 3)', () => {
+  const now = new Date('2026-12-03T12:00:00Z');
+  it('the screen link does not count, nor an expired one', () => {
+    expect(sheetLinksLive([{ role: 'wall', expires_at: null }], now)).toBe(0);
+    expect(
+      sheetLinksLive(
+        [
+          { role: 'tech_manager', expires_at: '2026-12-31T00:00:00Z' },
+          { role: 'venue', expires_at: '2026-12-01T00:00:00Z' },
+          { role: 'wall', expires_at: '2026-12-31T00:00:00Z' },
+          { expires_at: null },
+        ],
+        now,
+      ),
+    ).toBe(2);
   });
 });

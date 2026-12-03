@@ -122,7 +122,8 @@
     type PerformanceMissingInput,
     type ReadinessBox,
   } from '$lib/record-missing';
-  import { ROADSHEET_ROLES, shareExpired, type RoadsheetRole, type RoadsheetShare } from '$lib/roadsheet';
+  import { ROADSHEET_ROLES, type RoadsheetRole, type RoadsheetShare } from '$lib/roadsheet';
+  import { sheetLinksLive } from '$lib/roadsheet-wall';
   import type { TeamMember } from '$lib/roadsheet-late';
   import RoadsheetShareList from './RoadsheetShare.svelte';
   import RoadsheetPreview from './RoadsheetPreview.svelte';
@@ -915,10 +916,9 @@
           commitments: perf.commitments,
           start_at: effectiveStart,
           hasBolo: boloReadable ? currentBoloId !== null : null,
-          // An expired link opens nothing (ADR-163 § 2): it does not count.
-          roadsheetLinks: $sharesQuery.isSuccess
-            ? $sharesQuery.data.items.filter((l) => !shareExpired(l.expires_at)).length
-            : null,
+          // An expired link opens nothing (ADR-163 § 2), the screen's shares
+          // no sheet (ADR-329): neither counts.
+          roadsheetLinks: $sharesQuery.isSuccess ? sheetLinksLive($sharesQuery.data.items) : null,
         }
       : null,
   );
@@ -1671,9 +1671,7 @@
     asideTrips.filter((item) => !(item.trip.travel_direction === 'outbound' || item.day < dayIso)),
   );
 
-  let activeShareCount = $derived(
-    ($sharesQuery.data?.items ?? []).filter((s) => !shareExpired(s.expires_at)).length,
-  );
+  let activeShareCount = $derived(sheetLinksLive($sharesQuery.data?.items ?? []));
 
   let dossierCells = $derived.by<DossierCell[]>(() => {
     if (!perf) return [];

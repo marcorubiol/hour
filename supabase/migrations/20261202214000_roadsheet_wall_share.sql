@@ -23,9 +23,14 @@
 --      `late`: «Llego tarde» exige `person_id` (report_roadsheet_late). Cuerpo
 --      vivo de `20261202100000_late_notice_withdraw.sql`; el único cambio es
 --      la rama `IF v_share.role = 'wall'` al principio.
+--   4. `list_roadsheet_share_counts` no cuenta los enlaces de pared: un enlace
+--      de camerino no comparte la hoja, así que no apaga «Hoja sin compartir»
+--      (revisión v2 3). Firma y cuerpo de la base viva (`20261120230000`,
+--      copiados con `pg_get_functiondef`); el único cambio es `rs.role <> 'wall'`.
 --
--- Rollback: volver a aplicar `create_roadsheet_share` de 20261101130000 y
--- `get_public_roadsheet` de 20261202100000; revocar los enlaces de pared
+-- Rollback: volver a aplicar `create_roadsheet_share` de 20261101130000,
+-- `get_public_roadsheet` de 20261202100000 y `list_roadsheet_share_counts` de
+-- 20261120230000; revocar los enlaces de pared
 -- (`UPDATE roadsheet_share SET revoked_at = now() WHERE role = 'wall'`) o
 -- borrarlos, y devolver el CHECK a ('venue', 'performer', 'tech_manager') y
 -- quitar `roadsheet_share_wall_role_only`.
@@ -322,3 +327,31 @@ BEGIN
   RETURN v_result;
 END;
 $function$;
+
+-- ── 4 · «Hoja sin compartir» no cuenta la pared ──────────────────────────────
+CREATE OR REPLACE FUNCTION public.list_roadsheet_share_counts(p_performance_ids uuid[])
+ RETURNS TABLE(performance_id uuid, live_count integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  WITH allowed AS (
+    SELECT p.id
+    FROM public.performance p
+    WHERE p.id = ANY (coalesce(p_performance_ids, '{}'::uuid[]))
+      AND p.deleted_at IS NULL
+      AND p.project_id = ANY (public.accessible_project_ids('edit:performance'))
+  )
+  SELECT a.id AS performance_id,
+         count(rs.id)::integer AS live_count
+  FROM allowed a
+  LEFT JOIN public.roadsheet_share rs
+    ON rs.performance_id = a.id
+   AND rs.role <> 'wall'
+   AND rs.revoked_at IS NULL
+   AND (rs.expires_at IS NULL OR rs.expires_at > now())
+  GROUP BY a.id;
+$function$;
+
+COMMENT ON FUNCTION public.list_roadsheet_share_counts(uuid[]) IS
+  'Count of active (non-revoked, non-expired) roadsheet shares per performance for callers holding edit:performance, without the dressing-room screen''s links (ADR-329: a wall link shares no sheet). Batched replacement for per-row list_roadsheet_shares calls in missing-facts.';
