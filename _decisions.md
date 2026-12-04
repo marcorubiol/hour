@@ -11286,3 +11286,17 @@ hay que reubicar es cómo se actualiza, porque el estirar ya no cabe.
 botones «meses anteriores» de `MonthGrid` y `AgendaList`.
 
 ---
+
+## [2026-12-04] ADR-341 · En el móvil, en «Lo que viene» la fecha abre el día y cada cosa su ficha (enmienda ADR-248 § 1)
+
+**Contexto.** Marco (04-12), probando en el móvil: «no puedo seleccionar el show en Hoy, siempre me va a la agenda».
+En el móvil cada día de «Lo que viene» era un solo enlace al Día del Planificador (ADR-248: «tocas una fecha, se abre
+el día»), así que la función no se podía tocar. En escritorio ancho ya era como se pide: la fecha abre el día y cada
+fila su ficha (ADR-223).
+
+**Decisión.** También en el móvil y en la columna estrecha, la fecha de la tarjeta (el número, el día y el mes) abre el
+día y cada cosa abre su ficha en la hoja; «+N» abre el día. Cada puerta mide 44 px al dedo sin cambiar el dibujo. La
+tarjeta de Hoy no cambia (ADR-309).
+
+**Cómo se revierte.** El `{:else}` de la tira en `DeskComing.svelte` anterior a este commit (la tarjeta entera como un
+enlace) y el test de `mobile-guard` «a day of Coming up opens the Day».

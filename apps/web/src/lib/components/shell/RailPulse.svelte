@@ -200,11 +200,10 @@
         />
       </span>
       {#if nextDay || nextCall}
-        <span class="pulse__note">
-          {#if nextDay}{nextDay}{/if}{#if nextDay && nextCall}<i class="pulse__sep">·</i>{/if}{#if nextCall}<span
-              class="pulse__lab">{t('pulse.call', locale)}</span
-            >
-            {nextCall}{/if}
+        <span class="pulse__note pulse__note--wrap">
+          {#if nextDay}<span class="pulse__bit">{nextDay}{#if nextCall}<i class="pulse__sep">·</i>{/if}</span>{/if}{#if nextCall}<span
+              class="pulse__bit"><span class="pulse__lab">{t('pulse.call', locale)}</span> {nextCall}</span
+            >{/if}
         </span>
       {/if}
     {/if}
@@ -343,6 +342,18 @@
     font-size: var(--text-xs);
     letter-spacing: var(--mono-letter-spacing-loose);
     color: var(--text-faint);
+    white-space: nowrap;
+  }
+  /* THE DAY AND THE CALL MAY TAKE TWO LINES, never the rail's edge: «vie 11 dic ·
+     CONVOCATORIA 15h30» is wider than 13rem and ran past the rail (Marco,
+     04-12). Each part stays whole; the break falls between them. A second line
+     is content, as a venue abroad's gloss is (see the reserve above). */
+  .pulse__note--wrap {
+    display: flex;
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+  .pulse__bit {
     white-space: nowrap;
   }
   /* ONLY THE LABEL SHOUTS. `until` and `call` are labels and go up in caps
