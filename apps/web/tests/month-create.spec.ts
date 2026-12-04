@@ -93,6 +93,9 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await page.getByRole('dialog', { name: 'Add' }).getByRole('option').first().click();
 
     const dlg = await expectDialogOn(page, DAY);
+    // The frame's «+» opens on a date (ADR-299); the old day's «+» opened on a show.
+    await dlg.locator('[data-chip="type"]').click();
+    await dlg.getByRole('radio', { name: 'Performance', exact: true }).check();
     await dlg.locator('.qa__title').fill(venue);
     await dlg.locator('[data-chip="owner"]').click();
     await dlg.locator('.qa__panel select').first().selectOption(FIXTURE_PROJECT_ID);

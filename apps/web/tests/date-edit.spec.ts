@@ -190,11 +190,12 @@ test.describe('date edit path (task 15)', () => {
     // its week (ADR-253), and the date opens from its box in the open day.
     await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
+    // The title is said under the row's phrase, inside the row, not inside its door (ADR-342).
     const chip = page
       .locator(`[data-testid="day-open"][data-day="${day}"]`)
       .getByTestId('day-open-row')
-      .locator('a')
-      .filter({ hasText: title });
+      .filter({ hasText: title })
+      .locator('a');
     await expect(chip).toBeVisible({ timeout: 15_000 });
     await chip.click();
 
@@ -221,7 +222,7 @@ test.describe('date edit path (task 15)', () => {
     await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(
-      page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-open-row').locator('a').filter({ hasText: edited }),
+      page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-open-row').filter({ hasText: edited }).locator('a'),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -243,7 +244,7 @@ test.describe('date edit path (task 15)', () => {
     const diary = page.locator('main');
     const open = diary.locator(`[data-testid="day-open"][data-day="${day}"]`);
     await expect(open).toBeVisible({ timeout: 15_000 });
-    const row = open.getByTestId('day-open-row').locator('a').filter({ hasText: title });
+    const row = open.getByTestId('day-open-row').filter({ hasText: title }).locator('a');
     await expect(row).toBeVisible();
     await row.click();
 
@@ -293,8 +294,8 @@ test.describe('date edit path (task 15)', () => {
       const chip = page
         .locator(`[data-testid="day-open"][data-day="${day}"]`)
         .getByTestId('day-open-row')
-        .locator('a')
-        .filter({ hasText: title });
+        .filter({ hasText: title })
+        .locator('a');
       await expect(chip).toBeVisible();
       await chip.click();
 
