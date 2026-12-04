@@ -11286,3 +11286,66 @@ hay que reubicar es cómo se actualiza, porque el estirar ya no cabe.
 botones «meses anteriores» de `MonthGrid` y `AgendaList`.
 
 ---
+
+## [2026-12-04] ADR-341 · En el móvil, en «Lo que viene» la fecha abre el día y cada cosa su ficha (enmienda ADR-248 § 1)
+
+**Contexto.** Marco (04-12), probando en el móvil: «no puedo seleccionar el show en Hoy, siempre me va a la agenda».
+En el móvil cada día de «Lo que viene» era un solo enlace al Día del Planificador (ADR-248: «tocas una fecha, se abre
+el día»), así que la función no se podía tocar. En escritorio ancho ya era como se pide: la fecha abre el día y cada
+fila su ficha (ADR-223).
+
+**Decisión.** También en el móvil y en la columna estrecha, la fecha de la tarjeta (el número, el día y el mes) abre el
+día y cada cosa abre su ficha en la hoja; «+N» abre el día. Cada puerta mide 44 px al dedo sin cambiar el dibujo. La
+tarjeta de Hoy no cambia (ADR-309).
+
+**Cómo se revierte.** El `{:else}` de la tira en `DeskComing.svelte` anterior a este commit (la tarjeta entera como un
+enlace) y el test de `mobile-guard` «a day of Coming up opens the Day».
+
+## [2026-12-04] ADR-342 · El día abierto es el día en horas, el mismo en Mes, Agenda y Tablero (tarea 234; sustituye `dayOpenCard`; sigue a ADR-332)
+
+**Contexto.** El Mes se rediseñó con ADR-332, pero el día abierto (lo que sale al tocar un día) seguía siendo la
+tarjeta vieja, y la Agenda y el Tablero abren el mismo bloque: el choque dicho tres veces, una franja oscura que es
+una segunda superficie llena, la nota interna de la ausencia a la vista, un «+» repetido y las notas en una columna
+suelta. Lámina con cuatro propuestas en `build/coordination/planner-tramos/mes-dia/mes-dia-abierto.html` (fuera de
+git); Neon y el coordinador recomendaron la D (el día en horas con piezas de la ficha de la Agenda). Marco (04-12):
+la D, con el ancho de la A en escritorio.
+
+**Decisión.**
+1. **El día abierto es una ficha de papel de ese día**, bajo su semana: el número grande con el día y el mes al lado
+   (regla 8), y lo del día en orden de hora, de la carga a la función. Sirve para cualquier día: vacío, cerrado, de
+   viaje, con dos ciudades. La casilla de hoy sigue siendo la única superficie llena.
+2. **El choque, una vez:** una raya roja a la izquierda de lo que pisa (con `--signal-clash-style`, legible sin color)
+   y su frase debajo, «falta Pau Serra · quién va ›». La ausencia que choca no se repite como línea.
+3. **Sin eje horario y sin puntos:** la hora en su columna dice el orden; la opción, en cursiva con «?». No se repite
+   la sala entre la carga y la función.
+4. **Filas de 44 px** para lo que se abre (hoja de ruta, la gira, en voz de contenido), con «›». La nota del día, una
+   fila al pie. Sin «+» propio: el del marco crea en el día abierto.
+5. **En escritorio, el ancho de tres días** (el de la ficha de una ciudad), anclado bajo el día tocado y dentro de la
+   rejilla; en el móvil, todo el ancho.
+6. **La misma pieza en Mes, Agenda y Tablero:** sustituye a `dayOpenCard` en los tres.
+7. Ausencias: en la Agenda siempre (ADR-339); en el Mes y el Tablero, con «Quién falta».
+
+**Cómo se revierte.** `dayOpenCard` en `planner/+page.svelte` y su uso en `MonthGrid`, `AgendaList` y
+`AgendaRoute`, anteriores al commit de la tarea 234.
+
+---
+
+## [2026-12-04] ADR-343 · El pulso del raíl habla como la Agenda: ciudad, qué y día, una hora (enmienda ADR-096 § 2 y la nota de ADR-095 § 0 sobre el Slip del raíl)
+
+**Contexto.** Marco (04-12) pasó el recuadro «Ahora / Siguiente» del raíl a la sesión del Planificador: ¿ajustarlo al
+nuevo aspecto? Dibujaba lo siguiente con el `Slip` del Mes: la sala delante, la ciudad cortada con «…», mayúsculas
+mono para el contenido y la misma hora dos veces («CARGA 15h30» y «CONVOCATORIA 15h30»). Las dos sesiones coinciden en
+la lectura; lo construye esta.
+
+**Decisión.**
+1. Tres líneas, en la lengua de la ficha de la Agenda y de «Lo que viene»: la ciudad (`comingPlace`, la regla de las
+   tarjetas: un viaje dice «a Donostia»), que manda y no se corta con «…» sino que se desvanece en el borde; la marca,
+   qué es y el día («MaM función · vie 11»); una sola hora previa: tu parada con las palabras de Hoy («estás a las
+   15h30»), si no la convocatoria, si no su hora. La sala se queda en la ficha.
+2. Sin `Slip` propio; la verdad sigue saliendo de `pulseSlip` (tipo, ciudad, certeza, enlace). Mono solo en «Ahora» y
+   «Siguiente».
+3. El raíl no se mueve al llegar la respuesta (ADR-096): las tres líneas tienen caja fija (1,25 rem la ciudad, 1 rem
+   las otras dos) y la reserva es 3,25 rem, sea cual sea el tipo o el nombre. `tests/pulse.spec.ts` lo vigila.
+
+**Cómo se revierte.** `RailPulse.svelte` y `tests/pulse.spec.ts` anteriores a este commit (el `Slip` con
+`--slip-name-lines: 1` y la reserva de 3 rem).

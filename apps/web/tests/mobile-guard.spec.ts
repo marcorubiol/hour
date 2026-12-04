@@ -145,12 +145,16 @@ test.describe('The phone (ADR-248)', () => {
     });
   }
 
-  test('a day of «Coming up» opens the Day, with one thing or several', async ({ page }) => {
+  test('in «Coming up» the date opens the Day and each thing its own pase (04-12)', async ({ page }) => {
     await page.goto(`/h/today?${SCOPE}`);
     await waitForLoaded(page);
-    const tiles = page.locator('[data-testid="desk-tile"][href]');
+    const tiles = page.getByTestId('desk-tile');
     if ((await tiles.count()) === 0) return;
-    await expect(tiles.first()).toHaveAttribute('href', /^\/h\/planner\?view=day&d=\d{4}-\d{2}-\d{2}$/);
+    await expect(tiles.first()).not.toHaveAttribute('href', /./);
+    await expect(tiles.first().getByTestId('desk-tile-day')).toHaveAttribute('href', /^\/h\/planner\?view=day&d=\d{4}-\d{2}-\d{2}$/);
+    const row = tiles.first().getByTestId('desk-tile-row').first();
+    if ((await row.count()) === 0) return;
+    await expect(row).not.toHaveAttribute('href', /\/h\/planner\?view=day/);
   });
 
   test('what you see: rows drawn at 44, none on another, the chosen one in view and focused (ADR-313)', async ({ page }) => {

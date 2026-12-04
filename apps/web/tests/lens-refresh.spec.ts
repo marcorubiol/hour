@@ -37,16 +37,44 @@ async function markSeen(page: Page) {
 }
 
 /** Counts the API calls made while `act` runs and a moment after. */
-async function apiCalls(page: Page, act: () => Promise<void>, settle = 800): Promise<number> {
-  let n = 0;
+async function apiCalls(page: Page, act: () => Promise<void>, settle = 800): Promise<string[]> {
+  const urls: string[] = [];
   const on = (r: { url(): string }) => {
-    if (r.url().includes('/api/')) n++;
+    if (r.url().includes('/api/')) urls.push(new URL(r.url()).pathname + new URL(r.url()).search);
   };
   page.on('request', on);
   await act();
   await page.waitForTimeout(settle);
   page.off('request', on);
-  return n;
+  return urls;
+}
+
+/**
+ * The open's own background work is over: after the paint the frame warms
+ * the other lenses (their code, then their first reads), opens the presence
+ * socket (a token) and fills Hoy's pocket, each a moment later. Those are not
+ * the touch's; counting the touch's calls starts once nothing has been on the
+ * wire for a while.
+ */
+async function quiet(page: Page, still = 3_000, cap = 20_000) {
+  let open = 0;
+  let last = Date.now();
+  const start = () => {
+    open++;
+    last = Date.now();
+  };
+  const end = () => {
+    open = Math.max(0, open - 1);
+    last = Date.now();
+  };
+  page.on('request', start);
+  page.on('requestfinished', end);
+  page.on('requestfailed', end);
+  const t0 = Date.now();
+  while (Date.now() - t0 < cap && (open > 0 || Date.now() - last < still)) await page.waitForTimeout(200);
+  page.off('request', start);
+  page.off('requestfinished', end);
+  page.off('requestfailed', end);
 }
 
 async function arrive(page: Page, href: string, phone: boolean) {
@@ -70,13 +98,15 @@ async function ladder(page: Page, href: string, phone: boolean) {
   await expect(page.locator(`#${hint}`)).not.toHaveText('');
 
   // SCROLLED: the touch goes up and asks for nothing.
-  await page.waitForTimeout(1_000);
+  await quiet(page);
   const url = page.url();
   await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }));
+  // What going down brings (the list or the paper growing below) is the scroll's, not the touch's.
+  await quiet(page, 1_500);
   if ((await page.evaluate(() => window.scrollY)) > 4) {
     const calls = await apiCalls(page, () => touch(page, href, phone));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(4);
-    expect(calls, 'going up asked the server').toBe(0);
+    expect(calls, 'going up asked the server').toEqual([]);
     await expect(mark(page)).toHaveCount(0);
   }
 
@@ -190,7 +220,7 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
     try {
       await page.goto('/h/conversations?scope=s:playwright');
       await waitForLoaded(page);
-      await page.waitForTimeout(1_000);
+      await quiet(page);
       await page.evaluate(() => {
         window.scrollTo({ top: 0, behavior: 'instant' });
         (window as unknown as { __kept: boolean }).__kept = true;
@@ -200,7 +230,7 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
         await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 300, yDistance: 300, gestureSourceType: 'touch', speed: 800 });
       });
       await expect(mark(page)).toHaveCount(0);
-      expect(calls, 'a pull asked the server again').toBe(0);
+      expect(calls, 'a pull asked the server again').toEqual([]);
       expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept), 'a pull reloaded the page').toBe(true);
     } finally {
       await ctx.close();

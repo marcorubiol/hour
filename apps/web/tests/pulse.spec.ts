@@ -70,19 +70,9 @@ test.describe('the rail pulse (ADR-096)', () => {
       .not.toMatch(/^\s*NOW\s*—\s*NEXT\s*—\s*$/i);
     const full = await pulseBox(page);
 
-    // The reserve is meant to DOMINATE the answer, so the two are equal. The
-    // one honest exception is a row that brings a line of its own: a venue in
-    // another zone adds the slip's timezone gloss, and that is content, not
-    // settling — so the spec names it rather than loosening the law.
-    const gloss = await page.locator('.pulse .slip__tz').count();
-    if (gloss === 0) {
-      expect(full!.h, `the rail jumped: ${empty!.h} → ${full!.h}`).toBe(empty!.h);
-    } else {
-      expect(
-        full!.h,
-        `the rail jumped beyond its gloss line: ${empty!.h} → ${full!.h}`,
-      ).toBeLessThanOrEqual(empty!.h + 14);
-    }
+    // The reserve DOMINATES the answer: three lines with stated line boxes
+    // (ADR-343), so the two heights are equal whatever is next.
+    expect(full!.h, `the rail jumped: ${empty!.h} → ${full!.h}`).toBe(empty!.h);
   });
 
   test('WHAT COMES NEXT IS SOMEWHERE YOU CAN GO', async ({ page }) => {
@@ -95,7 +85,7 @@ test.describe('the rail pulse (ADR-096)', () => {
       .poll(async () => (await pulseBox(page))?.text ?? '', { timeout: 20_000 })
       .not.toMatch(/^\s*NOW\s*—/i);
 
-    const slip = page.locator('.pulse .slip');
+    const slip = page.getByTestId('pulse-next');
     if ((await slip.count()) === 0) test.skip(true, 'nothing ahead for this fixture');
     const href = await slip.first().getAttribute('href');
     expect(href, 'the next thing is not reachable').toBeTruthy();

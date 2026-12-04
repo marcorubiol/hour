@@ -750,6 +750,7 @@
       class="cal__stop"
       class:cal__stop--tour={piece.tour !== null}
       class:cal__stop--hold={lean}
+      class:grain={lean}
       class:cal__stop--cutl={piece.cutLeft}
       class:cal__stop--cutr={piece.cutRight}
       class:cal__stop--clash={clashes.length > 0}
