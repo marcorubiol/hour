@@ -11349,3 +11349,40 @@ la lectura; lo construye esta.
 
 **Cómo se revierte.** `RailPulse.svelte` y `tests/pulse.spec.ts` anteriores a este commit (el `Slip` con
 `--slip-name-lines: 1` y la reserva de 3 rem).
+
+## [2026-12-04] ADR-344 · La ficha de una función que es hoy se abre en la parada de ahora
+
+**Contexto.** El día de la función la ficha se abría por el principio del día: a las 17h10 lo primero era la carga de
+las 10h, lo de ahora no se distinguía y el aviso ámbar («Prueba de sonido en 20 min») vivía en la cabecera, lejos de
+su parada. Además contradecía a Hoy: el punto lleno marcaba lo siguiente y el raíl de Hoy lo de ahora. Criterio de
+Marco: amable para una persona con TDAH (poco ruido, un foco, sitios fijos, el tiempo como algo que se acaba).
+Diseñado con Marco el 04-12 en una sesión aparte, con dos revisiones independientes; propuesta, capturas y simulación
+en `build/coordination/ficha-hoy-1204/` (fuera de git).
+
+**Decisión.** Solo en la ficha de una función que es hoy; las demás fichas no cambian.
+1. Se abre desplazada hasta la parada de ahora. Por encima, lo pasado, apagado y entero, a un gesto: el plan nunca se
+   reduce ni se pliega. En escritorio se dejan ver dos o tres paradas pasadas.
+2. Lo pasado, en `--surface-focus-faint`; sus enlaces de detalle, en `--surface-focus-muted` y subrayados.
+3. La parada de ahora, en grande: «Ahora» (mono, mayúsculas), el nombre en la letra de títulos un punto por debajo del
+   título de la ficha, punto lleno mayor y un tramo del raíl que se llena con el tiempo transcurrido; en su rango, la
+   hora de fin iluminada y en negrita.
+4. La parada siguiente lleva encima el aviso «en 20 min» con el estilo de `.ficha__rel--urgent`; el aviso deja la
+   cabecera. Nombre a tamaño de lista, en negrita, punto en anillo. Ninguna acción de llamar junto a ella.
+5. Lo que viene después, en tinta plena, sin tocar.
+6. La cabecera es la de la app sin el ámbar, con la hora grande a la derecha, y se queda fija y entera mientras el
+   plan se desplaza.
+7. «+ Añadir» baja al pie del plan, junto a «+ Añadir vuelta».
+8. En el móvil, las cuatro puertas (Hoja, Sala, Papeles, Dinero) son una fila fija sobre la barra de abajo, un solo
+   zócalo con una raya, 44 px como mínimo cada una; sus acciones rápidas van dentro de cada puerta. Los chats, detrás
+   del botón de chat de la barra; las caras y «Equipo de este bolo», dentro de la hoja del chat (su «Info»).
+9. En escritorio solo cambia la columna izquierda. La superficie índigo se queda: hoy se marca con contenido y
+   tiempo, no con color.
+10. Qué parada es «ahora» y cuál «siguiente» se pregunta al mismo sitio que el raíl de Hoy: una sola respuesta.
+
+Estados sin dibujar, con la recomendación que Marco no ha cerrado (provisional; se le enseña construido):
+después de la función, abre por arriba sin nada en grande; en un hueco entre paradas o antes de la primera, solo la
+siguiente con su «en N min», sin bloque de ahora; con dos funciones en el día, la cabecera dice las dos horas
+(«18h · 20h30»).
+
+**Cómo se revierte.** Los commits de la tarea 235 sobre `RunningOrder.svelte`, `record/PerformanceRecord.svelte`,
+`record/Ficha.svelte` y `peek/Peek.svelte`.
