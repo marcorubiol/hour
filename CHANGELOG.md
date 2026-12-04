@@ -6,6 +6,12 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **El día abierto en horas, el mismo en todo el Planificador, 04-12** (tarea 234; ADR-342; en producción desde el 04-12, `9a073a9f`; sin migración; `CACHE_SCHEMA` sin cambios): al abrir un día, en el Mes, la Agenda, la Ruta o el Tablero sale la misma ficha: el número grande, una fila por hora (de cada función, su llamada y su hora), el choque dicho una vez con «quién va ›», la hoja de ruta (que dice cuántos momentos guarda), la gira y la nota privada del día. Con muchos pasos pendientes salen dos y «N pasos más», y la nota no queda enterrada. En la Agenda, la Ruta y el Tablero se abre bajo la fila de su día, que queda marcada. En escritorio ocupa el ancho de tres días. El «+» de arriba añade en el día abierto.
+
+- **Los meses anteriores llegan solos y actualizar es tocar la lente, 04-12** (tarea 233; ADR-340; en producción desde el 04-12, `9a073a9f`; sin migración): en el Mes, la Agenda, la Ruta y el Tablero, al acercarte arriba aparece el mes anterior sin botón; ya no se estira para actualizar: se toca la lente en la que estás, y la app se pone al día sola al volver a ella tras un minuto.
+
+- **La ficha de una opción vuelve a llevar el punteado, 04-12** (en producción desde el 04-12, `9a073a9f`): en el Mes, lo que aún es una opción se ve otra vez con su fondo punteado.
+
 - **El raíl habla como la Agenda y el sol va en «Sala», 04-12** (ADR-343; en producción desde el 04-12, `3836fb0a`; sin migración): «Siguiente» en el raíl dice la ciudad (se desvanece si no cabe), la marca, qué es y el día, y una sola hora antes («estás a las 15h30»), sin la sala ni horas repetidas; en la hoja de la función, «Al aire libre» y el sol están en el detalle de «Sala», que lo dice en su casilla, y ya no aprietan la ficha.
 
 - **En la Agenda las ausencias se ven siempre, 04-12** (tarea 222; ADR-339; en producción desde el 04-12, `3833dd4e`; sin migración): abierta o plegada, la Agenda enseña las ausencias sin pedirlas y no lleva el botón «Quién falta»; en el Mes y el Tablero siguen siendo una capa que se enciende, y Calma las quita todas.
