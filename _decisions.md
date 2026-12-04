@@ -11329,3 +11329,23 @@ la D, con el ancho de la A en escritorio.
 `AgendaRoute`, anteriores al commit de la tarea 234.
 
 ---
+
+## [2026-12-04] ADR-343 · El pulso del raíl habla como la Agenda: ciudad, qué y día, una hora (enmienda ADR-096 § 2 y la nota de ADR-095 § 0 sobre el Slip del raíl)
+
+**Contexto.** Marco (04-12) pasó el recuadro «Ahora / Siguiente» del raíl a la sesión del Planificador: ¿ajustarlo al
+nuevo aspecto? Dibujaba lo siguiente con el `Slip` del Mes: la sala delante, la ciudad cortada con «…», mayúsculas
+mono para el contenido y la misma hora dos veces («CARGA 15h30» y «CONVOCATORIA 15h30»). Las dos sesiones coinciden en
+la lectura; lo construye esta.
+
+**Decisión.**
+1. Tres líneas, en la lengua de la ficha de la Agenda y de «Lo que viene»: la ciudad (`comingPlace`, la regla de las
+   tarjetas: un viaje dice «a Donostia»), que manda y no se corta con «…» sino que se desvanece en el borde; la marca,
+   qué es y el día («MaM función · vie 11»); una sola hora previa: tu parada con las palabras de Hoy («estás a las
+   15h30»), si no la convocatoria, si no su hora. La sala se queda en la ficha.
+2. Sin `Slip` propio; la verdad sigue saliendo de `pulseSlip` (tipo, ciudad, certeza, enlace). Mono solo en «Ahora» y
+   «Siguiente».
+3. El raíl no se mueve al llegar la respuesta (ADR-096): las tres líneas tienen caja fija (1,25 rem la ciudad, 1 rem
+   las otras dos) y la reserva es 3,25 rem, sea cual sea el tipo o el nombre. `tests/pulse.spec.ts` lo vigila.
+
+**Cómo se revierte.** `RailPulse.svelte` y `tests/pulse.spec.ts` anteriores a este commit (el `Slip` con
+`--slip-name-lines: 1` y la reserva de 3 rem).

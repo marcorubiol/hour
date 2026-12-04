@@ -3,21 +3,21 @@
    * THE PULSE — the rail's second sentence, under the clock.
    *
    *   NOW   free  UNTIL 15h30
-   *   NEXT  ÚO SHOW 20h
-   *         Teatre Principal
-   *         Palma ES · CALL 15h30
+   *   NEXT  Chalon-sur-Saône
+   *         MaM show · Fri 11
+   *         you're there at 15h30
    *
    * The clock says when you are; this says what you are in. The truth layer
    * is `$lib/pulse` (pure, `now` injected, no words); this file fetches, and
    * translates the keys it gets back.
    *
-   * WHAT COMES NEXT IS A SLIP, the same object the month cell, the board, the
-   * diary and the day card draw — with its ground taken away, which is the
-   * only thing a rail cannot afford. It is not a copy of the card's type
-   * rules: the first version of this block resolved its own name out of
-   * `venue_name ?? city ?? title` and drew a production meeting called
-   * «Barcelona». ADR-095 §0 had already written down what a second opinion
-   * about one card costs.
+   * WHAT COMES NEXT SPEAKS THE AGENDA'S TONGUE (ADR-343): the city leads, as on
+   * the Agenda's ficha and «Lo que viene»; under it the mark, what it is and
+   * the day; under that ONE hour before it, Hoy's own («estás a las 15h30»).
+   * The venue stays in the ficha. Its truth is still the slip (`pulseSlip`:
+   * kind, city, certainty, href) and `comingPlace` names it, so the rail
+   * resolves no name of its own (ADR-095 § 0: the first version drew a
+   * production meeting called «Barcelona»).
    *
    * IT NEVER CHANGES HEIGHT WHILE ONE ANSWER IS BEING DRAWN. What has no
    * truth yet draws a dash in the space the answer will take. A block that
@@ -46,7 +46,10 @@
   import { agendaNow, notYourTrip } from '$lib/day-agenda';
   import type { DateEvent } from '$lib/month-events';
   import { createPulseFeeds, pulseSlip, pulseSlipContext } from '$lib/pulse-feeds.svelte';
-  import Slip from '$lib/components/planner/Slip.svelte';
+  import IdentityMark from '$lib/components/IdentityMark.svelte';
+  import { accentVarFor } from '$lib/utils/accent';
+  import { comingPlace, yourStop } from '$lib/hoy';
+  import type { PerformanceEvent } from '$lib/month-events';
   import { railNextShows } from '$lib/calm';
   import { useCalm } from '$lib/stores/calm.svelte';
   import { createQuery } from '@tanstack/svelte-query';
@@ -109,6 +112,12 @@
   let slipCtx = $derived(pulseSlipContext(feeds.workspaces, viewerTz, kindLabel));
 
   let nextSlip = $derived(pulse.next ? pulseSlip(pulse.next.ref, pulse.next.day, slipCtx) : null);
+  /** Where: the city, else its name; a trip, «a Donostia» (`comingPlace`, the tiles' rule). */
+  let nextPlace = $derived(nextSlip ? comingPlace(nextSlip, t('planner.slip_to', locale)) : '');
+  let nextHeld = $derived(nextSlip ? nextSlip.cert === 'hold' || nextSlip.cert === 'proposed' : false);
+  let nextKind = $derived(
+    nextSlip && pulse.next ? kindLabel(nextSlip.kind, pulse.next.ref.of === 'performance' ? tradeFor(perfWorkspaceId(pulse.next.ref.row)) : undefined) : '',
+  );
 
   /** A run-sheet key or a date kind → the words the app already owns.
       `start` has no anchor key of its own; the Desk calls that moment the
@@ -135,9 +144,16 @@
   let thenLabel = $derived(nowIs.then ? wordLabel(nowIs.then.word, tradeFor(perfWorkspaceId(nowIs.then.ref.row))) : null);
   let nextGuess = $derived(pulse.next ? pulse.next.ref.attribution !== 'explicit' : false);
 
-  /** The one fact the slip cannot carry: a gig is ONE instant on the sheet
-      (see `performanceSlip`), and the call is the moment before it. */
-  let nextCall = $derived(pulse.next?.call ? hour(pulse.next.call, pulse.next.ref.tz) : null);
+  /** ONE hour before it, never two: your own stop when the sheet names you
+      («estás a las 15h30», Hoy's words), else the call, else its own hour. */
+  let nextWhen = $derived.by(() => {
+    const n = pulse.next;
+    if (!n) return null;
+    const stop = n.ref.of === 'performance' ? yourStop(n.ref.row as PerformanceEvent, feeds.personId) : null;
+    if (stop) return t('desk.you_at', locale, { time: hour(stop.at, n.ref.tz) });
+    if (n.call) return `${t('pulse.call', locale)} ${hour(n.call, n.ref.tz)}`;
+    return n.at ? hour(n.at, n.ref.tz) : null;
+  });
 
   /** Another day gets named; today does not — the clock above already did. */
   let nextDay = $derived.by(() => {
@@ -188,24 +204,18 @@
         <span class="pulse__note">{hour(nowIs.then.at, nowIs.then.tz)}</span>
       </span>
     {:else if nextSlip}
-      <span class="pulse__slip">
-        <Slip
-          slip={nextSlip}
-          {kindLabel}
-          stateLabel={() => null}
-          showCountry
-          ground="bare"
-          placing="cell"
-          guess={nextGuess}
-        />
-      </span>
-      {#if nextDay || nextCall}
-        <span class="pulse__note pulse__note--wrap">
-          {#if nextDay}<span class="pulse__bit">{nextDay}{#if nextCall}<i class="pulse__sep">·</i>{/if}</span>{/if}{#if nextCall}<span
-              class="pulse__bit"><span class="pulse__lab">{t('pulse.call', locale)}</span> {nextCall}</span
-            >{/if}
-        </span>
-      {/if}
+      <svelte:element this={nextSlip.href ? 'a' : 'span'} href={nextSlip.href} class="pulse__go" data-testid="pulse-next">
+        <span class="pulse__place" class:guess={nextGuess}>{nextPlace}</span>
+        <span class="pulse__line"
+          >{#if nextSlip.project}<IdentityMark
+              mini
+              accent={accentVarFor(nextSlip.project)}
+              name={nextSlip.project.name}
+              initials={nextSlip.project.initials}
+            />{/if}<span class:guess={nextHeld}>{nextKind}{nextHeld ? '?' : ''}</span>{#if nextDay}<i class="pulse__sep">·</i>{nextDay}{/if}</span
+        >
+        {#if nextWhen}<span class="pulse__line">{nextWhen}</span>{/if}
+      </svelte:element>
     {/if}
   </div>
 </div>
@@ -258,67 +268,52 @@
     display: flex;
     flex-direction: column;
     min-inline-size: 0;
-    /* THE ANSWER'S SPACE IS HELD BEFORE THE ANSWER ARRIVES, so the dash sits
-       in it rather than collapsing the block and pulling the scopes up the
-       rail while a query lands.
-
-       AND IT IS HELD IN FIXED UNITS, because what it holds is fixed. Measured
-       on the deployed runtime at 1024, 1280 and 1600 wide: the slip is 33.94px
-       at ALL THREE — its lines are 12 / 13.41 / 9.53 and the type clamps carry
-       so little vw that they never move — and the margin line under it (the
-       day, the call) adds 10.8. So the ordinary answer is 44.72px, flat.
-       A reserve stated in `lh` followed the ELEMENT's font instead, which does
-       scale, so it matched at 1600 and fell 4.64px short at 1280: green on the
-       machine it was built on, red the first time the spec ran at another
-       size. `tests/pulse.spec.ts` is the guard.
-
-       A row that brings an extra line of its own — a venue abroad adds the
-       slip's timezone gloss — grows the block. That is content, not settling,
-       and the spec says so where it checks.
-
-       THE LINE-HEIGHT IS LOAD-BEARING, not decoration: the slip's city and
-       the margin line set no line-height of their own, so they inherit from
-       here. Dropping it while «fixing» the reserve let them inherit the
-       body's 1.55 and the answer grew from 44.7 to 54.1 — the reserve was
-       right and the content had moved under it. Measured, twice.
-
-       AND THE 44.72 ABOVE WAS ONE KIND'S ANSWER, NOT THE TALLEST ONE. It was
-       measured on a slip whose name is 11px; a `show` draws its name at 13px
-       (Slip § «the gig keeps its step»), so that line is 15.86 and not 13.41.
-       The old reserve covered a one-line show by 0.01px and nobody knew,
-       because the rail only ever draws the kind that happens to be next.
-
-       On 2026-08-27 it was a show — FiraTàrrega — and THE NAME WRAPPED:
-       `.slip__n` clamps at three lines and 13.25rem does not hold a festival's
-       name. The rail jumped 72.19 → 88.03 and `tests/pulse.spec.ts` caught it,
-       sixteen days after the deploy, because the next thing on file had
-       changed. Nothing in the code had.
-
-       So the budget is now STATED rather than hoped for: the rail narrows the
-       slip to one line of name and one of city (`--slip-name-lines`), which
-       makes the tallest possible answer a show at 12 + 15.86 + 9.53 + 10.8.
-       Measured with that clamp on the deployed runtime: 47.03 / 47.17 / 47.23
-       at 1024 / 1280 / 1600 — the margin line drifts a little with width, the
-       slip does not. 2.95rem is 47.2, still short at 1600 by exactly the kind
-       of hair that made this comment necessary. 3rem is 48. */
+    /* THE ANSWER'S SPACE IS HELD BEFORE THE ANSWER ARRIVES (ADR-096: the rail
+       is furniture, it must not move when a query lands), and it is held in
+       FIXED UNITS because the answer is now fixed too: three lines, each with
+       a stated line box that no type clamp moves (ADR-343). The city 1.25rem,
+       the two lines under it 1rem each: 3.25rem, whatever the kind, the name
+       or the width. History (the Slip's measured 44.72 / 47.23 px and the
+       festival name that wrapped on 27-08): `git log -- RailPulse.svelte`.
+       `tests/pulse.spec.ts` is the guard. */
     font-size: var(--text-s);
-    line-height: 1.06;
-    min-block-size: 3rem;
+    line-height: 1.55;
+    min-block-size: 3.25rem;
   }
-  /* The slip is measured, never declared (see Slip's header): the rail is
-     its cell, and it gives 13.25rem.
-
-     WHAT THE RAIL DOES DECLARE IS HOW MANY LINES IT CAN AFFORD. Everywhere
-     else a long name may wrap — a month cell has three lines for it. Here it
-     may not, because this block sits above the scope list and ADR-096 says it
-     must not change height when the answer lands. One line each, ellipsis by
-     the Slip's own treatment. */
-  .pulse__slip {
-    container-type: inline-size;
-    display: block;
+  .pulse__go {
+    display: grid;
     min-inline-size: 0;
-    --slip-name-lines: 1;
-    --slip-city-lines: 1;
+    color: inherit;
+    text-decoration: none;
+    border-radius: var(--radius-s);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    a.pulse__go:hover {
+      background: color-mix(in oklch, var(--text-color) 5%, transparent);
+    }
+  }
+  /* The city leads and is never cut with «…»: when it does not fit, it fades
+     at the rail's edge (Marco + planner-tramos, 04-12). */
+  .pulse__place {
+    display: block;
+    block-size: 1.25rem;
+    line-height: 1.25rem;
+    font-size: var(--text-s);
+    color: var(--heading-color);
+    white-space: nowrap;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, black calc(100% - var(--space-l)), transparent);
+  }
+  .pulse__line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2xs);
+    block-size: 1rem;
+    line-height: 1rem;
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
   }
   /* What you are in — the only figure NOW carries. Mono, because it is read
      as data, and at the same size as the slip's name below it. */
@@ -342,18 +337,6 @@
     font-size: var(--text-xs);
     letter-spacing: var(--mono-letter-spacing-loose);
     color: var(--text-faint);
-    white-space: nowrap;
-  }
-  /* THE DAY AND THE CALL MAY TAKE TWO LINES, never the rail's edge: «vie 11 dic ·
-     CONVOCATORIA 15h30» is wider than 13rem and ran past the rail (Marco,
-     04-12). Each part stays whole; the break falls between them. A second line
-     is content, as a venue abroad's gloss is (see the reserve above). */
-  .pulse__note--wrap {
-    display: flex;
-    flex-wrap: wrap;
-    white-space: normal;
-  }
-  .pulse__bit {
     white-space: nowrap;
   }
   /* ONLY THE LABEL SHOUTS. `until` and `call` are labels and go up in caps
