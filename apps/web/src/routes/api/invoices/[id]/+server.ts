@@ -126,6 +126,7 @@ export const PATCH: RequestHandler = async ({ request, params, platform, locals 
       {
         codes: {
           '22023': { status: 400, error: 'invalid_input' },
+          '23514': { status: 400, error: 'constraint_violation' },
           '42501': { status: 403, error: 'forbidden_or_not_found' },
         },
         passUpstream: [401, 403],

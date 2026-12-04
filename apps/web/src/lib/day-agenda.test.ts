@@ -421,4 +421,21 @@ describe('the line of now, review of 02-12 (tarea 210)', async () => {
     expect(a.points[a.current!]?.at).toBeNull();
     expect(nowMark(a, at('10:00'))).toEqual({ index: a.next, at: 0 });
   });
+
+  test('a double show (12h + 20h30) marks every `start` slot as `own`, keeping the evening show live after the matinee', () => {
+    const doubleShow = {
+      ...show,
+      start_at: iso('12:00'),
+      schedule: [
+        { kind: 'start', label: null, at: iso('12:00'), ends_at: iso('13:15') },
+        { kind: 'soundcheck', label: null, at: iso('18:30'), ends_at: null },
+        { kind: 'start', label: null, at: iso('20:30'), ends_at: null },
+        { kind: 'loadout', label: null, at: iso('22:30'), ends_at: null },
+      ],
+    };
+    const a = dayAgenda({ performances: [doubleShow], dates: [], viewerTz: TZ }, DAY, at('14:00'));
+    const ownShows = a.points.filter((p) => p.own);
+    expect(ownShows.map((p) => p.at)).toEqual([iso('12:00'), iso('20:30')]);
+    expect(ownShows.every((p) => a.past[a.points.indexOf(p)])).toBe(false);
+  });
 });

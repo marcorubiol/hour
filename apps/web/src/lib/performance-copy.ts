@@ -11,6 +11,7 @@
 import type { Json } from './db-types';
 import { instantToWallClock, wallClockToInstant } from './datetime';
 import { kvObject, type KVObject } from './kv-lines';
+import { placeByTime } from './running-order';
 import type { ScheduleSlotInput } from './schedule-slot';
 
 /** The three columns, in the order the dialog lists them. */
@@ -75,7 +76,7 @@ function moveInstant(iso: string, from: DayPlace, to: DayPlace): string | null {
  * the destination's zone. New moments: no ids, the doc gives them.
  */
 export function shiftSchedule(
-  slots: readonly Pick<ScheduleSlotInput, 'kind' | 'label' | 'at' | 'ends_at' | 'notes'>[],
+  slots: readonly Pick<ScheduleSlotInput, 'kind' | 'label' | 'at' | 'ends_at' | 'notes' | 'place_id' | 'address'>[],
   from: DayPlace,
   to: DayPlace,
 ): ScheduleSlotInput[] {
@@ -89,18 +90,22 @@ export function shiftSchedule(
       at,
       ends_at: s.ends_at ? moveInstant(s.ends_at, from, to) : null,
       notes: s.notes,
+      ...(s.place_id !== undefined ? { place_id: s.place_id } : {}),
+      ...(s.address !== undefined ? { address: s.address } : {}),
     });
   }
   return out;
 }
 
 const sameMoment = (a: ScheduleSlotInput, b: ScheduleSlotInput) =>
-  a.kind === b.kind && (a.label ?? '') === (b.label ?? '') && a.at === b.at;
+  (a.kind ?? null) === (b.kind ?? null) &&
+  (a.label ?? '') === (b.label ?? '') &&
+  Date.parse(a.at) === Date.parse(b.at);
 
 /**
  * The destination's next order, or null when nothing changes. `fill` keeps
- * every moment it has (ids included, so the doc edits nothing of them) and
- * adds the copied ones it does not have, in time order.
+ * every moment it has (ids and hand-made order included, so the doc edits
+ * nothing of them) and places each copied moment by its instant.
  */
 export function mergeSchedule(
   dest: readonly ScheduleSlotInput[],
@@ -111,7 +116,9 @@ export function mergeSchedule(
   if (mode === 'replace' || dest.length === 0) return [...copied];
   const fresh = copied.filter((c) => !dest.some((d) => sameMoment(c, d)));
   if (fresh.length === 0) return null;
-  return [...dest, ...fresh].sort((a, b) => a.at.localeCompare(b.at));
+  let out = [...dest];
+  for (const c of fresh) out = placeByTime(out, c);
+  return out;
 }
 
 export interface CopyCandidate {

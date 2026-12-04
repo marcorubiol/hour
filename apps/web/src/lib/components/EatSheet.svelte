@@ -72,7 +72,7 @@
   import { rememberNames, seenNames } from '$lib/place-names.svelte';
   import { MAPS_APP_NAME } from '$lib/ahora';
   import { mapsPref } from '$lib/maps-app.svelte';
-  import { dualTime, hourMark } from '$lib/datetime';
+  import { dualTime, hourMark, wallClockToInstant } from '$lib/datetime';
   import { LOCALE_TAG, t, type Locale } from '$lib/i18n';
   import { eatNearPointHref, eatRouteHref, eatSearchHref, mealTarget, placeAppHref, placeKey, type EatPlace } from '$lib/eat';
   import { fromOsm, keptKey, placeHref, placeName, placesFor, type CompanyPlace, type PlaceContext, type PlaceKind } from '$lib/company-place';
@@ -99,6 +99,8 @@
     performanceId?: string | null;
     /** The day's running order (its show, else its rehearsal): where «Quedamos aquí» puts the meal (ADR-308). */
     meal?: { target: RunningOrderTarget; id: string } | null;
+    /** Explicit meal slot clicked from the running order (`lunch` or `dinner` + its `at` instant). */
+    mealChoice?: { kind: 'lunch' | 'dinner'; at?: string | null } | null;
     /** Today's stops, and where each hangs: what is already put, from the data (Neon B3). */
     stops?: ReadonlyArray<TravelStop & { where: StopWhere }>;
     /** Person id → full name, and the viewer's person: «la puso Anouk». */
@@ -120,6 +122,7 @@
     day,
     performanceId = null,
     meal = null,
+    mealChoice = null,
     stops = [],
     names = new Map(),
     me = null,
@@ -158,8 +161,20 @@
   const nf = $derived(new Intl.NumberFormat(LOCALE_TAG[locale], { minimumFractionDigits: 1, maximumFractionDigits: 1 }));
   const whereText = (x: EatTarget | undefined) => (x?.where ?? []).filter((p): p is string => Boolean(p && p.trim())).join(', ');
 
-  /* When you eat: near, the meal (now inside one); on the road, the leg's departure. */
-  let meal_ = $derived(mealTarget(now.getTime(), tz));
+  /* When you eat: explicit meal row if clicked, else anchored to `day` when viewing another day, else `now`. */
+  let isSameDay = $derived(day === dayOf(now.toISOString(), tz));
+  let meal_ = $derived.by(() => {
+    if (mealChoice) {
+      const fallback = wallClockToInstant(`${day}T${mealChoice.kind === 'lunch' ? '14:00' : '21:00'}`, tz);
+      const chosenMs = mealChoice.at && Number.isFinite(Date.parse(mealChoice.at)) ? Date.parse(mealChoice.at) : (fallback ? Date.parse(fallback) : now.getTime());
+      return { meal: mealChoice.kind, atMs: chosenMs, now: false, tomorrow: false };
+    }
+    if (!isSameDay) {
+      const anchor = wallClockToInstant(`${day}T12:00`, tz);
+      return mealTarget(anchor ? Date.parse(anchor) : now.getTime(), tz);
+    }
+    return mealTarget(now.getTime(), tz);
+  });
   let atIso = $derived(new Date(meal_.atMs).toISOString());
   let lead = $derived.by(() => {
     if (!target) return '';
@@ -291,11 +306,20 @@
     const p = m.place_id ? agreedById.get(m.place_id) : null;
     return p ? placeName(p, seenNames.map) : (m.address ?? null);
   };
-  /* The hour it is agreed for: the sheet's meal; one eaten now, at the next quarter. */
-  let meetAt = $derived(meal_.now ? new Date(Math.ceil(now.getTime() / 900_000) * 900_000).toISOString() : atIso);
-  /** «Quedamos aquí» is offered with an order you may write, near (not on the road), for this day. */
+  /* The hour it is agreed for: existing slot's hour if one already sits on the order (unless explicitly chosen), else the sheet's meal. */
+  let existingSlotForKind = $derived(mealsAgreed.find((x) => x.kind === meal_.meal) ?? null);
+  let meetAt = $derived(
+    mealChoice?.at && Number.isFinite(Date.parse(mealChoice.at))
+      ? mealChoice.at
+      : existingSlotForKind?.at
+        ? existingSlotForKind.at
+        : meal_.now
+          ? new Date(Math.ceil(now.getTime() / 900_000) * 900_000).toISOString()
+          : atIso,
+  );
+  /** «Quedamos aquí» is offered with an order you may write, near (not on the road), for this day (post-midnight dinner before 1h included). */
   let canMeet = $derived(
-    Boolean(meal && $orderQuery.data?.can_edit && target && target.near !== 'route' && !meal_.tomorrow && dayOf(meetAt, tz) === day),
+    Boolean(meal && $orderQuery.data?.can_edit && target && target.near !== 'route' && (!meal_.tomorrow || Boolean(mealChoice)) && (dayOf(meetAt, tz) === day || (isSameDay && !meal_.tomorrow))),
   );
   /** The meal of this kind already agreed at this place (no button: it says so). */
   function metHere(place: { placeId?: string | null; key?: string | null }) {

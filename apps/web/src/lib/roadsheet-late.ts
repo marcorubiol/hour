@@ -291,6 +291,7 @@ export function roadsheetTeam(
   crew: readonly TeamRow[],
   castMembers: readonly TeamRow[],
   overrides: readonly (TeamRow & { replaces_person: { id: string } | null })[],
+  goingPeople: readonly { id: string; full_name: string; phone?: string | null }[] = [],
 ): TeamMember[] {
   const out = new Map<string, TeamMember>();
   const add = (row: TeamRow, kind: TeamMember['kind']) => {
@@ -309,5 +310,6 @@ export function roadsheetTeam(
   const replaced = new Set(overrides.map((o) => o.replaces_person?.id).filter((x): x is string => Boolean(x)));
   for (const row of overrides) add(row, 'cast');
   for (const row of castMembers) if (row.person && !replaced.has(row.person.id)) add(row, 'cast');
+  for (const p of goingPeople) add({ role: null, person: p }, 'crew');
   return [...out.values()];
 }

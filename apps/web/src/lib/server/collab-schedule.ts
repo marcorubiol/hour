@@ -51,13 +51,14 @@ export async function rezoneScheduleInDoc(
   userId: string,
   fromTz: string,
   toTz: string,
+  days?: { from: string; to: string },
 ): Promise<HoursMoved> {
   const stub = stubFor(ns, target, id);
   const read = await stub.fetch('https://collab.internal/schedule');
   if (!read.ok) throw new Error(`collab schedule read: ${read.status}`);
   const { slots } = (await read.json()) as { slots: DocSlot[] };
 
-  const moved = reinterpretSlots(slots, fromTz, toTz);
+  const moved = reinterpretSlots(slots, fromTz, toTz, days);
   const updates = slots
     .map((s, i) => ({
       id: s.id,
@@ -129,7 +130,7 @@ export function movedEnd(slot: Pick<DocSlot, 'at' | 'ends_at'>, toAt: string): s
   if (!slot.ends_at) return null;
   const end = Date.parse(slot.ends_at);
   const to = Date.parse(toAt);
-  if (end >= to) return slot.ends_at;
+  if (end > to) return slot.ends_at;
   return new Date(to + (end - Date.parse(slot.at))).toISOString();
 }
 

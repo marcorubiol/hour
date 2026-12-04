@@ -144,17 +144,20 @@ export function performanceSpots(p: PerformanceEvent, tz: string | null): Weathe
     .sort((a, b) => a.ms - b.ms);
   const after = (at: number) => ms.find((m) => m.ms > at)?.ms ?? null;
   const out: WeatherSpot[] = [];
-  const load = ms.find((m) => m.key === 'load_in');
-  if (load) {
+  const loads = ms.filter((m) => m.key === 'load_in');
+  for (const load of loads) {
     // Its written end when it has one (review 12); else the next moment, `LOAD_SPAN` at most.
     const to = Number.isFinite(load.endMs) && load.endMs > load.ms ? load.endMs : Math.min(after(load.ms) ?? load.ms + LOAD_SPAN, load.ms + LOAD_SPAN);
     out.push({ kind: 'load', ref: p.id, from: load.ms, to, tz });
   }
-  const startMs = ms.find((m) => m.key === 'start') ?? (p.start_at ? { ms: Date.parse(p.start_at), endMs: NaN } : null);
-  if (startMs && Number.isFinite(startMs.ms)) {
-    const s = startMs.ms;
-    const end = Number.isFinite(startMs.endMs) && startMs.endMs > s ? startMs.endMs : Math.min(after(s) ?? s + SHOW_SPAN, s + 2 * SHOW_SPAN);
-    out.push({ kind: 'show', ref: p.id, from: s, to: end, tz });
+  const starts = ms.filter((m) => m.key === 'start');
+  const showList = starts.length > 0 ? starts : p.start_at ? [{ ms: Date.parse(p.start_at), endMs: NaN }] : [];
+  for (const startMs of showList) {
+    if (Number.isFinite(startMs.ms)) {
+      const s = startMs.ms;
+      const end = Number.isFinite(startMs.endMs) && startMs.endMs > s ? startMs.endMs : Math.min(after(s) ?? s + SHOW_SPAN, s + 2 * SHOW_SPAN);
+      out.push({ kind: 'show', ref: p.id, from: s, to: end, tz });
+    }
   }
   return out;
 }

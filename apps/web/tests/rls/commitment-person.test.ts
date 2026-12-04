@@ -182,7 +182,7 @@ describe.skipIf(!envReady())('commitment_person (ADR-103)', () => {
     expect(await wordsOn('date_id', d)).toHaveLength(0);
   });
 
-  it('refuses «no voy» on a performance\'s explicit roster, not «voy»', async () => {
+  it('allows «no voy» on a performance\'s explicit roster (ADR-235 convocations), and «+ voy» grants a personal roadsheet link', async () => {
     const g = await gig();
     const add = await pgRpc<{ id: string }>('add_cast_member', jwt, {
       p_project_id: projectId,
@@ -193,9 +193,18 @@ describe.skipIf(!envReady())('commitment_person (ADR-103)', () => {
     castRows.push(one(add.data)!.id);
 
     const no = await say('performance', g, laia, 'not_going');
-    expect(no.status).toBe(400);
+    expect(no.status, no.error).toBe(200);
+    expect(one(no.data)?.state).toBe('not_going');
     expect((await say('performance', g, pau, 'not_going')).status).toBe(200);
     expect((await say('performance', g, laia, 'going')).status).toBe(200);
+
+    // Pau is not in crew_assignment or cast, joins via «+ Voy», and can receive a personal roadsheet link.
+    expect((await say('performance', g, pau, 'going')).status).toBe(200);
+    const share = await pgRpc<{ id: string }>('create_roadsheet_share_for_person', jwt, {
+      p_performance_id: g,
+      p_person_id: pau,
+    });
+    expect(share.status, share.error).toBe(200);
   });
 
   it('only takes people of the workspace', async () => {

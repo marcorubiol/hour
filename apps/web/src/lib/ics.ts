@@ -48,7 +48,7 @@ type FeedPerformance = {
   } | null;
 };
 
-type FeedMoment = { kind: string | null; label: string | null; at: string };
+type FeedMoment = { kind: string | null; label: string | null; at: string; ends_at?: string | null };
 
 type FeedDate = {
   id: string;
@@ -247,7 +247,8 @@ function performanceEvent(
   // confirmed and beyond, and the beyond (invoiced, paid) is money the feed
   // never shows. An option says so, as a date does, and goes TENTATIVE.
   const option = isOption(p.status);
-  const descParts = runningOrderLines(momentsOf(p), tz, o);
+  const moments = momentsOf(p);
+  const descParts = runningOrderLines(moments, tz, o);
   if (option) descParts.unshift(t('planner.state_tentative', o.locale, undefined, o.trade));
   const link = hourLink(url, o);
   if (link) descParts.push(link);
@@ -263,17 +264,26 @@ function performanceEvent(
   };
 
   if (p.start_at) {
-    // Timed: start_at → wrap_at, but only when wrap_at is strictly after
-    // start_at. The DB CHECK chains start ≤ loadout ≤ wrap, so with
-    // loadout_at NULL a wrap_at BEFORE start_at is a valid row — using it
-    // raw would emit DTEND < DTSTART (RFC 5545 §3.6.1 violation). Fall
-    // back to a 2h block then.
+    // Timed: start_at → latest closing boundary (wrap_at, loadout_at, slot
+    // ends_at, or last `start` + 2h) strictly after start_at.
     const startMs = new Date(p.start_at).getTime();
-    const end =
-      p.wrap_at && new Date(p.wrap_at).getTime() > startMs
-        ? p.wrap_at
-        : new Date(startMs + 2 * 3600_000).toISOString();
-    return { ...base, startUtc: p.start_at, endUtc: end };
+    const startsMs = moments
+      .filter((m) => m.kind === 'start')
+      .map((m) => Date.parse(m.at))
+      .filter((x) => Number.isFinite(x));
+    const lastStartMs = startsMs.length > 0 ? Math.max(startMs, ...startsMs) : startMs;
+    const candidates: number[] = [lastStartMs + 2 * 3600_000];
+    if (p.wrap_at) candidates.push(new Date(p.wrap_at).getTime());
+    if (p.loadout_at) candidates.push(new Date(p.loadout_at).getTime());
+    for (const m of moments) {
+      if (m.ends_at) candidates.push(Date.parse(m.ends_at));
+      else if (m.kind === 'wrap' || m.kind === 'loadout' || m.kind === 'curfew') candidates.push(Date.parse(m.at));
+    }
+    const afterStart = candidates.filter((ms) => Number.isFinite(ms) && ms > startMs);
+    const endMs = p.wrap_at && new Date(p.wrap_at).getTime() > lastStartMs
+      ? Math.max(...afterStart)
+      : Math.max(...afterStart.filter((ms) => ms >= lastStartMs + 2 * 3600_000 || (p.loadout_at && ms === new Date(p.loadout_at).getTime())));
+    return { ...base, startUtc: p.start_at, endUtc: new Date(endMs).toISOString() };
   }
   return { ...base, startDate: p.performed_at };
 }

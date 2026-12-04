@@ -329,13 +329,27 @@
       errStart = tr('create.pick_start');
       return;
     }
-    const endsAt = dAllDay
+    let endsAt = dAllDay
       ? dEndDay
         ? `${dEndDay}T00:00:00.000Z`
         : null
       : dEndWall
         ? wallClockToInstant(dEndWall, entryTz)
         : null;
+    if (
+      !dAllDay &&
+      endsAt &&
+      endsAt < startsAt &&
+      dStartWall &&
+      dEndWall &&
+      dEndWall.slice(0, 10) === dStartWall.slice(0, 10) &&
+      dStartWall.slice(11, 16) >= '12:00' &&
+      dEndWall.slice(11, 16) < '06:00'
+    ) {
+      const [y, m, day] = dEndWall.slice(0, 10).split('-').map(Number);
+      const nextDayIso = new Date(Date.UTC(y, m - 1, day + 1)).toISOString().slice(0, 10);
+      endsAt = wallClockToInstant(`${nextDayIso}${dEndWall.slice(10)}`, entryTz);
+    }
     if (endsAt && endsAt < startsAt) {
       errEnd = tr('create.end_before_start');
       return;

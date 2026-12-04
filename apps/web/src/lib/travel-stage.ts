@@ -298,14 +298,20 @@ export function tripSpanPatch(
   dayOf: (iso: string) => string,
 ): { starts_at: string; ends_at: string | null; all_day: boolean } | null {
   const day = (iso: string) => (cur.all_day ? iso.slice(0, 10) : dayOf(iso));
-  if (cur.ends_at && day(cur.ends_at) > day(cur.starts_at)) return null;
+  const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
+  const prevSpan = before ? tripSpan(before) : null;
+  const fromPrevStages =
+    !cur.all_day &&
+    prevSpan !== null &&
+    ms(cur.starts_at) === ms(prevSpan.starts_at) &&
+    ms(cur.ends_at) === ms(prevSpan.ends_at);
+  if (cur.ends_at && day(cur.ends_at) > day(cur.starts_at) && !fromPrevStages) return null;
   const span = tripSpan(stages);
   if (span) {
-    const ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
     if (!cur.all_day && ms(cur.starts_at) === ms(span.starts_at) && ms(cur.ends_at) === ms(span.ends_at)) return null;
     return { starts_at: span.starts_at, ends_at: span.ends_at, all_day: false };
   }
-  if (!cur.all_day && before && tripSpan(before)) {
+  if (!cur.all_day && prevSpan) {
     return { starts_at: `${day(cur.starts_at)}T00:00:00.000Z`, ends_at: null, all_day: true };
   }
   return null;

@@ -152,6 +152,8 @@ export interface PerformanceMaterialRow {
 export interface PerformanceBundleResult {
   performance: PerformanceDetail;
   cast_members: CastMemberRow[];
+  /** People who clicked «+ Voy» (`commitment_person` = `going`) on this performance. */
+  going_people: PersonEmbed[];
   /** Line & project materials (e.g. show rider / ficha técnica) alongside performance assets. */
   line_materials: PerformanceMaterialRow[];
 }
@@ -354,7 +356,9 @@ export async function fetchPerformanceBundle(
     limit: '100',
   });
 
-  const [{ data: castRows }, { data: rawMaterials }] = await Promise.all([
+  const goingIds = [...new Set((performance.commitments ?? []).filter((c) => c.state === 'going').map((c) => c.person_id))];
+
+  const [{ data: castRows }, { data: rawMaterials }, goingRows] = await Promise.all([
     pgGet<CastMemberDbRow>(env, 'cast_member', jwt, { search: castSearch }),
     pgGet<{
       id: string;
@@ -366,12 +370,24 @@ export async function fetchPerformanceBundle(
       line_id: string | null;
       project_id: string | null;
     }>(env, 'asset_version', jwt, { search: matSearch }),
+    goingIds.length > 0
+      ? pgGet<PersonDbEmbed>(env, 'workspace_person', jwt, {
+          search: new URLSearchParams({
+            select: PERSON_COLS,
+            workspace_id: `eq.${performance.workspace_id}`,
+            person_id: `in.(${goingIds.join(',')})`,
+            deleted_at: 'is.null',
+          }),
+        }).then((r) => r.data)
+      : Promise.resolve([] as PersonDbEmbed[]),
   ]);
 
   const castMembers = castRows.map((member) => ({
     ...member,
     person: normalizePerson(member.person),
   }));
+
+  const goingPeople = goingRows.map((p) => normalizePerson(p)).filter((p): p is PersonEmbed => p !== null);
 
   const lineMaterials: PerformanceMaterialRow[] = rawMaterials.map((m) => ({
     id: m.id,
@@ -386,6 +402,7 @@ export async function fetchPerformanceBundle(
   return {
     performance,
     cast_members: castMembers,
+    going_people: goingPeople,
     line_materials: lineMaterials,
   };
 }

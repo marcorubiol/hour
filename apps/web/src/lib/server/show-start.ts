@@ -12,7 +12,8 @@
  * null when it could not be.
  */
 import { pgGet, pgPostRpc, type SupabaseEnv } from '$lib/supabase';
-import { dayKeyInTz } from '$lib/planner';
+import { instantToWallClock } from '$lib/datetime';
+import { addDaysIso, dayKeyInTz } from '$lib/planner';
 
 export async function writeShowStart(
   env: SupabaseEnv,
@@ -51,6 +52,17 @@ export async function projectTimezone(env: SupabaseEnv, jwt: string, projectId: 
  */
 export function startOffDays(starts: Readonly<Record<string, string>>, days: readonly string[], tz: string): string[] {
   return Object.entries(starts)
-    .filter(([day, at]) => !days.includes(day) || dayKeyInTz(at, tz) !== day)
+    .filter(([day, at]) => {
+      if (!days.includes(day)) return true;
+      const inZone = dayKeyInTz(at, tz);
+      if (inZone === day) return false;
+      // Post-midnight show (`00:00–05:59` on `day + 1`, matching `NIGHT_ENDS_AT = 6`) belongs to `day`.
+      if (inZone === addDaysIso(day, 1)) {
+        const wall = instantToWallClock(at, tz);
+        const hour = wall ? Number(wall.slice(11, 13)) : NaN;
+        if (hour >= 0 && hour < 6) return false;
+      }
+      return true;
+    })
     .map(([day]) => day);
 }

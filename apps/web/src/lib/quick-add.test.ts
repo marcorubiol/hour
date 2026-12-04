@@ -203,6 +203,10 @@ describe('planWhen · one date control, Hour picks the rows', () => {
     expect(planWhen('rehearsal', when({ timed: true, start: '14:00', end: '10:00' }), TZ)).toMatchObject({
       error: { field: 'end', key: 'create.end_before_start' },
     });
+    expect(planWhen('rehearsal', when({ day: '2026-11-14', timed: true, start: '22:00', end: '01:30' }), TZ)).toMatchObject({
+      shape: 'one',
+      all_day: false,
+    });
     expect(
       planWhen('rehearsal', when({ until_on: true, until: '2027-06-01' }), TZ),
     ).toMatchObject({ error: { field: 'repeat', key: 'block.too_many' } });

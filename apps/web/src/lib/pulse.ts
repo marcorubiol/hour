@@ -174,6 +174,8 @@ interface Entry {
   word: PulseWord;
   /** The moment that names the row, for the NEXT row. */
   at: string | null;
+  /** All `start` instants when a performance has double shows on the same day. */
+  starts?: string[];
   call: string | null;
 }
 
@@ -274,7 +276,8 @@ function performanceEntry(
     });
   }
 
-  const at = p.start_at ?? steps[0]?.at ?? null;
+  const starts = steps.filter((s) => s.key === 'start').map((s) => s.at);
+  const at = starts[0] ?? p.start_at ?? steps[0]?.at ?? null;
   const first = steps[0]?.at ?? null;
   return {
     ref,
@@ -283,6 +286,7 @@ function performanceEntry(
     segments: segments.filter((s) => Number.isFinite(s.from) && s.to > s.from),
     word: { of: 'step', key: 'start' },
     at,
+    starts: starts.length > 1 ? starts : undefined,
     // The call is the first moment on the sheet, and only when something
     // comes after it — a lone start time is a start, not a call.
     call: first && at && Date.parse(first) < Date.parse(at) ? first : null,
@@ -421,10 +425,18 @@ function pulseEntries(input: PulseInput): Entry[] {
  * today must not fall silently behind a clock it never had), unless it is
  * happening right now, which is the NOW row's business.
  */
+function nextStartIso(entry: Entry, t: number): string | null {
+  if (entry.starts && entry.starts.length > 1) {
+    return entry.starts.find((iso) => Date.parse(iso) > t) ?? entry.starts.at(-1) ?? entry.at;
+  }
+  return entry.at;
+}
+
 function nextKeyOf(entry: Entry, t: number): number | null {
   let key: number;
-  if (entry.at) {
-    key = Date.parse(entry.at);
+  const at = nextStartIso(entry, t);
+  if (at) {
+    key = Date.parse(at);
   } else {
     if (entry.segments.some((s) => s.from <= t && t < s.to)) return null;
     key = endOfDayKey(entry.day, entry.tz);
@@ -432,11 +444,12 @@ function nextKeyOf(entry: Entry, t: number): number | null {
   return Number.isFinite(key) && key > t ? key : null;
 }
 
-function toNext(entry: Entry, today: string): PulseNext {
+function toNext(entry: Entry, today: string, t?: number): PulseNext {
+  const at = t !== undefined ? nextStartIso(entry, t) : entry.at;
   return {
     ref: entry.ref,
     word: entry.word,
-    at: entry.at,
+    at,
     day: entry.day,
     call: entry.call,
     today: entry.day === today,
@@ -463,7 +476,7 @@ export function computePulse(input: PulseInput, now: Date): Pulse {
     nextKey = key;
   }
 
-  return { next: next ? toNext(next, today) : null };
+  return { next: next ? toNext(next, today, t) : null };
 }
 
 /**
@@ -492,5 +505,5 @@ export function upcoming(input: PulseInput, now: Date, n: number): PulseNext[] {
     ahead.push({ entry, key });
   }
   ahead.sort((a, b) => a.key - b.key);
-  return ahead.slice(0, Math.max(0, n)).map(({ entry }) => toNext(entry, today));
+  return ahead.slice(0, Math.max(0, n)).map(({ entry }) => toNext(entry, today, t));
 }

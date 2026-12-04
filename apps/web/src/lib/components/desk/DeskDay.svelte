@@ -999,6 +999,21 @@
     ...dayLegs.flatMap((l) => (l.stops ?? []).map((s) => ({ ...s, where: 'leg' as const }))),
     ...todayStops.map((s) => ({ ...s, where: s.performance_id ? ('day' as const) : ('mine' as const) })),
   ]);
+  let placesCtx = $derived({
+    venueIds: [gig ? actionPerf?.venue?.id : null],
+    cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
+    routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
+  });
+  let agreedMealPlaceIds = $derived(
+    (agenda?.points ?? []).map((p) => p.placeId).filter((id): id is string => Boolean(id)),
+  );
+  /* Without a place of today, only for a visit to ask about or an agreed meal place (30-11). */
+  let placesWanted = $derived(hasPlaceContext(placesCtx) || agreedMealPlaceIds.length > 0 || visitToAsk(now.getTime()));
+  const placesQuery = createQuery(
+    ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled && placesWanted)),
+  );
+  let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
+
   /** Upcoming agreed meal place today (from today's schedule moments or stops):
       line 1 says the constant verb («Cómo llegar») and line 2 names the meal
       and restaurant («Cena · Le Bibent» / «Comida · Chez Carmen»). */
@@ -1008,12 +1023,15 @@
       for (let i = 0; i < agenda.points.length; i++) {
         if (agenda.past[i]) continue;
         const p = agenda.points[i]!;
-        if (p.what.of === 'moment' && (p.what.key === 'lunch' || p.what.key === 'dinner') && p.what.label?.trim()) {
-          const name = p.what.label.trim();
+        if (p.what.of === 'moment' && (p.what.key === 'lunch' || p.what.key === 'dinner')) {
+          const cp = p.placeId ? companyPlaces.find((x) => x.id === p.placeId) : null;
+          const cpName = cp ? placeName(cp, seenNames.map) : null;
+          const name = cpName?.trim() || p.address?.trim() || p.what.label?.trim() || '';
+          if (!name) continue;
           const mealWord = cap(t(momentWordKey(p.what.key), locale));
           return {
             sub: `${mealWord} · ${name}`,
-            parts: [name, city],
+            parts: [cp?.address?.trim() || p.address?.trim() || name, cp?.city?.trim() || city],
             aria: t('stops.map_aria', locale, { name }),
           };
         }
@@ -1032,20 +1050,6 @@
   });
   /** «Dónde comer» (or «Ir a …» when a meal is agreed): active whenever a target, location, or agreed meal exists. */
   let eatOn = $derived(eatTargets.length > 0 || here.on || Boolean(nextMealPlace));
-  /* THEY COME BACK ON THEIR OWN (G2): the places of today's venue, of the
-     cities you sleep in, play or arrive at, and of today's roads. The read
-     asks only for these (and my visits to ask about). */
-  let placesCtx = $derived({
-    venueIds: [gig ? actionPerf?.venue?.id : null],
-    cities: [gig ? (sheet?.venue?.city ?? actionPerf?.city) : null, stay.tonight?.city, ...dayLegs.map((l) => l.to_city)],
-    routes: dayLegs.map((l) => ({ from: l.from_city, to: l.to_city })),
-  });
-  /* Without a place of today, only for a visit to ask about (30-11). */
-  let placesWanted = $derived(hasPlaceContext(placesCtx) || visitToAsk(now.getTime()));
-  const placesQuery = createQuery(
-    ownedStore(() => companyPlacesQuery(workspaces.map((w) => w.id), locale, placesCtx, settled && placesWanted)),
-  );
-  let companyPlaces = $derived(($placesQuery.data?.items ?? []) as CompanyPlace[]);
   /* The company's places are where to eat: they live in «Comer», not in the
      card's places (Marco, 30-11). Here they only ask «¿Os gustó?». */
   const placeLabel = (p: CompanyPlace) => placeName(p, seenNames.map) ?? t('places.google_place', locale);

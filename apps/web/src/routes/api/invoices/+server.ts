@@ -194,6 +194,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       {
         codes: {
           '22023': { status: 400, error: 'invalid_input' },
+          '23514': { status: 400, error: 'constraint_violation' },
           '42501': { status: 403, error: 'forbidden' },
         },
       },

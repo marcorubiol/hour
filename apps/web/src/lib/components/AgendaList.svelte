@@ -320,7 +320,16 @@
   }
   /** «vie 4 a mar 8» (the tray's head). */
   const trayRange = (from: string, to: string) => (from === to ? shortDay(from) : t('planner.agenda_range', L, { from: shortDay(from), to: shortDay(to) }));
-  const hourOf = (row: Row): string | null => (row.kind === 'date' ? (row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null)) : row.sort ? hourMark(row.sort) : null);
+  const hourOf = (row: Row): string | null => {
+    if (row.kind === 'date') return row.slip.time?.primary ?? (row.sort ? hourMark(row.sort) : null);
+    const starts = row.perf.schedule?.filter((m) => m.kind === 'start') ?? [];
+    if (starts.length > 1) {
+      const tz = row.perf.venue?.timezone ?? slipCtx.workspaceTzById.get(perfWorkspaceId(row.perf) ?? '') ?? null;
+      const figs = [...new Set(starts.map((m) => hourMark(dualTime(m.at, tz, viewerTz).primary)).filter(Boolean))];
+      if (figs.length > 0) return figs.join(' · ');
+    }
+    return row.sort ? hourMark(row.sort) : null;
+  };
   const held = (sl: Slip) => sl.cert === 'hold' || sl.cert === 'proposed';
   /** A day's main thing: a firm performance before an option or a press call, then any performance, then its first by the clock. */
   const mainOf = (rows: readonly Row[]): Row | null => rows.find((r) => r.kind === 'perf' && !held(r.slip)) ?? rows.find((r) => r.kind === 'perf') ?? rows[0] ?? null;

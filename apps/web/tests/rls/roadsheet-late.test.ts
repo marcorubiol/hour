@@ -432,4 +432,38 @@ describe.skipIf(!envReady())('RLS: «llego tarde» from a personal road sheet li
     });
     expect(bad.status).toBe(400);
   });
+
+  test('a performer link skips load_in when picking the next milestone', async () => {
+    const perfId = await createPerf(dayIn('Europe/Madrid', 0), 'PerformerMilestone');
+    const s1 = await pgRpc('create_schedule_slot', jwt, {
+      p_target_table: 'performance',
+      p_target_id: perfId,
+      p_kind: 'load_in',
+      p_at: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    expect(s1.status, s1.error).toBe(200);
+    const s2 = await pgRpc('create_schedule_slot', jwt, {
+      p_target_table: 'performance',
+      p_target_id: perfId,
+      p_kind: 'soundcheck',
+      p_at: new Date(Date.now() + 7_200_000).toISOString(),
+    });
+    expect(s2.status, s2.error).toBe(200);
+
+    const actor = await newDossier(`Zzz Actriz Hito ${RUN}`);
+    const co = await pgPost<{ id: string }>('cast_override', jwt, {
+      workspace_id: workspaceId,
+      performance_id: perfId,
+      person_id: actor,
+      role: 'voz',
+    });
+    expect(co.status).toBeLessThan(300);
+    overrides.push(co.rows[0]!.id);
+
+    const s = await personalLink(perfId, actor);
+    const res = await report(s.token, 10);
+    expect(res.status, res.error).toBe(200);
+    expect(one(res.data)?.milestone?.kind).toBe('soundcheck');
+    await pgRpc('delete_performance', jwt, { p_performance_id: perfId });
+  });
 });

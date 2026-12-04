@@ -97,7 +97,7 @@ export function dayParts(points: readonly AgendaPoint[]): DayPart[] {
       part = { key, point: p, at: null, kind: p.ref.of === 'performance' ? 'show' : (p.ref.row as DateEvent).kind };
       parts.set(key, part);
     }
-    if (p.ref.of === 'performance' ? p.own && p.at : part.at === null && p.at) part.at = p.at;
+    if (p.ref.of === 'performance' ? p.own && part.at === null && p.at : part.at === null && p.at) part.at = p.at;
   }
   return [...parts.values()];
 }

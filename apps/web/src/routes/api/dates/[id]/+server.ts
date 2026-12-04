@@ -191,7 +191,9 @@ export const PATCH: RequestHandler = async ({ request, params, platform, locals 
       }
       if (input.kind && row.kind === 'travel_day') {
         patch.origin_city = null;
+        patch.origin_country = null;
         patch.destination_city = null;
+        patch.destination_country = null;
         if (input.bolo_id === undefined) patch.bolo_id = null;
       }
     } else if (input.destination_city !== undefined) {

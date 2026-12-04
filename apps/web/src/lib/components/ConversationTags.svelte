@@ -67,10 +67,6 @@
   });
 
   function done() {
-    if (picked.length === 0) {
-      addToast({ tone: 'warning', message: t('conversations.tags_need_one', locale) });
-      return;
-    }
     $save.mutate(picked);
   }
 </script>

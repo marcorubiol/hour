@@ -27,7 +27,7 @@ import { decodeJwtPayload } from '$lib/server/auth';
 import {
   SCHEDULE_SLOT_EMBED,
   TIMESLOT_FIELDS,
-  withTimeslots,
+  withSchedule,
   type ScheduleSlotRow,
 } from '$lib/schedule-slot';
 import { json } from '$lib/server/http';
@@ -142,12 +142,12 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     // project is needed to guard relinks below).
     const lookup = new URLSearchParams();
     if (isUuid(key)) {
-      lookup.set('select', `id,project_id,workspace_id,${CLOCK_EMBED},workspace:workspace_id(timezone)`);
+      lookup.set('select', `id,project_id,workspace_id,performed_at,${CLOCK_EMBED},workspace:workspace_id(timezone)`);
       lookup.set('id', `eq.${key}`);
     } else {
       lookup.set(
         'select',
-        `id,project_id,workspace_id,${CLOCK_EMBED},workspace:workspace_id!inner(slug,timezone)`,
+        `id,project_id,workspace_id,performed_at,${CLOCK_EMBED},workspace:workspace_id!inner(slug,timezone)`,
       );
       lookup.set('slug', `eq.${key}`);
       lookup.set('workspace.slug', `eq.${ws}`);
@@ -158,6 +158,7 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
       id: string;
       project_id: string;
       workspace_id: string;
+      performed_at: string;
       venue_id: string | null;
       venue: { timezone: string | null } | null;
       workspace: { timezone: string | null } | null;
@@ -171,6 +172,8 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     const id = found.data[0].id;
     const projectId = found.data[0].project_id;
     const workspaceId = found.data[0].workspace_id;
+    const dayBefore = found.data[0].performed_at.slice(0, 10);
+    const dayAfter = typeof patch.performed_at === 'string' ? patch.performed_at.slice(0, 10) : dayBefore;
     const homeTz = found.data[0].workspace?.timezone ?? null;
     /** The running order's clock before this PATCH: the venue's, else home. */
     const clockBefore = found.data[0].venue?.timezone ?? homeTz;
@@ -222,12 +225,17 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     } else if ('venue_id' in patch) {
       clockAfter = homeTz; // unlinked: back to the home space's clock
     }
-    // Relinked to a venue in another zone: the running order keeps its wall
-    // clock and gets new instants (`reinterpretSlots`). The only writer of
-    // that rule, so the screens never have to remember it.
+    // Relinked to a venue in another zone OR rescheduled to another day:
+    // the running order keeps its wall clock on the new day/zone (`reinterpretSlots`).
+    const dayMoved = dayBefore !== dayAfter;
+    const zoneMoved = clockBefore !== null && clockAfter !== null && clockBefore !== clockAfter;
     const rezone =
-      clockBefore !== null && clockAfter !== null && clockBefore !== clockAfter
-        ? { from: clockBefore, to: clockAfter }
+      zoneMoved || dayMoved
+        ? {
+            from: clockBefore ?? clockAfter ?? 'UTC',
+            to: clockAfter ?? clockBefore ?? 'UTC',
+            days: dayMoved ? { from: dayBefore, to: dayAfter } : undefined,
+          }
         : null;
 
     // ADR-226: the venue's contact must be someone of this performance's team
@@ -236,7 +244,7 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     if (patch.venue_contact_person_id) {
       const bundle = await fetchPerformanceBundle(env, jwt, id, null);
       const team = bundle
-        ? roadsheetTeam(bundle.performance.crew_assignment, bundle.cast_members, bundle.performance.cast_override)
+        ? roadsheetTeam(bundle.performance.crew_assignment, bundle.cast_members, bundle.performance.cast_override, bundle.going_people)
         : [];
       if (!team.some((m) => m.person_id === patch.venue_contact_person_id)) {
         return json(
@@ -307,6 +315,7 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
           userId,
           rezone.from,
           rezone.to,
+          rezone.days,
         );
         rezoned = { moved: r.applied > 0, failed: false };
         if (r.applied > 0 && r.materialized) {
@@ -334,7 +343,7 @@ export const PATCH: RequestHandler = async ({ request, params, url, platform, lo
     }
 
     return json({
-      performance: withTimeslots(
+      performance: withSchedule(
         {
           ...data[0],
           ...(withSharing ? {} : { shared_note: null, venue_contact_person_id: null }),

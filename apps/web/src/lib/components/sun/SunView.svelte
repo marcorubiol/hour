@@ -63,6 +63,7 @@
     tz: string;
     loadInAt: string | null;
     startAt: string | null;
+    startsAt?: readonly string[];
     loadOutAt: string | null;
     facing: number | null;
     canEdit: boolean;
@@ -71,7 +72,7 @@
     locale: Locale;
   }
 
-  let { performanceId, placeKey, day, tz, loadInAt, startAt, loadOutAt, facing, canEdit, onfacing, locale }: Props = $props();
+  let { performanceId, placeKey, day, tz, loadInAt, startAt, startsAt = [], loadOutAt, facing, canEdit, onfacing, locale }: Props = $props();
   const t = tHere();
   const uid = $props.id();
 
@@ -111,11 +112,37 @@
 
   let ms = (iso: string | null) => (iso ? Date.parse(iso) : null);
   let sunToday = $derived(point ? sunDay(day, point.lat, point.lng) : null);
-  /** What the verdict covers: the performance alone (nobody sits there during the load-in). Without a start time, 20h, said. */
-  let show = $derived(showSpan({ day, tz, startMs: ms(startAt), endMs: ms(loadOutAt) }));
+  let showStartsMs = $derived(
+    startsAt
+      .map((iso) => Date.parse(iso))
+      .filter((x): x is number => Number.isFinite(x))
+      .sort((a, b) => a - b),
+  );
+  /** What the verdict covers: every show on the day (nobody sits there during the afternoon break between two shows). Without a start time, 20h, said. */
+  let showSpans = $derived.by(() => {
+    const loadOutMs = ms(loadOutAt);
+    if (showStartsMs.length > 1) {
+      return showStartsMs.map((s, idx) => {
+        const isLast = idx === showStartsMs.length - 1;
+        const nextShow = showStartsMs[idx + 1] ?? null;
+        const end = isLast ? loadOutMs : (nextShow !== null && nextShow < s + 2 * 3_600_000 ? nextShow : null);
+        return showSpan({ day, tz, startMs: s, endMs: end });
+      });
+    }
+    return [showSpan({ day, tz, startMs: ms(startAt), endMs: loadOutMs })];
+  });
+  let show = $derived(showSpans[0]!);
+  let lastShow = $derived(showSpans[showSpans.length - 1]!);
   let startMs = $derived(show.from);
-  /** What the slider and the plan cover: from the load-in to the end (or a near sunset). */
-  let win = $derived(sunWindow({ loadInMs: ms(loadInAt), startMs, endMs: ms(loadOutAt), setMs: sunToday?.set ?? null }));
+  /** What the slider and the plan cover: from the load-in to the last show's end (or a near sunset). */
+  let win = $derived(
+    sunWindow({
+      loadInMs: ms(loadInAt),
+      startMs,
+      endMs: ms(loadOutAt) ?? (showSpans.length > 1 ? lastShow.to : null),
+      setMs: sunToday?.set ?? null,
+    }),
+  );
 
   // The hour to read: the start until the person slides it.
   let picked = $state<number | null>(null);
@@ -165,12 +192,26 @@
   const toOf = (azimuth: number) => t(`sun.to.${windOf(azimuth)}`, locale);
   const isUp = (alt: number) => alt > SUNSET_ALT;
 
-  // ── The verdict: the performance, start to end ─────────────────────────
-  let verdict = $derived(
-    point
-      ? showSun({ fromMs: show.from, toMs: show.to, lat: point.lat, lng: point.lng, facing: shownFacing, setMs: sunToday?.set ?? null, riseMs: sunToday?.rise ?? null })
-      : null,
-  );
+  // ── The verdict: the performance(s), start to end ──────────────────────
+  let verdict = $derived.by(() => {
+    if (!point) return null;
+    const reads = showSpans.map((sp) =>
+      showSun({
+        fromMs: sp.from,
+        toMs: sp.to,
+        lat: point.lat,
+        lng: point.lng,
+        facing: shownFacing,
+        setMs: sunToday?.set ?? null,
+        riseMs: sunToday?.rise ?? null,
+      }),
+    );
+    if (reads.length === 1) return reads[0]!;
+    const glare = reads.flatMap((r) => r.glare);
+    const low = reads.find((r) => r.glare.length && r.low)?.low ?? reads.find((r) => r.low)?.low ?? null;
+    const light = reads.some((r) => r.light === 'low') ? 'low' : reads.some((r) => r.light === 'high') ? 'high' : 'night';
+    return { light, low, glare } as ReturnType<typeof showSun>;
+  });
   let sentence = $derived.by(() => {
     if (!verdict) return '';
     if (verdict.light === 'night') {

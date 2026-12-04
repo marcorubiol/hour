@@ -38,7 +38,7 @@
   import { mapsPref } from '$lib/maps-app.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { firstName } from '$lib/acquaintance';
-  import { foldKeeps, jsonSummary, passEyebrow, passFigure, peopleSummary, showStartAt } from '$lib/pass-read';
+  import { foldKeeps, jsonSummary, passEyebrow, passFigures, peopleSummary, showStartsAt } from '$lib/pass-read';
   import type { VenueContact } from '$lib/venue';
   import { safeHref } from '$lib/utils/safe-url';
   import { stayMapParts, stayNights } from '$lib/stay';
@@ -96,7 +96,7 @@
   // ── The piece ──────────────────────────────────────────────────────────
   let today = $derived(dayKeyInTz(now.toISOString(), dayTz));
   let eyebrow = $derived(passEyebrow(t('perf.label', locale), today, sheet.performed_at, locale));
-  let figure = $derived(passFigure(showStartAt(sheet.schedule), dayTz));
+  let figure = $derived(passFigures(showStartsAt(sheet.schedule), dayTz));
   let roomName = $derived(sheet.venue?.name ?? sheet.venue_name);
   let city = $derived(sheet.venue?.city ?? sheet.city);
   let placeLine = $derived([roomName, city].filter(Boolean).join(' · '));

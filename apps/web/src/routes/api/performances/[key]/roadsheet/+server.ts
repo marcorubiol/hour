@@ -147,7 +147,7 @@ async function readCompanyContact(
   const { data } = await pgGet<{ name: string; phone: string | null }>(env, 'workspace', jwt, {
     search: new URLSearchParams({ select: 'name,phone', id: `eq.${p.workspace_id}`, limit: '1' }),
   });
-  const team = roadsheetTeam(p.crew_assignment, result.cast_members, p.cast_override);
+  const team = roadsheetTeam(p.crew_assignment, result.cast_members, p.cast_override, result.going_people);
   // A crew row's per-gig override wins over the dossier's phone (ADR-023).
   const phones = new Map<string, string>();
   const put = (id: string | undefined, phone: string | null | undefined) => {
@@ -161,6 +161,7 @@ async function readCompanyContact(
   for (const c of p.crew_assignment) put(c.person?.id, c.person?.phone);
   for (const o of p.cast_override) put(o.person?.id, o.person?.phone);
   for (const m of result.cast_members) put(m.person?.id, m.person?.phone);
+  for (const g of result.going_people) put(g.id, g.phone);
   return companyContactFor(p.venue_contact_person_id, team, phones, {
     name: data[0]?.name ?? null,
     phone: data[0]?.phone ?? null,

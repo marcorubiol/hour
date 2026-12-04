@@ -273,9 +273,19 @@
     f.nights = Math.max(1, Math.min(60, Math.round(Number(f.nights) || 1) + delta));
   }
 
+  function onCheckInChange(nextIn: string) {
+    if (!nextIn || !/^\d{4}-\d{2}-\d{2}$/.test(nextIn)) return;
+    const prevOut = checkOutIso;
+    f.check_in = nextIn;
+    if (nextIn < prevOut) {
+      f.nights = Math.max(1, Math.min(60, stayNights({ check_in: nextIn, check_out: prevOut })));
+    }
+  }
+
   function onCheckOutChange(nextOut: string) {
     if (!nextOut || !/^\d{4}-\d{2}-\d{2}$/.test(nextOut)) return;
     if (nextOut <= checkInIso) {
+      f.check_in = stayDayPlus(nextOut, -1);
       f.nights = 1;
       return;
     }
@@ -484,8 +494,8 @@
   {#if !savedInlineOnStay}
     <SavedLine {saved} {locale} testid="stay-saved" />
   {/if}
-  {#if canEdit && stays.length === 0}
-    <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t('stay.add', locale)}</button>
+  {#if canEdit && (stays.length === 0 || !stays.some((s) => s.check_in <= dayIso && dayIso < s.check_out))}
+    <button type="button" class="stay__add" onclick={() => open(null)} data-testid="stay-add">{t(stays.length === 0 ? 'stay.add' : 'stay.add_another', locale)}</button>
   {:else if stays.length === 0 && !canEdit && $query.isSuccess}
     <span class="stay__line stay__line--muted">{t('stay.none', locale)}</span>
   {/if}
@@ -610,7 +620,13 @@
         <label class="stay__date-btn">
           <span class="stay__date-kicker">{t('stay.check_in', locale)}</span>
           <span class="stay__date-val">{day(checkInIso)}</span>
-          <input type="date" class="stay__date-native" bind:value={f.check_in} aria-label={t('stay.check_in', locale)} />
+          <input
+            type="date"
+            class="stay__date-native"
+            value={checkInIso}
+            onchange={(e) => onCheckInChange(e.currentTarget.value)}
+            aria-label={t('stay.check_in', locale)}
+          />
         </label>
         <span class="stay__date-arrow" aria-hidden="true">→</span>
         <label class="stay__date-btn">
@@ -620,7 +636,6 @@
             type="date"
             class="stay__date-native"
             value={checkOutIso}
-            min={stayDayPlus(checkInIso, 1)}
             max={stayDayPlus(checkInIso, 60)}
             aria-label={t('stay.check_out', locale)}
             onchange={(e) => onCheckOutChange(e.currentTarget.value)}

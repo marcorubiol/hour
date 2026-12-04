@@ -220,7 +220,9 @@
   // ── EatSheet ───────────────────────────────────────────────────────────
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
-  async function openEat() {
+  let eatChoice = $state<{ kind: 'lunch' | 'dinner'; at?: string | null } | null>(null);
+  async function openEat(kind?: 'lunch' | 'dinner', at?: string) {
+    eatChoice = kind ? { kind, at: at ?? null } : null;
     if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
     eatOpen = true;
   }
@@ -392,7 +394,7 @@
           placing="stops"
           surface="focus"
           editStartNonce={p.id === main?.id ? editStartNonce : 0}
-          onEat={eatTargets.length > 0 ? () => void openEat() : null}
+          onEat={eatTargets.length > 0 ? (m, at) => void openEat(m, at) : null}
           title={t('pass.day_title', locale)}
           next={focusPoint?.ref.row.id === p.id ? focusPoint.at : null}
         />
@@ -414,7 +416,7 @@
           {locale}
           placing="stops"
           surface="focus"
-          onEat={eatTargets.length > 0 ? () => void openEat() : null}
+          onEat={eatTargets.length > 0 ? (m, at) => void openEat(m, at) : null}
           title={t('pass.day_title', locale)}
           next={focusPoint?.ref.row.id === d.id ? focusPoint.at : null}
         />
@@ -568,6 +570,7 @@
         {day}
         performanceId={main?.id ?? null}
         meal={canEdit && host ? { target: host.target, id: host.row.id } : null}
+        mealChoice={eatChoice}
         tz={main ? tzOf(main.id) : viewerTz}
         {viewerTz}
         {now}

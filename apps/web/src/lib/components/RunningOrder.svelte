@@ -54,12 +54,7 @@
   import { isMeal } from '$lib/meal';
   import { LOCALES, type Locale, tHere, voiceHere } from '$lib/i18n';
   import Proposal from './Proposal.svelte';
-  import { addToast } from './Toast.svelte';
-  import {
-    timeslotsFromSlots,
-    timeslotsOrdered,
-    type ScheduleSlotInput,
-  } from '$lib/schedule-slot';
+  import type { ScheduleSlotInput } from '$lib/schedule-slot';
   import type * as Y from 'yjs';
   import {
     KIND_WORD_KEYS,
@@ -138,7 +133,7 @@
     /** Increment to focus & edit the `start` slot (tapping the big header hour). */
     editStartNonce?: number;
     /** Opens EatSheet for a meal slot right from its inline drawer. */
-    onEat?: ((meal: 'lunch' | 'dinner') => void) | null;
+    onEat?: ((meal: 'lunch' | 'dinner', atIso?: string) => void) | null;
     /** Chronological bookends inside the dark Ficha spine (outbound trip above; stay & return below). */
     bookendTop?: Snippet;
     bookendBottom?: Snippet;
@@ -371,18 +366,14 @@
 
   /**
    * Write the whole next order into the doc. Synchronous and local: the CRDT
-   * takes it at once, here and offline, and syncs when it can. The one rule
-   * a CRDT cannot refuse later is checked HERE, before writing: the five of
-   * the road sheet keep their order (load in ≤ soundcheck ≤ show ≤ load out
-   * ≤ wrap), as the PUT of P3 and the old CHECK held it. A move only changes
-   * places, never an hour, and is not checked (the reorder of P3 was not).
+   * takes it at once, here and offline, and syncs when it can. No rigid
+   * load-in ≤ soundcheck ≤ show gate: a day can hold double shows (e.g. a 12h
+   * matinee before an 18h30 soundcheck and 20h30 show) or be edited in any
+   * sequence; `placeByTime` places new moments by clock, and the hand-made
+   * order is the order.
    */
-  function write(next: ScheduleSlotInput[], checkOrder = true): boolean {
+  function write(next: ScheduleSlotInput[]): boolean {
     if (!canEdit) return false;
-    if (checkOrder && !timeslotsOrdered(timeslotsFromSlots(next.map((s, i) => ({ ...s, sort: i + 1 }))))) {
-      addToast({ tone: 'danger', message: t('planner.ro_out_of_order', locale) });
-      return false;
-    }
     if (!live || !liveMod) {
       pending = [...pending, { base: $state.snapshot(order) as ScheduleSlotInput[], next }];
       keepPending(pendingKey, pending);
@@ -397,7 +388,7 @@
   /** Move a moment and keep the keyboard on it. */
   async function move(from: number, to: number, refocus: 'line' | 'edit' = 'line') {
     if (unsynced || to < 0 || to >= order.length || from === to) return;
-    if (!write(moveSlot(order, from, to), false)) return;
+    if (!write(moveSlot(order, from, to))) return;
     if (editing === from) editing = to;
     await tick();
     const sel = refocus === 'line' ? `[data-index="${to}"] .hours__line` : `[data-index="${to}"] .ro__act--move`;
@@ -453,7 +444,7 @@
     const named = namedSlot(aWord, null, known);
     aBad = clock === null;
     if (!clock || !named || waiting) return;
-    const at = instantFor(dayIso, clock, tz, order);
+    const at = instantFor(dayIso, clock, tz, order, { kind: named.kind });
     if (!at) {
       aBad = true;
       return;
@@ -506,15 +497,18 @@
     });
   });
 
-  /* Tapping the big header hour (`21h`) edits the show's start time in place. */
+  /* Tapping the big header hour (`21h` or `12h · 20h30`) edits a `start` slot in place, cycling when there are multiple shows. */
   let seenStartNonce = 0;
+  let startCyclePos = -1;
   $effect(() => {
     if (!editStartNonce || editStartNonce === seenStartNonce) return;
     seenStartNonce = editStartNonce;
     if (!canEdit) return;
     wake();
-    const idx = order.findIndex((s) => s.kind === 'start');
-    if (idx >= 0) {
+    const startIndices = order.map((s, i) => (s.kind === 'start' ? i : -1)).filter((i) => i >= 0);
+    if (startIndices.length > 0) {
+      startCyclePos = (startCyclePos + 1) % startIndices.length;
+      const idx = startIndices[startCyclePos]!;
       startEdit(idx);
       void tick().then(() => {
         listEl?.querySelector<HTMLElement>(`[data-index="${idx}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -550,8 +544,10 @@
     // moment. Either way the moment KEEPS ITS PLACE: the order is the hand's.
     const unchanged = parseClock(clockText(prev.at, tz));
     const same = unchanged !== null && unchanged.h === clock.h && unchanged.m === clock.m;
+    const prevDay = dayOf(prev.at, tz);
+    const keepMorningDay = unchanged !== null && unchanged.h < 6 && prevDay === dayIso && clock.h < 6 ? dayIso : null;
     const others = order.filter((_, j) => j !== i);
-    const at = same ? prev.at : instantFor(dayIso, clock, tz, others);
+    const at = same ? prev.at : instantFor(dayIso, clock, tz, others, { kind: named.kind, keepDay: keepMorningDay });
     if (!at) {
       eBad = true;
       return;
@@ -699,7 +695,7 @@
     const clock = parseClock(sClock);
     sBad = clock === null;
     if (!clock || waiting) return;
-    const at = instantFor(dayIso, clock, tz, order);
+    const at = instantFor(dayIso, clock, tz, order, { kind: 'start' });
     if (!at) {
       sBad = true;
       return;
@@ -717,10 +713,15 @@
   let fillBad = $state(false);
   type GhostOffer = { kind: string; at: string; clock: string; label: string };
   let startSlot = $derived(order.find((s) => s.kind === 'start') ?? null);
+  let lastStartSlot = $derived(order.findLast((s) => s.kind === 'start') ?? startSlot);
+  function anchorForTemplate(offset: number): ScheduleSlotInput | null {
+    return offset >= 0 ? lastStartSlot : startSlot;
+  }
   let ghostOffers = $derived.by<GhostOffer[]>(() => {
     if (!onFocus || !startSlot || offer.length === 0 || fillDismissed || fillOpen) return [];
     return offer.map((m) => {
-      const at = templateAt(startSlot.at, m);
+      const anchor = anchorForTemplate(m.offset) ?? startSlot;
+      const at = templateAt(anchor.at, m);
       return { kind: m.kind, at, clock: clockText(at, tz), label: kindWord(m.kind) };
     });
   });
@@ -728,7 +729,7 @@
     startSlot ? ghostOffers.filter((g) => Date.parse(g.at) < Date.parse(startSlot.at)) : [],
   );
   let ghostAfter = $derived(
-    startSlot ? ghostOffers.filter((g) => Date.parse(g.at) >= Date.parse(startSlot.at)) : [],
+    lastStartSlot ? ghostOffers.filter((g) => Date.parse(g.at) >= Date.parse(lastStartSlot.at)) : [],
   );
   let firstNightKey = $derived(
     items.find((it) => it.type === 'extra' && it.stop.kind === 'night')?.type === 'extra'
@@ -746,23 +747,26 @@
     );
   }
   function openFill() {
-    const start = order.find((s) => s.kind === 'start');
-    if (!start) return;
-    fillClocks = Object.fromEntries(offer.map((m) => [m.kind, clockText(templateAt(start.at, m), tz)]));
+    if (!startSlot) return;
+    fillClocks = Object.fromEntries(
+      offer.map((m) => {
+        const anchor = anchorForTemplate(m.offset) ?? startSlot;
+        return [m.kind, clockText(templateAt(anchor.at, m), tz)];
+      }),
+    );
     fillBad = false;
     fillOpen = true;
   }
   function doFill(e: SubmitEvent) {
     e.preventDefault();
-    if (waiting) return;
-    const start = order.find((s) => s.kind === 'start');
-    if (!start) return;
+    if (waiting || !startSlot) return;
     const moments: { kind: string; at: string }[] = [];
     // By kind, not by place: another hand may have written one of them
     // meanwhile, and the offer shrinks under the open form.
     for (const m of offer) {
+      const anchor = anchorForTemplate(m.offset) ?? startSlot;
       const clock = parseClock(fillClocks[m.kind] ?? '');
-      const at = clock ? templateClockAt(templateAt(start.at, m), clock, tz) : null;
+      const at = clock ? templateClockAt(templateAt(anchor.at, m), clock, tz) : null;
       if (!at) {
         fillBad = true;
         return;
@@ -1018,7 +1022,7 @@
                     <button
                       type="button"
                       class="hours__act ro__eat-btn"
-                      onclick={() => onEat(order[i]?.kind === 'dinner' ? 'dinner' : 'lunch')}
+                      onclick={() => onEat(order[i]?.kind === 'dinner' ? 'dinner' : 'lunch', order[i]?.at)}
                       data-testid="ro-find-eat"
                     >{t('ficha.find_eat', locale)} ›</button>
                   {/if}

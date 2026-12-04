@@ -78,10 +78,11 @@ export function plannedMs(t: TripLike): number {
  */
 export function nowButtonShown(t: TripLike, tz: string, nowMs: number): boolean {
   if (t.kind !== 'travel_day' || t.departed_at) return false;
-  if (tripDay(t, tz) !== dayKeyInTz(new Date(nowMs).toISOString(), tz)) return false;
   const planned = plannedMs(t);
-  if (!Number.isFinite(planned)) return true;
-  return nowMs >= planned - 3 * 3_600_000 && nowMs <= planned + 2 * 3_600_000;
+  if (Number.isFinite(planned)) {
+    return nowMs >= planned - 3 * 3_600_000 && nowMs <= planned + 2 * 3_600_000;
+  }
+  return tripDay(t, tz) === dayKeyInTz(new Date(nowMs).toISOString(), tz);
 }
 
 /**

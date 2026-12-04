@@ -101,6 +101,33 @@ describe.skipIf(!envReady())('RLS: trip departure (ADR-297)', () => {
     expect((await pgRpc('trip_departure_undo', jwt, { p_date_id: tripId })).status).toBe(200);
   });
 
+  test('allows post-midnight (00:00–05:59 +1) planned departure and «salimos ahora» on a multi-day trip', async () => {
+    const [y, m, d] = TODAY.split('-').map(Number);
+    const nextDay = new Date(Date.UTC(y!, m! - 1, d! + 1)).toISOString().slice(0, 10);
+    const prevDay = new Date(Date.UTC(y!, m! - 1, d! - 1)).toISOString().slice(0, 10);
+    const nightAt = `${nextDay}T01:30:00Z`;
+    const nightEta = `${nextDay}T04:00:00Z`;
+    const night = await pgRpc('trip_departure', jwt, { p_date_id: tripId, p_at: nightAt, p_eta: nightEta });
+    expect(night.status, night.error).toBe(200);
+    expect((await pgRpc('trip_departure_undo', jwt, { p_date_id: tripId })).status).toBe(200);
+
+    const multi = await pgRpc<{ id: string }>('create_date', jwt, {
+      p_project_id: projectId,
+      p_status: 'confirmed',
+      p_kind: 'travel_day',
+      p_starts_at: `${prevDay}T00:00:00Z`,
+      p_ends_at: `${nextDay}T00:00:00Z`,
+      p_all_day: true,
+      p_title: `ZZZ Tramo Multi ${RUN}`,
+    });
+    expect(multi.status, multi.error).toBe(200);
+    const multiId = one(multi.data)!.id;
+    made.push(multiId);
+
+    const real = await pgRpc('trip_departure', jwt, { p_date_id: multiId, p_at: new Date().toISOString(), p_real: true });
+    expect(real.status, real.error).toBe(200);
+  });
+
   test('anon: no rights, no hour, no undo', async () => {
     expect((await pgRpc('trip_departure_rights', null, { p_date_id: tripId })).status).toBeGreaterThanOrEqual(400);
     expect((await pgRpc('trip_departure', null, { p_date_id: tripId, p_at: new Date().toISOString(), p_real: true })).status).toBeGreaterThanOrEqual(400);

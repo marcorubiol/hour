@@ -80,9 +80,15 @@ describe('instantFor', () => {
     expect(instantFor('2026-10-10', { h: 5, m: 0 }, TZ, order)).toBe('2026-10-10T03:00:00.000Z');
   });
 
-  test('six in the morning is morning again', () => {
+  test('six in the morning is morning again, and setup kinds at 5h stay on the morning', () => {
     const order = [{ at: '2026-10-10T18:30:00.000Z' }];
     expect(instantFor('2026-10-10', { h: 6, m: 0 }, TZ, order)).toBe('2026-10-10T04:00:00.000Z');
+    expect(instantFor('2026-10-10', { h: 5, m: 0 }, TZ, order, { kind: 'load_in' })).toBe(
+      '2026-10-10T03:00:00.000Z',
+    );
+    expect(instantFor('2026-10-10', { h: 5, m: 15 }, TZ, order, { keepDay: '2026-10-10' })).toBe(
+      '2026-10-10T03:15:00.000Z',
+    );
   });
 });
 
@@ -113,8 +119,16 @@ describe('words and kinds', () => {
     expect(kindForLabel('photo call', WORDS)).toBeNull();
   });
 
-  test('namedSlot: kind word → kind, free word → free moment', () => {
+  test('namedSlot: kind word → kind, qualified kind keeps kind + label, free word → free moment', () => {
     expect(namedSlot('función', null, WORDS)).toEqual({ kind: 'start', label: null });
+    expect(namedSlot('Función escolar', null, WORDS)).toEqual({
+      kind: 'start',
+      label: 'Función escolar',
+    });
+    expect(namedSlot('2ª función', 'start', WORDS)).toEqual({
+      kind: 'start',
+      label: '2ª función',
+    });
     expect(namedSlot('photo call', 'soundcheck', WORDS)).toEqual({
       kind: null,
       label: 'photo call',
@@ -302,9 +316,13 @@ describe('replayOrder matches moments by id (review 1)', () => {
     const base = [feed('a', 'start', '19'), feed('b', 'loadout', '22')];
     expect(replayOrder(base, [base[0]], [doc('a', 'start', '19'), doc('b', 'loadout', '22')])).toEqual([doc('a', 'start', '19')]);
   });
-  test('an untouched moment is not added again', () => {
-    const base = [feed('a', 'start', '19')];
-    expect(replayOrder(base, base, [doc('a', 'start', '19')])).toEqual([doc('a', 'start', '19')]);
+  test('an untouched moment is not added again, while a meal place edited offline is replayed', () => {
+    const base = [feed('a', 'dinner', '21')];
+    expect(replayOrder(base, base, [doc('a', 'dinner', '21')])).toEqual([doc('a', 'dinner', '21')]);
+    const placed = [{ ...base[0], place_id: 'p1', address: null }];
+    expect(replayOrder(base, placed, [doc('a', 'dinner', '21')])).toEqual([
+      { ...doc('a', 'dinner', '21'), place_id: 'p1', address: null },
+    ]);
   });
 });
 

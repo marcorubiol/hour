@@ -60,6 +60,9 @@ export interface AgendaPoint {
   pending?: boolean;
   /** Its note (task 197): the slot's, the stage's or the date's, trimmed; absent when none. */
   notes?: string | null;
+  /** ADR-308: agreed meal place, when it is a meal moment and has one. */
+  placeId?: string | null;
+  address?: string | null;
 }
 
 export interface DayAgenda {
@@ -100,9 +103,10 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
       { key: `p:${p.id}`, ref, what: { of: 'moment', key: 'start', label: null }, at: null, tz: ref.tz, from: startOf(day, zone), to: endOf(day, zone), hard: true, main: true, own: true },
     ];
   }
+  const hasStart = moments.some((m) => m.key === 'start');
   const startAt = moments.find((m) => m.key === 'start')?.at ?? p.start_at ?? null;
   const mainAt = startAt && moments.some((m) => m.at === startAt) ? startAt : moments[0].at;
-  const own = moments.findIndex((m) => m.at === mainAt);
+  const mainIdx = moments.findIndex((m) => m.at === mainAt);
   return moments.map((m, i) => {
     const next = moments[i + 1];
     const from = Date.parse(m.at);
@@ -120,9 +124,11 @@ function performancePoints(p: PerformanceEvent, ref: PulseRef, viewerTz: string)
       from,
       to: written ? ends : terminal ? from : next ? Date.parse(next.at) : Math.max(endOf(dayKeyInTz(m.at, zone), zone), from),
       hard: written || Boolean(next) || terminal,
-      main: i === own,
-      own: i === own,
+      main: i === mainIdx,
+      own: hasStart ? m.key === 'start' : i === mainIdx,
       ...(m.notes ? { notes: m.notes } : {}),
+      ...(m.place_id ? { placeId: m.place_id } : {}),
+      ...(m.address ? { address: m.address } : {}),
     };
   });
 }

@@ -29,6 +29,12 @@ export function passFigure(startAt: string | null | undefined, tz: string): stri
   return startAt && Number.isFinite(Date.parse(startAt)) ? hourMark(timeInTz(startAt, tz)) : null;
 }
 
+/** Multiple show figures joined with « · » (`12h · 20h30`), deduplicated. */
+export function passFigures(startsAt: readonly (string | null | undefined)[], tz: string): string | null {
+  const figs = [...new Set(startsAt.map((iso) => passFigure(iso, tz)).filter((x): x is string => Boolean(x)))];
+  return figs.length > 0 ? figs.join(' · ') : null;
+}
+
 /** The show's start on a sheet's schedule: its field, else the running order's `start` moment. */
 export function showStartAt(
   schedule: { start_at: string | null; moments?: readonly { kind?: string | null; at: string }[] } | null | undefined,
@@ -36,6 +42,18 @@ export function showStartAt(
   if (!schedule) return null;
   if (schedule.start_at) return schedule.start_at;
   return schedule.moments?.find((m) => m.kind === 'start')?.at ?? null;
+}
+
+/** All `start` instants on a sheet's schedule (double shows included). */
+export function showStartsAt(
+  schedule: { start_at: string | null; moments?: readonly { kind?: string | null; at: string }[] } | null | undefined,
+): string[] {
+  if (!schedule) return [];
+  const fromMoments = (schedule.moments ?? [])
+    .filter((m) => m.kind === 'start' && Number.isFinite(Date.parse(m.at)))
+    .map((m) => m.at);
+  if (fromMoments.length > 0) return fromMoments;
+  return schedule.start_at && Number.isFinite(Date.parse(schedule.start_at)) ? [schedule.start_at] : [];
 }
 
 /** «5 personas, con su teléfono» / «1 persona, nombre y oficio». */

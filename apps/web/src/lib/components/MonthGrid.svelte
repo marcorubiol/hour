@@ -185,6 +185,15 @@
     const tz = p.venue?.timezone ?? workspaceTzById.get(perfWorkspaceId(p) ?? '') ?? null;
     return dualTime(p.start_at, tz, viewerTz).primary;
   }
+  function perfHour(p: PerformanceEvent, sort: string): string {
+    const starts = p.schedule?.filter((m) => m.kind === 'start') ?? [];
+    if (starts.length > 1) {
+      const tz = p.venue?.timezone ?? workspaceTzById.get(perfWorkspaceId(p) ?? '') ?? null;
+      const figs = [...new Set(starts.map((m) => hourMark(dualTime(m.at, tz, viewerTz).primary)).filter(Boolean))];
+      if (figs.length > 0) return figs.join(' · ');
+    }
+    return hourMark(sort);
+  }
   function dateSort(d: DateEvent): string {
     if (!d.all_day) return dualTime(d.starts_at, d.venue?.timezone, viewerTz).primary;
     const leg = d.kind === 'travel_day' ? timedStages(d)[0] : undefined;
@@ -195,7 +204,7 @@
       const p = perfById.get(m.ref.id);
       if (!p) return null;
       const sort = perfSort(p);
-      return { key: `p:${p.id}`, sort, hour: hourMark(sort), held: held(p.status), perf: p, date: null };
+      return { key: `p:${p.id}`, sort, hour: perfHour(p, sort), held: held(p.status), perf: p, date: null };
     }
     if (m.ref?.of === 'date') {
       const d = dateById.get(m.ref.id);

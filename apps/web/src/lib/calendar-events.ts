@@ -191,7 +191,12 @@ function performanceSpan(
 
   const earliestMs = Math.min(...points);
   let latestMs = Math.max(...points);
-  const anchorForEnd = startMs !== null ? startMs : earliestMs;
+  const startTimes = moments
+    .filter((m) => m.kind === 'start')
+    .map((m) => validMs(m.at))
+    .filter((x): x is number => x !== null);
+  const lastStartMs = startTimes.length > 0 ? Math.max(...startTimes, ...(startMs !== null ? [startMs] : [])) : startMs;
+  const anchorForEnd = lastStartMs !== null ? lastStartMs : earliestMs;
   if (latestMs <= anchorForEnd) {
     latestMs = anchorForEnd + DEFAULT_DURATION_MS;
   }

@@ -233,10 +233,16 @@ export function planWhen(type: QuickType, when: When, tz: string): WhenPlan {
 
   if (timed) {
     if (!/^\d{2}:\d{2}$/.test(when.start)) return fail('end', 'create.pick_start');
-    if (when.end && when.end < when.start) return fail('end', 'create.end_before_start');
+    // Overnight stretch (`22:00` → `01:30`, before 06:00 after noon) rolls `end` to the next day; `14:00` → `10:00` is an error.
+    const overnightEnd = Boolean(when.end && when.end < when.start && when.start >= '12:00' && when.end < '06:00');
+    if (when.end && when.end < when.start && !overnightEnd) return fail('end', 'create.end_before_start');
+    const shiftDay = (d: string) => {
+      const [y, m, day] = d.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, day + 1)).toISOString().slice(0, 10);
+    };
     const at = (day: string, clock: string) => wallClockToInstant(`${day}T${clock}`, tz);
     const starts = days.map((d) => at(d, when.start));
-    const ends = when.end ? days.map((d) => at(d, when.end)) : null;
+    const ends = when.end ? days.map((d) => at(overnightEnd ? shiftDay(d) : d, when.end)) : null;
     if (starts.some((s) => !s) || ends?.some((e) => !e)) return fail('end', 'create.pick_start');
     if (series) {
       return { shape: 'series', starts: starts as string[], ends: ends as string[] | null, all_day: false, days };

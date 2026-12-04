@@ -9,8 +9,7 @@
  *
  * Writing is not here (ADR-090 P2): the running order is written into its
  * collab doc (`schedule-doc.ts`) and the Durable Object materializes these
- * rows. What stays is the read side and the two rules a writer applies: the
- * order of the five (`timeslotsOrdered`) and the venue's clock
+ * rows. What stays is the read side and the venue's clock rule
  * (`reinterpretSlots`).
  */
 
@@ -59,7 +58,7 @@ export interface ScheduleSlotInput {
 }
 
 /** The embed to put in a `performance` select. */
-export const SCHEDULE_SLOT_EMBED = 'schedule_slot(id,kind,label,at,ends_at,sort,notes)';
+export const SCHEDULE_SLOT_EMBED = 'schedule_slot(id,kind,label,at,ends_at,sort,notes,place_id,address)';
 
 export const EMPTY_TIMESLOTS: TimeslotFields = {
   load_in_at: null,
@@ -102,6 +101,9 @@ export function withTimeslots<T extends { schedule_slot?: ScheduleSlotRow[] | nu
 export type ScheduleMoment = Pick<ScheduleSlotRow, 'kind' | 'label' | 'at' | 'ends_at'> & {
   /** Trimmed; absent when the slot has none. */
   notes?: string | null;
+  /** ADR-308: agreed meal place (absent when none). */
+  place_id?: string | null;
+  address?: string | null;
 };
 
 /** A note as the read side carries it: trimmed, empty is none. */
@@ -114,9 +116,18 @@ export function cleanNote(note: string | null | undefined): string | null {
 export function scheduleOf(slots: readonly ScheduleSlotRow[] | null | undefined): ScheduleMoment[] {
   return [...(slots ?? [])]
     .sort((a, b) => a.sort - b.sort)
-    .map(({ kind, label, at, ends_at, notes }) => {
+    .map(({ kind, label, at, ends_at, notes, place_id, address }) => {
       const note = cleanNote(notes);
-      return { kind, label, at, ends_at, ...(note ? { notes: note } : {}) };
+      const addr = cleanNote(address);
+      return {
+        kind,
+        label,
+        at,
+        ends_at,
+        ...(note ? { notes: note } : {}),
+        ...(place_id ? { place_id } : {}),
+        ...(addr ? { address: addr } : {}),
+      };
     });
 }
 
@@ -142,27 +153,39 @@ export function withSchedule<T extends { schedule_slot?: ScheduleSlotRow[] | nul
  * hours move (`rezoneScheduleInDoc` writes them into the doc). Same zone →
  * untouched.
  */
+function shiftIsoDay(day: string, deltaDays: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + deltaDays)).toISOString().slice(0, 10);
+}
+
+function isoDayDiff(a: string, b: string): number {
+  const ms = (s: string) => {
+    const [y, m, d] = s.split('-').map(Number);
+    return Date.UTC(y, m - 1, d);
+  };
+  return Math.round((ms(a) - ms(b)) / 86_400_000);
+}
+
+/**
+ * THE VENUE MOVED ZONE OR DAY, THE WALL CLOCK STAYS (Marco, 2026-10-10).
+ * Relinking a gig to a venue in another timezone — or rescheduling its date —
+ * keeps «load-in at 10h» at 10h on the new day/zone (past-midnight `+1`
+ * offsets preserved).
+ */
 export function reinterpretSlots<T extends Pick<ScheduleSlotRow, 'at' | 'ends_at'>>(
   slots: readonly T[],
   fromTz: string,
   toTz: string,
+  days?: { from: string; to: string },
 ): T[] {
-  if (fromTz === toTz) return [...slots];
-  const move = (iso: string) => wallClockToInstant(instantToWallClock(iso, fromTz), toTz) ?? iso;
+  const deltaDays = days && days.from !== days.to ? isoDayDiff(days.to, days.from) : 0;
+  if (fromTz === toTz && deltaDays === 0) return [...slots];
+  const move = (iso: string) => {
+    const wall = instantToWallClock(iso, fromTz);
+    if (!wall) return iso;
+    const nextWall = deltaDays !== 0 ? `${shiftIsoDay(wall.slice(0, 10), deltaDays)}${wall.slice(10)}` : wall;
+    return wallClockToInstant(nextWall, toTz) ?? iso;
+  };
   return slots.map((s) => ({ ...s, at: move(s.at), ends_at: s.ends_at ? move(s.ends_at) : null }));
-}
-
-/**
- * The order rule the old CHECK `performance_timeslots_ordered` enforced, kept
- * for the five fields: ADJACENT pairs only, NULL-safe (load in + wrap with
- * nothing between never violates). Returns true when the schedule is legal.
- */
-export function timeslotsOrdered(t: TimeslotFields): boolean {
-  for (let i = 0; i < TIMESLOT_FIELDS.length - 1; i += 1) {
-    const a = t[TIMESLOT_FIELDS[i]];
-    const b = t[TIMESLOT_FIELDS[i + 1]];
-    if (a && b && new Date(a).getTime() > new Date(b).getTime()) return false;
-  }
-  return true;
 }
 

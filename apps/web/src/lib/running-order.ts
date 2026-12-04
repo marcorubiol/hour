@@ -105,13 +105,17 @@ function nextDay(dayIso: string): string {
  */
 const NIGHT_ENDS_AT = 6;
 
+/** Kinds that start before the show: an early hour (< 6h) is that morning, not after midnight. */
+const MORNING_SETUP_KINDS = new Set(['load_in', 'soundcheck', 'doors', 'lunch']);
+
 /**
  * A typed clock on the day being looked at → the instant to store.
  *
  * THE NIGHT RUNS LONG, it does not go back (the strip's rule, `day-strip.ts`):
  * a load-out typed as `1h30` on a running order whose day already reaches
  * noon is half past one TOMORROW, not this morning before the load-in. Without
- * an afternoon to hold on to, an early hour is just early.
+ * an afternoon to hold on to, an early hour is just early — as is a morning
+ * setup kind (`5h Carga`) or an edit of a slot already on `dayIso` (`keepDay`).
  *
  * Returns null when the wall hour does not exist (a DST gap the conversion
  * refuses) or the day is not a day.
@@ -121,10 +125,17 @@ export function instantFor(
   clock: Clock,
   tz: string,
   order: ReadonlyArray<Pick<ScheduleSlotInput, 'at'>> = [],
+  opts?: { kind?: string | null; keepDay?: string | null },
 ): string | null {
+  if (opts?.keepDay) {
+    return wallClockToInstant(`${opts.keepDay}T${pad(clock)}`, tz);
+  }
+  const setupMorning = Boolean(opts?.kind && MORNING_SETUP_KINDS.has(opts.kind));
   const noon = wallClockToInstant(`${dayIso}T12:00`, tz);
   const reachesAfternoon =
-    noon !== null && order.some((s) => new Date(s.at).getTime() >= new Date(noon).getTime());
+    !setupMorning &&
+    noon !== null &&
+    order.some((s) => new Date(s.at).getTime() >= new Date(noon).getTime());
   const day = clock.h < NIGHT_ENDS_AT && reachesAfternoon ? nextDay(dayIso) : dayIso;
   return wallClockToInstant(`${day}T${pad(clock)}`, tz);
 }
@@ -187,11 +198,13 @@ const KIND_SYNONYMS: ReadonlyArray<readonly [kind: string, word: string]> = [
   ['soundcheck', 'sound check'],
   ['soundcheck', 'soundcheck'],
   ['start', 'start'],
+  ['start', 'pase'],
   ['loadout', 'load out'],
   ['loadout', 'load-out'],
   ['wrap', 'wrap'],
   ['doors', 'doors'],
   ['curfew', 'curfew'],
+  ['lunch', 'almuerzo'],
 ];
 
 /**
@@ -289,12 +302,44 @@ export function kindForLabel(
   return words.find(([, w]) => norm(w) === typed)?.[0] ?? null;
 }
 
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Qualified kind labels («Función escolar», «Pase 2», «2ª función»,
+ * «Cena con prensa», «Prueba de sonido 2») keep their `kind` AND carry the
+ * full label so shows keep their show identity and meals keep their place.
+ * `'wrap'` («fin»/«fi») is excluded so «fin de acto» stays a free moment.
+ */
+function qualifiedKindForLabel(
+  label: string,
+  words: ReadonlyArray<readonly [kind: string, word: string]>,
+): string | null {
+  const norm = (s: string) => s.trim().toLocaleLowerCase().replace(/\s+/g, ' ');
+  const typed = norm(label);
+  if (!typed) return null;
+  const sorted = [...words]
+    .filter(([k]) => k !== 'wrap')
+    .sort((a, b) => b[1].length - a[1].length);
+  for (const [kind, rawWord] of sorted) {
+    const w = norm(rawWord);
+    if (!w) continue;
+    const esc = escapeRegExp(w);
+    const prefix = new RegExp(`^${esc}(?:[\\s·:–—(-]+|\\d)`);
+    const ordinal = new RegExp(`^\\d+[ªºa-z.]*\\s+${esc}(?:$|[\\s·:–—(-])`);
+    if (prefix.test(typed) || ordinal.test(typed)) return kind;
+  }
+  return null;
+}
+
 /**
  * A name for a slot to store. A word that IS a kind is stored as the kind
- * with no label, so it reads in the reader's language. Any other word is a
- * free moment with no kind: renaming the soundcheck to «photo call» makes it
- * a photo call, and the strip and the road sheet stop calling it a
- * soundcheck. Empty keeps the kind it had (the word was only its
+ * with no label, so it reads in the reader's language. A qualified kind
+ * («Función escolar», «Cena equipo», «Pase 2») keeps both `kind` and `label`.
+ * Any other word is a free moment with no kind: renaming the soundcheck to
+ * «photo call» makes it a photo call, and the strip and the road sheet stop
+ * calling it a soundcheck. Empty keeps the kind it had (the word was only its
  * translation); null when there is nothing to name it with.
  */
 export function namedSlot(
@@ -306,6 +351,8 @@ export function namedSlot(
   if (!text) return previousKind ? { kind: previousKind, label: null } : null;
   const kind = kindForLabel(text, words);
   if (kind) return { kind, label: null };
+  const qualified = qualifiedKindForLabel(text, words);
+  if (qualified) return { kind: qualified, label: text };
   return { kind: null, label: text };
 }
 
@@ -399,7 +446,9 @@ export function replayOrder(
     (a.label ?? null) === (b.label ?? null) &&
     instant(a.at) === instant(b.at) &&
     instant(a.ends_at) === instant(b.ends_at) &&
-    (a.notes ?? null) === (b.notes ?? null);
+    (a.notes ?? null) === (b.notes ?? null) &&
+    (a.place_id ?? null) === (b.place_id ?? null) &&
+    (a.address ?? null) === (b.address ?? null);
   const baseById = new Map(base.filter((s) => s.id).map((s) => [s.id as string, s]));
   const nextById = new Map(next.filter((s) => s.id).map((s) => [s.id as string, s]));
   const gone = new Set([...baseById.keys()].filter((id) => !nextById.has(id)));
@@ -409,7 +458,16 @@ export function replayOrder(
       const was = s.id ? baseById.get(s.id) : undefined;
       const now = s.id ? nextById.get(s.id) : undefined;
       return was && now && !same(was, now)
-        ? { ...s, kind: now.kind, label: now.label, at: now.at, ends_at: now.ends_at, notes: now.notes }
+        ? {
+            ...s,
+            kind: now.kind,
+            label: now.label,
+            at: instant(was.at) === instant(now.at) ? s.at : now.at,
+            ends_at: instant(was.ends_at) === instant(now.ends_at) ? s.ends_at : now.ends_at,
+            notes: now.notes,
+            ...('place_id' in now || 'place_id' in s ? { place_id: now.place_id ?? null } : {}),
+            ...('address' in now || 'address' in s ? { address: now.address ?? null } : {}),
+          }
         : s;
     });
   for (const s of next) {

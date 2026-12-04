@@ -31,13 +31,12 @@
   import MapLink from '$lib/components/MapLink.svelte';
   import SavedLine from '$lib/components/SavedLine.svelte';
   import { savedMark } from '$lib/saved-mark.svelte';
-  import { formatDay } from '$lib/datetime';
+  import { formatDay, instantToWallClock, localDayISO, viewerTimeZone, wallClockToInstant } from '$lib/datetime';
   import Menu from '$lib/components/Menu.svelte';
   import { daysBetween } from '$lib/away';
   import { mapsHref, mapsRouteHref, type MapsApp } from '$lib/ahora';
   import { closePeek } from '$lib/peek.svelte';
   import { dateFacts } from '$lib/date-record';
-  import { localDayISO, viewerTimeZone } from '$lib/datetime';
   import { appLocale, tHere, setRecordSpace } from '$lib/i18n';
   import { workspacesQueryOptions } from '$lib/nav-queries';
   import { peopleOf } from '$lib/people';
@@ -156,12 +155,39 @@
     editingDate = false;
     if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(nextDay)) return;
     const prevStart = row.starts_at;
-    const suffix = row.starts_at.slice(10) || 'T00:00:00.000Z';
-    const nextStart = `${nextDay}${suffix}`;
-    if (nextStart === prevStart) return;
+    const prevEnd: string | null = row.ends_at ?? null;
+    const zone = row.venue?.timezone || tz;
+    let nextStart: string;
+    let nextEnd: string | null = prevEnd;
+    if (row.all_day) {
+      nextStart = `${nextDay}T00:00:00.000Z`;
+      if (prevEnd) {
+        const delta = daysBetween(prevStart.slice(0, 10), nextDay);
+        const [y, m, d] = prevEnd.slice(0, 10).split('-').map(Number);
+        nextEnd = `${new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10)}T00:00:00.000Z`;
+      }
+    } else {
+      const startWall = instantToWallClock(prevStart, zone);
+      const fromDay = startWall ? startWall.slice(0, 10) : prevStart.slice(0, 10);
+      const delta = daysBetween(fromDay, nextDay);
+      nextStart = (startWall ? wallClockToInstant(`${nextDay}${startWall.slice(10)}`, zone) : null) ?? `${nextDay}${prevStart.slice(10) || 'T00:00:00.000Z'}`;
+      if (prevEnd) {
+        const endWall = instantToWallClock(prevEnd, zone);
+        if (endWall) {
+          const [y, m, d] = endWall.slice(0, 10).split('-').map(Number);
+          const shiftedEndDay = new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+          nextEnd = wallClockToInstant(`${shiftedEndDay}${endWall.slice(10)}`, zone) ?? new Date(Date.parse(nextStart) + Math.max(0, Date.parse(prevEnd) - Date.parse(prevStart))).toISOString();
+        } else {
+          nextEnd = new Date(Date.parse(nextStart) + Math.max(0, Date.parse(prevEnd) - Date.parse(prevStart))).toISOString();
+        }
+      }
+    }
+    if (nextStart === prevStart && nextEnd === prevEnd) return;
+    const patch = prevEnd !== null ? { starts_at: nextStart, ends_at: nextEnd } : { starts_at: nextStart };
+    const undo = prevEnd !== null ? { starts_at: prevStart, ends_at: prevEnd } : { starts_at: prevStart };
     $patchField.mutate(
-      { starts_at: nextStart },
-      { onSuccess: () => headSaved.mark(() => $patchField.mutate({ starts_at: prevStart })) },
+      patch,
+      { onSuccess: () => headSaved.mark(() => $patchField.mutate(undo)) },
     );
   }
 
@@ -261,7 +287,9 @@
   });
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
-  async function openEat() {
+  let eatChoice = $state<{ kind: 'lunch' | 'dinner'; at?: string | null } | null>(null);
+  async function openEat(kind?: 'lunch' | 'dinner', at?: string) {
+    eatChoice = kind ? { kind, at: at ?? null } : null;
     if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
     eatOpen = true;
   }
@@ -464,7 +492,7 @@
         {locale}
         placing="stops"
         surface="focus"
-        onEat={eatTargets.length > 0 ? () => void openEat() : null}
+        onEat={eatTargets.length > 0 ? (m, at) => void openEat(m, at) : null}
         title={t('pass.day_title', locale)}
       />
     {/if}
@@ -679,6 +707,7 @@
         workspaceIds={[row.project.workspace_id]}
         day={info?.first ?? row.starts_at.slice(0, 10)}
         meal={canEdit && !isTrip ? { target: 'date', id: row.id } : null}
+        mealChoice={eatChoice}
         tz={row.venue?.timezone || tz}
         {viewerTz}
         now={new Date()}

@@ -78,7 +78,7 @@ async function readTeam(
       search: new URLSearchParams({ select: 'name,phone', id: `eq.${p.workspace_id}`, limit: '1' }),
     });
     return {
-      team: roadsheetTeam(p.crew_assignment, bundle.cast_members, p.cast_override),
+      team: roadsheetTeam(p.crew_assignment, bundle.cast_members, p.cast_override, bundle.going_people),
       venue_contact_person_id: p.venue_contact_person_id ?? null,
       company: data[0] ? { name: data[0].name, phone: data[0].phone?.trim() || null } : null,
     };

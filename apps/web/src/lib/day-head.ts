@@ -158,7 +158,11 @@ export function dayHead(agenda: DayAgenda, o: DayWordsCtx & { now: Date; me: str
   const ofThing = (p: AgendaPoint) => p.ref.of === focus.ref.of && p.ref.row.id === row.id;
   const thingPoints = agenda.points.filter(ofThing);
   const eventPoint =
-    focus.ref.of === 'performance' ? (thingPoints.find((p) => p.own) ?? focus) : focus.ref.of === 'date' && (row as DateEvent).kind === 'travel_day' ? (thingPoints.find((p) => p.at) ?? focus) : focus;
+    focus.ref.of === 'performance'
+      ? (thingPoints.find((p) => p.own && !agenda.past[agenda.points.indexOf(p)]) ?? thingPoints.findLast((p) => p.own) ?? focus)
+      : focus.ref.of === 'date' && (row as DateEvent).kind === 'travel_day'
+        ? (thingPoints.find((p) => p.at) ?? focus)
+        : focus;
   const eventAt = focus.pending ? null : eventPoint.at;
   const phrase: Phrase = focus.ref.of === 'performance' ? showPhrase(row as PerformanceEvent, say) : datePhrase(row as DateEvent, say);
 

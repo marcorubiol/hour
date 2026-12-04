@@ -255,6 +255,23 @@ describe('words', () => {
     );
     expect(team.map((m) => [m.person_id, m.role, m.has_phone])).toEqual([['pau', 'luces', true]]);
   });
+
+  test('includes people who joined via «+ Voy» without duplicating crew or cast', () => {
+    const team = roadsheetTeam(
+      [{ role: 'luces', person: { id: 'pau', full_name: 'Pau', phone: null } }],
+      [{ role: 'voz', person: { id: 'laia', full_name: 'Laia', phone: '+34600' } }],
+      [],
+      [
+        { id: 'pau', full_name: 'Pau', phone: '+34699' },
+        { id: 'marco', full_name: 'Marco', phone: '+34688' },
+      ],
+    );
+    expect(team.map((m) => [m.person_id, m.role, m.has_phone])).toEqual([
+      ['pau', 'luces', true],
+      ['laia', 'voz', true],
+      ['marco', null, true],
+    ]);
+  });
 });
 
 describe('the way out of the app (H3, ADR-270)', () => {

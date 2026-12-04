@@ -264,6 +264,25 @@ describe('dayOpen: the doors (ADR-342 § 4)', () => {
     const tour = { t: 'tour', key: 'project:pr-vr', name: 'Vol Ras', projectId: 'pr-vr', first: '2026-12-17', last: '2026-12-21', parts: [], cities: ['Balma'], marks: [] } as PlanTour;
     expect(open({ tour, tourHref: '/x' }).doors[1].label).toBe('Gira de Balma');
   });
+
+  test('a double-show performance shows both show hours and only one road sheet door', () => {
+    const double = show({
+      schedule: [
+        { kind: 'load_in', label: null, at: at('10:00'), ends_at: null },
+        { kind: 'start', label: 'Función escolar', at: at('12:00'), ends_at: null },
+        { kind: 'soundcheck', label: null, at: at('18:30'), ends_at: null },
+        { kind: 'start', label: null, at: at('20:30'), ends_at: null },
+      ],
+    } as Partial<PerformanceEvent>);
+    const vm = open({ performances: [double] });
+    expect(vm.rows.map((r) => [r.at, r.step, r.sub])).toEqual([
+      ['10h', true, null],
+      ['12h', false, 'Función escolar'],
+      ['20h30', false, null],
+    ]);
+    expect(vm.doors.filter((d) => d.key.startsWith('rs:'))).toHaveLength(1);
+    expect(vm.doors[0].sub).toBe('1 momento más');
+  });
 });
 
 describe('dayStepsShown: the steps of the open day never bury its note (revisión 234, B1)', () => {

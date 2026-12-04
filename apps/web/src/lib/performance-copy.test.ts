@@ -71,8 +71,15 @@ describe('mergeSchedule', () => {
     expect(mergeSchedule([a], [{ ...a, id: undefined }, b], 'fill')).toEqual([b, a]);
   });
 
-  test('fill with nothing new writes nothing', () => {
+  test('fill with nothing new writes nothing (even across +00:00 vs .000Z), and keeps meal places', () => {
     expect(mergeSchedule([a], [{ ...a, id: undefined }], 'fill')).toBeNull();
+    expect(mergeSchedule([{ ...a, at: '2026-11-20T19:00:00+00:00' }], [{ ...a, id: undefined }], 'fill')).toBeNull();
+    const meal = shiftSchedule(
+      [{ kind: 'dinner', label: null, at: '2026-10-10T19:00:00.000Z', ends_at: null, notes: null, place_id: 'p1', address: null }],
+      { day: '2026-10-10', tz: 'Europe/Madrid' },
+      { day: '2026-10-11', tz: 'Europe/Madrid' },
+    );
+    expect(meal[0].place_id).toBe('p1');
   });
 
   test('replace takes the copy', () => {

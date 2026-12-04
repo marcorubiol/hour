@@ -69,7 +69,7 @@ export async function placeAndList(
   before: readonly TravelStageRow[] | null = null,
 ): Promise<TravelStageRow[]> {
   const stages = await stagesOf(env, jwt, dateId);
-  await syncTripSpan(env, jwt, dateId, stages, before);
+  await syncTripSpan(env, jwt, dateId, stages, before ?? (id ? stages.filter((s) => s.id !== id) : null));
   if (!id) return stages;
   const current = stages.map((s) => s.id);
   const wanted = placeStage(stages, id);

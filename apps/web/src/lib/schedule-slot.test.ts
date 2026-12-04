@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   timeslotsFromSlots,
-  timeslotsOrdered,
   withTimeslots,
   withSchedule,
   reinterpretSlots,
@@ -82,24 +81,18 @@ describe('reinterpretSlots — the venue moved zone, the clock stays', () => {
       { at: '2027-03-18T04:30:00.000Z', ends_at: null }, // 0h30 on the 18th, New York (EDT)
     ]);
   });
-  it('same zone: nothing moves', () => {
+  it('same zone: nothing moves; moved day keeps wall-clock hours and +1 overnight', () => {
     const s = [{ at: '2027-03-17T09:00:00.000Z', ends_at: null }];
     expect(reinterpretSlots(s, 'Europe/Madrid', 'Europe/Madrid')).toEqual(s);
-  });
-});
-
-describe('timeslotsOrdered', () => {
-  it('accepts an ordered day and a partial one', () => {
-    expect(timeslotsOrdered({ ...EMPTY_TIMESLOTS, load_in_at: at('15:00'), start_at: at('20:00') })).toBe(true);
-    expect(timeslotsOrdered(EMPTY_TIMESLOTS)).toBe(true);
-  });
-
-  it('rejects an adjacent pair out of order', () => {
-    expect(timeslotsOrdered({ ...EMPTY_TIMESLOTS, load_in_at: at('20:00'), soundcheck_at: at('10:00') })).toBe(false);
-  });
-
-  it('only checks ADJACENT pairs, as the old CHECK did', () => {
-    // load in after wrap with nothing between: legal before, legal now.
-    expect(timeslotsOrdered({ ...EMPTY_TIMESLOTS, load_in_at: at('20:00'), wrap_at: at('10:00') })).toBe(true);
+    const gig = [
+      { at: '2027-03-17T19:30:00.000Z', ends_at: null }, // 20h30 Madrid
+      { at: '2027-03-17T23:30:00.000Z', ends_at: null }, // 00h30 +1 Madrid
+    ];
+    expect(
+      reinterpretSlots(gig, 'Europe/Madrid', 'Europe/Madrid', { from: '2027-03-17', to: '2027-03-19' }),
+    ).toEqual([
+      { at: '2027-03-19T19:30:00.000Z', ends_at: null },
+      { at: '2027-03-19T23:30:00.000Z', ends_at: null },
+    ]);
   });
 });

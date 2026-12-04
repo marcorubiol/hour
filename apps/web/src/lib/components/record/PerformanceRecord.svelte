@@ -169,6 +169,7 @@
       start_at: string | null;
       loadout_at: string | null;
       wrap_at: string | null;
+      schedule?: Array<{ kind: string | null; label: string | null; at: string; ends_at: string | null }>;
       logistics: Json;
       hospitality: Json;
       technical: Json;
@@ -844,11 +845,16 @@
      row's. Two hours side by side was the bug. */
   let orderStart = $state<string | null | undefined>(undefined);
   let orderStarts = $state<string[] | undefined>(undefined);
-  let effectiveStart = $derived(orderStart === undefined ? (perf?.start_at ?? null) : orderStart);
+  let effectiveStarts = $derived(
+    orderStarts !== undefined
+      ? orderStarts
+      : (perf?.schedule?.filter((m) => m.kind === 'start').map((m) => m.at) ?? (perf?.start_at ? [perf.start_at] : [])),
+  );
+  let effectiveStart = $derived(orderStart === undefined ? (effectiveStarts[0] ?? perf?.start_at ?? null) : orderStart);
   let startTime = $derived.by(() => {
     const tz = perf?.venue?.timezone ?? workspaceTz ?? viewerTz;
-    if (orderStarts && orderStarts.length > 1) {
-      const figs = [...new Set(orderStarts.map((iso) => passFigure(iso, tz)).filter((x): x is string => Boolean(x)))];
+    if (effectiveStarts.length > 1) {
+      const figs = [...new Set(effectiveStarts.map((iso) => passFigure(iso, tz)).filter((x): x is string => Boolean(x)))];
       if (figs.length > 0) return figs.join(' · ');
     }
     return passFigure(effectiveStart, tz);
@@ -1493,7 +1499,9 @@
   let editStartNonce = $state(0);
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   let eatOpen = $state(false);
-  async function openEat() {
+  let eatChoice = $state<{ kind: 'lunch' | 'dinner'; at?: string | null } | null>(null);
+  async function openEat(kind?: 'lunch' | 'dinner', at?: string) {
+    eatChoice = kind ? { kind, at: at ?? null } : null;
     if (!Eat) Eat = (await import('$lib/components/EatSheet.svelte')).default;
     eatOpen = true;
   }
@@ -2118,7 +2126,8 @@
             day={perf.performed_at.slice(0, 10)}
             tz={perf.venue?.timezone ?? workspaceTz ?? viewerTz}
             loadInAt={perf.load_in_at}
-            startAt={perf.start_at}
+            startAt={effectiveStart}
+            startsAt={effectiveStarts}
             loadOutAt={perf.loadout_at}
             facing={perf.audience_facing ?? null}
             {canEdit}
@@ -2432,7 +2441,7 @@
           surface="focus"
           focusSlot={peekFocusSlot}
           {editStartNonce}
-          onEat={eatTargets.length > 0 ? () => void openEat() : null}
+          onEat={eatTargets.length > 0 ? (m, at) => void openEat(m, at) : null}
           title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
           extras={dayExtras}
           next={card?.next ?? null}
@@ -2831,6 +2840,7 @@
           day={perf!.performed_at.slice(0, 10)}
           performanceId={perf!.id}
           meal={canEdit ? { target: 'performance', id: perf!.id } : null}
+          mealChoice={eatChoice}
           tz={perf!.venue?.timezone ?? workspaceTz ?? viewerTz}
           {viewerTz}
           now={new Date()}

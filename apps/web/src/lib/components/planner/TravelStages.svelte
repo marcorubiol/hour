@@ -71,7 +71,7 @@
   import { viewerTimeZone } from '$lib/datetime';
   import { reveal } from '$lib/reveal';
   import type { PickedPlace } from '$lib/places';
-  import { clockText, endFor, instantFor, parseClock } from '$lib/running-order';
+  import { clockText, dayOf, endFor, instantFor, parseClock } from '$lib/running-order';
   import {
     TRANSPORT_MODES,
     chainedFrom,
@@ -250,26 +250,45 @@
       the clock the stage before it arrived in (the same place), else the
       space's; where it arrives is the place picked, else the space's. */
   function zonesOf(fromPick: PickedPlace | null, chainTz: string | null, toPick: PickedPlace | null) {
+    const depart = fromPick ? (fromPick.tz ?? tz) : (chainTz ?? tz);
     return {
-      depart: fromPick ? (fromPick.tz ?? tz) : (chainTz ?? tz),
-      arrive: toPick?.tz ?? tz,
+      depart,
+      arrive: toPick?.tz ?? depart,
     };
   }
 
   /**
-   * Where a new stage lands, what it leaves from and in which clocks. The
-   * hour means the zone it leaves in, and that zone comes from the stage
-   * before it, which depends on the hour: so it is read twice, first on the
-   * space's clock, then on the clock that first reading gave.
+   * Where a new stage lands, what it leaves from and in which clocks. When an
+   * overnight leg already arrived on a later day (`llega 6h15 +1`), an empty
+   * hour takes that exact arrival instant, and a later clock typed for the
+   * connection (`6h30`) stays on that arrival day instead of jumping 24h back.
    */
-  function placeNew(clock: { h: number; m: number } | null) {
-    let chain = chainedFrom(stages, origin, clock ? instantFor(dayIso, clock, tz, departures) : null);
+  function baseDayForClock(clock: { h: number; m: number }, zone: string): string {
+    const last = stages.at(-1);
+    if (!last?.arrive_at) return dayIso;
+    const arrDay = dayOf(last.arrive_at, zone);
+    if (arrDay <= dayIso) return dayIso;
+    const arrClock = parseClock(clockText(last.arrive_at, zone));
+    if (arrClock && clock.h * 60 + clock.m >= arrClock.h * 60 + arrClock.m) return arrDay;
+    return dayIso;
+  }
+
+  function placeNew(clock: { h: number; m: number } | null, directDepartAt: string | null = null) {
+    if (directDepartAt) {
+      const chain = chainedFrom(stages, origin, directDepartAt);
+      const zones = zonesOf(aFromPick, chain.tz, aToPick);
+      return { chain, zones, depart_at: directDepartAt };
+    }
+    const d0 = clock ? baseDayForClock(clock, tz) : dayIso;
+    let chain = chainedFrom(stages, origin, clock ? instantFor(d0, clock, tz, d0 === dayIso ? departures : []) : null);
     let zones = zonesOf(aFromPick, chain.tz, aToPick);
-    let depart_at = clock ? instantFor(dayIso, clock, zones.depart, departures) : null;
+    const d1 = clock ? baseDayForClock(clock, zones.depart) : dayIso;
+    let depart_at = clock ? instantFor(d1, clock, zones.depart, d1 === dayIso ? departures : []) : null;
     if (clock && zones.depart !== tz) {
       chain = chainedFrom(stages, origin, depart_at);
       zones = zonesOf(aFromPick, chain.tz, aToPick);
-      depart_at = instantFor(dayIso, clock, zones.depart, departures);
+      const d2 = baseDayForClock(clock, zones.depart);
+      depart_at = instantFor(d2, clock, zones.depart, d2 === dayIso ? departures : []);
     }
     return { chain, zones, depart_at };
   }
@@ -286,23 +305,26 @@
 
   /** Where the new stage leaves from, following the hour being typed. */
   let chain = $derived.by(() => {
-    const c = aClock.trim() ? parseClock(aClock) : null;
-    return placeNew(c).chain;
+    const raw = aClock.trim();
+    const c = raw ? parseClock(raw) : null;
+    return placeNew(c, !raw ? (stages.at(-1)?.arrive_at ?? null) : null).chain;
   });
 
   async function add(e: SubmitEvent) {
     e.preventDefault();
     if (pending) return;
-    // AN EMPTY HOUR TAKES THE CHAIN (P6): the stage leaves when the one
-    // before it arrives, the hour the field already proposes.
-    const typed = aClock.trim() || (stages.at(-1)?.arrive_at ? clockHint : '');
+    // AN EMPTY HOUR TAKES THE CHAIN (P6): the stage leaves at the exact
+    // instant the one before it arrives (`+1` overnight preserved).
+    const rawClock = aClock.trim();
+    const chainArriveAt = !rawClock ? (stages.at(-1)?.arrive_at ?? null) : null;
+    const typed = rawClock || (chainArriveAt ? clockHint : '');
     const clock = typed ? parseClock(typed) : null;
     const arriveTyped = aArrive.trim();
     const arriveClock = arriveTyped ? parseClock(arriveTyped) : null;
     aBad = (typed !== '' && clock === null) || (arriveTyped !== '' && arriveClock === null);
     if (aBad) return;
     const fromTyped = aFrom.trim();
-    const { chain, zones, depart_at } = placeNew(clock);
+    const { chain, zones, depart_at } = placeNew(clock, chainArriveAt);
     const arrive_at = arriveClock
       ? depart_at
         ? endFor(depart_at, arriveClock, zones.arrive)

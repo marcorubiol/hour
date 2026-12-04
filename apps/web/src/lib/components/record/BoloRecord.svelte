@@ -414,12 +414,17 @@
       });
     },
   });
-  /** The next step, now. */
+  /** The next step, now (or direct signature when the venue sends its own contract). */
   function contractForward() {
     if (!bolo) return;
     const now = new Date().toISOString();
     if (contract === 'unsent') $saveContract.mutate({ sent_at: now, signed_at: null });
     else if (contract === 'sent') $saveContract.mutate({ sent_at: bolo.contract_sent_at ?? now, signed_at: now });
+  }
+  function contractSignDirect() {
+    if (!bolo) return;
+    const now = new Date().toISOString();
+    $saveContract.mutate({ sent_at: null, signed_at: now });
   }
   /** One step back: signed → sent, sent → unsent. */
   function contractBack() {
@@ -454,6 +459,11 @@
             <Button size="xs" variant="secondary" loading={$saveContract.isPending} onclick={contractForward}
               >{t(contractVerb, locale)}</Button
             >
+            {#if contract === 'unsent'}
+              <Button size="xs" variant="quiet" disabled={$saveContract.isPending} onclick={contractSignDirect}
+                >{t('bolo.contract_mark_signed', locale)}</Button
+              >
+            {/if}
           {/if}
           {#if contract !== 'unsent'}
             <Button size="xs" variant="quiet" disabled={$saveContract.isPending} onclick={contractBack}

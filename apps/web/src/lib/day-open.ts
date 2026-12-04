@@ -145,7 +145,7 @@ export function dayOpen(o: DayOpenInput): DayOpenVM {
      a un toque; lo de después de la función, fuera. */
   const ownOf = new Map<string, AgendaPoint>();
   const callOf = new Map<string, AgendaPoint>();
-  for (const p of points) if (p.ref.of === 'performance' && p.own) ownOf.set(p.ref.id, p);
+  for (const p of points) if (p.ref.of === 'performance' && p.own && !ownOf.has(p.ref.id)) ownOf.set(p.ref.id, p);
   for (const p of points) {
     const own = ownOf.get(p.ref.id);
     if (p.ref.of !== 'performance' || p.own || !own?.at || !p.at || p.from >= own.from) continue;
@@ -175,14 +175,15 @@ export function dayOpen(o: DayOpenInput): DayOpenVM {
       const city = clean(perf.city);
       const say = (k: string) => t(k, locale, undefined, tradeFor(perfWorkspaceId(perf)));
       const place = venue ?? city;
+      const customLabel = p.what.of === 'moment' ? clean(p.what.label) : null;
       return {
         key: p.key,
         refId: perf.id,
         at,
         atWord: at ? null : t('planner.no_hour', locale),
         step: false,
-        phrase: place ? { kind: say('phrase.show'), place } : { kind: cap(say('planner.kind_show')), place: null },
-        sub: [twoCities && venue && city ? city : null, w.holdLabel(p, o.day)].filter(Boolean).join(' · ') || null,
+        phrase: place ? { kind: say('phrase.show'), place } : { kind: cap(customLabel ?? say('planner.kind_show')), place: null },
+        sub: [place && customLabel ? cap(customLabel) : null, twoCities && venue && city ? city : null, w.holdLabel(p, o.day)].filter(Boolean).join(' · ') || null,
         leans,
         project: perf.project ?? null,
         href: null,
@@ -284,7 +285,12 @@ export function dayOpen(o: DayOpenInput): DayOpenVM {
 
   /* LAS PUERTAS: la hoja de ruta de cada función (su pase, ADR-233) y la gira. */
   const doors: DayOpenDoor[] = [];
-  const perfRows = rows.filter((r) => !r.step && perfById.has(r.refId));
+  const seenPerfs = new Set<string>();
+  const perfRows = rows.filter((r) => {
+    if (r.step || !perfById.has(r.refId) || seenPerfs.has(r.refId)) return false;
+    seenPerfs.add(r.refId);
+    return true;
+  });
   for (const r of perfRows) {
     const perf = perfById.get(r.refId)!;
     const href = performanceSlip(perf, o.slipCtx).href;

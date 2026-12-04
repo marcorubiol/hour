@@ -298,10 +298,19 @@ describe('tripSpanPatch (review 2 and 9)', () => {
   it('nothing to do when it already says so', () => {
     expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: '2026-12-26T12:00:00Z', all_day: false }, [leg], null, madrid)).toBeNull();
   });
-  it('losing its last timed leg makes it all day again, on its day', () => {
+  it('losing its last timed leg makes it all day again, on its day (overnight legs included)', () => {
     expect(
       tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: '2026-12-26T12:00:00Z', all_day: false }, [], [leg], madrid),
     ).toEqual({ starts_at: '2026-12-26T00:00:00.000Z', ends_at: null, all_day: true });
+    const overnight = { depart_at: '2026-12-26T22:00:00.000Z', arrive_at: '2026-12-27T00:30:00.000Z' };
+    expect(
+      tripSpanPatch(
+        { starts_at: '2026-12-26T22:00:00.000Z', ends_at: '2026-12-27T00:30:00.000Z', all_day: false },
+        [leg],
+        [overnight],
+        madrid,
+      ),
+    ).toEqual({ starts_at: '2026-12-26T08:00:00.000Z', ends_at: '2026-12-26T12:00:00.000Z', all_day: false });
     // A trip timed by hand, whose legs never had hours, keeps its hours.
     expect(tripSpanPatch({ starts_at: '2026-12-26T08:00:00Z', ends_at: null, all_day: false }, [], [], madrid)).toBeNull();
   });

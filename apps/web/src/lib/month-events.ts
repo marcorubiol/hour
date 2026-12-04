@@ -742,6 +742,9 @@ export type DayMoment = {
   ends: string | null;
   /** Its slot's note (task 197), trimmed; absent when it has none. */
   notes?: string | null;
+  /** ADR-308: agreed meal place (absent when none). */
+  place_id?: string | null;
+  address?: string | null;
 };
 
 /**
@@ -784,12 +787,15 @@ export function dayMoments(e: PerformanceEvent | DateEvent): DayMoment[] {
   if (e.schedule?.length) {
     return e.schedule.map((m) => {
       const note = cleanNote(m.notes);
+      const addr = cleanNote(m.address);
       return {
         key: m.kind && MOMENT_KEYS.has(m.kind) ? (m.kind as MomentKey) : null,
         label: m.label,
         at: m.at,
         ends: m.ends_at ?? null,
         ...(note ? { notes: note } : {}),
+        ...(m.place_id ? { place_id: m.place_id } : {}),
+        ...(addr ? { address: addr } : {}),
       };
     });
   }
