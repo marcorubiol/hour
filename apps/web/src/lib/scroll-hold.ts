@@ -10,7 +10,13 @@
  * and corrects as soon as the DOM is updated, before a frame is painted. It
  * keeps pinning for a moment after (`holdMs`): what loads on its own beat
  * above the reader (availability, absences, a tour's tray) would still push
- * them down.
+ * them down. Those later shifts are caught by a `ResizeObserver` on the
+ * element's ancestors (whatever moves it changes the height of one of
+ * them; the body itself is the screen's height and never does), whose
+ * answer comes after the layout and before the paint, so the correction
+ * lands in the same frame as the shift (a frame's wait showed a 50 px jump
+ * on a desk, Neon C2); each frame looks once more, for a shift that left
+ * every height as it was.
  *
  * Only the element's place in the document is held, not its place on
  * screen: a reader who goes on scrolling is never fought.
@@ -68,11 +74,14 @@ export async function growAbove(
   // correction lands in the same frame as the growth and no frame shows it.
   if (!hold()) return release();
   const end = performance.now() + holdMs;
+  const sizes = new ResizeObserver(() => hold());
+  for (let a = find()?.parentElement; a && a !== document.body; a = a.parentElement) sizes.observe(a);
   void (async () => {
     while (performance.now() < end) {
       await frame();
       if (!hold()) break;
     }
+    sizes.disconnect();
     release();
   })();
 }

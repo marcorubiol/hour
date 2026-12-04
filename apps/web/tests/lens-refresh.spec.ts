@@ -7,11 +7,14 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 /**
  * REFRESHING IS TOUCHING THE LENS YOU ARE ON (ADR-340 § 2 and § 3, tarea
  * 233), in the bar of a phone and of a desk. The ladder (`$lib/lens-refresh`):
- * moved off its door (another view, a filter) it goes back there as it always
- * did; at its door and scrolled, it goes up; at its door and at the top, it
- * asks again for what is on screen without reloading, shows the mark and says
- * it. Arriving at a lens never refreshes it (the second tap of a double tap),
- * and a pull at the top refreshes nothing any more.
+ * something open over its door (Envíos, a day open in place) closes; at its
+ * door and scrolled, it goes up; at its door and at the top, it asks again
+ * for what is on screen without reloading, marks the lens touched (whole,
+ * covered by nothing: Neon B2) and says it. The first touch after opening
+ * the app works like any other (Neon B1). The Planner's chosen drawing is its
+ * door: touching the lens never changes it. Arriving at a lens never
+ * refreshes it (the second tap of a double tap), and a pull at the top
+ * refreshes nothing any more.
  */
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
@@ -19,7 +22,19 @@ const LENSES = ['/h/today', '/h/planner', '/h/conversations', '/h/books'] as con
 
 const lensLink = (page: Page, href: string) => page.locator(`[data-testid="lens-nav"] a[href="${href}"]`);
 const touch = async (page: Page, href: string, phone: boolean) => (phone ? lensLink(page, href).tap() : lensLink(page, href).click());
-const said = (page: Page) => page.locator('.refresh + p[aria-live]');
+const said = (page: Page) => page.getByTestId('refresh-said');
+const mark = (page: Page) => page.locator('[data-testid="lens-nav"] [data-refreshing]');
+
+/** The mark is on screen and nothing covers it: the point at its middle is the lens itself. */
+async function markSeen(page: Page) {
+  await expect(mark(page), 'no mark while refreshing').toHaveCount(1);
+  const seen = await mark(page).evaluate((a) => {
+    const r = a.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return r.top >= 0 && r.bottom <= innerHeight && !!hit && a.contains(hit);
+  });
+  expect(seen, 'the mark is off screen or covered').toBe(true);
+}
 
 /** Counts the API calls made while `act` runs and a moment after. */
 async function apiCalls(page: Page, act: () => Promise<void>, settle = 800): Promise<number> {
@@ -62,15 +77,20 @@ async function ladder(page: Page, href: string, phone: boolean) {
     const calls = await apiCalls(page, () => touch(page, href, phone));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(4);
     expect(calls, 'going up asked the server').toBe(0);
-    await expect(page.locator('.refresh--on')).toHaveCount(0);
+    await expect(mark(page)).toHaveCount(0);
   }
 
-  // AT THE TOP: it refreshes, shows the mark, says it, and keeps the page.
+  await refreshes(page, href, phone, url);
+}
+
+/** At the top: it refreshes, marks the lens, says it, and keeps the page and its address. */
+async function refreshes(page: Page, href: string, phone: boolean, url: string) {
+  await page.evaluate(() => ((window as unknown as { __kept: boolean }).__kept = true));
   const asked = page.waitForRequest((r) => r.url().includes('/api/'));
   await touch(page, href, phone);
-  await expect(page.locator('.refresh--on'), 'no mark while refreshing').toHaveCount(1);
+  await markSeen(page);
   await asked;
-  await expect(page.locator('.refresh--on')).toHaveCount(0, { timeout: 3_000 });
+  await expect(mark(page)).toHaveCount(0, { timeout: 3_000 });
   await expect(said(page)).toHaveText(/Up to date|Actualizado|Could not refresh|No se ha podido/);
   expect(page.url(), 'refreshing moved the address').toBe(url);
   expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept), 'refreshing reloaded the page').toBe(true);
@@ -98,7 +118,47 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
         await ctx.close();
       }
     });
+    // Neon B1: the bar mounts after the first navigation; the first touch once was dead.
+    for (const phone of [false, true]) {
+      test(`${href} opened cold on a ${phone ? 'phone' : 'desk'}: the first touch refreshes`, async ({ browser }) => {
+        test.setTimeout(60_000);
+        const ctx = await browser.newContext(phone ? PHONE : { viewport: { width: 1440, height: 900 } });
+        const page = await ctx.newPage();
+        try {
+          await page.goto(`${href}?scope=s:playwright`);
+          await waitForLoaded(page);
+          await page.reload();
+          await waitForLoaded(page);
+          await page.waitForTimeout(1_000);
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          await refreshes(page, href, phone, page.url());
+        } finally {
+          await ctx.close();
+        }
+      });
+    }
   }
+
+  test('the Planner’s chosen drawing is its door: the touch refreshes it and never changes it; a day open in it closes first', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await waitForLoaded(page);
+    await page.waitForTimeout(1_000);
+    await refreshes(page, '/h/planner', false, page.url());
+    expect(new URL(page.url()).searchParams.get('view')).toBe('agenda');
+    // A day open in place (by its address, as Hoy opens it): the touch folds it, and only that.
+    const iso = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
+    await page.goto(`/h/planner?view=agenda&d=${iso}&scope=s:playwright`);
+    await waitForLoaded(page);
+    const open = page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"]`);
+    await expect(open).toBeVisible({ timeout: 15_000 });
+    await page.waitForTimeout(1_000);
+    await lensLink(page, '/h/planner').click();
+    await expect(open).toHaveCount(0);
+    await expect(mark(page)).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.has('d')).toBe(false);
+    expect(new URL(page.url()).searchParams.get('view')).toBe('agenda');
+  });
 
   test('arriving at a lens never refreshes it: the second tap of a double tap does nothing', async ({ browser }) => {
     const { ctx, page } = await phonePage(browser);
@@ -108,20 +168,21 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
       await touch(page, '/h/conversations', true);
       await touch(page, '/h/conversations', true);
       await page.waitForTimeout(300);
-      await expect(page.locator('.refresh--on')).toHaveCount(0);
+      await expect(mark(page)).toHaveCount(0);
       expect(new URL(page.url()).pathname).toBe('/h/conversations');
     } finally {
       await ctx.close();
     }
   });
 
-  test('moved off its door, the touch goes back there as it always did (Envíos → Conversaciones)', async ({ page }) => {
+  test('something open over its door closes first (Envíos → Conversaciones), the scope kept', async ({ page }) => {
     await page.goto('/h/conversations?view=envios&scope=s:playwright');
     await waitForLoaded(page);
     await page.waitForTimeout(1_000);
     await lensLink(page, '/h/conversations').click();
     await page.waitForURL((u) => u.pathname === '/h/conversations' && !u.searchParams.has('view'));
-    await expect(page.locator('.refresh--on')).toHaveCount(0);
+    expect(new URL(page.url()).searchParams.get('scope')).toBe('s:playwright');
+    await expect(mark(page)).toHaveCount(0);
   });
 
   test('a pull at the top refreshes nothing (ADR-340 § 3)', async ({ browser }) => {
@@ -138,7 +199,7 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
       const calls = await apiCalls(page, async () => {
         await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 300, yDistance: 300, gestureSourceType: 'touch', speed: 800 });
       });
-      await expect(page.locator('.refresh--on')).toHaveCount(0);
+      await expect(mark(page)).toHaveCount(0);
       expect(calls, 'a pull asked the server again').toBe(0);
       expect(await page.evaluate(() => (window as unknown as { __kept?: boolean }).__kept), 'a pull reloaded the page').toBe(true);
     } finally {

@@ -9,8 +9,11 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * THE MONTHS BEFORE ARRIVE BY THEMSELVES (ADR-340 § 1, tarea 233). In the
  * Month, the Agenda (open and folded) and the Board, on a phone and on a
  * desk: no door and no overpull. Opening asks for nothing; going up near the
- * top asks, one load at a time; the row the reader looks at does not move on
- * the frame the paper grows; where nothing is before, the head says so as a
+ * top asks, one gesture one load (Neon C1: one finger brought two months);
+ * the row the reader looks at does not move on the frame the paper grows,
+ * nor on a desk on the frames after, when the window's loading settles (Neon
+ * C2: 53 px for a frame); a mouse held while the page goes up (the scroll
+ * bar dragged) asks too (F1); where nothing is before, the head says so as a
  * fact (`data-past="none"`).
  *
  * Plants the Agenda's fortnight (so the page overflows) and two dates 40 and
@@ -48,9 +51,9 @@ async function goUp(page: Page, phone: boolean) {
 /**
  * Pins the first row under the stuck head and records it every frame while
  * going up; returns how far it moved on the frame the paper grew (0 when it
- * did not grow).
+ * did not grow) and the most it moved on any later frame whose height changed.
  */
-async function moveOnGrowth(page: Page, row: string, up: () => Promise<void>): Promise<number> {
+async function moveOnGrowth(page: Page, row: string, up: () => Promise<void>): Promise<{ growth: number; after: number }> {
   await page.evaluate((row) => {
     const bar = Math.max(0, ...['.cal .lenshead', '.cal__wkh'].map((s) => document.querySelector(s)?.getBoundingClientRect().bottom ?? 0));
     const el = [...document.querySelectorAll<HTMLElement>(row)].find((e) => e.getBoundingClientRect().bottom > bar + 2);
@@ -69,13 +72,20 @@ async function moveOnGrowth(page: Page, row: string, up: () => Promise<void>): P
   await up();
   await page.waitForTimeout(2_600);
   const frames = await page.evaluate(() => (window as unknown as { __frames: [number | null, number][] }).__frames);
+  let growth: number | null = null;
+  let after = 0;
   for (let i = 1; i < frames.length; i++) {
     const [top, height] = frames[i]!;
     const [was, wasHeight] = frames[i - 1]!;
-    if (height !== wasHeight && top !== null && was !== null) return Math.abs(top - was);
+    if (height === wasHeight || top === null || was === null) continue;
+    if (growth === null) growth = Math.abs(top - was);
+    else after = Math.max(after, Math.abs(top - was));
   }
-  return 0;
+  return { growth: growth ?? 0, after };
 }
+
+/** The Month's and the window's own reads of performances, which a load of the past asks once. */
+const isLoad = (u: string) => /\/api\/performances\?/.test(u) && u.includes('rosters=1');
 
 async function run(page: Page, v: View, phone: boolean) {
   await openView(page, v);
@@ -96,14 +106,18 @@ async function run(page: Page, v: View, phone: boolean) {
   const backwards = asked.filter((u) => /limit=1/.test(u) && (new URL(u).searchParams.get('to') ?? '9999') < opened);
   expect(backwards, 'opening probed the past').toHaveLength(0);
 
-  // GOING UP ASKS; THE ROW ON SCREEN DOES NOT MOVE; ONE LOAD AT A TIME.
+  // GOING UP ASKS; THE ROW ON SCREEN DOES NOT MOVE; ONE GESTURE, ONE LOAD.
   let loads = 0;
   for (let i = 0; i < 6 && (await past.getAttribute('data-past')) !== 'none'; i++) {
     const before = await firstDay();
+    const askedBefore = asked.filter(isLoad).length;
     const moved = await moveOnGrowth(page, v.row, () => goUp(page, phone));
+    expect(asked.filter(isLoad).length - askedBefore, 'one gesture brought more than one load').toBeLessThanOrEqual(1);
     if ((await firstDay()) < before) {
       loads++;
-      expect(moved, `the row on screen jumped ${moved}px when the past arrived`).toBeLessThan(2);
+      expect(moved.growth, `the row on screen jumped ${moved.growth}px when the past arrived`).toBeLessThan(2);
+      // On a desk the wheel's own glide is ~4 px a frame; the jump was 53.
+      if (!phone) expect(moved.after, `the row on screen jumped ${moved.after}px after the past arrived`).toBeLessThan(8);
     }
   }
   expect(loads, 'going up loaded nothing').toBeGreaterThan(0);
@@ -166,6 +180,34 @@ test.describe('the months before arrive by themselves (ADR-340 § 1)', () => {
     for (const id of pastIds.splice(0)) await page.request.delete(`/api/dates/${id}`);
     await clearAgenda(page, made);
     await page.close();
+  });
+
+  test('a mouse held while the page goes up near the top (the scroll bar dragged) brings the past; the page moved with no hand on it does not (F1)', async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await openView(page, VIEWS[3]);
+    const past = page.getByTestId('month-past');
+    const loads: string[] = [];
+    page.on('request', (r) => isLoad(r.url()) && loads.push(r.url()));
+    await page.waitForTimeout(1_500);
+    const up = async () => {
+      await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+      await page.waitForTimeout(500);
+      for (let i = 0; i < 6; i++) {
+        await page.evaluate(() => window.scrollBy({ top: -90, behavior: 'instant' }));
+        await page.waitForTimeout(40);
+      }
+      await page.waitForTimeout(1_200);
+    };
+    const n0 = loads.length;
+    await up();
+    expect(loads.length - n0, 'the page moved by itself asked for the past').toBe(0);
+    await page.mouse.move(1430, 450);
+    await page.mouse.down();
+    await up();
+    await page.mouse.up();
+    expect(loads.length - n0, 'the scroll bar dragged up did not bring the past').toBe(1);
+    await expect(past).not.toHaveAttribute('data-past', 'loading');
   });
 
   for (const v of VIEWS) {

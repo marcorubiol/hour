@@ -1,16 +1,60 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { QueryClient } from '@tanstack/svelte-query';
-import { ARRIVAL_MS, MARK_CAP_MS, MARK_MIN_MS, RETURN_MARGIN_MS, lensTap, refreshActive, refreshMark, refreshOnReturn, watchReturn } from './lens-refresh.svelte';
+import {
+  ARRIVAL_MS,
+  MARK_CAP_MS,
+  MARK_MIN_MS,
+  RETURN_MARGIN_MS,
+  addressDoor,
+  doorBack,
+  holdDoor,
+  lensTap,
+  refreshActive,
+  refreshMark,
+  refreshOnReturn,
+  watchReturn,
+} from './lens-refresh.svelte';
 
 describe('lensTap: touching the lens on screen (ADR-340 § 2)', () => {
   const settled = { atDoor: true, scrollY: 0, sinceArrival: 5_000 };
   it('at its door and at the top, refreshes', () => expect(lensTap(settled)).toBe('refresh'));
   it('at its door, scrolled down, goes up first', () => expect(lensTap({ ...settled, scrollY: 600 })).toBe('up'));
-  it('moved off its door (a view, a day, a filter), goes back there as it always did', () =>
+  it('something open over its door (a day, a record, Envíos), closes it first', () =>
     expect(lensTap({ ...settled, atDoor: false, scrollY: 600 })).toBe('door'));
   it('a touch just after arriving (a double tap) does nothing', () =>
     expect(lensTap({ ...settled, sinceArrival: ARRIVAL_MS - 1 })).toBe('none'));
   it('a stuck header’s sub-pixel tuck is still the top', () => expect(lensTap({ ...settled, scrollY: 2 })).toBe('refresh'));
+});
+
+describe('the door: what is open over a lens (233, second round)', () => {
+  const at = (path: string) => new URL(`https://hour.test${path}`);
+  it('a bare lens, or one under a scope, is at its door', () => {
+    expect(addressDoor('desk', at('/h/today'))).toBeNull();
+    expect(addressDoor('books', at('/h/books?scope=s:cia'))).toBeNull();
+  });
+  it('the Planner’s chosen drawing and its dials are its door: touching the lens never changes the drawing', () => {
+    expect(addressDoor('planner', at('/h/planner?view=agenda'))).toBeNull();
+    expect(addressDoor('planner', at('/h/planner?view=board&lanes=person&scope=s:cia'))).toBeNull();
+    expect(addressDoor('planner', at('/h/planner?view=month&ym=2026-12&d=2026-12-19'))).toBeNull();
+  });
+  it('anything else in the address is open over the door, and the door keeps the scope', () => {
+    expect(addressDoor('conversations', at('/h/conversations?view=envios&scope=s:cia'))).toBe('/h/conversations?scope=s%3Acia');
+    expect(addressDoor('books', at('/h/books?peek=bolo/1'))).toBe('/h/books');
+    expect(addressDoor('planner', at('/h/planner?view=agenda&peek=date/1'))).toBe('/h/planner?view=agenda');
+  });
+  it('what the page holds open (a day in place) closes before the address is looked at', () => {
+    const back = vi.fn();
+    let open = true;
+    const stop = holdDoor({ away: () => open, back });
+    const go = vi.fn();
+    doorBack('planner', at('/h/planner?view=agenda&d=2026-12-19'), go)?.();
+    expect(back).toHaveBeenCalledOnce();
+    open = false;
+    expect(doorBack('planner', at('/h/planner?view=agenda'), go)).toBeNull();
+    stop();
+    doorBack('conversations', at('/h/conversations?view=envios'), go)?.();
+    expect(go).toHaveBeenCalledWith('/h/conversations');
+  });
 });
 
 describe('refreshOnReturn: the margin (ADR-340 § 4)', () => {
@@ -18,11 +62,35 @@ describe('refreshOnReturn: the margin (ADR-340 § 4)', () => {
   it('past it, yes', () => expect(refreshOnReturn(RETURN_MARGIN_MS, 0)).toBe(true));
 });
 
-function fakeClient(status: 'success' | 'error' = 'success', delay = 0) {
-  const refetchQueries = vi.fn(() => new Promise<void>((r) => setTimeout(r, delay)));
+/** A client whose queries answer after `delay`; `fails` first tries fail, then
+    (unless `retried`) the query ends in error once `delay` has passed. */
+function fakeClient(status: 'success' | 'error' = 'success', delay = 0, { failAt = -1 }: { failAt?: number } = {}) {
+  const query = { state: { status: 'success' as string, fetchFailureCount: 0 } };
+  let listener = () => {};
+  const refetchQueries = vi.fn(() => {
+    query.state.fetchFailureCount = 0;
+    if (failAt >= 0)
+      setTimeout(() => {
+        query.state.fetchFailureCount = 1;
+        listener();
+      }, failAt);
+    return new Promise<void>((r) =>
+      setTimeout(() => {
+        query.state.status = status;
+        if (status === 'success') query.state.fetchFailureCount = 0;
+        r();
+      }, delay),
+    );
+  });
   const client = {
     refetchQueries,
-    getQueryCache: () => ({ findAll: () => [{ state: { status } }] }),
+    getQueryCache: () => ({
+      findAll: () => [query],
+      subscribe: (l: () => void) => {
+        listener = l;
+        return () => (listener = () => {});
+      },
+    }),
   } as unknown as QueryClient;
   return { client, refetchQueries };
 }
@@ -68,6 +136,28 @@ describe('refreshActive', () => {
     await vi.advanceTimersByTimeAsync(MARK_CAP_MS);
     await p;
     expect(refreshMark.said).toBe('No se ha podido actualizar');
+  });
+
+  it('a failure is said when it is known, not after the retries (Neon F2)', async () => {
+    // The first try fails at 80 ms; TanStack's retries would end at 7 s.
+    const { client } = fakeClient('error', 7_000, { failAt: 80 });
+    const p = refreshActive(client, 'es', true);
+    await vi.advanceTimersByTimeAsync(MARK_MIN_MS);
+    expect(refreshMark.on).toBe(false);
+    expect(refreshMark.said).toBe('No se ha podido actualizar');
+    await vi.advanceTimersByTimeAsync(7_000);
+    await p;
+    expect(refreshMark.said).toBe('No se ha podido actualizar');
+  });
+
+  it('a retry that saves it has the last word', async () => {
+    const { client } = fakeClient('success', 3_000, { failAt: 80 });
+    const p = refreshActive(client, 'es', true);
+    await vi.advanceTimersByTimeAsync(MARK_MIN_MS);
+    expect(refreshMark.said).toBe('No se ha podido actualizar');
+    await vi.advanceTimersByTimeAsync(3_000);
+    await p;
+    expect(refreshMark.said).toBe('Actualizado');
   });
 
   it('a second touch while one runs asks nothing more', async () => {

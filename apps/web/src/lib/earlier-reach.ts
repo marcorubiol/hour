@@ -9,9 +9,11 @@
  *   Going up is an input (a wheel turned up, a finger drawn down, ↑ PgUp
  *   Home) and the scroll it sets moving, momentum included, while that scroll
  *   keeps coming.
- * - **One load at a time, and the next only on a new going up.** A load
- *   spends the going up that asked for it; if, once anchored, the reader is
- *   still near the top and goes on up, that is a new ask.
+ * - **One gesture, one load.** A load spends the gesture that asked for it:
+ *   the same finger still drawing down, its momentum, the wheel still turning
+ *   ask nothing more. A new gesture (a finger put down again, the wheel after
+ *   a pause, a key pressed again, the scroll bar grabbed) near the top asks
+ *   for the next.
  *
  * `UpIntent` is the rule in plain time (testable); `watchEarlier` wires it
  * to the window for a list whose top is `el`.
@@ -21,9 +23,18 @@
 export const INTENT_MS = 400;
 /** How long a scroll keeps it alive: the momentum's next frame comes well inside this (ms). */
 export const SCROLL_TAIL_MS = 250;
+/** A wheel quiet this long has let go: its next turn is a new gesture (a
+    trackpad's momentum ticks every frame, a wheel's notches well inside this). */
+export const WHEEL_GAP_MS = 250;
 
 export class UpIntent {
   private until = -Infinity;
+  private spent = false;
+
+  /** A new gesture: what a load spent counts again. */
+  begin(): void {
+    this.spent = false;
+  }
 
   /** An input: a wheel, a finger, a key. `up` is the reader going up. */
   input(up: boolean, now: number): void {
@@ -35,14 +46,14 @@ export class UpIntent {
     if (now <= this.until) this.until = Math.max(this.until, now + SCROLL_TAIL_MS);
   }
 
-  /** Whether the reader is going up now. */
+  /** Whether the reader is going up now, on a gesture no load has spent. */
   active(now: number): boolean {
-    return now <= this.until;
+    return !this.spent && now <= this.until;
   }
 
-  /** A load spent it. */
+  /** A load spent the gesture. */
   spend(): void {
-    this.until = -Infinity;
+    this.spent = true;
   }
 }
 
@@ -63,11 +74,14 @@ const FIELD = 'input, textarea, select, [contenteditable]:not([contenteditable="
 /**
  * Watch the window for a reader going up near `el`'s top and call `ask`
  * (one at a time; `busy` says whether a load is on its way). Returns the
- * cleanup. A touch counts per move: a finger drawn down is going up.
+ * cleanup. A touch counts per move: a finger drawn down is going up. A
+ * mouse held down counts by where the page goes while it is held.
  */
 export function watchEarlier(el: HTMLElement, ask: () => void, busy: () => boolean): () => void {
   const intent = new UpIntent();
   let touchY: number | null = null;
+  let lastWheel = -Infinity;
+  let pressY: number | null = null;
   const check = () => {
     const now = performance.now();
     if (!wantsEarlier({ going: intent.active(now), listTop: el.getBoundingClientRect().top, reach: reachFor(window.innerHeight), busy: busy() })) return;
@@ -76,11 +90,15 @@ export function watchEarlier(el: HTMLElement, ask: () => void, busy: () => boole
   };
   const onWheel = (e: WheelEvent) => {
     if (e.deltaY === 0) return;
-    intent.input(e.deltaY < 0, performance.now());
+    const now = performance.now();
+    if (now - lastWheel > WHEEL_GAP_MS) intent.begin();
+    lastWheel = now;
+    intent.input(e.deltaY < 0, now);
     check();
   };
   const onTouchStart = (e: TouchEvent) => {
     touchY = e.touches.length === 1 ? e.touches[0]!.clientY : null;
+    intent.begin();
   };
   const onTouchMove = (e: TouchEvent) => {
     if (touchY === null || e.touches.length !== 1) return;
@@ -95,11 +113,22 @@ export function watchEarlier(el: HTMLElement, ask: () => void, busy: () => boole
     if ((e.target as Element | null)?.closest?.(FIELD)) return;
     const up = UP_KEYS.has(e.key) || (e.key === ' ' && e.shiftKey);
     if (!up && !DOWN_KEYS.has(e.key)) return;
+    if (!e.repeat) intent.begin();
     intent.input(up, performance.now());
     check();
   };
+  const onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    pressY = window.scrollY;
+    intent.begin();
+  };
+  const onPointerUp = () => (pressY = null);
   const onScroll = () => {
-    intent.scrolled(performance.now());
+    const now = performance.now();
+    if (pressY !== null && window.scrollY !== pressY) {
+      intent.input(window.scrollY < pressY, now);
+      pressY = window.scrollY;
+    } else intent.scrolled(now);
     check();
   };
   const passive = { passive: true } as const;
@@ -107,12 +136,18 @@ export function watchEarlier(el: HTMLElement, ask: () => void, busy: () => boole
   window.addEventListener('touchstart', onTouchStart, passive);
   window.addEventListener('touchmove', onTouchMove, passive);
   window.addEventListener('keydown', onKey);
+  window.addEventListener('pointerdown', onPointerDown, passive);
+  window.addEventListener('pointerup', onPointerUp, passive);
+  window.addEventListener('pointercancel', onPointerUp, passive);
   window.addEventListener('scroll', onScroll, passive);
   return () => {
     window.removeEventListener('wheel', onWheel);
     window.removeEventListener('touchstart', onTouchStart);
     window.removeEventListener('touchmove', onTouchMove);
     window.removeEventListener('keydown', onKey);
+    window.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('scroll', onScroll);
   };
 }

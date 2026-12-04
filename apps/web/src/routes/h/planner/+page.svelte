@@ -165,6 +165,7 @@
   } from '$lib/planner-feeds.svelte';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
   import { growAbove } from '$lib/scroll-hold';
+  import { holdDoor } from '$lib/lens-refresh.svelte';
   import PlannerStatus from '$lib/components/planner/PlannerStatus.svelte';
   import SeasonRows from '$lib/components/planner/SeasonRows.svelte';
   import { clashesInSeason, closedGapWindows } from '$lib/season';
@@ -457,6 +458,19 @@
     if ((page.state as { plannerFrom?: PlannerView }).plannerFrom || hasAppEntryBefore()) history.back();
     else openAgendaAt(selectedDay);
   }
+  /* TOUCHING «PLANIFICADOR» AGAIN (ADR-340 § 2, 233): the drawing chosen is
+     the door, so it stays; what is open over it closes first: Season (as its
+     own button closes it) or a day open in place. */
+  $effect(() =>
+    holdDoor({
+      away: () => view === 'season' || openDay !== null,
+      back: () => {
+        if (view === 'season') return closeDay();
+        openDay = null;
+        syncUrl('replace');
+      },
+    }),
+  );
   function openAgendaAt(iso: string) {
     agendaFromIso = iso;
     if (iso.slice(0, 7) > agendaToIso.slice(0, 7)) {

@@ -232,6 +232,17 @@
       margin-inline-start: 0.1em;
       color: var(--text-color);
     }
+    /* On a phone, alone, «reparto» takes the whole of a name's room: the ▾
+       beside it cut it to «repart» (Neon F3, 233). The pill, a figure where a
+       face would be, is what says it opens. */
+    @media (max-width: 47.999rem) {
+      .bgm__word:not(.bgm__word--marks) .bgm__caret {
+        display: none;
+      }
+      .bgm__word:not(.bgm__word--marks) .bgm__label {
+        max-inline-size: var(--bgm-room, 3rem);
+      }
+    }
     /* A finger's reach, but never over the next group's pill (`--bgm-reach`: the line's step, set by the heads). */
     @media (pointer: coarse) {
       .bgm.hit::after {

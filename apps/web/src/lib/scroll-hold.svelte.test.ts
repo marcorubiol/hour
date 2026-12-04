@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { growAbove, holdDelta } from './scroll-hold';
 
 describe('holdDelta', () => {
@@ -7,7 +7,24 @@ describe('holdDelta', () => {
 });
 
 describe('growAbove: what the reader looks at does not move (ADR-340 § 1)', () => {
-  afterEach(() => vi.restoreAllMocks());
+  /** The layout's report of a size change, as the browser sends it after a layout. */
+  let report = () => {};
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(cb: () => void) {
+          report = cb;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('puts the pinned element back where it was, with the browser anchoring off meanwhile', async () => {
     const el = document.createElement('div');
@@ -29,6 +46,24 @@ describe('growAbove: what the reader looks at does not move (ADR-340 § 1)', () 
     expect(anchorDuring).toBe('none');
     expect(scrollBy).toHaveBeenCalledWith({ top: 640, behavior: 'instant' });
     expect(top).toBe(120);
+    el.remove();
+  });
+
+  it('a later shift above the reader is put back when the layout reports it, before the paint (Neon C2)', async () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    // The element's place in the document, and the scroll: on screen it is the difference.
+    let place = 1_200;
+    let y = 1_000;
+    el.getBoundingClientRect = () => ({ top: place - y }) as DOMRect;
+    Object.defineProperty(window, 'scrollY', { get: () => y, configurable: true });
+    window.scrollBy = ((o: ScrollToOptions) => (y += o.top ?? 0)) as unknown as typeof window.scrollBy;
+    await growAbove(() => el, () => (place += 500), () => Promise.resolve(), { holdMs: 5_000 });
+    expect(place - y).toBe(200);
+    place -= 53; // something above shrank (Neon C2: 53 px)
+    report();
+    expect(place - y).toBe(200);
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
     el.remove();
   });
 

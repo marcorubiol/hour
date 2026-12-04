@@ -1213,14 +1213,14 @@
 <div class="ag" class:ag--loading={loading} class:ag--bare={!marksShown} data-help-step="planner-agenda" bind:this={listEl}>
   <!-- The months before (ADR-340 § 1): one line of the same height whether
        they are coming, there is nothing further back, or neither, so what
-       follows never moves for it. A fact, not a door. -->
+       follows never moves for it. A fact, not a door. It also says the
+       window's own loading: a line of its own above the rows came and went
+       with each growth and threw the reader 53 px for a frame (Neon C2). -->
   {#if onReachStart || noEarlierLabel}
     <p class="ag__past" role="status" data-past={pastLoading ? 'loading' : onReachStart ? 'more' : 'none'} data-testid="agenda-past">
-      {#if pastLoading}{loadingLabel}{:else if !onReachStart}{noEarlierLabel}{/if}
+      {#if pastLoading || loading}{loadingLabel}{:else if !onReachStart}{noEarlierLabel}{/if}
     </p>
-  {/if}
-
-  {#if loading}
+  {:else if loading}
     <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 

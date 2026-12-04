@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { INTENT_MS, SCROLL_TAIL_MS, UpIntent, reachFor, wantsEarlier, watchEarlier } from './earlier-reach';
+import { INTENT_MS, SCROLL_TAIL_MS, UpIntent, WHEEL_GAP_MS, reachFor, wantsEarlier, watchEarlier } from './earlier-reach';
 
 describe('UpIntent: only the reader going up asks (ADR-340 § 1)', () => {
   it('starts idle: opening the view is not going up', () => {
@@ -25,7 +25,7 @@ describe('UpIntent: only the reader going up asks (ADR-340 § 1)', () => {
     expect(i.active(5000)).toBe(false);
   });
 
-  it('going down ends it, and a load spends it', () => {
+  it('going down ends it, and a load spends the gesture until a new one begins', () => {
     const i = new UpIntent();
     i.input(true, 0);
     i.input(false, 10);
@@ -33,6 +33,12 @@ describe('UpIntent: only the reader going up asks (ADR-340 § 1)', () => {
     i.input(true, 20);
     i.spend();
     expect(i.active(20)).toBe(false);
+    // The same gesture going on up: still spent.
+    i.input(true, 30);
+    expect(i.active(30)).toBe(false);
+    i.begin();
+    i.input(true, 40);
+    expect(i.active(40)).toBe(true);
   });
 });
 
@@ -81,12 +87,16 @@ describe('watchEarlier on the window', () => {
     expect(ask).not.toHaveBeenCalled();
   });
 
-  it('a wheel turned up near the top asks once; the next needs a new going up', () => {
+  it('a wheel turned up near the top asks once; the wheel still turning asks nothing more, a new turn does', () => {
     wheel(-40);
     expect(ask).toHaveBeenCalledTimes(1);
-    // The anchoring's own scroll does not ask again.
+    // The anchoring's own scroll does not ask again, nor the same turn going on.
     scroll();
+    now += WHEEL_GAP_MS;
+    wheel(-40);
     expect(ask).toHaveBeenCalledTimes(1);
+    // After a pause: a new gesture.
+    now += WHEEL_GAP_MS + 1;
     wheel(-40);
     expect(ask).toHaveBeenCalledTimes(2);
   });
@@ -119,6 +129,50 @@ describe('watchEarlier on the window', () => {
     expect(ask).not.toHaveBeenCalled();
     touch('touchmove', 320);
     expect(ask).toHaveBeenCalledTimes(1);
+  });
+
+  it('one gesture, one load: the same finger and its momentum ask nothing more; a finger put down again does (C1)', () => {
+    touch('touchstart', 300);
+    touch('touchmove', 340);
+    expect(ask).toHaveBeenCalledTimes(1);
+    // The load landed, the reader is still near the top, the finger goes on.
+    touch('touchmove', 400);
+    now += 50;
+    scroll();
+    now += 50;
+    scroll();
+    expect(ask).toHaveBeenCalledTimes(1);
+    touch('touchstart', 300);
+    touch('touchmove', 340);
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('a key held down is one gesture', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', repeat: true }));
+    expect(ask).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' }));
+    expect(ask).toHaveBeenCalledTimes(2);
+  });
+
+  it('the scroll bar dragged up with the mouse asks; dragged down, or a scroll with no button held, does not (F1)', () => {
+    const press = () => window.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' }));
+    const at = (y: number) => {
+      Object.defineProperty(window, 'scrollY', { value: y, configurable: true });
+      scroll();
+    };
+    at(800);
+    press();
+    at(900);
+    expect(ask).not.toHaveBeenCalled();
+    at(600);
+    expect(ask).toHaveBeenCalledTimes(1);
+    window.dispatchEvent(new PointerEvent('pointerup'));
+    // Let go: the page moving (an anchoring, a jump) is nobody going up.
+    now += 1000;
+    at(400);
+    expect(ask).toHaveBeenCalledTimes(1);
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
   });
 
   it('↑ asks, ↓ does not, and a key typed in a field is nobody going up', () => {
