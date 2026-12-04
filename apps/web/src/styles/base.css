@@ -475,7 +475,7 @@
         .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
         .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
         .chat__details, .missing__act, .perf__other-trip-link, .taskrow__remove, .piece__rowwhat, .piece__before-btn,
-        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
+        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
       position: relative;
     }
     /* A lens's link fragment draws its target with ::before: its ::after is
@@ -487,7 +487,7 @@
         .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
         .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,
         .taskrow__remove, .piece__rowwhat, .piece__before-btn, .shell__now, .perf-rows__link, .menu__item,
-        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
+        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
     :where(.lenshead__frag, .lenshead__sub > a[href])::before {
       content: "";
       position: absolute;

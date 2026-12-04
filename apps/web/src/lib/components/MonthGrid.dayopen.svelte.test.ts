@@ -1,8 +1,9 @@
 /**
- * EL DÍA SE ABRE EN EL SITIO (ADR-249). En el móvil, el día elegido bajo su
- * semana lo dibuja la página (`dayBody`), el mismo bloque que la Agenda, y no
- * hay puerta a una pantalla de Día («Día →»). Un día pedido desde fuera
- * (`pick`, una fecha tocada en Hoy) se abre él; cada elección se avisa.
+ * EL DÍA SE ABRE EN EL SITIO (ADR-249, ADR-342). El día elegido bajo su semana
+ * lo dibuja la página (`dayBody`), la misma pieza que la Agenda, y no hay
+ * puerta a una pantalla de Día («Día →»). Un día pedido desde fuera (`pick`,
+ * una fecha tocada en Hoy) se abre él; cada elección se avisa. En escritorio
+ * mide tres días, bajo el día tocado y dentro de la rejilla.
  */
 import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render } from '@testing-library/svelte';
@@ -123,5 +124,21 @@ describe('MonthGrid — el día abierto también en el escritorio (ADR-251)', ()
     expect((await findAllByTestId('open-body')).map((e) => e.textContent)).toContain('2026-11-12');
     expect(onPick).toHaveBeenLastCalledWith('2026-11-12');
     expect(onDayOpen).not.toHaveBeenCalled();
+  });
+
+  it('is three days wide under the day touched, never past the grid (ADR-342 § 5)', async () => {
+    const at = async (iso: string) => {
+      const { container, unmount } = mount({ pick: iso });
+      await vi.waitFor(() => expect(container.querySelector('[data-testid="month-pick"]')).not.toBeNull());
+      const style = container.querySelector<HTMLElement>('[data-testid="month-pick"]')!.getAttribute('style') ?? '';
+      unmount();
+      return Number(/--pick-from: (\d)/.exec(style)?.[1]);
+    };
+    // Monday the 16th starts at the first column; Thursday the 19th is centred
+    // under it; Saturday the 21st and Sunday the 22nd end at the grid's edge.
+    expect(await at('2026-11-16')).toBe(1);
+    expect(await at('2026-11-19')).toBe(3);
+    expect(await at('2026-11-21')).toBe(5);
+    expect(await at('2026-11-22')).toBe(5);
   });
 });

@@ -68,7 +68,7 @@
     type Slip as SlipVM,
   } from '$lib/month-events';
   import AgendaList, { type AgendaMissing, type NoteDraft } from '$lib/components/AgendaList.svelte';
-  import { TOUR_GAP_MAX, type TourLine } from '$lib/tour-strip';
+  import { TOUR_GAP_MAX, type PlanTour, type TourLine } from '$lib/tour-strip';
   import { routeStart } from '$lib/route-line';
   import { readPreparation } from '$lib/preparation';
   import { isUrgentMissing, isUrgentThing, manualOpenSoon, missingSoon } from '$lib/record-missing';
@@ -81,7 +81,6 @@
     type DecisionVM,
   } from '$lib/components/planner/DecisionBand.svelte';
   import { SvelteSet } from 'svelte/reactivity';
-  import { fade } from 'svelte/transition';
   import { boardAxis, boardLines, boardWindow, clashedPeople, groupLines, normalizeLaneAxis, pageLines, rankAs, rankLines, showCount, type BoardRow, type BoardWindow, type LaneAxis } from '$lib/board-route';
   import BoardGroupMenu from '$lib/components/BoardGroupMenu.svelte';
   import type { RouteHeadVM } from '$lib/components/AgendaRoute.svelte';
@@ -94,6 +93,8 @@
   import DayFoot, { type DayNextVM } from '$lib/components/planner/DayFoot.svelte';
   import { performanceThread, dateThread, stripWindow, hourOf } from '$lib/day-strip';
   import DayBox from '$lib/components/planner/DayBox.svelte';
+  import DayOpen from '$lib/components/planner/DayOpen.svelte';
+  import { dayOpen, type DayAbsenceIn } from '$lib/day-open';
   import TripLeg from '$lib/components/TripLeg.svelte';
   import { attendance, goingLine, peopleOf } from '$lib/people';
   import { timedStages } from '$lib/pulse';
@@ -236,10 +237,6 @@
       return v === 'agenda' || v === 'month' || v === 'board' ? dayIso : null;
     })(),
   );
-  const DAY_FADE = {
-    duration:
-      typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
-  };
   /** The drawing a day opens in when the Day is asked for (ADR-251): the Agenda, or the Month. */
   const dayDrawing = (v: PlannerView | null | undefined): 'agenda' | 'month' =>
     v === 'month' ? 'month' : 'agenda';
@@ -494,11 +491,41 @@
   function openDayHere(iso: string) {
     if (view === 'agenda' || view === 'month' || view === 'board') {
       openDay = openDay === iso ? null : iso;
+      if (openDay) keepDayDoor();
       if (openDay) holdDay(openDay);
       syncUrl('replace');
       return;
     }
     showDay(iso);
+  }
+  /* CLOSING GIVES THE FOCUS BACK TO THE DAY (ADR-342): the door that opened
+     it (the Month's number, the Agenda's row), else the day's own door. */
+  let dayDoor: HTMLElement | null = null;
+  function keepDayDoor() {
+    const el = document.activeElement;
+    dayDoor = el instanceof HTMLElement && el !== document.body && !el.closest('[data-testid="day-open"]') ? el : null;
+  }
+  async function closeOpenDay() {
+    const iso = openDay;
+    if (!iso) return;
+    openDay = null;
+    syncUrl('replace');
+    await tick();
+    const door =
+      dayDoor?.isConnected
+        ? dayDoor
+        : [...document.querySelectorAll<HTMLElement>(`main :is([data-day="${iso}"], [data-row="${iso}"])`)]
+            .filter((el) => !el.closest('[data-testid="day-open"]'))
+            .map((el) => (el instanceof HTMLButtonElement ? el : el.querySelector<HTMLElement>('button')))
+            .find(Boolean) ??
+          // On the Ruta and the Board the day folds with its tramo: the tramo's door, on its first row.
+          [...document.querySelectorAll<HTMLElement>('main li[data-row]')]
+            .filter((el) => (el.dataset.row ?? '') <= iso)
+            .reverse()
+            .map((el) => el.querySelector<HTMLElement>('button.rt__door'))
+            .find(Boolean);
+    door?.focus({ preventScroll: true });
+    dayDoor = null;
   }
   /** A day to show, never to fold (a clash, a decision). */
   function showDay(iso: string) {
@@ -1850,6 +1877,65 @@
     });
     return out;
   });
+  /* ── THE OPEN DAY (ADR-342) ─────────────────────────────────────────── */
+  /** Marks only when they inform (ADR-286), over the sheet as the Month reads them. */
+  let dayMarks = $derived(marksInform([...shownPerfs.map((p) => p.project?.id), ...shownDates.map((d) => d.project?.id)]));
+  const shortDayOf = (iso: string) => `${localeWeekdayShort(iso, localeTag).toLocaleLowerCase()} ${Number(iso.slice(8, 10))}`;
+  /** The absences of the day, worded like every away line, never with their note (§ 7). */
+  function dayAbsencesOf(iso: string): DayAbsenceIn[] {
+    const closedWord = t('planner.bar_closed', locale).replace(/^./, (c) => c.toLocaleUpperCase());
+    const words = {
+      until: t('planner.away_until', locale),
+      back: t('planner.away_back', locale),
+      left: t('planner.away_left', locale, { n: '{n}' }),
+      leftOne: t('planner.away_left_one', locale),
+    };
+    return blackoutVMs
+      .filter((b) => coversDay(iso, b.from, b.to))
+      .map((b) => {
+        const raw = blackoutById.get(b.id);
+        return {
+          key: b.id,
+          from: b.from,
+          to: b.to,
+          who: b.company ? closedWord : b.label,
+          rest: awayRest(iso, b.to, words, (d) => localeDayMonth(d, localeTag), todayIso),
+          tentative: b.tentative,
+          company: b.company,
+          personId: b.personId ?? null,
+          blackoutId: raw && raw.source !== 'calendar' ? raw.id : null,
+          subject: b.subject ?? null,
+        };
+      });
+  }
+  /** A tour's page: its line, or its show (`planTours` keys them `line:` or `project:`). */
+  function tourHrefOf(tour: PlanTour): string | null {
+    const [kind, id] = tour.key.split(':');
+    if (kind === 'line') {
+      const l = lineIndex.find((x) => x.id === id);
+      return l ? `/h/${l.workspaceSlug}/project/${l.projectSlug}/line/${l.slug}` : null;
+    }
+    const pr = projectIndex.find((x) => x.id === id);
+    return pr ? `/h/${pr.workspaceSlug}/project/${pr.slug}` : null;
+  }
+  function dayOpenOf(iso: string, tour: PlanTour | null, absences: DayAbsenceIn[]) {
+    return dayOpen({
+      locale,
+      viewerTz,
+      slipCtx: slipCtxPage,
+      day: iso,
+      // A released show draws nothing; a trip brings the stages it has fetched.
+      performances: shownPerfs.filter((p) => perfDayKey(p) === iso && performanceStatusFamily(p.status) !== 'released'),
+      dates: shownDates.map((d) => (stagesByTrip.get(d.id)?.length ? { ...d, stages: stagesByTrip.get(d.id) } : d)),
+      clashes: clashesByDay?.get(iso) ?? [],
+      absences,
+      showAbsences: dayAbsencesShown,
+      tour,
+      tourHref: tour ? tourHrefOf(tour) : null,
+      shortDay: shortDayOf,
+      dateHref: (id) => peekHref({ kind: 'date', id: spanSourceId(id) }, page.url),
+    });
+  }
   /** What comes after this day — the decisions window already holds every
       performance in [today, +90d], so next is a pick, not a fetch. */
   let dayNextVMs = $derived.by((): DayNextVM[] => {
@@ -2428,6 +2514,8 @@
       }
     })(),
   );
+  /** A person's absences in the open day: the Agenda always (ADR-339); the Month and the Board with «Quién falta». */
+  let dayAbsencesShown = $derived((view === 'agenda' || whoOut) && shows('planner', 'blackouts', calm.on));
   function toggleWhoOut() {
     whoOut = !whoOut;
     try {
@@ -3206,6 +3294,12 @@
       }
       switch (e.key) {
         case 'Escape':
+          // The day opened in place closes too, and gives the focus back to its day (ADR-342).
+          if (dayOpenHere) {
+            e.preventDefault();
+            void closeOpenDay();
+            return;
+          }
           if (view !== 'day') return;
           e.preventDefault();
           closeDay();
@@ -3293,7 +3387,8 @@
     if (view === 'day') return defaultCreateDay(todayIso, { selected: selectedDay });
     // The open day is the day the frame's «+» means (ADR-299): the cell has no «+» of its own.
     if (view === 'month') return defaultCreateDay(todayIso, { selected: openDay, shown: { from: monthFirst, to: monthLast } });
-    return defaultCreateDay(todayIso, { shown: agendaShownDays() });
+    // So is the day open in the Agenda, the Ruta or the Board (ADR-342 § 4).
+    return defaultCreateDay(todayIso, { selected: dayOpenHere ? openDay : null, shown: agendaShownDays() });
   }
   /** The agenda's days on screen: the rows (or shut chapters) between the
       stuck toolbar's underside and the viewport's foot. */
@@ -3837,126 +3932,41 @@
   {/snippet}
 
 
-  <!-- THE DAY OPENED IN PLACE (ADR-249, ADR-251): the Month (under its
-       week) and the Agenda (where the day's row was) draw the same card. A
-       tinted card without a border, white boxes inside, one line each; the
-       hour strip only when two things or more have an hour. Tapping the
-       date again folds it. -->
-  {#snippet dayOpenCard(iso: string)}
-    <!-- Another day of the same week changes in the same card: its content
-         fades in, so the change is seen (Marco 25-11: «un poco de animación»). -->
-    {#key iso}
-    <div class="dayopen" data-testid="day-open" data-day={iso} in:fade={DAY_FADE}>
-      <div class="dayopen__main">
-      <div class="dayopen__head">
-        <button
-          type="button"
-          class="dayopen__date"
-          aria-expanded="true"
-          onclick={() => openDayHere(iso)}
-          >{formatDayLong(iso, localeTag)}</button
-        >
-        {#if canPlan}
-          <button
-            type="button"
-            class="btn--secondary btn--xs dayopen__add"
-            aria-label={t('planner.new_on', locale, { day: dayMonthLong(iso, localeTag) })}
-            onclick={() => openCreate(iso)}>+</button
-          >
-        {/if}
-      </div>
-      {#each dayClashLines as c (c.key)}
-        <p class="cal__clashline dayopen__clash">
-          {c.body}{#each c.fixes as f (f.href)}{' · '}<a class="cal__clashfix" href={f.href}
-              >{t('planner.clash_fix', locale, { name: f.name })} ›</a
-            >{/each}
-        </p>
-      {/each}
-      {#if dayThreads.length >= 2}
-        <!-- On a phone the strip had ~110px for a whole day and its hours
-             piled up (Neon B2): the boxes under it say every hour. -->
-        <div class="dayopen__strip">
-        <DayStrip
-          threads={dayThreads}
-          win={dayWin}
-          now={dayNow}
-          {kindLabel}
-          stateLabel={slipState}
-          stateUrgent={(sl) => Boolean(sl.hold?.expires && sl.hold.expires <= todayIso)}
-          stepLabel={(k) => t(`desk.anchor_${k === 'load_in' ? 'loadin' : k}`, locale)}
-          hourLabel={(h) => {
-            const hh = Math.floor(((h % 24) + 24) % 24);
-            const mm = Math.round((h % 1) * 60);
-            return mm ? `${hh}h${String(mm).padStart(2, '0')}` : `${hh}h`;
-          }}
-          emptyLabel={t('planner.day_empty', locale)}
-          axisLabel={t('planner.day_axis', locale)}
-          noCastWord={(voice) => t('planner.no_cast', locale, undefined, voice)}
-          unplaced={[]}
-          noHourWord={t('planner.no_hour', locale)}
+  <!-- THE DAY OPENED IN PLACE (ADR-342): the paper ficha of that day, the same
+       in the Month (under its week), the Agenda (where its row was), the Ruta
+       and the Board. Its rows are `$lib/day-open`'s; its foot, the day's note. -->
+  {#snippet dayOpenPiece(iso: string, tour: PlanTour | null)}
+    {@const absences = dayAbsencesOf(iso)}
+    <DayOpen
+      {iso}
+      vm={dayOpenOf(iso, tour, absences)}
+      locale={localeTag}
+      marks={dayMarks}
+      faces={dayAbsencesShown}
+      absenceOf={(id) => absences.find((a) => a.personId === id && coversDay(iso, a.from, a.to)) ?? null}
+      emptyWord={t('planner.day_empty', locale)}
+      closeLabel={t('planner.day_close_on', locale, { day: spokenDay(iso) })}
+      onClose={closeOpenDay}
+      onAway={(a) => {
+        if (a.blackoutId) openEditBlackout(a.blackoutId, a.subject ?? undefined);
+      }}
+    >
+      {#snippet foot()}
+        <DayFoot
+          row
+          notes={dayNotes}
+          canWrite={!dayNotesAbsent}
+          onCreate={createDayNote}
+          onDelete={deleteNote}
+          next={[]}
+          steps={stepVMsByDay.get(iso) ?? []}
+          stepsWord={t('planner.steps', locale)}
+          privateWord={t('planner.note_private', locale)}
+          placeholder={t('planner.day_note_for', locale, { day: shortDayOf(iso) })}
+          deleteLabel={t('planner.note_delete', locale)}
         />
-        </div>
-      {/if}
-      {#if dayOrders.length > 0}
-        <div class="dayopen__boxes" data-testid="day-boxes">
-          {#each dayBoxRows as r (r.o.id)}
-            <DayBox
-              compact
-              href={r.o.href}
-              project={marksInform(dayBoxRows.map((x) => x.o.project?.id)) ? r.o.project : null}
-              what={r.what}
-              at={r.at}
-              noHourWord={t('planner.no_hour', locale)}
-              sub={r.sub}
-              guess={r.o.guess}
-              band={r.band}
-              clashes={r.clashes}
-              done={r.done}
-              faces={r.trip?.people ?? []}
-            >{#if r.trip}{#each r.trip.legs as leg, li (li)}<TripLeg {leg} tz={r.o.tz} {viewerTz} {locale} />{/each}{/if}</DayBox
-            >
-          {/each}
-        </div>
-      {:else}
-        <p class="dayopen__none">{t('planner.day_empty', locale)}</p>
-      {/if}
-      {#each dayAwayLines as a (a.key)}
-        {#if a.blackoutId}
-          <button
-            type="button"
-            class="away-line dayopen__away cal__away-door hit"
-            class:away-line--tent={a.tentative}
-            data-testid="day-away-edit"
-            onclick={() => openEditBlackout(a.blackoutId!, a.subject)}
-          >
-            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-          </button>
-        {:else}
-          <p class="away-line dayopen__away" class:away-line--tent={a.tentative}>
-            <span class="away-line__who">{a.who}</span>{' '}{a.rest}
-          </p>
-        {/if}
-      {/each}
-      </div>
-      <div class="dayopen__side">
-      <DayFoot
-        notes={dayNotes}
-        canWrite={!dayNotesAbsent}
-        onCreate={createDayNote}
-        onDelete={deleteNote}
-        next={[]}
-        steps={stepVMsByDay.get(iso) ?? []}
-        stepsWord={t('planner.steps', locale)}
-        notesWord={t('planner.agenda_notes', locale)}
-        nextWord={t('planner.day_next', locale)}
-        emptyWord={t('planner.lid_empty', locale)}
-        privateWord={t('planner.note_private', locale)}
-        placeholder={t('planner.note_placeholder', locale)}
-        deleteLabel={t('planner.note_delete', locale)}
-      />
-      </div>
-    </div>
-    {/key}
+      {/snippet}
+    </DayOpen>
   {/snippet}
 
   {#if errorMsg}
@@ -4114,10 +4124,11 @@
       {loading}
       onDayCreate={canPlan ? (iso) => openCreate(iso) : undefined}
       onDayOpen={openDayHere}
-      dayBody={dayOpenCard}
+      dayBody={dayOpenPiece}
       pick={openDay}
       onPick={(iso) => {
         if (openDay === iso) return;
+        if (iso) keepDayDoor();
         openDay = iso;
         syncUrl('replace');
       }}
@@ -4173,7 +4184,7 @@
         : undefined}
       onDayOpen={openDayHere}
       {openDay}
-      dayBody={dayOpenCard}
+      dayBody={dayOpenPiece}
       onDateOpen={openDate}
       folded={agendaFolded}
       board={view === 'board'
@@ -4506,74 +4517,6 @@
        what Marco could not see. Pushed off the drawing and set down almost
        on the NOTES rule, it becomes the band's first line. */
     /* THE DAY IS ALWAYS THE SAME (ADR-247): the boxes, 380 px, no wider. */
-    /* THE OPEN DAY (ADR-249): the tinted card of «Waiting for you». */
-    @media (max-width: 47.999rem) {
-      .dayopen__strip {
-        display: none;
-      }
-    }
-    .dayopen {
-      display: grid;
-      gap: var(--space-xs);
-      padding: var(--space-s);
-      border-radius: var(--radius-l);
-      background: var(--bg-box);
-    }
-    .dayopen__main,
-    .dayopen__side {
-      display: grid;
-      gap: var(--space-xs);
-      align-content: start;
-      min-inline-size: 0;
-    }
-    @media (min-width: 48rem) {
-      /* ONE CARD IN BOTH DRAWINGS: the whole width, the day's things on the
-         left and its notes and steps on the right (ADR-252 in the Agenda;
-         ADR-253 in the Month too, Marco 25-11: «esta misma vista de que a la
-         derecha están las notas, puede servir el calendario así»). In the
-         Month it sits a little in from the week's edges. */
-      .dayopen {
-        grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
-        column-gap: var(--space-l);
-        align-items: start;
-      }
-      :global(.cal__pick--open) .dayopen {
-        margin-inline: var(--space-s);
-      }
-    }
-    .dayopen__head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--space-s);
-    }
-    .dayopen__date {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--text-color);
-      font-family: var(--font-display);
-      font-size: var(--text-l);
-      font-style: italic;
-      text-align: start;
-      cursor: pointer;
-    }
-    .dayopen__add {
-      min-inline-size: var(--touch-target);
-    }
-    .dayopen__boxes {
-      display: grid;
-      gap: var(--space-xs);
-    }
-    .dayopen__none {
-      margin: 0;
-      color: var(--text-muted);
-      font-size: var(--text-s);
-    }
-    .dayopen__clash,
-    .dayopen__away {
-      margin: 0;
-    }
     .dayboxes {
       display: grid;
       gap: var(--space-xs);

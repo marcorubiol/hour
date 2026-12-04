@@ -36,6 +36,10 @@
    * «Después» without next things, like «pasos» without steps, and «Notas»
    * with none when the writer cannot be drawn. With nothing in either
    * column, no foot.
+   *
+   * `row` (ADR-342): the foot of the open day. No lids and no «después»: the
+   * steps that wait on the day, the notes, and the writer as one row, its
+   * placeholder naming the day and «privada» at its end.
    */
   import type { NoteEvent } from '$lib/month-events';
   import { appLocale, t } from '$lib/i18n';
@@ -59,6 +63,8 @@
     privateWord?: string;
     placeholder?: string;
     deleteLabel?: string;
+    /** The open day's foot: one row, no lids (ADR-342). */
+    row?: boolean;
   }
 
   let {
@@ -75,6 +81,7 @@
     privateWord = t('planner.note_private', appLocale()),
     placeholder = t('planner.note_placeholder', appLocale()),
     deleteLabel = t('planner.note_delete', appLocale()),
+    row = false,
   }: Props = $props();
 
   let notesOpen = $state(true);
@@ -99,7 +106,27 @@
   }
 </script>
 
-{#if canWrite || notes.length > 0 || steps.length > 0 || next.length > 0}
+{#snippet noteList()}
+  {#each notes as n (n.id)}
+    <div class="df__note">
+      <p class="df__note-body">{n.body}</p>
+      <button type="button" class="df__note-x" aria-label={deleteLabel} onclick={() => onDelete(n.id)}
+        >×</button
+      >
+    </div>
+  {/each}
+{/snippet}
+
+{#if row}
+  {#if steps.length > 0}<PlannerSteps {steps} label={stepsWord} />{/if}
+  {@render noteList()}
+  {#if canWrite}
+    <label class="df__row">
+      <textarea class="df__input" rows="1" {placeholder} bind:value={draft} disabled={pending} onkeydown={onKeydown}></textarea>
+      <span class="df__aud">{privateWord}</span>
+    </label>
+  {/if}
+{:else if canWrite || notes.length > 0 || steps.length > 0 || next.length > 0}
 <div class="df">
   {#if canWrite || notes.length > 0}
   <section class="df__col df__col--notes">
@@ -122,14 +149,7 @@
           <p class="df__aud">{privateWord}</p>
         </div>
       {/if}
-      {#each notes as n (n.id)}
-        <div class="df__note">
-          <p class="df__note-body">{n.body}</p>
-          <button type="button" class="df__note-x" aria-label={deleteLabel} onclick={() => onDelete(n.id)}
-            >×</button
-          >
-        </div>
-      {/each}
+      {@render noteList()}
     {/if}
   </section>
   {/if}
@@ -225,6 +245,20 @@
       letter-spacing: var(--tracking-xl);
       text-transform: uppercase;
       color: var(--text-faint);
+    }
+    /* The open day's note: one row of 44 px, «privada» at its end. */
+    .df__row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-s);
+      min-block-size: var(--day-open-row);
+      cursor: text;
+    }
+    .df__row .df__input {
+      flex: 1;
+    }
+    .df__row .df__aud {
+      margin: 0;
     }
     .df__note {
       position: relative;

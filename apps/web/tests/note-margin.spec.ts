@@ -71,12 +71,12 @@ async function gotoDay(page: Page, iso: string) {
   await expect(page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"]`)).toBeVisible({ timeout: 15_000 });
 }
 
-/** The open day says it holds nothing (`.dayopen__none`): that is the authority on an empty day. */
+/** The open day says it holds nothing (`day-open-empty`): that is the authority on an empty day. */
 async function pickEmptyDay(page: Page): Promise<string> {
   for (let n = 2; n <= 10; n += 1) {
     const iso = dayPlus(n);
     await gotoDay(page, iso);
-    if ((await page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"] .dayopen__none`).count()) === 1) return iso;
+    if ((await page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"] [data-testid="day-open-empty"]`).count()) === 1) return iso;
   }
   throw new Error('no empty day in the next ten — the fixture space is unexpectedly full');
 }
@@ -201,7 +201,7 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
 
   /** The open day in the Agenda — `main`, never the rail: since ADR-096 the pulse draws a Slip too. */
   const dayCell = (page: Page) => page.locator('main').locator(`[data-testid="day-open"][data-day="${day}"]`);
-  const boxes = (page: Page) => dayCell(page).getByTestId('day-boxes').locator(':scope > *');
+  const boxes = (page: Page) => dayCell(page).getByTestId('day-open-row');
 
   /**
    * The anchor rule reads the rows the Planner already drew for the day, so

@@ -39,7 +39,7 @@
   import { timedStages } from '$lib/pulse';
   import { primaryTripMode } from '$lib/travel-stage';
   import { appLocale, appLocaleTag, t, type Voice } from '$lib/i18n';
-  import { planTours, tourMarks, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
+  import { planTours, tourMarks, type PlanTour, type TourLeg, type TourLine, type TourMark, type TourStop } from '$lib/tour-strip';
   import { mergeClosures, weekStrip, type StripPiece } from '$lib/month-strip';
   import { freeRuns } from '$lib/agenda-tramos';
   import { performanceMissing } from '$lib/record-missing';
@@ -80,9 +80,10 @@
      * THE DAY OPENS IN PLACE (ADR-249): the picked day under its week is
      * drawn by the page, the same «open day» the Agenda opens. `pick` is the
      * day the page wants open (a date tapped in Hoy); `onPick` hears every
-     * pick and a fold (null).
+     * pick and a fold (null). The page gets the day and the tour that holds
+     * it (ADR-342: the open day's door to it).
      */
-    dayBody?: Snippet<[string]>;
+    dayBody?: Snippet<[string, PlanTour | null]>;
     pick?: string | null;
     onPick?: (iso: string | null) => void;
     /** Already scope-filtered rows. */
@@ -691,9 +692,20 @@
     </div>
     {#if inPlace && dayBody && picked && week.some((d) => d.iso === picked)}
       {@const iso = picked}
-      <!-- The picked day, whole, under its week (ADR-209, 253). -->
-      <div class="cal__pick cal__pick--open" data-testid="month-pick" data-peek-day={iso} transition:slide|global={PICK_UNFOLD}>
-        {@render dayBody(iso)}
+      {@const col = week.findIndex((d) => d.iso === iso)}
+      {@const from = Math.min(Math.max(col - 1, 0), 4)}
+      <!-- The picked day, whole, under its week (ADR-209, 253). On a wide screen
+           three days wide, the ficha of a city, under the day and never past the
+           grid's edge; on a phone the whole width (ADR-342 § 5). The notch points
+           at the day. -->
+      <div
+        class="cal__pick"
+        data-testid="month-pick"
+        data-peek-day={iso}
+        style="--pick-from: {from + 1}; --pick-at: {((col - from + 0.5) / 3) * 100}%; --pick-at-all: {((col + 0.5) / 7) * 100}%"
+        transition:slide|global={PICK_UNFOLD}
+      >
+        <div class="cal__pick-in">{@render dayBody(iso, plan.tours.find((x) => x.first <= iso && iso <= x.last) ?? null)}</div>
       </div>
     {/if}
   {/each}
@@ -784,7 +796,8 @@
           </span>
         {/each}
       </span>
-      {#each clashes as { day, c } (day)}
+      <!-- The clash is said once (ADR-342 § 2): with its day open, the open day says it. -->
+      {#each clashes.filter((x) => !(dayBody && inPlace && picked === x.day)) as { day, c } (day)}
         <span class="cal__clash" data-testid="month-clash">{wd(day)} · {clashWord(c)}</span>
       {/each}
     </div>
@@ -1388,8 +1401,28 @@
 
     .cal__pick {
       display: grid;
-      gap: var(--space-2xs);
-      padding: var(--space-xs) 0;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      padding: calc(var(--space-xs) + var(--day-open-notch) / 2) var(--cal-pad) var(--space-s);
+    }
+    .cal__pick-in {
+      --pick-notch-at: var(--pick-at);
+      position: relative;
+      grid-column: var(--pick-from) / span 3;
+      min-inline-size: 0;
+    }
+    /* The notch: the ficha's own paper and edge, turned, over its border. */
+    .cal__pick-in::before {
+      content: '';
+      position: absolute;
+      z-index: 1;
+      inset-block-start: calc(var(--day-open-notch) / -2);
+      inset-inline-start: calc(var(--pick-notch-at) - var(--day-open-notch) / 2);
+      inline-size: var(--day-open-notch);
+      block-size: var(--day-open-notch);
+      border-block-start: var(--line-hairline) solid var(--border-color-light);
+      border-inline-start: var(--line-hairline) solid var(--border-color-light);
+      background: var(--bg-ultra-light);
+      rotate: 45deg;
     }
 
     /* ── A PHONE (ADR-209): a column is ~50px. The mark sits over the city,
@@ -1434,6 +1467,10 @@
       .cal__trip,
       .cal__clash {
         font-size: var(--text-2xs);
+      }
+      .cal__pick-in {
+        --pick-notch-at: var(--pick-at-all);
+        grid-column: 1 / -1;
       }
     }
   }

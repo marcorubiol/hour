@@ -121,9 +121,10 @@
     /** A day opens (or folds) in place (ADR-249). */
     onDayOpen?: (isoDate: string) => void;
     /** THE DAY OPENS IN PLACE (ADR-249): the day the page has open is drawn
-        by the page (`dayBody`) where it was touched. */
+        by the page (`dayBody`) where it was touched. Here the tour, if any,
+        is already open around it: no door to it (ADR-342). */
     openDay?: string | null;
-    dayBody?: Snippet<[string]>;
+    dayBody?: Snippet<[string, PlanTour | null]>;
     /** Scroll nears the foot → the page grows the list forward. */
     onReachEnd?: () => void;
     /** The months before, asked for when the reader goes up near the top (ADR-340 § 1). */
@@ -859,7 +860,7 @@
 {#snippet opened(day: string)}
   {#if dayBody && openDay === day}
     <div class="ag__open" data-day={day} data-testid="agenda-day" in:slide={DAY_UNFOLD} out:slide={DAY_FOLD}>
-      {@render dayBody(day)}
+      {@render dayBody(day, null)}
     </div>
   {/if}
 {/snippet}
@@ -962,7 +963,8 @@
         {/each}
         {#each dayRows as row, i (row.key)}
           {@const miss = row.kind === 'perf' ? missingOf?.(row.perf) : undefined}
-          {@const clash = rowClash(row)}
+          <!-- The clash is said once (ADR-342 § 2): with its day open, the open day says it. -->
+          {@const clash = dayBody && openDay === day ? null : rowClash(row)}
           {@const hh = hourOf(row)}
           <li
             class="ag-row"
@@ -1348,26 +1350,22 @@
 
 <style>
   @layer components {
-    /* ONE READING COLUMN (ADR-332 § 4): the measure of the drawing. What
-       opens in place brings its own margin (the open day's notes and steps
-       sit on its right, ADR-252), beside the column: opening a day moves
-       nothing already on screen (revisión 218, 10). The list is as wide as
-       column and margin; every piece keeps the column's measure, the open
-       day reaches into the room the margin has. */
+    /* ONE READING COLUMN (ADR-332 § 4): the measure of the drawing. The
+       open day is a ficha of that column too, its notes at its foot
+       (ADR-342): opening a day moves nothing beside it. */
     .ag {
       container: agenda / inline-size;
       display: grid;
       gap: var(--space-m);
       align-content: start;
-      max-inline-size: calc(var(--agenda-measure) + var(--agenda-open-margin));
+      max-inline-size: var(--agenda-measure);
       transition: opacity var(--transition);
     }
     .ag > * {
       max-inline-size: var(--agenda-measure);
     }
+    /* The open day keeps the column's measure: it is the ficha of a day (ADR-342 § 5). */
     .ag__open {
-      --ag-room: clamp(0px, 100cqi - var(--agenda-measure), var(--agenda-open-margin));
-      inline-size: calc(100% + var(--ag-room));
       min-inline-size: 0;
     }
     .ag--loading {

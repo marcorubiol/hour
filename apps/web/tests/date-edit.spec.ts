@@ -192,7 +192,7 @@ test.describe('date edit path (task 15)', () => {
     await waitForLoaded(page);
     const chip = page
       .locator(`[data-testid="day-open"][data-day="${day}"]`)
-      .getByTestId('day-boxes')
+      .getByTestId('day-open-row')
       .locator('a')
       .filter({ hasText: title });
     await expect(chip).toBeVisible({ timeout: 15_000 });
@@ -221,7 +221,7 @@ test.describe('date edit path (task 15)', () => {
     await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(
-      page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-boxes').locator('a').filter({ hasText: edited }),
+      page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-open-row').locator('a').filter({ hasText: edited }),
     ).toBeVisible({ timeout: 15_000 });
   });
 
@@ -243,7 +243,7 @@ test.describe('date edit path (task 15)', () => {
     const diary = page.locator('main');
     const open = diary.locator(`[data-testid="day-open"][data-day="${day}"]`);
     await expect(open).toBeVisible({ timeout: 15_000 });
-    const row = open.getByTestId('day-boxes').locator('a').filter({ hasText: title });
+    const row = open.getByTestId('day-open-row').locator('a').filter({ hasText: title });
     await expect(row).toBeVisible();
     await row.click();
 
@@ -292,7 +292,7 @@ test.describe('date edit path (task 15)', () => {
     if (created) {
       const chip = page
         .locator(`[data-testid="day-open"][data-day="${day}"]`)
-        .getByTestId('day-boxes')
+        .getByTestId('day-open-row')
         .locator('a')
         .filter({ hasText: title });
       await expect(chip).toBeVisible();

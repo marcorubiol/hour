@@ -50,7 +50,7 @@ export async function openDayWith(page: Page, inside: string, tries = 6): Promis
     await expect(open).toBeVisible({ timeout: 15_000 });
     const hit = open.locator(inside).first();
     if ((await hit.count()) > 0) return hit;
-    await open.locator('.dayopen__date').click();
+    await open.getByTestId('day-open-close').click();
     await expect(main.getByTestId('day-open')).toHaveCount(0);
   }
   return null;

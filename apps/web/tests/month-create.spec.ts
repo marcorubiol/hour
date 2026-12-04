@@ -74,7 +74,7 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await page.close();
   });
 
-  test('the cell has no «+»: a click opens the day, whose «+» adds on it; «Undo» takes it back', async ({ page }) => {
+  test('the cell has no «+»: a click opens the day and the frame’s «+» adds on it; «Undo» takes it back', async ({ page }) => {
     test.setTimeout(90_000);
     const venue = `${MARK} ${Date.now()}`;
     await openMonth(page);
@@ -87,8 +87,10 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
     await page.mouse.click(box.x + box.width / 2, box.y + box.height - 4);
     const open = page.locator(`[data-testid="day-open"][data-day="${DAY}"]`);
     await expect(open).toBeVisible();
-    // Its name says the day in words, so a screen reader hears where it adds.
-    await open.getByRole('button', { name: 'Add on 11 June' }).click();
+    // The open day has no «+» of its own (ADR-342 § 4): the frame's adds on it.
+    await expect(open.getByRole('button', { name: /^Add/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Add' }).getByRole('option').first().click();
 
     const dlg = await expectDialogOn(page, DAY);
     await dlg.locator('.qa__title').fill(venue);

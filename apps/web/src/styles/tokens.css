@@ -371,9 +371,6 @@
     /* THE AGENDA'S MEASURE (ADR-211): the drawing's reading column; the Day
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
-    /* ADR-332 § 4: what opens in place brings its margin (notes, steps),
-       beside the column: the column keeps its width and its place. */
-    --agenda-open-margin: 22rem;
 
     /* SUGGESTED — what Hour puts in front of you that is not yours yet: the
        next thing's card, a proposal, a «¿vas?». A semantic tone on --info,
@@ -1044,6 +1041,10 @@
     --ficha-time-col: 3.1rem;
     --ficha-dot: 0.375rem;
     --ficha-dot-active: 0.4375rem;
+    /* THE OPEN DAY (ADR-342): every row of it, and its doors, at the finger's 44 px
+       on every screen (the lámina's rows), and the notch that points at the day. */
+    --day-open-row: 2.75rem;
+    --day-open-notch: 0.625rem;
 
     /* Conversaciones como lista de chats (ADR-176): el monograma de la fila,
        la cifra de sin leer, y el ancho de la lista cuando la conversación

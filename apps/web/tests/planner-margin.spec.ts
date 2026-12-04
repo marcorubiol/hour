@@ -119,9 +119,9 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
       new RegExp(`/conversation/${convId}$`),
     );
     // The steps ride in the open day's foot; its boxes (the day's grid) do not draw the conversation.
-    await expect(theDay.getByTestId('day-boxes').filter({ hasText: VENUE })).toHaveCount(0);
+    await expect(theDay.getByTestId('day-open-row').filter({ hasText: VENUE })).toHaveCount(0);
     // Folded, the margin goes with it (ADR-332 § 4): the list's rows and lines never carry the step.
-    await theDay.locator('.dayopen__date').click();
+    await theDay.getByTestId('day-open-close').click();
     await expect(openDay(page, day)).toHaveCount(0);
     await expect(page.locator('.ag [data-testid="planner-steps"]')).toHaveCount(0);
     await expect(
