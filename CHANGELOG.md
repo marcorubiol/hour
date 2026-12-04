@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **Hoy en el móvil, 04-12** (ADR-341; en producción desde el 04-12, `3833dd4e`; sin migración): en «Lo que viene» la fecha abre el día y cada función o fecha su ficha (antes toda la tarjeta llevaba al Día del Planificador); en el raíl, el día y la convocatoria de lo siguiente ya no se salen por el borde.
+
 - **El sol se entiende a la primera, 03-12** (tarea 217; ADR-337; en producción desde el 03-12, `b8b1d4ff`; sin migración): arriba, si el sol da de cara al público, a escena o de lado durante la función; un plano visto desde arriba con el sol, la escena, el público y lo que tiene delante; un asa y dos botones para girar el público; Hour propone la orientación con el sol de lado y se aplica con un toque; la cámara guía hasta el sol y guarda hacia dónde mira el público apuntando el móvil.
 
 - **En el Tablero por persona, quienes hacen lo mismo comparten línea, 03-12** (tarea 231; ADR-338; en producción desde `fb86b735`; sin migración; `CACHE_SCHEMA` sin cambios): el reparto que viaja junto sale como una sola línea con su cifra, sin cara; tiene línea propia quien no va, quien dobla o quien tiene un choque. Al tocar la cifra se ve quiénes son y se puede separar a una persona o verlas todas por separado, y volver. Con dos grupos, cada uno lleva las siglas de su espectáculo. Si todo el reparto hace lo mismo queda una sola línea. El grupo solo se parte cuando el mes en que difieren entra en pantalla.

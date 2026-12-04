@@ -33,8 +33,8 @@ de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
 ## Producción (verificado 2026-12-04)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`fb86b735`**, `dirty:false`, builtAt
-  2026-12-04T03:57Z (versión `75451763`; humo 2/2; sin migración; el Tablero por persona agrupado, ADR-338; antes `b8b1d4ff` el 03-12 a las 21:04Z, versión `d5e1de29`; humo 2/2; el sol rediseñado, ADR-337; antes `effa1239` a las 19:16Z, versión `f287734a`; humo 2/2; sin migración; añade el Tablero como rutas en paralelo, ADR-336;
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`3833dd4e`**, `dirty:false`, builtAt
+  2026-12-04T05:17Z (versión `79b1c9cc`; humo 2/2; sin migración; en el móvil «Lo que viene» abre cada cosa, ADR-341, y las ausencias siempre en la Agenda, ADR-339; antes `fb86b735` a las 03:57Z, versión `75451763`; el Tablero por persona agrupado, ADR-338; antes `b8b1d4ff` el 03-12 a las 21:04Z, versión `d5e1de29`; humo 2/2; el sol rediseñado, ADR-337; antes `effa1239` a las 19:16Z, versión `f287734a`; humo 2/2; sin migración; añade el Tablero como rutas en paralelo, ADR-336;
   `hour-collab` sin cambios; antes `cf810541` a las 17:41Z y `a530b6ac` a las 17:17Z). Sale: Hoy que impresiona (la pieza, la
   gira, la hora doble, Oír el día, el tiempo con MET Norway), la pantalla de camerino, el sol con la cámara, quién
   edita un espectáculo, las caras sugeridas (apagadas sin clave), el Planificador en tramos y la cara en el campo de
