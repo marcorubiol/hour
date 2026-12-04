@@ -11300,3 +11300,32 @@ tarjeta de Hoy no cambia (ADR-309).
 
 **Cómo se revierte.** El `{:else}` de la tira en `DeskComing.svelte` anterior a este commit (la tarjeta entera como un
 enlace) y el test de `mobile-guard` «a day of Coming up opens the Day».
+
+## [2026-12-04] ADR-342 · El día abierto es el día en horas, el mismo en Mes, Agenda y Tablero (tarea 234; sustituye `dayOpenCard`; sigue a ADR-332)
+
+**Contexto.** El Mes se rediseñó con ADR-332, pero el día abierto (lo que sale al tocar un día) seguía siendo la
+tarjeta vieja, y la Agenda y el Tablero abren el mismo bloque: el choque dicho tres veces, una franja oscura que es
+una segunda superficie llena, la nota interna de la ausencia a la vista, un «+» repetido y las notas en una columna
+suelta. Lámina con cuatro propuestas en `build/coordination/planner-tramos/mes-dia/mes-dia-abierto.html` (fuera de
+git); Neon y el coordinador recomendaron la D (el día en horas con piezas de la ficha de la Agenda). Marco (04-12):
+la D, con el ancho de la A en escritorio.
+
+**Decisión.**
+1. **El día abierto es una ficha de papel de ese día**, bajo su semana: el número grande con el día y el mes al lado
+   (regla 8), y lo del día en orden de hora, de la carga a la función. Sirve para cualquier día: vacío, cerrado, de
+   viaje, con dos ciudades. La casilla de hoy sigue siendo la única superficie llena.
+2. **El choque, una vez:** una raya roja a la izquierda de lo que pisa (con `--signal-clash-style`, legible sin color)
+   y su frase debajo, «falta Pau Serra · quién va ›». La ausencia que choca no se repite como línea.
+3. **Sin eje horario y sin puntos:** la hora en su columna dice el orden; la opción, en cursiva con «?». No se repite
+   la sala entre la carga y la función.
+4. **Filas de 44 px** para lo que se abre (hoja de ruta, la gira, en voz de contenido), con «›». La nota del día, una
+   fila al pie. Sin «+» propio: el del marco crea en el día abierto.
+5. **En escritorio, el ancho de tres días** (el de la ficha de una ciudad), anclado bajo el día tocado y dentro de la
+   rejilla; en el móvil, todo el ancho.
+6. **La misma pieza en Mes, Agenda y Tablero:** sustituye a `dayOpenCard` en los tres.
+7. Ausencias: en la Agenda siempre (ADR-339); en el Mes y el Tablero, con «Quién falta».
+
+**Cómo se revierte.** `dayOpenCard` en `planner/+page.svelte` y su uso en `MonthGrid`, `AgendaList` y
+`AgendaRoute`, anteriores al commit de la tarea 234.
+
+---
