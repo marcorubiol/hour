@@ -7,7 +7,7 @@
  * - «Después»: one line per tour or loose thing, and the named holes between
  *   them: free runs of two days or more, the company closed, and (with
  *   «Quién falta» on) each person's absence in its place in time.
- * What ended before today waits behind «meses anteriores» (`before`).
+ * What ended before today waits above, for the reader going up (`before`, ADR-340).
  */
 import { partFirst, partLast, type PlanEntry, type PlanTour, type PlanTours } from './tour-strip';
 
@@ -42,7 +42,7 @@ export interface AgendaDistanceInput {
   closures?: readonly { id: string; from: string; to: string }[];
   /** A person's absences: only with «Quién falta» on (the page passes [] when off). */
   absences?: readonly { id: string; from: string; to: string }[];
-  /** The list's first day: the past it has not loaded («meses anteriores») is not said. */
+  /** The list's first day: the past it has not loaded (it comes when the reader goes up) is not said. */
   from?: string;
 }
 

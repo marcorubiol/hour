@@ -129,8 +129,9 @@
   html:focus-within {
     scroll-behavior: auto;
   }
-  /* A finger's pull at the top is the frame's (PullRefresh.svelte): the
-     browser's own refresh and the page's bounce do not join in. */
+  /* A finger's pull at the top refreshes nothing (ADR-340 § 3: touching the
+     lens is the one way): the browser's own pull to refresh does not come
+     back in its place. */
   @media (pointer: coarse) {
     html {
       overscroll-behavior-y: contain;
@@ -470,23 +471,23 @@
      `.feed__body > a`) must not become their own containing block. */
   @media (pointer: coarse) {
     :where(.hit, .lenshead__frag, .kebab, .viewtabs__tab, .listfilter__opt, .touch-reach, main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a),
-        .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite, .cast__phone, .lid, .pill--sm,
+        .link-arrow, .record-head__crumb, .ag__what, .ag__do, .bub__cite, .cast__phone, .lid, .pill--sm,
         .block-head__act, .stub__hand-text, .organization__row-name, .organization__row-meta, .venue__contact-reach,
         .who__change, .pass__edit, .hours__act, .hours__line, .idpop-trigger, .person__note-delete, .fact-word,
         .chat__details, .missing__act, .perf__other-trip-link, .taskrow__remove, .piece__rowwhat, .piece__before-btn,
-        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
+        .shell__now, .perf-rows__link, .menu__item, .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, .lenshead__sub > a[href], button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip) {
       position: relative;
     }
     /* A lens's link fragment draws its target with ::before: its ::after is
        the «·» that closes it in the sub line (ADR-167 § 2), which the target
        used to pull out of the line on a phone. */
     :where([class*="btn--"]:not(.btn--none), .seg__opt, .kebab, .hit, .viewtabs__tab, .listfilter__opt, .touch-reach,
-        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .ag__earlier, .bub__cite,
+        main a[href]:not([class*="btn--"], .lenshead__sub > *, .chat__title, .piece__what, .row__title, .feed__body > a), .link-arrow, .record-head__crumb, .ag__what, .ag__do, .bub__cite,
         .cast__phone, .lid, .pill--sm, .block-head__act, .stub__hand-text, .organization__row-name,
         .organization__row-meta, .venue__contact-reach, .who__change, .pass__edit, .hours__act, .hours__line,
         .idpop-trigger, .person__note-delete, .fact-word, .chat__details, .missing__act, .perf__other-trip-link,
         .taskrow__remove, .piece__rowwhat, .piece__before-btn, .shell__now, .perf-rows__link, .menu__item,
-        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__earlier, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
+        .empty-line__act, .ro__ask-go, .ro__add-open, .perf__foot-act, button.kind, .conversations__filter-open, .dayopen__date, .df__note-x, .stay__act, .fact-act, .peek__back, .cal__day-num, .season__seg, .mo__chip, .cal-fold__summary, .coming__see, button.slip)::after,
     :where(.lenshead__frag, .lenshead__sub > a[href])::before {
       content: "";
       position: absolute;

@@ -41,7 +41,6 @@
   import CalmMark from '$lib/components/shell/CalmMark.svelte';
   import HearMark from '$lib/components/shell/HearMark.svelte';
   import ClockFigures from '$lib/components/shell/ClockFigures.svelte';
-  import PullRefresh from '$lib/components/shell/PullRefresh.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY } from '$lib/breakpoints';
   import { isReservedWorkspaceSlug } from '$lib/reserved-slugs';
@@ -1030,8 +1029,6 @@
     {/if}
 
     <main class="shell__main" id="main" tabindex="-1">
-      <!-- Pull to refresh on a phone: every lens, from the frame. -->
-      <PullRefresh {locale} />
 
       <!-- CALM IS A COMPOSITION, NOT A GREY (ADR-139 § 5): each lens folds
            its own blocks ($lib/calm); the content keeps its contrast, and
@@ -1300,8 +1297,6 @@
   }
 
   .shell__main {
-    /* The pull's mark (PullRefresh) hangs from main's top edge, under the bar. */
-    position: relative;
     display: flex;
     flex-direction: column;
     min-inline-size: 0;

@@ -158,11 +158,14 @@
     agendaSeedWindow,
     agendaWindowEnd,
     createPlannerFeeds,
+    gridFeedOptions,
     monthSeedWindow,
     primeAgendaWindow,
     seasonAvailabilityQueryOptions,
   } from '$lib/planner-feeds.svelte';
   import { createPlannerEngine } from '$lib/planner-engine.svelte';
+  import { growAbove } from '$lib/scroll-hold';
+  import { holdDoor } from '$lib/lens-refresh.svelte';
   import PlannerStatus from '$lib/components/planner/PlannerStatus.svelte';
   import SeasonRows from '$lib/components/planner/SeasonRows.svelte';
   import { clashesInSeason, closedGapWindows } from '$lib/season';
@@ -263,8 +266,8 @@
   /* THE MONTH STARTS AT THIS WEEK (P2, revisión 28-11): the paper used to
      start at the month's first week, four weeks gone on the 28th, and no
      day ahead fitted the fold. While the paper starts at this month, the
-     weeks before this one stay behind «meses anteriores» (which prepends a
-     month and so shows them). A day asked for in them keeps its week. */
+     weeks before this one wait above until the reader goes up (ADR-340: a
+     month before comes and so shows them). A day asked for in them keeps its week. */
   const weekCutFrom = (() => {
     const from = dayIso && dayIso < todayIso && dayIso.slice(0, 7) === todayIso.slice(0, 7) ? dayIso : todayIso;
     const d = new Date(`${from}T00:00:00Z`);
@@ -455,6 +458,19 @@
     if ((page.state as { plannerFrom?: PlannerView }).plannerFrom || hasAppEntryBefore()) history.back();
     else openAgendaAt(selectedDay);
   }
+  /* TOUCHING «PLANIFICADOR» AGAIN (ADR-340 § 2, 233): the drawing chosen is
+     the door, so it stays; what is open over it closes first: Season (as its
+     own button closes it) or a day open in place. */
+  $effect(() =>
+    holdDoor({
+      away: () => view === 'season' || openDay !== null,
+      back: () => {
+        if (view === 'season') return closeDay();
+        openDay = null;
+        syncUrl('replace');
+      },
+    }),
+  );
   function openAgendaAt(iso: string) {
     agendaFromIso = iso;
     if (iso.slice(0, 7) > agendaToIso.slice(0, 7)) {
@@ -2155,58 +2171,27 @@
     return key ? t(key, locale) : statusWord(status);
   }
 
-  // Prepend an earlier month with scroll-anchoring so the viewport stays
-  // pixel-stable (inserting days above would otherwise shove content down).
-  /* PREPENDING IS ANCHORED TO A ROW, NOT TO A HEIGHT.
-     
-     It measured `document.scrollHeight` before and after and scrolled by the
-     difference — which is right in principle and wrong in practice: `tick()`
-     resolves when Svelte has updated the DOM, not when the browser has laid
-     it out, so «after» was frequently the same number as «before» and the
-     correction was zero. The reader was then silently thrown up by a month,
-     which left the top sentinel still in view, which asked for another month.
-     That is the whole of the runaway: on 2026-08-02 the diary fetched 822
-     days and two years of history before anyone had touched it.
-
-     Pinning a REAL ROW is immune to the timing: remember which day is at the
-     top of the viewport and how far down it sits, then put it back exactly
-     there once the new rows have been laid out. Plus a latch (one prepend in
-     flight) and a floor, because nobody plans two years backwards. */
-  let prepending = false;
+  /* PREPENDING IS ANCHORED TO A ROW, NOT TO A HEIGHT (`$lib/scroll-hold`).
+     It once measured `document.scrollHeight` before and after: `tick()`
+     resolves before layout, the correction was often zero, the reader was
+     thrown up by a month, and the top asked for another: on 2026-08-02 the
+     diary fetched two years of history before anyone had touched it. Now the
+     day at the top of the viewport is put back exactly where it was, the
+     earlier months come only when the reader goes up (ADR-340 § 1), one load
+     at a time, and never past a floor: nobody plans two years backwards. */
   const AGENDA_FLOOR = 24; // months back from today
-  // The floor is a fact the UI needs too: at it, the head's «earlier» act
-  // is not passed down at all, so the line and the gesture disappear
-  // instead of lying.
+  // The floor is a fact the UI needs too: at it, the months before are not
+  // asked for at all, and the head says there is nothing further back.
   let agendaFloorIso = $derived(
     firstOfMonth(addMonths(Number(todayIso.slice(0, 4)), Number(todayIso.slice(5, 7)), -AGENDA_FLOOR)),
   );
-  /** The anchored-growth shell both loaders share: pin the reader's row,
-      mutate the window, put the row back exactly where it was. */
+  /** The anchored-growth shell: pin the reader's row, mutate the window, put the row back. */
   async function anchoredGrow(mutate: () => void) {
-    if (prepending) return;
     if (agendaFromIso <= agendaFloorIso) return;
-    prepending = true;
     // The anchor may be a SHUT chapter's head (no day rows exist there) —
     // `agendaPlaceEl` pins whichever element the place actually draws.
     const anchor = visibleAgendaDay(true);
-    const was = anchor ? (agendaPlaceEl(anchor)?.getBoundingClientRect().top ?? null) : null;
-    mutate();
-    await tick();
-    await new Promise(requestAnimationFrame);
-    if (anchor && was !== null) {
-      const now = agendaPlaceEl(anchor)?.getBoundingClientRect().top;
-      // INSTANT, AND THIS IS THE WHOLE BUG. `html` carries
-      // `scroll-behavior: smooth`, so `scrollBy` ANIMATES — and an anchoring
-      // correction is not a journey, it is compensation for content that
-      // appeared above the reader. Animated, it had not finished before the
-      // next prepend measured, so no correction ever landed: the reader stayed
-      // pinned at the top, the sentinel stayed in view, and one flick of the
-      // wheel walked the diary 24 months to its floor. Three wrong theories
-      // (stale observer entries, short months, reach margins) died before the
-      // trace showed `y: 0` on all 25 calls.
-      if (now !== undefined) window.scrollBy({ top: now - was, behavior: 'instant' });
-    }
-    prepending = false;
+    await growAbove(() => (anchor ? agendaPlaceEl(anchor) : null), mutate, tick);
   }
   /* ── THE BOOK ENDS WHERE THE PLAN ENDS, BOTH WAYS (Marco, 2026-08-03) ──
      A collapsed chapter is ~36px, so blind growth in either direction
@@ -2316,11 +2301,12 @@
     }
   }
   /**
-   * The past's door: open history down to where it BEGINS. It briefly
+   * The months before (ADR-340 § 1: asked for by the reader going up near
+   * the top): open history down to where it BEGINS. It briefly
    * jumped blind to the 24-month floor — the mirror of the forward
    * treadmill, just in one gulp. Probing first means the quiet stretch
    * before the company's first-ever date is never loaded at all; nothing
-   * back there → the head line becomes the fact instead of the door.
+   * back there → the head line says so, as a fact.
    */
   async function loadAllEarlier() {
     if (pastExhausted) return;
@@ -2359,7 +2345,7 @@
       pastExhausted = true;
     } catch (err) {
       // A dead network is not «nothing further back»: no verdict, no
-      // uncaught rejection — the door stays and the pull can retry.
+      // uncaught rejection: going up again asks again.
       console.warn('[calendar] earlier probe failed:', err);
     } finally {
       probing = false;
@@ -2786,13 +2772,49 @@
     if (ymKey(mesTo) - ymKey(mesFrom) + 1 >= MONTH_SPAN_MAX) return;
     mesTo = addMonths(mesTo.year, mesTo.month, 1);
   }
-  /** The past's door in Month view: prepend one earlier month (sliding the cap if full) and jump to it. */
-  function prependMonth() {
-    const prev = addMonths(mesFrom.year, mesFrom.month, -1);
-    if (ymKey(mesTo) - ymKey(prev) + 1 > MONTH_SPAN_MAX) {
-      mesTo = addMonths(prev.year, prev.month, MONTH_SPAN_MAX - 1);
+  /* THE MONTH BEFORE COMES BY ITSELF (ADR-340 § 1): the reader goes up
+     near the top and the paper grows by one month above, the week on screen
+     held where it was (`growAbove`), the cap sliding when full. How far back
+     there is anything is looked up once per scope, as the Agenda does
+     (`probePlan` down to the floor): past the earliest planned day, or at
+     the floor, the head says there is nothing further back. The month's
+     rows are in hand before the paper grows, so it grows once, filled. */
+  let monthPast = $state<{ before: string; first: string | null } | null>(null);
+  $effect(() => {
+    void filterIds;
+    monthPast = null;
+  });
+  /** The probe's answer, while it still holds: «nothing before X» says nothing once the paper starts after X. */
+  let monthPastKnown = $derived(monthPast && (monthPast.first !== null || gridFrom <= monthPast.before) ? monthPast : null);
+  let monthNoEarlier = $derived(
+    gridFrom <= agendaFloorIso || (monthPastKnown !== null && (monthPastKnown.first === null || monthPastKnown.first >= gridFrom)),
+  );
+  async function monthEarlier() {
+    if (monthNoEarlier) return;
+    try {
+      if (!monthPastKnown) monthPast = { before: gridFrom, first: await probePlan(agendaFloorIso, addDaysIso(gridFrom, -1)) };
+      if (monthNoEarlier) return;
+      const prev = addMonths(mesFrom.year, mesFrom.month, -1);
+      const to = ymKey(mesTo) - ymKey(prev) + 1 > MONTH_SPAN_MAX ? addMonths(prev.year, prev.month, MONTH_SPAN_MAX - 1) : mesTo;
+      const weeks = monthSpanWeeks(prev, to);
+      const key = { from: addDaysIso(weeks[0]![0]!, -(TOUR_GAP_MAX + 2)), to: weeks[weeks.length - 1]![6]!, unresolved: scopeUnresolved, ...filterIds };
+      const feeds = gridFeedOptions(key);
+      await Promise.all([queryClient.prefetchQuery(feeds.performances), queryClient.prefetchQuery(feeds.dates)]);
+      const edge = document.querySelector('.cal__wkh')?.getBoundingClientRect().bottom ?? 0;
+      const week = [...document.querySelectorAll<HTMLElement>('.cal__grid .cal__wk')].find((w) => w.getBoundingClientRect().bottom > edge);
+      const mon = week?.dataset.mon;
+      await growAbove(
+        () => (mon ? document.querySelector(`.cal__grid .cal__wk[data-mon="${mon}"]`) : null),
+        () => {
+          mesFrom = prev;
+          mesTo = to;
+        },
+        tick,
+      );
+    } catch (err) {
+      // A dead network is no verdict: the reader going up asks again.
+      console.warn('[calendar] earlier month failed:', err);
     }
-    void showMonth(prev);
   }
   /** The month that holds the reader's eye: the title, the census, the
       address. Replaces the entry: scrolling is not a new page. */
@@ -2850,8 +2872,8 @@
     // scroll — the book goes back to its first-load shape: opened at
     // today, loaded history released, future back to the seed. The diary
     // sees its first day JUMP FORWARD (the one move loading can never
-    // make) and resets its own furniture: doors to defaults, the past's
-    // line hidden again.
+    // make) and resets its own furniture: doors to defaults, the months
+    // before offered again to the reader going up.
     // Folded, the book opens on the route's own Monday, so nothing grows above today after the jump (revisión 220, A3).
     const folded = routeDrawn;
     agendaFromIso = folded ? routeStart(todayIso) : todayIso;
@@ -3058,8 +3080,8 @@
     // Nothing appeared: the plan is finished that way, and the stop IS the
     // message — the press answers by showing it instead of doing nothing.
     if (step < 0 ? pastExhausted : agendaExhausted) {
-      const lines = document.querySelectorAll('.ag__end');
-      const line = step < 0 ? lines[0] : lines[lines.length - 1];
+      const ends = document.querySelectorAll('.ag__end');
+      const line = step < 0 ? document.querySelector('.ag__past') : ends[ends.length - 1];
       line?.scrollIntoView({ behavior: 'smooth', block: step < 0 ? 'start' : 'end' });
     }
   }
@@ -4082,8 +4104,9 @@
       shownMonth={ym}
       gaps={monthGaps}
       onReachEnd={growMonths}
-      onReachStart={prependMonth}
-      earlierLabel={t('planner.agenda_earlier', locale)}
+      onReachStart={monthNoEarlier ? undefined : monthEarlier}
+      loadingLabel={t('planner.agenda_loading', locale)}
+      noEarlierLabel={t('planner.agenda_no_earlier', locale)}
       {onMonthShown}
       performances={shownPerfs}
       dates={shownDates}
@@ -4134,7 +4157,6 @@
       stepsFoldLabel={(n) => `${n === 1 ? t('planner.steps_one', locale) : t('planner.steps_n', locale, { n })} ›`}
       onReachEnd={probePlanAhead}
       onReachStart={agendaFromIso <= agendaFloorIso || pastExhausted ? undefined : loadAllEarlier}
-      earlierLabel={t('planner.agenda_earlier', locale)}
       loadingLabel={t('planner.agenda_loading', locale)}
       noEarlierLabel={agendaFromIso <= agendaFloorIso || pastExhausted
         ? t('planner.agenda_no_earlier', locale)

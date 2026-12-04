@@ -44,6 +44,7 @@
   import { freeRuns } from '$lib/agenda-tramos';
   import { performanceMissing } from '$lib/record-missing';
   import { urgentClaim } from '$lib/signal.svelte';
+  import { watchEarlier } from '$lib/earlier-reach';
   import {
     firmClash,
     formatMonthLabel,
@@ -68,10 +69,11 @@
     gapShortLabel?: (nights: number) => string;
     /** The paper's foot came into view: the page adds a month. */
     onReachEnd?: () => void;
-    /** Door to the past at the top of the sheet: opens an earlier month. */
-    onReachStart?: () => void;
-    /** Label for the top earlier-months door («↑ meses anteriores»). */
-    earlierLabel?: string;
+    /** The month before, asked for when the reader goes up near the top (ADR-340 § 1). */
+    onReachStart?: () => void | Promise<void>;
+    /** «cargando…» while it comes; «nada más atrás» where nothing is before. */
+    loadingLabel?: string;
+    noEarlierLabel?: string;
     /** The month that holds the reader's eye changed (scrolling). */
     onMonthShown?: (m: { year: number; month: number }) => void;
     /**
@@ -126,7 +128,8 @@
     gapShortLabel = (n: number) => t('planner.month_gap_short', L, { n }),
     onReachEnd,
     onReachStart,
-    earlierLabel = t('planner.agenda_earlier', L),
+    loadingLabel = t('planner.agenda_loading', L),
+    noEarlierLabel,
     onMonthShown,
     dayBody,
     pick: pickWanted = null,
@@ -403,6 +406,24 @@
     };
   });
 
+  /* THE MONTH BEFORE COMES BY ITSELF (ADR-340 § 1, `$lib/earlier-reach`):
+     when the reader goes up and nears the top, never on opening, one at a
+     time; the page keeps the week on screen where it was. */
+  let pastLoading = $state(false);
+  async function fireEarlier() {
+    if (!onReachStart || pastLoading) return;
+    pastLoading = true;
+    try {
+      await onReachStart();
+    } finally {
+      pastLoading = false;
+    }
+  }
+  $effect(() => {
+    if (!gridEl || !onReachStart) return;
+    return watchEarlier(gridEl, () => void fireEarlier(), () => pastLoading);
+  });
+
   /* ON A PHONE THE MONTH OPENS ON THIS WEEK (ADR-231). */
   let openedOnToday = false;
   $effect(() => {
@@ -530,8 +551,12 @@
   aria-label={label}
   bind:this={gridEl}
 >
-  {#if onReachStart}
-    <button type="button" class="cal__earlier" data-testid="month-earlier" onclick={onReachStart}>{earlierLabel}</button>
+  <!-- The months before: one line of the same height, coming, done or
+       neither, so the weeks never move for it. A fact, not a door. -->
+  {#if onReachStart || noEarlierLabel}
+    <p class="cal__past" role="status" data-past={pastLoading ? 'loading' : onReachStart ? 'more' : 'none'} data-testid="month-past">
+      {#if pastLoading}{loadingLabel}{:else if !onReachStart}{noEarlierLabel}{/if}
+    </p>
   {/if}
   <!-- THE WEEKDAY AXIS NEVER GOES: there is no weekend wash by law (in this
        trade Saturday is the best working day), so the names are the reading. -->
@@ -812,24 +837,18 @@
     .cal__grid--loading {
       opacity: 0.6;
     }
-    .cal__earlier {
-      display: block;
-      inline-size: 100%;
-      padding-block: var(--space-xs);
-      border: 0;
-      background: none;
+    /* The months before: the line's own height, empty or not (no shift). */
+    .cal__past {
+      box-sizing: content-box;
+      block-size: 1lh;
+      margin: 0;
+      padding-block: var(--space-2xs);
       text-align: center;
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-l);
       text-transform: uppercase;
       color: var(--text-faint);
-      cursor: pointer;
-      transition: color var(--transition);
-    }
-    .cal__earlier:hover,
-    .cal__earlier:focus-visible {
-      color: var(--text-color);
     }
 
     /* THE AXIS STAYS, under the stuck title (Marco, 16-11): the page

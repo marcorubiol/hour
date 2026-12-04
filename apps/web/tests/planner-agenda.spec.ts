@@ -95,7 +95,10 @@ test.describe('the agenda (ADR-211)', () => {
       return route.continue();
     });
     await page.goto('/h/planner?view=agenda&scope=s:playwright');
-    await expect(page.locator('.ag [role="status"]')).toBeVisible({ timeout: 15_000 });
+    // The loading is said in words: the line above the rows keeps its place
+    // (and its `role="status"`) whether it is loading or not (ADR-340 § 1).
+    const loadingSaid = page.locator('.ag [role="status"]').filter({ hasText: /loading…|cargando…|carregant…|chargement…/ });
+    await expect(loadingSaid).toBeVisible({ timeout: 15_000 });
     for (let i = 0; i < 6; i++) {
       await expect(page.getByTestId('agenda-free')).toHaveCount(0);
       if (await page.locator('.cal__fail').isVisible()) break;
@@ -107,7 +110,7 @@ test.describe('the agenda (ADR-211)', () => {
     fail = false;
     await page.locator('.cal__fail').getByRole('button').click();
     await expect(page.locator('.cal__fail')).toHaveCount(0, { timeout: 15_000 });
-    await expect(page.locator('.ag [role="status"]')).toHaveCount(0, { timeout: 15_000 });
+    await expect(loadingSaid).toHaveCount(0, { timeout: 15_000 });
   });
 
   test('WHAT IS OPEN IS GREY, AMBER ONLY WITH HURRY, AND ONLY IN THE NEXT TWO WEEKS', async ({ page }) => {

@@ -80,6 +80,7 @@
   import { timedStages } from '$lib/pulse';
   import { primaryTripMode } from '$lib/travel-stage';
   import { appLocale, appLocaleTag, t, tradeFor, type Voice } from '$lib/i18n';
+  import { watchEarlier } from '$lib/earlier-reach';
 
   interface Props {
     /** Ordered ISO days across the whole agenda span (multi-month). */
@@ -125,9 +126,8 @@
     dayBody?: Snippet<[string]>;
     /** Scroll nears the foot → the page grows the list forward. */
     onReachEnd?: () => void;
-    /** The past, on request (the head's line and the overpull). */
+    /** The months before, asked for when the reader goes up near the top (ADR-340 § 1). */
     onReachStart?: () => void | Promise<void>;
-    earlierLabel?: string;
     loadingLabel?: string;
     noEarlierLabel?: string;
     /** The list's tail went quiet: the page looks ahead once. */
@@ -182,7 +182,6 @@
     dayBody,
     onReachEnd,
     onReachStart,
-    earlierLabel = t('planner.agenda_earlier', L),
     loadingLabel = t('planner.agenda_loading', L),
     noEarlierLabel,
     onPlanEnds,
@@ -518,19 +517,11 @@
     });
   }
 
-  /* `Now` RESETS THE LIST: the page snaps the span's start forward to today
-     (loading only ever moves it back), and the past's line hides again. */
-  let prevStart = '';
-  $effect(() => {
-    const start = days[0] ?? '';
-    if (prevStart && start > prevStart) earlierRevealed = false;
-    prevStart = start;
-  });
-
-  /* ── THE LIST LOADS FORWARDS BY ITSELF, AND BACKWARDS ON PURPOSE ──────
+  /* ── THE LIST GROWS FORWARDS AND BACKWARDS BY ITSELF ─────────────────
      One sentinel below the last line asks for another month 800px early.
-     Backwards is an ACT (ADR of 2026-08-02): the quiet line at the head, or
-     the overpull — already at the very top, a second deliberate pull. */
+     Backwards, the months before come when the reader goes up and nears the
+     top (ADR-340 § 1, `$lib/earlier-reach`): never on opening, one load at a
+     time, and the page keeps the reader's row in place. */
   let endSentinel = $state<HTMLElement>();
   const REACH_END = 800;
   function watch(el: HTMLElement | undefined, fire: (() => void) | undefined, reach: number) {
@@ -550,70 +541,20 @@
     return watch(endSentinel, onReachEnd, REACH_END);
   });
 
-  /* THE OVERPULL: the flick that arrives at the top does not count (its
-     momentum tail keeps emitting); a new gesture after a quiet gap arms it,
-     and the load fires when the wheel goes quiet — a wheel has no mouseup. */
-  const OVERPULL_PX = 120;
-  const GESTURE_GAP_MS = 160;
-  const RELEASE_QUIET_MS = 400;
-  let pullArmed = false;
-  let pullAcc = 0;
-  let lastPullAt = 0;
-  let pullTimer: ReturnType<typeof setTimeout> | undefined;
-  let earlierRevealed = $state(false);
-  let pullPending = $state(false);
-  let pullLoading = $state(false);
+  let listEl = $state<HTMLElement>();
+  let pastLoading = $state(false);
   async function fireEarlier() {
-    if (!onReachStart || pullLoading) return;
-    pullLoading = true;
+    if (!onReachStart || pastLoading) return;
+    pastLoading = true;
     try {
       await onReachStart();
     } finally {
-      pullLoading = false;
+      pastLoading = false;
     }
   }
   $effect(() => {
-    if (!onReachStart) return;
-    const release = () => {
-      if (!pullPending) return;
-      pullPending = false;
-      pullArmed = false;
-      pullAcc = 0;
-      void fireEarlier();
-    };
-    const onWheel = (e: WheelEvent) => {
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      const gap = performance.now() - lastPullAt;
-      lastPullAt = performance.now();
-      if (dy >= 0 || window.scrollY > 0) {
-        pullArmed = false;
-        pullAcc = 0;
-        if (pullPending) {
-          pullPending = false;
-          clearTimeout(pullTimer);
-        }
-        return;
-      }
-      if (!pullArmed) {
-        if (gap < GESTURE_GAP_MS) return;
-        pullArmed = true;
-        pullAcc = 0;
-        earlierRevealed = true;
-      } else if (gap > GESTURE_GAP_MS && !pullPending) {
-        pullAcc = 0;
-      }
-      pullAcc += -dy;
-      if (pullAcc >= OVERPULL_PX) pullPending = true;
-      if (pullPending) {
-        clearTimeout(pullTimer);
-        pullTimer = setTimeout(release, RELEASE_QUIET_MS);
-      }
-    };
-    window.addEventListener('wheel', onWheel, { passive: true });
-    return () => {
-      window.removeEventListener('wheel', onWheel);
-      clearTimeout(pullTimer);
-    };
+    if (!listEl || !onReachStart) return;
+    return watchEarlier(listEl, () => void fireEarlier(), () => pastLoading);
   });
 
   // ── LA RUTA: the Agenda folded (ADR-332 § 5) ─────────────────────────
@@ -1269,20 +1210,17 @@
   {/if}
 {/snippet}
 
-<div class="ag" class:ag--loading={loading} class:ag--bare={!marksShown} data-help-step="planner-agenda">
-  {#if onReachStart}
-    <button
-      type="button"
-      class="ag__earlier"
-      class:ag__earlier--in={earlierRevealed}
-      disabled={pullLoading}
-      onclick={() => void fireEarlier()}>{pullPending || pullLoading ? loadingLabel : earlierLabel}</button
-    >
-  {:else if noEarlierLabel}
-    <p class="ag__end">{noEarlierLabel}</p>
-  {/if}
-
-  {#if loading}
+<div class="ag" class:ag--loading={loading} class:ag--bare={!marksShown} data-help-step="planner-agenda" bind:this={listEl}>
+  <!-- The months before (ADR-340 § 1): one line of the same height whether
+       they are coming, there is nothing further back, or neither, so what
+       follows never moves for it. A fact, not a door. It also says the
+       window's own loading: a line of its own above the rows came and went
+       with each growth and threw the reader 53 px for a frame (Neon C2). -->
+  {#if onReachStart || noEarlierLabel}
+    <p class="ag__past" role="status" data-past={pastLoading ? 'loading' : onReachStart ? 'more' : 'none'} data-testid="agenda-past">
+      {#if pastLoading || loading}{loadingLabel}{:else if !onReachStart}{noEarlierLabel}{/if}
+    </p>
+  {:else if loading}
     <p class="ag__end" role="status">{loadingLabel}</p>
   {/if}
 
@@ -1451,31 +1389,18 @@
       color: var(--text-faint);
     }
 
-    /* «↑ earlier months»: the one way back on a phone (no wheel to overpull),
-       so it stays, quiet and tucked against what follows. */
-    .ag__earlier {
-      display: block;
-      inline-size: 100%;
-      margin-block-end: calc(-1 * var(--space-s));
+    /* The months before: the line's own height, empty or not (no shift). */
+    .ag__past {
+      box-sizing: content-box;
+      block-size: 1lh;
+      margin: 0 0 calc(-1 * var(--space-s));
       padding-block: var(--space-2xs);
-      border: 0;
-      background: none;
       text-align: center;
       font-family: var(--font-mono);
       font-size: var(--text-2xs);
       letter-spacing: var(--tracking-l);
       text-transform: uppercase;
       color: var(--text-faint);
-      cursor: pointer;
-      transition: color var(--transition);
-    }
-    .ag__earlier--in,
-    .ag__earlier:focus-visible,
-    .ag__earlier:hover {
-      color: var(--text-color);
-    }
-    .ag__earlier:disabled {
-      cursor: default;
     }
     .ag__end {
       margin: 0;

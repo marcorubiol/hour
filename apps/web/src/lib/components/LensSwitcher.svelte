@@ -13,9 +13,17 @@
    *
    * Links in a `nav`, not tabs: each one goes to another page, so it can open
    * in a new tab or be long-pressed on a phone (Desk review, móvil #7).
+   *
+   * Touching the lens on screen refreshes it (ADR-340 § 2): what is open over
+   * its door closes, else it goes up, else it refreshes (`$lib/lens-refresh`).
+   * The lens touched is the mark while it refreshes: a line runs under its
+   * word, where the eye already is, over nothing of the page's.
    */
-  import { createQuery } from '@tanstack/svelte-query';
+  import { onMount } from 'svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { page } from '$app/state';
+  import { afterNavigate, goto } from '$app/navigation';
+  import { doorBack, lensTap, refreshActive, refreshMark, watchReturn } from '$lib/lens-refresh.svelte';
   import { useLens, type Lens } from '$lib/stores/lens.svelte';
   import { appLocale, t } from '$lib/i18n';
   import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
@@ -48,6 +56,31 @@
   let active = $derived(routedLensOf(page.url.pathname));
 
   const pick = (view: Lens) => lens.set(view);
+  const again = t('lens.again', locale);
+
+  /* THE LENS ON SCREEN, TOUCHED AGAIN (ADR-340 § 2). What is open over its
+     door is read at the touch, from the address and the page (never kept
+     from a navigation this frame may have mounted after: the first touch
+     after opening the app is a touch like any other). */
+  const queryClient = useQueryClient();
+  let arrivedAt = 0;
+  afterNavigate(({ to, from }) => {
+    if ((to ? routedLensOf(to.url.pathname) : null) !== (from ? routedLensOf(from.url.pathname) : null)) arrivedAt = performance.now();
+  });
+  onMount(() => watchReturn(queryClient, locale));
+  function touchedAgain(e: MouseEvent, id: Lens) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const back = doorBack(id, new URL(location.href), (href) => void goto(href));
+    const act = lensTap({ atDoor: !back, scrollY: window.scrollY, sinceArrival: performance.now() - arrivedAt });
+    if (act === 'door') back?.();
+    else if (act === 'up') window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    else if (act === 'refresh') void refreshActive(queryClient, locale, true);
+  }
+  const onLens = (e: MouseEvent, id: Lens) => {
+    if (active === id) touchedAgain(e, id);
+    pick(id);
+  };
 </script>
 
 <nav class="lensswitch-wrap" aria-label={t('lens.nav_aria', locale)} data-testid="lens-nav">
@@ -56,7 +89,10 @@
     class="lensswitch__home"
     class:is-on={active === 'desk'}
     aria-current={active === 'desk' ? 'page' : undefined}
-    onclick={() => pick('desk')}
+    aria-describedby={active === 'desk' ? 'lens-again' : undefined}
+    title={active === 'desk' ? again : undefined}
+    data-refreshing={active === 'desk' && refreshMark.on ? '' : undefined}
+    onclick={(e) => onLens(e, 'desk')}
   >
     <span class="lensswitch__word">{t('lens.desk', locale)}</span>
   </a>
@@ -68,16 +104,23 @@
       <a
         href="/h/{v.id}"
         aria-current={active === v.id ? 'page' : undefined}
+        aria-describedby={active === v.id ? 'lens-again' : undefined}
+        title={active === v.id ? again : undefined}
+        data-refreshing={active === v.id && refreshMark.on ? '' : undefined}
         class:is-on={active === v.id}
         class:is-reserved={v.id === 'books' && moneyPending}
         aria-hidden={v.id === 'books' && moneyPending ? 'true' : undefined}
         tabindex={v.id === 'books' && moneyPending ? -1 : undefined}
-        onclick={() => pick(v.id)}
+        onclick={(e) => onLens(e, v.id)}
       >
         <span class="lensswitch__word">{v.label}</span>
       </a>
     {/each}
   </div>
+  <!-- What touching the lens on screen does, said to a screen reader (and,
+       on a desk, the pointer's quiet title); and what the refresh did. -->
+  <span id="lens-again" class="visually-hidden">{again}</span>
+  <p class="visually-hidden" aria-live="polite" data-testid="refresh-said">{refreshMark.said}</p>
 </nav>
 
 <style>
@@ -145,6 +188,43 @@
   .lensswitch a.is-on {
     background: var(--text-color);
     color: var(--bg);
+  }
+
+  /* THE REFRESH'S MARK (ADR-340 § 2): while the lens touched asks again, a
+     line runs under its word, in the word's own ink. It sits in the bar, so
+     no header of a page covers it and it covers nothing of the page. */
+  .lensswitch__word {
+    position: relative;
+  }
+  [data-refreshing] .lensswitch__word::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 0;
+    block-size: var(--line);
+    background: linear-gradient(currentColor, currentColor) no-repeat;
+    background-size: var(--refresh-run) 100%;
+    animation: lens-refresh var(--duration-spin) var(--ease-gentle) infinite alternate;
+  }
+  @keyframes lens-refresh {
+    from {
+      background-position: 0 0;
+    }
+    to {
+      background-position: 100% 0;
+    }
+  }
+  /* Reduced motion: the whole line, breathing, instead of running. */
+  @keyframes lens-refresh-still {
+    to {
+      opacity: 0.3;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    [data-refreshing] .lensswitch__word::after {
+      background-size: 100% 100%;
+      animation-name: lens-refresh-still;
+    }
   }
 
   /* Wide, the rail's cut (64rem, $lib/breakpoints). A tablet with the rail beside it: the bar is narrower than the four
@@ -222,6 +302,13 @@
     .is-on .lensswitch__word {
       color: var(--text-color);
       border-block-end-color: var(--text-color);
+    }
+    /* Refreshing, the word's own rule is the line that runs. */
+    .is-on[data-refreshing] .lensswitch__word {
+      border-block-end-color: transparent;
+    }
+    [data-refreshing] .lensswitch__word::after {
+      inset-block-end: calc(-1 * var(--line));
     }
   }
 </style>

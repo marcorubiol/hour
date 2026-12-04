@@ -68,6 +68,11 @@ describe('AgendaList', () => {
     expect(q(container, 'agenda-free')).toHaveLength(0);
     expect(container.querySelector('[role="status"]')?.textContent).toContain('cargando…');
   });
+  it('con los meses anteriores a mano, la carga se dice en su línea de altura fija, no en otra que entra y sale (Neon C2)', () => {
+    const { container } = mount({ ...holes, loading: true, onReachStart: () => {} });
+    expect(container.querySelectorAll('[role="status"]')).toHaveLength(1);
+    expect(q(container, 'agenda-past')[0]?.textContent).toContain('cargando…');
+  });
 
   const TODAY = '2026-12-03';
   const tourA = [perf('2026-12-05', 'València'), perf('2026-12-06', 'València'), perf('2026-12-07', 'Alacant')];

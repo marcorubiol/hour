@@ -518,16 +518,15 @@ test.describe('the diary', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
   /**
-   * A PULL IS ONLY HEARD ON A DIARY AT REST.
+   * GOING UP IS ONLY HEARD ON A DIARY AT REST.
    *
    * The diary has two loaders and ONE latch: the look-ahead (which runs on
    * its own as soon as the book opens and its tail is in reach) and the
-   * past's door. While the look-ahead holds the latch, a pull at the top is
-   * dropped without a word: the door says «loading…» for a beat and goes
-   * back to «earlier months». The old flat sleeps (1.2 s after the load,
-   * then 0.4 s of release quiet) happened to outlast the look-ahead on a
-   * fast day, and lost the race on a slow one. Seen here with every API
-   * call delayed 800 ms: one red in three, door idle, nothing loaded.
+   * months before (ADR-340 § 1). While the look-ahead holds the latch, going
+   * up at the top used to be dropped without a word. The old flat sleeps
+   * (1.2 s after the load, then 0.4 s of release quiet) happened to outlast
+   * the look-ahead on a fast day, and lost the race on a slow one. Seen here
+   * with every API call delayed 800 ms: one red in three, nothing loaded.
    *
    * So the gesture waits for the look-ahead's answer, which the page prints:
    * the book's last line becomes «nothing more planned». That is a fact
@@ -643,16 +642,19 @@ test.describe('the diary', () => {
     // came: «scrolling up loaded nothing», red in 6.4 s, green alone.
     // Reproduced by delaying each API call 800 ms: red twice out of two.
     //
-    // The answer is visible. `.ag__earlier` is the past's door; once the
-    // pull has been served the page knows nothing lies further back, and
-    // the door is not drawn at all. Its leaving is also AFTER the anchoring
-    // correction, so the scroll position read below is the settled one.
-    const door = page.locator('.ag__earlier');
-    await expect(door, 'the diary has no door to the past').toHaveCount(1);
+    // The answer is visible. There is no door (ADR-340 § 1): the head's
+    // line says whether more lies before (`data-past`), and once going up
+    // has been served the page knows nothing lies further back and says so.
+    // That is also AFTER the anchoring correction, so the scroll position
+    // read below is the settled one.
+    const past = page.getByTestId('agenda-past');
+    await expect(past, 'the diary offers no past').toHaveAttribute('data-past', 'more');
     await lookAheadAnswered(page);
+    // Opening, and coming back to the top, asked for nothing: only going up does.
+    await expect(past).toHaveAttribute('data-past', 'more');
     await page.mouse.move(640, 300); // inside the 540 px window
     await page.mouse.wheel(0, -600);
-    await expect(door, 'the pull was never answered').toHaveCount(0, { timeout: 0 });
+    await expect(past, 'going up was never answered').toHaveAttribute('data-past', 'none', { timeout: 0 });
 
     // Counted against the first day the diary opened with, not against the
     // total: the tail grows on its own (the look ahead) and is not this
@@ -680,14 +682,14 @@ test.describe('the diary', () => {
     await plantDiary(page, [0, -1, -2, -3, -4, -5, -6, 20, 21, 22, 23, 24, 25]);
     await planner(page, 'agenda');
     // History first, then `Now`: the journey only exists once the past has
-    // been loaded. Waited on as the door closing (see the law above), not on
+    // been loaded. Waited on as the head saying nothing is further back (see the law above), not on
     // a 1.5 s sleep that a slow pull outlasts.
-    const door = page.locator('.ag__earlier');
-    await expect(door, 'the diary has no door to the past').toHaveCount(1);
+    const past = page.getByTestId('agenda-past');
+    await expect(past, 'the diary offers no past').toHaveAttribute('data-past', 'more');
     await lookAheadAnswered(page);
     await page.mouse.move(800, 500);
     await page.mouse.wheel(0, -600);
-    await expect(door, 'the pull was never answered').toHaveCount(0, { timeout: 0 });
+    await expect(past, 'going up was never answered').toHaveAttribute('data-past', 'none', { timeout: 0 });
     await page.click('.cal__now:not(.cal__whoout)');
     const measure = () =>
       page.evaluate(() => {
