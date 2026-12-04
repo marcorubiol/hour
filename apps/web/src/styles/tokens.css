@@ -264,10 +264,9 @@
        smaller than that, such as the «i» of a concept (14 px). Its reach
        grows by a ring of nothing, never by the drawing. */
     --pointer-target: 24px;
-    /* PULL TO REFRESH (the phone's frame, PullRefresh.svelte): how far the
-       mark travels before letting go refreshes, and the mark itself. */
-    --pull-threshold: 4.5rem;
-    --pull-mark: 1.25rem;
+    /* THE REFRESH'S MARK (RefreshMark.svelte, ADR-340): the ring that comes
+       down from under the bar while touching the lens refreshes it. */
+    --refresh-mark: 1.25rem;
 
     --today-ink: var(--text-color);
     --today-weight: 600;

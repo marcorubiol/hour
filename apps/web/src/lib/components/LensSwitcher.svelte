@@ -13,9 +13,15 @@
    *
    * Links in a `nav`, not tabs: each one goes to another page, so it can open
    * in a new tab or be long-pressed on a phone (Desk review, móvil #7).
+   *
+   * Touching the lens on screen refreshes it (ADR-340 § 2): back to its door
+   * if something moved it, else up, else refresh (`$lib/lens-refresh`).
    */
-  import { createQuery } from '@tanstack/svelte-query';
+  import { tick } from 'svelte';
+  import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { page } from '$app/state';
+  import { afterNavigate } from '$app/navigation';
+  import { lensTap, refreshActive } from '$lib/lens-refresh.svelte';
   import { useLens, type Lens } from '$lib/stores/lens.svelte';
   import { appLocale, t } from '$lib/i18n';
   import { moneyAccessAnyQueryOptions } from '$lib/bolo-queries';
@@ -48,6 +54,35 @@
   let active = $derived(routedLensOf(page.url.pathname));
 
   const pick = (view: Lens) => lens.set(view);
+
+  /* THE LENS ON SCREEN, TOUCHED AGAIN (ADR-340 § 2). Its door is where it
+     settles when reached by its own address (the Planner writes the drawing
+     it opened); a view, a day, a record or a filter since moves it off. */
+  const queryClient = useQueryClient();
+  const here = () => location.pathname + location.search;
+  let door: string | null = null;
+  let arrivedAt = 0;
+  afterNavigate(({ to, from }) => {
+    const now = to ? routedLensOf(to.url.pathname) : null;
+    if (now !== (from ? routedLensOf(from.url.pathname) : null)) {
+      arrivedAt = performance.now();
+      door = null;
+    }
+    if (now && to && to.url.search === '' && to.url.hash === '') void tick().then(() => (door = here()));
+  });
+  function touchedAgain(e: MouseEvent) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const act = lensTap({ atDoor: door === here(), scrollY: window.scrollY, sinceArrival: performance.now() - arrivedAt });
+    // Back to its door: the link goes there, as it always did.
+    if (act === 'door') return;
+    e.preventDefault();
+    if (act === 'up') window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    else if (act === 'refresh') void refreshActive(queryClient, locale, true);
+  }
+  const onLens = (e: MouseEvent, id: Lens) => {
+    if (active === id) touchedAgain(e);
+    pick(id);
+  };
 </script>
 
 <nav class="lensswitch-wrap" aria-label={t('lens.nav_aria', locale)} data-testid="lens-nav">
@@ -56,7 +91,8 @@
     class="lensswitch__home"
     class:is-on={active === 'desk'}
     aria-current={active === 'desk' ? 'page' : undefined}
-    onclick={() => pick('desk')}
+    aria-describedby={active === 'desk' ? 'lens-again' : undefined}
+    onclick={(e) => onLens(e, 'desk')}
   >
     <span class="lensswitch__word">{t('lens.desk', locale)}</span>
   </a>
@@ -68,16 +104,19 @@
       <a
         href="/h/{v.id}"
         aria-current={active === v.id ? 'page' : undefined}
+        aria-describedby={active === v.id ? 'lens-again' : undefined}
         class:is-on={active === v.id}
         class:is-reserved={v.id === 'books' && moneyPending}
         aria-hidden={v.id === 'books' && moneyPending ? 'true' : undefined}
         tabindex={v.id === 'books' && moneyPending ? -1 : undefined}
-        onclick={() => pick(v.id)}
+        onclick={(e) => onLens(e, v.id)}
       >
         <span class="lensswitch__word">{v.label}</span>
       </a>
     {/each}
   </div>
+  <!-- What touching the lens on screen does, said to a screen reader. -->
+  <span id="lens-again" class="visually-hidden">{t('lens.again', locale)}</span>
 </nav>
 
 <style>
