@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **El raíl habla como la Agenda y el sol va en «Sala», 04-12** (ADR-343; en producción desde el 04-12, `3836fb0a`; sin migración): «Siguiente» en el raíl dice la ciudad (se desvanece si no cabe), la marca, qué es y el día, y una sola hora antes («estás a las 15h30»), sin la sala ni horas repetidas; en la hoja de la función, «Al aire libre» y el sol están en el detalle de «Sala», que lo dice en su casilla, y ya no aprietan la ficha.
+
 - **En la Agenda las ausencias se ven siempre, 04-12** (tarea 222; ADR-339; en producción desde el 04-12, `3833dd4e`; sin migración): abierta o plegada, la Agenda enseña las ausencias sin pedirlas y no lleva el botón «Quién falta»; en el Mes y el Tablero siguen siendo una capa que se enciende, y Calma las quita todas.
 
 - **Hoy en el móvil, 04-12** (ADR-341; en producción desde el 04-12, `3833dd4e`; sin migración): en «Lo que viene» la fecha abre el día y cada función o fecha su ficha (antes toda la tarjeta llevaba al Día del Planificador); en el raíl, el día y la convocatoria de lo siguiente ya no se salen por el borde.
