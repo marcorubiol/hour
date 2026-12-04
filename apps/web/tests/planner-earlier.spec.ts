@@ -36,11 +36,24 @@ async function openView(page: Page, v: View) {
   await waitForLoaded(page);
 }
 
-/** Going up: a wheel on a desk, a finger drawn down on a phone. */
+/**
+ * Going up: a wheel on a desk, a finger drawn down on a phone. The finger
+ * then rests on the glass until the past is in (`slowPast`): a finger still
+ * moving moves the row itself, 10 to 12 px a frame, and that is the reader's
+ * scroll, not a jump; resting, whatever the row does on the frame the paper
+ * grows is the growth's.
+ */
 async function goUp(page: Page, phone: boolean) {
   if (phone) {
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', { x: 195, y: 400, yDistance: 300, gestureSourceType: 'touch', speed: 1200 });
+    const at = (y: number) => [{ x: 195, y }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(400) });
+    for (let y = 412; y <= 640; y += 12) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(y) });
+      await page.waitForTimeout(16);
+    }
+    await page.waitForTimeout(1_500);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await cdp.detach();
   } else {
     await page.mouse.move(640, 450);
@@ -84,10 +97,32 @@ async function moveOnGrowth(page: Page, row: string, up: () => Promise<void>): P
   return { growth: growth ?? 0, after };
 }
 
-/** The Month's and the window's own reads of performances, which a load of the past asks once. */
-const isLoad = (u: string) => /\/api\/performances\?/.test(u) && u.includes('rosters=1');
+const floorIso = () => addDays(new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' }), -7);
+
+/** The past's reads come slower than a finger: on a local server they land inside the gesture. */
+async function slowPast(page: Page) {
+  await page.route(
+    (u) => /\/api\/(performances|dates|availability)\?/.test(u.pathname + u.search) && (u.searchParams.get('from') ?? '9999') < floorIso(),
+    async (route) => {
+      await new Promise((r) => setTimeout(r, 700));
+      await route.continue();
+    },
+  );
+}
+
+/**
+ * A load of the past: the Month's and the window's own read of performances
+ * (asked once per load) reaching before where the view opens, a week back
+ * from today. The same read reaching forwards (the paper growing below, the
+ * look ahead) is not the past.
+ */
+const isLoad = (u: string) => {
+  const q = new URL(u).searchParams;
+  return /\/api\/performances\?/.test(u) && q.get('rosters') === '1' && (q.get('from') ?? '9999') < floorIso();
+};
 
 async function run(page: Page, v: View, phone: boolean) {
+  if (phone) await slowPast(page);
   await openView(page, v);
   const past = page.getByTestId(v.name === 'month' ? 'month-past' : 'agenda-past');
   const asked: string[] = [];
@@ -201,7 +236,7 @@ test.describe('the months before arrive by themselves (ADR-340 § 1)', () => {
     };
     const n0 = loads.length;
     await up();
-    expect(loads.length - n0, 'the page moved by itself asked for the past').toBe(0);
+    expect(loads.slice(n0), 'the page moved by itself asked for the past').toEqual([]);
     await page.mouse.move(1430, 450);
     await page.mouse.down();
     await up();
