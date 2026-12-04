@@ -3,7 +3,7 @@
  * el choque una vez, y qué ausencias salen según la vista.
  */
 import { describe, expect, test } from 'vitest';
-import { dayOpen, type DayAbsenceIn, type DayOpenInput } from './day-open';
+import { dayOpen, dayStepsShown, type DayAbsenceIn, type DayOpenInput } from './day-open';
 import { dualTime } from './datetime';
 import { t } from './i18n';
 import type { ClashVM, DateEvent, PerformanceEvent, SlipContext, SlipKind } from './month-events';
@@ -241,12 +241,36 @@ describe('dayOpen: the doors (ADR-342 § 4)', () => {
   test('the road sheet of the show, and the tour in the voice of content', () => {
     const tour = { t: 'tour', key: 'line:l1', name: 'Gira d\'hivern', projectId: 'pr-vr', first: '2026-12-17', last: '2026-12-21', parts: [], cities: ['Balma'], marks: [] } as PlanTour;
     const { doors } = open({ tour, tourHref: '/h/cia/project/vol-ras/line/gira' });
-    expect(doors[0]).toMatchObject({ label: 'Hoja de ruta', sub: null });
+    // The wrap after the show is not drawn: the road sheet says it keeps it.
+    expect(doors[0]).toMatchObject({ label: 'Hoja de ruta', sub: '1 momento más' });
     expect(doors[1]).toEqual({ key: 'tour:line:l1', label: 'Gira d\'hivern', sub: 'd17 a d21', href: '/h/cia/project/vol-ras/line/gira' });
+  });
+
+  test('the road sheet says how many moments of the running order the day leaves out (revisión 234, B1)', () => {
+    const long = show({
+      schedule: [
+        { kind: 'load_in', label: null, at: at('10:00'), ends_at: null },
+        { kind: 'soundcheck', label: null, at: at('17:30'), ends_at: null },
+        { kind: 'dinner', label: null, at: at('19:00'), ends_at: null },
+        { kind: 'start', label: null, at: at('20:30'), ends_at: null },
+        { kind: 'wrap', label: null, at: at('23:00'), ends_at: null },
+      ],
+    } as Partial<PerformanceEvent>);
+    expect(open({ performances: [long] }).doors[0].sub).toBe('3 momentos más');
+    expect(open({ performances: [show({ schedule: [] })] }).doors[0].sub).toBeNull();
   });
 
   test('a tour that is no line is named by its cities', () => {
     const tour = { t: 'tour', key: 'project:pr-vr', name: 'Vol Ras', projectId: 'pr-vr', first: '2026-12-17', last: '2026-12-21', parts: [], cities: ['Balma'], marks: [] } as PlanTour;
     expect(open({ tour, tourHref: '/x' }).doors[1].label).toBe('Gira de Balma');
+  });
+});
+
+describe('dayStepsShown: the steps of the open day never bury its note (revisión 234, B1)', () => {
+  test('up to three, all of them; with more, the first two and how many wait', () => {
+    expect(dayStepsShown([])).toEqual({ shown: [], more: 0 });
+    expect(dayStepsShown([1, 2, 3])).toEqual({ shown: [1, 2, 3], more: 0 });
+    expect(dayStepsShown([1, 2, 3, 4])).toEqual({ shown: [1, 2], more: 2 });
+    expect(dayStepsShown(Array.from({ length: 17 }, (_, i) => i))).toEqual({ shown: [0, 1], more: 15 });
   });
 });

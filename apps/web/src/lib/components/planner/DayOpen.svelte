@@ -41,11 +41,18 @@
 
   const FADE = { duration: typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180 };
   let empty = $derived(vm.rows.length === 0 && vm.aways.length === 0);
+  /* Nothing to say in the hour column (a day off alone): the column goes, the row does not hang to the right. */
+  let bare = $derived(vm.rows.every((r) => !r.at && !r.atWord));
 </script>
 
 <!-- Another day changes in the same card: its content fades in, so the change is seen. -->
+<!-- An absence in the voice of content (revisión 234, C1): who, then until when; an option leans. -->
+{#snippet away(a: DayAbsenceIn)}
+  <span class="do__door-w" class:guess={a.tentative}>{a.who} <span class="do__door-sub">{a.rest}</span></span>
+{/snippet}
+
 {#key iso}
-  <article class="do" data-testid="day-open" data-day={iso} in:fade={FADE}>
+  <article class="do" class:do--bare={bare} data-testid="day-open" data-day={iso} in:fade={FADE}>
     <header class="do__head">
       <span class="do__n">{Number(iso.slice(8, 10))}</span>
       <span class="do__dm"
@@ -58,7 +65,7 @@
 
     {#each vm.rows as r (r.key)}
       <div class="do__row" class:do__row--step={r.step} class:do__row--clash={Boolean(r.clash)} data-testid="day-open-row">
-        <span class="do__at" class:guess={r.leans} class:do__at--word={!r.at}>{r.at ?? r.atWord ?? ''}{#if r.at && r.leans}?{/if}</span>
+        {#if !bare}<span class="do__at" class:guess={r.leans} class:do__at--word={!r.at}>{r.at ?? r.atWord ?? ''}{#if r.at && r.leans}?{/if}</span>{/if}
         <span class="do__main">
           {#if r.href}
             <a class="do__what do__what--door hit" href={r.href}
@@ -98,13 +105,10 @@
           class="do__door do__away hit"
           data-testid="day-away-edit"
           onclick={() => onAway(a)}
-          ><span class="away-line" class:away-line--tent={a.tentative}><span class="away-line__who">{a.who}</span>{' '}{a.rest}</span><span
-            class="do__go"
-            aria-hidden="true">›</span
-          ></button
+          >{@render away(a)}<span class="do__go" aria-hidden="true">›</span></button
         >
       {:else}
-        <p class="do__door do__away"><span class="away-line" class:away-line--tent={a.tentative}><span class="away-line__who">{a.who}</span>{' '}{a.rest}</span></p>
+        <p class="do__door do__away">{@render away(a)}</p>
       {/if}
     {/each}
 
@@ -132,6 +136,8 @@
       background: var(--bg-ultra-light);
       color: var(--text-color);
       min-inline-size: 0;
+      /* The face's ring is cut from this paper, not the page's (rule 7). */
+      --avatar-paper: var(--bg-ultra-light);
     }
     /* Rule 8: the big number, the day and the month beside it. */
     .do__head {
@@ -198,6 +204,9 @@
       align-items: baseline;
       min-block-size: var(--day-open-row);
       padding-block: var(--space-xs);
+    }
+    .do--bare .do__row {
+      grid-template-columns: minmax(0, 1fr);
     }
     .do__at {
       font-family: var(--font-mono);
@@ -277,6 +286,19 @@
       color: inherit;
       text-decoration: none;
     }
+    /* On a finger, each act of the clash is a real 44 px box (revisión 234, B2):
+       its reach never reaches into «Hoja de ruta» below, nor its neighbour. */
+    @media (pointer: coarse) {
+      .do__clash {
+        row-gap: 0;
+      }
+      .do__clash-who,
+      .do__clash-fix {
+        display: inline-flex;
+        align-items: center;
+        min-block-size: var(--touch-target);
+      }
+    }
     .do__clash-fix:hover,
     .do__clash-who:hover {
       color: var(--signal-clash-strong);
@@ -303,7 +325,7 @@
     }
     a.do__door:hover,
     a.do__door:hover .do__go,
-    button.do__door:hover .away-line__who,
+    button.do__door:hover .do__door-w,
     button.do__door:hover .do__go {
       color: var(--heading-color);
     }

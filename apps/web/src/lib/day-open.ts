@@ -116,6 +116,15 @@ export interface DayOpenInput extends DayWordsCtx {
   dateHref: (id: string) => string | null;
 }
 
+/**
+ * Los pasos que esperan al día (ADR-138 § 6) en su ficha: hasta tres, todos;
+ * con más, los dos primeros (vienen por urgencia) y «N pasos más», que lleva al
+ * día entero. La nota del día no se entierra bajo una lista (revisión 234, B1).
+ */
+export function dayStepsShown<T>(steps: readonly T[]): { shown: T[]; more: number } {
+  return steps.length <= 3 ? { shown: [...steps], more: 0 } : { shown: steps.slice(0, 2), more: steps.length - 2 };
+}
+
 const cap = (s: string) => (s ? s[0]!.toLocaleUpperCase() + s.slice(1) : s);
 const clean = (s: string | null | undefined) => (s && s.trim() ? s.trim() : null);
 
@@ -280,7 +289,10 @@ export function dayOpen(o: DayOpenInput): DayOpenVM {
     const perf = perfById.get(r.refId)!;
     const href = performanceSlip(perf, o.slipCtx).href;
     if (!href) continue;
-    doors.push({ key: `rs:${perf.id}`, label: t('roadsheet.title', locale), sub: perfRows.length > 1 ? r.phrase.place : null, href });
+    // What the day does not show of its running order, the road sheet says it keeps (revisión 234, B1).
+    const more = points.filter((p) => p.ref.of === 'performance' && p.ref.id === perf.id && !kept.includes(p)).length;
+    const sub = [perfRows.length > 1 ? r.phrase.place : null, more > 0 ? t(more === 1 ? 'planner.day_moments_more_one' : 'planner.day_moments_more_n', locale, { n: more }) : null];
+    doors.push({ key: `rs:${perf.id}`, label: t('roadsheet.title', locale), sub: sub.filter(Boolean).join(' · ') || null, href });
   }
   if (o.tour && o.tourHref) {
     const label = o.tour.key.startsWith('line:') && o.tour.name ? o.tour.name : t('planner.day_tour_of', locale, { cities: o.tour.cities.join(', ') });

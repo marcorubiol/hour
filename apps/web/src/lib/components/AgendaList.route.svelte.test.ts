@@ -8,7 +8,7 @@
 import { QueryClient } from '@tanstack/svelte-query';
 import { fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { tick } from 'svelte';
+import { createRawSnippet, tick } from 'svelte';
 import AgendaList from './AgendaList.svelte';
 import type { BlackoutBandVM, ClashVM, DateEvent, PerformanceEvent } from '$lib/month-events';
 
@@ -91,6 +91,14 @@ describe('AgendaList plegada: la Ruta', () => {
     expect(r.querySelector('.rt__seg--clash')).not.toBeNull();
     expect(r.querySelector('[data-testid="route-clash"]')?.textContent).toContain('Pau Serra');
     expect(q(container, 'route-away')).toHaveLength(0);
+  });
+
+  it('con el día abierto, su fila calla la frase del choque y guarda el cerco: el choque, una vez (revisión 234, B3)', () => {
+    const dayBody = createRawSnippet((day: () => string) => ({ render: () => `<p>${day()}</p>` }));
+    const { container } = mount({ ...base, clashesByDay: new Map([['2026-12-19', [clash]]]), openDay: '2026-12-19', onDayOpen: () => {}, dayBody });
+    const r = row(container, '2026-12-19');
+    expect(r.querySelector('.rt__seg--clash')).not.toBeNull();
+    expect(r.querySelector('[data-testid="route-clash"]')).toBeNull();
   });
 
   it('con «Quién falta», la raya junto a la línea sus días y el nombre donde empieza, sin cara (regla 7)', () => {

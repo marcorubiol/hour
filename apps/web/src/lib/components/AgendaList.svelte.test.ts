@@ -155,6 +155,18 @@ describe('AgendaList', () => {
     expect(open[0]!.getAttribute('data-day')).toBe('2026-12-12');
   });
 
+  it('el día abierto va bajo la fila de su día, dentro de la ficha, con su día marcado; su fila calla el choque (revisión 234, C4)', () => {
+    const dayBody = createRawSnippet((day: () => string) => ({ render: () => `<p>${day()}</p>` }));
+    const { container } = mount({ ...base, todayIso: '2026-12-16', clashesByDay: new Map([['2026-12-19', [clash]]]), openDay: '2026-12-19', onDayOpen: () => {}, dayBody });
+    const open = q(container, 'agenda-day')[0]!;
+    const li = open.closest('li')!;
+    expect(li.closest('[data-testid="agenda-stop"]')).not.toBeNull();
+    const before = li.previousElementSibling!;
+    expect(before.getAttribute('data-day')).toBe('2026-12-19');
+    expect(before.classList.contains('ag-row--open')).toBe(true);
+    expect(before.querySelector('[data-testid="agenda-clash"]')).toBeNull();
+  });
+
   it('la compañía cerrada se dice siempre', () => {
     const closed: BlackoutBandVM = { id: 'c1', from: '2026-12-24', to: '2026-12-29', company: true, tentative: false, label: 'cia' };
     const { container } = mount({ ...base, blackouts: [closed], showAbsences: false });

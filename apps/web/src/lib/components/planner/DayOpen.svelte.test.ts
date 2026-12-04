@@ -95,4 +95,18 @@ describe('DayOpen', () => {
     expect(getByTestId('day-open-empty').textContent).toBe('Nada en este día.');
     expect(getAllByTestId('day-open-door')[0].textContent).toContain('›');
   });
+
+  it('an absence reads in the voice of content, one space before its «hasta» (revisión 234, C1)', () => {
+    const { getByTestId } = mount({ rows: [], doors: [], aways: [pau] });
+    const away = getByTestId('day-away-edit');
+    expect(away.querySelector('.away-line')).toBeNull();
+    expect(away.textContent).toBe('Pau Serra · no disponible hasta sáb 19 dic›');
+  });
+
+  it('a day with nothing in its hour column (a day off alone) draws no column (revisión 234, F2)', () => {
+    const off = row({ at: null, atWord: null, phrase: { kind: 'Día libre', place: null } });
+    expect(mount({ rows: [off], doors: [], aways: [] }).container.querySelector('.do__at')).toBeNull();
+    cleanup();
+    expect(mount({ rows: [off, row({ key: 'r2' })], doors: [], aways: [] }).container.querySelectorAll('.do__at')).toHaveLength(2);
+  });
 });

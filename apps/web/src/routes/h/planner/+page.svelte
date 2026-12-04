@@ -3960,6 +3960,7 @@
           onDelete={deleteNote}
           next={[]}
           steps={stepVMsByDay.get(iso) ?? []}
+          moreWord={(n) => t('planner.day_steps_more', locale, { n })}
           stepsWord={t('planner.steps', locale)}
           privateWord={t('planner.note_private', locale)}
           placeholder={t('planner.day_note_for', locale, { day: shortDayOf(iso) })}

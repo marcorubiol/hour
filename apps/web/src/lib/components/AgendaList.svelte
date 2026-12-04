@@ -805,7 +805,8 @@
         }),
         arrive: m?.t === 'stop' && line.arrive[i]! > 0,
         say,
-        clash,
+        // The clash is said once (ADR-342 § 2): with its day open, the open day says it; the rule stays.
+        clash: dayBody && openDay === f.day ? null : clash,
         hot: hot ? { text: t('desk.due_due', L), urgent: true } : null,
         awayNames: aways.flatMap((lane) => {
           const a = lane[i];
@@ -996,6 +997,8 @@
             {#if isOption(row)}{@render decide(row, Boolean(miss?.words.some((w) => w.urgent && urgent.holds)))}{/if}
           </li>
         {/each}
+        <!-- The open day right under its row, inside the ficha (revisión 234, C4). -->
+        {#if dayBody && openDay === day}<li class="ag-stop__open">{@render opened(day)}</li>{/if}
       {/each}
     </ul>
     {#if notes}
@@ -1004,7 +1007,6 @@
       >
     {/if}
   </article>
-  {#each byDay as { day } (day)}{@render opened(day)}{/each}
 {/snippet}
 
 <!-- The thread of the trip (ADR-332 § 1): its mode, its day, its hour;
@@ -1124,7 +1126,7 @@
       {@const tripAt = trip?.row ? hourOf(trip.row) : null}
       {@const miss = main.kind === 'perf' ? missingOf?.(main.perf) : undefined}
       {@const hot = miss?.words.find((w) => w.urgent && urgent.holds)}
-      {@const clash = rowClash(main)}
+      {@const clash = dayBody && openDay === main.day ? null : rowClash(main)}
       {@const lean = held(main.slip)}
       {@const isOpen = openDay !== null && holds(stop, openDay)}
       <button
@@ -1612,6 +1614,12 @@
     }
     .ag-stop:has(.ag-row--open) {
       border-color: var(--text-color);
+    }
+    /* The open day's row: its day underlined, as the Month underlines its number. */
+    .ag-row--open .ag-row__day:not(:empty) {
+      justify-self: start;
+      color: var(--text-color);
+      box-shadow: inset 0 calc(-1 * var(--line-thick)) currentColor;
     }
     /* A city where everything is an option: no paper yet, a dashed edge (rule 18). */
     .ag-stop--hold {

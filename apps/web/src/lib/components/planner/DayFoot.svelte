@@ -41,7 +41,9 @@
    * steps that wait on the day, the notes, and the writer as one row, its
    * placeholder naming the day and «privada» at its end.
    */
+  import { tick } from 'svelte';
   import type { NoteEvent } from '$lib/month-events';
+  import { dayStepsShown } from '$lib/day-open';
   import { appLocale, t } from '$lib/i18n';
   import { accentVarFor } from '$lib/utils/accent';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
@@ -65,6 +67,8 @@
     deleteLabel?: string;
     /** The open day's foot: one row, no lids (ADR-342). */
     row?: boolean;
+    /** «15 pasos más»: the open day lists a few steps; the rest come on a touch. */
+    moreWord?: (n: number) => string;
   }
 
   let {
@@ -82,12 +86,24 @@
     placeholder = t('planner.note_placeholder', appLocale()),
     deleteLabel = t('planner.note_delete', appLocale()),
     row = false,
+    moreWord = (n: number) => t('planner.day_steps_more', appLocale(), { n }),
   }: Props = $props();
 
   let notesOpen = $state(true);
   let nextOpen = $state(true);
   let stepsOpen = $state(true);
   let draft = $state('');
+  /* The open day never buries its note under a list (revisión 234, B1): a few
+     steps, and «N pasos más» brings the rest where they are, once. */
+  let allSteps = $state(false);
+  let stepsCut = $derived(row && !allSteps ? dayStepsShown(steps) : { shown: steps, more: 0 });
+  let stepsBox = $state<HTMLElement>();
+  async function moreSteps() {
+    const at = stepsCut.shown.length;
+    allSteps = true;
+    await tick();
+    stepsBox?.querySelectorAll<HTMLElement>('li > *')[at]?.focus();
+  }
   let pending = $state(false);
 
   async function save() {
@@ -118,7 +134,8 @@
 {/snippet}
 
 {#if row}
-  {#if steps.length > 0}<PlannerSteps {steps} label={stepsWord} />{/if}
+  {#if steps.length > 0}<div bind:this={stepsBox}><PlannerSteps steps={stepsCut.shown} label={stepsWord} /></div>{/if}
+  {#if stepsCut.more > 0}<button type="button" class="df__more" data-testid="day-open-steps-more" onclick={moreSteps}>{moreWord(stepsCut.more)}</button>{/if}
   {@render noteList()}
   {#if canWrite}
     <label class="df__row">
@@ -293,6 +310,29 @@
     .df__note:hover .df__note-x,
     .df__note-x:focus-visible {
       opacity: 1;
+    }
+    /* Without hover, the way to delete is always there (revisión 234, C2). */
+    @media (hover: none) {
+      .df__note-x {
+        opacity: 1;
+      }
+    }
+    /* «N pasos más»: the steps the open day does not list yet, a row of 44 px. */
+    .df__more {
+      display: flex;
+      align-items: center;
+      inline-size: 100%;
+      min-block-size: var(--day-open-row);
+      padding: 0;
+      border: 0;
+      background: none;
+      font: inherit;
+      font-size: var(--text-s);
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .df__more:hover {
+      color: var(--heading-color);
     }
     .df__note-x:hover {
       color: var(--text-color);
