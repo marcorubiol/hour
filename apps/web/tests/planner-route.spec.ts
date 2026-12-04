@@ -183,9 +183,9 @@ test.describe('the route (ADR-332 § 5)', () => {
     await expect(page.locator('[data-testid="agenda-route"] [data-testid="route-away-name"] .avatar')).toHaveCount(0);
   });
 
-  test('THE CLASH IS SEEN WITH «QUIÉN FALTA» OFF: ITS RING, ITS STYLE AND ITS SENTENCE (ADR-332 § 6)', async ({ page }) => {
+  test('THE CLASH IS SEEN WITH «QUIÉN FALTA» OFF: ITS RING, ITS STYLE AND ITS SENTENCE (ADR-332 § 6); THE AGENDA HAS NO SUCH BUTTON (ADR-339)', async ({ page }) => {
     await route(page);
-    await expect(page.getByTestId('route-away')).toHaveCount(0);
+    await expect(page.getByTestId('month-who-out')).toHaveCount(0);
     const said = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('[data-testid="route-clash"]')].map((el) => {
         const seg = el.closest('[data-testid="route-row"]')?.querySelector<HTMLElement>('[data-testid="route-seg"]');

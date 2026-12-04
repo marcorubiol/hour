@@ -3477,8 +3477,9 @@
          goes here, before «Hoy». The button is `Now` in English,
          not `Today`: a view is called Today. -->
     {#snippet tools()}
-      {#if (view === 'month' || view === 'agenda' || view === 'board') && shows('planner', 'blackouts', calm.on)}
-        <!-- «Quién falta» in the Month, the Agenda and the Board (ADR-332 § 6, ADR-336 § 5).
+      {#if (view === 'month' || view === 'board') && shows('planner', 'blackouts', calm.on)}
+        <!-- «Quién falta» in the Month and the Board (ADR-332 § 6, ADR-336 § 5).
+             The Agenda shows every absence without asking (ADR-339): no button there.
              Calm already takes every absence off the sheet; the button would
              switch on nothing. Off by default; dark while on, so the layer is seen to be on. -->
         <button
@@ -4118,7 +4119,7 @@
       workspaceSlug={defaultWorkspaceSlug}
       {loading}
       blackouts={blackoutVMs}
-      showAbsences={whoOut && shows('planner', 'blackouts', calm.on)}
+      showAbsences={(view === 'agenda' || whoOut) && shows('planner', 'blackouts', calm.on)}
       {clashesByDay}
       {tourLines}
       me={myPersonId}

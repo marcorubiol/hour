@@ -98,7 +98,7 @@ las vistas grandes; Neon, Temporada y la revisión de pantalla de cada carril an
 - [ ] 230 Agenda: con dos ciudades el mismo día, el día de hoy salió abierto tres veces (visto con datos de prueba del E2E, 03-12); comprobar si es un fallo real.
 - [x] 231 Tablero «por persona»: quienes hacen lo mismo comparten una línea con su cifra, y tiene línea propia quien no va, quien dobla o quien tiene choque (ADR-338 y su enmienda; `main` 03-12).
 - [ ] 232 El E2E del grupo del Tablero (`planner-board.spec.ts:190`) se salta en local porque el fixture no forma ningún grupo: darle dos personas con el mismo reparto en `staging.sql`. Sin mirar tras la 231: Safari o iOS real, un grupo de diez o más y un grupo de tres espectáculos junto a otro.
-- [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) y las ausencias de la Agenda tras «Quién falta» (ADR-332 § Propuesto).
+- [ ] 222 Marco: validar en uso «Lo siguiente» (solo la próxima gira o fecha) (ADR-332 § Propuesto). Las ausencias de la Agenda, decididas el 04-12: se ven siempre (ADR-339; en `main`, sin desplegar).
 
 ## El marco (Marco, 2026-12-03)
 

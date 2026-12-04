@@ -11253,3 +11253,16 @@ recomendado; él puede tumbarlo. Además, con dos grupos a la vez cada uno lleva
 texto para sacar a alguien es «Separar».
 
 ---
+
+## [2026-12-04] ADR-339 · En la Agenda las ausencias se ven siempre (tarea 222; enmienda ADR-332 § 6 y cierra su «Propuesto»)
+
+**Contexto.** ADR-332 dejó propuesto, por validar en uso, que en la Agenda las ausencias dependieran de «Quién falta»
+como en el Mes. Marco (04-12): «verlas siempre».
+
+**Decisión.** En la Agenda, abierta o plegada (la Ruta), las ausencias se ven sin pedirlas, y el botón «Quién falta»
+no sale ahí porque no encendería nada. En el Mes y en el Tablero sigue siendo una capa que se enciende. Calma las
+sigue quitando todas. El choque se ve siempre en las tres, como hasta ahora.
+
+**Cómo se revierte.** `showAbsences` de `AgendaList` vuelve a depender de `whoOut` en `planner/+page.svelte`.
+
+---
