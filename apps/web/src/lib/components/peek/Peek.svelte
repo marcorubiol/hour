@@ -73,7 +73,7 @@
   /* THE PIECE'S FRAME (ADR-319): a ficha leaves its acts here, fixed at the
      foot under the thumb, and optionally lets its own real header stick and
      condense on scroll (no duplicate text). */
-  const chrome = $state<PeekChrome>({ foot: null, compact: null, stickyHead: false, more: null });
+  const chrome = $state<PeekChrome>({ foot: null, dock: null, compact: null, stickyHead: false, more: null });
   providePeekChrome(chrome);
   /** The title has gone up out of view: legacy compact bar for non-sticky callers. */
   let compactOn = $state(false);
@@ -404,10 +404,14 @@
         {/key}
       {/if}
     </div>
-    {#if open && chrome.foot}
+    {#if open && (chrome.foot || chrome.dock)}
       <!-- THE PIECE'S ACTS, FIXED AT THE FOOT (ADR-319): the same three as the
-           card, in the same order, under the thumb while the detail scrolls. -->
-      <div class="peek__foot on-focus" data-testid="peek-foot">{@render chrome.foot()}</div>
+           card, in the same order, under the thumb while the detail scrolls.
+           A dock (ADR-344 § 8) rides above them in the same plinth, one rule. -->
+      <div class="peek__foot on-focus" data-testid="peek-foot">
+        {#if chrome.dock}{@render chrome.dock()}{/if}
+        {#if chrome.foot}{@render chrome.foot()}{/if}
+      </div>
     {/if}
   </div>
 </dialog>

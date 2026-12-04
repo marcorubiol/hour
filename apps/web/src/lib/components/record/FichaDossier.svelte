@@ -16,6 +16,8 @@
     subtitle: string;
     quiet?: boolean;
     pill?: DossierPill | null;
+    /** Its short name as a door (ADR-344 § 8: «Hoja»); the title otherwise. */
+    door?: string;
   }
 </script>
 
@@ -46,6 +48,10 @@
     detailTitle?: string;
     detailAct?: Snippet;
     detail?: Snippet;
+    /** ADR-344 § 8: the four as doors in one row (the phone's dock in a today
+        ficha); a door opens its detail through `ondoor`. */
+    doors?: boolean;
+    ondoor?: (key: DossierSectionKey) => void;
     locale: Locale;
   }
 
@@ -55,6 +61,8 @@
     detailTitle = '',
     detailAct,
     detail,
+    doors = false,
+    ondoor,
     locale,
   }: Props = $props();
 </script>
@@ -83,7 +91,21 @@
   {/if}
 {/snippet}
 
-{#if activeSection && detail}
+{#if doors}
+  <nav class="dossier__doors" aria-label={t('ficha.doors', locale)} data-testid="ficha-doors">
+    {#each cells as cell (cell.key)}
+      <button
+        type="button"
+        class="dossier__door"
+        aria-pressed={activeSection === cell.key}
+        data-testid={`ficha-door-${cell.key}`}
+        onclick={() => ondoor?.(cell.key)}
+      >
+        {@render cellIcon(cell.key)}<span>{cell.door ?? cell.title}</span>
+      </button>
+    {/each}
+  </nav>
+{:else if activeSection && detail}
   <div class="dossier__drill" data-testid={`ficha-drill-${activeSection}`}>
     <div class="dossier__drill-head">
       <button
@@ -149,6 +171,37 @@
 
 <style>
   @layer components {
+    /* The doors (ADR-344 § 8): one row on the card's own surface, each a
+       full finger high, the icon a step quieter than its word. */
+    .dossier__doors {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-2xs);
+    }
+    .dossier__door {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-2xs);
+      min-inline-size: 0;
+      min-block-size: var(--touch-target, 2.75rem);
+      padding: 0 var(--space-2xs);
+      border: 0;
+      border-radius: var(--radius-m);
+      background: none;
+      color: var(--surface-focus-ink);
+      font: inherit;
+      font-size: var(--text-s);
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .dossier__door[aria-pressed='true'] {
+      background: var(--surface-focus-act);
+    }
+    .dossier__door .dossier__ico {
+      color: var(--surface-focus-muted);
+    }
     .dossier__grid {
       display: grid;
       grid-template-columns: 1fr;

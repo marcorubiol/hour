@@ -36,7 +36,7 @@
   import { conversationsListHref } from '$lib/conversations-return.svelte';
   import { createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import { tick } from 'svelte';
+  import { tick, type Snippet } from 'svelte';
   import { fetchJSON } from '$lib/api';
   import { docTitle } from '$lib/doc-title';
   import { lensOn } from '$lib/lenses.svelte';
@@ -87,6 +87,9 @@
     locale?: Locale;
     /** En la hoja: cerrarla (la flecha de la cabecera). */
     onclose?: () => void;
+    /** Lo que la ficha deja en Info, encima de quién lo lee (ADR-344 § 8: el
+        equipo de este bolo, en el móvil de la ficha de hoy). */
+    infoExtra?: Snippet;
   }
 
   let {
@@ -101,6 +104,7 @@
     highlightMessageId = null,
     locale: localeProp,
     onclose,
+    infoExtra,
   }: Props = $props();
 
   const appLang = appLocale();
@@ -481,6 +485,7 @@
           </p>
         </div>
 
+        {#if infoExtra}<section class="group__info-section" data-testid="group-info-extra">{@render infoExtra()}</section>{/if}
         <section class="group__info-section">
           <h4 class="group__info-label">
             {audience

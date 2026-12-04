@@ -10,6 +10,7 @@
    * del diálogo da nombre a la hoja para el lector de pantalla; a la vista
    * manda la cabecera del chat (una sola cabecera, como en un chat).
    */
+  import type { Snippet } from 'svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import BoloGroup from '$lib/components/BoloGroup.svelte';
   import type { GoingPerson } from '$lib/bolo-access';
@@ -27,6 +28,8 @@
     going?: readonly GoingPerson[];
     /** Abrir en este mensaje (un fijado tocado en la ficha), iluminado. */
     highlightMessageId?: string | null;
+    /** Lo que la ficha deja en Info (ADR-344 § 8: el equipo de este bolo). */
+    info?: Snippet;
     locale: Locale;
   }
 
@@ -38,6 +41,7 @@
     workspaceTz,
     going = [],
     highlightMessageId = null,
+    info,
     locale,
   }: Props = $props();
 </script>
@@ -54,6 +58,7 @@
         {workspaceTz}
         {going}
         {highlightMessageId}
+        infoExtra={info}
         {locale}
         onclose={() => (open = false)}
       />

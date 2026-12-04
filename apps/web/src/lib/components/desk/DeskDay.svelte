@@ -51,7 +51,7 @@
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
   import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
-  import { piece } from '$lib/piece.svelte';
+  import { piece, pieceInfoFor } from '$lib/piece.svelte';
   import { here } from '$lib/here.svelte';
   import TripTickets from '$lib/components/TripTickets.svelte';
   import { legTakesTicket } from '$lib/tickets';
@@ -1826,6 +1826,7 @@
       tz={boardTarget.tz}
       workspaceTz={boardTarget.workspaceTz}
       going={boardTarget.going}
+      info={pieceInfoFor(boardTarget.id)}
       {locale}
     />
   {/if}

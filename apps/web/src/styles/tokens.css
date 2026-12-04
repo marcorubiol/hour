@@ -645,6 +645,8 @@
     --display-clock: clamp(2.375rem, 2.25rem + 0.5vw, 2.75rem);
     --display-piece: clamp(1.5rem, 1.25rem + 0.75vw, 1.875rem);
     --display-piece-long: clamp(1.25rem, 1.05rem + 0.65vw, 1.625rem);
+    /* ADR-344: the stop of now in a today ficha, one step under its title so it never competes with it. */
+    --display-piece-now: calc(var(--display-piece) * 0.9);
     /* Everything else of the piece at text size: the gap of a missing hour
        is a line of text with its ring, and the acts reach 44 px on a touch
        screen (40 under a pointer) with their word at body size and medium

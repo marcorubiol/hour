@@ -75,6 +75,11 @@
     slotWord,
     type RunningOrderTarget,
   } from '$lib/running-order';
+  import { orderNow } from '$lib/ficha-now';
+  import { PRE_CALL_WINDOW_MIN, countdownParts } from '$lib/ahora';
+  import { RANK_NOW, urgentClaim } from '$lib/signal.svelte';
+  import { MOBILE_QUERY } from '$lib/breakpoints';
+  import { revealUnderHead } from '$lib/under-head';
   import {
     fillDay,
     templateAt,
@@ -124,8 +129,19 @@
     /** `stops` in a ficha: the stop the day calls «lo siguiente» (its hour,
         from `$lib/day-agenda`, the card's own). Given (null included), the
         show loses its big dot and only this stop is marked, quietly: its hour
-        in ink and a filled dot, as on the card (ADR-307 § 8). */
+        in ink and a filled dot, as on the card (ADR-307 § 8). The day's
+        ficha; a performance that is today draws `today` instead. */
     next?: string | null;
+    /** `stops` in the ficha of a performance that is today (ADR-344): the
+        order opens on the stop of now. What has gone by dims, what is on now
+        is big with its stretch of rail filling, the next one carries its
+        «en N min», and «+ Añadir» goes to the foot. Now and next are the
+        agenda's (`$lib/ficha-now`), the same answer as Hoy's rail. */
+    today?: boolean;
+    /** `today`: whether the screen's amber is this order's «en N min». Given
+        by Hoy's card when the ficha is that card (its amber moves here);
+        null: the order claims it itself (`urgentClaim`). */
+    amber?: boolean | null;
     /** Rendered inside the dark grown card (`focus`) vs paper (`paper`). */
     surface?: 'paper' | 'focus';
     /** Slot kind or id to auto-open & scroll into view (e.g. tapped from Hoy). */
@@ -157,6 +173,8 @@
     onstarts,
     readonly = false,
     next,
+    today = false,
+    amber = null,
     surface = 'paper',
     focusSlot = null,
     editStartNonce = 0,
@@ -326,11 +344,60 @@
   }
   /** Marking «lo siguiente» instead of the show only when a real next stop is active. */
   let nextIndex = $derived.by(() => {
-    if (!next) return -1;
+    if (!next || liveNow) return -1;
     const at = Date.parse(next);
     return order.findIndex((s) => s.at !== null && s.at !== undefined && Date.parse(s.at) === at);
   });
-  let marksNext = $derived(nextIndex >= 0);
+  /** The show keeps its big serif unless another stop is marked (`next`, or the stop of now). */
+  let showMarked = $derived.by(() => nextIndex < 0 && !liveNow);
+  /* THE STOP OF NOW (ADR-344): only the ficha of a performance that is
+     today, on the minute the page already ticks. */
+  let clock = $state(new Date());
+  $effect(() => {
+    if (!today) return;
+    const id = setInterval(() => (clock = new Date()), 60_000);
+    return () => clearInterval(id);
+  });
+  let liveNow = $derived(
+    today && stops && dayOf(clock.toISOString(), tz) === dayIso ? orderNow(order, { id, day: dayIso, tz }, clock) : null,
+  );
+  /** The row the ficha opens on: what is on now, else the next one; none after the day. */
+  let focusRow = $derived(liveNow ? (liveNow.current ?? liveNow.next) : null);
+  /** «en N min» turns amber within the pre-call window, for a call (Hoy's rule, ADR-146 v2). */
+  let soon = $derived(
+    Boolean(liveNow && liveNow.next !== null && liveNow.nextCalls && liveNow.minutes !== null && liveNow.minutes <= PRE_CALL_WINDOW_MIN),
+  );
+  const claim = urgentClaim(() => (soon && amber === null ? RANK_NOW + 1 : null));
+  let soonAmber = $derived(soon && (amber ?? claim.holds));
+  function inWords(minutes: number): string {
+    const { h, m } = countdownParts(minutes);
+    return h === 0 ? t('ahora.in_min', locale, { m }) : m === 0 ? t('ahora.in_h', locale, { h }) : t('ahora.in_hm', locale, { h, m });
+  }
+  /** Position of each drawn item, and of the focus row among them (extras before it dim too). */
+  let focusPos = $derived.by(() => (focusRow === null ? -1 : items.findIndex((it) => it.type === 'row' && it.index === focusRow)));
+  function itemPast(pos: number, item: (typeof items)[number]): boolean {
+    if (!liveNow) return false;
+    if (item.type === 'row') return liveNow.past[item.index] ?? false;
+    return liveNow.after ? Boolean(item.stop.at) : focusPos >= 0 && pos < focusPos;
+  }
+  /* It opens scrolled to now, once: the stops gone by stay above, whole and
+     a gesture away (one on a phone, two on a wide screen, ADR-344 § 1),
+     under the ficha's fixed head. A stop tapped from Hoy (`focusSlot`) wins. */
+  let opened = false;
+  $effect(() => {
+    if (opened || !liveNow || !orderKnown || order.length === 0 || focusSlot || !listEl) return;
+    opened = true;
+    const row = focusRow;
+    if (row === null) return;
+    void tick().then(() => {
+      const el = listEl?.querySelector<HTMLElement>(`.hours__row[data-index="${row}"]`);
+      if (!el) return;
+      let above: Element | null = el;
+      const back = matchMedia(MOBILE_QUERY).matches ? 1 : 2;
+      for (let k = 0; k < back && above?.previousElementSibling; k++) above = above.previousElementSibling;
+      revealUnderHead(above as HTMLElement);
+    });
+  });
   /** Offered while typing: the five in the reader's language. */
   let offered = $derived(NAMED_KINDS.map((k) => [k, kindWord(k)] as const));
   /** Recognised when written: the five in every language the app speaks, and synonyms. */
@@ -778,8 +845,8 @@
 
 </script>
 
-{#snippet quietAdd()}
-  {#if canEdit && stops && !adding}
+{#snippet quietAdd(foot = false)}
+  {#if canEdit && stops && !adding && foot === Boolean(liveNow)}
     <span class="hours__row--add ro__add">
       <button
         type="button"
@@ -937,7 +1004,7 @@
           </button>
         </li>
       {/each}
-      {#each items as item (item.type === 'row' ? (order[item.index]?.id ?? `row-${item.index}`) : `x-${item.stop.key}`)}
+      {#each items as item, pos (item.type === 'row' ? (order[item.index]?.id ?? `row-${item.index}`) : `x-${item.stop.key}`)}
         {#if item.type === 'extra' && item.stop.key === firstNightKey}
           {#each ghostAfter as g (g.kind)}
             <li class="hours__row ro__ghost" data-ghost={g.kind}>
@@ -949,7 +1016,7 @@
           {/each}
         {/if}
         {#if item.type === 'extra'}
-          <li class="hours__row ro__extra" data-stop={item.stop.kind}>
+          <li class="hours__row ro__extra" class:ro__past={itemPast(pos, item)} data-stop={item.stop.kind}>
             <div class="ro__xline">
               <span class="hours__at"
                 >{#if item.stop.at}{clockText(item.stop.at, tz)}{:else if item.stop.kind === 'night'}{t('pass.night', locale)}{:else}–{/if}</span
@@ -1063,9 +1130,13 @@
         {:else}
           <li
             class="hours__row"
-            class:ro__show={!marksNext && s.kind === 'start'}
+            class:ro__show={showMarked && s.kind === 'start'}
             class:ro__next={i === nextIndex}
-            aria-current={i === nextIndex ? 'time' : undefined}
+            class:ro__past={itemPast(pos, item)}
+            class:ro__now={liveNow?.current === i}
+            class:ro__soon={liveNow?.next === i}
+            style:--ro-fill={liveNow?.current === i && liveNow.fill !== null ? liveNow.fill : undefined}
+            aria-current={liveNow?.current === i || i === nextIndex ? 'time' : undefined}
             class:ro__row--drop={dragOver === i && dragFrom !== null && dragFrom !== i}
             class:ro__row--dragging={dragFrom === i}
             data-index={i}
@@ -1099,13 +1170,20 @@
                   >{/if}</span
               >
               <span class="hours__body">
-                <span class="hours__w" class:ro__w--show={!marksNext && s.kind === 'start'}
+                {#if liveNow?.current === i}<span class="ro__cue" data-testid="ro-now">{t('ficha.now', locale)}</span
+                  >{:else if liveNow?.next === i && liveNow.minutes !== null}<span
+                    class="ro__cue ro__cue--soon"
+                    class:ro__cue--urgent={soonAmber}
+                    data-testid="ro-soon">{inWords(liveNow.minutes)}</span
+                  >{/if}
+                <span class="hours__w" class:ro__w--show={showMarked && s.kind === 'start'}
                   >{slotWord(s, kindWord)}{#if where}{' · '}{where}{/if}</span
                 >
                 {#if s.notes}<span class="hours__n">{s.notes}</span>{/if}
               </span>
               {#if canEdit && !unsynced}<span class="ro__grip" aria-hidden="true"></span>{/if}
             </svelte:element>
+            {#if liveNow?.current === i && liveNow.fill !== null}<span class="ro__fill" aria-hidden="true"></span>{/if}
             {#if hangRow.get(i)}
               <div class="ro__hang">{#each hangRow.get(i) ?? [] as h, k (k)}{@render h()}{/each}</div>
             {/if}
@@ -1213,7 +1291,13 @@
         {/each}
       {/if}
     </ol>
-    {#if bookendBottom}
+    {#if liveNow && canEdit && !adding}
+      <!-- ADR-344 § 7: on the day, «+ Añadir» at the foot of the plan, beside «+ Añadir vuelta». -->
+      <div class="ro__foot">
+        {#if bookendBottom}<div class="ro__bookend">{@render bookendBottom()}</div>{/if}
+        {@render quietAdd(true)}
+      </div>
+    {:else if bookendBottom}
       <div class="ro__bookend ro__bookend--bottom">{@render bookendBottom()}</div>
     {/if}
     {#if aBad}<p class="hours__hint" role="status">{t('planner.ro_bad_clock', locale)}</p>{/if}
@@ -1598,6 +1682,113 @@
     .ro--focus .ro__show .hours__line > .hours__body::before,
     .ro--focus .ro__extra[data-stop='show'] .hours__body::before {
       box-shadow: 0 0 0 var(--line) color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
+    }
+    /* THE STOP OF NOW (ADR-344), only in the ficha of a performance that is
+       today. Gone by: the whole row in the faint ink, its links a step up so
+       they still read as links (§ 2 asks for an underline too; the
+       no-underline rule of 30-11 wins until Marco says otherwise). */
+    .ro--focus .ro__past :is(.hours__at, .hours__end, .hours__w, .hours__n, .ro__alt),
+    .ro--focus .ro__past :global(:is(.hours__body, .ro__hang) *) {
+      color: var(--surface-focus-faint);
+    }
+    .ro--focus .ro__past :global(:is(.hours__body, .ro__hang) :is(a, button)) {
+      color: var(--surface-focus-muted);
+    }
+    /* The word above a stop («Ahora», «en 20 min»): out of the flow, so the
+       hour and the dot keep the name's line. */
+    .ro--focus .ro__now,
+    .ro--focus .ro__soon {
+      --ro-cue: calc(var(--text-2xs) * 1.6 + var(--space-2xs));
+    }
+    .ro--focus .ro__now > .hours__line,
+    .ro--focus .ro__soon > .hours__line {
+      padding-block-start: calc(var(--space-s) + var(--ro-cue));
+    }
+    .ro__cue {
+      position: absolute;
+      inset-block-end: 100%;
+      inset-inline-start: 1.5rem;
+      margin-block-end: var(--space-2xs);
+      font-family: var(--font-mono);
+      font-size: var(--text-2xs);
+      line-height: 1.6;
+      letter-spacing: var(--tracking-xl);
+      text-transform: uppercase;
+      white-space: nowrap;
+      color: var(--surface-focus-muted);
+    }
+    .ro__cue--soon {
+      letter-spacing: var(--mono-letter-spacing-loose);
+    }
+    .ro__cue--urgent {
+      color: var(--signal-urgent);
+      font-weight: var(--signal-urgent-weight);
+    }
+    /* Now, big: the name in the titles' letter a step under the ficha's
+       title, the end of its range lit, the dot full and larger. */
+    .ro--focus .ro__now > .hours__line {
+      padding-block-end: var(--space-l);
+    }
+    .ro--focus .ro__now .hours__w {
+      display: block;
+      font-family: var(--font-display);
+      font-size: var(--display-piece-now);
+      line-height: 1.08;
+      text-wrap: balance;
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .ro__now .hours__at {
+      color: var(--surface-focus-muted);
+    }
+    .ro--focus .ro__now .hours__end {
+      color: var(--surface-focus-ink);
+      font-weight: 600;
+    }
+    .ro--focus .ro__now .hours__line > .hours__body::before {
+      z-index: 1;
+      inset-inline-start: -0.125rem;
+      inset-block-start: calc(var(--display-piece-now) * 0.54 - 0.4375rem);
+      inline-size: 0.875rem;
+      block-size: 0.875rem;
+      border-color: var(--surface-focus-ink);
+      background: var(--surface-focus-ink);
+      box-shadow: 0 0 0 0.3rem color-mix(in oklch, var(--surface-focus-ink) 14%, transparent);
+    }
+    /* Its stretch of rail fills with the time gone by (`nowMark`). */
+    .ro__fill {
+      position: absolute;
+      grid-column: 2 / 3;
+      z-index: 1;
+      inset-inline-start: calc(0.3125rem - var(--line) / 2);
+      inset-block: calc(var(--space-s) + var(--ro-cue) + var(--display-piece-now) * 0.54 + 0.75rem) calc(-1 * var(--space-xs));
+      inline-size: var(--line);
+      border-radius: var(--line);
+      background: linear-gradient(
+        to bottom,
+        var(--surface-focus-ink) 0 calc(var(--ro-fill, 0) * 100%),
+        color-mix(in oklch, var(--surface-focus-ink) 22%, transparent) calc(var(--ro-fill, 0) * 100%) 100%
+      );
+    }
+    /* Next: list size, bold, the dot a ring; no act beside it (ADR-344 § 4). */
+    .ro--focus .ro__soon .hours__w,
+    .ro--focus .ro__soon .hours__at {
+      font-weight: 600;
+      color: var(--surface-focus-ink);
+    }
+    .ro--focus .ro__soon .hours__line > .hours__body::before {
+      border: var(--line) solid var(--surface-focus-ink);
+      background: var(--surface-focus);
+    }
+    /* «+ Añadir» at the foot, at the end of the line of «+ Añadir vuelta». */
+    .ro__foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-xs) var(--space-s);
+      margin-block-start: var(--space-xs);
+      padding-block-start: var(--space-xs);
+      border-block-start: var(--line-hairline) solid color-mix(in oklch, var(--surface-focus-ink) 8%, transparent);
     }
     /* Ghost proposed schedule rows: whisper-quiet, neutral, never loud dashed boxes. */
     .ro--focus .ro__ghost::before {

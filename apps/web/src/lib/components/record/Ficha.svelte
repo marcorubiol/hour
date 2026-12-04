@@ -69,6 +69,12 @@
     timeline?: Snippet;
     /** Acciones v4 (fijas al pie de la hoja en móvil; al pie de la tarjeta oscura en escritorio). */
     acts?: Snippet;
+    /** ADR-344: la ficha de una función que es hoy. La cabecera entera (marca,
+        estado, título, hora, fecha y sala) se queda fija mientras el día se
+        desplaza; las demás fichas la encogen al subir. */
+    pinned?: boolean;
+    /** ADR-344 § 8: una fila fija sobre las acciones, en el móvil (las cuatro puertas). */
+    dock?: Snippet;
     /** Nuevo orden en papel: Por preparar (pre-bolo), Gente y Hilos, Sala, Papeles, Dinero. */
     prep?: Snippet;
     people?: Snippet;
@@ -107,6 +113,8 @@
     now,
     timeline,
     acts,
+    pinned = false,
+    dock,
     prep,
     people,
     venue,
@@ -145,12 +153,15 @@
     if (!chrome) return;
     const foot = acts ?? null;
     const moreMenu = more ?? null;
+    const dockRow = dock ?? null;
     chrome.foot = foot;
+    chrome.dock = dockRow;
     chrome.compact = null;
     chrome.stickyHead = true;
     chrome.more = moreMenu;
     return () => {
       if (chrome.foot === foot) chrome.foot = null;
+      if (chrome.dock === dockRow) chrome.dock = null;
       if (chrome.more === moreMenu) chrome.more = null;
       chrome.stickyHead = false;
     };
@@ -168,10 +179,61 @@
     >{/if}
 {/snippet}
 
+{#snippet headOf()}
+  {#if eye || tag || saved?.current || project}
+    <div class="ficha__top on-focus" class:grain={leans} data-testid="ficha-head">
+      <div class="ficha__eyeline">
+        <span class="ficha__id">
+          {@render markOf()}
+          {#if tag}<span class="ficha__tag">{@render tag()}</span>{/if}
+        </span>
+        <span class="ficha__when-meta" data-testid="ficha-eye">
+          {#if saved}<SavedLine {saved} {locale} testid="ficha-saved" />{/if}
+          {#if eye}<span class="ficha__eye"
+              ><span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
+            >{/if}
+        </span>
+      </div>
+    </div>
+  {/if}
+
+  <header class="ficha__sticky on-focus" class:grain={leans} data-testid="peek-compact">
+    <div class="ficha__lead">
+      <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
+        >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
+      >
+      {#if timeEdit}
+        <div class="ficha__time-edit">{@render timeEdit()}</div>
+      {:else if at && atDoor}
+        <button
+          type="button"
+          class="ficha__at ficha__at--door"
+          aria-label={atDoor.label}
+          data-testid={atDoor.testid ?? 'ficha-at'}
+          popovertarget={atDoor.popovertarget}
+          style:anchor-name={atDoor.anchorName}
+          onclick={atDoor.onclick}>{at}</button
+        >
+      {:else if at}
+        <span class="ficha__at" data-testid="ficha-at">{at}</span>
+      {/if}
+    </div>
+  </header>
+{/snippet}
+
+{#snippet subOf()}
+  {#if subline}
+    <div class="ficha__sub">{@render subline()}</div>
+  {:else if sub}
+    <p class="ficha__sub" class:guess={leans}>{sub}</p>
+  {/if}
+{/snippet}
+
 <article
   class="ficha"
   class:ficha--split={splitMode}
   class:ficha--in-peek={Boolean(chrome)}
+  class:ficha--pinned={pinned}
   aria-label={label}
   data-testid={testid}
 >
@@ -183,52 +245,17 @@
     style:--ficha-accent={project ? accentVarFor(project) : undefined}
   >
     <div class="ficha__card-scroll">
-      {#if eye || tag || saved?.current || project}
-        <div class="ficha__top on-focus" class:grain={leans} data-testid="ficha-head">
-          <div class="ficha__eyeline">
-            <span class="ficha__id">
-              {@render markOf()}
-              {#if tag}<span class="ficha__tag">{@render tag()}</span>{/if}
-            </span>
-            <span class="ficha__when-meta" data-testid="ficha-eye">
-              {#if saved}<SavedLine {saved} {locale} testid="ficha-saved" />{/if}
-              {#if eye}<span class="ficha__eye"
-                  ><span class="ficha__rel" class:ficha__rel--now={eyeNow} class:ficha__rel--urgent={eyeUrgent}>{eye}</span></span
-                >{/if}
-            </span>
-          </div>
+      {#if pinned}
+        <div class="ficha__pin on-focus" class:grain={leans} data-testid="ficha-pin">
+          {@render headOf()}
+          {@render subOf()}
         </div>
+      {:else}
+        {@render headOf()}
       {/if}
 
-      <header class="ficha__sticky on-focus" class:grain={leans} data-testid="peek-compact">
-        <div class="ficha__lead">
-          <h1 class="ficha__title" class:guess={leans && !phrase} data-testid="ficha-title" aria-label={phrase ? title : undefined}
-            >{#if phrase}<Phrase {phrase} {leans} />{:else}{title}{/if}</h1
-          >
-          {#if timeEdit}
-            <div class="ficha__time-edit">{@render timeEdit()}</div>
-          {:else if at && atDoor}
-            <button
-              type="button"
-              class="ficha__at ficha__at--door"
-              aria-label={atDoor.label}
-              data-testid={atDoor.testid ?? 'ficha-at'}
-              popovertarget={atDoor.popovertarget}
-              style:anchor-name={atDoor.anchorName}
-              onclick={atDoor.onclick}>{at}</button
-            >
-          {:else if at}
-            <span class="ficha__at" data-testid="ficha-at">{at}</span>
-          {/if}
-        </div>
-      </header>
-
       <div class="ficha__card-body on-focus" class:grain={leans} class:ficha__card-body--hold={leans}>
-        {#if subline}
-          <div class="ficha__sub">{@render subline()}</div>
-        {:else if sub}
-          <p class="ficha__sub" class:guess={leans}>{sub}</p>
-        {/if}
+        {#if !pinned}{@render subOf()}{/if}
         {#if pieces.has('now') && now}<div class="ficha__now" data-piece="now">{@render now()}</div>{/if}
         {#if timeline}
           <div class="ficha__timeline" data-piece="timeline">
@@ -371,6 +398,39 @@
           animation-range: 2.25rem 5rem;
         }
       }
+    }
+
+    /* ADR-344 § 6: the today ficha keeps its whole head fixed (mark, state,
+       title, hour, date and room, and the rule) while the day scrolls. */
+    .ficha__pin {
+      display: grid;
+      padding-block-end: var(--space-s);
+      border-block-end: var(--line-hairline) solid var(--surface-focus-rule);
+    }
+    .ficha__pin .ficha__sub {
+      padding-inline: var(--ficha-head-pad-inline, var(--space-l));
+    }
+    .ficha--pinned :global(.ro--focus) {
+      margin-block-start: 0;
+      border-block-start: 0;
+    }
+    .ficha--in-peek .ficha__pin {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 4;
+      margin-inline: calc(-1 * var(--ficha-bleed-inline, 0rem));
+    }
+    .ficha--in-peek .ficha__pin > .ficha__top,
+    .ficha--in-peek .ficha__pin > .ficha__sticky {
+      position: static;
+      margin-inline: 0;
+    }
+    .ficha--in-peek .ficha__pin .ficha__sticky::after {
+      display: none;
+    }
+    .ficha--in-peek.ficha--pinned .ficha__lead {
+      animation: none;
+      transform: none;
     }
 
     .ficha__eyeline {
@@ -656,6 +716,24 @@
       }
       .ficha--split .ficha__card-body--hold {
         border-block-end: 0;
+      }
+      /* The pinned head reaches the card's edges, so the project's glow
+         behind it draws the same as the card's (one glow, no darker band). */
+      .ficha--split.ficha--pinned .ficha__card-scroll {
+        padding-block-start: 0;
+      }
+      .ficha--split .ficha__pin {
+        margin-inline: calc(-1 * var(--space-l));
+        padding: var(--space-l) var(--space-l) var(--space-s);
+        background: var(--surface-focus);
+      }
+      .ficha--split .ficha__card--glow .ficha__pin {
+        background:
+          radial-gradient(20rem 12rem at 8% 0%, color-mix(in oklch, var(--ficha-accent) 18%, transparent), transparent 72%),
+          var(--surface-focus);
+      }
+      .ficha--split .ficha__pin .ficha__sub {
+        padding-inline: 0;
       }
       .ficha--split .ficha__card-foot--desktop {
         display: grid;

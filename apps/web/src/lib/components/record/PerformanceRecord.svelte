@@ -41,7 +41,11 @@
   import ProductionStub from '$lib/components/ProductionStub.svelte';
   import PerformanceCopyDialog from './PerformanceCopyDialog.svelte';
   import RunningOrder from '$lib/components/RunningOrder.svelte';
-  import { pieceFor } from '$lib/piece.svelte';
+  import { pieceFor, pieceInfo } from '$lib/piece.svelte';
+  import { tick } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { WIDE_QUERY } from '$lib/breakpoints';
+  import { revealUnderHead } from '$lib/under-head';
   import YNotes from '$lib/components/YNotes.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import type { Json } from '$lib/db-types';
@@ -1147,6 +1151,25 @@
      acts are the ones you need there, big: the load-in dock, the hotel,
      the venue's call and the team. */
   let gigMode = $derived(Boolean(perf && perf.status !== 'cancelled' && perf.performed_at.slice(0, 10) === today));
+  /* ADR-344: the ficha of a performance that is today opens on the stop of
+     now, its head fixed and whole, the four doors docked on the phone. Only
+     this one; every other ficha stays as it is. */
+  let live = $derived(gigMode && inPeek);
+  /** On the phone of a today ficha, the faces and «Equipo de este bolo» live in the chat's Info (§ 8). */
+  const wide = new MediaQuery(WIDE_QUERY, true);
+  /** The phone (and the narrow tablet) of a today ficha: one column, the doors docked. */
+  let phoneLive = $derived(live && !wide.current);
+  let teamInChat = $derived.by(() => phoneLive && Boolean(boardView?.bolo));
+  /* The sheet's acts are the card's when it is Hoy's card (ADR-319): its
+     chat button opens the card's sheet, which reads the team from here. */
+  $effect(() => {
+    if (!teamInChat || !perf) return;
+    const shared = { id: perf.id, info: teamWho };
+    pieceInfo.current = shared;
+    return () => {
+      if (pieceInfo.current === shared) pieceInfo.current = null;
+    };
+  });
   let passActs = $derived.by<PassAct[]>(() => {
     if (!perf) return [];
     const out: PassAct[] = [];
@@ -1611,6 +1634,13 @@
   $effect(() => {
     if (activeDossier !== 'papers') papersAutoAdd = false;
   });
+  /** A door of the dock (ADR-344 § 8): its detail, brought up under the fixed head. */
+  async function openDoor(key: DossierSectionKey) {
+    activeDossier = key;
+    await tick();
+    const drill = document.querySelector<HTMLElement>(`[data-testid="ficha-drill-${key}"]`);
+    if (drill) revealUnderHead(drill, true);
+  }
 
   // Anti-cascade attention line (Opus + Marco 01-12): closed list of real
   // actionable blockers captured when the Ficha opens; resolving one only
@@ -1738,6 +1768,7 @@
       {
         key: 'roadsheet',
         title: t('roadsheet.title', locale),
+        door: t('ficha.door_roadsheet', locale),
         subtitle: rsSub,
         quiet: rsUnshared && activeShareCount === 0 && !perf.shared_note?.trim(),
         pill: null,
@@ -1860,6 +1891,61 @@
       : '',
   );
 </script>
+
+<!-- «Equipo de este bolo»: in the paper, or in the chat's Info on the phone of a today ficha (ADR-344 § 8). -->
+{#snippet teamWho()}
+  <div class="perf__team-head">
+    <h2 class="perf__team-title">
+      <svg class="perf__team-ico" viewBox="0 0 24 24" aria-hidden="true">
+        <circle class="perf__team-duo" cx="9" cy="8" r="3.5" />
+        <path d="M3 20a6 6 0 0 1 12 0" />
+        <circle cx="17" cy="9" r="2.5" />
+        <path d="M17 14a4.5 4.5 0 0 1 4.5 4.5" />
+      </svg>
+      <span>{t('ficha.team_of_gig', locale)}</span>
+    </h2>
+    {#if canEdit}
+      <button
+        type="button"
+        class="perf__team-add hit"
+        aria-expanded={whoPickerOpen}
+        onclick={() => (whoPickerOpen = !whoPickerOpen)}
+      >+ {t('prep.add', locale)}</button>
+    {/if}
+  </div>
+  {#if hasTeam || (perf?.commitments?.length ?? 0) > 0 || teamNotes.length > 0 || whoPickerOpen}
+    <div class="perf__team-body">
+      <WhoGoes
+        target="performance"
+        id={perf?.id ?? ''}
+        workspaceId={perf?.workspace_id ?? ''}
+        commitments={perf?.commitments}
+        roster={bundle ? performanceRoster(bundle) : null}
+        showRoster={true}
+        roles={rosterRoles}
+        fallbackNames={rosterNames}
+        collapseOver={4}
+        hideInlineAdd
+        pickerPlaceholder={t('ficha.add_person_ph', locale)}
+        bind:pickerOpen={whoPickerOpen}
+        compact
+        editable={canEdit}
+        {locale}
+      />
+      {#if teamNotes.length > 0}
+        <div class="perf__team-notes">
+          {#each teamNotes as note (note.id)}
+            <p class="ficha-kv">
+              <span class="ficha-kv__key">{note.who}</span>
+              <span class="ficha-kv__val ficha-kv__val--quiet">{note.note}</span>
+            </p>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/if}
+{/snippet}
+
 
 <svelte:head>
   {#if !inPeek}<title>{docTitle(title, t('perf.label', locale))}</title>{/if}
@@ -2086,7 +2172,6 @@
         placing="stops"
         title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
         extras={dayExtras}
-        next={inPeek ? (card?.next ?? null) : undefined}
         onstart={(at) => (orderStart = at)}
         onstarts={(ats) => (orderStarts = ats)}
         extra={dayStop}
@@ -2444,7 +2529,8 @@
           onEat={eatTargets.length > 0 ? (m, at) => void openEat(m, at) : null}
           title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
           extras={dayExtras}
-          next={card?.next ?? null}
+          today={live}
+          amber={card ? card.urgent : null}
           onstart={(at) => (orderStart = at)}
           onstarts={(ats) => (orderStarts = ats)}
           extra={dayStopDark}
@@ -2681,6 +2767,10 @@
       {/if}
     {/snippet}
 
+    {#snippet fichaDoors()}
+      <FichaDossier cells={dossierCells} doors activeSection={activeDossier} ondoor={(k) => void openDoor(k)} {locale} />
+    {/snippet}
+
     {#snippet fichaDossier()}
       {#if activeDossier}
         <FichaDossier
@@ -2720,57 +2810,10 @@
           </section>
         {/if}
 
-        <section class="perf__team-card" id="who-goes" data-slot="who" aria-label={t('ficha.team_of_gig', locale)} data-testid="ficha-people">
-          <div class="perf__team-head">
-            <h2 class="perf__team-title">
-              <svg class="perf__team-ico" viewBox="0 0 24 24" aria-hidden="true">
-                <circle class="perf__team-duo" cx="9" cy="8" r="3.5" />
-                <path d="M3 20a6 6 0 0 1 12 0" />
-                <circle cx="17" cy="9" r="2.5" />
-                <path d="M17 14a4.5 4.5 0 0 1 4.5 4.5" />
-              </svg>
-              <span>{t('ficha.team_of_gig', locale)}</span>
-            </h2>
-            {#if canEdit}
-              <button
-                type="button"
-                class="perf__team-add hit"
-                aria-expanded={whoPickerOpen}
-                onclick={() => (whoPickerOpen = !whoPickerOpen)}
-              >+ {t('prep.add', locale)}</button>
-            {/if}
-          </div>
-          {#if hasTeam || (perf?.commitments?.length ?? 0) > 0 || teamNotes.length > 0 || whoPickerOpen}
-            <div class="perf__team-body">
-              <WhoGoes
-                target="performance"
-                id={perf?.id ?? ''}
-                workspaceId={perf?.workspace_id ?? ''}
-                commitments={perf?.commitments}
-                roster={bundle ? performanceRoster(bundle) : null}
-                showRoster={true}
-                roles={rosterRoles}
-                fallbackNames={rosterNames}
-                collapseOver={4}
-                hideInlineAdd
-                pickerPlaceholder={t('ficha.add_person_ph', locale)}
-                bind:pickerOpen={whoPickerOpen}
-                compact
-                editable={canEdit}
-                {locale}
-              />
-              {#if teamNotes.length > 0}
-                <div class="perf__team-notes">
-                  {#each teamNotes as note (note.id)}
-                    <p class="ficha-kv">
-                      <span class="ficha-kv__key">{note.who}</span>
-                      <span class="ficha-kv__val ficha-kv__val--quiet">{note.note}</span>
-                    </p>
-                  {/each}
-                </div>
-              {/if}
-            </div>
-          {/if}
+        {#if !teamInChat}
+        <section
+          class="perf__team-card" id="who-goes" data-slot="who" aria-label={t('ficha.team_of_gig', locale)} data-testid="ficha-people">
+          {@render teamWho()}
           {#if boardView?.bolo || withWhom}
             <div class="perf__team-chat">
               <FichaTalk
@@ -2786,8 +2829,20 @@
             </div>
           {/if}
         </section>
+        {/if}
 
-        <FichaDossier cells={dossierCells} bind:activeSection={activeDossier} {locale} />
+        {#if teamInChat && withWhom}
+          <!-- The room's thread keeps its door on the phone: the team's chat
+               sheet does not lead to it (ADR-344, open for Marco). -->
+          <div class="perf__team-card">
+            <div class="perf__team-chat perf__team-chat--alone">
+              <FichaTalk performanceId={null} venueName={perf!.venue?.name ?? perf!.venue_name ?? null} conversation={withWhom} {locale} />
+            </div>
+          </div>
+        {/if}
+        {#if !phoneLive}
+          <FichaDossier cells={dossierCells} bind:activeSection={activeDossier} {locale} />
+        {/if}
       {/if}
     {/snippet}
 
@@ -2795,7 +2850,7 @@
       <Ficha
         {locale}
         project={perf!.project ? { slug: perf!.project.slug, name: perf!.project.name, accent: perf!.project.accent ?? null, initials: projectInitials } : null}
-        eye={fichaEye}
+        eye={live ? '' : fichaEye}
         eyeNow={card?.eyeNow ?? false}
         eyeUrgent={card?.urgent ?? false}
         title={fichaTitle}
@@ -2810,6 +2865,8 @@
         subline={fichaSubline}
         timeline={fichaTimeline}
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
+        pinned={live}
+        dock={phoneLive ? fichaDoors : undefined}
         dossier={fichaDossier}
       />
       {#if perf!.workspace_id && perf!.id}
@@ -3105,6 +3162,7 @@
     workspaceTz={workspaceTz ?? viewerTz}
     going={goingPeople}
     highlightMessageId={talkHighlight}
+    info={teamInChat ? teamWho : undefined}
     {locale}
   />
 {/if}
@@ -3630,6 +3688,14 @@
       padding: var(--space-xs) var(--space-m);
       border-block-start: var(--line-hairline) solid var(--border-color-light);
       background: color-mix(in oklch, var(--bg) 42%, var(--bg-ultra-light));
+    }
+    .perf__team-chat--alone {
+      border-block-start: 0;
+    }
+    /* ADR-344 § 8: in the chat's Info the team takes the panel's own margins. */
+    :global(.group__info-section > .perf__team-head),
+    :global(.group__info-section > .perf__team-body) {
+      padding-inline: 0;
     }
     /* ADR-243: trips of other days in a quiet line above pass-stops. */
     .perf__other-trips {
