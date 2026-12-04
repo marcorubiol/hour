@@ -31,14 +31,14 @@ aprueba, el sistema ejecuta y deja auditoría. UI manual e IA leen y escriben lo
 fixtures. Sin billing ni self-service. Modelo ya multi-workspace y multi-account. La beta externa espera a cerrar lo
 de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
-## Producción (verificado 2026-12-03, tarde)
+## Producción (verificado 2026-12-04)
 
-- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`b8b1d4ff`**, `dirty:false`, builtAt
-  2026-12-03T21:04Z (versión `d5e1de29`; humo 2/2; el sol rediseñado, ADR-337; antes `effa1239` a las 19:16Z, versión `f287734a`; humo 2/2; sin migración; añade el Tablero como rutas en paralelo, ADR-336;
+- Web `https://hour.zerosense.studio`, Worker `hour-web`. `/health/live`: SHA **`fb86b735`**, `dirty:false`, builtAt
+  2026-12-04T03:57Z (versión `75451763`; humo 2/2; sin migración; el Tablero por persona agrupado, ADR-338; antes `b8b1d4ff` el 03-12 a las 21:04Z, versión `d5e1de29`; humo 2/2; el sol rediseñado, ADR-337; antes `effa1239` a las 19:16Z, versión `f287734a`; humo 2/2; sin migración; añade el Tablero como rutas en paralelo, ADR-336;
   `hour-collab` sin cambios; antes `cf810541` a las 17:41Z y `a530b6ac` a las 17:17Z). Sale: Hoy que impresiona (la pieza, la
   gira, la hora doble, Oír el día, el tiempo con MET Norway), la pantalla de camerino, el sol con la cámara, quién
   edita un espectáculo, las caras sugeridas (apagadas sin clave), el Planificador en tramos y la cara en el campo de
-  buscar (ADR-328 a 336). `CACHE_SCHEMA` 63. Lo entregado, en `CHANGELOG.md`; los deploys anteriores, en
+  buscar (ADR-328 a 338). `CACHE_SCHEMA` 63. Lo entregado, en `CHANGELOG.md`; los deploys anteriores, en
   `_notes/context-history.md`.
 - Última suite: RLS contra `563ef7a1` (29-11 tarde) 682 verdes, 2 rojos y 8 saltados por espera de Supabase; los tres
   ficheros repetidos, 25/25 (los 9 rojos de `audience` y `public-trade` del día, en verde). E2E completo contra `7a31019b`
