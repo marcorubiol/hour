@@ -11266,3 +11266,23 @@ sigue quitando todas. El choque se ve siempre en las tres, como hasta ahora.
 **Cómo se revierte.** `showAbsences` de `AgendaList` vuelve a depender de `whoOut` en `planner/+page.svelte`.
 
 ---
+
+## [2026-12-04] ADR-340 · Los meses anteriores llegan solos y actualizar es tocar la lente en la que estás (tarea 233; enmienda el estirar del marco del 24-10 y su nota a ADR-144 § 6)
+
+**Contexto.** En el Mes y en la Agenda, en el móvil, los meses anteriores esperaban tras un botón porque estirar hacia
+abajo con la página arriba ya era actualizar (el gesto del marco, 24-10). Marco (04-12): no quiere el botón, y lo que
+hay que reubicar es cómo se actualiza, porque el estirar ya no cabe.
+
+**Decisión.**
+1. **Los meses anteriores llegan solos al acercarse arriba**, en el Mes, la Agenda y el Tablero, en móvil y en
+   escritorio. Sin botón. Lo que se está mirando no se mueve al llegar lo nuevo. Donde ya no hay nada antes, se dice.
+2. **Actualizar es tocar la lente en la que ya estás** (Hoy, Planificador, Conversaciones, Cuentas), en la barra del
+   móvil y en la de escritorio. Pide otra vez lo que hay en pantalla, sin recargar; se ve que está pasando y se dice
+   en voz al acabar, o si falla.
+3. **El estirar se quita de las cuatro lentes:** una sola manera de actualizar, la misma en todas.
+4. **La app se actualiza sola al volver a ella** desde otra app o pestaña, con un margen para no repetir peticiones.
+
+**Cómo se revierte.** `PullRefresh.svelte` y `$lib/pull-refresh.ts` anteriores al commit de la tarea 233, y los
+botones «meses anteriores» de `MonthGrid` y `AgendaList`.
+
+---
