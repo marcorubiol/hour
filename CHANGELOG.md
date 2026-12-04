@@ -6,6 +6,8 @@ hasta entonces, sacado de esos documentos; lo anterior a julio de 2026 está sol
 
 ## Diciembre 2026 (en curso)
 
+- **En la Agenda las ausencias se ven siempre, 04-12** (tarea 222; ADR-339; en producción desde el 04-12, `3833dd4e`; sin migración): abierta o plegada, la Agenda enseña las ausencias sin pedirlas y no lleva el botón «Quién falta»; en el Mes y el Tablero siguen siendo una capa que se enciende, y Calma las quita todas.
+
 - **Hoy en el móvil, 04-12** (ADR-341; en producción desde el 04-12, `3833dd4e`; sin migración): en «Lo que viene» la fecha abre el día y cada función o fecha su ficha (antes toda la tarjeta llevaba al Día del Planificador); en el raíl, el día y la convocatoria de lo siguiente ya no se salen por el borde.
 
 - **El sol se entiende a la primera, 03-12** (tarea 217; ADR-337; en producción desde el 03-12, `b8b1d4ff`; sin migración): arriba, si el sol da de cara al público, a escena o de lado durante la función; un plano visto desde arriba con el sol, la escena, el público y lo que tiene delante; un asa y dos botones para girar el público; Hour propone la orientación con el sol de lado y se aplica con un toque; la cámara guía hasta el sol y guarda hacia dónde mira el público apuntando el móvil.
