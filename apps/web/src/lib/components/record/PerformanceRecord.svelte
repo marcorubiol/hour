@@ -1702,7 +1702,11 @@
       venueCallRow?.name,
     ].filter((x): x is string => Boolean(x?.trim()));
     const venueHas = venueBits.length > 0 || Boolean(perf.venue?.capacity);
-    const venueSub = venueHas ? venueBits.slice(0, 2).join(' · ') : t('ficha.venue_summary_empty', locale);
+    // In the open air the cell says so first: the sun lives in its detail.
+    const outdoorWord = perf.project && isOutdoor(perf, perf.project) ? t('sun.outdoor', locale) : null;
+    const venueSub = venueHas
+      ? [outdoorWord, ...venueBits].filter(Boolean).slice(0, 2).join(' · ')
+      : (outdoorWord ?? t('ficha.venue_summary_empty', locale));
 
     const riderDiff = perfRider?.diff;
     const riderBit =
@@ -2625,6 +2629,12 @@
           onChangeVenue={null}
           {locale}
         />
+        <!-- 217 in the sheet, inside «Sala» (Marco, 04-12: appended under the
+             ficha it sat outside the sheet's columns and squeezed them). -->
+        <div class="perf__sheet-sun">
+          {@render outdoorToggle()}
+          {@render sunBlock()}
+        </div>
       {:else if activeDossier === 'papers'}
         <FichaPapers
           performanceId={perf!.id}
@@ -2793,11 +2803,6 @@
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
         dossier={fichaDossier}
       />
-      <!-- 217 in the sheet too (Marco, 03-12: the sun was only on the full page, and the performance opens as a sheet). -->
-      <div class="perf__sheet-sun">
-        {@render outdoorToggle()}
-        {@render sunBlock()}
-      </div>
       {#if perf!.workspace_id && perf!.id}
         <ExpenseDialog bind:open={directExpenseOpen} anchors={expenseAnchors} anchor={`performance:${perf!.id}`} lockAnchor />
       {/if}
