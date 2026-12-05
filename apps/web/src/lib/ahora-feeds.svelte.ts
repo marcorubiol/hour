@@ -6,7 +6,7 @@
  *
  * PRELOADED ON OPEN, NOT ON ENTRY (§ 3, amends ADR-144 § 6): the device cache
  * keeps only what was asked, and in a basement with no signal «asked» has to
- * have happened before. `useAhoraPreload` runs in the /h frame and asks for
+ * have happened before. `useAhoraPreload` runs in the /app frame and asks for
  * tomorrow's road sheet whether or not Ahora is ever opened.
  *
  * THE POCKET (G5, ADR-292): with a network, the same open also asks for the
@@ -119,7 +119,7 @@ export function whenIdle(fn: () => void): () => void {
 }
 
 /**
- * Call synchronously from the /h frame's init. `ready` says the session is
+ * Call synchronously from the /app frame's init. `ready` says the session is
  * known (the feeds wait for it); `painted`, that the section on screen has
  * drawn: the pocket waits for it (and for an idle moment).
  */
@@ -168,7 +168,7 @@ function fillPocket(
     if (ws && p.slug) {
       void queryClient.prefetchQuery({ ...performancePageQuery(ws, p.slug), ...fresh });
       // The page's code too: without a network a page whose code never came cannot open (Neon B3).
-      void preloadCode(`/h/${ws}/performance/${p.slug}`).catch(() => {});
+      void preloadCode(`/app/${ws}/performance/${p.slug}`).catch(() => {});
     }
     void queryClient.prefetchQuery({ ...performanceTripsQuery(p.id), ...fresh });
     void queryClient.prefetchQuery({ ...performanceScheduleQuery(p.id), ...fresh });

@@ -1,16 +1,16 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
 
-  "name": "hour-collab",
+  "name": "zerotour-collab",
   "compatibility_date": "2026-07-20",
   "compatibility_flags": ["nodejs_compat"],
 
   // Worker entry — exports the RoadsheetCollab DO class + a trivial fetch
-  // handler. The DO does the real work via stubs from hour-web.
+  // handler. The DO does the real work via stubs from zerotour-web.
   "main": "./src/index.ts",
 
   // No public route. This Worker is reachable only through DO bindings from
-  // hour-web (script_name: "hour-collab" in hour-web/wrangler.jsonc). External
+  // zerotour-web (script_name: "zerotour-collab" in zerotour-web/wrangler.jsonc). External
   // traffic to *.workers.dev is refused.
   "workers_dev": false,
 
@@ -37,7 +37,7 @@
     }
   ],
 
-  // Public env shared with hour-web — same Supabase project. Secret API key
+  // Public env shared with zerotour-web — same Supabase project. Secret API key
   // for `collab_snapshot` writes is set via:
   //   pnpm wrangler secret put SUPABASE_SECRET_KEY
   // (sb_secret_... value from the Publishable+Secret tab, NOT the legacy

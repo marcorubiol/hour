@@ -689,7 +689,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: envío en bloque (ADR-1
         const sent = await svc<{ status: string; conversation_event_id: string }>('POST', 'rpc/mailout_record_sent', {
           p_recipient_id: first.data![0].recipient_id,
           p_provider_message_id: `sim-${RUN}`,
-          p_rfc_message_id: `<sim-${RUN}@simulator.hour>`,
+          p_rfc_message_id: `<sim-${RUN}@simulator.zerotour>`,
           p_body: 'Hola, Ana.',
         });
         expect(sent.status, sent.error).toBe(200);

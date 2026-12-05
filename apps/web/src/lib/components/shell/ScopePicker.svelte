@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * THE SELECTOR AT THE TOP (S10, ADR-281): «cia demo · Todo ▾», the first
-   * thing in the frame's bar on every page of /h. It says which company you
+   * thing in the frame's bar on every page of /app. It says which company you
    * are in and what of it you see, and changes it: Todo, each show with its
    * tours under it, and Personal. The four lenses follow it, creating takes
    * its space and Ajustes opens it (the layout reads the same pins).

@@ -3,7 +3,7 @@
  * de los dos tipos, con sus destinatarios y sus cifras, todo con la RLS de
  * quien llama.
  *
- * UN NÚMERO FIJO DE LECTURAS POR PÁGINA, nunca una por envío: hour-web corre
+ * UN NÚMERO FIJO DE LECTURAS POR PÁGINA, nunca una por envío: zerotour-web corre
  * en Workers Free (50 subpeticiones por petición). Los envíos (1); sus
  * destinatarios, todos a la vez y por tandas de URL (`mailout_recipient`,
  * cuya RLS ya deja fuera los de una conversación que no se lee); las bajas

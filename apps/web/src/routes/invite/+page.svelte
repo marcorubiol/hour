@@ -107,15 +107,15 @@
    */
   async function landingHref(workspaceSlug: string): Promise<string> {
     const id = invitation?.landing_performance_id;
-    if (!id) return `/h/${workspaceSlug}`;
+    if (!id) return `/app/${workspaceSlug}`;
     try {
       const found = await fetchJSON<LandingPerformance>(`/api/performances/${encodeURIComponent(id)}`);
       landing = found?.performance ?? null;
-      if (landing?.slug) return `/h/${workspaceSlug}/performance/${encodeURIComponent(landing.slug)}#board`;
+      if (landing?.slug) return `/app/${workspaceSlug}/performance/${encodeURIComponent(landing.slug)}#board`;
     } catch {
       // Sin la ficha, el espacio: la invitación ya está aceptada.
     }
-    return `/h/${workspaceSlug}`;
+    return `/app/${workspaceSlug}`;
   }
 
   async function acceptInvitation() {

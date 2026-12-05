@@ -8,7 +8,7 @@
  *       que el espacio ya usa, estándar incluidas: 400 { error: reserved |
  *       taken | invalid }.
  * PATCH { tag_id, label?, active? }     → renombra (una estándar en el ajuste
- *       del espacio, null vuelve al nombre de Hour; una propia en su fila) y
+ *       del espacio, null vuelve al nombre de Zerø Tour; una propia en su fila) y
  *       activa o desactiva (el ajuste; las asignaciones se conservan).
  * PUT   { order: uuid[] }               → el orden, de diez en diez en el ajuste.
  *
@@ -159,7 +159,7 @@ export const PATCH: RequestHandler = async ({ request, params, platform, locals 
     const standard = tag.workspace_id === null;
 
     // Una estándar se renombra en el ajuste; una propia, en su fila, y siempre
-    // tiene nombre: no hay «el de Hour» al que volver.
+    // tiene nombre: no hay «el de Zerø Tour» al que volver.
     const setting: { label?: string | null; active?: boolean } = {};
     if (active !== undefined) setting.active = active;
     if (label !== undefined && standard) setting.label = label;

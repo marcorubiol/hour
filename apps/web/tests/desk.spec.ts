@@ -13,7 +13,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
 const RUN_TAG = Date.now().toString(36);
 const TASK_TODAY = `ZZZ E2E Desk Today ${RUN_TAG}`;
 const TASK_LOOSE = `ZZZ E2E Desk Loose ${RUN_TAG}`;
-const DESK = '/h/today?scope=s:playwright';
+const DESK = '/app/today?scope=s:playwright';
 const SB_URL = process.env.PUBLIC_SUPABASE_URL;
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const PROPOSAL_ADD = `ZZZ E2E Desk Proposal Add ${RUN_TAG}`;
@@ -60,8 +60,8 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     await expect(main.getByRole('heading', { name: /^Waiting for you/ })).toBeVisible();
     const changed = page.getByTestId('desk-changed');
     if ((await changed.count()) > 0) await expect(changed).not.toContainText(/Nothing new/);
-    await expect(page.getByTestId('door-planner')).toHaveAttribute('href', '/h/planner');
-    await expect(page.getByTestId('door-conversations')).toHaveAttribute('href', '/h/conversations?view=envios');
+    await expect(page.getByTestId('door-planner')).toHaveAttribute('href', '/app/planner');
+    await expect(page.getByTestId('door-conversations')).toHaveAttribute('href', '/app/conversations?view=envios');
 
     // Cuentas exists only with read:money (ADR-117): the door follows the gate.
     const readMoney = await page.evaluate(async () => {
@@ -354,10 +354,10 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
       const door = tiles.first().locator('a[href]').first();
       const href = (await tiles.first().getAttribute('href')) ?? (await door.getAttribute('href'));
       expect(href).toMatch(
-        /^\/h\/(?:[\w-]+\/performance\/[\w-]+|planner\?view=day&d=\d{4}-\d{2}-\d{2}|today\?peek=date\/[0-9a-f-]{36})$/,
+        /^\/app\/(?:[\w-]+\/performance\/[\w-]+|planner\?view=day&d=\d{4}-\d{2}-\d{2}|today\?peek=date\/[0-9a-f-]{36})$/,
       );
       expect(await tiles.count()).toBeLessThanOrEqual(10);
-      await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/h/planner');
+      await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/app/planner');
     }
     // Hoy no longer waits for «nos toca» (ADR-315): its replies land after the
     // page has loaded, in the place kept for them.
@@ -369,7 +369,7 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     if ((await calls.count()) > 0) {
       await calls.first().click();
       await expect(calls.first()).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByTestId('desk-pill-lens')).toHaveAttribute('href', '/h/conversations?turno=nuestro');
+      await expect(page.getByTestId('desk-pill-lens')).toHaveAttribute('href', '/app/conversations?turno=nuestro');
       await calls.first().click();
       await expect(calls.first()).toHaveAttribute('aria-pressed', 'false');
     }
@@ -377,7 +377,7 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     if ((await money.count()) > 0) {
       await money.click();
       await expect(money).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.getByTestId('desk-pill-lens')).toHaveAttribute('href', '/h/books');
+      await expect(page.getByTestId('desk-pill-lens')).toHaveAttribute('href', '/app/books');
       await money.click();
       await expect(money).toHaveAttribute('aria-pressed', 'false');
     }
@@ -405,22 +405,22 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     expect(await page.getByTestId('desk-tile-missing').count()).toBeLessThanOrEqual(1);
     const urgent = page.getByTestId('desk-coming-urgent');
     if ((await urgent.count()) > 0) {
-      await expect(urgent.locator('a')).toHaveAttribute('href', /^\/h\/(?:[\w-]+\/performance\/[\w-]+|today\?peek=)/);
+      await expect(urgent.locator('a')).toHaveAttribute('href', /^\/app\/(?:[\w-]+\/performance\/[\w-]+|today\?peek=)/);
     }
     const rest = page.getByTestId('desk-coming-open');
     if ((await rest.count()) > 0) {
       await expect(rest).toContainText(/still to do/);
-      await expect(rest.locator('a')).toHaveAttribute('href', '/h/planner?view=agenda');
+      await expect(rest.locator('a')).toHaveAttribute('href', '/app/planner?view=agenda');
     }
   });
 
   test('the visit is written on the way out, so «since» has a start next time', async ({ page }) => {
     await page.goto(DESK);
     await waitForLoaded(page);
-    await page.evaluate(() => localStorage.removeItem('hour.desk.last-visit'));
-    await page.goto('/h/planner');
-    await page.waitForURL(/\/h\/planner/);
-    const stored = await page.evaluate(() => localStorage.getItem('hour.desk.last-visit'));
+    await page.evaluate(() => localStorage.removeItem('zerotour.desk.last-visit'));
+    await page.goto('/app/planner');
+    await page.waitForURL(/\/app\/planner/);
+    const stored = await page.evaluate(() => localStorage.getItem('zerotour.desk.last-visit'));
     expect(stored && Number.isFinite(Date.parse(stored))).toBe(true);
   });
 
@@ -445,7 +445,7 @@ test.describe('Desk — the dashboard (ADR-117)', () => {
     const tiles = page.getByTestId('desk-tile');
     expect(await tiles.count()).toBeLessThanOrEqual(10);
     if ((await tiles.count()) > 0) {
-      await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/h/planner');
+      await expect(page.getByTestId('desk-tile-planner')).toHaveAttribute('href', '/app/planner');
       await expect(page.getByTestId('desk-coming-head-planner')).toBeVisible();
       const strip = await page.getByTestId('desk-coming').evaluate((el) => [getComputedStyle(el).overflowX, getComputedStyle(el).scrollSnapType]);
       expect(strip).toEqual(['auto', 'x mandatory']);

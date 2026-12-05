@@ -9,7 +9,7 @@
    * Invitar, revocar y mover la fecha solo se ofrecen a quien la RPC lo deja
    * (`can_invite`, `can_manage`, `can_extend`): lo que no puedes no se pinta.
    *
-   * Hour no envía correos de invitación (las de espacio tampoco): la
+   * Zerø Tour no envía correos de invitación (las de espacio tampoco): la
    * invitación deja un enlace para copiar y mandar.
    */
 

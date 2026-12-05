@@ -17,18 +17,18 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * tramo to open. Runs against `vite dev` and the suites' Supabase.
  */
 
-const FOLD_KEY = 'hour:planner:agenda-folded';
+const FOLD_KEY = 'zerotour:planner:agenda-folded';
 
 /** `folded` null leaves the remembered fold alone (a reload must read it back); `whoOut` keeps «Quién falta» as set. */
 async function route(page: Page, folded: 'on' | 'off' | null = 'on', whoOut = false) {
   await page.addInitScript(
     ([key, value, keep]) => {
       if (value) localStorage.setItem(key, value);
-      if (!keep) localStorage.setItem('hour:planner:who-out', 'off');
+      if (!keep) localStorage.setItem('zerotour:planner:who-out', 'off');
     },
     [FOLD_KEY, folded, whoOut] as const,
   );
-  await page.goto('/h/planner?view=agenda&scope=s:playwright');
+  await page.goto('/app/planner?view=agenda&scope=s:playwright');
   await waitForLoaded(page);
 }
 
@@ -40,7 +40,7 @@ test.describe('the route (ADR-332 § 5)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     made = await plantAgenda(page);
     await page.close();
   });
@@ -48,7 +48,7 @@ test.describe('the route (ADR-332 § 5)', () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await clearAgenda(page, made);
     await page.close();
   });
@@ -176,7 +176,7 @@ test.describe('the route (ADR-332 § 5)', () => {
   });
 
   test('EVERY ROW THE SAME HEIGHT, WITH «QUIÉN FALTA» ON TOO: NO FACE IN A 19 PX ROW (rule 7)', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('hour:planner:who-out', 'on'));
+    await page.addInitScript(() => localStorage.setItem('zerotour:planner:who-out', 'on'));
     await route(page, 'on', true);
     const hs = await page.locator('[data-testid="route-row"]:not(.rt__row--today) .rt__bg').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().height * 10) / 10))]);
     expect(hs, 'rows of more than one height').toHaveLength(1);

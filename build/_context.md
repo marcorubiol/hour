@@ -1,4 +1,4 @@
-# Hour: contexto de `build/`
+# Zerø Tour: contexto de `build/`
 
 > Este archivo no contiene un segundo estado del proyecto. El estado canónico vive en [`../_context.md`](../_context.md)
 > y la cola en [`../_tasks.md`](../_tasks.md). Qué hay en esta carpeta y qué responde cada fichero:

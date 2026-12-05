@@ -157,7 +157,7 @@ export interface MailoutItem {
   language: string;
   subject: string | null;
   body: string | null;
-  /** La imagen del espectáculo (ADR-172): ruta de Hour, su `alt` y a dónde lleva (el dossier). */
+  /** La imagen del espectáculo (ADR-172): ruta de Zerø Tour, su `alt` y a dónde lleva (el dossier). */
   image_url: string | null;
   image_alt: string | null;
   image_link_url: string | null;
@@ -347,7 +347,7 @@ export const MailoutCreateSchema = v.object({
   conversation_ids: v.pipe(v.array(v.pipe(v.string(), v.uuid())), v.minLength(1), v.maxLength(2000)),
 });
 
-/** Una imagen de envío que sirve Hour (`/m/ws/<espacio>/mail/…`); el espacio lo comprueba la base. */
+/** Una imagen de envío que sirve Zerø Tour (`/m/ws/<espacio>/mail/…`); el espacio lo comprueba la base. */
 const MAILOUT_IMAGE_RE = /^\/m\/ws\/[0-9a-f-]{36}\/mail\/[A-Za-z0-9._-]+$/;
 
 /** La imagen del espectáculo de un envío (ADR-172). */

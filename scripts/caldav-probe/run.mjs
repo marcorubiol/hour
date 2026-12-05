@@ -13,7 +13,7 @@
  *     ICLOUD_APPLE_ID e ICLOUD_APP_PASSWORD desde:
  *       1) variables de entorno,
  *       2) `.env.icloud` en la raíz del repo (gitignored), o
- *       3) Keychain de macOS (`security find-generic-password -s hour-caldav-probe`).
+ *       3) Keychain de macOS (`security find-generic-password -s zerotour-caldav-probe`).
  *     La contraseña nunca se imprime ni se escribe en git.
  */
 
@@ -56,7 +56,7 @@ function loadCredentials() {
     try {
       appPassword = execFileSync(
         'security',
-        ['find-generic-password', '-s', 'hour-caldav-probe', '-a', appleId, '-w'],
+        ['find-generic-password', '-s', 'zerotour-caldav-probe', '-a', appleId, '-w'],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
       ).trim();
     } catch {
@@ -65,7 +65,7 @@ function loadCredentials() {
   }
   if (!appleId || !appPassword) {
     console.error(
-      'Faltan credenciales de iCloud. Pon ICLOUD_APPLE_ID e ICLOUD_APP_PASSWORD en .env.icloud (gitignored) o en Keychain (servicio "hour-caldav-probe"). Ver scripts/caldav-probe/README.md.',
+      'Faltan credenciales de iCloud. Pon ICLOUD_APPLE_ID e ICLOUD_APP_PASSWORD en .env.icloud (gitignored) o en Keychain (servicio "zerotour-caldav-probe"). Ver scripts/caldav-probe/README.md.',
     );
     process.exit(1);
   }

@@ -16,11 +16,11 @@ import { googleCalendarConfigured, type CalendarSyncEnv } from '$lib/server/cale
 
 export const GET: RequestHandler = async ({ url, cookies, platform }) => {
   const env = platform?.env as unknown as CalendarSyncEnv | undefined;
-  if (!googleCalendarConfigured(env)) return calendarBounceHtml('/h?cal=error&reason=not_configured');
+  if (!googleCalendarConfigured(env)) return calendarBounceHtml('/app?cal=error&reason=not_configured');
 
   const key = await importCalendarKey(env.CALENDAR_TOKEN_KEY);
   const flow = await readCalendarFlow(cookies, key);
-  if (!flow) return calendarBounceHtml('/h?cal=error&reason=expired');
+  if (!flow) return calendarBounceHtml('/app?cal=error&reason=expired');
 
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');

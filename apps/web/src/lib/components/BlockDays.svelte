@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * BlockDays — the "which days" panel (ADR-084 §1; design "Hour Block
+   * BlockDays — the "which days" panel (ADR-084 §1; design "Zerø Tour Block
    * Create").
    *
    * Deliberately NOT a form and NOT a type. A block is a CARDINALITY, not a

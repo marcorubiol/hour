@@ -33,7 +33,7 @@ const SPACE = 's:playwright';
 const DIARY_PROJECT_ID = '019f21d2-7482-77e6-9ad9-27d881cff305';
 
 async function planner(page: Page, view: string, extra = '') {
-  await page.goto(`/h/planner?view=${view}&scope=${SPACE}${extra}`);
+  await page.goto(`/app/planner?view=${view}&scope=${SPACE}${extra}`);
   // The lens holds aria-busy until every feed of this view has answered.
   await waitForLoaded(page);
   // THESE LAWS ARE GEOMETRY, AND GEOMETRY NEEDS THE PAGE'S OWN TYPE. A wrap,
@@ -346,7 +346,7 @@ test.describe('planner laws (ADR-095)', () => {
 
   test('A LEGACY LINK STILL OPENS — carrils/espai are translated, once', async ({ page }) => {
     // A link somebody sent last month is not a bug.
-    await page.goto(`/h/planner?view=carrils&group=persona&scope=${SPACE}`);
+    await page.goto(`/app/planner?view=carrils&group=persona&scope=${SPACE}`);
     await waitForLoaded(page);
     await expect(page).toHaveURL(/view=board/);
     expect(page.url()).toContain('lanes=person');

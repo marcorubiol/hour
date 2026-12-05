@@ -66,7 +66,7 @@ async function aRecord(page: Page): Promise<string | null> {
     const ws = (await (await fetch('/api/workspaces')).json()) as { items: { id: string; slug: string }[] };
     const space = ws.items.find((w) => w.slug === 'playwright');
     const row = (j.items ?? []).find((p) => p.slug && p.project?.workspace_id === space?.id);
-    return row ? `/h/playwright/performance/${row.slug}` : null;
+    return row ? `/app/playwright/performance/${row.slug}` : null;
   });
 }
 
@@ -78,18 +78,18 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await readOnly(page);
 
-    const first = await boxOf(page, `/h/today${SCOPE}`);
+    const first = await boxOf(page, `/app/today${SCOPE}`);
     await expect(sections(page).getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
 
     const paths = [
-      `/h/planner${SCOPE}`,
-      `/h/planner${SCOPE}&view=day`,
-      `/h/planner${SCOPE}&view=agenda`,
-      `/h/planner${SCOPE}&view=month`,
-      `/h/planner${SCOPE}&view=board`,
-      `/h/conversations${SCOPE}`,
-      `/h/books${SCOPE}`,
-      '/h/playwright/settings',
+      `/app/planner${SCOPE}`,
+      `/app/planner${SCOPE}&view=day`,
+      `/app/planner${SCOPE}&view=agenda`,
+      `/app/planner${SCOPE}&view=month`,
+      `/app/planner${SCOPE}&view=board`,
+      `/app/conversations${SCOPE}`,
+      `/app/books${SCOPE}`,
+      '/app/playwright/settings',
     ];
     const record = await aRecord(page);
     if (record) paths.push(record);
@@ -113,7 +113,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     const account = () => page.getByRole('button', { name: /^Open account menu/ });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await waitForLoaded(page);
     // One account on screen, at the end of the bar's field (tarea 227); none in the rail.
     await expect(account()).toHaveCount(1);
@@ -198,14 +198,14 @@ test.describe('the sections in the frame (ADR-140)', () => {
     await expect(page.locator('#shell-rail')).toBeHidden();
     const clock = page.locator('.shell__now');
     await expect(clock).toHaveAccessibleName('Today');
-    await expect(clock).toHaveAttribute('href', '/h/today');
+    await expect(clock).toHaveAttribute('href', '/app/today');
     await expect(clock).not.toHaveAttribute('aria-expanded', /.*/);
   });
 
   test('on a phone, the field opens at the foot, the «+» turns into ×', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await readOnly(page);
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await waitForLoaded(page);
     const isle = page.getByRole('group', { name: 'Search and add' });
     await isle.locator('.field__open').click();
@@ -233,17 +233,17 @@ test.describe('the sections in the frame (ADR-140)', () => {
     // read as «you are here» on a page that is not that lens. Off a lens the
     // switcher marks none and describes none.
     await readOnly(page);
-    await page.goto(`/h/planner${SCOPE}`);
+    await page.goto(`/app/planner${SCOPE}`);
     await waitForLoaded(page);
     const planner = sections(page).getByRole('link', { name: 'Planner', exact: true });
     await expect(planner).toHaveAttribute('aria-current', 'page');
 
-    await page.goto('/h/playwright/settings');
+    await page.goto('/app/playwright/settings');
     await expect(sections(page).locator('[aria-current]')).toHaveCount(0);
     await expect(sections(page).locator('[aria-describedby]')).toHaveCount(0);
 
     await planner.click();
-    await expect(page).toHaveURL(/\/h\/planner/);
+    await expect(page).toHaveURL(/\/app\/planner/);
     await expect(planner).toHaveAttribute('aria-current', 'page');
   });
 
@@ -251,7 +251,7 @@ test.describe('the sections in the frame (ADR-140)', () => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
     await readOnly(page);
-    await page.goto(`/h/conversations${SCOPE}`);
+    await page.goto(`/app/conversations${SCOPE}`);
     await waitForLoaded(page);
 
     const bar = sections(page);

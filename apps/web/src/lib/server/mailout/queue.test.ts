@@ -95,7 +95,7 @@ function memoryDb(
   return { db, calls };
 }
 
-const env = { MAILOUT_LINK_ORIGIN: 'https://hour.test' };
+const env = { MAILOUT_LINK_ORIGIN: 'https://zerotour.test' };
 const NOW = new Date('2026-10-15T10:00:00Z');
 
 describe('runMailoutQueue con el simulador', () => {
@@ -124,9 +124,9 @@ describe('runMailoutQueue con el simulador', () => {
     const provider: SendingProvider = { ...simulatorProvider(), sendEmail };
     await runMailoutQueue(env, { db, providerFor: () => provider });
     const email = sendEmail.mock.calls[0][0];
-    expect(email.headers['List-Unsubscribe']).toBe('<https://hour.test/u/tok1>');
+    expect(email.headers['List-Unsubscribe']).toBe('<https://zerotour.test/u/tok1>');
     expect(email.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click');
-    expect(email.text).toContain('https://hour.test/u/tok1');
+    expect(email.text).toContain('https://zerotour.test/u/tok1');
     expect(email.subject).toBe('MaMeMi para Teatre de Salt');
     expect(email.tags).toEqual({ recipient: 'r1', mailout: 'm1' });
   });
@@ -179,10 +179,10 @@ describe('el idioma de cada suscripción (104)', () => {
     const sendEmail = vi.fn(simulatorProvider().sendEmail);
     await runMailoutQueue(env, { db, providerFor: () => ({ ...simulatorProvider(), sendEmail }) });
     const byTo = Object.fromEntries(sendEmail.mock.calls.map(([e]) => [e.tags.recipient, e]));
-    expect(byTo.fr.text).toContain('Se désinscrire : https://hour.test/u/tok1');
+    expect(byTo.fr.text).toContain('Se désinscrire : https://zerotour.test/u/tok1');
     // ADR-183: the lang is the text's; the footer stays in hers.
     expect(byTo.fr.html).toContain('<html lang="es">');
-    expect(byTo.en.text).toContain('Unsubscribe: https://hour.test/u/tok1');
+    expect(byTo.en.text).toContain('Unsubscribe: https://zerotour.test/u/tok1');
     expect(byTo.none.text).toContain('Darte de baja:');
     expect(byTo.pro.text).toContain('daos de baja');
     // El asunto y el cuerpo los escribe quien envía: no se traducen.
@@ -213,7 +213,7 @@ describe('la plantilla (ADR-172)', () => {
     const sendEmail = vi.fn(simulatorProvider().sendEmail);
     await runMailoutQueue(env, { db, providerFor: () => ({ ...simulatorProvider(), sendEmail }) });
     const email = sendEmail.mock.calls[0][0];
-    expect(email.html).toContain(`src="https://hour.test/m/ws/${WS}/logo/`);
+    expect(email.html).toContain(`src="https://zerotour.test/m/ws/${WS}/logo/`);
     expect(email.html).toContain(`<a href="https://mamemi.cat/dossier.pdf"`);
     expect(email.text).toBe(plainSend.mock.calls[0][0].text);
     expect(plainSend.mock.calls[0][0].html).not.toContain('<img');

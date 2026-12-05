@@ -42,10 +42,10 @@ import {
  * contra un origen sin `20261020110000`.
  */
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const TEAM = { name: `ZZZ RLS Acq Team ${RUN}`, email: `zzz-rls-acq-team-${RUN}@hour.test` };
-const EXMEMBER = { name: `ZZZ RLS Acq Ex ${RUN}`, email: `zzz-rls-acq-ex-${RUN}@hour.test` };
-const SHARED = { name: `ZZZ RLS Acq Shared ${RUN}`, email: `zzz-rls-acq-shared-${RUN}@hour.test`, org: `ZZZ RLS Acq Sala Shared ${RUN}` };
-const PRIVATE = { name: `ZZZ RLS Acq Private ${RUN}`, email: `zzz-rls-acq-private-${RUN}@hour.test`, org: `ZZZ RLS Acq Sala Private ${RUN}` };
+const TEAM = { name: `ZZZ RLS Acq Team ${RUN}`, email: `zzz-rls-acq-team-${RUN}@zerotour.test` };
+const EXMEMBER = { name: `ZZZ RLS Acq Ex ${RUN}`, email: `zzz-rls-acq-ex-${RUN}@zerotour.test` };
+const SHARED = { name: `ZZZ RLS Acq Shared ${RUN}`, email: `zzz-rls-acq-shared-${RUN}@zerotour.test`, org: `ZZZ RLS Acq Sala Shared ${RUN}` };
+const PRIVATE = { name: `ZZZ RLS Acq Private ${RUN}`, email: `zzz-rls-acq-private-${RUN}@zerotour.test`, org: `ZZZ RLS Acq Sala Private ${RUN}` };
 
 interface AcquaintanceRow {
   workspace_id: string;

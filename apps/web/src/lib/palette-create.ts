@@ -276,11 +276,11 @@ export const ANY_CREATES: readonly CreateKind[] = [
 
 /** What the screen at `path` makes first: a lens, or a record's kind. */
 export function hereKinds(path: string, search = ''): CreateKind[] {
-  if (path.startsWith('/h/today')) return ['task', 'note', 'call'];
-  if (path.startsWith('/h/planner')) return ['date', 'performance', 'note'];
-  if (path.startsWith('/h/conversations')) return /[?&]view=envios\b/.test(search) ? ['conversation', 'import'] : ['conversation', 'call', 'import'];
-  if (path.startsWith('/h/books')) return ['deal', 'expense'];
-  const record = /^\/h\/[^/]+\/([a-z]+)\//.exec(path)?.[1];
+  if (path.startsWith('/app/today')) return ['task', 'note', 'call'];
+  if (path.startsWith('/app/planner')) return ['date', 'performance', 'note'];
+  if (path.startsWith('/app/conversations')) return /[?&]view=envios\b/.test(search) ? ['conversation', 'import'] : ['conversation', 'call', 'import'];
+  if (path.startsWith('/app/books')) return ['deal', 'expense'];
+  const record = /^\/app\/[^/]+\/([a-z]+)\//.exec(path)?.[1];
   if (record === 'performance') return ['travel_day', 'note', 'task'];
   if (record === 'project' || record === 'line') return ['performance', 'conversation', 'task'];
   if (record === 'person' || record === 'organization' || record === 'venue' || record === 'conversation') return ['call', 'conversation', 'task'];

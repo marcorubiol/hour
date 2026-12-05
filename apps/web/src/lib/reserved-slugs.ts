@@ -30,7 +30,7 @@ const RESERVED_WORKSPACE_SLUGS = [
   'dashboard', 'new', 'edit', 'delete', 'search',
   'explore', 'discover',
 
-  // Hour product vocabulary — the lens routes (desk home + planner ·
+  // Zerø Tour product vocabulary — the lens routes (desk home + planner ·
   // conversations · money), the entity segments, and `agenda`: ADR-076 makes it
   // a first-class projection reachable by its own alias route, so it cannot be
   // claimable. `calendar` (pre-Planner rename) and `people` (ADR-065 chose
@@ -48,7 +48,7 @@ const RESERVED_WORKSPACE_SLUGS = [
 const WORKSPACE_SET = new Set<string>(RESERVED_WORKSPACE_SLUGS);
 
 /**
- * Recognised entity segment for /h/[workspace]/[entity]/[slug] routing.
+ * Recognised entity segment for /app/[workspace]/[entity]/[slug] routing.
  * SvelteKit folder structure already enforces this (only these directories
  * exist), but we expose the list for client-side validation and tooling.
  */

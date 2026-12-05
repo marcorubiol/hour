@@ -6,14 +6,14 @@
  * Sin migración.
  *
  * GET                                   → el vocabulario (estándar y propias,
- *       con sus niveles y el ajuste del espacio), los paquetes de Hour y, para
+ *       con sus niveles y el ajuste del espacio), los paquetes de Zerø Tour y, para
  *       un admin, las membresías bajo el espacio con sus facetas.
  * POST  { label, levels }               → crea una propia; la clave sale del
  *       nombre. Una clave que el espacio ya usa, estándar incluidas: 400
  *       { error: taken | invalid }. Los niveles, después: si fallan, la faceta
  *       queda sin nivel (no se puede dar) y se marcan otra vez en su fila.
  * PATCH { facet_id, label?, active?, levels? } → renombra (una estándar en el
- *       ajuste del espacio, null vuelve al nombre de Hour; una propia en su
+ *       ajuste del espacio, null vuelve al nombre de Zerø Tour; una propia en su
  *       fila), apaga o enciende (el ajuste) y, solo una propia, sus niveles.
  * PUT   { order: uuid[] }               → el orden, de diez en diez en el ajuste.
  *
@@ -288,10 +288,10 @@ export const PATCH: RequestHandler = async ({ request, params, platform, locals 
     const facet = settingsFacets(vocab.facets, vocab.settings, ctx.ws).find((f) => f.id === facet_id);
     if (!facet) return jsonNoStore({ error: 'not_found' }, 404);
 
-    // Where a standard facet exists is Hour's table (structure-model § Facet).
+    // Where a standard facet exists is Zerø Tour's table (structure-model § Facet).
     if (levels !== undefined && facet.standard) return jsonNoStore({ error: 'invalid' }, 400);
     // A standard facet is renamed in the setting; an own one in its row, and it
-    // always has a name: there is no Hour's to go back to.
+    // always has a name: there is no Zerø Tour's to go back to.
     if (label !== undefined && !facet.standard) {
       if (label === null) return jsonNoStore({ error: 'invalid' }, 400);
       const r = await pgPatch(ctx.env, 'facet', ctx.jwt, { label }, {

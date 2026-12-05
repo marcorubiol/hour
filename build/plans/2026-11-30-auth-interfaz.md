@@ -6,11 +6,11 @@
 > 166 migraciones; la base viva no respondió a las consultas de catálogo ese día (tiempo de espera agotado por el IO),
 > así que los números de la base salen de las migraciones y cuentan cada redefinición.
 
-## 1. Inventario: dónde depende Hour de Supabase Auth
+## 1. Inventario: dónde depende Zerø Tour de Supabase Auth
 
 ### 1.1 La app (`apps/web/src`, `apps/collab/src`)
 
-Hour no usa `supabase-js` para la autenticación (no hay ningún `supabase.auth.*`): el Worker habla con la API REST de
+Zerø Tour no usa `supabase-js` para la autenticación (no hay ningún `supabase.auth.*`): el Worker habla con la API REST de
 GoTrue, `/auth/v1`, con `fetch`, y el navegador solo habla con `/api/auth/*`. Antes de este cambio:
 
 | Grupo | Dónde | Cuántos |
@@ -20,7 +20,7 @@ GoTrue, `/auth/v1`, con `fetch`, y el navegador solo habla con `/api/auth/*`. An
 | El objeto de usuario del proveedor (`user_metadata`) leído en rutas | `api/auth/login`, `api/auth/signup` | 2 ficheros |
 | Importan `$lib/server/session` (cookies, sesión, decodificar el JWT) | 8 rutas de `/api/auth/*` y 12 rutas de datos | 20 ficheros |
 | Leen el `sub` del JWT (`jwtSubject`, que vivía en `lib/server/http.ts`, o `decodeJwtPayload(...)?.sub`) | rutas de datos y `lib/server/{audience,mailout/route}.ts` | 34 ficheros |
-| Cookies de sesión (`hour_at`, `hour_rt`) y el token de acceso | `lib/server/session.ts`; `lib/auth.ts` (`extractAccessToken`, lee `hour_at` o `Bearer`) | 2 ficheros (el segundo, en 179 importaciones) |
+| Cookies de sesión (`zt_at`, `zt_rt`) y el token de acceso | `lib/server/session.ts`; `lib/auth.ts` (`extractAccessToken`, lee `zt_at` o `Bearer`) | 2 ficheros (el segundo, en 179 importaciones) |
 | Cliente del navegador | `lib/session.svelte.ts` (solo `/api/auth/session`, `/refresh`, `/token`); `lib/api.ts` y `AccountItems.svelte` (`/api/auth/logout`) | 3 ficheros, sin proveedor |
 | El JWT crudo en el navegador (para Realtime y RPC directas) | `/api/auth/token`; `lib/realtime/client.ts` (`decodeJwtSub`, `decodeJwtClaim`, exportados y sin uso) | 2 |
 | Puerta del WebSocket de colaboración | `lib/do/auth.ts`: valida el JWT pidiéndole a PostgREST la fila; no llama a Auth | 1 |
@@ -31,7 +31,7 @@ GoTrue, `/auth/v1`, con `fetch`, y el navegador solo habla con `/api/auth/*`. An
 | Qué | Dónde |
 |---|---|
 | Login por contraseña contra `/auth/v1/token` | `tests/rls/_helpers.ts` (`login`), `tests/collab.spec.ts` (`sbLogin`) |
-| Admin de usuarios (`/auth/v1/admin/users`) para fixtures | `supabase/fixtures/provision-auth.mjs`; `build/import/03_load_to_hour.py` (importación de julio) |
+| Admin de usuarios (`/auth/v1/admin/users`) para fixtures | `supabase/fixtures/provision-auth.mjs`; `build/import/03_load_to_zerotour.py` (importación de julio) |
 | Login del E2E | `tests/auth.setup.ts`, por la pantalla y `/api/auth/login` (neutral) |
 
 ### 1.3 La base (`supabase/migrations`, 166 ficheros)
@@ -124,6 +124,6 @@ tiempo:
   navegador recibe ese JWT por `/api/auth/token` para Realtime y las RPC directas. `lib/realtime/client.ts` decodifica
   el JWT en el navegador con dos funciones exportadas sin uso (limpieza aparte, es de Realtime).
 - Pruebas y scripts: 4 ficheros (`tests/rls/_helpers.ts`, `tests/collab.spec.ts`, `supabase/fixtures/provision-auth.mjs`,
-  `build/import/03_load_to_hour.py`).
+  `build/import/03_load_to_zerotour.py`).
 - Base: todo lo de § 1.3, sin cambios: 540 `auth.uid()`, 1 `auth.jwt()`, 90 FK, 18 lecturas de `auth.users`, 1
   trigger y 1 hook. Lo que cambia es que no crece.

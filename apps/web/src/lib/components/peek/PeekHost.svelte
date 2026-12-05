@@ -103,7 +103,7 @@
     books: 'lens.money',
   };
   let lens = $derived.by(() => {
-    const m = /^\/h\/(today|planner|conversations|books)\/?$/.exec(page.url.pathname);
+    const m = /^\/app\/(today|planner|conversations|books)\/?$/.exec(page.url.pathname);
     return m ? t(LENS_WORD[m[1]!]!, locale) : null;
   });
   let closeLabel = $derived(lens ? t('peek.close_to', locale, { lens }) : t('peek.close', locale));
@@ -138,11 +138,11 @@
     // The Open Ficha IS the record (desktop and mobile): everything lives in
     // this sheet, so performances never show «Abrir completa». Their page stays
     // only for shared links and offline cache. A bolo's home is another lens
-    // (Cuentas), so that door stays except when already on /h/books.
+    // (Cuentas), so that door stays except when already on /app/books.
     if (target.kind === 'performance') return null;
     if (phone.current && target.kind !== 'bolo') return null;
     // Over Cuentas a bolo is already at home (K7): no «Abrir en Cuentas».
-    if (target.kind === 'bolo' && page.url.pathname.replace(/\/$/, '') === '/h/books') return null;
+    if (target.kind === 'bolo' && page.url.pathname.replace(/\/$/, '') === '/app/books') return null;
     const here = target.kind === 'bolo' ? { pins: pins.pins, workspaceSlug: spaceOfProject(target.projectId) } : undefined;
     const href = fullHref(target, here);
     if (!href) return null;

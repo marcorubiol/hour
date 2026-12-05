@@ -1,7 +1,7 @@
-# Hour — Import Pipeline
+# Zerø Tour — Import Pipeline
 
 Three-stage ingest from heterogeneous sources (CSV exports, PDF dossiers) into
-the Hour schema in Supabase. See `../archive/2026-05-import-plan.md` for the full spec (executed).
+the Zerø Tour schema in Supabase. See `../archive/2026-05-import-plan.md` for the full spec (executed).
 
 ## Layout
 
@@ -10,7 +10,7 @@ build/import/
 ├── README.md                    this file (committed)
 ├── 01_normalize.py              stage 1: CSV → canonical JSONL (committed)
 ├── 02_enrich_from_pdf.py        stage 2: PDF merge (committed)
-├── 03_load_to_hour.py           stage 3: upsert to Supabase (to be written)
+├── 03_load_to_zerotour.py           stage 3: upsert to Supabase (to be written)
 ├── manual-matches.yaml          PDF↔CSV manual overrides (committed; 5 entries)
 ├── sources/                     raw inputs (gitignored — PII-adjacent)
 │   └── mostra-2026/

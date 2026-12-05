@@ -67,7 +67,7 @@ describe('ScopesStore recents — fixed slots', () => {
   it('restore seeds legacy entries (no lastUsedAt) from list position', () => {
     vi.setSystemTime(9_000);
     localStorage.setItem(
-      'hour_scopes',
+      'zerotour_scopes',
       JSON.stringify({
         saved: [],
         recent: [

@@ -1,7 +1,7 @@
 /**
  * Creation store (ADR-056) — one home for opening the creation dialogs from
  * anywhere in the shell: home cards, ⌘K actions, empty states, the lenses'
- * own buttons. The dialogs themselves are mounted ONCE in /h/+layout.svelte;
+ * own buttons. The dialogs themselves are mounted ONCE in /app/+layout.svelte;
  * this context only carries the open-state + presets, so pages never mount
  * their own copies (one implementation, philosophy.md).
  *

@@ -47,5 +47,5 @@ export function stripExportSecrets<T>(value: T): T {
 
 export function gdprExportFilename(now: Date = new Date()): string {
   const day = now.toISOString().slice(0, 10);
-  return `hour-data-export-${day}.json`;
+  return `zerotour-data-export-${day}.json`;
 }

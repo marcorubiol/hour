@@ -23,7 +23,7 @@
         user's first workspace). */
     menuWorkspaceSlug: string;
     inSettings: boolean;
-    /** Shared with the shell's scope model (see the /h layout). */
+    /** Shared with the shell's scope model (see the /app layout). */
     rememberWorkingScope: () => void;
     /** Where the menu opens: up from the island at a phone's foot, down
         from the bar's field. */

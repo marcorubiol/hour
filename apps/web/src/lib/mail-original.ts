@@ -93,7 +93,7 @@ export function mailDocumentCsp(images: boolean): string {
  * El documento que pinta el iframe (`srcdoc`) o la vista aparte. El correo
  * trae a menudo su propio `<html><head><body>`: dentro de nuestro `<body>`
  * el analizador del navegador los ignora y conserva su contenido y estilos.
- * Los estilos de aquí son del documento de fuera, no de Hour: el correo se
+ * Los estilos de aquí son del documento de fuera, no de Zerø Tour: el correo se
  * diseñó sobre papel claro y se respeta.
  */
 export function mailDocument(html: string, opts: { images?: boolean } = {}): string {

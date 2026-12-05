@@ -78,7 +78,7 @@ test.describe('the season says the clash (ADR-332 § 7)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await sweep(page, day);
     const perf = await api(page, 'POST', '/api/performances', {
       project_id: AGENDA_PROJECT,
@@ -111,7 +111,7 @@ test.describe('the season says the clash (ADR-332 § 7)', () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     if (made.performance) await api(page, 'DELETE', `/api/performances/${made.performance}`);
     if (made.block) await api(page, 'DELETE', `/api/availability/${made.block}`);
     await sweep(page, day);
@@ -119,8 +119,8 @@ test.describe('the season says the clash (ADR-332 § 7)', () => {
   });
 
   test('THE CLASH IS ON ITS DAY, IN ITS COMPANY, IN WORDS AND RING (rule 23)', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('hour:planner:who-out', 'off'));
-    await page.goto('/h/planner?view=season&scope=s:playwright');
+    await page.addInitScript(() => localStorage.setItem('zerotour:planner:who-out', 'off'));
+    await page.goto('/app/planner?view=season&scope=s:playwright');
     await waitForLoaded(page);
     const cell = page.locator(`[data-testid="planner-season"] [data-company="${made.workspace}"][data-day="${day}"]`);
     await expect(cell).toHaveClass(/season__cell--clash/);

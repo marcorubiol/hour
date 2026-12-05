@@ -23,7 +23,7 @@ import { getContext, setContext } from 'svelte';
 import { personIdsInTokens, rewritePersonTokens } from '$lib/person-merge';
 
 const KEY = Symbol('scopes');
-const STORAGE_KEY = 'hour_scopes';
+const STORAGE_KEY = 'zerotour_scopes';
 const RECENT_CAP = 4;
 
 export interface Scope {

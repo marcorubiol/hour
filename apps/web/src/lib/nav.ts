@@ -186,11 +186,11 @@ export function buildLineIndex(
 }
 
 export function projectUrl(project: NavProject): string {
-  return `/h/${project.workspaceSlug}/project/${project.slug}/`;
+  return `/app/${project.workspaceSlug}/project/${project.slug}/`;
 }
 
 export function lineUrl(line: NavLine): string {
-  return `/h/${line.workspaceSlug}/project/${line.projectSlug}/line/${line.slug}`;
+  return `/app/${line.workspaceSlug}/project/${line.projectSlug}/line/${line.slug}`;
 }
 
 export type ResolvedScope = {

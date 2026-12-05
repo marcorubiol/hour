@@ -1,9 +1,9 @@
-# Hour — backup runbook
+# Zerø Tour — backup runbook
 
 ## What runs
 
 `.github/workflows/backup.yml` creates a recoverable Supabase backup every Sunday
-at 03:00 UTC and pushes it to the private Cloudflare R2 bucket `hour-backups`
+at 03:00 UTC and pushes it to the private Cloudflare R2 bucket `zerotour-backups`
 under `weekly/<UTC-stamp>/`. Retention: 12 weeks.
 
 The three dumps have distinct scopes:
@@ -42,14 +42,14 @@ Set in repo Settings → Secrets and variables → Actions → New repository se
 
 ## One-time R2 prep
 
-1. Create bucket `hour-backups` in EU jurisdiction (Cloudflare → R2 → Create bucket).
-2. Issue an R2 API token scoped to `hour-backups` with **Object Read & Write**.
+1. Create bucket `zerotour-backups` in EU jurisdiction (Cloudflare → R2 → Create bucket).
+2. Issue an R2 API token scoped to `zerotour-backups` with **Object Read & Write**.
 3. Copy access key, secret, and endpoint into the GitHub secrets above.
 
 ## Verifying a backup
 
 ```bash
-aws s3 ls s3://hour-backups/weekly/ \
+aws s3 ls s3://zerotour-backups/weekly/ \
   --endpoint-url "$R2_ENDPOINT"
 ```
 

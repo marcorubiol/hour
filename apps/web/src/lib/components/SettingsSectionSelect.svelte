@@ -33,7 +33,7 @@
 
   function choose(event: Event) {
     const id = (event.currentTarget as HTMLSelectElement).value;
-    void goto(`/h/${workspaceSlug}/settings?section=${id}`);
+    void goto(`/app/${workspaceSlug}/settings?section=${id}`);
   }
 </script>
 

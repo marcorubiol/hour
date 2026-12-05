@@ -7,7 +7,7 @@
  * no cambia el orden ni la forma, solo qué líneas hay dentro de cada bloque
  * (`skeletonFor`). Y UN SOLO CONTROL DE FECHA: un día, y si hace falta «+ hora»,
  * «+ hasta» y «+ repetir». Desaparecen «Todo el día», «Varios días», «Fin» y la
- * fecha pedida dos veces: Hour decide por dentro si es una fila con fin o una
+ * fecha pedida dos veces: Zerø Tour decide por dentro si es una fila con fin o una
  * tanda (`planWhen`).
  *
  * La línea del título es UNA línea de texto libre cuyo destino depende del tipo
@@ -193,7 +193,7 @@ export function whenDays(when: When): string[] {
 }
 
 /**
- * El único control de fecha, convertido en lo que el servidor escribe. Hour
+ * El único control de fecha, convertido en lo que el servidor escribe. Zerø Tour
  * decide la forma, no la persona:
  * - Una indisponibilidad es siempre un tramo (desde, hasta).
  * - Un día solo es una fila.
@@ -454,7 +454,7 @@ export function freshDraft(day: string, type: QuickType = 'performance'): Draft 
 
 /**
  * ¿Hay algo escrito? Solo lo que la persona teclea o fija a mano cuenta: lo
- * que Hour propone (proyecto, día, bolo) no hace borrador. Con borrador, cerrar
+ * que Zerø Tour propone (proyecto, día, bolo) no hace borrador. Con borrador, cerrar
  * no lo tira: vuelve al reabrir, con «Descartar» a la vista.
  */
 export function draftWritten(d: Draft): boolean {

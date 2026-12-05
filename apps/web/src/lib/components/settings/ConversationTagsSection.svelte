@@ -3,8 +3,8 @@
    * Las etiquetas de conversación del espacio (ADR-138, fase 4; plan
    * `2026-10-19-conversations-tags.md` § 2 «Fijas o por espacio»).
    *
-   * Las estándar de Hour y las propias, en su orden. El admin renombra una
-   * estándar en su espacio (vacío vuelve al nombre de Hour), apaga y enciende
+   * Las estándar de Zerø Tour y las propias, en su orden. El admin renombra una
+   * estándar en su espacio (vacío vuelve al nombre de Zerø Tour), apaga y enciende
    * (apagar la quita de los chips y no deja ponerla; las asignaciones se
    * quedan), crea una propia (la clave sale del nombre; `all` y `team` no,
    * que son chips) y ordena (↑ ↓, o Alt y las flechas en la fila). Los demás
@@ -89,7 +89,7 @@
     const stored = tag.label ?? '';
     if (value === stored) return;
     if (!tag.standard && !value) {
-      // An own tag always has a name: there is no Hour's to go back to.
+      // An own tag always has a name: there is no Zerø Tour's to go back to.
       input.value = stored;
       return;
     }
@@ -99,7 +99,7 @@
     );
   }
 
-  function backToHour(tag: SettingsTag) {
+  function backToApp(tag: SettingsTag) {
     $patch.mutate({ tag_id: tag.id, label: null }, { onSuccess: () => saved.show(`name-${tag.id}`) });
   }
 
@@ -206,8 +206,8 @@
               />
             </Field>
             {#if tag.standard && tag.label}
-              <Button size="xs" variant="quiet" disabled={busy} onclick={() => backToHour(tag)}>
-                {t('settings.tags_back_to_hour', locale)}
+              <Button size="xs" variant="quiet" disabled={busy} onclick={() => backToApp(tag)}>
+                {t('settings.tags_back_to_app', locale)}
               </Button>
             {/if}
             <span class="tagset__tools">

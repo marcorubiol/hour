@@ -7,7 +7,7 @@
    * (`$lib/note`), and it says where. POST /api/notes; «Deshacer» deletes it,
    * and outside the Planner «Abrir» goes to its day there.
    *
-   * Mounted once by the /h shell, opened through the creation store.
+   * Mounted once by the /app shell, opened through the creation store.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { untrack } from 'svelte';
@@ -89,9 +89,9 @@
       void refresh();
       const id = res?.note?.id;
       const day = onDay;
-      const away = day ? !page.url.pathname.startsWith('/h/planner') : page.url.pathname !== '/h/today';
+      const away = day ? !page.url.pathname.startsWith('/app/planner') : page.url.pathname !== '/app/today';
       toastCreated({
-        open: away ? () => void goto(day ? plannerDayHref('day', day) : '/h/today') : undefined,
+        open: away ? () => void goto(day ? plannerDayHref('day', day) : '/app/today') : undefined,
         locale,
         message: t(day ? 'note.saved' : 'note.saved_unplaced', locale),
         undo: id

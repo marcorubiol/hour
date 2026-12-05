@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 import { decodeJwt, envReady, limitedEnvReady, login, pgRpc, requireEnv, requireLimitedEnv } from './_helpers';
 
 /**
- * El usuario de la sesión con nombre propio de Hour, ADR-318
+ * El usuario de la sesión con nombre propio de Zerø Tour, ADR-318
  * (`20261130300000_current_user_id_wrapper`).
  *
  * Fija:

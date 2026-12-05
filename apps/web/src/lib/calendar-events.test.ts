@@ -73,14 +73,24 @@ function feed(overrides: Partial<PersonalCalendarFeed> = {}): PersonalCalendarFe
 }
 
 describe('calendar-events (ADR-241 Fase 1)', () => {
+  it('keeps event identities when the public origin changes', () => {
+    const data = feed({ performances: [perf()], dates: [dateRow()] });
+    const provisional = buildPersonalEvents(data, { origin: 'https://appzerotour.zerosense.studio' });
+    const final = buildPersonalEvents(data, { origin: 'https://app.zerotour.studio' });
+    expect(provisional.map((e) => e.uid)).toEqual(final.map((e) => e.uid));
+    expect(provisional.every((e) => e.uid.endsWith('@zerotour.studio'))).toBe(true);
+    expect(provisional[0].url).toMatch(/^https:\/\/appzerotour\.zerosense\.studio\/app\//);
+    expect(final[0].url).toMatch(/^https:\/\/app\.zerotour\.studio\/app\//);
+  });
+
   it('spans the full workday from load_in to wrap and puts showtime in the title (Decision 3)', () => {
     const events = buildPersonalEvents(feed({ performances: [perf()] }), {
       locale: 'es',
-      origin: 'https://hour.zerosense.studio',
+      origin: 'https://app.zerotour.studio',
     });
     expect(events).toHaveLength(1);
     const e = events[0];
-    expect(e.uid).toBe('perf-0197f000-0000-7000-8000-000000000001@hour.zerosense.studio');
+    expect(e.uid).toBe('perf-0197f000-0000-7000-8000-000000000001@zerotour.studio');
     // 14:00Z = 15:00 CET, 19:00Z = 20:00 CET (showtime), 22:00Z = 23:00 CET
     expect(e.startUtc).toBe('2026-12-10T14:00:00.000Z');
     expect(e.endUtc).toBe('2026-12-10T22:00:00.000Z');
@@ -89,10 +99,10 @@ describe('calendar-events (ADR-241 Fase 1)', () => {
     expect(e.status).toBe('CONFIRMED');
     expect(e.transparency).toBe('OPAQUE');
     expect(e.timezone).toBe('Europe/Madrid');
-    expect(e.url).toBe('https://hour.zerosense.studio/h/muk-cia/performance/teatre-central-2026-12-10');
+    expect(e.url).toBe('https://app.zerotour.studio/app/muk-cia/performance/teatre-central-2026-12-10');
     expect(e.description).toContain('15h');
     expect(e.description).toContain('20h');
-    expect(e.description).toContain('https://hour.zerosense.studio/h/muk-cia/performance/teatre-central-2026-12-10');
+    expect(e.description).toContain('https://app.zerotour.studio/app/muk-cia/performance/teatre-central-2026-12-10');
   });
 
   it('does not repeat showtime in title when there is no earlier moment before start_at, and falls back to +2h', () => {
@@ -175,7 +185,7 @@ describe('calendar-events (ADR-241 Fase 1)', () => {
           }),
         ],
       }),
-      { locale: 'es', origin: 'https://hour.zerosense.studio' },
+      { locale: 'es', origin: 'https://app.zerotour.studio' },
     );
     expect(events).toHaveLength(1);
     expect(events[0].startUtc).toBe('2026-12-10T08:30:00.000Z');
@@ -215,7 +225,7 @@ describe('calendar-events (ADR-241 Fase 1)', () => {
     const noAlarm = buildPersonalCalendar(feed({ alarm_mode: 'none', performances: [perf()] }), NOW, {
       locale: 'es',
     });
-    expect(noAlarm).toContain('X-WR-CALNAME:hour');
+    expect(noAlarm).toContain('X-WR-CALNAME:Zerø Tour');
     expect(noAlarm).toContain('DTSTART;TZID=Europe/Madrid:20261210T150000');
     expect(noAlarm).toContain('DTEND;TZID=Europe/Madrid:20261210T230000');
     expect(noAlarm).toContain('SEQUENCE:0');
@@ -246,7 +256,7 @@ describe('calendar-events (ADR-241 Fase 1)', () => {
           }),
         ],
       }),
-      { locale: 'en', origin: 'https://hour.zerosense.studio' },
+      { locale: 'en', origin: 'https://app.zerotour.studio' },
     );
     expect(events).toHaveLength(2);
     expect(events[0].timezone).toBe('Europe/Madrid');
@@ -254,7 +264,7 @@ describe('calendar-events (ADR-241 Fase 1)', () => {
 
     const single = buildSingleEventIcs(events[1], NOW);
     expect(single.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
-    expect(single).toContain('UID:perf-p-2@hour.zerosense.studio');
+    expect(single).toContain('UID:perf-p-2@zerotour.studio');
     expect(single).toContain('DTSTART;TZID=Europe/London:20261210T140000');
   });
 

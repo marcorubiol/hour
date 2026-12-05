@@ -208,7 +208,7 @@ test.describe('the screen own link from «Compartir»', () => {
 
   test('create → anonymous open: the screen, no sheet behind it → revoke', async ({ page, browser }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/playwright/performance/zzz-e2e-1');
+    await page.goto('/app/playwright/performance/zzz-e2e-1');
     await waitForLoaded(page);
     // Idempotent (review v2 10): a wall link a failed run left behind would
     // turn «Create link» into the link's own row. Revoke them first.

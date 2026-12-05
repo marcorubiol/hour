@@ -14,7 +14,7 @@ describe("theme-init: a stale page reloads itself", () => {
     sessionStorage.clear();
     reload = vi.fn();
     Object.defineProperty(window, "location", {
-      value: { ...window.location, pathname: "/h/today", reload },
+      value: { ...window.location, pathname: "/app/today", reload },
       configurable: true,
     });
     new Function(source)();
@@ -65,7 +65,7 @@ describe("theme-init: the dressing-room screen is dark from the first paint (214
   it("leaves the sheet itself, and any other page, as they were", () => {
     boot("/public/roadsheet/abc", "");
     expect(document.documentElement.hasAttribute("data-surface")).toBe(false);
-    boot("/h/today", "?pared=1");
+    boot("/app/today", "?pared=1");
     expect(document.documentElement.hasAttribute("data-surface")).toBe(false);
   });
 });

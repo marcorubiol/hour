@@ -46,7 +46,7 @@ async function typePlace(page: Page, venue: string, city: string) {
  * «Save fields as venue». Start each test from the unlinked state.
  */
 async function startUnlinked(page: Page) {
-  await page.goto('/h/playwright/performance/zzz-e2e-1');
+  await page.goto('/app/playwright/performance/zzz-e2e-1');
   await waitForLoaded(page);
   const dialog = await openChangeVenue(page);
   const select = dialog.locator('#f-venue-entity');
@@ -210,7 +210,7 @@ test.describe('venue linking', () => {
       await expect(title).toContainText('ZZZ E2E Venue', { timeout: 10_000 });
       await title.click();
 
-      await expect(page).toHaveURL(/\/h\/playwright\/venue\/[^/]+$/);
+      await expect(page).toHaveURL(/\/app\/playwright\/venue\/[^/]+$/);
       const record = page.getByTestId('venue-record');
       await expect(record.locator('h1')).toContainText('ZZZ E2E Venue');
       // The contact the other test wrote, with its phone as a tel: link.
@@ -219,7 +219,7 @@ test.describe('venue linking', () => {
         'tel:+34600000001',
       );
       await expect(
-        record.locator('[data-testid="venue-coming"], [data-testid="venue-past"]').locator('a[href="/h/playwright/performance/zzz-e2e-1"]'),
+        record.locator('[data-testid="venue-coming"], [data-testid="venue-past"]').locator('a[href="/app/playwright/performance/zzz-e2e-1"]'),
       ).toBeVisible();
     } finally {
       await startUnlinked(page);

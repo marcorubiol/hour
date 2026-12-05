@@ -154,7 +154,7 @@
     const c = perfPage?.conversation;
     if (!c || !mainWs) return null;
     const name = c.organization?.name || c.person?.organization_name || c.person?.full_name || '';
-    return name ? { name, href: `/h/${mainWs}/conversation/${encodeURIComponent(c.slug || c.id)}` } : null;
+    return name ? { name, href: `/app/${mainWs}/conversation/${encodeURIComponent(c.slug || c.id)}` } : null;
   });
   let mainHref = $derived(main ? hrefOf(pointOf(main.id)) : null);
   let loadAccess = $derived(logisticsLines(perfPage?.logistics).load_access ?? null);

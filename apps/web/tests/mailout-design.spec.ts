@@ -64,7 +64,7 @@ test.describe('designed invitation (ADR-190)', () => {
   test('letter → designed in the editor → saved, checked, derived text → back to letter', async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/h/conversations?view=envios');
+    await page.goto('/app/conversations?view=envios');
     await waitForLoaded(page);
 
     const workspaces = await api<{ items: { id: string; slug: string }[] }>(page, 'GET', '/api/workspaces');
@@ -74,7 +74,7 @@ test.describe('designed invitation (ADR-190)', () => {
     const mailoutId = created.data.id;
 
     try {
-      await page.goto(`/h/playwright/mailout/${mailoutId}`);
+      await page.goto(`/app/playwright/mailout/${mailoutId}`);
       const mo = page.getByTestId('mailout');
       await expect(mo).toBeVisible({ timeout: 15_000 });
 

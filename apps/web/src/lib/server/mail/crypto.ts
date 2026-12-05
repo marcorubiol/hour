@@ -72,17 +72,17 @@ export async function decryptSecret(key: CryptoKey, sealed: string, aad: string)
 
 /** El AAD de un refresh token: su espacio y su dirección. */
 export function refreshTokenAad(workspaceId: string, address: string): string {
-  return `hour-mail-refresh:${workspaceId}:${address.trim().toLowerCase()}`;
+  return `zerotour-mail-refresh:${workspaceId}:${address.trim().toLowerCase()}`;
 }
 
 /** Sella un objeto (cookie del flujo OAuth) con caducidad. */
 export async function sealJson(key: CryptoKey, value: unknown, purpose: string): Promise<string> {
-  return encryptSecret(key, JSON.stringify(value), `hour-mail-seal:${purpose}`);
+  return encryptSecret(key, JSON.stringify(value), `zerotour-mail-seal:${purpose}`);
 }
 
 export async function openJson<T>(key: CryptoKey, sealed: string, purpose: string): Promise<T | null> {
   try {
-    return JSON.parse(await decryptSecret(key, sealed, `hour-mail-seal:${purpose}`)) as T;
+    return JSON.parse(await decryptSecret(key, sealed, `zerotour-mail-seal:${purpose}`)) as T;
   } catch {
     return null;
   }

@@ -329,7 +329,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: el público y sus invit
       p_domain: `inv-${RUN}.example.test`,
     });
     expect(out.status, out.error).toBe(200);
-    expect(one(out.data)).toMatchObject({ purpose: 'outreach', tenant_name: `hour-${workspaceId}` });
+    expect(one(out.data)).toMatchObject({ purpose: 'outreach', tenant_name: `zerotour-${workspaceId}` });
     outDomain = one(out.data)!.id;
     domains.push(outDomain);
     const aud = await pgRpc<{ id: string; purpose: string; tenant_name: string; from_local_part: string }>(
@@ -340,7 +340,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: el público y sus invit
     expect(aud.status, aud.error).toBe(200);
     expect(one(aud.data)).toMatchObject({
       purpose: 'audience',
-      tenant_name: `hour-aud-${workspaceId}`,
+      tenant_name: `zerotour-aud-${workspaceId}`,
       from_local_part: 'hola',
     });
     audDomain = one(aud.data)!.id;
@@ -1247,8 +1247,8 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: el público y sus invit
         expect(first.data!.length, 'uno de cada identidad').toBe(2);
         const pro = first.data!.find((r) => r.conversation_id !== null)!;
         const sub = first.data!.find((r) => r.audience_subscription_id !== null)!;
-        expect(pro).toMatchObject({ from_address: `difusion@inv-${RUN}.example.test`, tenant_name: `hour-${workspaceId}` });
-        expect(sub).toMatchObject({ from_address: `hola@publico.inv-${RUN}.example.test`, tenant_name: `hour-aud-${workspaceId}` });
+        expect(pro).toMatchObject({ from_address: `difusion@inv-${RUN}.example.test`, tenant_name: `zerotour-${workspaceId}` });
+        expect(sub).toMatchObject({ from_address: `hola@publico.inv-${RUN}.example.test`, tenant_name: `zerotour-aud-${workspaceId}` });
         const second = await svc<unknown[]>('POST', 'rpc/mailout_claim', { p_limit: 10, p_mailout_id: invShared.id });
         expect(second.data!.length, 'los dos topes llenos').toBe(0);
 
@@ -1256,7 +1256,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('RLS: el público y sus invit
           svc<{ status: string; conversation_event_id: string | null }>('POST', 'rpc/mailout_record_sent', {
             p_recipient_id: id,
             p_provider_message_id: `sim-${id}`,
-            p_rfc_message_id: `<sim-${id}@simulator.hour>`,
+            p_rfc_message_id: `<sim-${id}@simulator.zerotour>`,
             p_body: 'Hola. Os esperamos.',
             p_subject: `Estreno de MaMeMi ${RUN}`,
           });

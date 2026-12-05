@@ -27,7 +27,7 @@
     menuWorkspaceSlug: string;
     inSettings: boolean;
     /** Shared with the shell's scope model — the working combo registers in
-        Recent before the session dies (see the /h layout). */
+        Recent before the session dies (see the /app layout). */
     rememberWorkingScope: () => void;
     /** The network presence count: with someone else on, a line under your
         name (ADR-204). */
@@ -52,7 +52,7 @@
   );
 
   // ONE STYLE, LIGHT AND DARK (tarea 132): what is left is the mode.
-  // No «Notifications» row and no do-not-disturb bell: Hour sends no
+  // No «Notifications» row and no do-not-disturb bell: Zerø Tour sends no
   // notification yet. They come back with the first notification that is real.
 
   async function logout() {
@@ -110,7 +110,7 @@
 <li role="none">
   <a
     role="menuitem"
-    href={inSettings ? `/h/${menuWorkspaceSlug}/` : `/h/${menuWorkspaceSlug}/settings`}
+    href={inSettings ? `/app/${menuWorkspaceSlug}/` : `/app/${menuWorkspaceSlug}/settings`}
     class="menu__item"
     tabindex="0"
     onclick={() => close(false)}

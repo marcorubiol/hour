@@ -170,7 +170,7 @@ export type OpenedOriginal =
 /**
  * Las dos llaves y el mensaje bajado de Gmail. `not_found` cuando no se ve el
  * evento (no confirma que exista); `no_original` cuando se ve pero no es un
- * correo que Hour trajera de un buzón.
+ * correo que Zerø Tour trajera de un buzón.
  */
 export async function openOriginal(
   env: OriginalEnv,

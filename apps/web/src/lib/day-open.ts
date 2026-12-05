@@ -277,7 +277,7 @@ export function dayOpen(o: DayOpenInput): DayOpenVM {
       text,
       personIds: c.company ? [] : (c.person_ids ?? []),
       fixes: perfs.map((p) => ({
-        href: `/h/${o.slipCtx.workspaceSlugById.get(perfWorkspaceId(p) ?? '')}/performance/${p.slug}#who-goes`,
+        href: `/app/${o.slipCtx.workspaceSlugById.get(perfWorkspaceId(p) ?? '')}/performance/${p.slug}#who-goes`,
         label: perfs.length > 1 ? t('planner.clash_fix', locale, { name: performanceSlip(p, o.slipCtx).name }) : t('planner.day_who_goes', locale),
       })),
     };

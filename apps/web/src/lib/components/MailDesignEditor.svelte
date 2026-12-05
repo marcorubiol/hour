@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   /**
    * El editor del correo diseñado de una invitación (tarea 99, ADR-190):
    * Templatical (`@templatical/editor`, FSL-1.1-MIT, embebido como permite su
@@ -7,8 +9,8 @@
    *
    * Lo que se le cierra: la paleta (DESIGN_BLOCKS, sin HTML, vídeo, redes ni
    * cuenta atrás), los ajustes del documento (ni ancho ni idioma ni texto de
-   * previsualización: los pone Hour), las fuentes web (solo las del sistema)
-   * y las imágenes (se suben a la ruta pública de Hour, ADR-172; el editor no
+   * previsualización: los pone Zerø Tour), las fuentes web (solo las del sistema)
+   * y las imágenes (se suben a la ruta pública de Zerø Tour, ADR-172; el editor no
    * tiene biblioteca). Los campos son los de la carta, `{nombre}`…
    *
    * «Listo» compila aquí mismo: Templatical da MJML y `mjml-browser` lo pasa
@@ -47,7 +49,7 @@
   const EDITOR_LOCALES = ['es', 'ca', 'en', 'fr'];
 
   /**
-   * The editor's chrome from Hour's tokens: custom properties cross the
+   * The editor's chrome from Zerø Tour's tokens: custom properties cross the
    * shadow boundary, so a `var()` resolves against the page and follows its
    * theme and mode without a value written here.
    */
@@ -76,7 +78,7 @@
     canvasBg: 'var(--bg-light)',
   };
 
-  /** Un archivo elegido o soltado → la ruta pública de Hour, como la imagen del espectáculo. */
+  /** Un archivo elegido o soltado → la ruta pública de Zerø Tour, como la imagen del espectáculo. */
   async function upload(file: File) {
     const blob = await shrinkImage(file, { maxWidth: 1200, maxHeight: 2400, type: 'image/jpeg', maxBytes: 600_000 });
     const r = await uploadBlob<{ image_url: string }>(`/api/mailout/${mailoutId}/image`, blob);
@@ -128,8 +130,8 @@
           fonts: { customFonts: [] },
           theme: THEME,
           uiTheme: document.documentElement.dataset.mode === 'dark' ? 'dark' : 'light',
-          // Relative Hour paths in the design; absolute only to paint the canvas.
-          resolveImageUrl: (src: string) => (src.startsWith('/') ? `${location.origin}${src}` : null),
+          // Relative Zerø Tour paths in the design; absolute only to paint the canvas.
+          resolveImageUrl: (src: string) => (src.startsWith('/') ? `${appOrigin(publicEnv)}${src}` : null),
           onRequestMedia: async (ctx) => {
             const file = ctx?.files?.[0] ?? (await pickFile());
             return file ? upload(file) : null;

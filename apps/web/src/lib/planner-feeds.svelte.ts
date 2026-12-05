@@ -1,5 +1,5 @@
 /**
- * Planner event feeds — the query-construction layer of /h/planner.
+ * Planner event feeds — the query-construction layer of /app/planner.
  *
  * `createPlannerFeeds` builds every TanStack query the planner reads:
  * the single-month grid feeds (performances, dates, availability), the

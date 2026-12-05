@@ -7,7 +7,7 @@
  * request when the workspace layout calls setContext.
  *
  * Persistence: last active lens survives across sessions via localStorage
- * (`hour_lens`). Hydration runs in the layout's onMount after SSR so the
+ * (`zerotour_lens`). Hydration runs in the layout's onMount after SSR so the
  * factory default ('desk') paints on first frame and we don't reach for
  * localStorage on the server.
  */
@@ -16,7 +16,7 @@ import { getContext, setContext } from 'svelte';
 
 export type Lens = 'desk' | 'planner' | 'conversations' | 'books';
 const VALID_LENSES: readonly Lens[] = ['desk', 'planner', 'conversations', 'books'];
-const STORAGE_KEY = 'hour_lens';
+const STORAGE_KEY = 'zerotour_lens';
 
 class LensStore {
   current = $state<Lens>('desk');

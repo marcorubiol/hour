@@ -116,7 +116,7 @@
   function href(c: FeedConversationView): string | null {
     const ws = workspaceSlugById.get(c.workspace_id);
     // What is new is only the team's: the conversation opens on its team thread.
-    return ws ? `/h/${ws}/conversation/${c.id}${c.thread_unread > 0 && c.event_unread === 0 ? '#team' : ''}` : null;
+    return ws ? `/app/${ws}/conversation/${c.id}${c.thread_unread > 0 && c.event_unread === 0 ? '#team' : ''}` : null;
   }
 
   function unreadLabel(n: number): string | null {

@@ -7,14 +7,14 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 test.describe('smoke', () => {
   test.skip(
     !EMAIL || !PASSWORD,
-    'Set PW_TEST_EMAIL and PW_TEST_PASSWORD (test user with a workspace membership in hour-phase0).',
+    'Set PW_TEST_EMAIL and PW_TEST_PASSWORD (test user with a workspace membership in zerotour-dev).',
   );
 
   /**
    * Happy path across the shell (ADR-065 nav). No top-nav buttons: the logo
    * is Home = Desk; Calendar and Money are reached from ⌘K. Covers the
    * integration points that move data end to end:
-   *   - bare /h forwards to the Desk, the one front door (ADR-137)
+   *   - bare /app forwards to the Desk, the one front door (ADR-137)
    *   - the shell renders (brand); ⌘K jumps to a real line AND a view
    *   - project detail loads the conversation count through /api/conversations
    *   - Calendar month grid, Conversations table, Money totals all deep-link
@@ -23,7 +23,7 @@ test.describe('smoke', () => {
    * storageState (tests/auth.setup.ts) and the login flow itself is covered
    * by auth-session.spec.ts.
    *
-   * Test user (playwright@hour.test) belongs to its own playwright workspace
+   * Test user (playwright@zerotour.test) belongs to its own playwright workspace
    * only (§ 31, 2026-10); the conversations it reads are the synthetic set in
    * project `zzz-difusion`.
    */
@@ -35,16 +35,16 @@ test.describe('smoke', () => {
     // it took 15 s. What this test asserts is that every door opens, not how
     // fast; `slow()` triples the budget and keeps that honest.
     test.slow();
-    // ADR-137: ONE FRONT DOOR. `/h` was the Hall, a page before the Desk; it
+    // ADR-137: ONE FRONT DOOR. `/app` was the Hall, a page before the Desk; it
     // forwards to the Desk now, with the lens bar on screen from the start.
-    await page.goto('/h');
-    await page.waitForURL(/\/h\/today\/?$/);
+    await page.goto('/app');
+    await page.waitForURL(/\/app\/today\/?$/);
     await waitForLoaded(page);
     await expect(page.getByRole('navigation', { name: /sections/i })).toBeVisible();
     // THE WAY HOME IS THE CLOCK (2026-07-31), and home is the Desk. Located by
-    // the door itself (`a[href="/h/today"]` wrapping the clock) rather than by
+    // the door itself (`a[href="/app/today"]` wrapping the clock) rather than by
     // its label, which is translated.
-    await expect(page.locator('a[href="/h/today"] time:visible')).toBeVisible();
+    await expect(page.locator('a[href="/app/today"] time:visible')).toBeVisible();
 
     // ⌘K is the SEARCH (ADR-178; the scope pill opens the same palette as a
     // filter), not a lens switcher: it lists spaces / projects / lines from
@@ -58,12 +58,12 @@ test.describe('smoke', () => {
 
     // ADR-067: lens routes are SPACE-LESS — scope rides in pins / ?scope=,
     // never in the path.
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     // Books opens on its collection radar (ADR-117): the ledger is always there.
     await expect(page.locator('#mny-ledger')).toBeVisible();
 
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await waitForLoaded(page);
     // Today's title is heard, not seen (ADR-203 § 1): no title row is drawn,
     // the piece of the day is what the page shows.
@@ -72,7 +72,7 @@ test.describe('smoke', () => {
 
     // Project detail proves the read path: session survived, RLS let the
     // conversations through, the rows render. Entities stay space-scoped.
-    await page.goto('/h/playwright/project/zzz-difusion/');
+    await page.goto('/app/playwright/project/zzz-difusion/');
     await waitForLoaded(page);
     // The block's head speaks in the pass's voice since #69 (BlockHead
     // `display`): no figure beside the title, so the rows are the proof.
@@ -80,14 +80,14 @@ test.describe('smoke', () => {
     // The lens's chat row (ADR-141 § 1, mesa punto 6), one per conversation.
     expect(await page.getByTestId('project-conversations').getByTestId('project-conversation').count()).toBeGreaterThan(0);
 
-    // Calendar month grid (the bare /h/planner opens on it since ADR-209).
-    await page.goto('/h/planner?view=month');
+    // Calendar month grid (the bare /app/planner opens on it since ADR-209).
+    await page.goto('/app/planner?view=month');
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
     expect(await page.locator('.cal__weekday').count()).toBe(7);
 
     // Conversations.
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     await waitForLoaded(page);
     // The count rides in the stage's tab since ADR-261 («Talking · N»), not a status bar.
     await expect(page.locator('.conversations__chip[aria-current="page"] .conversations__chip-n')).toHaveText(/^\d+$/);

@@ -1,4 +1,4 @@
-# Hour — arquitectura vigente
+# Zerø Tour — arquitectura vigente
 
 > Documento técnico vivo. Reconciliado el **2026-07-20** con código, tipos
 > generados, Supabase y producción. Estado operativo: `../_context.md`. Trabajo
@@ -7,7 +7,7 @@
 
 ## 1. Límites del sistema
 
-Hour es una aplicación web multi-tenant para operaciones de artes en vivo. El
+Zerø Tour es una aplicación web multi-tenant para operaciones de artes en vivo. El
 límite de seguridad es PostgreSQL RLS, no la UI ni el Worker.
 
 ```text
@@ -33,15 +33,15 @@ Road sheet es una proyección de performance y sus relaciones, no otra entidad.
 | Capa | Implementación |
 |---|---|
 | Frontend/full-stack | SvelteKit 2 + Svelte 5 + TypeScript |
-| Build/runtime web | Vite + `@sveltejs/adapter-cloudflare` + Worker `hour-web` |
+| Build/runtime web | Vite + `@sveltejs/adapter-cloudflare` + Worker `zerotour-web` |
 | Server state | TanStack Query |
 | Validación | Valibot en fronteras `+server.ts` |
 | Base/Auth | Supabase Cloud, Postgres 17, Auth, RLS, Realtime (solo presencia; pgmq y pg_cron no instalados, 30-11) |
 | Data access | Cliente PostgREST fino sobre `fetch`; JWT reenviado explícitamente |
 | Media | Cloudflare R2 |
-| Colaboración | Yjs + `y-partyserver` sobre Durable Object `hour-collab` |
+| Colaboración | Yjs + `y-partyserver` sobre Durable Object `zerotour-collab` |
 | Observabilidad | Sentry + logs JSON + request id + health endpoints |
-| Testing | Vitest, suite RLS live, Playwright, Node test para collab |
+| Testing | Vitest, suite RLS local, Playwright, Node test para collab |
 | Monorepo | pnpm workspaces |
 
 Este stack es una decisión firme. Los problemas actuales no justifican migrar a
@@ -49,30 +49,34 @@ otro framework o proveedor.
 
 ## 3. Runtimes y entornos
 
-### Producción interna
+### Destino tras el corte de identidad
 
-- `https://hour.zerosense.studio`
-- Worker `hour-web`; assets estáticos + SSR/API en el mismo runtime.
-- Supabase `hour-phase0` (`lqlyorlccnniybezugme`, `eu-central-1`).
-- Durable Object separado `hour-collab`.
-- R2 bucket `hour-media`.
+Configuración de esta rama, pendiente de ejecutar el corte de `runbooks/rebrand-zero-tour.md`.
+La última evidencia registrada de producción está en `../_context.md`.
+
+- `https://appzerotour.zerosense.studio`
+- Worker `zerotour-web`; assets estáticos + SSR/API en el mismo runtime.
+- Supabase ref `lqlyorlccnniybezugme` (`eu-central-1`).
+- Durable Object separado `zerotour-collab`.
+- R2 bucket `zerotour-media`.
 - `/health/live` publica SHA, dirty flag y build time.
 - `/health/ready` comprueba la dependencia Supabase.
 
 ### Desarrollo
 
 - `pnpm dev` en `localhost:5173`.
-- Por defecto usa el proyecto cloud configurado en `apps/web/.env`.
+- Supabase local de desarrollo: `zerotour-dev` (543xx); `.env.local` decide el destino de Vite.
+- Las suites solo leen `.env.suites.local` y usan `zerotour-suites` (553xx).
 - El baseline local es reproducible con `pnpm db:reset`; Auth se aprovisiona
   mediante `supabase/fixtures/provision-auth.mjs` y los datos sintéticos desde
   `supabase/fixtures/staging.sql`.
-- `.env.test` añade fixtures para e2e/RLS y nunca se versiona.
+- `.env.test` se reserva para el humo de producción de solo lectura y nunca se versiona.
 
 ### Staging y base de las suites
 
-`hour-staging` se borró el 2026-11-30; `.github/workflows/staging.yml` y el
+El staging hospedado anterior se borró el 2026-11-30; `.github/workflows/staging.yml` y el
 restore drill desde R2 siguen en el repo, sin destino. Las suites RLS y E2E
-corren contra una Supabase local propia (`hour-suites`, `pnpm test:db`), rehecha
+corren contra una Supabase local propia (`zerotour-suites`, `pnpm test:db`), rehecha
 desde las migraciones con tres identidades sintéticas y fixtures deterministas,
 aquí y en el job `rls` del CI; nunca contra producción (`AGENTS.md`).
 
@@ -144,7 +148,7 @@ roles distintos sin mezclar sus datos tenant-scoped.
   caduco, preview/aceptación con email verificado, cambio de rol y revocación.
 - El plan Free de la zona admite una sola regla WAF de rate limiting y la
   regla activa de `wp-login.php` ya ocupa 1/1. Se conserva esa protección y
-  Hour usa el binding nativo de Workers, respaldado por KV, sin dejar el login
+  Zerø Tour usa el binding nativo de Workers, respaldado por KV, sin dejar el login
   únicamente a cargo de un contador KV no atómico.
 - Leaked-password/HIBP está bloqueado por el plan Free de Supabase.
 
@@ -237,7 +241,7 @@ No crear usuarios insertando en `auth.users`: usar Auth Admin API/Dashboard.
   qué mensajes de cada buzón ya se miraron (solo ids).
 - Un correo es un `conversation_event` (`source = email`) en las
   conversaciones cuyo contacto tiene esa dirección; idempotente por buzón y
-  por Message-ID. Hour pregunta al proveedor solo por las direcciones de sus
+  por Message-ID. Zerø Tour pregunta al proveedor solo por las direcciones de sus
   contactos y no lista el resto del buzón.
 - Proveedores detrás de `MailAdapter` (`$lib/server/mail/provider.ts`); hoy
   Google. Microsoft será otro adaptador.
@@ -259,7 +263,7 @@ No crear usuarios insertando en `auth.users`: usar Auth Admin API/Dashboard.
   respetan. `workspace.new_conversations_private` (admin, por defecto true)
   decide si las nuevas nacen privadas de quien las crea.
 - De cada contacto se traen sus últimos 12 meses, también si entra después
-  (`mail_account_address`). Firma propia de Hour por buzón
+  (`mail_account_address`). Firma propia de Zerø Tour por buzón
   (`mail_account.signature`). La auditoría de `conversation_event` no copia
   cuerpo ni asunto de un correo (`write_audit_conversation_event`).
 - `audit_log` (ADR-316): no guarda lo de los espacios de prueba
@@ -360,12 +364,12 @@ _notes/                   historia de sesiones y flux
 - **`notifyOnChangeProps: 'all'` es corrección, no rendimiento.** Está como valor global del `QueryClient` en
   `apps/web/src/routes/+layout.svelte`. Sin él, la optimización de props vigiladas de TanStack Query deja una consulta
   hermana congelada en «Cargando» para siempre cuando la pantalla solo lee su `.data` dentro de bucles de otra (el fallo
-  de `/h/money` del 2026-07-24). No quitarlo. Las opciones reactivas pasan por `ownedStore` (ADR-304), no por `toStore`.
+  de `/app/money` del 2026-07-24). No quitarlo. Las opciones reactivas pasan por `ownedStore` (ADR-304), no por `toStore`.
 - **PostgREST y `return=representation`.** El dinero de `performance` está fuera del grant de SELECT por columnas
   (`20260720172431`). Con `Prefer: return=representation`, un UPDATE legal falla con 403 porque PostgREST relee la fila:
   es un error de lectura disfrazado de escritura. Con `return=minimal` da 204. Al probar si una escritura está cerrada,
   usar `return=minimal` o se esconden agujeros reales (pasó el 2026-08-28 con `performance.bolo_id` entre proyectos).
-- **Lo que el marco `/h` lee desde su init espera a la sesión.** Una consulta creada en `h/+layout.svelte` (o en algo
+- **Lo que el marco `/app` lee desde su init espera a la sesión.** Una consulta creada en `app/+layout.svelte` (o en algo
   que el marco llama al iniciarse, como `useAhoraPreload` y su `createPulseFeeds`) sale antes de la sonda de sesión y
   de leer la caché del dispositivo: en frío vuelve con 401 y se repite junto a `/api/bootstrap`, compitiendo con la
   lectura que la llenaría. Va con `enabled: authChecked` (ADR-315 § 1). Lo que vive dentro de `{#if authChecked}` ya

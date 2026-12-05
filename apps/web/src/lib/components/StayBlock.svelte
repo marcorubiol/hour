@@ -32,7 +32,7 @@
   import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
-  import HourMark from '$lib/components/HourMark.svelte';
+  import SystemMark from '$lib/components/SystemMark.svelte';
   import Proposal from '$lib/components/Proposal.svelte';
   import MapLink from '$lib/components/MapLink.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
@@ -607,7 +607,7 @@
           </div>
         {:else if searching}
           <span class="stay__searching" aria-live="polite">
-            <HourMark size={12} />
+            <SystemMark size={12} />
             <span>{t('stay.lookup_searching', locale)}</span>
           </span>
         {/if}
@@ -1051,7 +1051,7 @@
       font-size: var(--text-2xs);
     }
 
-    /* Hotels Hour proposes (ADR-326): each one a Proposal; the person's own
+    /* Hotels Zerø Tour proposes (ADR-326): each one a Proposal; the person's own
        typed name stays a quiet neutral row under them. */
     .stay__proposals {
       display: grid;

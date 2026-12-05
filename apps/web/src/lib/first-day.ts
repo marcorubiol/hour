@@ -5,7 +5,7 @@
  * proyecto), los contactos, la primera fecha y quién trabaja contigo.
  *
  * El equipo es el reparto o la formación del proyecto (`cast_member`): las
- * personas apuntadas con su ficha, sin cuenta en Hour. Invitar con cuenta no
+ * personas apuntadas con su ficha, sin cuenta en Zerø Tour. Invitar con cuenta no
  * es un paso: vive en cada persona y en Ajustes. Cuenta cualquiera del
  * reparto, también quien creó el espacio: nadie entra en él solo por crear el
  * espacio o el proyecto, y quien actúa en lo suyo también es equipo. Su
@@ -70,7 +70,7 @@ export type StartState = Record<StartStep, StartItem | null>;
 
 /** La respuesta, con los enlaces a lo creado dentro del espacio. */
 export function startState(res: StartResponse, workspaceSlug: string): StartState {
-  const at = (path: string) => `/h/${workspaceSlug}/${path}`;
+  const at = (path: string) => `/app/${workspaceSlug}/${path}`;
   const c = res.contact;
   const d = res.date;
   const m = res.team;

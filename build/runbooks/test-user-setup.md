@@ -1,30 +1,33 @@
-# Hour — Playwright test user setup
+# Zerø Tour — Playwright test user setup
 
-One-time provisioning so the e2e suite (`tests/*.spec.ts`) and the RLS
-integration suite (`tests/rls/*.test.ts`) can run against `hour-phase0`.
-Re-run idempotently on password rotation.
+The e2e suite (`tests/*.spec.ts`) and RLS suite (`tests/rls/*.test.ts`) use
+local `zerotour-suites` only. `pnpm test:db` provisions it idempotently.
 
-> **Desde el 2026-11-30 las suites no corren contra `hour-phase0`.** Corren
+> **Desde el 2026-11-30 las suites no corren contra producción.** Corren
 > contra la Supabase local de las suites: `pnpm test:db` crea allí los tres
 > usuarios y los fixtures sin ningún paso a mano (`build/setup.md § 6`). Lo de
 > abajo es el registro de cómo se montaron en producción, donde los usuarios
 > siguen existiendo para el humo tras desplegar (`PW_PRODUCTION_SMOKE=1`, que
 > lee sus contraseñas de `apps/web/.env.test`).
 
-## What this gets you (state as of 2026-07-20)
+The fixture identifiers below use the new local contract (`@zerotour.test`).
+The production users mentioned by the historical setup are not renamed by this
+repository; read-only smoke credentials must match real hosted users at cutover.
+
+## Fixture contract (historical acceptance as of 2026-07-20)
 
 Three confirmed synthetic Auth users with deliberately different access:
 
-- `playwright@hour.test` is the broad test operator. It is owner of its own
+- `playwright@zerotour.test` is the broad test operator. It is owner of its own
   `playwright` workspace and of nothing else. **Until § 31 (2026-10) it was
   also admin of `marco-rubiol` and `muk-cia`, which hold real data**; the
   conversations the suites read there were MüK Cia's real difusión list. Never
   give it access to a real workspace again: its difusión set is synthetic and
   lives in `playwright` (see below).
-- `limited@hour.test` is a plain accepted `member` of `playwright` only. In
+- `limited@zerotour.test` is a plain accepted `member` of `playwright` only. In
   project `zzz-e2e-collab` it has role `performer`, with no explicit grants or
   revokes. It has no personal account/workspace and no access to real data.
-- `external@hour.test` starts with zero workspace/project access. The invitation
+- `external@zerotour.test` starts with zero workspace/project access. The invitation
   lifecycle test grants guest/performer access, accepts it with this user's
   verified email, proves the narrow surface, then revokes it using the same JWT.
 
@@ -62,7 +65,7 @@ once, made that baseline dirty): in `zzz-e2e-collab` the limited user has the
 Mínim preset and no facet rows of its own, its workspace role is `member`, and
 `workspace.new_conversations_private` is `true`. See `resetProjectAccess`,
 `resetWorkspaceRole` and `resetNewConversationsPrivate` in
-`tests/rls/_helpers.ts`. Facet settings touched by tests go back to Hour's
+`tests/rls/_helpers.ts`. Facet settings touched by tests go back to Zerø Tour's
 name, on, no own sort; `zzz_e2e_facet` goes back to bolo only.
 
 **Fixture hygiene**: every spec is self-cleaning now. Since ADR-052 the
@@ -72,7 +75,7 @@ dialog, the rest via `DELETE /api/performances/:id`) — the old
 manual purge 2026-07-02, 20 rows; none needed since). The
 conversation-create spec soft-deletes its conversation via
 `DELETE /api/conversations/:id` and reruns resurrect it (ADR-051), so the
-stable fixture person (`zzz-e2e-contact@hour.test`) never duplicates.
+stable fixture person (`zzz-e2e-contact@zerotour.test`) never duplicates.
 Leftovers only appear if a run dies mid-test; the next run's create is
 either idempotent (venue), a resurrect (conversation), or swept by the
 delete test's API sweep (performances on the run's fixture day).
@@ -82,13 +85,15 @@ delete test's API sweep (performances on the run's fixture day).
 ### 1. Create the auth users (Supabase Auth Admin or Dashboard)
 
 Authentication → Users → **Add user** → "Create new user":
-- Emails: `playwright@hour.test`, `limited@hour.test` and `external@hour.test`
+- Emails: `playwright@zerotour.test`, `limited@zerotour.test` and `external@zerotour.test`
 - Passwords: generate independent strong values — save them for step 3
 - Auto Confirm User: **YES** (otherwise the test would need to click an email link)
 
 Never insert directly into `auth.users`. The current limited fixture was created
 through the official Auth Admin API. Its password is also stored in macOS
-Keychain under service `Hour Test Fixtures`, account `limited@hour.test`.
+If retaining fixture credentials in Keychain after cutover, use service
+`Zerø Tour Test Fixtures`, account `limited@zerotour.test`. Existing entries
+are not renamed by this repository. Local suites provision their own credentials.
 The signup trigger created an empty personal account/workspace; that exact pair
 was removed only after verifying it contained this sole user and zero projects.
 If the fixture is rebuilt, repeat that safety check rather than deleting by a
@@ -106,8 +111,8 @@ DECLARE
   v_workspace_id  uuid;
   v_project_id    uuid;
 BEGIN
-  SELECT id INTO v_admin_id FROM auth.users WHERE email = 'playwright@hour.test';
-  SELECT id INTO v_limited_id FROM auth.users WHERE email = 'limited@hour.test';
+  SELECT id INTO v_admin_id FROM auth.users WHERE email = 'playwright@zerotour.test';
+  SELECT id INTO v_limited_id FROM auth.users WHERE email = 'limited@zerotour.test';
   IF v_admin_id IS NULL OR v_limited_id IS NULL THEN
     RAISE EXCEPTION 'Both confirmed fixture Auth users must exist first.';
   END IF;
@@ -123,7 +128,7 @@ BEGIN
      SET accepted_at = COALESCE(accepted_at, now())
    WHERE level = 'workspace' AND workspace_id = v_workspace_id AND user_id = v_admin_id;
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'playwright@hour.test has no membership in its own workspace.';
+    RAISE EXCEPTION 'playwright@zerotour.test has no membership in its own workspace.';
   END IF;
 
   INSERT INTO membership (workspace_id, level, user_id, workspace_role, accepted_at)
@@ -169,11 +174,11 @@ Create `apps/web/.env.test` (gitignored). The RLS suite also needs the
 Supabase coordinates:
 
 ```
-PW_TEST_EMAIL=playwright@hour.test
+PW_TEST_EMAIL=playwright@zerotour.test
 PW_TEST_PASSWORD=<the password from step 1>
-PW_LIMITED_EMAIL=limited@hour.test
+PW_LIMITED_EMAIL=limited@zerotour.test
 PW_LIMITED_PASSWORD=<the independent limited-user password>
-PW_EXTERNAL_EMAIL=external@hour.test
+PW_EXTERNAL_EMAIL=external@zerotour.test
 PW_EXTERNAL_PASSWORD=<the independent external-user password>
 PUBLIC_SUPABASE_URL=https://lqlyorlccnniybezugme.supabase.co
 PUBLIC_SUPABASE_ANON_KEY=<the sb_publishable_ key>
@@ -193,7 +198,7 @@ cd apps/web
 pnpm test:unit                      # pure unit, no env needed
 pnpm test:rls                       # RLS integration against the local suites base
 pnpm exec playwright test           # e2e: vite dev against the local suites base
-PW_PRODUCTION_SMOKE=1 PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test   # post-deploy smoke only
+PW_PRODUCTION_SMOKE=1 PW_BASE_URL=https://appzerotour.zerosense.studio pnpm exec playwright test   # post-deploy smoke only
 ```
 
 The suites read `.env.suites.local` (written by `pnpm test:db`), never

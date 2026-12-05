@@ -307,7 +307,7 @@ describe.skipIf(!envReady())('RLS: permisos por facetas', () => {
       });
       expect(inserted.status).toBe(201);
     }
-    // El nombre propio no se queda en la fixture: Comidas vuelve al de Hour.
+    // El nombre propio no se queda en la fixture: Comidas vuelve al de Zerø Tour.
     const back = await pgPatch(
       'workspace_facet_setting',
       adminJwt,

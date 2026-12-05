@@ -163,7 +163,7 @@
   // el proyecto y la sala de la conversación, y ya colgado de ella.
   let canOpenBolo = $derived(Boolean(conv?.can_edit && conv?.project));
   /** Los bolos de su espectáculo: donde vive uno sin fecha (no en el Planificador). */
-  let projectBolosHref = $derived(conv?.project?.slug ? `/h/${workspaceSlug}/project/${conv.project.slug}#bolos` : null);
+  let projectBolosHref = $derived(conv?.project?.slug ? `/app/${workspaceSlug}/project/${conv.project.slug}#bolos` : null);
   // «Dijo que sí» (C4, ADR-265): el sí se convierte en bolo aquí, con la sala,
   // el espectáculo y el estado puestos. Antes, «+ Opción con esta sala» creaba
   // a ciegas una opción sin fecha (H5).
@@ -431,7 +431,7 @@
   /** Con quién, para su marca (ADR-324): una persona por libre es un círculo; una organización, el cuadrado con el dibujo de su tipo. */
   let headWho = $derived(chatWho(conv?.place ?? { kind: conv?.organization?.kind ?? null, city: null }, locale));
   let orgHref = $derived(
-    conv?.organization?.slug ? `/h/${workspaceSlug}/organization/${encodeURIComponent(conv.organization.slug)}` : null,
+    conv?.organization?.slug ? `/app/${workspaceSlug}/organization/${encodeURIComponent(conv.organization.slug)}` : null,
   );
   let contacts = $derived(conv ? currentContacts(conv.contacts).filter((c) => c.person) : []);
   /** Quién no lee una nota del equipo: sus contactos, el principal primero; sin ellos, la organización. */
@@ -480,7 +480,7 @@
   let back = $derived(
     lensOn('conversations')
       ? { href: conversationsListHref(), label: t('thread.back_list', locale) }
-      : { href: '/h', label: t('thread.back_home', locale) },
+      : { href: '/app', label: t('thread.back_home', locale) },
   );
 
   // ── El siguiente paso, en sitio (ADR-139 p2 A) ──
@@ -710,7 +710,7 @@
         {@const when = b.first_performed_at ? dayMonth(b.first_performed_at) : t('conversations.bolo_undated', locale)}
         <span class="chat__fact" data-testid="conversation-fact-bolo">
           <span class="chat__fact-label">{t('thread.bolo', locale)}</span>
-          {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
+          {#if b.performance_slug}<a href={`/app/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
             >{:else if projectBolosHref}<a href={projectBolosHref}>{when}</a>{:else}{when}{/if}
           · {performanceStatusLabel(b.status, locale)}
         </span>
@@ -843,7 +843,7 @@
                     ? t('thread.mailout_invitation', locale, { subject: e.subject ?? '' })
                     : t('thread.mailout', locale, { subject: e.subject ?? '' })}</span
                 >
-                <a href={`/h/${workspaceSlug}/mailout/${e.mailout_id}`} data-testid="event-mailout">{t('thread.open_mailout', locale)}</a>
+                <a href={`/app/${workspaceSlug}/mailout/${e.mailout_id}`} data-testid="event-mailout">{t('thread.open_mailout', locale)}</a>
                 <time datetime={e.occurred_at}>{stamp(e.occurred_at, x.day)}</time>
               </li>
             {:else if x.kind === 'logged' && isBubble(x.event)}
@@ -978,7 +978,7 @@
           {#each bolos as b (b.bolo_id)}
             {@const when = b.first_performed_at ? dayMonth(b.first_performed_at) : t('conversations.bolo_undated', locale)}
             <p class="details__line">
-              {#if b.performance_slug}<a href={`/h/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
+              {#if b.performance_slug}<a href={`/app/${workspaceSlug}/performance/${b.performance_slug}`}>{when}</a
             >{:else if projectBolosHref}<a href={projectBolosHref}>{when}</a>{:else}{when}{/if}
               · {performanceStatusLabel(b.status, locale)}{#if b.function_count > 1}<span class="muted">
                   · {t('perf.bolo_functions_other', locale, { n: b.function_count })}</span

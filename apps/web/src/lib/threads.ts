@@ -415,9 +415,9 @@ export function boardUnread(view: Pick<BoloBoard, 'threads'> | null | undefined)
  */
 export function feedHref(row: Pick<FeedThread, 'anchor_kind' | 'anchor_id' | 'bolo'>, workspaceSlug: string | undefined): string | null {
   if (!workspaceSlug) return null;
-  if (row.anchor_kind === 'conversation') return `/h/${workspaceSlug}/conversation/${row.anchor_id}#team`;
+  if (row.anchor_kind === 'conversation') return `/app/${workspaceSlug}/conversation/${row.anchor_id}#team`;
   const slug = row.bolo?.performance_slug;
-  return slug ? `/h/${workspaceSlug}/performance/${slug}#board` : null;
+  return slug ? `/app/${workspaceSlug}/performance/${slug}#board` : null;
 }
 
 /**
@@ -430,7 +430,7 @@ export function groupHref(
 ): string | null {
   const id = row.bolo?.performance_id;
   if (!workspaceSlug || row.anchor_kind !== 'bolo' || !id) return null;
-  return `/h/${workspaceSlug}/group/${id}${row.facet_id ? `?hilo=${row.facet_id}` : ''}`;
+  return `/app/${workspaceSlug}/group/${id}${row.facet_id ? `?hilo=${row.facet_id}` : ''}`;
 }
 
 /** El nombre del hilo dentro de su ancla: la faceta (o General) en un bolo, «Equipo» en una conversación. */

@@ -66,7 +66,7 @@
       <li>
         {#if many}<span class="lens-off__space">{r.name}</span>{/if}
         {#if r.canEdit}
-          <a class="link-arrow" href="/h/{r.slug}/settings?section=lenses">{t('lens.off_turn_on', locale)}</a>
+          <a class="link-arrow" href="/app/{r.slug}/settings?section=lenses">{t('lens.off_turn_on', locale)}</a>
         {:else if r.admins.length > 0}
           {t('lens.off_ask', locale, { names: r.admins.join(', ') })}
         {:else}

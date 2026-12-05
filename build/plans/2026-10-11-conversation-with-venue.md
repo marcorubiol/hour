@@ -360,7 +360,7 @@ Antes, en el código (desplegado en un deploy previo, no en el mismo): fuera el 
 
 Gate (§ 34, destructiva): staging despierto y reconstruido con las cuatro migraciones, suites completas allí;
 `inspect` contra producción (nada fuera de las migraciones sujeta `person_id`: funciones, vistas, el esquema
-`hour_backup_*`); backup; plan; apply. RLS y E2E contra producción después.
+`zerotour_backup_*`); backup; plan; apply. RLS y E2E contra `zerotour-suites` antes; después del despliegue, solo humo de lectura en producción.
 
 Rollback: script que vuelve a añadir `person_id` nullable, lo rellena desde el contacto principal (o el último que lo
 fue), repone FKs, índices y trigger, y deja `NOT NULL` si no quedan nulos. Lo que no recupera: `role` por conversación

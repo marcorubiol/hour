@@ -12,7 +12,7 @@
  *   particular: it is the company's date (`unknown`). It is shown to whoever
  *   it may concern and claimed for nobody.
  *
- * Hour used to INFER a date's people from the project's canonical cast and
+ * Zerø Tour used to INFER a date's people from the project's canonical cast and
  * then ask each of them «¿vas?». That made one person's train everybody's
  * question. The project's cast still answers WHOSE PROJECT a row is (a
  * company date of a project you are not on is not yours to read), never WHO

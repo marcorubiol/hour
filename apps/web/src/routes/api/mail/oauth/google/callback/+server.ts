@@ -15,10 +15,10 @@ import { bounceHtml, clearFlow, readFlow, withQuery, writeFlow } from '$lib/serv
 
 export const GET: RequestHandler = async ({ url, cookies, platform }) => {
   const env = platform?.env;
-  if (!mailConfigured(env)) return bounceHtml('/h?mail=error&reason=not_configured');
+  if (!mailConfigured(env)) return bounceHtml('/app?mail=error&reason=not_configured');
   const key = await importMailKey(env.MAIL_TOKEN_KEY);
   const flow = await readFlow(cookies, key);
-  if (!flow) return bounceHtml('/h?mail=error&reason=expired');
+  if (!flow) return bounceHtml('/app?mail=error&reason=expired');
 
   const code = url.searchParams.get('code');
   const state = url.searchParams.get('state');

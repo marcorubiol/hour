@@ -17,8 +17,8 @@
    * The phrase says what it is and where («Viaje a Palma»), the kind light
    * and the place with weight; the project is the monogram, never the
    * headline (ADR-310, amends rule 19). A trip without its hour has a gap in
-   * the hour's place that opens Hour's three hours, and the big action is
-   * Hour's proposal. No state by colour alone (ADHD): «Ahora» is a step of
+   * the hour's place that opens Zerø Tour's three hours, and the big action is
+   * Zerø Tour's proposal. No state by colour alone (ADHD): «Ahora» is a step of
    * weight, «falta» a ring, hurry amber and weight, once per screen.
    *
    * TWO OR MORE PERFORMANCES TODAY, none weighs more (ADR-207): the phrase
@@ -323,7 +323,7 @@
      performance feed does not carry its bolo (the read:money frontier). */
   const creation = useCreation();
   let expenseOn = $derived(gig && lensOn('books'));
-  // The road sheet the /h frame preloads for today and tomorrow (ADR-146 § 3): one cache, no new read.
+  // The road sheet the /app frame preloads for today and tomorrow (ADR-146 § 3): one cache, no new read.
   const sheetQuery = createQuery(
     ownedStore(() => ({
       ...ahoraRoadsheetQuery(actionPerf?.id ?? '', actionPerf ? roleFor(actionPerf, workspaces) : 'full'),
@@ -895,7 +895,7 @@
     if (!nextCallAlert || typeof window === 'undefined' || !('Notification' in window)) return;
     // Only notify via the OS when the tab is backgrounded; while visible the hurry line is already on screen.
     if (document.visibilityState === 'visible' || Notification.permission !== 'granted') return;
-    const storageKey = `hour_precall:${today}:${nextCallAlert.key}`;
+    const storageKey = `zerotour_precall:${today}:${nextCallAlert.key}`;
     try {
       if (sessionStorage.getItem(storageKey)) return;
       sessionStorage.setItem(storageKey, '1');

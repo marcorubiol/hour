@@ -52,11 +52,11 @@
 - Setup: 150 € one-time
 - Paid add-ons: Google Calendar sync 15 €/mo (!), Telegram availability 10 €/mo, template customization 25 €/ea
 
-**Key weakness vs Hour**: No difusion/booking outreach, no sales pipeline, no tech rider management, no tour logistics, no multi-country support, no serious storage. Google Calendar as paid add-on in 2026 is embarrassing.
+**Key weakness vs Zerø Tour**: No difusion/booking outreach, no sales pipeline, no tech rider management, no tour logistics, no multi-country support, no serious storage. Google Calendar as paid add-on in 2026 is embarrassing.
 
 **Traction**: Presented at Mostra Igualada. No public customer testimonials after ~2 years. No press coverage. Weak.
 
-**Threat level**: Medium. Only direct competitor in the Spanish performing arts niche, but limited to labor compliance. Could coexist — users might run Ares + Hour.
+**Threat level**: Medium. Only direct competitor in the Spanish performing arts niche, but limited to labor compliance. Could coexist — users might run Ares + Zerø Tour.
 
 ---
 
@@ -74,9 +74,9 @@
 - Free plan for every artist invited by their agency
 - Supports EU e-invoicing standards
 
-**Key features relevant to Hour**: European compliance built-in, contract + invoice flow, multi-artist booking within same event/contract, Zapier integration (5000+ apps), iOS/Android apps with push notifications, unlimited team members.
+**Key features relevant to Zerø Tour**: European compliance built-in, contract + invoice flow, multi-artist booking within same event/contract, Zapier integration (5000+ apps), iOS/Android apps with push notifications, unlimited team members.
 
-**Key weakness vs Hour**: Music-agency-centric, not performing arts company perspective. No production management, no tech rider, no rehearsal scheduling. But close enough to be dangerous if they expand scope.
+**Key weakness vs Zerø Tour**: Music-agency-centric, not performing arts company perspective. No production management, no tech rider, no rehearsal scheduling. But close enough to be dangerous if they expand scope.
 
 **Traction**: Joint venture with Artwin gives them installed base in Netherlands. Belgian agencies (Next In Line) reportedly cut admin time in half after adopting.
 
@@ -98,13 +98,13 @@
 - 10% annual discount
 - No hidden costs for contracts, external stakeholder access
 
-**Key strengths vs Hour**: Already serves **400+ agencies, 25k artists, 1.9M shows** — massive traction. Specifically markets to performing arts agencies. Advancing workflow is strong. Regional tax compliance built in.
+**Key strengths vs Zerø Tour**: Already serves **400+ agencies, 25k artists, 1.9M shows** — massive traction. Specifically markets to performing arts agencies. Advancing workflow is strong. Regional tax compliance built in.
 
-**Key weakness vs Hour**: Agency perspective, not production company perspective. No production management, no tech rider management, no rehearsal/travel scheduling for the company's own team. Designed for the agent who books artists, not the company that IS the artist.
+**Key weakness vs Zerø Tour**: Agency perspective, not production company perspective. No production management, no tech rider management, no rehearsal/travel scheduling for the company's own team. Designed for the agent who books artists, not the company that IS the artist.
 
 **Traction**: 400+ agencies worldwide. Strongest traction signal in the category.
 
-**Threat level**: HIGH. The agency-side market leader. If a performing arts company's booker uses SystemOne, the company itself still needs something for internal ops — that's Hour's space. But SystemOne could expand.
+**Threat level**: HIGH. The agency-side market leader. If a performing arts company's booker uses SystemOne, the company itself still needs something for internal ops — that's Zerø Tour's space. But SystemOne could expand.
 
 ---
 
@@ -123,13 +123,13 @@
 - All plans: unlimited users (seats), no extra cost
 - 10% annual discount
 
-**Key strengths vs Hour**: Very complete deal/financial management (WHT, multi-currency, commission tracking). Travel module included. AI features (daily digests, agentic AI). Unlimited seats model. Amsterdam-based = EU DNA.
+**Key strengths vs Zerø Tour**: Very complete deal/financial management (WHT, multi-currency, commission tracking). Travel module included. AI features (daily digests, agentic AI). Unlimited seats model. Amsterdam-based = EU DNA.
 
-**Key weakness vs Hour**: Music-industry vocabulary and workflow. No production management. No tech rider. No rehearsal scheduling. Agency perspective, not company-as-artist perspective.
+**Key weakness vs Zerø Tour**: Music-industry vocabulary and workflow. No production management. No tech rider. No rehearsal scheduling. Agency perspective, not company-as-artist perspective.
 
 **Traction**: Not publicly disclosed. Seed-funded. Active product development with AI features suggests committed team.
 
-**Threat level**: HIGH. Most feature-complete EU booking tool. Their travel module and deal structure handling are exactly what touring companies need. If they shift vocabulary from "artist" to "company," they're in Hour's lane.
+**Threat level**: HIGH. Most feature-complete EU booking tool. Their travel module and deal structure handling are exactly what touring companies need. If they shift vocabulary from "artist" to "company," they're in Zerø Tour's lane.
 
 ---
 
@@ -148,9 +148,9 @@
 - No public monthly price; one estimate: ~$1,210 per full license
 - No hidden fees, no long-term contracts
 
-**Key strengths vs Hour**: 15 years of maturity. 55k agents and artists in platform. Strong in UK + Europe. Explicitly mentions orchestras and performing arts. Custom document engine.
+**Key strengths vs Zerø Tour**: 15 years of maturity. 55k agents and artists in platform. Strong in UK + Europe. Explicitly mentions orchestras and performing arts. Custom document engine.
 
-**Key weakness vs Hour**: Still agency-perspective software. No production management, tech rider, rehearsal scheduling. No company-internal operations.
+**Key weakness vs Zerø Tour**: Still agency-perspective software. No production management, tech rider, rehearsal scheduling. No company-internal operations.
 
 **Traction**: 55k agents/artists is substantial. 15 years = established, not going away.
 
@@ -174,9 +174,9 @@
 
 **Traction**: $15M+ total funding. 300 customers. Events at 10,000+ venues. $3-5.4M ARR.
 
-**Key weakness vs Hour**: US-centric. Venue/promoter perspective (buyer side), not company/artist perspective (seller side). No production management.
+**Key weakness vs Zerø Tour**: US-centric. Venue/promoter perspective (buyer side), not company/artist perspective (seller side). No production management.
 
-**Threat level**: Medium. Strong product but wrong geography and wrong side of the transaction for Hour's target.
+**Threat level**: Medium. Strong product but wrong geography and wrong side of the transaction for Zerø Tour's target.
 
 ---
 
@@ -195,9 +195,9 @@
 
 **Traction**: 175k+ touring professionals. $10.1M raised ($5M in Dec 2024 from Frontier Growth + Staircase Ventures).
 
-**Key weakness vs Hour**: Arena-scale music touring. Not designed for mid-size European performing arts companies. No booking outreach/difusion. US-centric pricing and workflow.
+**Key weakness vs Zerø Tour**: Arena-scale music touring. Not designed for mid-size European performing arts companies. No booking outreach/difusion. US-centric pricing and workflow.
 
-**Threat level**: Low. Different segment (large-scale music vs mid-size performing arts). But their tour logistics features are the benchmark to study.
+**Threat level**: Low. Different segment (large-scale music vs mid-size performing arts). But their tour logistics features are the benczmark to study.
 
 ---
 
@@ -236,13 +236,13 @@
 - 30-day free trial
 - Merged with Ungerboeck/Momentus — may affect future pricing/direction
 
-**Key strengths vs Hour**: Production-focused (not just booking). Theatre/dance/opera target market overlaps with Hour. Strong scheduling and resource management.
+**Key strengths vs Zerø Tour**: Production-focused (not just booking). Theatre/dance/opera target market overlaps with Zerø Tour. Strong scheduling and resource management.
 
-**Key weakness vs Hour**: US-based. No booking outreach/difusion CRM. No invoicing/contract generation. No tour logistics. Now part of larger Momentus/Ungerboeck enterprise ecosystem — may drift toward enterprise venues.
+**Key weakness vs Zerø Tour**: US-based. No booking outreach/difusion CRM. No invoicing/contract generation. No tour logistics. Now part of larger Momentus/Ungerboeck enterprise ecosystem — may drift toward enterprise venues.
 
 **Traction**: Not publicly disclosed. Merger with Ungerboeck suggests either strategic value or acqui-hire.
 
-**Threat level**: Medium. Closest to Hour's production management features, but lacks the booking/difusion/financial stack. US-centric. Merger may dilute performing arts focus.
+**Threat level**: Medium. Closest to Zerø Tour's production management features, but lacks the booking/difusion/financial stack. US-centric. Merger may dilute performing arts focus.
 
 ---
 
@@ -260,9 +260,9 @@
 - Core system (contacts + scheduling) included; other modules are optional extras
 - Specific amounts not public
 
-**Key strengths vs Hour**: Performing-arts-specific vocabulary and workflows. Covers rehearsals, travel, accommodation alongside shows. Invoicing included. UK-based = closer to EU market.
+**Key strengths vs Zerø Tour**: Performing-arts-specific vocabulary and workflows. Covers rehearsals, travel, accommodation alongside shows. Invoicing included. UK-based = closer to EU market.
 
-**Key weakness vs Hour**: Appears to be a small/niche product from a boutique dev shop. No booking outreach CRM. Blockchain/AI buzzwords may indicate tech-driven rather than user-driven development.
+**Key weakness vs Zerø Tour**: Appears to be a small/niche product from a boutique dev shop. No booking outreach CRM. Blockchain/AI buzzwords may indicate tech-driven rather than user-driven development.
 
 **Traction**: No public customer numbers or funding data. Small operation.
 
@@ -349,17 +349,17 @@
 
 **Company**: France-based. 500+ performing arts organizations.
 
-**What it does**: Covers diffusion + production + administration for performing arts companies. The closest conceptual match to Hour in a single market.
+**What it does**: Covers diffusion + production + administration for performing arts companies. The closest conceptual match to Zerø Tour in a single market.
 
 **Target**: French performing arts companies (theatre, dance, circus, music).
 
-**Key strengths vs Hour**: 500+ organizations = strong traction in France. Covers difusion AND production (rare combination). Established in the French performing arts ecosystem.
+**Key strengths vs Zerø Tour**: 500+ organizations = strong traction in France. Covers difusion AND production (rare combination). Established in the French performing arts ecosystem.
 
-**Key weakness vs Hour**: France-only. No multi-tenant freelance model (tour techs, distributors working across companies). No cross-border touring support. No multi-workspace architecture.
+**Key weakness vs Zerø Tour**: France-only. No multi-tenant freelance model (tour techs, distributors working across companies). No cross-border touring support. No multi-workspace architecture.
 
 **Pricing**: Not publicly detailed.
 
-**Threat level**: Medium-High for France specifically. If Hour enters the French market, Orfeo is the incumbent. However, Hour's multi-workspace + cross-border + multi-genre positioning differentiates. Companies touring across Europe need more than a France-only tool.
+**Threat level**: Medium-High for France specifically. If Zerø Tour enters the French market, Orfeo is the incumbent. However, Zerø Tour's multi-workspace + cross-border + multi-genre positioning differentiates. Companies touring across Europe need more than a France-only tool.
 
 **Action**: Sign up or request demo to evaluate depth of difusion and production features.
 
@@ -367,7 +367,7 @@
 
 ### 17-21. Non-threats (GigPlanner, Spektrix, Momentus, Back On Stage, Eventotron)
 
-These serve fundamentally different segments (small bands, venue ticketing, convention centers, event bands, festival applications). Not detailed further — none compete with Hour's positioning.
+These serve fundamentally different segments (small bands, venue ticketing, convention centers, event bands, festival applications). Not detailed further — none compete with Zerø Tour's positioning.
 
 ---
 
@@ -377,7 +377,7 @@ These serve fundamentally different segments (small bands, venue ticketing, conv
 ```
 AGENCY/BOOKER side                    COMPANY/ARTIST side
 ←─────────────────────────────────────────────────────────→
-SystemOne  ABOSS  Overture  Stagent    Ares  [HOUR]  StageSwift  Propared
+SystemOne  ABOSS  Overture  Stagent    Ares  [ZERØ TOUR]  StageSwift  Propared
 Prism.fm   Gigwell  Muzeek
 ```
 
@@ -387,7 +387,7 @@ BOOKING/OUTREACH                      PRODUCTION/EXECUTION
 ←─────────────────────────────────────────────────────────→
 SystemOne  ABOSS  Overture  Prism.fm   Propared  Master Tour  StageSwift
 Stagent    Gigwell  Muzeek             Artifax   ArtsVision
-           [HOUR covers both →→→→→→→→→→→→→→→→→→→→→→→→→]
+           [ZERØ TOUR covers both →→→→→→→→→→→→→→→→→→→→→→→→→]
            Ares (ops only, no outreach →→→→→→→→→]
 ```
 
@@ -395,7 +395,7 @@ Stagent    Gigwell  Muzeek             Artifax   ArtsVision
 
 ## 4. Gap analysis — Where is the whitespace?
 
-### The central gap Hour occupies
+### The central gap Zerø Tour occupies
 
 **No existing tool serves a mid-size European performing arts company from difusion through production and invoicing.** Every competitor falls into one of these buckets:
 
@@ -411,7 +411,7 @@ Stagent    Gigwell  Muzeek             Artifax   ArtsVision
 
 ### Specific whitespace dimensions
 
-| Gap | Who has it? | Hour's answer |
+| Gap | Who has it? | Zerø Tour's answer |
 |-----|------------|---------------|
 | **Booking outreach FROM the company's perspective** (not the agent's) | Nobody. Agency tools assume you're booking *artists*. | Conversation entity with outreach workflow |
 | **Difusion + production in one tool** | Nobody. It's either CRM or production, never both. | Full funnel: conversation → show → line → invoice |
@@ -423,13 +423,13 @@ Stagent    Gigwell  Muzeek             Artifax   ArtsVision
 
 ### The competitive moat
 
-Hour's defensibility comes from sitting at the **intersection** of two established categories that nobody else bridges:
+Zerø Tour's defensibility comes from sitting at the **intersection** of two established categories that nobody else bridges:
 
 ```
               BOOKING/CRM              PRODUCTION
               (agency tools)           (scheduling tools)
                     ↘                ↙
-                      [  HOUR  ]
+                      [  ZERØ TOUR  ]
                     ↗                ↖
               COMPANY perspective     EU / multi-genre
               (not agent)            (not US / music-only)
@@ -446,9 +446,9 @@ None of these seem imminent based on current product trajectories.
 
 ## 5. Strategic takeaways
 
-1. **The real competition is NOT other tools — it's spreadsheets and email.** Most mid-size European performing arts companies manage difusion via Excel + email + WhatsApp + Google Drive. Hour's true competitor is inertia.
+1. **The real competition is NOT other tools — it's spreadsheets and email.** Most mid-size European performing arts companies manage difusion via Excel + email + WhatsApp + Google Drive. Zerø Tour's true competitor is inertia.
 
-2. **Agency tools are the benchmark for booking UX** but serve the wrong user. Study SystemOne, ABOSS, and Overture's contract/advancing/settlement workflows. Adapt for company perspective.
+2. **Agency tools are the benczmark for booking UX** but serve the wrong user. Study SystemOne, ABOSS, and Overture's contract/advancing/settlement workflows. Adapt for company perspective.
 
 3. **Ares remains the only direct competitor** in the Spanish performing arts niche, but their product scope is narrow (labor compliance) and their traction signals are weak. The competitive window is wider than initially assumed.
 
@@ -456,9 +456,9 @@ None of these seem imminent based on current product trajectories.
 
 5. **Stagent's Artwin partnership is the most concerning signal.** Artwin is an established Dutch booking platform. If the joint venture expands beyond music agencies toward performing arts companies, they'd be well-positioned in EU with proper invoicing/contracts.
 
-6. **Master Tour is the UX/logistics benchmark** for tour management features. Their $65/mo price point for a single TM license + unlimited crew access is a smart model to study.
+6. **Master Tour is the UX/logistics benczmark** for tour management features. Their $65/mo price point for a single TM license + unlimited crew access is a smart model to study.
 
-7. **Pricing sweet spot confirmed**: 25-120 €/mo puts Hour below agency tools (which start at ~€99-131/mo for the wrong user) and alongside Ares's range. The 120 €/mo PRO tier competes on features that nobody else offers in this segment.
+7. **Pricing sweet spot confirmed**: 25-120 €/mo puts Zerø Tour below agency tools (which start at ~€99-131/mo for the wrong user) and alongside Ares's range. The 120 €/mo PRO tier competes on features that nobody else offers in this segment.
 
 8. **Phase 1 positioning line**: "The first tool built for the performing arts company that books, produces, and tours its own work."
 

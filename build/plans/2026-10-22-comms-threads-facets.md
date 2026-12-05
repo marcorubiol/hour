@@ -246,7 +246,7 @@ membresías de línea y de función (la de función sola, para Full de ruta, cua
 2. **¿Una membresía de bolo deja leer la ficha de sus funciones?**
    - **Sí, por la cadena, sin dinero** (recomendada). Sin esto el tablón es inalcanzable; ADR-100 § 1 ya dice que ver la
      producción es el acceso al contenedor, y la función no lleva dinero.
-   - No: una vista propia del tablón (`/h/board/<bolo>`), fuera de la ficha. No toca políticas, pero es una segunda
+   - No: una vista propia del tablón (`/app/board/<bolo>`), fuera de la ficha. No toca políticas, pero es una segunda
      página para lo mismo, contra ADR-139 (una forma, vistazo y completa).
 
 3. **¿Qué va primero después de esto?**
@@ -254,7 +254,7 @@ membresías de línea y de función (la de función sola, para Full de ruta, cua
      etiquetas es el molde: poco riesgo y cierra una tarea abierta.
    - Hilos de proyecto y de línea (el General de la obra). Útil cuando haya equipo estable; hoy no hay nadie.
    - Avisos por correo de un tablón con nuevos. Pide decidir qué es «dirigido a ti» (ADR-083) y LSSI no aplica (es
-     interno), pero abre el primer envío de Hour a su propio equipo.
+     interno), pero abre el primer envío de Zerø Tour a su propio equipo.
 
 4. **¿La invitación de bolo caduca sola?**
    - **Sí, el día después de la última función del bolo, ampliable a mano** (recomendada). Es el «para una noche»; nadie

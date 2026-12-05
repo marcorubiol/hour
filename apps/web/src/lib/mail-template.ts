@@ -13,7 +13,7 @@
  * lee tokens.css, y la guarda de tokens solo mira componentes y hojas de la
  * app.
  *
- * Las imágenes las sirve Hour por URL pública y estable (`/m/…`, R2): el
+ * Las imágenes las sirve Zerø Tour por URL pública y estable (`/m/…`, R2): el
  * nombre lleva su tamaño (`<hash>-<ancho>x<alto>.<ext>`), así el HTML lo
  * declara sin leer la imagen. Solo imports relativos: lo empaqueta también
  * wrangler (la cola).
@@ -37,8 +37,8 @@ export interface MailTemplate {
   image: (MailImage & { href: string | null }) | null;
   /**
    * El diseño de una invitación (ADR-190): el HTML compilado en el editor y
-   * el origen con que sus imágenes de Hour se hacen absolutas. Con él, el
-   * correo es el diseño más el pie de Hour; sin él, la carta.
+   * el origen con que sus imágenes de Zerø Tour se hacen absolutas. Con él, el
+   * correo es el diseño más el pie de Zerø Tour; sin él, la carta.
    */
   design?: { html: string; origin: string } | null;
 }
@@ -96,7 +96,7 @@ const LOGO_MAX = { width: 240, height: 64 };
 
 const SIZE_RE = /-(\d{1,5})x(\d{1,5})\.(?:png|jpe?g|gif)(?:[?#].*)?$/i;
 
-/** El tamaño que declara el nombre de una imagen de Hour (`…-1200x800.jpg`), o null. */
+/** El tamaño que declara el nombre de una imagen de Zerø Tour (`…-1200x800.jpg`), o null. */
 export function imageSize(url: string): { width: number; height: number } | null {
   const m = SIZE_RE.exec(url);
   if (!m) return null;
@@ -107,7 +107,7 @@ export function imageSize(url: string): { width: number; height: number } | null
 
 /**
  * Una URL de imagen o enlace que el correo puede llevar: absoluta http(s), o
- * una ruta de Hour (`/…`) resuelta contra el origen de la app. Lo demás
+ * una ruta de Zerø Tour (`/…`) resuelta contra el origen de la app. Lo demás
  * (`javascript:`, `data:`, relativas raras), null.
  */
 export function mailUrl(raw: string | null | undefined, origin: string): string | null {

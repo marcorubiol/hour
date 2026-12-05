@@ -2,7 +2,7 @@
  * The names Google gave this session (G1/G2, review B3): a place hearted or
  * picked in «Comer» keeps its name in Hoy and in «¿Os gustó?» even when the
  * fresh read (Place Details) cannot answer (no key, no quota). In memory
- * only, for the session: Google's terms do not let Hour store it.
+ * only, for the session: Google's terms do not let Zerø Tour store it.
  */
 
 export const seenNames = $state<{ map: Map<string, string> }>({ map: new Map() });

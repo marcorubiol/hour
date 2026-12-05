@@ -56,7 +56,7 @@ export function buildDomainRecords(input: DomainRecordsInput): DnsRecord[] {
  */
 export async function simulatedDkimTokens(domain: string): Promise<string[]> {
   const bytes = new Uint8Array(
-    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`hour-simulator:${domain.toLowerCase()}`)),
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`zerotour-simulator:${domain.toLowerCase()}`)),
   );
   // 32 bytes → 64 hex; se estira con un segundo hash para tres tokens de 32.
   const more = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));

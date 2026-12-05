@@ -5,7 +5,7 @@
  * ATTENDEE. Only reads timing (`DTSTART`, `DTEND`, `DURATION`, `RRULE`,
  * `EXDATE`, `TRANSP`, `STATUS`, `UID`) for:
  *   · Fase 3: computing busy intervals from external CalDAV calendars
- *   · Fase 4: reading moved start/end times on an Hour `date-*` event
+ *   · Fase 4: reading moved start/end times on an Zerø Tour `date-*` event
  *
  * Only relative imports (bundled into worker-cron.ts).
  */

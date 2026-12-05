@@ -132,7 +132,7 @@ export interface RecommendedDeparture {
 }
 
 /**
- * ONE HONEST RECOMMENDED DEPARTURE (Marco, 30-11): only when Hour knows both a
+ * ONE HONEST RECOMMENDED DEPARTURE (Marco, 30-11): only when Zerø Tour knows both a
  * real arrival deadline (`arriveByMs`) and a real road duration (`tripSec`).
  * Adds a realistic buffer for stops on longer drives and rounds down to a
  * quarter-hour (`14h30`, never `14h23`). Returns `null` when unknown or past.
@@ -171,7 +171,7 @@ export interface ProposeInput {
 const hourAt = (day: string, h: number, tz: string): number => ms(wallClockToInstant(`${day}T${String(h).padStart(2, '0')}:00`, tz));
 
 /**
- * REAL PROPOSED HOURS ONLY (Marco, 30-11): if Hour does not know both a real
+ * REAL PROPOSED HOURS ONLY (Marco, 30-11): if Zerø Tour does not know both a real
  * arrival deadline (`arriveByMs`) and a real road duration (`tripSec`), it
  * never invents hours — returns `[]`. When it DOES know both, it proposes the
  * last full hour that arrives on time with a margin and the two before it.
@@ -315,14 +315,14 @@ export function tripTo(t: { destination_city?: string | null; stages?: ReadonlyA
 /** What the person answered to «¿Miramos dónde estáis?»: once, for everything (departure and «Comer»). */
 export type Consent = 'unknown' | 'yes' | 'no';
 
-export const CONSENT_KEY = 'hour.location';
+export const CONSENT_KEY = 'zerotour.location';
 
 export function consentFrom(raw: string | null | undefined): Consent {
   return raw === 'yes' || raw === 'no' ? raw : 'unknown';
 }
 
 /**
- * MAY HOUR ASK? Only once: an answer, either one, closes it; a browser that
+ * MAY ZERØ TOUR ASK? Only once: an answer, either one, closes it; a browser that
  * refused (`denied`) or has no location closes it too. Without it the
  * button stays («Salimos ahora») and nothing asks again.
  */
@@ -330,7 +330,7 @@ export function mayAsk(consent: Consent, opts: { api: boolean; denied: boolean }
   return consent === 'unknown' && opts.api && !opts.denied;
 }
 
-/** What the browser itself says about location for Hour; null where it cannot tell (no Permissions API). */
+/** What the browser itself says about location for Zerø Tour; null where it cannot tell (no Permissions API). */
 export type Permission = 'granted' | 'denied' | 'prompt' | null;
 
 export function permissionFrom(raw: unknown): Permission {
@@ -338,9 +338,9 @@ export function permissionFrom(raw: unknown): Permission {
 }
 
 /**
- * THE ANSWER, WITH THE BROWSER'S (ADR-314). A browser that already lets Hour
+ * THE ANSWER, WITH THE BROWSER'S (ADR-314). A browser that already lets Zerø Tour
  * know where it is answers the question for it: nothing to ask, it is a yes.
- * An explicit «No» said in Hour stays a no; a refusal is the browser's.
+ * An explicit «No» said in Zerø Tour stays a no; a refusal is the browser's.
  */
 export function consentWith(consent: Consent, perm: Permission): Consent {
   return consent === 'unknown' && perm === 'granted' ? 'yes' : consent;
@@ -351,8 +351,8 @@ type PermissionsLike = { query(d: { name: 'geolocation' }): Promise<PermissionSt
 
 /**
  * FOLLOW THE BROWSER'S PERMISSION (ADR-314): reads it once and on every
- * change while Hour is open (`onchange`). Without the Permissions API, or
- * when it throws (older Safari), nothing is set and Hour asks as before.
+ * change while Zerø Tour is open (`onchange`). Without the Permissions API, or
+ * when it throws (older Safari), nothing is set and Zerø Tour asks as before.
  */
 export async function followPermission(perms: PermissionsLike | undefined | null, set: (p: Permission) => void): Promise<void> {
   if (!perms || typeof perms.query !== 'function') return;
@@ -365,7 +365,7 @@ export async function followPermission(perms: PermissionsLike | undefined | null
     read();
     status.onchange = read;
   } catch {
-    /* no answer from the browser: Hour keeps asking its own question */
+    /* no answer from the browser: Zerø Tour keeps asking its own question */
   }
 }
 

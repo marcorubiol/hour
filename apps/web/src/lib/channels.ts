@@ -4,7 +4,7 @@
  * El campo de escribir no sabe de correo ni de WhatsApp: dibuja esta lista.
  * Cada canal dice su nombre y su glifo (la pestaña del campo y la primera
  * palabra del hilo), a qué dirección del contacto va (sin ella sale apagado y
- * dice qué falta) y si está conectado en el espacio (si no, no aparece: Hour
+ * dice qué falta) y si está conectado en el espacio (si no, no aparece: Zerø Tour
  * no promete lo que no hace). Hoy hay uno, el correo, por el buzón conectado
  * (ADR-099, ADR-100). Telegram, WhatsApp o el que pida una compañía entran
  * aquí con su conector, sin tocar la pantalla.

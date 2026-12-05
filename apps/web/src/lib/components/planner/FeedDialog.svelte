@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   /**
    * Calendar feed links (ADR-054) — the ICS feed-shares dialog behind the
    * planner toolbar's "⋯" menu. Owns its workspace pick, the shares query
@@ -72,7 +74,7 @@
     const trade = workspaces.find((w) => w.id === feedWs)?.trade;
     const query = new URLSearchParams({ lang: locale });
     if (trade && trade !== 'stage') query.set('trade', trade);
-    return `${location.origin}/api/public/calendar/${token}?${query}`;
+    return `${appOrigin(publicEnv)}/api/public/calendar/${token}?${query}`;
   }
 
   async function copyFeedUrl(token: string, scheme: 'https' | 'webcal') {

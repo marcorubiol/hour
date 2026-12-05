@@ -1,5 +1,5 @@
 /**
- * «BUSCAR HOTEL» (task 198): what a hotel search answers, in Hour's words,
+ * «BUSCAR HOTEL» (task 198): what a hotel search answers, in Zerø Tour's words,
  * whoever answered it. Pure: the three providers' shapes in, at most five
  * candidates out, so `api/maps/hotel` only fetches and the tests need no
  * network.

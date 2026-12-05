@@ -4,7 +4,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test';
  * OPENING HOY ON A PHONE, AS A CAP (ADR-157).
  *
  * A phone-sized Chromium (390 wide, CPU ×4, slow 4G: 150 ms, 1.6 Mbps down)
- * opens /h/today three ways, three times each, and the median of each must
+ * opens /app/today three ways, three times each, and the median of each must
  * stay under its cap:
  *   - cold: a fresh profile, signed in, with nothing cached;
  *   - warm: a reopen with the device cache (ADR-144) good;
@@ -30,7 +30,7 @@ import { test, expect, type BrowserContext, type Page } from '@playwright/test';
 
 const CAP_MS = { cold: 9_000, warm: 1_200, schemaBump: 4_500 } as const;
 const RUNS = 3;
-const DEVICE_CACHE_OPT_IN = 'hour.e2e.device-cache';
+const DEVICE_CACHE_OPT_IN = 'zerotour.e2e.device-cache';
 
 // A trace records every frame and request: off, or it is what gets measured.
 test.use({ trace: 'off' });
@@ -54,7 +54,7 @@ async function phone(page: Page) {
 async function openHoy(context: BrowserContext): Promise<number> {
   const page = await context.newPage();
   await phone(page);
-  await page.goto('/h/today', { waitUntil: 'commit' });
+  await page.goto('/app/today', { waitUntil: 'commit' });
   const handle = await page.waitForFunction(
     () => {
       const main = document.querySelector('main');
@@ -81,7 +81,7 @@ async function recordSettled(context: BrowserContext): Promise<void> {
 
 function hasRecord(): Promise<boolean> {
   return new Promise((resolve) => {
-    const open = indexedDB.open('hour-offline');
+    const open = indexedDB.open('zerotour-offline');
     open.onerror = () => resolve(false);
     open.onsuccess = () => {
       const db = open.result;
@@ -100,7 +100,7 @@ async function outdateRecord(context: BrowserContext): Promise<void> {
   await page.evaluate(
     () =>
       new Promise<void>((resolve, reject) => {
-        const open = indexedDB.open('hour-offline');
+        const open = indexedDB.open('zerotour-offline');
         open.onerror = () => reject(open.error);
         open.onsuccess = () => {
           const store = open.result.transaction('query_cache', 'readwrite').objectStore('query_cache');

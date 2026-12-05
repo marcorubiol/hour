@@ -1,4 +1,4 @@
-# Hour — Structure model (lenses · modules · entities)
+# Zerø Tour — Structure model (lenses · modules · entities)
 
 > Status: **canonical**. This is the model we build against now. Not "final" (Phase 0 is
 > still learning from real use), but from 2026-07-14 on every structural decision is measured
@@ -35,7 +35,7 @@
 
 ## The one idea
 
-Hour is not a booking app, a CRM, a calendar or a road-sheet tool. It is **one operating base
+Zerø Tour is not a booking app, a CRM, a calendar or a road-sheet tool. It is **one operating base
 where the same entities are seen through different concerns**. Everything on screen is either a
 place where an entity is **edited in context** (a container) or a place where entities are
 **read in aggregate** (a lens). Nothing is a data silo.
@@ -59,7 +59,7 @@ Editing always lands on an entity, never on "the view".
 **Lens** — a **read / aggregation** surface over **one concern** (a data domain: Planner / Conversations /
 Money). Cross-container, scopeable by pins (all / space / project). Owns **no edit logic** — to change
 something you jump to where the entity is authored. (The home is *not* a lens but the cross-concern
-**Desk** digest at `/h/desk`, where `/h` forwards (ADR-137) — see § Read surfaces. ADR-062: "a view, not a
+**Desk** digest at `/app/today`, where `/app` forwards (ADR-137/220) — see § Read surfaces. ADR-062: "a view, not a
 container".)
 
 **Module** — a **line-level** section. Compositional, chosen by the line's `kind`/template,
@@ -96,7 +96,7 @@ performance (Marco, 2026-10-11). The table lives in `facet_level`
 (`20261011100000_permissions_facets_expand`). Logística, Full de ruta and Comidas also exist at
 the project (ADR-106 § 2; table checked against the live `facet_level`, 2026-10-22).
 
-**Facets are configurable per space** (ADR-099 añadido): Hour seeds the standard ones,
+**Facets are configurable per space** (ADR-099 añadido): Zerø Tour seeds the standard ones,
 translated by key (`facet.<key>` in the four locales); each space can rename or deactivate
 them and create its own, named by the space with optional translations. Deactivating hides a
 facet from threads and the UI; it does not change who reads the data a facet gates. The access
@@ -245,9 +245,9 @@ The nav layer is **one home + three lenses**:
 
 - **Desk** — the home / the "now": what needs me + what's next + tasks (planned or not). Reached by the
   logo (the rail's clock) and on sign-in: there is no page before it (ADR-137). Labelled by what it is in
-  each language (Today · Hoy · Avui · Aujourd’hui); the route is `/h/today` (ADR-220, `/h/desk` redirects) and the code keeps `desk`. Revives the ADR-008 name (fits now that tasks return); replaces "Agenda", which reads as
+  each language (Today · Hoy · Avui · Aujourd’hui); the route is `/app/today` (ADR-220, `/app/desk` redirects) and the code keeps `desk`. Revives the ADR-008 name (fits now that tasks return); replaces "Agenda", which reads as
   "calendar" in ES/CA/FR and blurred with the planning lens.
-  **Ahora** (ADR-146) is a *mode* of the Desk, not a fifth lens: `/h/desk?mode=ahora`, the gig day of the
+  **Ahora** (ADR-146) is a *mode* of the Desk, not a fifth lens: `/app/today?mode=ahora`, the gig day of the
   person across their spaces (now and next with a countdown, the trip's stages, the venue, who to call, the
   rest of the running order, today's crew). The selector keeps Desk marked; on a phone it covers the frame.
 - **Planner** — planning / conflict-detection. A ⌘K lens. Its row reads Agenda · Month · Board (ADR-209):
@@ -306,7 +306,7 @@ necessary for light personalization, they are the ceiling — not a card builder
   understood as the entity's editor **hosted** by a read-only lens (option 2), not lens-owned edit logic.
 - **Resolves ADR-057 re-evaluate (a)** ("is project detail a module composition?") → **No.** Project
   detail = its own edit content + its lines + scoped lenses. Modules stay at the line.
-- **Confirms ADR-062** — space = one entity (edit surface #1); Desk is the cross-space digest. (`/h` was the Hall
+- **Confirms ADR-062** — space = one entity (edit surface #1); Desk is the cross-space digest. (`/app` was the Hall
   until ADR-137; it forwards to the Desk now.)
 - **Closes** — the Archive lens (deleted).
 

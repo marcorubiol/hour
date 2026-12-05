@@ -35,14 +35,14 @@ import {
  *   solo con su organización).
  *
  * Fixture: `playwright`, proyecto `zzz-e2e-collab`, persona
- * `zzz-rls-contact@hour.test` (con su organización) y el dossier
+ * `zzz-rls-contact@zerotour.test` (con su organización) y el dossier
  * `zzz-difusion-contact-024` de `playwright-difusion.sql` como segundo
  * contacto. Se deja la conversación borrada con su persona de principal, así
  * que la siguiente pasada la recupera. Nunca toca `muk-cia`. Va rojo contra un
  * origen sin `20261013100000`.
  */
 const NOWHERE = '00000000-0000-4000-8000-000000000000';
-const FIXTURE_EMAIL = 'zzz-rls-contact@hour.test';
+const FIXTURE_EMAIL = 'zzz-rls-contact@zerotour.test';
 const FIXTURE_NAME = 'ZZZ RLS Contact Fixture';
 const FIXTURE_ORG = 'ZZZ RLS Contact Venue';
 const SECOND_SLUG = 'zzz-difusion-contact-024';

@@ -53,7 +53,7 @@ test.describe('a performance that lasts several days (ADR-084 §1)', () => {
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     for (const id of made) {
       await page.evaluate((i) => fetch(`/api/performances/${i}`, { method: 'DELETE' }), id);
     }
@@ -62,7 +62,7 @@ test.describe('a performance that lasts several days (ADR-084 §1)', () => {
 
   test('ONE DATE CONTROL, and one run comes out — not N loose gigs', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=month&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await page.getByRole('button', { name: /date/i }).first().click();
 
@@ -100,7 +100,7 @@ test.describe('a performance that lasts several days (ADR-084 §1)', () => {
 
   test('the month draws it as ONE ficha over its days, each day its hour (ADR-332 § 2)', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=month&ym=2031-05&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&ym=2031-05&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(page.locator('[data-testid="month-stop"]').first()).toBeVisible();
     const seen = await page.evaluate((v) => {

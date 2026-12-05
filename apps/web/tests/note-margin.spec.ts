@@ -66,7 +66,7 @@ function dayPlus(n: number): string {
 
 /** The day opened by address: the Agenda opens it in place (ADR-249, ADR-332 § 4). */
 async function gotoDay(page: Page, iso: string) {
-  await page.goto(`/h/planner?view=agenda&d=${iso}&scope=${FIXTURE_SPACE_TOKEN}`);
+  await page.goto(`/app/planner?view=agenda&d=${iso}&scope=${FIXTURE_SPACE_TOKEN}`);
   await waitForLoaded(page);
   await expect(page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"]`)).toBeVisible({ timeout: 15_000 });
 }
@@ -227,7 +227,7 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
     test.setTimeout(120_000);
     // Navigate FIRST: the fixture is created with the page's own session, and
     // a relative `fetch` needs an origin to be relative to.
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
     const stale = await sweepStale(page);
     // Not a failure — a previous run died mid-way. Said out loud so it is visible.
     if (stale > 0) console.log(`[note-margin] cleared ${stale} row(s) a previous run left behind`);
@@ -252,7 +252,7 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
 
   test('SEVERAL ENTRIES — still no question: the note falls to the scope, not to the air', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
     const madeB = await createFixtureDate(page, titleB, day);
     expect(madeB.date, `fixture date B was not created: ${madeB.status} ${madeB.raw}`).toBeTruthy();
     dateB = madeB.date;
@@ -273,7 +273,7 @@ test.describe('the margin — a private post-it on a day (ADR-093)', () => {
 
   test('THE FICHA SAYS ITS NOTES — «N notas ›» at its foot, and it opens the day', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=agenda&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     // Only an open ficha («Lo siguiente», a tour opened) has a foot; a folded line in «Después» does not.
     const foot = page.locator('main').locator(`[data-testid="agenda-stop"]:has([data-testid="agenda-row"][data-day="${day}"]) [data-testid="agenda-notes"]`);

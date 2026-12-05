@@ -27,7 +27,7 @@ describe('only the audience form for iframes can be framed (plan § 3.2)', () =>
     '/public/audience/not-a-key/embed',
     `/c/${'b'.repeat(64)}`,
     '/u/abc',
-    '/h/conversations',
+    '/app/conversations',
     `/api/public/audience/${KEY}/embed`,
   ])('%s keeps frame-ancestors none and DENY', (path) => {
     const h = headersFor(path);
@@ -56,7 +56,7 @@ describe('a response keeps its own referrer-policy (111, the original seen apart
   });
   test('without one, the app default', () => {
     const h = new Headers();
-    applyFrameHeaders('/h/conversations', h, WITH_REFERRER);
+    applyFrameHeaders('/app/conversations', h, WITH_REFERRER);
     expect(h.get('referrer-policy')).toBe('strict-origin-when-cross-origin');
   });
 });
@@ -69,8 +69,8 @@ describe('the camera only inside the app (217b, ADR-328)', () => {
     return h.get('permissions-policy');
   };
 
-  test('/h/…: the page may ask for the camera', () => {
-    expect(policyFor('/h/cia-demo/performance/x')).toBe('camera=(self), microphone=(), geolocation=(self)');
+  test('/app/…: the page may ask for the camera', () => {
+    expect(policyFor('/app/cia-demo/performance/x')).toBe('camera=(self), microphone=(), geolocation=(self)');
   });
 
   test('public, framable and other routes: never', () => {

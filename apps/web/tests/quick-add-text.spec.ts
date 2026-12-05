@@ -18,7 +18,7 @@ test.describe('the quick add reads text (ADR-139 § 3)', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
   test('typing fills the chips; a chip fixed by hand wins', async ({ page }) => {
-    await page.goto('/h/planner?view=month&scope=s:playwright');
+    await page.goto('/app/planner?view=month&scope=s:playwright');
     await waitForLoaded(page);
     await page.getByRole('button', { name: /date/i }).first().click();
 
@@ -55,7 +55,7 @@ test.describe('the quick add reads text (ADR-139 § 3)', () => {
   });
 
   test('⌘K → New rehearsal: the rest of the line is read too', async ({ page }) => {
-    await page.goto('/h/today?scope=s:playwright');
+    await page.goto('/app/today?scope=s:playwright');
     await waitForLoaded(page);
 
     await page.keyboard.press('ControlOrMeta+k');

@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /** Workspace access administration: list, invite, change role and revoke. */
 
 import type { RequestHandler } from './$types';
@@ -145,7 +146,7 @@ export const POST: RequestHandler = async ({ request, params, platform, locals, 
           token: undefined,
           // Fragment keeps the capability out of HTTP, CDN and Sentry logs.
           // The /invite page forwards it to the API only in a JSON body.
-          invite_url: `${url.origin}/invite#${invitation.token}`,
+          invite_url: `${appOrigin(platform?.env)}/invite#${invitation.token}`,
         },
       },
       201,

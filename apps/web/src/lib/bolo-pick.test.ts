@@ -121,36 +121,36 @@ describe('boloDefault', () => {
 
 describe('booksHref', () => {
   test('Cuentas con el proyecto en el ámbito', () => {
-    expect(booksHref('p1')).toBe('/h/books?scope=p:p1');
+    expect(booksHref('p1')).toBe('/app/books?scope=p:p1');
   });
   test('con el alta de bolo abierta', () => {
-    expect(booksHref('p1', { newBolo: true })).toBe('/h/books?scope=p:p1&new_bolo=p1');
+    expect(booksHref('p1', { newBolo: true })).toBe('/app/books?scope=p:p1&new_bolo=p1');
   });
   test('hasta la tarjeta de un bolo', () => {
-    expect(booksHref('p1', { boloId: 'b1' })).toBe('/h/books?scope=p:p1#bolo-b1');
+    expect(booksHref('p1', { boloId: 'b1' })).toBe('/app/books?scope=p:p1#bolo-b1');
   });
   test('con el diálogo que resuelve su «Pide atención»', () => {
-    expect(booksHref('p1', { boloId: 'b1', act: 'to_invoice' })).toBe('/h/books?scope=p:p1&act=to_invoice#bolo-b1');
+    expect(booksHref('p1', { boloId: 'b1', act: 'to_invoice' })).toBe('/app/books?scope=p:p1&act=to_invoice#bolo-b1');
   });
   test('sin bolo, `act` no significa nada y no se manda', () => {
-    expect(booksHref('p1', { act: 'to_invoice' })).toBe('/h/books?scope=p:p1');
+    expect(booksHref('p1', { act: 'to_invoice' })).toBe('/app/books?scope=p:p1');
   });
   // «Abrir en Cuentas» desde un bolo te cambiaba el ámbito de todas las
   // lentes (2026-10-20): si tu ámbito ya enseña el proyecto, el enlace no lo toca.
   test('con Todo, el enlace no lleva ámbito y no pisa el tuyo', () => {
-    expect(booksHref('p1', { boloId: 'b1', here: { pins: [], workspaceSlug: 'muk' } })).toBe('/h/books#bolo-b1');
+    expect(booksHref('p1', { boloId: 'b1', here: { pins: [], workspaceSlug: 'muk' } })).toBe('/app/books#bolo-b1');
   });
   test('con el espacio o el proyecto pinado, tampoco', () => {
     expect(booksHref('p1', { boloId: 'b1', act: 'draft', here: { pins: ['s:muk'], workspaceSlug: 'muk' } })).toBe(
-      '/h/books?act=draft#bolo-b1',
+      '/app/books?act=draft#bolo-b1',
     );
     expect(booksHref('p1', { newBolo: true, here: { pins: ['p:p1', 's:otro'], workspaceSlug: 'muk' } })).toBe(
-      '/h/books?new_bolo=p1',
+      '/app/books?new_bolo=p1',
     );
   });
   test('si tu ámbito no lo enseña, acota al proyecto: si no, la tarjeta no estaría', () => {
     expect(booksHref('p1', { boloId: 'b1', here: { pins: ['s:otro'], workspaceSlug: 'muk' } })).toBe(
-      '/h/books?scope=p:p1#bolo-b1',
+      '/app/books?scope=p:p1#bolo-b1',
     );
   });
 });

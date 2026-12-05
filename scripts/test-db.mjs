@@ -7,7 +7,7 @@
  * Desde entonces corren contra una Supabase local de Docker, aquí y en CI,
  * sin coste y sin secretos de producción.
  *
- * UN STACK PROPIO, `hour-suites`, no el de desarrollo (`hour-phase0`, puertos
+ * UN STACK PROPIO, `zerotour-suites`, no el de desarrollo (`zerotour-dev`, puertos
  * 543xx). Ese lo comparten los carriles para sus capturas, con sus datos y
  * con migraciones metidas a mano o desordenadas (el 30-11 tenía una función
  * con otra firma que la del repo y `migration up` no pasaba). Una suite que
@@ -40,7 +40,7 @@ import { resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 const workdir = resolve(root, '.suites-db');
 const outFile = resolve(root, 'apps/web/.env.suites.local');
-const PROJECT_ID = 'hour-suites';
+const PROJECT_ID = 'zerotour-suites';
 /** Lo que las suites no tocan; sin ellos arranca antes y pesa menos. */
 const EXCLUDED = ['studio', 'imgproxy', 'vector', 'logflare', 'edge-runtime', 'supavisor', 'postgres-meta'];
 
@@ -50,11 +50,11 @@ const EXCLUDED = ['studio', 'imgproxy', 'vector', 'logflare', 'edge-runtime', 's
  * (para el humo tras desplegar) siguen en `apps/web/.env.test`, y son otras.
  */
 const LOCAL_FIXTURES = {
-  PW_TEST_EMAIL: 'playwright@hour.test',
+  PW_TEST_EMAIL: 'playwright@zerotour.test',
   PW_TEST_PASSWORD: 'local-playwright-fixture',
-  PW_LIMITED_EMAIL: 'limited@hour.test',
+  PW_LIMITED_EMAIL: 'limited@zerotour.test',
   PW_LIMITED_PASSWORD: 'local-limited-fixture',
-  PW_EXTERNAL_EMAIL: 'external@hour.test',
+  PW_EXTERNAL_EMAIL: 'external@zerotour.test',
   PW_EXTERNAL_PASSWORD: 'local-external-fixture',
 };
 
@@ -159,6 +159,7 @@ for (const file of [
 const lines = [
   '# Generado por `pnpm test:db` (scripts/test-db.mjs). No editar: se reescribe en cada pasada.',
   '# La Supabase local de las suites y sus usuarios fixture. Ver apps/web/tests/suite-target.ts.',
+  `PUBLIC_APP_ORIGIN=http://127.0.0.1:4173`,
   `PUBLIC_SUPABASE_URL=${apiUrl}`,
   `PUBLIC_SUPABASE_ANON_KEY=${anonKey}`,
   `SUPABASE_SERVICE_ROLE_KEY=${serviceKey}`,

@@ -115,14 +115,14 @@ export function fullHref(t: PeekTarget, here?: BooksHere): string | null {
     case 'bolo':
       return booksHref(t.projectId, { boloId: t.id, here });
     default:
-      return `/h/${t.ws}/${t.kind}/${t.slug}`;
+      return `/app/${t.ws}/${t.kind}/${t.slug}`;
   }
 }
 
-/** A record's page: `/h/<space>/<kind>/<slug>`, with nothing after it. */
-const RECORD_PATH = /^\/h\/([^/]+)\/(performance|conversation|person|organization|venue)\/([^/]+)\/?$/;
+/** A record's page: `/app/<space>/<kind>/<slug>`, with nothing after it. */
+const RECORD_PATH = /^\/app\/([^/]+)\/(performance|conversation|person|organization|venue)\/([^/]+)\/?$/;
 /** The lens portadas: the four lenses, space-less (ADR-067; the old paths left with ADR-165). */
-const LENS_PATH = /^\/h\/(?:today|planner|conversations|books)\/?$/;
+const LENS_PATH = /^\/app\/(?:today|planner|conversations|books)\/?$/;
 
 export function isLensPath(pathname: string): boolean {
   return LENS_PATH.test(pathname);
@@ -149,7 +149,7 @@ export function peekFromLink(href: URL, here: URL): PeekTarget | null {
     return parsePeek(`${kind}/${decodeURIComponent(ws!)}/${decodeURIComponent(slug!)}`);
   }
   // Cuentas' own rows unfold in place: only a bolo link from elsewhere peeks.
-  if (href.pathname.replace(/\/$/, '') === '/h/books' && here.pathname.replace(/\/$/, '') !== '/h/books') {
+  if (href.pathname.replace(/\/$/, '') === '/app/books' && here.pathname.replace(/\/$/, '') !== '/app/books') {
     const bolo = /^#bolo-(.+)$/.exec(href.hash);
     const scope = /^p:(.+)$/.exec(href.searchParams.get('scope') ?? '');
     // A link with a verb (`act`: cobrar, facturar…) asks Cuentas to DO it:

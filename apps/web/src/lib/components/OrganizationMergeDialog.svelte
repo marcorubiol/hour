@@ -165,7 +165,7 @@
     void load(preview.drop_organization_id, preview.keep_organization_id, false);
   }
 
-  const conversationHref = (id: string) => `/h/${workspaceSlug}/conversation/${id}`;
+  const conversationHref = (id: string) => `/app/${workspaceSlug}/conversation/${id}`;
 
   async function confirm() {
     if (!preview || merging || blocked) return;

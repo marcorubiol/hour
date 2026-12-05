@@ -4,7 +4,7 @@
  * son la misma página con otro canal: lo que cambia es la prueba (`form` o
  * `embed`) y, en el iframe, la web que lo enmarca: el Referer del primer GET,
  * solo si es de otro origen (el POST, un error o el cambio de idioma llevan el
- * de Hour), que sigue en un campo oculto, en la respuesta de un error y en los
+ * de Zerø Tour), que sigue en un campo oculto, en la respuesta de un error y en los
  * enlaces de idioma (`?page=`). Según la política de Referer de esa web llega
  * la página entera o solo su origen (ADR-175).
  *
@@ -62,7 +62,7 @@ export function pageUrl(raw: string | null | undefined): string | null {
   return /^https?:\/\//i.test(v) && v.length <= 2048 ? v : null;
 }
 
-/** El Referer, si viene de otra web; el de Hour (un POST, un `?lang=`) no dice dónde está el iframe. */
+/** El Referer, si viene de otra web; el de Zerø Tour (un POST, un `?lang=`) no dice dónde está el iframe. */
 export function framingPage(referer: string | null, own: URL): string | null {
   const ref = pageUrl(referer);
   if (!ref) return null;

@@ -129,9 +129,9 @@ describe('the edges', () => {
   it('builds the share with its public url and validates bodies', () => {
     const share = toAvailabilityShare(
       { id: '1', token: 'tok', show_city: null, expires_at: 'x', created_at: 'y' },
-      'https://hour.test',
+      'https://zerotour.test',
     );
-    expect(share).toMatchObject({ show_city: false, url: 'https://hour.test/public/availability/tok' });
+    expect(share).toMatchObject({ show_city: false, url: 'https://zerotour.test/public/availability/tok' });
     expect(v.parse(AvailabilityShareCreateSchema, {})).toEqual({ show_city: false });
     expect(v.safeParse(AvailabilityShareToggleSchema, {}).success).toBe(false);
     expect(v.safeParse(AvailabilityShareToggleSchema, { show_city: 'yes' }).success).toBe(false);

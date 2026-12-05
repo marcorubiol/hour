@@ -6,9 +6,9 @@
  * restaurants carry is mostly the plain part: «Mo-Fr 13:00-16:00,20:00-23:30;
  * Sa 13:00-16:30; Su off», «24/7», a range across midnight («20:00-02:00»).
  * That part is read; a later rule replaces the days it names, as the tag
- * says. Anything Hour cannot be sure of makes the whole value unknown:
+ * says. Anything Zerø Tour cannot be sure of makes the whole value unknown:
  * null, which the sheet says «sin horario» instead of guessing wrong
- * (review 3): a holiday rule (`PH`, `SH`: Hour does not know the local
+ * (review 3): a holiday rule (`PH`, `SH`: Zerø Tour does not know the local
  * calendar, so «Mo-Su 13:00-16:00; PH off» could be closed today), an open
  * end («18:00+»: until when?), a month, a date, a «sunset».
  *
@@ -71,7 +71,7 @@ export function parseOpeningHours(raw: string | null | undefined): OpeningPeriod
   for (const ruleRaw of value.split(/;|\|\|/)) {
     let rule = ruleRaw.trim().replace(/\s+open$/i, '');
     if (!rule) continue;
-    // Holidays change the week on days Hour cannot name: the value is unknown.
+    // Holidays change the week on days Zerø Tour cannot name: the value is unknown.
     if (/\b(PH|SH)\b/.test(rule)) return null;
     let sel: number[] = [0, 1, 2, 3, 4, 5, 6];
     const head = /^((?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH)(?:[-,](?:Mo|Tu|We|Th|Fr|Sa|Su|PH|SH))*)(?:\s+|$)/.exec(rule);

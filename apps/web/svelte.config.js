@@ -50,12 +50,12 @@ export default {
   kit: {
     adapter: adapter({
       platformProxy: {
-        configPath: process.env.HOUR_WRANGLER_CONFIG_PATH ?? 'wrangler.jsonc',
+        configPath: process.env.ZEROTOUR_WRANGLER_CONFIG_PATH ?? 'wrangler.jsonc',
         persist: false,
         // The E2E (playwright.config.ts) points `vite dev` at the local
         // Supabase through ONE file, `.env.suites.local`, so neither `.env`
         // nor the production `vars` of wrangler.jsonc can reach the run.
-        ...(process.env.HOUR_DEV_ENV_FILE ? { envFiles: [process.env.HOUR_DEV_ENV_FILE] } : {}),
+        ...(process.env.ZEROTOUR_DEV_ENV_FILE ? { envFiles: [process.env.ZEROTOUR_DEV_ENV_FILE] } : {}),
       },
     }),
     alias: {

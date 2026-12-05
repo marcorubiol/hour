@@ -8,7 +8,7 @@ estado. Repaso completo: 2026-11-30.
 
 | Archivo | Qué responde |
 |---|---|
-| `product-brief.md` | Qué es Hour en una página, para quien diseña sin conocerla |
+| `product-brief.md` | Qué es Zerø Tour en una página, para quien diseña sin conocerla |
 | `architecture.md` | Stack, datos, seguridad y entornos (cabecera de julio; el estado operativo, en `_context.md`) |
 | `structure-model.md` | Lentes, contenedores, módulos y tareas: el modelo contra el que se construye |
 | `identity-access.md` | Identidad portátil, dossiers privados y ciclo de acceso |
@@ -16,7 +16,7 @@ estado. Repaso completo: 2026-11-30.
 | `screen-data-spec.md` | Contrato de datos por pantalla, de julio; base de las revisiones 12 y 13 de `_tasks.md`, no estado actual |
 | `conversation-event-contract.md` | Sobre común de `conversation_event` (materializado por ADR-098) |
 | `permissions-facets-plan.md` | Plan del modelo de facetas; ejecutado entero, contract incluido (ver su nota del 30-11) |
-| `whatsapp-shortcut.md` | Atajo de iPhone «Mandar a Hour» (ADR-189) |
+| `whatsapp-shortcut.md` | Atajo de iPhone «Mandar a Zerø Tour» (ADR-189) |
 | `competition.md` | Snapshot de competencia de abril; verificar precios antes de usarlos |
 | `setup.md` | Desarrollo y deploy del stack actual |
 | `plans/` | Planes de construcción por fecha; su estado, en [`plans/README.md`](plans/README.md) |
@@ -26,6 +26,7 @@ estado. Repaso completo: 2026-11-30.
 | Archivo | Para qué |
 |---|---|
 | `backup.md` | Backup y base del restore drill |
+| `rebrand-zero-tour.md` | Corte de identidad: dominio, recursos, secretos, migración y verificación |
 | `database-restore-drill.md` | Staging y ensayo de restauración |
 | `database-baseline.md` | Levantar una base vacía desde `supabase/migrations/` |
 | `beta-readiness.md` | Puerta de la beta privada (Phase 0.9) |

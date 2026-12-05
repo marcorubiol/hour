@@ -24,7 +24,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * the `playwright` space: `muk-cia` is real data.
  */
 async function contactRow(page: Page) {
-  await page.goto('/h/conversations?etiqueta=sales&scope=s:playwright');
+  await page.goto('/app/conversations?etiqueta=sales&scope=s:playwright');
   await waitForLoaded(page);
   const org = await page.evaluate(async () => {
     const wsBody = (await fetch('/api/workspaces').then((r) => r.json())) as { items: Array<{ id: string; slug: string }> };
@@ -36,7 +36,7 @@ async function contactRow(page: Page) {
     return list.items.find((i) => i.person?.slug && i.organization?.slug)?.organization?.slug ?? null;
   });
   expect(org, 'a fixture conversation with a contact').toBeTruthy();
-  await page.goto(`/h/playwright/organization/${encodeURIComponent(org!)}`);
+  await page.goto(`/app/playwright/organization/${encodeURIComponent(org!)}`);
   await waitForLoaded(page);
   return page.getByTestId('organization-contacts').locator('li').filter({ has: page.locator('a.organization__row-name') }).first();
 }
@@ -58,7 +58,7 @@ test.describe('person file', () => {
     const personName = (await firstName.innerText()).trim();
     // From a record's page a link opens the page, not the vistazo (ADR-139 p1).
     await firstName.click();
-    await page.waitForURL(/\/h\/[^/]+\/person\//);
+    await page.waitForURL(/\/app\/[^/]+\/person\//);
     await expect(page.getByRole('heading', { name: personName, level: 1 })).toBeVisible();
     // The heading is the person page's own, so the list's settled root is
     // gone: from here «loaded» speaks about this page.

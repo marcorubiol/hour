@@ -80,7 +80,7 @@ export function toInvoiceRows(
 // ── Debo ────────────────────────────────────────────────────────────────
 
 /**
- * Un caché por función de alguien del equipo (K5). Hour aún no lo sabe: no hay
+ * Un caché por función de alguien del equipo (K5). Zerø Tour aún no lo sabe: no hay
  * caché por persona y espectáculo. El sitio está hecho para que, cuando lo
  * sepa (quién fue, de «Quién va», por su caché pactado), entre aquí sin tocar
  * la tarjeta. Hoy la lista va siempre vacía.
@@ -97,7 +97,7 @@ export interface TeamDebt {
 	name: string | null;
 	/** Gastos que adelantó y nadie le ha devuelto (ADR-170). */
 	advances: ExpenseItem[];
-	/** Cachés por función, cuando Hour los sepa (hoy, vacío). */
+	/** Cachés por función, cuando Zerø Tour los sepa (hoy, vacío). */
 	fees: TeamFee[];
 	/** Por moneda, la mayor primero: nunca se suman monedas. */
 	totals: Array<[string, number]>;

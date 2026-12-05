@@ -7,7 +7,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
  * ADR-192 made the drawing the Planner opens in a stored preference
  * (`membership.planner_view`), written whenever a drawing is picked in the
  * bar. The suite signs in as one user, so a spec that picks the Month left
- * every later `/h/planner` without `?view=` on the Month, in this run and the
+ * every later `/app/planner` without `?view=` on the Month, in this run and the
  * next (2026-11-11: the season specs went red after the overview spec's
  * click). The auth setup calls this once per run, and a spec that picks a
  * drawing calls it again when it is done, so the state every spec meets is

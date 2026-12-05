@@ -172,15 +172,15 @@
   // A lens the space does not use (ADR-132) is no destination.
   let LENS_HREF = $derived<Record<DeskConcern, string | null>>({
     task: null,
-    conversation: lensOn('conversations') ? '/h/conversations' : null,
-    decision: lensOn('planner') ? '/h/planner' : null,
-    money: lensOn('books') ? '/h/books' : null,
+    conversation: lensOn('conversations') ? '/app/conversations' : null,
+    decision: lensOn('planner') ? '/app/planner' : null,
+    money: lensOn('books') ? '/app/books' : null,
   });
   /* Each pill filters «Te espera» in place; when active, kinds that own a lens
      offer a quiet link at the foot of the filtered list. */
   let PILL_HREF = $derived<Record<WaitingKind, string | null>>({
-    calls: lensOn('conversations') ? '/h/conversations?turno=nuestro' : null,
-    replies: lensOn('conversations') ? '/h/conversations?turno=nuestro' : null,
+    calls: lensOn('conversations') ? '/app/conversations?turno=nuestro' : null,
+    replies: lensOn('conversations') ? '/app/conversations?turno=nuestro' : null,
     tasks: null,
     money: LENS_HREF.money,
     decisions: LENS_HREF.decision,
@@ -227,7 +227,7 @@
       return i.dueDay ? forDay(i.dueDay) : '';
     }
     if (i.repliedAt) return relativeContactDate(i.repliedAt, locale);
-    // A proposal (revive) is Hour's suggestion, not a deadline: no date.
+    // A proposal (revive) is Zerø Tour's suggestion, not a deadline: no date.
     if (i.isProposal) return '';
     if (!i.day) return '';
     if (i.overdue) return t('desk.due_overdue', locale);

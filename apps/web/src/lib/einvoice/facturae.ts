@@ -3,7 +3,7 @@
  * FACe y los puntos de las comunidades (e-FACT en Cataluña) a quien factura a
  * una administración, un teatro o un festival públicos. ADR-271.
  *
- * Hour genera el fichero sin firmar: FACe pide firma XAdES, que se pone con
+ * Zerø Tour genera el fichero sin firmar: FACe pide firma XAdES, que se pone con
  * AutoFirma (o, más adelante, el proveedor). Cuando el comprador guarda sus
  * códigos DIR3 (oficina contable 01, órgano gestor 02, unidad tramitadora 03),
  * se escriben en `AdministrativeCentres` del `BuyerParty` según el XSD 3.2.2.
@@ -101,7 +101,7 @@ function partyXml(tag: 'SellerParty' | 'BuyerParty', p: EParty): string {
   if (type === 'J') {
     return `<${tag}>${tax}${centres}<LegalEntity><CorporateName>${x(p.name)}</CorporateName>${address(p)}</LegalEntity></${tag}>`;
   }
-  // An individual: Hour keeps one name; the first word is the name, the rest the surnames.
+  // An individual: Zerø Tour keeps one name; the first word is the name, the rest the surnames.
   const [first, ...rest] = p.name.split(/\s+/);
   return `<${tag}>${tax}${centres}<Individual><Name>${x(first ?? p.name)}</Name><FirstSurname>${x(rest.join(' ') || first || p.name)}</FirstSurname>${address(p)}</Individual></${tag}>`;
 }

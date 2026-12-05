@@ -58,7 +58,7 @@ test.describe('mailout (simulated)', () => {
   test('select → write → basis → preview → test → send → delivered → record', async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     await waitForLoaded(page);
 
     // ── Lo que pone el spec: dominio verificado y una conversación suya ──
@@ -106,7 +106,7 @@ test.describe('mailout (simulated)', () => {
       const write = page.getByRole('button', { name: /Write to 1|Escribir a 1|Escriure a 1|Écrire à 1/ });
       await expect(write).toBeEnabled();
       await write.click();
-      await page.waitForURL(/\/h\/playwright\/mailout\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+      await page.waitForURL(/\/app\/playwright\/mailout\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 
       const screen = page.getByTestId('mailout');
       await expect(screen).toBeVisible({ timeout: 15_000 });
@@ -150,7 +150,7 @@ test.describe('mailout (simulated)', () => {
       const mailoutUrl = page.url();
 
       // ── El correo, en el registro de su conversación, enlazado al envío ──
-      await page.goto(`/h/playwright/conversation/${conversationId}`);
+      await page.goto(`/app/playwright/conversation/${conversationId}`);
       const link = page.getByTestId('event-mailout');
       await expect(link).toBeVisible({ timeout: 15_000 });
       await expect(page.getByText(`Propuesta para ${ORG}`)).toBeVisible();
@@ -178,7 +178,7 @@ test.describe('mailout (simulated)', () => {
         await expect(page.getByRole('button', { name: undo })).toBeVisible();
 
         // El registro dice la baja en su idioma.
-        await page.goto(`/h/playwright/conversation/${conversationId}`);
+        await page.goto(`/app/playwright/conversation/${conversationId}`);
         await expect(page.getByText(/Unsubscribed from mailouts|Se dio de baja de los envíos|Es va donar de baixa|S'est désinscrit/).first()).toBeVisible({ timeout: 15_000 });
       }
       await page.goto('/u/' + '0'.repeat(48));

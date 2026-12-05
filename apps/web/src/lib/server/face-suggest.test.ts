@@ -140,13 +140,13 @@ afterEach(() => vi.unstubAllGlobals());
 
 const call = (handler: typeof POST, body?: unknown, env: Record<string, unknown> = {}) =>
   handler({
-    request: new Request(`https://hour.test/api/persons/${PERSON}/face/suggest?workspace_id=${WS}`, {
+    request: new Request(`https://zerotour.test/api/persons/${PERSON}/face/suggest?workspace_id=${WS}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: { authorization: `Bearer ${JWT}`, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     }),
     params: { key: PERSON },
-    url: new URL(`https://hour.test/api/persons/${PERSON}/face/suggest?workspace_id=${WS}`),
+    url: new URL(`https://zerotour.test/api/persons/${PERSON}/face/suggest?workspace_id=${WS}`),
     platform: { env: { ...ENV, ...env } },
     locals: { requestId: 't' },
   } as unknown as Parameters<typeof POST>[0]);

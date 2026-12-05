@@ -18,7 +18,7 @@ const SPACE = 's:playwright';
 const DAY = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 
 async function openOn(page: Page, view: 'month' | 'agenda' | 'board') {
-  await page.goto(`/h/planner?view=${view}&d=${DAY}&scope=${SPACE}`);
+  await page.goto(`/app/planner?view=${view}&d=${DAY}&scope=${SPACE}`);
   await waitForLoaded(page);
   const open = page.locator('main').locator(`[data-testid="day-open"][data-day="${DAY}"]`);
   await expect(open).toBeVisible({ timeout: 15_000 });

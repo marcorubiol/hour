@@ -50,8 +50,8 @@ describe('MET Norway from the Worker (216, ADR-335)', () => {
     expect(`${url.origin}${url.pathname}`).toBe(MET_FORECAST);
     expect(url.searchParams.get('lat')).toBe('41.98');
     expect(url.searchParams.get('lon')).toBe('2.82');
-    expect(metAgent()).toBe('Hour/1.0 https://hour.zerosense.studio');
-    expect(metAgent(' weather@hour.example ')).toBe('Hour/1.0 https://hour.zerosense.studio weather@hour.example');
+    expect(metAgent()).toBe('ZeroTour/1.0 https://app.zerotour.studio');
+    expect(metAgent(' weather@zerotour.example ')).toBe('ZeroTour/1.0 https://app.zerotour.studio weather@zerotour.example');
   });
 
   test('each step: its instant numbers at t, the previous step\'s hour before it; m/s as km/h', () => {
@@ -92,7 +92,7 @@ describe('MET Norway from the Worker (216, ADR-335)', () => {
     const fetchFn = vi.fn(async (_u: string, init: RequestInit) => (calls.push(init), answer())) as unknown as typeof fetch;
     const first = await forecast({ fetch: fetchFn, cache }, { lat: 41.98, lng: 2.82 }, T0);
     expect(first).toHaveLength(5);
-    expect(new Headers(calls[0]!.headers).get('user-agent')).toMatch(/^Hour\/1\.0 https:\/\/hour\.zerosense\.studio/);
+    expect(new Headers(calls[0]!.headers).get('user-agent')).toMatch(/^ZeroTour\/1\.0 https:\/\/app\.zerotour\.studio/);
     expect(calls[0]!.signal).toBeInstanceOf(AbortSignal);
     await forecast({ fetch: fetchFn, cache }, { lat: 41.98, lng: 2.82 }, T0 + 3 * H);
     expect(fetchFn).toHaveBeenCalledTimes(1);

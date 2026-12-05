@@ -20,5 +20,5 @@ export function rememberConversationsList(url: URL): void {
 
 /** Adónde vuelve una ficha: la lista como se dejó, o su portada. */
 export function conversationsListHref(): string {
-  return last ?? '/h/conversations';
+  return last ?? '/app/conversations';
 }

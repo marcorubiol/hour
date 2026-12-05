@@ -1,7 +1,7 @@
 /**
  * RLS regression — the intentionally limited fixture identity.
  *
- * `limited@hour.test` is a plain member of the `playwright` workspace and a
+ * `limited@zerotour.test` is a plain member of the `playwright` workspace and a
  * `performer` in `zzz-e2e-collab`. The JWT is issued once, before any mutation,
  * so the grant/revoke test also proves that effective project permissions are
  * evaluated from current database state rather than cached in the token.

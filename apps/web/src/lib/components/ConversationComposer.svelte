@@ -647,7 +647,7 @@
     {#if target === 'mail'}
       {#if mailBlocked}
         <!-- El porqué ya está encima; aquí, dónde se arregla. -->
-        {#if mailBlocked === 'no_mailbox'}<a href={`/h/${workspaceSlug}/settings?section=mail`}
+        {#if mailBlocked === 'no_mailbox'}<a href={`/app/${workspaceSlug}/settings?section=mail`}
             >{t('record.write_to_settings', locale)}</a
           >{/if}
       {:else if from && subject.trim()}
@@ -663,7 +663,7 @@
       )}
     {:else}
       {futureDay ? t('conversations.not_future', locale) : touch ? t('thread.log_hint_touch', locale) : t('thread.log_hint', locale, { mod })}
-      {#if logFirst && mailBlocked === 'no_mailbox'}{' · '}<a href={`/h/${workspaceSlug}/settings?section=mail`}
+      {#if logFirst && mailBlocked === 'no_mailbox'}{' · '}<a href={`/app/${workspaceSlug}/settings?section=mail`}
           >{t('thread.log_connect', locale)}</a
         >{/if}
     {/if}

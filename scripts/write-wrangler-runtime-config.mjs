@@ -21,6 +21,7 @@ function replaceStringVar(name, value) {
   config = config.replace(pattern, `$1${JSON.stringify(value)}`);
 }
 
+if (process.env.PUBLIC_APP_ORIGIN) replaceStringVar('PUBLIC_APP_ORIGIN', process.env.PUBLIC_APP_ORIGIN);
 replaceStringVar('PUBLIC_SUPABASE_URL', supabaseUrl);
 replaceStringVar('PUBLIC_SUPABASE_ANON_KEY', publishableKey);
 await writeFile(outputPath, config, { mode: 0o600 });

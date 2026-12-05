@@ -9,7 +9,7 @@
  * login that IS a person. Call it synchronously from component init; `today` is a getter so
  * the keys follow the clock across midnight.
  *
- * `ready` holds the reads until the session is known (the /h frame's
+ * `ready` holds the reads until the session is known (the /app frame's
  * `authChecked`): asked from the frame's init they left before the session
  * probe and the device cache, and came back 401 to be asked again alongside
  * `/api/bootstrap` (Neon, 30-11). Inside the frame's children it is true.

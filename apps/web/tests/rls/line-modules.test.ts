@@ -36,7 +36,7 @@ type AssetRow = { id: string; direction: string; kind: string; url: string };
 
 const RANDOM_UUID = '00000000-0000-4000-8000-000000000000';
 const FIXTURE_LINE_NAME = 'ZZZ RLS Modules Fixture';
-const FIXTURE_EMAIL = 'zzz-rls-line-modules@hour.test';
+const FIXTURE_EMAIL = 'zzz-rls-line-modules@zerotour.test';
 const RUN_TAG = `${Date.now().toString(36)}`;
 
 describe.skipIf(!envReady())('RLS — ADR-056 line modules', () => {

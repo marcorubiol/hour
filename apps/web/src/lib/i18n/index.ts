@@ -111,7 +111,7 @@ export function detectLocale(language: string | null | undefined): Locale {
  * renders in that language before any script runs, and every screen after
  * entering keeps it. Not httpOnly on purpose: it is a preference, not a secret.
  */
-export const LOCALE_COOKIE = 'hour_locale';
+export const LOCALE_COOKIE = 'zerotour_locale';
 
 /** A cookie value that names one of the app's languages, or null. */
 export function localeFromCookie(value: string | null | undefined): Locale | null {

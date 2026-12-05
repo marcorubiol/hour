@@ -283,7 +283,7 @@
      the doc's order when it syncs (`replayOrder`). Only a reorder waits for
      the doc: it carries nothing to replay. */
   type Pending = { base: ScheduleSlotInput[]; next: ScheduleSlotInput[] };
-  const pendingKey = $derived(`hour:ro-pending:${target}:${id}`);
+  const pendingKey = $derived(`zerotour:ro-pending:${target}:${id}`);
   function readPending(key: string): Pending[] {
     try {
       const raw = localStorage.getItem(key);

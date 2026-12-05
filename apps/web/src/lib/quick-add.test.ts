@@ -1,6 +1,6 @@
 /**
  * Añadir al plan (ADR-139 p3 A): one skeleton for every type, one date
- * control that Hour turns into rows, and what is deduced before asking.
+ * control that Zerø Tour turns into rows, and what is deduced before asking.
  */
 import { describe, expect, it } from 'vitest';
 import {
@@ -95,7 +95,7 @@ describe('skeletonFor · Qué · Cuándo · Dónde · Más for every type', () =
   });
 });
 
-describe('planWhen · one date control, Hour picks the rows', () => {
+describe('planWhen · one date control, Zerø Tour picks the rows', () => {
   it('one day, no hour: one all-day row', () => {
     const plan = planWhen('rehearsal', when(), TZ);
     expect(plan).toMatchObject({ shape: 'one', starts_at: '2026-11-14T00:00:00.000Z', ends_at: null, all_day: true });
@@ -277,7 +277,7 @@ describe('deducing before asking', () => {
 });
 
 describe('the draft', () => {
-  it('a fresh draft is not written: what Hour proposes is not a draft', () => {
+  it('a fresh draft is not written: what Zerø Tour proposes is not a draft', () => {
     const d = freshDraft('2026-11-14');
     d.project = 'p1';
     d.bolo = 'b1';

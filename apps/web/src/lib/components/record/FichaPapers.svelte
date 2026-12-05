@@ -156,7 +156,7 @@
     input.value = '';
     if (!file || !workspaceId) return;
     if (onAddMaterial) {
-      mUrl = `https://hour.local/files/${encodeURIComponent(file.name)}`;
+      mUrl = `https://zerotour.local/files/${encodeURIComponent(file.name)}`;
       uploadedName = file.name;
       if (!mNotes.trim()) mNotes = file.name.replace(/\.[^.]+$/, '');
       return;

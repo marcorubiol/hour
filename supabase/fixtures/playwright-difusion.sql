@@ -15,8 +15,8 @@ begin;
 
 do $$
 begin
-  if not exists (select 1 from auth.users where email = 'playwright@hour.test') then
-    raise exception 'playwright@hour.test must exist before loading the difusión fixture';
+  if not exists (select 1 from auth.users where email = 'playwright@zerotour.test') then
+    raise exception 'playwright@zerotour.test must exist before loading the difusión fixture';
   end if;
   if not exists (select 1 from public.workspace where slug = 'playwright' and deleted_at is null) then
     raise exception 'the playwright workspace must exist before loading the difusión fixture';
@@ -26,25 +26,25 @@ $$;
 
 insert into public.project (id, workspace_id, slug, name, status, created_by)
 select
-  md5('hour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
   w.id,
   'zzz-difusion',
   'ZZZ Difusión Fixture',
   'active',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
 on conflict (id) do update set name = excluded.name, status = excluded.status, updated_at = now(), deleted_at = null;
 
 insert into public.line (id, workspace_id, project_id, name, kind, slug, created_by)
 select
-  md5('hour-playwright-difusion-line')::uuid,
+  md5('zerotour-playwright-difusion-line')::uuid,
   w.id,
-  md5('hour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
   'ZZZ Difusión 2026/27',
   'campaign',
   'zzz-difusion-2026-27',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
 on conflict (id) do update
@@ -52,11 +52,11 @@ set name = excluded.name, kind = excluded.kind, slug = excluded.slug, updated_at
 
 insert into public.person (id, email, full_name, slug, created_by)
 select
-  md5('hour-playwright-difusion-person-' || n)::uuid,
+  md5('zerotour-playwright-difusion-person-' || n)::uuid,
   ('zzz-difusion-' || lpad(n::text, 3, '0') || '@example.test')::citext,
   'ZZZ Difusión Contact ' || lpad(n::text, 3, '0'),
   'zzz-difusion-contact-' || lpad(n::text, 3, '0'),
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from generate_series(1, 24) as n
 on conflict (id) do update set full_name = excluded.full_name, updated_at = now(), deleted_at = null;
 
@@ -65,11 +65,11 @@ insert into public.workspace_person (
 )
 select
   w.id,
-  md5('hour-playwright-difusion-person-' || n)::uuid,
+  md5('zerotour-playwright-difusion-person-' || n)::uuid,
   'zzz-difusion-contact-' || lpad(n::text, 3, '0'),
   'ZZZ Difusión Contact ' || lpad(n::text, 3, '0'),
   ('zzz-difusion-' || lpad(n::text, 3, '0') || '@example.test')::citext,
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from generate_series(1, 24) as n
 cross join public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
@@ -80,22 +80,22 @@ set full_name = excluded.full_name, email = excluded.email, updated_at = now(), 
 -- primary contact. One organization per contact.
 insert into public.workspace_organization (id, workspace_id, slug, name, created_by)
 select
-  md5('hour-playwright-difusion-organization-' || n)::uuid,
+  md5('zerotour-playwright-difusion-organization-' || n)::uuid,
   w.id,
   'zzz-difusion-venue-' || lpad(n::text, 3, '0'),
   'ZZZ Difusión Venue ' || lpad(n::text, 3, '0'),
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from generate_series(1, 24) as n
 cross join public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
 on conflict (id) do update set name = excluded.name, updated_at = now(), deleted_at = null;
 
 update public.workspace_person wp
-set organization_id = md5('hour-playwright-difusion-organization-' || n)::uuid
+set organization_id = md5('zerotour-playwright-difusion-organization-' || n)::uuid
 from generate_series(1, 24) as n, public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
   and wp.workspace_id = w.id
-  and wp.person_id = md5('hour-playwright-difusion-person-' || n)::uuid;
+  and wp.person_id = md5('zerotour-playwright-difusion-person-' || n)::uuid;
 
 -- Values are reset on every load, so a spec that writes one of these rows is
 -- undone here. The relation is derived from the history (ADR-138).
@@ -104,15 +104,15 @@ insert into public.conversation (
   custom_fields, created_by, slug, line_id
 )
 select
-  md5('hour-playwright-difusion-conversation-' || n)::uuid,
+  md5('zerotour-playwright-difusion-conversation-' || n)::uuid,
   w.id,
-  md5('hour-playwright-difusion-project')::uuid,
-  md5('hour-playwright-difusion-organization-' || n)::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-organization-' || n)::uuid,
   'Synthetic difusión fixture',
   '{"season": "2026-27"}'::jsonb,
-  (select id from auth.users where email = 'playwright@hour.test'),
+  (select id from auth.users where email = 'playwright@zerotour.test'),
   'zzz-difusion-conversation-' || lpad(n::text, 3, '0'),
-  md5('hour-playwright-difusion-line')::uuid
+  md5('zerotour-playwright-difusion-line')::uuid
 from generate_series(1, 24) as n
 cross join public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null
@@ -126,17 +126,17 @@ set next_action_note = excluded.next_action_note,
 update public.conversation_contact cc
 set is_primary = false
 from generate_series(1, 24) as n
-where cc.conversation_id = md5('hour-playwright-difusion-conversation-' || n)::uuid
-  and cc.person_id <> md5('hour-playwright-difusion-person-' || n)::uuid
+where cc.conversation_id = md5('zerotour-playwright-difusion-conversation-' || n)::uuid
+  and cc.person_id <> md5('zerotour-playwright-difusion-person-' || n)::uuid
   and cc.is_primary;
 
 insert into public.conversation_contact (workspace_id, conversation_id, person_id, is_primary, created_by)
 select
   w.id,
-  md5('hour-playwright-difusion-conversation-' || n)::uuid,
-  md5('hour-playwright-difusion-person-' || n)::uuid,
+  md5('zerotour-playwright-difusion-conversation-' || n)::uuid,
+  md5('zerotour-playwright-difusion-person-' || n)::uuid,
   true,
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 from generate_series(1, 24) as n
 cross join public.workspace w
 where w.slug = 'playwright' and w.deleted_at is null

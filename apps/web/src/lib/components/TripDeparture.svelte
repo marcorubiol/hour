@@ -78,7 +78,7 @@
     onasklocation?: (asks: boolean) => void;
     /** THE GAP'S CHOOSER (ADR-310): with an id, the hour is asked from the
         gap in the hour's place (`HourGap`, `popovertarget` this id), which
-        opens Hour's three hours with the proposal among them; without, the
+        opens Zerø Tour's three hours with the proposal among them; without, the
         chips in a row, as in the Agenda and «Mañana». The gap is the only
         question (ADR-319): no big action repeats the proposal. */
     chooser?: string | null;
@@ -288,7 +288,7 @@
 
   // ── Noticing it (only with the person's yes; ADR-297) ─────────────────
   let seems = $state<{ atMs: number } | null>(null);
-  const noKey = $derived(`hour.depart.no.${trip.id}.${day}`);
+  const noKey = $derived(`zerotour.depart.no.${trip.id}.${day}`);
   function saidNo(): boolean {
     try {
       return localStorage.getItem(noKey) === '1';

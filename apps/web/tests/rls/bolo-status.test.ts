@@ -5,7 +5,7 @@ import { envReady, login, pgGet, pgRpc, requireEnv } from './_helpers';
  * ADR-087 — un trato tiene vida: nace donde está y se mueve.
  *
  * Hasta el 2026-08-29 no la tenía. `create_bolo` ponía `confirmed` por defecto
- * y la API ni siquiera pasaba el estado, así que **todo bolo creado desde Hour
+ * y la API ni siquiera pasaba el estado, así que **todo bolo creado desde Zerø Tour
  * nacía cerrado**; y como `bolo` no tiene policy de UPDATE y ninguna RPC lo
  * tocaba, el estado **no se podía cambiar nunca**. El embudo existía en el enum
  * y en ningún otro sitio.

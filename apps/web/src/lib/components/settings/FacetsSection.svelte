@@ -4,12 +4,12 @@
    * `2026-10-22-comms-threads-facets.md` § 3.5). Calco de las etiquetas
    * (ConversationTagsSection, ADR-138 fase 4) con dos bloques más:
    *
-   * 1. Las facetas: las de Hour y las propias, en su orden. El admin renombra
-   *    una de Hour en su espacio (vacío vuelve al nombre de Hour), apaga y
+   * 1. Las facetas: las de Zerø Tour y las propias, en su orden. El admin renombra
+   *    una de Zerø Tour en su espacio (vacío vuelve al nombre de Zerø Tour), apaga y
    *    enciende, ordena (↑ ↓, o Alt y las flechas en la fila), crea una propia
    *    y marca dónde existe. Apagar quita el hilo y la palabra, nunca cambia
    *    quién lee los datos.
-   * 2. Qué da cada paquete: fijo de Hour, solo se lee.
+   * 2. Qué da cada paquete: fijo de Zerø Tour, solo se lee.
    * 3. Ajustes por persona (solo admin): cada membresía bajo el espacio, con
    *    las facetas que existen en su nivel; elegir guarda en sitio
    *    (`set_membership_facet`) y dice «guardado» a su lado (ADR-139 p7).
@@ -130,14 +130,14 @@
     const stored = f.label ?? '';
     if (value === stored) return;
     if (!f.standard && !value) {
-      // An own facet always has a name: there is no Hour's to go back to.
+      // An own facet always has a name: there is no Zerø Tour's to go back to.
       input.value = stored;
       return;
     }
     $patch.mutate({ facet_id: f.id, label: value || null }, { onSuccess: () => saved.show(`name-${f.id}`) });
   }
 
-  function backToHour(f: SettingsFacet) {
+  function backToApp(f: SettingsFacet) {
     $patch.mutate({ facet_id: f.id, label: null }, { onSuccess: () => saved.show(`name-${f.id}`) });
   }
 
@@ -284,8 +284,8 @@
               />
             </Field>
             {#if f.standard && f.label}
-              <Button size="xs" variant="quiet" disabled={busy} onclick={() => backToHour(f)}>
-                {t('settings.facets_back_to_hour', locale)}
+              <Button size="xs" variant="quiet" disabled={busy} onclick={() => backToApp(f)}>
+                {t('settings.facets_back_to_app', locale)}
               </Button>
             {/if}
             <span class="facetset__tools">

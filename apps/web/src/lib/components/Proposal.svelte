@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * Proposal: lo que Hour propone, dibujado igual en toda la app (ADR-326,
+   * Proposal: lo que Zerø Tour propone, dibujado igual en toda la app (ADR-326,
    * enmienda ADR-322 § 4; Marco, 02-12: «lo que nosotros proponemos sale en
    * azul con el logo nuestro sin la palabra aplicar»).
    *
@@ -8,7 +8,7 @@
    * - Se ve solo lo propuesto, con la `h·` delante: «h· Festival», «h· 18h30».
    *   Nunca «Aplicar», «Usar este horario» ni otro verbo de aceptar.
    * - La propuesta entera es el botón: tocarla la aplica (`onclick`).
-   * - El nombre accesible lo dice entero («Propuesta de Hour: Festival.
+   * - El nombre accesible lo dice entero («Propuesta de Zerø Tour: Festival.
    *   Aplicar»): la `h·` es decorativa y sin el verbo un lector de pantalla no
    *   sabría qué hace. `what` es la propuesta en palabras; `children`, si hace
    *   falta, lo que se ve (una hora grande y su porqué, un hotel y su calle).
@@ -19,7 +19,7 @@
    */
   import type { Snippet } from 'svelte';
   import type { HTMLButtonAttributes } from 'svelte/elements';
-  import HourMark from '$lib/components/HourMark.svelte';
+  import SystemMark from '$lib/components/SystemMark.svelte';
   import { t, type Locale } from '$lib/i18n';
 
   interface Props extends Omit<HTMLButtonAttributes, 'children' | 'type'> {
@@ -40,7 +40,7 @@
   aria-label={t('proposal.aria', locale, { what })}
   {...rest}
 >
-  <HourMark size={shape === 'block' ? 14 : 12} class="proposal__mark" />
+  <SystemMark size={shape === 'block' ? 14 : 12} class="proposal__mark" />
   <span class="proposal__body">{#if children}{@render children()}{:else}{what}{/if}</span>
 </button>
 

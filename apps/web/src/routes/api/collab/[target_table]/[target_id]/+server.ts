@@ -4,7 +4,7 @@
  * RoadsheetCollab DO instance for `(target_table, target_id)`.
  *
  * Client URL pattern:
- *   wss://hour.zerosense.studio/api/collab/<performance|project|line>/<uuid>
+ *   wss://app.zerotour.studio/api/collab/<performance|project|line>/<uuid>
  *
  * Auth (Phase 0.9): the upgrade is same-origin, so the httpOnly session
  * cookie rides it — browsers attach cookies to WebSocket handshakes. This
@@ -12,7 +12,7 @@
  * every edge/request log. The Authorization header still works for
  * non-browser clients (extractAccessToken checks it first).
  *
- * The DO itself lives in the `hour-collab` Worker (apps/collab/). This
+ * The DO itself lives in the `zerotour-collab` Worker (apps/collab/). This
  * endpoint is a thin auth + forward layer.
  */
 
@@ -76,8 +76,8 @@ export const GET: RequestHandler = async ({ request, url, params, platform, loca
   const headers = new Headers(request.headers);
   headers.delete('authorization');
   headers.delete('cookie');
-  headers.set('x-hour-collab-user-id', auth.userId);
-  headers.set('x-hour-collab-expires-at', String(auth.expiresAt));
+  headers.set('x-zerotour-collab-user-id', auth.userId);
+  headers.set('x-zerotour-collab-expires-at', String(auth.expiresAt));
   const forwarded = new Request(request, { headers });
 
   // partyserver's Server.fetch handles the WebSocket

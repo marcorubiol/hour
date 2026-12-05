@@ -5,8 +5,8 @@
    * dispositivo. Desde el «+» de Conversaciones y desde ⌘K; montado una vez
    * en el marco (`creation.importOpen`).
    *
-   * 1. Fichero: soltar, elegir o pegar. A Hour no llega nada todavía.
-   * 2. Columnas: lo que Hour propone por la cabecera, corregible una a una;
+   * 1. Fichero: soltar, elegir o pegar. A Zerø Tour no llega nada todavía.
+   * 2. Columnas: lo que Zerø Tour propone por la cabecera, corregible una a una;
    *    lo que no tiene campo va a la nota privada de quien importa.
    * 3. Revisar: qué pasa con cada fila contra lo que ya está (mismo correo,
    *    la misma persona; mismo nombre, se pregunta), las que no entran y las
@@ -458,14 +458,14 @@
     <p class="cim__hint">{t('contact_import.columns_summary', locale, { rows: sheet.rows.length, cols: sheet.header.length })}</p>
     <ul class="cim__cols" data-testid="contact-import-columns">
       <li class="cim__cols-head" aria-hidden="true">
-        <span>{t('contact_import.col_sheet', locale)}</span><span>{t('contact_import.col_sample', locale)}</span><span>{t('contact_import.col_hour', locale)}</span>
+        <span>{t('contact_import.col_sheet', locale)}</span><span>{t('contact_import.col_sample', locale)}</span><span>{t('contact_import.col_app', locale)}</span>
       </li>
       {#each sheet.header as head, i (i)}
         <li class="cim__col">
           <span class="cim__col-name">{head}</span>
           <span class="cim__col-sample">{columnSample(sheet, i).join(' · ')}</span>
           <span class="cim__col-pick">
-            <Select ariaLabel={t('contact_import.in_hour', locale, { name: head })} options={fieldOptions} value={mapping[i]} onchange={(e) => setColumn(i, (e.currentTarget as HTMLSelectElement).value)} />
+            <Select ariaLabel={t('contact_import.in_app', locale, { name: head })} options={fieldOptions} value={mapping[i]} onchange={(e) => setColumn(i, (e.currentTarget as HTMLSelectElement).value)} />
             {#if mapping[i] === proposedMapping[i] && mapping[i] !== 'skip' && mapping[i] !== 'note'}
               <span class="cim__proposed">{t('contact_import.proposed', locale)}</span>
             {/if}
@@ -571,7 +571,7 @@
             locale,
             { n: difusion.existing },
           )}{/if}
-        <a href={`/h/conversations?etapa=${STAGE_SLUG.to_write}`} onclick={() => (open = false)}>{t('contact_import.difusion_see', locale)}</a>
+        <a href={`/app/conversations?etapa=${STAGE_SLUG.to_write}`} onclick={() => (open = false)}>{t('contact_import.difusion_see', locale)}</a>
       </p>
     {/if}
   {/if}

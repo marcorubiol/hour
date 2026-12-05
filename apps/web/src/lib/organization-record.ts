@@ -47,7 +47,7 @@ export function needsKind(place: { kind?: string | null; solo?: boolean | null }
  * (`normPlace`). Una compañía o un festival lo dicen en cualquier sitio del
  * nombre («Festival de Teatre», «Compañía Nacional de Teatro»); lo demás, la
  * primera palabra que lo dice («Institut del Teatre», «Teatre Municipal de
- * l'Ajuntament»). Sin ninguna de esas palabras, null: Hour no propone.
+ * l'Ajuntament»). Sin ninguna de esas palabras, null: Zerø Tour no propone.
  */
 const KIND_WORDS: ReadonlyArray<readonly [OrganizationKind, RegExp]> = [
   ['company', /\b(compania|companyia|compagnie|company|cia|cie)\b/],

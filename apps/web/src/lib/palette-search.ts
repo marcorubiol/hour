@@ -182,7 +182,7 @@ export function paletteFindRows(
       token: `f:person:${p.workspace_id}:${p.person_id}`,
       name: p.full_name,
       path: p.organization_name ?? (many ? o.spaceLabel(w.name) : ''),
-      href: `/h/${w.slug}/person/${p.slug}/`,
+      href: `/app/${w.slug}/person/${p.slug}/`,
     });
   }
 
@@ -195,7 +195,7 @@ export function paletteFindRows(
       token: `f:org:${org.id}`,
       name: org.name,
       path: many ? o.spaceLabel(w.name) : '',
-      href: `/h/${w.slug}/organization/${encodeURIComponent(org.slug)}`,
+      href: `/app/${w.slug}/organization/${encodeURIComponent(org.slug)}`,
     });
   }
 
@@ -208,7 +208,7 @@ export function paletteFindRows(
       token: `f:conv:${c.id}`,
       name: c.title,
       path: c.project_name ?? (many ? o.spaceLabel(w.name) : ''),
-      href: `/h/${w.slug}/conversation/${c.id}`,
+      href: `/app/${w.slug}/conversation/${c.id}`,
     });
   }
 
@@ -222,7 +222,7 @@ export function paletteFindRows(
       token: `f:venue:${v.id}`,
       name: v.name,
       path: v.city ?? (many ? o.spaceLabel(w.name) : ''),
-      href: `/h/${w.slug}/venue/${encodeURIComponent(v.slug ?? v.id)}`,
+      href: `/app/${w.slug}/venue/${encodeURIComponent(v.slug ?? v.id)}`,
     });
   }
 
@@ -235,7 +235,7 @@ export function paletteFindRows(
       token: `f:perf:${p.id}`,
       name: p.venue_name || p.city || p.project_name || o.dayLabel(p.performed_at),
       path: [o.dayLabel(p.performed_at), p.project_name].filter(Boolean).join(' · '),
-      href: `/h/${w.slug}/performance/${encodeURIComponent(p.slug)}`,
+      href: `/app/${w.slug}/performance/${encodeURIComponent(p.slug)}`,
     });
   }
 

@@ -5,7 +5,7 @@
    * find-or-creates the person on email, so re-typing a known email links
    * the existing file instead of duplicating it.
    *
-   * Mounted ONCE by the /h shell and opened through the creation store
+   * Mounted ONCE by the /app shell and opened through the creation store
    * (ADR-056): the lens's button and ⌘K «Nueva conversación» open the same
    * dialog. It reads the pinned scope itself, so wherever it opens it offers
    * the projects of the scope and preselects a single one (ADR-139 p3:

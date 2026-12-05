@@ -1,8 +1,8 @@
 {
-  "name": "hour",
-  "short_name": "hour",
+  "name": "Zerø Tour",
+  "short_name": "Zerø Tour",
   "description": "Gestión de compañías de artes en vivo: todo junto, hora a hora.",
-  "start_url": "/h/today",
+  "start_url": "/app/today",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",

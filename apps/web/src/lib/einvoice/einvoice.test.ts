@@ -40,7 +40,7 @@ describe('facturae', () => {
     expect(personType('X1234567L')).toBe('F');
   });
 
-  it('splits a Hour number into series and number', () => {
+  it('splits a Zerø Tour number into series and number', () => {
     expect(splitNumber('FAC 2026-0014')).toEqual({ series: 'FAC 2026', seq: '0014' });
   });
 

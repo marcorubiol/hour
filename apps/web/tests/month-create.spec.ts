@@ -40,7 +40,7 @@ async function madeOn(page: Page, venue: string): Promise<Perf[]> {
 }
 
 async function openMonth(page: Page) {
-  await page.goto(`/h/planner?view=month&ym=${MONTH}&scope=${SCOPE}`);
+  await page.goto(`/app/planner?view=month&ym=${MONTH}&scope=${SCOPE}`);
   await waitForLoaded(page);
 }
 
@@ -59,7 +59,7 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     const left = await page.evaluate(
       async ({ mark, day, last }) => {
         const r = await fetch(`/api/performances?status=any&from=${day}&to=${last}&limit=200`);
@@ -151,7 +151,7 @@ test.describe('Month — create on the cell’s day (ADR-139, después)', () => 
 
   test('a full day is one ficha per city; its column opens that Day, not the quick add', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     const stamp = Date.now();
     await page.evaluate(
       async ({ project, day, base }) => {

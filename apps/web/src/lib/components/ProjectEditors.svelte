@@ -172,7 +172,7 @@
   {:else if foot === 'nobody'}
     <p class="editors__hint" data-testid="project-editors-nobody">
       {t('project_editors.nobody', locale)}
-      <a class="link-arrow" href={`/h/${workspaceSlug}/settings?section=workspaces`}
+      <a class="link-arrow" href={`/app/${workspaceSlug}/settings?section=workspaces`}
         >{t('project_editors.nobody_link', locale)}</a
       >
     </p>

@@ -12,7 +12,7 @@
 ## La idea, en una línea
 
 Cuando la cuenta que acepta una invitación ya es otra persona, el admin del espacio confirma que los dos dossiers son el
-mismo ser humano y Hour mueve, **solo dentro de ese espacio**, todo lo que colgaba del dossier sobrante al que se queda,
+mismo ser humano y Zerø Tour mueve, **solo dentro de ese espacio**, todo lo que colgaba del dossier sobrante al que se queda,
 con registro de qué se movió y un «deshacer» durante 30 días.
 
 ## 1. Estado de hoy, verificado en producción
@@ -100,7 +100,7 @@ Reescribir `person_id` en todos los espacios y borrar la persona sobrante.
 
 - Un admin de un espacio movería filas de otros espacios que no puede leer. Rompe la privacidad del directorio
   (ADR-124) y la regla de que cada espacio es su límite RLS.
-- **Por qué no:** pide una autoridad que no existe en Hour (nadie es admin de dos espacios a la vez por definición).
+- **Por qué no:** pide una autoridad que no existe en Zerø Tour (nadie es admin de dos espacios a la vez por definición).
 
 ### (c) Alias sin mover nada
 
@@ -128,7 +128,7 @@ persona. Las RPC la usan; la pantalla solo enseña recuentos de lo que el admin 
 
 **El guard de la nota.** `guard_immutable_note_anchor` hoy prohíbe cambiar `note.person_id` («delete and rewrite»).
 Borrar y reescribir cambiaría el id y el autor de notas ajenas. Propuesta: el guard deja pasar el cambio de
-`person_id`, y solo ese, cuando `current_setting('hour.person_merge', true)` trae el id de una fusión en curso **y**
+`person_id`, y solo ese, cuando `current_setting('zerotour.person_merge', true)` trae el id de una fusión en curso **y**
 `current_user` no es `authenticated` ni `anon` (o sea, dentro de una función SECURITY DEFINER). PostgREST no expone
 `set_config`, así que nadie lo activa desde fuera. Test RLS que lo intenta.
 
@@ -156,7 +156,7 @@ En una transacción, con `SELECT ... FOR UPDATE` sobre los dos dossiers:
    campo vacío de `keep` toma el de `drop`; `notes` se concatenan; `p_fields` deja elegir a mano nombre, email y
    teléfono cuando los dos tienen valor. Si `keep` tiene `profile_sync_enabled`, los campos compartidos los manda el
    perfil de la persona en la siguiente sincronización (es su dato, ADR-107: enlazar no es compartir, compartir sí).
-4. **Reapuntar**, con `hour.person_merge` puesto, en este orden y solo filas con `workspace_id = p_workspace_id`:
+4. **Reapuntar**, con `zerotour.person_merge` puesto, en este orden y solo filas con `workspace_id = p_workspace_id`:
 
    | Tabla | Si choca con una fila de `keep` | Acción guardada |
    |---|---|---|
@@ -237,11 +237,11 @@ Fusionar dos fichas                                                 [×]
 Nombre        (•) Inés Ortega             ( ) Inés Ortega Ruiz
 Email         (•) ines@sala.example        ( ) ines@correo.example
 Teléfono          (vacío)                 (•) 600 000 000
-Cuenta            sí (entra en Hour)          no
+Cuenta            sí (entra en Zerø Tour)          no
 ─────────────────────────────────────────────────────────────────────────
 Pasa a «Inés Ortega»: 2 papeles de reparto · 5 «voy» · 1 conversación
 · 3 notas tuyas.  Si las dos están en lo mismo, se queda una.
-La dirección que desaparece deja de traer correo a Hour.
+La dirección que desaparece deja de traer correo a Zerø Tour.
 Se puede deshacer durante 30 días.
                                         [Cancelar]  [Fusionar]
 ```
@@ -314,7 +314,7 @@ Total: 3 carriles y el ADR, uno detrás de otro. La fase 2 sola ya resuelve el c
 
 1. **¿Qué se fusiona?**
    - **El dossier dentro de un espacio** (recomendada). El dossier es privado de cada espacio y las personas globales
-     que crea Hour son de un solo espacio: fusionar ahí es fusionar del todo sin cruzar ninguna frontera.
+     que crea Zerø Tour son de un solo espacio: fusionar ahí es fusionar del todo sin cruzar ninguna frontera.
    - La persona global en todos los espacios. Una sola identidad de verdad, pero un admin movería filas de espacios que
      no puede leer.
    - Un alias sin mover filas. Deshacer gratis, a cambio de que cada lector de persona lo conozca para siempre.
@@ -354,5 +354,5 @@ Total: 3 carriles y el ADR, uno detrás de otro. La fase 2 sola ya resuelve el c
   plan.
 - Detectar duplicados solos (mismo nombre, mismo teléfono) y proponerlos. Encaja con «la IA propone, una persona
   aprueba», pero hoy no hay ni un duplicado real.
-- Fusionar dos cuentas de Hour.
+- Fusionar dos cuentas de Zerø Tour.
 - Limpiar las 40 invitaciones sin unir de `playwright`: son la fixture de los tests.

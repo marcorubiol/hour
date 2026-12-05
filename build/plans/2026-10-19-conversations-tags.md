@@ -38,9 +38,9 @@ lente Conversaciones. Con tres condiciones ya acordadas:
 | Quién escribe | `edit:conversation` (Converses ver+editar). Volver privada: quien la creó o el admin (ADR-124 § 6) | Quien lee el hilo (ADR-106 § 3) |
 | Añadidos que cuelgan | `bolo.conversation_id`, `performance.conversation_id`, `task.conversation_id`, `mailout_recipient.conversation_id`, el pagador por la organización (ADR-102 § 5) | `bolo_board` (tablón desde una función, sin dinero), `thread_audience` (la línea «Lo ven N, por…») |
 | Cómo la lee la lente | `GET /api/conversations` (PostgREST con embebidos; búsqueda por la RPC `conversation_search`) y `GET /api/conversations/overview` (`$lib/conversation-overview.ts` en el Worker: turno, se enfría en dos grupos, temporada por línea, último envío). ADR-118: con embebidos de evento **no escala** más allá de ~1.000 conversaciones | RPC `thread_feed(p_workspace_ids, p_project_ids, p_limit)` (ADR-116), que hoy solo abre anclas de bolo y de conversación |
-| Dónde se ve | Vista Difusión de `/h/conversations`; ficha `/h/[workspace]/conversation/[slug]` (estado, siguiente paso, turno en el lateral, registro, hilo del equipo al lado) | Vista Equipo (`?view=team`, ADR-134); tablón en la ficha de la función; hilo del equipo en la ficha de la conversación |
+| Dónde se ve | Vista Difusión de `/app/conversations`; ficha `/app/[workspace]/conversation/[slug]` (estado, siguiente paso, turno en el lateral, registro, hilo del equipo al lado) | Vista Equipo (`?view=team`, ADR-134); tablón en la ficha de la función; hilo del equipo en la ficha de la conversación |
 
-La vista sale de un solo `$derived` en `routes/h/conversations/+page.svelte` (línea 100): `view === 'team'` si la URL lo
+La vista sale de un solo `$derived` en `routes/app/conversations/+page.svelte` (línea 100): `view === 'team'` si la URL lo
 pide o si quien mira no tiene Converses (ADR-134 § 4). Doce ficheros de `apps/web/src` leen `ConversationStatus` o
 `conversation_status`: el panel, la tabla, el menú de estado, la ficha, Desk (`DeskBoard`, `HomeView`) y los dos
 módulos del overview.
@@ -170,7 +170,7 @@ romper ADR-102 § 3 o elegir mal una de las dos (pregunta 2).
 
 #### Fijas o por espacio
 
-Estándar sembradas por Hour, y cada espacio las renombra, desactiva o crea las suyas (pregunta 3). Mismo patrón que las
+Estándar sembradas por Zerø Tour, y cada espacio las renombra, desactiva o crea las suyas (pregunta 3). Mismo patrón que las
 facetas. Como la etiqueta no da permisos, una etiqueta propia es inofensiva: no hay que pensar quién la ve.
 
 ### (a) Una sola entidad: la conversación absorbe los hilos
@@ -358,9 +358,9 @@ Marco quiere ver antes cómo se siente, la fase 2 sola ya enseña la idea (chips
    - Una sola, y la sala coproductora va en Difusión: más simple, pero Coproducción deja de ser un filtro fiable.
 
 3. **¿Etiquetas fijas o de cada espacio?**
-   - **Estándar de Hour (Difusión, Prensa, Coproducción, Distribución) y cada espacio renombra, desactiva o crea las
+   - **Estándar de Zerø Tour (Difusión, Prensa, Coproducción, Distribución) y cada espacio renombra, desactiva o crea las
      suyas** (recomendada). Es el patrón de las facetas y del oficio; como no dan permisos, una propia no tiene riesgo.
-   - Solo las de Hour, fijas. Menos pantalla (la fase 4 desaparece); cada etiqueta nueva la añade Hour.
+   - Solo las de Zerø Tour, fijas. Menos pantalla (la fase 4 desaparece); cada etiqueta nueva la añade Zerø Tour.
    - Libres por espacio, sin estándar. Cada compañía empieza de cero y el panel de venta no sabe cuál es la suya.
 
 4. **¿Qué abre la lente sin filtro?**
@@ -465,7 +465,7 @@ siguen moviendo los eventos). `reply_settled_at` y `next_action_*` no cambian.
 
 **Choque con los 151 «sin fecha de contacto»** (ADR-126 § 8: 151 de 152 en `muk-cia`). Hoy están en `contacted` sin
 evento ni sello, en buena parte por el DEFAULT de la columna. Derivando, saldrían «nunca contactada», que puede ser
-falso si Anouk les escribió fuera de Hour. Pregunta 9.
+falso si Anouk les escribió fuera de Zerø Tour. Pregunta 9.
 
 ### 8.3 «Lo conozco» es personal
 
@@ -574,7 +574,7 @@ Se intercalan con las de § 6; ninguna depende de las etiquetas salvo la última
      contacto sin día (`first_contacted_at` NULL y una marca `contacted_undated`), y la derivación las cuenta como
      contactadas. No inventa un contacto ni lo borra.
    - «Nunca contactada»: lo que dice el historial. Honesto con los datos, pero el DEFAULT de la columna y el trabajo de
-     Anouk fuera de Hour se mezclan y no se pueden separar.
+     Anouk fuera de Zerø Tour se mezclan y no se pueden separar.
    - Preguntar a Anouk y fecharlas en bloque antes de migrar. Lo más exacto, y depende de que ella lo tenga.
 
 10. **«Lo conozco»: ¿compartido por defecto?**

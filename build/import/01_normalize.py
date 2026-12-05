@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Hour — Import Pipeline · Stage 1 · Normalize
+Zerø Tour — Import Pipeline · Stage 1 · Normalize
 =============================================
 
 Reads the 4 Mostra Igualada 2026 CSV exports, dedupes by `Número Registre`,
 filters `Tipologia ∈ {Programador, Fira/Festival}`, and emits a canonical
-JSONL file shaped for the Hour `contact` table.
+JSONL file shaped for the Zerø Tour `contact` table.
 
 Pure stdlib (Python >= 3.10). Idempotent — overwrites the staging file.
 

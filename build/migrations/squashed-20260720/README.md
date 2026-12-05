@@ -1,6 +1,6 @@
 # SQL folded into the 2026-07-20 baseline
 
-These five migrations were applied to production before Hour gained a
+These five migrations were applied to production before Zerø Tour gained a
 reconstructive Supabase baseline. Their final schema state is included in
 `supabase/migrations/20260720105713_remote_schema_checkpoint.sql`.
 

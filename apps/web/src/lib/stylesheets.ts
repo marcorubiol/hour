@@ -2,7 +2,7 @@
  * Don't paint a page before its stylesheets (20-11-2026, the open's flash).
  *
  * On every open the home-screen app lands on `/`, which starts
- * `preloadCode('/h/today')` and then `goto`s there. Vite's preload helper
+ * `preloadCode('/app/today')` and then `goto`s there. Vite's preload helper
  * remembers each file it has asked for as `true`, not as the promise of its
  * load: the second import of the same nodes (the `goto`) sees the CSS as
  * «already requested» and resolves at once, while the `<link>` the first one

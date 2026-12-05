@@ -1,6 +1,6 @@
 /**
  * POST /api/calendar/proposals/:id/apply — apply a remote date change from
- * Apple/Google Calendar to Hour's `date` (ADR-241 Fase 4).
+ * Apple/Google Calendar to Zerø Tour's `date` (ADR-241 Fase 4).
  */
 
 import type { RequestHandler } from './$types';

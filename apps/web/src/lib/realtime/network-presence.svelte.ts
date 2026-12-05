@@ -4,14 +4,14 @@
  * to and unions the resulting presence states.
  *
  * Hybrid model B (Marco's call 2026-05-18): the topbar shows this network
- * view ("Anouk está conectada a Hour ahora mismo, en algún sitio que
+ * view ("Anouk está conectada a Zerø Tour ahora mismo, en algún sitio que
  * compartimos"), while future per-Project / per-RoadSheet badges (Phase 0.2)
  * will surface contextual presence at the artifact level ("Anouk también
  * está mirando este road sheet contigo"). Both layers compose; this is
  * the wider one.
  *
  * Lifecycle:
- *   - One instance per /h/[workspace]/ layout mount.
+ *   - One instance per /app/[workspace]/ layout mount.
  *   - `setWorkspaces(slugs)` is idempotent — call whenever the user's
  *     membership list changes. Workspaces removed from the input get
  *     their channel released; new ones get subscribed.
@@ -142,7 +142,7 @@ export function useNetworkPresence(): NetworkPresenceStore {
   const store = getContext<NetworkPresenceStore | undefined>(KEY);
   if (!store) {
     throw new Error(
-      'useNetworkPresence: no NetworkPresenceStore in context — call provideNetworkPresence in /h/[workspace]/+layout.svelte first.',
+      'useNetworkPresence: no NetworkPresenceStore in context — call provideNetworkPresence in /app/[workspace]/+layout.svelte first.',
     );
   }
   return store;

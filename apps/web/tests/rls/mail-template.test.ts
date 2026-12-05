@@ -3,7 +3,7 @@
  * 20261102170000_mail_template).
  *
  *   · `set_mailout_image`: la escribe quien edita el envío, solo en borrador;
- *     la imagen tiene que ser una ruta de Hour de ESTE espacio (ni la de otro,
+ *     la imagen tiene que ser una ruta de Zerø Tour de ESTE espacio (ni la de otro,
  *     ni una URL externa) y el enlace, http(s). Sin texto alternativo, el
  *     nombre del proyecto; null lo quita todo. Quien solo lee, 403; anon, no.
  *   · Las columnas nuevas se leen con el envío (SELECT a tabla entera).

@@ -1,11 +1,11 @@
 /**
- * Quién puede meter una página de Hour en un iframe. Toda la app dice que
+ * Quién puede meter una página de Zerø Tour en un iframe. Toda la app dice que
  * nadie (`frame-ancestors 'none'` en la CSP de svelte.config.js y
  * `x-frame-options: DENY` en hooks.server.ts); la única excepción es el
  * formulario del público para la web de la compañía,
  * `/public/audience/<clave>/embed` (plan 2026-11-01-audience § 3.2): lo pega
  * cualquier web, así que `frame-ancestors *` y sin `x-frame-options`. El POST
- * sigue saliendo desde el origen de Hour dentro del iframe, y pasa la
+ * sigue saliendo desde el origen de Zerø Tour dentro del iframe, y pasa la
  * comprobación de Origin sin otra excepción.
  */
 
@@ -36,7 +36,7 @@ export function applyFrameHeaders(pathname: string, headers: Headers, security: 
   }
   // La cámara sólo dentro de la app (217b, ADR-328: «Mirar con la cámara» en la ficha de la función); las rutas
   // públicas, que se pueden enmarcar o abrir sin sesión, no la piden nunca.
-  if (pathname === '/h' || pathname.startsWith('/h/')) {
+  if (pathname === '/app' || pathname.startsWith('/app/')) {
     const policy = headers.get('permissions-policy');
     if (policy) headers.set('permissions-policy', policy.replace('camera=()', 'camera=(self)'));
   }

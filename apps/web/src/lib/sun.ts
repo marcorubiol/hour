@@ -334,7 +334,7 @@ export function showSun(q: {
 }
 
 /**
- * What Hour proposes when the low sun is in someone's eyes: the nearest way
+ * What Zerø Tour proposes when the low sun is in someone's eyes: the nearest way
  * for the audience to look that keeps it at one side all through (square to
  * the middle of its bearings), to 5°. Null when the low sun sweeps too wide
  * for any side to hold it.
@@ -392,7 +392,7 @@ export function sunWindow(q: { loadInMs: number | null; startMs: number; endMs: 
  * What the verdict covers: the performance alone, from its start to its end
  * (else start + 2 h). Without a start time it takes 20h in the venue's
  * clock and says so (`assumed`): the verdict tells which hour it took, and
- * Hour proposes no turn on an hour nobody gave.
+ * Zerø Tour proposes no turn on an hour nobody gave.
  */
 export function showSpan(q: { day: string; tz: string; startMs: number | null; endMs: number | null }): { from: number; to: number; assumed: boolean } {
   const startMs = q.startMs ?? defaultStart(q.day, q.tz);

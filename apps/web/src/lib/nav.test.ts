@@ -103,7 +103,7 @@ describe('buildProjectIndex', () => {
     expect(mamemi.workspaceSlug).toBe('muk-cia');
     expect(mamemi.workspaceName).toBe('MüK Cia');
     expect(mamemi.accent).toMatch(/^var\(--accent-([1-9]|1[0-2])\)$/);
-    expect(projectUrl(mamemi)).toBe('/h/muk-cia/project/mamemi/');
+    expect(projectUrl(mamemi)).toBe('/app/muk-cia/project/mamemi/');
   });
 });
 
@@ -256,7 +256,7 @@ describe('projectsInScope', () => {
 describe('lineUrl', () => {
   it('addresses lines inside their project', () => {
     const [line] = buildLineIndex(WS, LINES);
-    expect(lineUrl(line)).toBe('/h/muk-cia/project/mamemi/line/difusion-2026-27');
+    expect(lineUrl(line)).toBe('/app/muk-cia/project/mamemi/line/difusion-2026-27');
   });
 });
 

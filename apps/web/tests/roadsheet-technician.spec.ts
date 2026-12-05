@@ -69,7 +69,7 @@ test.describe('the technician’s road sheet (120)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await waitForLoaded(page);
     const wss = await api(page, 'GET', '/api/workspaces');
     const ws = (wss.json?.items as { id: string; slug: string }[]).find((w) => w.slug === 'playwright');
@@ -109,7 +109,7 @@ test.describe('the technician’s road sheet (120)', () => {
       technical: { Varas: '6 varas, 2 de suelo' },
     });
 
-    const jwt = (await page.context().cookies()).find((c) => c.name === 'hour_at')?.value;
+    const jwt = (await page.context().cookies()).find((c) => c.name === 'zt_at')?.value;
     expect(jwt, 'the session cookie').toBeTruthy();
     const slots = [
       ['load_in', '11:00'],
@@ -160,7 +160,7 @@ test.describe('the technician’s road sheet (120)', () => {
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     if (made.perf && made.share) {
       await api(page, 'DELETE', `/api/performances/${made.perf}/roadsheet/shares/${made.share}?ws=playwright`);
     }

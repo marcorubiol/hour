@@ -1,5 +1,6 @@
 {
-  "name": "hour-caldav-probe",
+  "name": "zerotour-caldav-probe",
   "main": "./worker.mjs",
-  "compatibility_date": "2025-02-14"
+  "compatibility_date": "2025-02-14",
+  "vars": { "PUBLIC_APP_ORIGIN": "https://appzerotour.zerosense.studio" }
 }

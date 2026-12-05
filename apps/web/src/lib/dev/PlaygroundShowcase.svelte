@@ -306,7 +306,7 @@
   </section>
 
   <section class="playground__section" data-testid="playground-proposal">
-    <h2 class="h3">Proposal — lo que Hour propone (ADR-326)</h2>
+    <h2 class="h3">Proposal — lo que Zerø Tour propone (ADR-326)</h2>
     <div class="playground__row">
       <Proposal what="Festival" locale="es" />
       <Proposal what="18h30" locale="es" />
@@ -326,7 +326,7 @@
 
   <section class="playground__section">
     <h2 class="h3">Input — basics</h2>
-    <Input label="Email" name="email" type="email" placeholder="you@hour.com" />
+    <Input label="Email" name="email" type="email" placeholder="you@zerotour.test" />
     <Input
       label="Password"
       name="password"
@@ -400,7 +400,7 @@
       {#snippet suffix()}/mo{/snippet}
     </Input>
     <Input label="URL slug" placeholder="my-show">
-      {#snippet prefix()}hour.zerosense.studio/h/marco-rubiol/{/snippet}
+      {#snippet prefix()}app.zerotour.studio/app/marco-rubiol/{/snippet}
     </Input>
     <Input label="Search" type="search" placeholder="Find a person...">
       {#snippet prefix()}<span aria-hidden="true">⌕</span>{/snippet}

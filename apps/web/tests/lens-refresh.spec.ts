@@ -18,7 +18,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
-const LENSES = ['/h/today', '/h/planner', '/h/conversations', '/h/books'] as const;
+const LENSES = ['/app/today', '/app/planner', '/app/conversations', '/app/books'] as const;
 
 const lensLink = (page: Page, href: string) => page.locator(`[data-testid="lens-nav"] a[href="${href}"]`);
 const touch = async (page: Page, href: string, phone: boolean) => (phone ? lensLink(page, href).tap() : lensLink(page, href).click());
@@ -78,7 +78,7 @@ async function quiet(page: Page, still = 3_000, cap = 20_000) {
 }
 
 async function arrive(page: Page, href: string, phone: boolean) {
-  const other = href === '/h/today' ? '/h/planner' : '/h/today';
+  const other = href === '/app/today' ? '/app/planner' : '/app/today';
   await page.goto(`${other}?scope=s:playwright`);
   await waitForLoaded(page);
   await touch(page, href, phone);
@@ -171,19 +171,19 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
 
   test('the Planner’s chosen drawing is its door: the touch refreshes it and never changes it; a day open in it closes first', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     await page.waitForTimeout(1_000);
-    await refreshes(page, '/h/planner', false, page.url());
+    await refreshes(page, '/app/planner', false, page.url());
     expect(new URL(page.url()).searchParams.get('view')).toBe('agenda');
     // A day open in place (by its address, as Hoy opens it): the touch folds it, and only that.
     const iso = new Date(Date.now() + 2 * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
-    await page.goto(`/h/planner?view=agenda&d=${iso}&scope=s:playwright`);
+    await page.goto(`/app/planner?view=agenda&d=${iso}&scope=s:playwright`);
     await waitForLoaded(page);
     const open = page.locator('main').locator(`[data-testid="day-open"][data-day="${iso}"]`);
     await expect(open).toBeVisible({ timeout: 15_000 });
     await page.waitForTimeout(1_000);
-    await lensLink(page, '/h/planner').click();
+    await lensLink(page, '/app/planner').click();
     await expect(open).toHaveCount(0);
     await expect(mark(page)).toHaveCount(0);
     expect(new URL(page.url()).searchParams.has('d')).toBe(false);
@@ -193,24 +193,24 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
   test('arriving at a lens never refreshes it: the second tap of a double tap does nothing', async ({ browser }) => {
     const { ctx, page } = await phonePage(browser);
     try {
-      await page.goto('/h/today?scope=s:playwright');
+      await page.goto('/app/today?scope=s:playwright');
       await waitForLoaded(page);
-      await touch(page, '/h/conversations', true);
-      await touch(page, '/h/conversations', true);
+      await touch(page, '/app/conversations', true);
+      await touch(page, '/app/conversations', true);
       await page.waitForTimeout(300);
       await expect(mark(page)).toHaveCount(0);
-      expect(new URL(page.url()).pathname).toBe('/h/conversations');
+      expect(new URL(page.url()).pathname).toBe('/app/conversations');
     } finally {
       await ctx.close();
     }
   });
 
   test('something open over its door closes first (Envíos → Conversaciones), the scope kept', async ({ page }) => {
-    await page.goto('/h/conversations?view=envios&scope=s:playwright');
+    await page.goto('/app/conversations?view=envios&scope=s:playwright');
     await waitForLoaded(page);
     await page.waitForTimeout(1_000);
-    await lensLink(page, '/h/conversations').click();
-    await page.waitForURL((u) => u.pathname === '/h/conversations' && !u.searchParams.has('view'));
+    await lensLink(page, '/app/conversations').click();
+    await page.waitForURL((u) => u.pathname === '/app/conversations' && !u.searchParams.has('view'));
     expect(new URL(page.url()).searchParams.get('scope')).toBe('s:playwright');
     await expect(mark(page)).toHaveCount(0);
   });
@@ -218,7 +218,7 @@ test.describe('touching the lens on screen refreshes it (ADR-340 § 2)', () => {
   test('a pull at the top refreshes nothing (ADR-340 § 3)', async ({ browser }) => {
     const { ctx, page } = await phonePage(browser);
     try {
-      await page.goto('/h/conversations?scope=s:playwright');
+      await page.goto('/app/conversations?scope=s:playwright');
       await waitForLoaded(page);
       await quiet(page);
       await page.evaluate(() => {

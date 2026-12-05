@@ -1,6 +1,6 @@
 /**
  * El logo de la compañía (ADR-172): la cabecera de la plantilla de los
- * correos de difusión. Vive en `workspace.logo_url` como ruta de Hour
+ * correos de difusión. Vive en `workspace.logo_url` como ruta de Zerø Tour
  * (`/m/ws/<espacio>/logo/…`, R2).
  *
  * El símbolo de la compañía (ADR-327, `?use=mark`): lo que se pinta en tinta

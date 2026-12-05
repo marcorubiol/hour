@@ -197,7 +197,7 @@ describe('dayOpen: the clash, once (ADR-342 § 2)', () => {
     expect(withClash).toHaveLength(1);
     expect(withClash[0].step).toBe(false);
     expect(withClash[0].clash).toMatchObject({ text: 'falta Pau Serra', personIds: ['pe-pau'] });
-    expect(withClash[0].clash!.fixes).toEqual([{ href: '/h/cia/performance/balma-1#who-goes', label: 'quién va' }]);
+    expect(withClash[0].clash!.fixes).toEqual([{ href: '/app/cia/performance/balma-1#who-goes', label: 'quién va' }]);
   });
 
   test('a maybe is not a clash: a tentative absence or an unknown roster says nothing red', () => {
@@ -240,10 +240,10 @@ describe('dayOpen: absences by view (ADR-342 § 7, ADR-339)', () => {
 describe('dayOpen: the doors (ADR-342 § 4)', () => {
   test('the road sheet of the show, and the tour in the voice of content', () => {
     const tour = { t: 'tour', key: 'line:l1', name: 'Gira d\'hivern', projectId: 'pr-vr', first: '2026-12-17', last: '2026-12-21', parts: [], cities: ['Balma'], marks: [] } as PlanTour;
-    const { doors } = open({ tour, tourHref: '/h/cia/project/vol-ras/line/gira' });
+    const { doors } = open({ tour, tourHref: '/app/cia/project/vol-ras/line/gira' });
     // The wrap after the show is not drawn: the road sheet says it keeps it.
     expect(doors[0]).toMatchObject({ label: 'Hoja de ruta', sub: '1 momento más' });
-    expect(doors[1]).toEqual({ key: 'tour:line:l1', label: 'Gira d\'hivern', sub: 'd17 a d21', href: '/h/cia/project/vol-ras/line/gira' });
+    expect(doors[1]).toEqual({ key: 'tour:line:l1', label: 'Gira d\'hivern', sub: 'd17 a d21', href: '/app/cia/project/vol-ras/line/gira' });
   });
 
   test('the road sheet says how many moments of the running order the day leaves out (revisión 234, B1)', () => {

@@ -5,14 +5,14 @@
  * (shell paints the control, the child route consumes the state).
  *
  * Class + context (not module-level $state) so SSR instances don't leak
- * across users — same reason as the lens store. localStorage ('hour_calm')
+ * across users — same reason as the lens store. localStorage ('zerotour_calm')
  * carries it across sessions; hydration runs in the layout's onMount after
  * SSR so the `false` default paints first frame.
  */
 
 import { getContext, setContext } from 'svelte';
 
-const STORAGE_KEY = 'hour_calm';
+const STORAGE_KEY = 'zerotour_calm';
 const BLANK_MS = 1000;
 
 class CalmStore {

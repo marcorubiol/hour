@@ -9,10 +9,10 @@
  * events use VALUE=DATE. No VTIMEZONE blocks needed since all instants
  * ship as UTC (`Z`).
  *
- * Legible (ADR-162): the words are Hour's, in the feed's language (the
+ * Legible (ADR-162): the words are Zerø Tour's, in the feed's language (the
  * `lang` of the link, `CalendarOptions`); the hours of the running order are
  * the Planner's clock (`carga 15h`) in the venue's zone, the workspace's when
- * the venue has none; and each event links back to where it lives in Hour.
+ * the venue has none; and each event links back to where it lives in Zerø Tour.
  */
 
 import { clockText, dayOf, KIND_WORD_KEYS } from './running-order';
@@ -83,12 +83,12 @@ export type CalendarFeed = {
 export type CalendarOptions = {
   locale?: Locale;
   trade?: Trade;
-  /** `https://hour.zerosense.studio`; without one, no links. */
+  /** `https://app.zerotour.studio`; without one, no links. */
   origin?: string | null;
 };
 
 const CRLF = '\r\n';
-const UID_HOST = 'hour.zerosense.studio';
+const UID_HOST = 'zerotour.studio';
 /** Between the parts of a title: never a dash (Marco's rule for everything written). */
 const SEP = ' · ';
 
@@ -155,7 +155,7 @@ type VEvent = {
   summary: string;
   location?: string | null;
   description?: string | null;
-  /** Where the event lives in Hour (RFC 5545 §3.8.4.6). */
+  /** Where the event lives in Zerø Tour (RFC 5545 §3.8.4.6). */
   url?: string | null;
   status?: 'CONFIRMED' | 'TENTATIVE';
   /** Timed event: ISO instants. */
@@ -223,8 +223,8 @@ export function runningOrderLines(
     .map((m) => `${momentWord(m, o)} ${clockText(m.at, tz)}`);
 }
 
-function hourLink(url: string | null, o: Required<CalendarOptions>): string | null {
-  return url ? t('ics.in_hour', o.locale, { url }, o.trade) : null;
+function appLink(url: string | null, o: Required<CalendarOptions>): string | null {
+  return url ? t('ics.in_app', o.locale, { url }, o.trade) : null;
 }
 
 function performanceEvent(
@@ -240,8 +240,8 @@ function performanceEvent(
     .join(', ');
   // The venue's clock first (D-PRE-10); the space's when the venue has none.
   const tz = p.venue?.timezone || ws?.timezone || 'UTC';
-  // Its page: `/h/<space>/performance/<slug>`. No slug, no page to point at.
-  const url = o.origin && ws?.slug && p.slug ? `${o.origin}/h/${ws.slug}/performance/${p.slug}` : null;
+  // Its page: `/app/<space>/performance/<slug>`. No slug, no page to point at.
+  const url = o.origin && ws?.slug && p.slug ? `${o.origin}/app/${ws.slug}/performance/${p.slug}` : null;
 
   // No status line: a performance in the feed is an option (hold, 90) or
   // confirmed and beyond, and the beyond (invoiced, paid) is money the feed
@@ -250,7 +250,7 @@ function performanceEvent(
   const moments = momentsOf(p);
   const descParts = runningOrderLines(moments, tz, o);
   if (option) descParts.unshift(t('planner.state_tentative', o.locale, undefined, o.trade));
-  const link = hourLink(url, o);
+  const link = appLink(url, o);
   if (link) descParts.push(link);
 
   const base: VEvent = {
@@ -311,7 +311,7 @@ export function stageLines(stages: readonly FeedStage[], tz: string, o: Required
   });
 }
 
-/** The word for a date's kind; the raw kind with spaces if Hour has none. */
+/** The word for a date's kind; the raw kind with spaces if Zerø Tour has none. */
 function kindWord(kind: string, o: Required<CalendarOptions>): string {
   const key = `perf.date_kind_${kind}`;
   const word = t(key, o.locale, undefined, o.trade);
@@ -325,14 +325,14 @@ function dateEvent(d: FeedDate, ws: CalendarFeed['workspace'], o: Required<Calen
   const tz = ws?.timezone || 'UTC';
   // A date has no page (its edit is a dialog): its day in the Planner.
   const day = d.all_day ? d.starts_at.slice(0, 10) : dayOf(d.starts_at, tz);
-  const url = o.origin && day ? `${o.origin}/h/planner?view=day&d=${day}` : null;
+  const url = o.origin && day ? `${o.origin}/app/planner?view=day&d=${day}` : null;
 
   // «ensayo», or «ensayo · opción» while it is not confirmed.
   const head =
     d.status === 'tentative'
       ? `${kindLabel}${SEP}${t('planner.state_tentative', o.locale, undefined, o.trade)}`
       : kindLabel;
-  const link = hourLink(url, o);
+  const link = appLink(url, o);
 
   const base: VEvent = {
     uid: `date-${d.id}@${UID_HOST}`,
@@ -369,12 +369,12 @@ export function buildCalendar(feed: CalendarFeed, now: Date, options: CalendarOp
     origin: options.origin ?? null,
   };
   const dtstamp = toIcsUtc(now.toISOString());
-  const name = feed.workspace ? `${feed.workspace.name}${SEP}hour` : 'hour';
+  const name = feed.workspace ? `${feed.workspace.name}${SEP}Zerø Tour` : 'Zerø Tour';
 
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//hour//Calendar Feed//EN',
+    'PRODID:-//Zerø Tour//Calendar Feed//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeText(name)}`,

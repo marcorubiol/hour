@@ -5,13 +5,13 @@
  * el Worker y la pantalla hacen con eso, sin depender de Templatical:
  *
  *   · `checkDesign`: el JSON solo lleva los bloques que la pantalla ofrece, y
- *     sus imágenes son de Hour (la ruta pública de ADR-172, de ese espacio).
+ *     sus imágenes son de Zerø Tour (la ruta pública de ADR-172, de ese espacio).
  *   · `sanitizeDesignHtml`: el HTML que llega del navegador pierde lo que un
  *     correo no debe llevar (scripts, marcos, formularios, `on*`, `javascript:`).
  *   · `designText`: el texto plano se deriva del JSON. Es el `body` del envío,
  *     así que la versión de texto, los campos que faltan y el historial salen
  *     de lo mismo que en una carta.
- *   · `designedHtml`: el HTML compilado con lo que pone Hour: `lang`, imágenes
+ *   · `designedHtml`: el HTML compilado con lo que pone Zerø Tour: `lang`, imágenes
  *     absolutas, texto de previsualización y el pie (por qué le llega y la
  *     baja), que no está en el diseño ni se puede quitar.
  *
@@ -19,7 +19,7 @@
  */
 
 import { escapeHtml, footerTable, type MailFooter } from './mail-template';
-import { isHourMailImage, sanitizeMailHtml } from './mail-sanitize';
+import { isManagedMailImage, sanitizeMailHtml } from './mail-sanitize';
 
 /** Los bloques que se pueden usar (la paleta del editor y lo que acepta el servidor). */
 export const DESIGN_BLOCKS = ['section', 'title', 'paragraph', 'image', 'button', 'divider', 'spacer'] as const;
@@ -33,7 +33,7 @@ export const DESIGN_MAX_BYTES = 200_000;
 export const DESIGN_REQUEST_MAX_BYTES = 400_000;
 /**
  * Tope del HTML compilado. Gmail recorta hacia los 102 KB; el pie y el texto
- * de previsualización que añade Hour caben en lo que queda.
+ * de previsualización que añade Zerø Tour caben en lo que queda.
  */
 export const DESIGN_HTML_MAX = 90_000;
 const MAX_BLOCKS = 120;
@@ -63,9 +63,9 @@ export function byteLength(s: string): number {
   return new TextEncoder().encode(s).length;
 }
 
-/** Una imagen de envío de Hour, de este espacio (ADR-172). */
+/** Una imagen de envío de Zerø Tour, de este espacio (ADR-172). */
 export function isOwnMailImage(src: string, workspaceId: string): boolean {
-  return isHourMailImage(src, workspaceId);
+  return isManagedMailImage(src, workspaceId);
 }
 
 /** Un enlace que un correo puede llevar: vacío, http(s) o mailto. */
@@ -120,7 +120,7 @@ export function checkDesign(content: unknown, workspaceId: string): DesignError 
 /**
  * El HTML limpio (ADR-190, `mail-sanitize.ts`): parser y listas blancas. Al
  * guardar se pasa el espacio, y solo valen sus imágenes; al montar el correo
- * se vuelve a limpiar lo que diga la base, con cualquier imagen de Hour.
+ * se vuelve a limpiar lo que diga la base, con cualquier imagen de Zerø Tour.
  */
 export function sanitizeDesignHtml(html: string, workspaceId?: string | null): string {
   return sanitizeMailHtml(html, { workspaceId });
@@ -205,7 +205,7 @@ export function designText(content: DesignContent): string {
 
 export interface DesignedParts {
   language: string;
-  /** El origen de la app: las imágenes de Hour (`/m/…`) se hacen absolutas con él. */
+  /** El origen de la app: las imágenes de Zerø Tour (`/m/…`) se hacen absolutas con él. */
   origin: string | null;
   preheader: string | null;
   footer: string[];
@@ -213,7 +213,7 @@ export interface DesignedParts {
 }
 
 /**
- * Lo que blinda lo que pone Hour frente a la hoja del diseño (ADR-190): un
+ * Lo que blinda lo que pone Zerø Tour frente a la hoja del diseño (ADR-190): un
  * estilo en línea con `!important` gana a cualquier `!important` de una hoja,
  * y la hoja ya solo admite propiedades de una lista (`mail-sanitize.ts`). Así
  * el pie y sus antepasados (`html`, `body`) no se pueden esconder, encoger,
@@ -223,7 +223,7 @@ const SHOWN = 'display:block!important;visibility:visible!important;opacity:1!im
 
 /**
  * MJML's reset, which the sanitizer no longer lets a design write (its sheet
- * may only name MJML's and Templatical's classes, ADR-190): Hour puts it back,
+ * may only name MJML's and Templatical's classes, ADR-190): Zerø Tour puts it back,
  * first in the head, so the design's classes still override it.
  */
 const MJML_RESET =
@@ -272,7 +272,7 @@ function footerPins(tag: string): [string, string][] {
   return pins;
 }
 
-/** Every element of the footer: its own declarations made `!important`, and pinned; its classes, Hour's. */
+/** Every element of the footer: its own declarations made `!important`, and pinned; its classes, Zerø Tour's. */
 function hardenFooter(html: string): string {
   return html.replace(/<([a-z]+)([^>]*)>/g, (whole, tag: string, attrs: string) => {
     if (!FOOT_DISPLAY[tag]) return whole;
@@ -291,8 +291,8 @@ function hardenFooter(html: string): string {
         .filter(([k]) => !named.has(k))
         .map(([k, v]) => `${k}:${v}!important`),
     ];
-    // Classes the design cannot name: the sanitizer drops any selector or class with `hour-`.
-    const rest = attrs.replace(/\sstyle="[^"]*"/, '').replace(/\sclass="m-([a-z]+)"/, ' class="hour-foot-$1"');
+    // Classes the design cannot name: the sanitizer drops any selector or class with `zerotour-`.
+    const rest = attrs.replace(/\sstyle="[^"]*"/, '').replace(/\sclass="m-([a-z]+)"/, ' class="zerotour-foot-$1"');
     return `<${tag}${rest} style="${decls.join(';')}">`;
   });
 }
@@ -301,7 +301,7 @@ function hardenFooter(html: string): string {
  * El HTML del diseño, limpio (`sanitizeDesignHtml`: un solo `<head>` y un
  * solo `<body>`, todo cerrado, sin `<` en el CSS ni en comentarios fuera de
  * los de Outlook) y con los campos ya puestos y escapados, más lo que pone
- * Hour: `lang`, imágenes absolutas, texto de previsualización y el pie como
+ * Zerø Tour: `lang`, imágenes absolutas, texto de previsualización y el pie como
  * último hijo de `<body>`, fuera de todo lo del diseño.
  */
 export function designedHtml(html: string, parts: DesignedParts): string {

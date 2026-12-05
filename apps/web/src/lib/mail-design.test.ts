@@ -35,7 +35,7 @@ const sample = content([
 ]);
 
 describe('checkDesign', () => {
-  test('un diseño con los bloques de la paleta y una imagen de Hour vale', () => {
+  test('un diseño con los bloques de la paleta y una imagen de Zerø Tour vale', () => {
     expect(checkDesign(sample, WS)).toBeNull();
   });
 
@@ -58,7 +58,7 @@ describe('checkDesign', () => {
     );
   });
 
-  test('las imágenes son de Hour y de este espacio', () => {
+  test('las imágenes son de Zerø Tour y de este espacio', () => {
     expect(checkDesign(content([{ type: 'image', src: 'https://evil.test/x.png' }]), WS)).toBe('design_image');
     expect(checkDesign(content([{ type: 'image', src: `/m/ws/${OTHER}/mail/c3c3c3c3-1x1.png` }]), WS)).toBe('design_image');
     expect(checkDesign(content([{ type: 'image', src: '' }]), WS)).toBeNull();
@@ -136,13 +136,13 @@ describe('designedHtml', () => {
   test('lang, imágenes absolutas, previsualización al principio y pie al final', () => {
     const out = designedHtml(html, {
       language: 'ca',
-      origin: 'https://hour.zerosense.studio/',
+      origin: 'https://app.zerotour.studio/',
       preheader: 'Estrenem MaMeMi',
       footer: ['Et arriba perquè…'],
       footerHtml: { why: ['Et arriba perquè…'], links: [{ label: 'Donar-te de baixa', url: 'https://h.test/u/t' }] },
     });
     expect(out).toContain('<html lang="ca" xmlns=');
-    expect(out).toContain('src="https://hour.zerosense.studio/m/ws/x/mail/a.jpg"');
+    expect(out).toContain('src="https://app.zerotour.studio/m/ws/x/mail/a.jpg"');
     expect(out.indexOf('Estrenem MaMeMi')).toBeLessThan(out.indexOf('<p>Hola</p>'));
     expect(out.indexOf('Donar-te de baixa')).toBeGreaterThan(out.indexOf('<p>Hola</p>'));
     expect(out.indexOf('Donar-te de baixa')).toBeLessThan(out.indexOf('</body>'));
@@ -191,11 +191,11 @@ describe('composeMailout con diseño (ADR-190)', () => {
   const designHtml = '<html><head></head><body><p>Hola, {nombre}:</p><p>{sala}, {hora}</p></body></html>';
   const template = mailTemplate(
     { company_name: 'MüK Cia', logo_url: null, image_url: null, image_alt: null, image_link_url: null, design_html: designHtml },
-    'https://hour.zerosense.studio',
+    'https://app.zerotour.studio',
   );
   const draft = { subject: 'Estreno', body: 'Hola, {nombre}:\n\n{sala}, {hora}', language: 'es' };
 
-  test('el HTML es el diseño con los campos escapados y el pie de Hour', () => {
+  test('el HTML es el diseño con los campos escapados y el pie de Zerø Tour', () => {
     const m = composeMailout(draft, ctx, 'https://h.test/u/t', template);
     expect(m.html).toContain('<p>Hola, Núria:</p>');
     expect(m.html).toContain('<p>Sala Hiroshima, 18:00</p>');

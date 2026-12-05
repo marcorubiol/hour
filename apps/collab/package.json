@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.0",
   "private": true,
-  "description": "Hour collab Worker — Durable Object host for y-partyserver Yjs documents (ADR-025).",
+  "description": "Zerø Tour collab Worker — Durable Object host for y-partyserver Yjs documents (ADR-025).",
   "scripts": {
     "check": "tsc --noEmit",
     "deploy": "node ../../scripts/assert-clean-tree.mjs && wrangler deploy",

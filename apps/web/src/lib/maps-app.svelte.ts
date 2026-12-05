@@ -1,6 +1,6 @@
 /**
  * The map app this device opens «Mapa» with (ADR-206). A preference of the
- * DEVICE, not of the account: it lives in localStorage (`hour_maps_app`), so
+ * DEVICE, not of the account: it lives in localStorage (`zerotour_maps_app`), so
  * it works the same on the public road sheet, where nobody is signed in, and
  * a phone with Waze and a laptop with Google keep their own.
  *
@@ -14,7 +14,7 @@
 
 import { isMapsApp, type MapsApp } from './ahora';
 
-const STORAGE_KEY = 'hour_maps_app';
+const STORAGE_KEY = 'zerotour_maps_app';
 
 export const mapsPref = $state<{ app: MapsApp | null }>({ app: null });
 

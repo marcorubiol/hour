@@ -89,8 +89,8 @@ describe('issuerFixHref', () => {
   });
 
   it('links to the space fiscal block when the issuer is missing or incomplete', () => {
-    expect(issuerFixHref(doc(none))).toBe('/h/muk-cia/settings?section=space#fiscal');
-    expect(issuerFixHref(doc(partial))).toBe('/h/muk-cia/settings?section=space#fiscal');
+    expect(issuerFixHref(doc(none))).toBe('/app/muk-cia/settings?section=space#fiscal');
+    expect(issuerFixHref(doc(partial))).toBe('/app/muk-cia/settings?section=space#fiscal');
   });
 
   it('says nothing when complete, unreadable, issued or without a space', () => {

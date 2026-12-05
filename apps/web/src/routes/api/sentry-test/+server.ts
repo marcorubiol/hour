@@ -14,5 +14,5 @@ import { error } from '@sveltejs/kit';
  */
 export const GET: RequestHandler = async () => {
   if (!dev) error(404, 'Not Found');
-  throw new Error(`Hour server smoke ${new Date().toISOString()}`);
+  throw new Error(`Zerø Tour server smoke ${new Date().toISOString()}`);
 };

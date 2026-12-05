@@ -2,7 +2,7 @@
  * The pieces of the save model (ADR-139 p7), each on its own: what counts
  * as written, which key saves, where the caret starts, a form's own words
  * under its fields, «guardado» for a moment, and the field that says a
- * native constraint in Hour's voice instead of the browser's bubble.
+ * native constraint in Zerø Tour's voice instead of the browser's bubble.
  */
 import { cleanup, fireEvent, render } from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -111,7 +111,7 @@ describe('SaveFlash', () => {
   });
 });
 
-describe('Field · a native constraint in Hour’s voice', () => {
+describe('Field · a native constraint in Zerø Tour’s voice', () => {
   it('cancels the bubble, says it under the field and clears it on typing', async () => {
     const { container } = render(Input, { id: 'need', label: 'Name', required: true });
     const input = container.querySelector<HTMLInputElement>('#need')!;

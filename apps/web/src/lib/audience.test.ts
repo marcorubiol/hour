@@ -87,9 +87,9 @@ describe('importar pide base, fuente y la declaración', () => {
 
 describe('enlaces del formulario (plan § 3.2)', () => {
   test('la URL va por clave y el iframe a /embed, con el título escapado', () => {
-    expect(formUrl('https://hour.zerosense.studio/', 'abc')).toBe('https://hour.zerosense.studio/public/audience/abc');
-    const code = embedCode('https://hour.zerosense.studio', 'abc', 'Estrenos "MüK" & más');
-    expect(code).toContain('src="https://hour.zerosense.studio/public/audience/abc/embed"');
+    expect(formUrl('https://app.zerotour.studio/', 'abc')).toBe('https://app.zerotour.studio/public/audience/abc');
+    const code = embedCode('https://app.zerotour.studio', 'abc', 'Estrenos "MüK" & más');
+    expect(code).toContain('src="https://app.zerotour.studio/public/audience/abc/embed"');
     expect(code).toContain('title="Estrenos &quot;MüK&quot; &amp; más"');
     expect(code).toContain('loading="lazy"');
   });

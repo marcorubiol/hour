@@ -25,6 +25,6 @@ export function extractAccessToken(request: Request): string | null {
   if (bearer) return bearer;
   const cookie = request.headers.get('cookie');
   if (!cookie) return null;
-  const match = cookie.match(/(?:^|;\s*)hour_at=([^;]+)/);
+  const match = cookie.match(/(?:^|;\s*)zt_at=([^;]+)/);
   return match ? decodeURIComponent(match[1]) : null;
 }

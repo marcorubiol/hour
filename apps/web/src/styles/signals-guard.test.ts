@@ -51,7 +51,7 @@ const CLASH_PIECES = new Set([
   'lib/components/planner/SeasonRows.svelte',
   'lib/components/create/CreateEventDialog.svelte',
   'lib/components/record/RecordPass.svelte',
-  'routes/h/planner/+page.svelte',
+  'routes/app/planner/+page.svelte',
 ]);
 
 const PALETTE = /var\(--(?:tone-)?(?:danger|warning|success)(?:-[a-z-]+)?\)/g;

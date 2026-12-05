@@ -52,13 +52,13 @@ const ORG_C = 'ZZZ F2 Venue C';
 const ORG_D = 'ZZZ F2 Venue D';
 const ORG_E1 = 'ZZZ F2 Venue E1';
 const ORG_E2 = 'ZZZ F2 Venue E2';
-const P5 = { name: 'ZZZ F2 Contact Moves', email: 'zzz-f2-moves@hour.test' };
+const P5 = { name: 'ZZZ F2 Contact Moves', email: 'zzz-f2-moves@zerotour.test' };
 const SOLO_NAME = 'ZZZ F2 Solo Programmer';
-const SOLO_EMAIL = 'zzz-f2-solo@hour.test';
-const P1 = { name: 'ZZZ F2 Contact One', email: 'zzz-f2-one@hour.test' };
-const P2 = { name: 'ZZZ F2 Contact Two', email: 'zzz-f2-two@hour.test' };
-const P3 = { name: 'ZZZ F2 Contact Old', email: 'zzz-f2-old@hour.test' };
-const P4 = { name: 'ZZZ F2 Contact Main', email: 'zzz-f2-main@hour.test' };
+const SOLO_EMAIL = 'zzz-f2-solo@zerotour.test';
+const P1 = { name: 'ZZZ F2 Contact One', email: 'zzz-f2-one@zerotour.test' };
+const P2 = { name: 'ZZZ F2 Contact Two', email: 'zzz-f2-two@zerotour.test' };
+const P3 = { name: 'ZZZ F2 Contact Old', email: 'zzz-f2-old@zerotour.test' };
+const P4 = { name: 'ZZZ F2 Contact Main', email: 'zzz-f2-main@zerotour.test' };
 const FAKE_SEALED = 'v1.zzzzzzzzzzzzzzzz.zzzzzzzzzzzzzzzzzzzz';
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
@@ -329,7 +329,7 @@ describe.skipIf(!envReady())('conversation with the venue (ADR-102, fase 2)', ()
     expect(c.status, c.error).toBe(200);
     const conv = one(c.data)!.id;
     made.add(conv);
-    const email = 'zzz-f2-inline@hour.test';
+    const email = 'zzz-f2-inline@zerotour.test';
     const r = await pgRpc<{ person_id: string; is_primary: boolean; until: string | null }>('add_conversation_contact', jwt, {
       p_conversation_id: conv,
       p_full_name: 'ZZZ F2 Inline',
@@ -438,7 +438,7 @@ describe.skipIf(!envReady())('conversation with the venue (ADR-102, fase 2)', ()
       direction: 'inbound',
       subject: `F2 ${id}`,
       from,
-      to: ['zzz-f2-box@hour.test'],
+      to: ['zzz-f2-box@zerotour.test'],
       cc: [],
       counterparts: [from],
       body: `Body ${id}`,
@@ -487,7 +487,7 @@ describe.skipIf(!envReady())('conversation with the venue (ADR-102, fase 2)', ()
           p_workspace_id: workspaceId,
           p_scope: 'workspace',
           p_provider: 'google',
-          p_address: `zzz-f2-box-${suffix}@hour.test`,
+          p_address: `zzz-f2-box-${suffix}@zerotour.test`,
           p_refresh_token_ciphertext: FAKE_SEALED,
         });
         expect(c.status, c.error).toBe(200);
@@ -634,7 +634,7 @@ describe.skipIf(!envReady())('conversation with the venue (ADR-102, fase 2)', ()
       const after = await serviceRpc<string[]>('mail_deferred_ready', { p_account_id: boxB });
       expect(after.data).not.toContain(`${RUN}-early`);
       // Un correo sin hilo de alguien que nunca fue contacto no espera: no vuelve.
-      expect((await ingest(boxB, msg('stranger', 'zzz-f2-nobody@hour.test', noonUtc(-1), { in_reply_to: orig }))).data).toBe(0);
+      expect((await ingest(boxB, msg('stranger', 'zzz-f2-nobody@zerotour.test', noonUtc(-1), { in_reply_to: orig }))).data).toBe(0);
       expect((await serviceRpc<string[]>('mail_deferred_ready', { p_account_id: boxB })).data).not.toContain(`${RUN}-stranger`);
     });
 

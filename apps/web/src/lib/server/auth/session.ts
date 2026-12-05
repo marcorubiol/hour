@@ -10,10 +10,10 @@
  * caps an XSS steal at ≤1 h instead of a permanent session.
  *
  * Cookie contract:
- *   hour_at — access token. Path=/, Max-Age = the token's own expiry, so
+ *   zt_at — access token. Path=/, Max-Age = the token's own expiry, so
  *             an expired session reads as "no cookie" and every consumer
  *             converges on the same 401 → refresh → retry path.
- *   hour_rt — refresh token. Path=/api/auth (only the auth endpoints ever
+ *   zt_rt — refresh token. Path=/api/auth (only the auth endpoints ever
  *             see it on the wire), 60-day window, rotated on every refresh.
  * Both: HttpOnly, SameSite=Strict, Secure outside vite dev.
  */
@@ -24,8 +24,8 @@ import { refreshGrant, userFromClaims } from './supabase';
 import { decodeJwtPayload } from './token';
 import type { SessionEnv, SessionUser, TokenGrant } from './types';
 
-export const ACCESS_COOKIE = 'hour_at';
-const REFRESH_COOKIE = 'hour_rt';
+export const ACCESS_COOKIE = 'zt_at';
+const REFRESH_COOKIE = 'zt_rt';
 const REFRESH_COOKIE_PATH = '/api/auth';
 const REFRESH_MAX_AGE = 60 * 60 * 24 * 60; // 60 days
 

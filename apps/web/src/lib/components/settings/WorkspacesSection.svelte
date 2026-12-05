@@ -432,7 +432,7 @@
         {#each aliasRequests as r (r.id)}
           <div class="set-alias">
             <div class="set-alias__what">
-              <span class="set-alias__url">/h/{r.alias}</span>
+              <span class="set-alias__url">/app/{r.alias}</span>
               <span class="set-alias__ws"
                 >{t('settings.alias_for', locale, { space: spaceName(r.workspace_name) })}</span
               >

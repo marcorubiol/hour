@@ -5,7 +5,7 @@
  * The answers of the app (the day's sheet, the trip, the hotel) already live
  * on the device (ADR-144, `offline/query-cache.ts`); this keeps the files they
  * point at, which the server never lets a cache hold (`no-store`): the
- * tickets of the legs (ADR-291). In the Cache Storage `hour-pocket`, under
+ * tickets of the legs (ADR-291). In the Cache Storage `zerotour-pocket`, under
  * the file's own address, so the service worker can answer that address
  * without a network (`vite.config.ts`), and the page can draw it itself where
  * there is no worker.
@@ -23,7 +23,7 @@ import { SvelteSet } from 'svelte/reactivity';
 import { automatedWithoutOptIn, cacheEpoch } from '$lib/offline/query-cache';
 import { pocketDrops, type PocketEntry } from '$lib/tickets';
 
-export const POCKET_CACHE = 'hour-pocket';
+export const POCKET_CACHE = 'zerotour-pocket';
 const DAY_HEADER = 'x-pocket-day';
 const AT_HEADER = 'x-pocket-at';
 

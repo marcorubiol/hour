@@ -163,7 +163,7 @@ test.describe('date edit path (task 15)', () => {
   test.afterAll(async ({ browser }) => {
     if (!created) return;
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await page.evaluate((id) => fetch(`/api/dates/${id}`, { method: 'DELETE' }), created.id);
     await page.close();
   });
@@ -172,7 +172,7 @@ test.describe('date edit path (task 15)', () => {
     test.setTimeout(90_000);
 
     // Land on a real page first so the relative fetch resolves an origin.
-    await page.goto(`/h/planner?view=month&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
 
@@ -188,7 +188,7 @@ test.describe('date edit path (task 15)', () => {
 
     // THE MONTH IN A STRIP (ADR-332 § 3): the lane draws, the day opens under
     // its week (ADR-253), and the date opens from its box in the open day.
-    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     // The title is said under the row's phrase, inside the row, not inside its door (ADR-342).
     const chip = page
@@ -219,7 +219,7 @@ test.describe('date edit path (task 15)', () => {
 
     // And the month shows the edit after a fresh load, not just the API: the
     // day still open under its week says the new title (ADR-332 § 3).
-    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(
       page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('day-open-row').filter({ hasText: edited }).locator('a'),
@@ -239,7 +239,7 @@ test.describe('date edit path (task 15)', () => {
     // only place that draws this object: since ADR-096 the rail's pulse draws
     // a slip too, and this spec's fixture date IS what is next for as long as
     // it exists (strict mode died of two on 2026-08-27).
-    await page.goto(`/h/planner?view=agenda&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=agenda&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     const diary = page.locator('main');
     const open = diary.locator(`[data-testid="day-open"][data-day="${day}"]`);
@@ -286,7 +286,7 @@ test.describe('date edit path (task 15)', () => {
     page,
   }) => {
     test.setTimeout(90_000);
-    await page.goto(`/h/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
+    await page.goto(`/app/planner?view=month&d=${day}&scope=${FIXTURE_SPACE_TOKEN}`);
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
 

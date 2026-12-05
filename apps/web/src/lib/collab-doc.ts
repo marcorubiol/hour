@@ -98,7 +98,7 @@ export function openCollabDoc(table: CollabTable, id: string): CollabDoc {
 
 function connect(table: CollabTable, id: string): Connection {
   const doc = new Y.Doc();
-  const idb = new IndexeddbPersistence(`hour-collab-${table}-${id}`, doc);
+  const idb = new IndexeddbPersistence(`zerotour-collab-${table}-${id}`, doc);
 
   // With `prefix`, YProvider uses it as the FULL path (the room only
   // names the BroadcastChannel) — so the target id goes in the prefix.

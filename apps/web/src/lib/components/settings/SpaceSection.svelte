@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * What the space decides for everyone in it (ADR-156, folding ADR-128 § 2's
-   * trade and ADR-099's privacy default): how Hour names things, and whether
+   * trade and ADR-099's privacy default): how Zerø Tour names things, and whether
    * new conversations are born private. The old `?section=privacy` and
    * `?section=languages` land here (`sectionFrom`). An admin changes them;
    * the rest see them. Also who bills (ADR-168): the space's issuer fiscal

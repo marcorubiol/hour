@@ -1,7 +1,7 @@
 /**
  * Realtime channel naming — keep the format in one place so subscribers and
  * publishers can't drift. Channel names are opaque strings to Supabase
- * Realtime; the convention is purely Hour's. See D-PRE-06.
+ * Realtime; the convention is purely Zerø Tour's. See D-PRE-06.
  *
  * The `:` separator is conventional in Supabase docs and unambiguous because
  * UUIDs (the IDs we pass) never contain `:`.

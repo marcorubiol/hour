@@ -12,7 +12,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 async function openApp(page: Page) {
   // ADR-067: the Planner lens is space-less (scope rides in pins/?scope=).
-  await page.goto('/h/planner');
+  await page.goto('/app/planner');
 }
 
 /**
@@ -52,7 +52,7 @@ test.describe('performance write path', () => {
     const day = runDay();
     const venue = `E2E Venue ${Date.now()}`;
 
-    await page.goto('/h/planner?view=month'); // ADR-067: lens is space-less; month, the grid
+    await page.goto('/app/planner?view=month'); // ADR-067: lens is space-less; month, the grid
     await waitForLoaded(page);
     await expect(page.locator('.cal__grid')).toBeVisible();
 
@@ -78,9 +78,9 @@ test.describe('performance write path', () => {
     // Adding stays on the Planner (it used to jump to the page); the notice
     // offers the way there.
     await expect(dialog).toBeHidden({ timeout: 10_000 });
-    await expect(page).toHaveURL(/\/h\/planner/);
+    await expect(page).toHaveURL(/\/app\/planner/);
     await page.locator('.toast').getByRole('button', { name: 'Open', exact: true }).click();
-    await page.waitForURL(/\/h\/playwright\/performance\/e2e-venue-/);
+    await page.waitForURL(/\/app\/playwright\/performance\/e2e-venue-/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(venue);
 
     // Status: proposed → confirmed via the status menu.
@@ -131,7 +131,7 @@ test.describe('performance write path', () => {
     await expect(page.locator('.hours')).toContainText('11h', { timeout: 10_000 });
 
     // The gig shows up on its calendar day.
-    await page.goto('/h/planner?view=month'); // ADR-067: lens is space-less; month, the grid
+    await page.goto('/app/planner?view=month'); // ADR-067: lens is space-less; month, the grid
     // Navigate to the right month (2032 — click next until the chip shows,
     // bounded). Cheaper: assert via API that the row exists with the data.
     const raw = await page.evaluate(
@@ -235,7 +235,7 @@ test.describe('performance write path', () => {
     // Delete the first one through the UI: the foot's verb → confirm
     // dialog → lands on the planner.
     const first = fixture.items[0];
-    await page.goto(`/h/playwright/performance/${first.slug ?? first.id}`);
+    await page.goto(`/app/playwright/performance/${first.slug ?? first.id}`);
     await waitForLoaded(page);
     // ADR-213: no «Edit details»; «Delete performance…» sits at the foot.
     await page.getByTestId('perf-foot').getByRole('button', { name: 'Delete performance…' }).click();
@@ -244,7 +244,7 @@ test.describe('performance write path', () => {
       .filter({ hasText: 'There is no undo from the app.' });
     await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
     // ADR-067: delete returns to the space-less Planner lens.
-    await page.waitForURL(/\/h\/planner/, { timeout: 15_000 });
+    await page.waitForURL(/\/app\/planner/, { timeout: 15_000 });
 
     // Sweep the remainder — still workspace + prefix scoped, never touching
     // any workspace but `playwright`.
@@ -284,7 +284,7 @@ test.describe('the quick add marks what it made (ADR-139 p7)', () => {
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
-    await page.goto('/h/planner?view=month');
+    await page.goto('/app/planner?view=month');
     await waitForLoaded(page);
     await page.locator('button.cal__add').click();
     const dialog = page.locator('dialog[open]');

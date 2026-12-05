@@ -6,7 +6,7 @@
    * open; on success invalidates ['workspaces'] so the masthead + rail
    * repaint in place (no navigation — you stay on the portada).
    *
-   * No discipline (tarea 135): the trade in Ajustes says how Hour speaks, and
+   * No discipline (tarea 135): the trade in Ajustes says how Zerø Tour speaks, and
    * the `domain` column stays in the base, unread. Absent keys are left
    * untouched by the RPC, so a stored one survives. Nor the hold convention
    * (tarea 140): «Opciones por orden» lives in Ajustes, under the trade.
@@ -226,7 +226,7 @@
   <div class="ews__address">
     <span class="eyebrow">{t('workspace.web_address', locale)}</span>
     <p class="ews__address-current">
-      <span class="ews__address-url">/h/{workspace?.slug}</span>
+      <span class="ews__address-url">/app/{workspace?.slug}</span>
       {#if workspace?.alias}
         <span class="ews__address-alias">{t('workspace.alias_current', locale, { alias: workspace.alias })}</span>
       {/if}

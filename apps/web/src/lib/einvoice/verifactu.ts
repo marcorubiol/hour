@@ -7,7 +7,7 @@
  *     especificación de la AEAT está en `verifactu.test.ts`.
  *   · `qrUrl`: la URL del código QR que toda factura de un sistema de
  *     facturación lleva arriba en su primera página (Orden HAC/1177/2024).
- *     Mientras Hour no envía los registros, la de la modalidad «No
+ *     Mientras Zerø Tour no envía los registros, la de la modalidad «No
  *     VERI*FACTU» y sin la leyenda «VERI*FACTU», que solo puede llevar una
  *     factura cuyo registro se ha enviado.
  *   · `qrModules`: la matriz del QR (corrección de errores M), para dibujarla
@@ -77,7 +77,7 @@ export interface QrFields {
   number: string;
   issuedOn: string;
   total: number;
-  /** true cuando Hour envíe los registros a la AEAT. */
+  /** true cuando Zerø Tour envíe los registros a la AEAT. */
   sent?: boolean;
 }
 

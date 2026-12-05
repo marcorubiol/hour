@@ -457,7 +457,7 @@ const SOURCES = [
     key: 'basilic', name: 'Base des lieux et équipements culturels (Basilic)', publisher: 'Ministère de la Culture (DEPS)',
     license: 'Licence Ouverte 2.0', license_url: 'https://www.etalab.gouv.fr/licence-ouverte-open-licence/',
     source_url: 'https://www.data.gouv.fr/datasets/base-des-lieux-et-equipements-culturels-basilic',
-    attribution: 'Ministère de la Culture, Base des lieux et équipements culturels (Basilic), data.gouv.fr. Données modifiées par Hour : sélection des lieux de spectacle, fusion des doublons.',
+    attribution: 'Ministère de la Culture, Base des lieux et équipements culturels (Basilic), data.gouv.fr. Données modifiées par Zerø Tour : sélection des lieux de spectacle, fusion des doublons.',
   },
   {
     key: 'gencat', name: 'Equipaments culturals de Catalunya', publisher: 'Generalitat de Catalunya, Departament de Cultura',

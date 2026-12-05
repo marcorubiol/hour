@@ -96,7 +96,7 @@
       await queryClient.invalidateQueries({ queryKey: ['projects', { status: 'active' }] });
       await queryClient.refetchQueries({ queryKey: ['projects', { status: 'active' }] });
       const wsSlug = workspaces.find((w) => w.id === project.workspace_id)?.slug;
-      const href = wsSlug ? `/h/${wsSlug}/project/${project.slug}/` : null;
+      const href = wsSlug ? `/app/${wsSlug}/project/${project.slug}/` : null;
       // Said before close() lets go of the chosen space, in its trade.
       const message = tr('project.created');
       close();

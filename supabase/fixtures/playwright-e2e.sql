@@ -1,6 +1,6 @@
 -- Lo que el espacio `playwright` de producción tenía y la base local de las
 -- suites no (_tasks.md § 195). Desde el 30-11 el E2E corre contra
--- `hour-suites`, rehecha en cada `pnpm test:db`; estos specs se saltaban o
+-- `zerotour-suites`, rehecha en cada `pnpm test:db`; estos specs se saltaban o
 -- caían por falta de datos, no por el código.
 --
 -- SOLO LOCAL: lo carga `scripts/test-db.mjs` después de `staging.sql` y
@@ -10,7 +10,7 @@
 -- `zzz-difusion`, NO en `zzz-e2e-collab`: `limited-role.test.ts` toma la
 -- primera función y el primer bolo de `zzz-e2e-collab` sin orden, y
 -- `hardening.test.ts` el primer bolo de ese proyecto; una fila más ahí
--- cambiaría a cuál apuntan. `limited@hour.test` no tiene acceso a
+-- cambiaría a cuál apuntan. `limited@zerotour.test` no tiene acceso a
 -- `zzz-difusion`, así que tampoco cambia lo que ve.
 --
 -- Las fechas se calculan al cargar (`current_date`): la base se rehace en cada
@@ -23,7 +23,7 @@ begin
   if not exists (select 1 from public.workspace where id = '20000000-0000-4000-8000-000000000001' and deleted_at is null) then
     raise exception 'staging.sql must be loaded before playwright-e2e.sql';
   end if;
-  if not exists (select 1 from public.project where id = md5('hour-playwright-difusion-project')::uuid and deleted_at is null) then
+  if not exists (select 1 from public.project where id = md5('zerotour-playwright-difusion-project')::uuid and deleted_at is null) then
     raise exception 'playwright-difusion.sql must be loaded before playwright-e2e.sql';
   end if;
 end
@@ -39,7 +39,7 @@ values (
   'ZZZ E2E Venue',
   'Testville',
   'zzz-e2e-venue',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 )
 on conflict (id) do update
 set name = excluded.name, city = excluded.city, updated_at = now(), deleted_at = null;
@@ -55,7 +55,7 @@ values (
   'ZZZ E2E Modules',
   'campaign',
   'zzz-e2e-modules',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 )
 on conflict (id) do update
 set name = excluded.name, kind = excluded.kind, slug = excluded.slug, updated_at = now(), deleted_at = null;
@@ -72,13 +72,13 @@ insert into public.bolo (
 values (
   '71000000-0000-4000-8000-000000000011',
   '20000000-0000-4000-8000-000000000001',
-  md5('hour-playwright-difusion-project')::uuid,
-  md5('hour-playwright-difusion-line')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-line')::uuid,
   'ZZZ E2E Agenda Teatre',
   'confirmed',
   1800.00,
   'EUR',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 )
 on conflict (id) do update
 set venue_name = excluded.venue_name, status = excluded.status,
@@ -92,15 +92,15 @@ insert into public.performance (
 values (
   '70000000-0000-4000-8000-000000000011',
   '20000000-0000-4000-8000-000000000001',
-  md5('hour-playwright-difusion-project')::uuid,
-  md5('hour-playwright-difusion-line')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-line')::uuid,
   '71000000-0000-4000-8000-000000000011',
   current_date + 2,
   'ZZZ E2E Agenda Teatre',
   'Girona',
   'ES',
   'confirmed',
-  (select id from auth.users where email = 'playwright@hour.test'),
+  (select id from auth.users where email = 'playwright@zerotour.test'),
   'zzz-e2e-agenda-1'
 )
 on conflict (id) do update
@@ -114,8 +114,8 @@ insert into public.date (
 values (
   '72000000-0000-4000-8000-000000000011',
   '20000000-0000-4000-8000-000000000001',
-  md5('hour-playwright-difusion-project')::uuid,
-  md5('hour-playwright-difusion-line')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-line')::uuid,
   '70000000-0000-4000-8000-000000000011',
   'rehearsal',
   'confirmed',
@@ -124,7 +124,7 @@ values (
   ((current_date + 1)::timestamp + time '14:00') at time zone 'Europe/Madrid',
   'Girona',
   'ES',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 )
 on conflict (id) do update
 set starts_at = excluded.starts_at, ends_at = excluded.ends_at,
@@ -141,8 +141,8 @@ insert into public.date (
 values (
   '72000000-0000-4000-8000-000000000012',
   '20000000-0000-4000-8000-000000000001',
-  md5('hour-playwright-difusion-project')::uuid,
-  md5('hour-playwright-difusion-line')::uuid,
+  md5('zerotour-playwright-difusion-project')::uuid,
+  md5('zerotour-playwright-difusion-line')::uuid,
   'press',
   'confirmed',
   'ZZZ E2E Prensa',
@@ -150,7 +150,7 @@ values (
   (date_trunc('month', current_date)::date + case when extract(day from current_date) = 15 then 13 else 14 end + time '12:30') at time zone 'Europe/Madrid',
   'Girona',
   'ES',
-  (select id from auth.users where email = 'playwright@hour.test')
+  (select id from auth.users where email = 'playwright@zerotour.test')
 )
 on conflict (id) do update
 set starts_at = excluded.starts_at, ends_at = excluded.ends_at, status = excluded.status,

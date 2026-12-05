@@ -64,7 +64,7 @@ export default defineConfig(({ mode }) => {
       // its own plugin, and merging chunks into SSR `+server.ts` entries adds
       // synthetic re-exports that trip SvelteKit's endpoint export validator.
       !process.env.VITEST && {
-        name: 'hour-client-min-chunk-size',
+        name: 'zerotour-client-min-chunk-size',
         // TEMPLATICAL IS NOT A SINK (30-11). The merge above only joins a
         // small chunk into one without side effects, and in this build the
         // only such chunks were the mail editor's (its locales and helpers):
@@ -123,8 +123,8 @@ export default defineConfig(({ mode }) => {
           registerType: 'autoUpdate',
           injectRegister: false,
           // SvelteKit builds with a relative Vite base ('./'), so without this
-          // the client registers './sw.js' with scope './': on /h/<space>/…
-          // that asks for /h/<space>/sw.js and the Worker logs a 404.
+          // the client registers './sw.js' with scope './': on /app/<space>/…
+          // that asks for /app/<space>/sw.js and the Worker logs a 404.
           base: '/',
           // SW disabled in `pnpm dev`: an active dev SW precaches the
           // /offline page and serves it stuck whenever the dev server
@@ -137,15 +137,15 @@ export default defineConfig(({ mode }) => {
             type: 'module',
           },
           manifest: {
-            name: 'hour',
-            short_name: 'hour',
+            name: 'Zerø Tour',
+            short_name: 'Zerø Tour',
             description: 'Gestión de compañías de artes en vivo: todo junto, hora a hora.',
             lang: 'es',
             theme_color: '#f7f5ef',
             // The launch screen: the colour of the page and the boot skeleton.
             background_color: '#f7f5ef',
             display: 'standalone',
-            start_url: '/h/today',
+            start_url: '/app/today',
             scope: '/',
             icons: [
               {
@@ -196,7 +196,7 @@ export default defineConfig(({ mode }) => {
             runtimeCaching: [
               // THE POCKET (G5, ADR-292): a private file (a leg's ticket) is
               // never cached by the network (`no-store`). The page keeps the
-              // ones it wants for a day without a signal in `hour-pocket`
+              // ones it wants for a day without a signal in `zerotour-pocket`
               // ($lib/pocket.svelte.ts); without a network, the worker
               // answers the file's own address from there, so a tap on the
               // ticket opens it in the basement too. Online, always the server.
@@ -208,7 +208,7 @@ export default defineConfig(({ mode }) => {
                   plugins: [
                     {
                       handlerDidError: async ({ request }: { request: Request }) => {
-                        const cache = await caches.open('hour-pocket');
+                        const cache = await caches.open('zerotour-pocket');
                         return (await cache.match(request.url, { ignoreSearch: true })) ?? Response.error();
                       },
                     },
@@ -229,7 +229,7 @@ export default defineConfig(({ mode }) => {
                 },
               },
               // The app's own shell opens from the device (20-11-2026): `/`
-              // (an empty page that forwards to Hoy) and the /h frame
+              // (an empty page that forwards to Hoy) and the /app frame
               // (client-rendered, the same for everyone). Network-first made
               // every open wait for a round trip to the Worker, three seconds
               // on a phone whose radio was asleep, before a single pixel. A
@@ -239,7 +239,7 @@ export default defineConfig(({ mode }) => {
               // the server and stays network-first below.
               {
                 urlPattern: ({ request, url }: { request: Request; url: URL }) =>
-                  request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/h' || url.pathname.startsWith('/h/')),
+                  request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/app' || url.pathname.startsWith('/app/')),
                 // Stale-while-revalidate again (20-11, 12:04): network-first
                 // cost a blank 3-4 s on every cold open. What broke the first
                 // time (11:14: the saved page named code a later deploy had
@@ -342,7 +342,7 @@ export default defineConfig(({ mode }) => {
         },
         {
           // RLS regression suite — integration tests that hit the live
-          // hour-phase0 Supabase project. Excluded from default `test:unit`
+          // zerotour-dev Supabase project. Excluded from default `test:unit`
           // run; use `pnpm test:rls` (or `vitest run --project rls`).
           // Reads env vars set by .env.test (sourced by the caller). Tests
           // self-skip when those env vars are missing.

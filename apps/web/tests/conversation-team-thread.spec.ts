@@ -36,7 +36,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?$/, { timeout: 60_000 });
+  await page.waitForURL(/\/app\/today\/?$/, { timeout: 60_000 });
 }
 
 test.describe('el hilo del equipo de una conversación (ADR-106)', () => {
@@ -102,7 +102,7 @@ test.describe('el hilo del equipo de una conversación (ADR-106)', () => {
     const page = await context.newPage();
     await signIn(page, LIMITED_EMAIL!, LIMITED_PASSWORD!);
 
-    await page.goto(`/h/playwright/conversation/${conversationId}`);
+    await page.goto(`/app/playwright/conversation/${conversationId}`);
     // Un solo campo al pie (punto 110): «Equipo» es uno de sus destinos (ADR-184).
     const composer = page.getByTestId('thread-composer');
     await expect(composer).toBeVisible({ timeout: 30_000 });
@@ -130,7 +130,7 @@ test.describe('el hilo del equipo de una conversación (ADR-106)', () => {
   test('el admin lo ve en el hilo, intercalado, marcado y nuevo', async ({ page }) => {
     test.setTimeout(60_000);
     test.skip(!messageId, 'needs the message of the previous test');
-    await page.goto(`/h/playwright/conversation/${conversationId}`);
+    await page.goto(`/app/playwright/conversation/${conversationId}`);
     const flow = page.getByTestId('conversation-thread');
     const msg = flow.locator('.msg--note', { hasText: BODY });
     await expect(msg).toBeVisible({ timeout: 30_000 });
@@ -147,7 +147,7 @@ test.describe('el hilo del equipo de una conversación (ADR-106)', () => {
     try {
       const page = await context.newPage();
       await signIn(page, LIMITED_EMAIL!, LIMITED_PASSWORD!);
-      await page.goto(`/h/playwright/conversation/${conversationId}`);
+      await page.goto(`/app/playwright/conversation/${conversationId}`);
       // La ficha dice que no la encuentra: ni título ni hilo.
       await expect(page.locator('section.conv [data-testid="record-state"]')).toBeVisible({ timeout: 30_000 });
       await expect(page.locator('.chat__head')).toHaveCount(0);

@@ -64,7 +64,7 @@
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] });
       await queryClient.refetchQueries({ queryKey: ['workspaces'] });
       close();
-      await goto(`/h/${workspace.slug}/`);
+      await goto(`/app/${workspace.slug}/`);
     },
     onError: (err) => {
       addToast({
