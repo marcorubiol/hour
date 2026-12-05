@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage 3 — load staging/02_enriched.jsonl into Supabase `hour-phase0`.
+"""Stage 3 — load staging/02_enriched.jsonl into Supabase `zerotour-dev`.
 
 Adapted 2026-04-19 to **reset v2**: no `project.type` column (ADR-007),
 no `tag` / `tagging` tables (deferred to Phase 0.5), `conversation.status`
@@ -14,12 +14,12 @@ Config:
         SUPABASE_URL               = https://<project-ref>.supabase.co
         SUPABASE_SERVICE_ROLE_KEY  = eyJ...
     Optional (with defaults):
-        HOUR_WORKSPACE_SLUG = marco-rubiol
-        HOUR_WORKSPACE_NAME = Marco Rubiol
-        HOUR_PROJECT_SLUG   = mamemi
-        HOUR_PROJECT_NAME   = MaMeMi
-        HOUR_SEASON         = 2026-27
-        HOUR_OWNER_EMAIL    = marcorubiol@gmail.com  (resolves conversation.created_by)
+        ZEROTOUR_WORKSPACE_SLUG = marco-rubiol
+        ZEROTOUR_WORKSPACE_NAME = Marco Rubiol
+        ZEROTOUR_PROJECT_SLUG   = mamemi
+        ZEROTOUR_PROJECT_NAME   = MaMeMi
+        ZEROTOUR_SEASON         = 2026-27
+        ZEROTOUR_OWNER_EMAIL    = marcorubiol@gmail.com  (resolves conversation.created_by)
 
 Flags:
     --dry-run          : show counts + a sample of each operation without writing.
@@ -32,7 +32,7 @@ What it does:
        The INSERT fires `workspace_seed_roles` in cascade, seeding 15 rows
        in `workspace_role`.
     2. Ensure `project` row exists (mamemi, status=active). No `type` column.
-    3. Resolve the owner user from HOUR_OWNER_EMAIL. If absent:
+    3. Resolve the owner user from ZEROTOUR_OWNER_EMAIL. If absent:
          - Load persons only (person.created_by is nullable).
          - Skip conversations.
          - Exit with a clear warning.
@@ -70,7 +70,7 @@ from typing import Any, Optional
 # Paths
 # ---------------------------------------------------------------------------
 SCRIPT_DIR = Path(__file__).resolve().parent
-REPO_ROOT = SCRIPT_DIR.parent.parent                   # 03_AGENCY/Hour/
+REPO_ROOT = SCRIPT_DIR.parent.parent                   # 03_AGENCY/Zerø Tour/
 ENRICHED_PATH = SCRIPT_DIR / "staging" / "02_enriched.jsonl"
 ENV_PATH = REPO_ROOT / ".env"
 
@@ -364,7 +364,7 @@ def ensure_conversation(
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Stage 3 loader for Hour import pipeline")
+    ap = argparse.ArgumentParser(description="Stage 3 loader for Zerø Tour import pipeline")
     ap.add_argument("--dry-run", action="store_true",
                     help="Show what would happen without writing to the DB.")
     ap.add_argument("--limit", type=int, default=None,
@@ -386,12 +386,12 @@ def main() -> None:
             "ERROR: SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set.\n"
             f"       Drop them into {ENV_PATH} (gitignored) or export them."
         )
-    workspace_slug = env.get("HOUR_WORKSPACE_SLUG") or "marco-rubiol"
-    workspace_name = env.get("HOUR_WORKSPACE_NAME") or "Marco Rubiol"
-    project_slug   = env.get("HOUR_PROJECT_SLUG")   or "mamemi"
-    project_name   = env.get("HOUR_PROJECT_NAME")   or "MaMeMi"
-    season         = env.get("HOUR_SEASON")         or "2026-27"
-    owner_email    = env.get("HOUR_OWNER_EMAIL")    or "marcorubiol@gmail.com"
+    workspace_slug = env.get("ZEROTOUR_WORKSPACE_SLUG") or "marco-rubiol"
+    workspace_name = env.get("ZEROTOUR_WORKSPACE_NAME") or "Marco Rubiol"
+    project_slug   = env.get("ZEROTOUR_PROJECT_SLUG")   or "mamemi"
+    project_name   = env.get("ZEROTOUR_PROJECT_NAME")   or "MaMeMi"
+    season         = env.get("ZEROTOUR_SEASON")         or "2026-27"
+    owner_email    = env.get("ZEROTOUR_OWNER_EMAIL")    or "marcorubiol@gmail.com"
 
     sb = Supabase(url, key)
     mode = "DRY-RUN" if args.dry_run else "LIVE"

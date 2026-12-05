@@ -1,4 +1,4 @@
-# Hour: reglas del sistema base
+# Zerø Tour: reglas del sistema base
 
 > Momento 1 de la tarea 147: las reglas de jerarquía y composición que salen del diseño de Hoy en el móvil (tareas 144,
 > 145 y 146, cerrado por Marco el 2026-11-13) y que valen para toda la app. La decisión y lo que enmienda: ADR-202.
@@ -62,7 +62,7 @@ cifra grande y, al lado, el día y la fecha en dos líneas. Sin la palabra «Hoy
 nada.
 El día de la semana va en la letra del reloj, recta (la cursiva es duda, regla 18), y el día y el mes debajo en la voz
 del margen; los dos puntos de la hora, un paso más tenues que las cifras (ADR-303).
-- **Por qué:** la app se llama Hour. Y para quien se dispersa, saber qué hora es sin buscarla es la primera ancla.
+- **Por qué:** para quien se dispersa, saber qué hora es sin buscarla es la primera ancla.
 - **Decisión:** 146 (2), y en la cuarta tanda (a) «la pieza de hora y fecha sin la palabra Today vale»; reloj sin ▾
   ni hoja, DECIDIDO 13-11 noche.
 
@@ -82,6 +82,9 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   segunda línea; si es la prisa de la pantalla, en ámbar y con un paso de peso («Salid en 20 min»). Ni pastilla ni
   «Salís a las…» debajo. La hoja dice la misma etiqueta que la tarjeta.
 
+El isotipo de sistema es provisional (ADR-346): `SystemMark`, clase `.zmark`, símbolo `ø` monolínea.
+El nombre de marca es «Zerø Tour» en Newsreader italic; el diseño definitivo del isotipo va aparte.
+
 ### 7. Las marcas: letras lo nuestro, caras la gente, dibujos las organizaciones. DECIDIDO (ADR-324, ADR-327 y ADR-330; antes S7, ADR-286)
 
 **El sistema (Marco, 02-12, ADR-324).** Cuatro clases y ninguna se dibuja como otra:
@@ -95,8 +98,8 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   cuadrado de la altura de las letras pintado **en tinta** por su transparencia (PNG), nunca con sus colores; sin
   símbolo, las letras. Un logo de palabra no cabe (para eso, el logo de los correos).
 - **Círculo = persona** (`Avatar`). Su foto (ADR-327: la tuya la subes tú en tu perfil; la de alguien de fuera la sube
-  el espacio a mano desde su ficha, va a su dossier y nunca a la persona portable; o una que Hour encuentra en la web y
-  el espacio elige, ADR-330: «Buscar su cara» enseña candidatas como propuestas de Hour, con la línea «Fotos encontradas
+  el espacio a mano desde su ficha, va a su dossier y nunca a la persona portable; o una que Zerø Tour encuentra en la web y
+  el espacio elige, ADR-330: «Buscar su cara» enseña candidatas como propuestas de Zerø Tour, con la línea «Fotos encontradas
   en la web; elige solo si es esa persona», y ninguna se guarda sola); sin
   foto, la cara en calma (ojos cerrados, sin boca: no supone pelo,
   piel, edad ni género, y no mira). Nunca iniciales. Quien es de casa (tú, el equipo del espacio o de un bolo) lleva el
@@ -105,9 +108,9 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
 - **Cuadrado = organización de fuera** (`ChatMonogram`): gris, con el dibujo de su tipo (`organization.kind`: sala,
   festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Un dibujo por tipo, no por
   organización. Sin logos.
-- **Sin caja = Hour:** la `h·` en azul de propuesta (ADR-322). **Lo que Hour propone es una pieza** (`Proposal`,
-  ADR-326): azul de propuesta, la `h·` delante, solo lo propuesto («h· Festival») y nunca «Aplicar»; tocarla la aplica,
-  y su nombre accesible dice «Propuesta de Hour: … Aplicar».
+- **Sin caja = Zerø Tour:** la `ø` en azul de propuesta (ADR-322). **Lo que Zerø Tour propone es una pieza** (`Proposal`,
+  ADR-326): azul de propuesta, la `ø` delante, solo lo propuesto («ø Festival») y nunca «Aplicar»; tocarla la aplica,
+  y su nombre accesible dice «Propuesta de Zerø Tour: … Aplicar».
 
 **El tono es del espectáculo y de nada más.** Ni la compañía ni la gente tienen tono; un día de una compañía en la
 Temporada se marca en tinta. **Tamaños:** las fichas bajan a 12 (mini); personas y organizaciones nunca por debajo de
@@ -172,7 +175,7 @@ S1 el tono es `--signal-urgent` y vale una vez por pantalla (regla 20).
 
 Las acciones de la pieza llena (Llamar, Mapa, Hoja) van en una fila a todo el ancho, de igual tamaño, al pie de la
 pieza. **Desde ADR-310:** una acción grande y dos pequeñas. La grande es lo que toca ahora (llamar a la sala el día de
-función, el mapa del ensayo, comer un día libre, la hora que propone Hour para un viaje sin hora, «Salimos ahora»), con
+función, el mapa del ensayo, comer un día libre, la hora que propone Zerø Tour para un viaje sin hora, «Salimos ahora»), con
 un paso más de relleno y de peso (`--surface-focus-act-lead`, `--lead-weight`); las dos pequeñas, iguales. Lo demás, en
 la ficha. Debajo, «Falta» en una línea: la primera cosa con su verbo, que se resuelve de un toque, y «+n».
 **Desde ADR-319:** las acciones son de la pieza: las mismas tres, en el mismo orden, al pie de la tarjeta y fijas al pie
@@ -293,7 +296,7 @@ su carga ni su prueba.
 | Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
 | Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
 | Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
-| Propuesto | azul suave | lo que Hour pone delante y aún no es tuyo; con la `h·`, en `Proposal` (ADR-326). Solo eso: lo que ha escrito la persona va en tinta, y un botón que abre un formulario es un botón del sistema | `--suggest-*` |
+| Propuesto | azul suave | lo que Zerø Tour pone delante y aún no es tuyo; con la `ø`, en `Proposal` (ADR-326). Solo eso: lo que ha escrito la persona va en tinta, y un botón que abre un formulario es un botón del sistema | `--suggest-*` |
 | Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
 | Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
 
@@ -326,7 +329,7 @@ grande. La guardia del móvil (`tests/mobile-guard.spec.ts`) lo mide en las lent
 
 La guarda (`lib/formats-guard.test.ts`) no deja a ningún otro fichero construir un formateador de fecha, hora o
 moneda: solo los cálculos en una configuración fija de máquina (`'en-CA'`), los números que no son dinero y lo que sale
-de Hour en la lengua de quien lo recibe (un envío, un correo citado).
+de Zerø Tour en la lengua de quien lo recibe (un envío, un correo citado).
 
 ## Contra los cinco principios (`03_AGENCY/_area-methød/code/philosophy.md`)
 
@@ -375,7 +378,7 @@ lo que el tema punk no pueda decir sin tocar un componente es una regla mal escr
 
 Cada señal tiene una marca que no es color: falta = el aro punteado (`.missing-dot`); prisa = ámbar y un paso de peso
 (`--signal-urgent-weight`); ahora = la palabra «Ahora» con un paso de peso, y en la tira la raya gruesa; propuesto = la
-`h·` de Hour (ADR-326; antes, la palabra «Propuesta»); equipo = candado y borde discontinuo (el único discontinuo); un choque dibujado en raya, su estilo
+`ø` de Zerø Tour (ADR-326; antes, la palabra «Propuesta»); equipo = candado y borde discontinuo (el único discontinuo); un choque dibujado en raya, su estilo
 de raya (`--signal-clash-style`, que un tema sin croma pone en `double`). Un tema en blanco y negro se lee igual.
 **Desde ADR-319:** «falta» lleva el aro siempre, también con prisa (el aro en ámbar y un paso más grueso, nunca un punto
 relleno), en la tarjeta y en la lista de la hoja; y un solo «ahora»: la etiqueta, el punto de la tarjeta, la parada de

@@ -99,7 +99,7 @@ saliente, una llamada o un evento de WhatsApp usan el mismo contrato de evento c
 
 | Eje | Responde a | Ejemplo |
 |---|---|---|
-| Identidad (`user_id` / `person_id`) | ¿Quién es? | La misma persona en Hour. |
+| Identidad (`user_id` / `person_id`) | ¿Quién es? | La misma persona en Zerø Tour. |
 | `membership` de espacio | ¿Puede entrar aquí? | Admin en compañía A; miembro en B. |
 | `membership` de contenedor + `membership_facet` | ¿Qué puede hacer en este proyecto, línea, bolo o función? | Coordinació en A1; Equip en un bolo de A2. |
 | Asignación operativa | ¿Qué trabajo realiza? | Reparto en una producción; crew en un bolo. |
@@ -121,7 +121,7 @@ fusionar personas por un email compartido, reciclado o mal importado.
 
 1. La compañía invita desde su ficha local.
 2. El destinatario entra o crea cuenta y verifica el mismo email.
-3. Hour muestra compañía, rol y proyecto/rol de proyecto opcionales.
+3. Zerø Tour muestra compañía, rol y proyecto/rol de proyecto opcionales.
 4. Una transacción acepta la membership y la asignación de proyecto. El claim y
    el enlace con la ficha local permanecen explícitamente fuera de este corte.
 5. Los valores locales y los compartidos permanecen separados; la UI de

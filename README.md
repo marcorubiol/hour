@@ -1,4 +1,4 @@
-# Hour
+# Zerø Tour
 
 Multi-tenant operating system for small and medium live-performing-arts teams:
 conversations, planning, production, road sheets, people, tasks and money in one
@@ -6,9 +6,9 @@ shared model.
 
 ## Status
 
-**Phase 0 — internal tool, preparing the private-beta gate.** The app is live at
-`hour.zerosense.studio`, but it is not a public SaaS and does not have self-serve
-onboarding or billing.
+**Phase 0: internal tool, preparing the private-beta gate.** No self-serve
+onboarding or billing. This branch prepares the new identity; production cutover
+has not run. See [`build/runbooks/rebrand-zero-tour.md`](build/runbooks/rebrand-zero-tour.md).
 
 The canonical current state is [`_context.md`](_context.md). The only active work
 queue is [`_tasks.md`](_tasks.md). Do not infer current status from archived
@@ -17,7 +17,7 @@ prompts, session notes or old ADR status paragraphs.
 ## Stack
 
 - SvelteKit 2 + Svelte 5 + TypeScript + Vite
-- Supabase Cloud: Postgres 17, Auth, RLS, Realtime and pgmq
+- Supabase Cloud: Postgres 17, Auth, RLS and Realtime presence
 - Cloudflare Workers, R2 and Durable Objects (`y-partyserver`)
 - pnpm monorepo, Vitest, Playwright and Sentry
 
@@ -41,7 +41,9 @@ pnpm install
 pnpm dev
 pnpm --filter web check
 pnpm --filter web test:unit
+pnpm test:db
 pnpm --filter web test:rls
+pnpm test:db:stop
 pnpm build
 ```
 
@@ -49,11 +51,14 @@ Local public configuration comes from `apps/web/.env`. Test credentials are in
 gitignored `.env.test`; runtime secrets belong in Wrangler or the operating-system
 keychain. See [`build/setup.md`](build/setup.md).
 
-## Production
+## Deployment target
 
-- App: `https://hour.zerosense.studio`
-- Worker: `hour-web`
-- Supabase: `hour-phase0` (`eu-central-1`)
+These are declarative targets, not a claim that cutover has happened.
+
+- App: `https://appzerotour.zerosense.studio`
+- Worker: `zerotour-web`
+- Supabase: ref `lqlyorlccnniybezugme` (`eu-central-1`)
+- Final app origin: `https://app.zerotour.studio` (set `PUBLIC_APP_ORIGIN`)
 - Health truth: `GET /health/live` and `GET /health/ready`
 
 Deploys require a clean tree and publish their Git SHA through `/health/live`.

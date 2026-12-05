@@ -1,4 +1,4 @@
-# Hour — Screen data spec (cold proposal)
+# Zerø Tour — Screen data spec (cold proposal)
 
 > **ACTIVE REVIEW SPEC, NOT CURRENT-STATE AUTHORITY.** Its `[now]` tags are a
 > 2026-07-17 snapshot and must be rechecked during the page-by-page review.
@@ -12,7 +12,7 @@
 > Method: every proposal measured against `structure-model.md` (lens / module / entity edit
 > surface) and the live schema (the migrations through `2026-07-17_task_entity.sql`; the old
 > `schema.sql` snapshot was deleted on 2026-10-09).
-> UI baseline: working tree 2026-07-17 (shell redesign in flight: `/h` is a greeting hall,
+> UI baseline: working tree 2026-07-17 (shell redesign in flight: `/app` is a greeting hall,
 > ScopeStrip removed, lens routes space-less per ADR-067).
 > Design checklist: `archive/2026-07-screens-inventory.md` (archived 2026-11-30); this doc owns the data dimension.
 
@@ -35,7 +35,7 @@ Per screen: **Is** (its structure-model category), **Today** (what it shows now,
 > only its future event timeline open. Treat
 > the numbered list as the input to the review, not as a current gap count.
 
-**North star, declared mid-pass (ADR-069, 2026-07-17)**: Hour exists for a proactive,
+**North star, declared mid-pass (ADR-069, 2026-07-17)**: Zerø Tour exists for a proactive,
 consent-first AI layer over this data ("gig in Paris in a month + 20 contacts usually around
 Paris → propose emailing them"). Every "should contain" below is also judged by "does this
 feed or surface that layer". It promotes gaps #1 (organizations) and #2 (conversation
@@ -93,9 +93,9 @@ hand-crafted" is universal across selling profiles).
 
 ## Shell + home
 
-### `/h` — the hall — SETTLED (S1, 2026-07-17) · SUPERSEDED by ADR-137 (2026-10-19)
+### `/app` — the hall — SETTLED (S1, 2026-07-17) · SUPERSEDED by ADR-137 (2026-10-19)
 
-> `/h` forwards to `/h/desk`: one front door. The greeting and the clock moved to the Desk header; the
+> `/app` forwards to `/app/desk`: one front door. The greeting and the clock moved to the Desk header; the
 > status sentence, the next-moment line and the day teaser were dropped (the Desk title and «Lo siguiente»
 > say the same). What follows is history.
 
@@ -103,7 +103,7 @@ hand-crafted" is universal across selling profiles).
 **Decision (review session 1)**: the **status sentence** renders statically with the
 greeting — the two-stage reveal (built 07-16, deleted by ADR-068) stays dead; Marco
 reopened it in S1 and re-rejected it knowingly. "Posa'm al dia" remains a straight door
-to `/h/desk`. Rationale: silence without information is uncertainty, not calm; a click
+to `/app/desk`. Rationale: silence without information is uncertainty, not calm; a click
 made 100% of the time is a tax, not a choice — consent gates the demand-list (Desk),
 not the awareness.
 **Contains**:
@@ -122,7 +122,7 @@ not the awareness.
   no collapse gesture exists.
 **Build**: executed; historical handoff in `build/archive/2026-07-hall-prompt.md`.
 
-### `/h/desk` — Desk
+### `/app/desk` — Desk
 
 **Is**: THE cross-concern digest (structure-model: not a lens; ranked by what needs me now;
 owns no data — a query over the concerns + tasks).
@@ -201,7 +201,7 @@ the structure-model trigger for the Work/Flow lens. Don't pre-build it.
 `build/archive/2026-07-desk-prompt.md` and
 `build/archive/2026-07-desk-design-prompt.md`.
 
-### `/h/[workspace]` — space portada
+### `/app/[workspace]` — space portada
 
 > **Moved out of S1 by Marco (2026-07-17)**: workspace + project + line review as ONE pack
 > — the containers session (R2). S1 closed the views (hall, Desk, lenses); this section's
@@ -233,7 +233,7 @@ dashboard" (stats + projects only) now that Desk is one key away?
 
 ## Lenses
 
-### `/h/planner` — Planner lens
+### `/app/planner` — Planner lens
 
 **Is**: concern-lens over time. Read/aggregate; hosts entity editors inline (option 2).
 **Naming + projections (ADR-076, 2026-07-18)**: ONE time lens in the nav, pill fixed
@@ -285,10 +285,10 @@ names surfaces).
   availability, `person.city` is their home base. The missing bridge is gap #8
   (user ↔ person link) — without it "my gigs / my conflicts / my blackout" cannot resolve.
 
-### `/h/conversations` — Conversations lens (renamed from Contacts, ADR-075 2026-07-18)
+### `/app/conversations` — Conversations lens (renamed from Contacts, ADR-075 2026-07-18)
 
 > Rename SHIPPED 2026-07-17 (ADR-075): lens Contacts → Conversations, entity `engagement`
-> → `conversation` (DB, API, client). **No 308** — the app is pre-public, so `/h/contacts`
+> → `conversation` (DB, API, client). **No 308** — the app is pre-public, so `/app/contacts`
 > was deleted, not aliased. "Contacts" survives as the book concept only (by-contact
 > toggle, person file).
 
@@ -331,7 +331,7 @@ de agrupación persiste; en móvil las filas se convierten en tarjetas.
 (`conversation-event-contract.md`): org rows, timeline, provenance and fair mode follow
 the later S2 shapes and are not represented as live UI.
 
-### `/h/books` — Money lens (ruta `/h/money` hasta ADR-119)
+### `/app/books` — Money lens (ruta `/app/money` hasta ADR-119)
 
 **Is**: concern-lens over money; gated by `read:money` (RLS-enforced via `performance_redacted`).
 **Today**: per-currency pipeline/invoiced/collected, by-line fees−expenses net,
@@ -376,7 +376,7 @@ performance; no schema change].
 
 ## Entity detail
 
-### `/h/[ws]/project/[slug]` — Project detail
+### `/app/[ws]/project/[slug]` — Project detail
 
 **Is**: entity edit surface #2 — the show's own content: name, status, about, canonical
 assets (rider, dossier), cast, poster; + its lines + scoped lenses (ADR-063: NOT a module
@@ -401,7 +401,7 @@ composition).
 - Collab notes [now].
 **Open**: Work·Assets·Team·About tabs (Shelf item) vs one long page — decide with design.
 
-### `/h/[ws]/project/[slug]/line/[line]` — Line detail
+### `/app/[ws]/project/[slug]/line/[line]` — Line detail
 
 **Is**: THE module composition surface (structure-model: modules exist only here).
 **Today**: header (name, kind glyph, status, dates, project link), kind-aware stats
@@ -439,7 +439,7 @@ not data.)
 - **Road sheets module** — Today: per-performance road sheet links [now]. Should add:
   share-status column (has public links? roles?) [db — roadsheet_share query exists].
 
-### `/h/[ws]/performance/[slug]` — Performance detail
+### `/app/[ws]/performance/[slug]` — Performance detail
 
 **Is**: entity edit surface for the gig (the atomic primitive).
 **Today**: header (venue/title, status menu, date, place), ProductionStub (venue block +
@@ -488,7 +488,7 @@ drops notes/fees/programmer entirely, no-store, robots-noindex. Print CSS.
 **Open**: per-section notes (e.g. a note visible only on the venue projection)? Adds a
 matrix dimension — only if real use asks.
 
-### `/h/[ws]/conversation/[slug]` — Conversation detail  ← the build gap
+### `/app/[ws]/conversation/[slug]` — Conversation detail  ← the build gap
 
 **Is**: entity edit surface for a conversation (difusión atom).
 **Today**: STUB — de-slugged title + back link. Fetches nothing.
@@ -509,7 +509,7 @@ matrix dimension — only if real use asks.
 **Open**: this screen is where "Comms folds in later" (ADR-056/065) will land — design the
 log entity so an email-integration later writes the same table (§ gaps #2 shape).
 
-### `/h/[ws]/person/[slug]` — Person detail
+### `/app/[ws]/person/[slug]` — Person detail
 
 **Is**: entity edit surface for a person (global entity, RLS-visible slice).
 **Today**: identity header (name, title, org text, city/country), contact block (email,

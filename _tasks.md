@@ -1,10 +1,16 @@
-# Hour — cola vigente
+# Zerø Tour — cola vigente
 
 > **ÚNICA COLA ACTIVA.** Solo lo abierto (2026-10-14). Lo cerrado, con su número de §, está en
 > `_notes/tasks-archive.md` (p. ej. § 34, el gate de schema). **Antes de proponer algo, búscalo en `CHANGELOG.md` y
 > en el archivo:** puede estar hecho.
 > Estado general y evidencia: `_context.md`. Historia: `_decisions.md` y `_notes/sessions-log.md`. Los documentos de
 > `build/archive/` no crean tareas.
+
+## Corte de identidad aprobado el 2026-12-05
+
+- [ ] Renombrado completo a Zerø Tour (ADR-346): código, migración, rutas `/app/`, origen público configurable,
+  integraciones y marca provisional. Preparado en `claude/rebrand-zero-tour`; el coordinador integra, ejecuta el gate
+  de producción y el corte de `build/runbooks/rebrand-zero-tour.md`. No se da por desplegado desde la rama.
 
 ## AHORA: mejoras validadas por Marco el 2026-11-01 (lo hecho, en `_notes/tasks-archive.md`)
 
@@ -19,7 +25,7 @@ no pide migración primero; las migraciones juntas por el gate de § 34.
 - [x] 124 tests: `tests/rls/conversation-event.test.ts` y `conversation-venue.test.ts` borran su buzón de prueba pero dejan en `playwright` los eventos `mail_sync` que crea `mail_ingest_message` (unos 10 por pasada; el 2026-11-04 se borraron 480, backup 41825313016). Que cada test borre sus eventos al acabar.
 - [x] 126 comms, dónde va cada mensaje (Marco, 2026-11-07): DISEÑO DECIDIDO, ADR-188 (sin construir salvo el correo, ADR-187); boceto https://claude.ai/artifact/HqxFwoaN5ir7tsjAqohYH5 ; un mensaje se guarda una vez y se coloca en cero o más sitios, reglas deterministas primero, «Por colocar» sólo para lo ambiguo. El ADR entra en `_decisions.md` cuando Marco lo cierre. Sin construir: comms sigue tras su portón.
 - [x] 127 (hecho 2026-11-07, ADR-187, migración 20261107100000, RLS 41/41) correo: cada correo entrante se copia hoy en todas las conversaciones donde el remitente es contacto (`mail_ingest_message`). Marco (2026-11-07): arreglarlo ya con las reglas 1 a 3 de 126 (hilo, chat atado, un solo candidato); migración por § 34.
-- [ ] Marco: hacer — pasar el número con el que la compañía habla con salas a WhatsApp Business (condición de la fase 2: coexistencia con la Cloud API). Antes: copia de chats en iCloud; luego usar la app Business unos días antes de conectar Hour. BSP recomendado: 360dialog (49 €/número/mes más tarifas de Meta), confirmar antes de pagar que la coexistencia vale para números españoles. Guía paso a paso: nota comms-capture.md del carril comms-capture (2026-11-07).
+- [ ] Marco: hacer — pasar el número con el que la compañía habla con salas a WhatsApp Business (condición de la fase 2: coexistencia con la Cloud API). Antes: copia de chats en iCloud; luego usar la app Business unos días antes de conectar Zerø Tour. BSP recomendado: 360dialog (49 €/número/mes más tarifas de Meta), confirmar antes de pagar que la coexistencia vale para números españoles. Guía paso a paso: nota comms-capture.md del carril comms-capture (2026-11-07).
 - [x] 125 buscar frente a acotar (Marco, 2026-11-05; enmienda ADR-152; hecho en ADR-178, sin E2E): hoy la barra «Buscar o saltar a un proyecto o línea…» y la píldora «Todo» abren la misma paleta vacía y las dos acotan el ámbito; ninguna salta. Como el estándar (Linear, GitHub, Notion): la barra busca de verdad y elegir un proyecto o una línea abre su ficha, con «acotar» como acción secundaria dentro de la paleta; la píldora abre la paleta como filtro, con cabecera «Ver solo…», y se dibuja como control, no como etiqueta suelta (hoy el trazo discontinuo y la cursiva la hacen parecer un estado).
 - Aparcado: 86 (responsable de tarea) hasta que entre Anouk.
 
@@ -58,8 +64,8 @@ Notas de la sesión: `build/coordination/validacion-2911.md` (fuera de git). Abi
 - [x] 187 Selector de compañía (hecho 30-11 #119 / `3a26ddce`, ADR-313): menú «qué ves» variante A con monograma doble, ficha de la isla ceñida y regla de minúsculas precisada.
 - [x] 188 Estética general de Cuentas (hecho 01-12; `books/+page.svelte`, `ResultSum.svelte`, `MoneyInvoices.svelte`, revisado por Opus): pasada editorial por tokens sin cajas, rayas superiores en tinta, cifras sans tabulares, «Ha quedado» y desglose fiscal como resta de libro de cuentas.
 - [ ] 189 Mirar lo fácil que es añadir información (Marco, «más tarde»).
-- [ ] 194 Infraestructura (Marco, 30-11; informe `research/infra/2026-11-30-coste-base-al-escalar.md`): seguir en Supabase; pasar a Pro antes de la beta (§ 9); auditoría con caducidad de 90 días y sin espacios de prueba (PR #124); las suites fuera de producción, contra la Supabase local (sin proyecto de pruebas en la nube: en Pro costaría 10 $/mes más; `hour-tests` se borra), y la beta probablemente dentro de unos seis meses; la autenticación tras una interfaz propia y sin nuevas referencias a `auth.users`, para poder migrar (Neon + Better Auth) si un día conviene.
-- [x] 195 Fixtures locales para el E2E (hecho 01-12; `supabase/fixtures/playwright-e2e.sql`, `scripts/test-db.mjs`, aviso explícito en `staging.yml` y `restore-drill.yml` tras el borrado de `hour-staging`): añadidos los datos sintéticos locales en `hour-suites` (sala, línea `ZZZ E2E Modules`, bolo/función/ensayo cercanos y prensa del mes) fuera de `zzz-e2e-collab` para mantener 100 % en verde las RLS.
+- [ ] 194 Infraestructura (Marco, 30-11; informe `research/infra/2026-11-30-coste-base-al-escalar.md`): seguir en Supabase; pasar a Pro antes de la beta (§ 9); auditoría con caducidad de 90 días y sin espacios de prueba (PR #124); las suites fuera de producción, contra la Supabase local (sin proyecto de pruebas en la nube: en Pro costaría 10 $/mes más; `zerotour-tests` se borra), y la beta probablemente dentro de unos seis meses; la autenticación tras una interfaz propia y sin nuevas referencias a `auth.users`, para poder migrar (Neon + Better Auth) si un día conviene.
+- [x] 195 Fixtures locales para el E2E (hecho 01-12; `supabase/fixtures/playwright-e2e.sql`, `scripts/test-db.mjs`, aviso explícito en `staging.yml` y `restore-drill.yml` tras el borrado de `zerotour-staging`): añadidos los datos sintéticos locales en `zerotour-suites` (sala, línea `ZZZ E2E Modules`, bolo/función/ensayo cercanos y prensa del mes) fuera de `zzz-e2e-collab` para mantener 100 % en verde las RLS.
 - [x] 193 Tarjeta v3 (hecho 30-11 `d2c88be0` + #128/#129 `52dfc674`): mismas acciones en los dos tamaños, cabeza de hoja en línea al bajar, una sola voz para el tiempo y guarda de escala de titulares.
 - [x] 192 Temas (hecho 01-12; `tokens.css`, `theme.svelte.ts`, `theme-init.js`, `AppearanceSetting.svelte` en Ajustes › Perfil): cinco temas solo por tokens (Estándar, Blanco y negro, Punk, Escena y A tu color con selector de tono `--theme-hue`), ortogonales a claro/oscuro/sistema y con `tokens-guard.test.ts` en verde.
 - [ ] 190 Día de demo en `testing` (usuario `marco@zerosense.studio`): gira de Toulouse el 29 y 30-11; borrar con
@@ -131,11 +137,11 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
 - [x] 203 (hecho en la rama `claude/marcas-fotos`, `9f6a74ad`, ADR-327; sin integrar) Subir tu foto: `user_profile.avatar_url` no tiene escritor. Subida a R2 con recorte, en Ajustes › Perfil; tu
   cara sale en la isla, el equipo y los hilos.
 - [ ] 204 (primera parte, a mano, ADR-327: `workspace_person.face_url`; segunda, las sugerencias, hecha en la rama
-  `claude/caras-sugeridas`, ADR-330; sin integrar; pide el secreto `BRAVE_SEARCH_API_KEY` en `hour-web` y la puerta de
+  `claude/caras-sugeridas`, ADR-330; sin integrar; pide el secreto `BRAVE_SEARCH_API_KEY` en `zerotour-web` y la puerta de
   la 327 en producción) La cara de la gente de fuera: a mano desde la ficha del contacto (va al dossier del espacio, nunca a la persona
   portable) y, después, sugerencias que Marco confirma (nombre y organización; nunca asignar sola: homónimos y aviso de
   datos tomados de fuentes públicas). Pide columna en `workspace_person` (migración por § 34).
-- [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Hour lo proponga por el nombre
+- [x] 205 El tipo de las organizaciones: casi todas van sin tipo y salen con la casa. Que Zerø Tour lo proponga por el nombre
   («Teatre…» sala, «Festival…» festival, «Ajuntament…» institución) y se confirme en un toque. Hecho en
   `claude/marcas-tipos` (ADR-325): `kindFromOrgName` y la propuesta azul en la conversación y en la ficha.
 - [x] 206 Mirar a 20 px los dibujos de festival y de otra compañía; redibujar si no se leen. Hecho en
@@ -154,11 +160,11 @@ casa para el equipo) y dibujos las organizaciones (un cuadrado con el dibujo de 
 Análisis de producto y 40 propuestas, validadas enteras. Orden: tanda 1 (130 a 132, en producción desde `7c100d13`, ver CHANGELOG), tanda 2 (133 a 136, en producción desde `ebf4feda`, ver CHANGELOG), tanda 3 (137 a 139,
 con boceto antes y después de la 119). Capturas de partida: espacio `playwright`, datos de test.
 
-- [x] Supabase, recuperar contraseña (132): hecho el 18-11 en el panel. La *Site URL* ya era `https://hour.zerosense.studio` y Redirect URLs ya tenía `https://hour.zerosense.studio/**`, que cubre `/login?mode=reset`. La plantilla «Reset Password» pasa al enlace con `token_hash` y a castellano. Sin probar con un correo real.
+- [x] Supabase, recuperar contraseña (132): configurado el 18-11 en el origen anterior. La plantilla «Reset Password» usa `token_hash` y castellano. El corte de identidad debe actualizar *Site URL* y *Redirect URLs* al valor de `PUBLIC_APP_ORIGIN` (`build/runbooks/rebrand-zero-tour.md`). Sin probar con un correo real.
 - [ ] Mirar en pantalla un espacio de música con «proyecto» (ADR-196, en producción desde `69ddd29d`): hoy no hay ninguno en producción, los once son de escena; cuando exista uno, o poniendo `testing` en música un rato con OK de Marco. (chat 12-11)
 - [ ] 140, resto: mirar la hoja del móvil en un iPhone real (la muesca). Lo demás, en producción desde `d9587d87` y visto en captura en las cuatro lenguas. (chat 12-11)
 - [ ] 142, resto: verlo con un espacio de música y otro de escena a la vista (el usuario de pruebas solo tiene escena; Marco puede con `testing` en música y `muk-cia`). `testing` se queda en música hasta mirar esto; después vuelve a escena (Marco, 18-11). Todo en producción desde `551206e1` (ADR-199). Sin cubrir: la escaleta montada en el Planificador y el panel rápido de identidad del mes, sin palabra neutra decidida. (chat 13-11)
-- [ ] 138, resto: ~~`db-types.ts` sin los tipos de `contact_import` y sus tres RPC~~ (regenerado el 02-12 desde `hour-suites`, incluyendo `contact_import`, `bolo_status_change`, `date_poll` y `venue_directory_proposal`); queda verlo en pantalla a escritorio y a 390 px (columnas, revisión, «+» de Conversaciones, ⌘K, historial en Ajustes). La nota de una fila con solo organización se sigue guardando en `workspace_organization.notes` y la ficha de la organización la pinta como «Nota del equipo» (Marco, 18-11, «haz todo tú» sobre la recomendación). Lo demás, en producción desde `4a8c530c` con la migración `20261113100000`. (chat 13-11)
+- [ ] 138, resto: ~~`db-types.ts` sin los tipos de `contact_import` y sus tres RPC~~ (regenerado el 02-12 desde la base local de las suites, incluyendo `contact_import`, `bolo_status_change`, `date_poll` y `venue_directory_proposal`); queda verlo en pantalla a escritorio y a 390 px (columnas, revisión, «+» de Conversaciones, ⌘K, historial en Ajustes). La nota de una fila con solo organización se sigue guardando en `workspace_organization.notes` y la ficha de la organización la pinta como «Nota del equipo» (Marco, 18-11, «haz todo tú» sobre la recomendación). Lo demás, en producción desde `4a8c530c` con la migración `20261113100000`. (chat 13-11)
 - [ ] 150, resto: medir `/api/search` en `playwright` tras la limpieza y mirar por qué escalaba así; los tests siguen dejando filas (20 personas y 8 organizaciones nuevas en un día). Hecho el 14-11 con OK de Marco y backup 43595639030: borradas 2.899 conversaciones, 2.370 personas y 2.160 organizaciones (lo borrado en blando y lo `zzz`/`E2E` de más de un día que nada vivo referenciaba); quedan 99, 1.008 y 1.009. No se tocaron las 331 personas y 424 organizaciones vivas sin ese patrón ni lo atado a reparto, envíos, invitaciones o logins. La limpieza se llevó el fixture de difusión; recargado. Antes de otro borrado por patrón, excluir los ids de `supabase/fixtures/`.
 - [x] 153 `conversation-filter-sheet:39` intermitente (arreglado 01-12): si `tagOptions`/`scopeLines` llegaban tras `Dialog.settle()`, el primer `<select>` montaba encima del foco; ahora el foco sube al primer campo mientras no haya interacción.
 - [x] 149, resto: cerrado el 01-12 (migración `20261202120000_person_rpc_readable_and_rls_initplan.sql`): `update_workspace_person` y `set_workspace_person_organization` comprueban ahora `private.workspace_person_readable_by_caller` antes de tocar o devolver la ficha (cubierto en `person-rpc-readable-and-retire-fiscal.test.ts`).
@@ -166,7 +172,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 - [ ] 146, resto: sin ver la cabecera y la marca de calma encendida en un iPhone real y en oscuro; la tira de «Lo que viene» frente al gesto de volver; la presencia con alguien más conectado; cada app de mapas abriéndose en el iPhone; el selector «Abrir mapas con» de Ajustes en catalán y francés en un teléfono real (en captura a 390 px cabe en una línea en catalán y se parte en francés, «Waze» baja a otra). Lo demás, en producción entero desde `c4257ecf` (ADR-202, 203, 204 y 205). (14-11)
 - [x] 154 `roadsheet-share:17` intermitente (endurecido el 02-12 en `roadsheet-share.spec.ts:74`: ampliado timeout de espera del botón «Copy link» tras `201` a 15 s como el resto del spec para tolerar el refetch de TanStack Query bajo carga).
 - [x] 155 `device-cache:98` intermitente con la red inestable (endurecido el 02-12 en `device-cache.spec.ts`: `settledRecord` sube a 20 s y la retención del probe a 6 s / espera de pintado 5 s manteniendo la prueba de pintado previo al probe).
-- [ ] 156 «Mapa» (ADR-206): la preferencia de app de mapas vive en el dispositivo (`hour_maps_app`); subirla a la cuenta pide migración. Aparcado: solo si molesta. (14-11)
+- [ ] 156 «Mapa» (ADR-206): la preferencia de app de mapas vive en el dispositivo (`zerotour_maps_app`); subirla a la cuenta pide migración. Aparcado: solo si molesta. (14-11)
 - [ ] 160, resto: el titular de Hoy (ADR-207) está en producción desde `6084f7e4`, pero su spec (`desk:241`) y `desk:224` se saltan porque el usuario del E2E no tiene tarjeta del día; no se ha visto en producción ni con tres o más funciones el mismo día. Dar al usuario del E2E una función de hoy (fixture que se borre sola) o mirarlo Marco en un día de bolo. (14-11)
 - [x] 162 El Planificador en tres dibujos: Agenda, Mes y Tablero; Día y Temporada como zoom; «semana» fuera de los rótulos (Agenda, Mes continuo, Día y Tablero en producción; **Temporada en renglones por compañía** cerrada el 01-12 sin migración: `season-rows.ts`, `SeasonRows.svelte`, botón «Temporada» junto a «Hoy» en `planner/+page.svelte` con 12 meses desde `season_start_month`, tiras de 31 días con fila y monograma por compañía, días numerados con fin de semana en tinta y hoy en rojo —de cinco en cinco en móvil— y recuento con palabras «N confirmadas · M opciones»).
 - [x] 163 Un «+» global para añadir desde cualquier pantalla (fases 1 y 2 en producción; fase 3 cerrada el 01-12 con migración `20261202110000_note_unplaced.sql`): `note.on_day` nullable + `place_note`, `GET /api/notes?unplaced=1` y `PATCH /api/notes/[id]`, `⇧↵` (y botón «Apunte suelto») en la paleta Añadir + fecha opcional en `CreateNoteDialog`, y bandeja «Sin colocar» (`DeskUnplaced.svelte`) en Hoy con «Hoy», «Elegir día» y «Borrar».
@@ -249,7 +255,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
     montado en la portada de proyecto
     (`h/[workspace]/project/[slug]/+page.svelte:188`), contra
     `/api/projects/[id]/cast` **GET + POST** y `/cast/[memberId]` **DELETE**.
-    Su propia cabecera lo dice: «the first surface in Hour that can WRITE a
+    Su propia cabecera lo dice: «the first surface in Zerø Tour that can WRITE a
     roster». Así que el eje de persona ya puede incluir a gente nueva, y ADR-094
     §5 —«sin reparto no hay eje»— deja de ser un bloqueo.
     **Lo que sigue abierto es solo la mitad de diseño**, y el propio componente
@@ -273,13 +279,13 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 ## Decisiones con coste o autoridad externa
 
 - [ ] Marco: hacer — **Recorrer la app él mismo antes de invitar a Anouk** (Marco, 10-10); después, pasar su email para invitarla a `muk-cia`.
-9. [~] **Pasar `hour-phase0` a Supabase Pro (25 $/mes) antes de la beta; después el coordinador activa HIBP y corre el advisor.** **Hecho el upgrade a Supabase Pro (Marco, 02-12).** Falta únicamente que Marco active *Leaked Password Protection (HIBP)* en Supabase Dashboard › Authentication › Attack Protection (no hay `SUPABASE_ACCESS_TOKEN` en el shell local); el coordinador corre `production-migrate.yml` `inspect` para las 5 reglas ERROR del advisor. (Antes: Free con keepalive diario.)
+9. [~] **Pasar `lqlyorlccnniybezugme` a Supabase Pro (25 $/mes) antes de la beta; después el coordinador activa HIBP y corre el advisor.** **Hecho el upgrade a Supabase Pro (Marco, 02-12).** Falta únicamente que Marco active *Leaked Password Protection (HIBP)* en Supabase Dashboard › Authentication › Attack Protection (no hay `SUPABASE_ACCESS_TOKEN` en el shell local); el coordinador corre `production-migrate.yml` `inspect` para las 5 reglas ERROR del advisor. (Antes: Free con keepalive diario.)
 
 41. [ ] **Hosting: estudio de coste del «camino A» de Scalingo, ahora (Marco, 2026-10-10: opción b). Estudio hecho: `research/infra/2026-10-10-scalingo-camino-a.md` (camino A con HA ~83 €/mes y 10-13 días; Pro 25 $). **DECIDIDO por Marco el 2026-10-10: Supabase Pro ya (§ 9); el camino A se aparca hasta un motivo que Supabase no cubra.** Antes:** pensar en el «camino A» de Scalingo cuando se decida
     (Marco, 2026-10-09, para pensar, no decidido).** A Marco le atrae la alta
     disponibilidad de Scalingo (PostgreSQL Business: dos servidores con cambio
     automático, desde 40 €/mes con 1 GB). Salir de Supabase no es mover la
-    base: Hour usa su Auth (y un hook de claims), RLS sobre `auth.uid()` /
+    base: Zerø Tour usa su Auth (y un hook de claims), RLS sobre `auth.uid()` /
     `auth.jwt()` (119 usos, 100 grants a `authenticated`), PostgREST como única
     vía de datos (56 ficheros de API, 48 RPC) y Realtime para la presencia; no
     usa Storage ni Edge Functions.
@@ -387,7 +393,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 >
 > **v6 (2026-10-10): el índice va a R2, no al repo.** `scripts/build-places.mjs`
 > lo genera en `.cache/places/` (ignorada) y `scripts/upload-places.sh` lo
-> sube al bucket MEDIA (`hour-media`) bajo `places/v1/`, con la atribución;
+> sube al bucket MEDIA (`zerotour-media`) bajo `places/v1/`, con la atribución;
 > `/api/places` lee de ahí con caché en memoria del isolate, y en `vite dev`
 > (R2 vacío del proxy) lee de disco, solo en dev. **Pendiente en la
 > integración:** subir el índice a R2 con OK de Marco, y antes reconstruirlo
@@ -395,7 +401,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 > de un pueblo salen justo debajo de él; las que coinciden por nombre, arriba.
 
 > **Estado 2026-09-26.** Marco respondió las tres preguntas: aprueba el
-> modelo, rama `feat/travel-stages`, ensayo en `hour-staging`. P1 (schema) está
+> modelo, rama `feat/travel-stages`, ensayo en `zerotour-staging`. P1 (schema) está
 > escrita en esa rama, que ya está en `origin`, y no aplicada en ninguna base
 > hosted. Verificada solo en la base local. Sus decisiones de implementación
 > son ADR-097, en la misma rama. **Ensayo en staging VERDE, 2026-09-27**
@@ -440,7 +446,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
       `EditDateDialog.svelte`, desplegada con E2E verde el 2026-07-30 (§ 15).
       Esta línea decía «que NO EXISTE aún»; corregido el 2026-09-25.
     - **Diferido (P3+):** **documentos por tramo** → requieren el **primer
-      pipeline de archivos R2** de Hour (`MEDIA` está declarado pero SIN uso;
+      pipeline de archivos R2** de Zerø Tour (`MEDIA` está declarado pero SIN uso;
       materials y `expense.receipt_url` solo guardan una URL ya formada). Es
       fundacional y reutilizable (riders, recibos). Tabla `travel_stage_document`.
       También diferidos: road sheet e ICS de los tramos.
@@ -456,7 +462,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
        los ficheros sin crear rama? (El motivo original de la pregunta, cambios
        sin commitear en `AgendaList`, `planner/+page` e i18n, ya no existe: el
        árbol está limpio.)
-    3. ¿Aplicar a `hour-staging` tras escribirla, o solo dejar el fichero para
+    3. ¿Aplicar a `zerotour-staging` tras escribirla, o solo dejar el fichero para
        revisarlo antes de tocar ninguna base? *Dato para contestar, no
        respuesta:* desde § 34, una migración con DROP cuenta como destructiva
        y pide staging e `inspect`, y P1 hace DROP+CREATE de `create_date`/
@@ -471,7 +477,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
     `svelte-check` 0/0. **Ya commiteado por Marco como `c4f2e3a`** en
     `feat/money-v3-build`.
 
-    **Data demo en `hour-phase0` (prod, la misma DB que usa el dev local):**
+    **Data demo en `lqlyorlccnniybezugme` (producción; nota histórica de julio, no instrucción para desarrollo local):**
     8 cards de muestra en el proyecto **MaMeMi** (workspace MüK Cia,
     `019da78d-a016-741b-a263-6987b00969c4`), julio 2026, tag
     `custom_fields.demo_batch='cards-20260723'`. Sirven para VER las cards; **NO
@@ -502,7 +508,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
   login por tres cerrojos independientes — el `GRANT` excluye `anon`, las RPC
   hacen `JOIN auth.users ON au.id = auth.uid()`, y además exigen
   `email_confirmed_at IS NOT NULL` con el email coincidiendo. **Lo que no se
-  había dicho**: el invitat **escribe**, y hoy en Hour no existe ni un solo
+  había dicho**: el invitat **escribe**, y hoy en Zerø Tour no existe ni un solo
   camino de escritura alcanzable por `anon`. Los dos precedentes de la casa
   (`roadsheet_share`, `calendar_share`) son lectura de una vía que devuelve jsonb
   curado — la proyección *es* la redacción. Esto no es un detalle de etapa 2: es
@@ -535,9 +541,9 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 - [x] Marco: hecho (2026-10-11, tras arreglar «Illegal invocation» en `aec8da6`) — **Conectar tu Gmail en Ajustes → Buzones y comprobar que entran los correos con un contacto** (primer uso real; en producción desde el 2026-10-11, `6c4cd0a`, modo prueba de Google). **Comms, carril 1: difusión con el buzón sincronizado (ADR-099, 2026-10-11): construido y desplegado (`6c4cd0a`); falta el estreno con un buzón real.** Primero una maqueta para Marco
   (conversación con correos, llamadas y notas juntos; el registro de ADR-098 es provisional hasta que lo vea). Después,
   conversación con dos vistas conmutables (registro con el hilo del equipo al lado, o todo en un hilo; Marco, 2026-10-11),
-  conexión de buzón personal y común (Google, Microsoft, IMAP/SMTP), solo correos con contactos de Hour, envío por el
+  conexión de buzón personal y común (Google, Microsoft, IMAP/SMTP), solo correos con contactos de Zerø Tour, envío por el
   buzón conectado y conversaciones privadas.
-  - [ ] **Comms: repaso a fondo del primer panel de la maqueta, «Conversación»** (drop 11-10). Está en `claude/comms-mock` (`/h/prototype/comms`), no en producción. Un agente audita qué datos debería mostrar (contrastado con ADR-098/099) y propone un diseño más cuidado con capturas antes de tocar código; Marco elige y después se construye. **Hecho (2026-10-11):** dirección A montada en `claude/comms-conversation-review` (`c1c347f`), informe en `research/product/2026-10-11-comms-conversacion-repaso.md` de esa rama.
+  - [ ] **Comms: repaso a fondo del primer panel de la maqueta, «Conversación»** (drop 11-10). Está en `claude/comms-mock` (`/app/prototype/comms`), no en producción. Un agente audita qué datos debería mostrar (contrastado con ADR-098/099) y propone un diseño más cuidado con capturas antes de tocar código; Marco elige y después se construye. **Hecho (2026-10-11):** dirección A montada en `claude/comms-conversation-review` (`c1c347f`), informe en `research/product/2026-10-11-comms-conversacion-repaso.md` de esa rama.
     - [x] Decidido (Marco, 2026-10-11, ADR-102): dirección A, y la conversación es con la sala.
   - [x] **Comms: la conversación pasa a ser con la sala (ADR-102).** **Fase 4 (contract) en producción (2026-10-13): Worker `70660bb`, migración `20261013100000_conversation_with_organization_contract` (run 38354412402) tras staging reconstruido (run 38353192779), backup (run 38353302614) y plan; RLS 304/312 y E2E 64/66 contra producción; los dos rojos, specs que esperaban la persona en el primer enlace de la fila, corregidos y en verde.** Desviaciones en el plan, § Fase 4. **Fase 2 desplegada (2026-10-11, `be17af8`; migraciones 800000, 820000 y 810000): alta, lecturas, contactos en pantalla, correo con la regla del hilo. Arreglo del revive desplegado (`ed7d34d`, migración 900000; RLS 291/299). El historial que no mostraba lo recién apuntado, arreglado (`c5fdaac`); E2E 66/66.** **Fase 2b desplegada (2026-10-13, `816707f`; migración `20261012200000_invoice_payer_organization`, run 38345652787; RLS 303/311, E2E 66/66): el pagador es la organización, con sus datos fiscales.** **Fase 1 (expand) aplicada en producción (2026-10-11, run 38158709680; RLS 278/279 y E2E 65/65):** `20261011600000_conversation_organization_expand`, rollback en `build/runbooks/`. Puerta en local (RLS 275, check 0/0, unit 805) y revisión con ojos frescos con `inspect` del catálogo de producción: sin deriva, nada bloquea. Para la fase 2: cerrar la escritura directa de `conversation.organization_id` por PostgREST (grant por columnas), pasar siempre `p_since` a `set_conversation_contact`, y el `role` de más de 200 caracteres. **Adelantado de la 2b (Marco, 2026-10-11):** `list_money_payers` y `create_invoice_from_bolo` ya no enseñan ni copian el pagador de una conversación privada ajena (`20261011700000_money_payers_private`, run 38159654243, RLS 280/281). Para la fase 2: revisar `mail_contact_addresses` con conversaciones privadas. **Plan escrito (2026-10-11):** `build/plans/2026-10-11-conversation-with-venue.md` en `claude/conversation-venue-plan` (`82266d8`), cuatro fases (expand con relleno y trigger, lecturas y correo, contactos en pantalla, contract). En `muk-cia` las 154 tienen organización, una por persona: no hay fusiones.
     - [x] **Fusionados (Marco, 2026-10-13), en producción por SQL en una transacción con comprobaciones: Luisa Cuttini es contacto de Circuito Claps y Manuel J. González de la Feria de Ciudad Rodrigo; las dos conversaciones y organizaciones sobrantes, borradas en blando.** Antes: Marco: decidir — **Duplicados de organización en `muk-cia` antes del contract** (producción, SELECT del 2026-10-13). Fusionar dos parejas, ninguna con historial ni bolos: las dos «Feria de Teatro de Castilla y León (Ciudad Rodrigo)» (Manuel J. González pasa de contacto a la otra) y «Luisa Cuttini», que es una persona de Circuito Claps (pasa de contacto a «Circuito Claps»). Separadas, por ser programas distintos de la misma institución: `bcn.cat` (Centre Cívic Sant Andreu, Grec, ICUB, MAC Mercè), `diba.cat` (Anem al Teatre, Oficina de Difusió), `l-h.cat` (Arts Escèniques, Biblioteques), `viqual.cat` (Festival de Viladecans, Plataforma d'Arts de Carrer).
@@ -549,16 +555,16 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 - [ ] **Correo con el dominio propio de cada compañía (Marco, 2026-10-11), en tres conectores:**
   1. Google Workspace / Microsoft 365 por OAuth (el carril 1; con dominio propio funciona igual).
   2. **IMAP/SMTP** para el resto (hosting propio, IONOS, cPanel…): lee por IMAP y envía por su SMTP, con contraseña
-     de aplicación cifrada en Hour. Siguiente conector tras Google. Riesgo a probar: IMAP desde Cloudflare Workers.
-  3. **Envío propio de Hour en bloque** (Amazon SES, un tenant por compañía; ADR-109) con el dominio de la compañía verificado por SPF/DKIM,
+     de aplicación cifrada en Zerø Tour. Siguiente conector tras Google. Riesgo a probar: IMAP desde Cloudflare Workers.
+  3. **Envío propio de Zerø Tour en bloque** (Amazon SES, un tenant por compañía; ADR-109) con el dominio de la compañía verificado por SPF/DKIM,
      para campañas. **Llega pronto, Marco lo quiere en breve.** Antes: entregabilidad, cómo vuelven las respuestas a
-     Hour y al buzón de la compañía, bajas, y la LSSI (consentimiento previo también entre empresas; pregunta abierta al
+     Zerø Tour y al buzón de la compañía, bajas, y la LSSI (consentimiento previo también entre empresas; pregunta abierta al
      abogado).
      - [ ] **Editor de mailing visual para las campañas, del nivel de Brevo** (drop 11-10): bloques arrastrables (texto, imagen, botón, dossier o vídeo de la obra), plantillas por compañía con su marca, vista previa en móvil y escritorio, y personalización con los datos del contacto y de la sala. Proveedor decidido (ADR-109): va después del envío.
   - [ ] **Envío en bloque: lo que quedó fuera de la fase 3** (ADR-115): ~~el modo selección en el módulo Conversations de una línea~~ (hecho el 01-12 en `line/ConversationsModule.svelte`, con `line_id` en `POST /api/mailout`); ~~elegir el buzón de respuestas en la pantalla del envío~~ (hecho el 01-12 en `mailout/[id]/+page.svelte`, `PATCH /api/mailout/[id]` y `loadDetail`, `CACHE_SCHEMA` 58); queda solo la nota de futuro: `kit.csrf.checkOrigin` está deprecado (si SvelteKit lo quita, la baja de un clic pasa a `worker-entry.js`).
   - [ ] Deuda: los tests del envío en bloque dejan sus envíos en `playwright` (83 el 2026-10-15); no hay RPC para borrarlos.
   - [ ] **Envío en bloque, fase 4 (eventos reales y salida del sandbox)**: espera a la cuenta de AWS (ADR-111). Incluye la pausa por tenant (`paused`).
-  - [ ] **Envío en bloque desde la cuenta de Google de la compañía, si lo prefiere** (chat 15-10): otro adaptador de envío junto al de Hour, por la API de Gmail con el buzón ya conectado. Uno a uno, con su firma y su baja; sale de su enviados y las respuestas vuelven por la sincronización. A decidir en el plan: tope diario (Gmail ~500, Workspace ~2.000), permiso `gmail.send` en la verificación de Google, y si convive con el dominio propio o lo sustituye. Sin estimar.
+  - [ ] **Envío en bloque desde la cuenta de Google de la compañía, si lo prefiere** (chat 15-10): otro adaptador de envío junto al de Zerø Tour, por la API de Gmail con el buzón ya conectado. Uno a uno, con su firma y su baja; sale de su enviados y las respuestas vuelven por la sincronización. A decidir en el plan: tope diario (Gmail ~500, Workspace ~2.000), permiso `gmail.send` en la verificación de Google, y si convive con el dominio propio o lo sustituye. Sin estimar.
   - [ ] **Cuenta de AWS para el envío en bloque** (plan § 5, pasos 1 a 3): no por ahora (Marco, 2026-10-15, ADR-111). Hace falta antes del primer envío real.
 ## Después de money v3 — contenedores (bloque 5)
 
@@ -599,7 +605,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
 - [ ] Aparcado por Marco hasta nueva orden (2026-11-05). **Revisar y enviar los dos borradores de Mail (cuenta Google)** a la Red Española de Teatros (`redteatros@redescena.net`) y a DGArtes (`geral@dgartes.pt`, en portugués, pidiendo la Rede de Teatros e Cineteatros Portugueses). Creados el 2026-10-10. Antes: escribir a la Red Española de Teatros y a DGArtes
   para pedir sus listados como dato (Marco, 10-10: lo quiere pensar).
 
-- [ ] **Marketing: que la gente se dé de alta en Hour (Marco, 2026-10-11, ADR-101).** Cómo se consiguen las altas
+- [ ] **Marketing: que la gente se dé de alta en Zerø Tour (Marco, 2026-10-11, ADR-101).** Cómo se consiguen las altas
   está por pensar (Marco, 2026-10-11: pedir a las instituciones que inviten a sus programadores no es el momento ni la
   manera; los borradores a la Red y a DGArtes piden solo los listados de salas).
 - [ ] **Suites inestables (2026-10-11; causa probable vista el 2026-10-13: `hookTimeout` de 10 s en la RLS, que corta hooks lentos y deja estado; a 60 s en `f5900a9`, se cierra al integrar el contract):** `permissions-facets.test.ts` («el admin configura las facetas…») falla a
@@ -607,7 +613,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
   `fileParallelism: false`. Suelto pasa 3/3 (2026-10-13) y no quedó el mensaje del fallo: si vuelve, guardar la salida; y 4 leyes de
   `planner-laws.spec.ts` fallaron en una pasada E2E de 6,8 min con la red a tirones y pasaron 23/23 solas.
 - [x] **Poll de fechas candidatas (à la Doodle/When2meet, integrado)** (decidido por Marco el 02-12, ADR-323; cerrado el 02-12 con migración `20261202160000_date_poll.sql`, `/api/polls/*`, `/api/public/poll/[token]/*`, `/public/poll/[token]` y `DatePollsDialog.svelte` en el Planificador): permite proponer de 2 a 20 fechas candidatas, votar Sí/Quizá/No como miembro interno (cruzando días ocupados en el Planificador) o mediante enlace público firmado revocable sin cuenta (token SHA-256, caducidad, tope por IP/token y máximo 60 invitados por sondeo), detectar consenso («Todos pueden» / «Parcial») y confirmar la fecha ganadora creando atómicamente una `date` confirmada en el Planificador.
-- [ ] **WhatsApp por escalones.** Share-to-Hour/manual asistido → número/bot →
+- [ ] **WhatsApp por escalones.** Share-to-Zerø Tour/manual asistido → número/bot →
   Business API para cuentas elegibles; nunca scraping de WhatsApp Web.
 - [x] **Road mode mobile/offline.** Paquete de próximos bolos, road sheets y billetes en bolsillo con frescura visible (`query-cache.ts`, `pocket.svelte.ts`, `PocketLine.svelte`) + **cola local de escritura limitada** (cerrado el 02-12 en `offline/write-queue.ts`, `offline/write-queue.svelte.ts`, `+layout.svelte`, `CreateNoteDialog.svelte`, `RoadsheetLate.svelte` y `today/+page.svelte`: encola notas rápidas, notas del diálogo, marcar tareas y avisos «Llego tarde» en IndexedDB `write_queue` sin guardar tokens, reenvía en orden FIFO al volver la red con botón «Enviar ahora» y se limpia atómicamente al cerrar sesión).
 - [ ] **AI data-readiness y guardarraíles.** Source, ownership, consent,
@@ -625,7 +631,7 @@ con boceto antes y después de la 119). Capturas de partida: espacio `playwright
   - [x] **Fase 0 (prueba técnica CalDAV iCloud en `workerd`):** verificada el 22-11-2026 contra iCloud real (`scripts/caldav-probe/`). Resultados: (1) `workerd` rechaza `MKCALENDAR`, pero **iCloud acepta `MKCOL` extendido (RFC 5689)** (`201 Created`) directamente por `fetch()`; (2) `PROPFIND`, `PUT` (con `TZID` y `VALARM`), `REPORT sync-collection` y `DELETE` funcionan todos nativos en Workers; (3) iCloud devuelve y avanza `sync-token` (`207 OK`), aunque con posible codificación/latencia en `href` → usar `decodeURIComponent(href)` y mantener respaldo por `ETag` (`PROPFIND` Depth: 1). Pendientes administrativos fuera de código: pedir OAuth piloto a Apple y revisar categoría de scopes en Google Cloud Console.
   - [x] **Fase 1 («Mi calendario» por suscripción `.ics` cruzando espacios):** en producción (`e7f610bf`, migración `20261122100000`, PR #61, RLS verde).
   - [x] **Fases 2 a 5 (Apple CalDAV + ocupado + propuestas en «Te espera» + Google Calendar API v3):** construidas en rama `claude/calendar-sync-f2-f5` (migración `20261122120000_calendar_sync.sql`, clave `CALENDAR_TOKEN_KEY` en Wrangler, adaptadores CalDAV y Google, motor compartido en los dos crons, ocupado en `/api/availability`, propuestas y pausa en «Te espera», `Ajustes › Calendario` unificado, `CACHE_SCHEMA` 40). Pendiente solo de los pasos administrativos externos (añadir redirect URI `/api/calendar/oauth/google/callback` y scopes de Calendar en Google Cloud Console; pedir OAuth piloto a Apple cuando proceda).
-  - [ ] **Plan:** ADR de precios pone Google Calendar sync en STANDARD; sigue abierto (no bloquea mientras Hour no cobre).
+  - [ ] **Plan:** ADR de precios pone Google Calendar sync en STANDARD; sigue abierto (no bloquea mientras Zerø Tour no cobre).
 
 ## Deuda aceptada / observar en uso
 

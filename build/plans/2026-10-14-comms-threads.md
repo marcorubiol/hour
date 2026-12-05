@@ -37,12 +37,12 @@
 | `membership_select` | expand | La propia o todas si administras: la matriz no se publica |
 | `guard_immutable_workspace_id()`, `set_updated_at()` | checkpoint | Triggers de la casa |
 | `note` (ADR-093) | `20260731120000_note_absorbs_person_note` | Post-it privado. Su comentario dice «Shaped for `message` so comms migrates nothing» |
-| Ficha de conversación con el sitio del hilo del equipo reservado | `routes/h/[workspace]/conversation/[slug]/+page.svelte` | Comentario: «El hilo del equipo llega con el carril 2»; claves `mail.team_later`, `mail.team_later_thread`, `mail.inside_team` en los cuatro idiomas |
+| Ficha de conversación con el sitio del hilo del equipo reservado | `routes/app/[workspace]/conversation/[slug]/+page.svelte` | Comentario: «El hilo del equipo llega con el carril 2»; claves `mail.team_later`, `mail.team_later_thread`, `mail.inside_team` en los cuatro idiomas |
 
 ### Lo que no existe
 
 - Ninguna tabla de hilo ni de mensaje (`grep` en `supabase/migrations`: cero `CREATE TABLE` de `thread` o `message`).
-- Ninguna ruta, componente ni endpoint de hilos. La maqueta vive solo en `claude/comms-mock` (`/h/prototype/comms`).
+- Ninguna ruta, componente ni endpoint de hilos. La maqueta vive solo en `claude/comms-mock` (`/app/prototype/comms`).
 - Ninguna pantalla de facetas por espacio: `workspace_facet_setting`, `grant_container_preset` y `facet_level` solo
   aparecen en `apps/web/src/lib/db-types.ts`. Nadie puede dar hoy una membresía de línea, bolo o función desde la app.
 - Ninguna página del bolo fuera de Cuentas: el bolo es dinero. `bolo_select` exige `read:money`
@@ -189,7 +189,7 @@ está visible (cifra propuesta, sin medir). Supabase Free aguanta eso con 3 a 15
 - **ADR-106, a escribir en la fase 0**: comms sube a la lente Conversations, con dos proyecciones (patrón ADR-076):
   «con quién hablas» (la lista de hoy, difusión) y «de qué se habla» (hilos internos por contenedor). Ninguna es
   secundaria. Recoge también las respuestas de Marco a este plan.
-- **El tablón del día**: una sección de la ficha de la función (`/h/[workspace]/performance/[slug]`), no una página
+- **El tablón del día**: una sección de la ficha de la función (`/app/[workspace]/performance/[slug]`), no una página
   (spec de julio, §5: «el hub es una sección de la página del bolo, no la página»). Toda función con bolo enseña el
   tablón de su bolo; las funciones hermanas lo comparten. Una función sin bolo no tiene tablón (**decisión del plan**:
   sin bolo no hay de qué colgarlo; el aviso dice «sin bolo, sin tablón»).
@@ -284,7 +284,7 @@ la línea de audiencia y el selector de función. i18n en los cuatro idiomas. E2
 Técnica marcando una función y lo ve; no ve Diners.
 
 Puerta: check 0/0, unit, RLS (sin cambios de esquema, por si acaso), deploy con OK y E2E contra
-`https://hour.zerosense.studio` después del deploy.
+`vite dev` con `zerotour-suites`; después del deploy, solo humo de lectura.
 
 ### Fase 3 · El hilo del equipo en la conversación
 

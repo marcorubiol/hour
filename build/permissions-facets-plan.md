@@ -29,7 +29,7 @@ niveles y las propias facetas como filas.
 |---|---|
 | `container_level` | `workspace`, `project`, `line`, `bolo`, `performance` (ADR-100 §5). |
 | `access_verb` | `view`, `edit`; `edit` implica `view`. Sin fila = res. |
-| `facet` | Estándar de Hour (`workspace_id` NULL, nombre por clave i18n `facet.<key>`): converses, materials, tecnica, logistica, full_de_ruta, comidas, diners. Propias de un espacio (`workspace_id`, `label`, `labels` por idioma). La clave no cambia. |
+| `facet` | Estándar de Zerø Tour (`workspace_id` NULL, nombre por clave i18n `facet.<key>`): converses, materials, tecnica, logistica, full_de_ruta, comidas, diners. Propias de un espacio (`workspace_id`, `label`, `labels` por idioma). La clave no cambia. |
 | `facet_level` | Dónde existe cada faceta, como filas. Full de ruta y Comidas en bolo y función. |
 | `workspace_facet_setting` | Un espacio renombra, desactiva u ordena una faceta (estándar o suya). |
 | `access_preset`, `access_preset_facet` | Los cuatro paquetes de ADR-100 §6 (abajo). |
