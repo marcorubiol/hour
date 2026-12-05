@@ -11386,3 +11386,16 @@ siguiente con su «en N min», sin bloque de ahora; con dos funciones en el día
 
 **Cómo se revierte.** Los commits de la tarea 235 sobre `RunningOrder.svelte`, `record/PerformanceRecord.svelte`,
 `record/Ficha.svelte` y `peek/Peek.svelte`.
+
+## [2026-12-05] ADR-345 · Los chats de la ficha de hoy, en una pantalla con pestañas; lo pasado sin subrayar (enmienda ADR-344 § 2 y § 8)
+
+**Contexto.** La 235 dejó dos puntos abiertos: ADR-344 § 2 pedía subrayar los enlaces de lo pasado, y la regla de Marco
+del 30-11 («ni un subrayado», `no-underline-guard`) lo prohíbe; y en el móvil el hilo con la sala no tenía entrada
+desde la hoja del chat, así que se quedó como fila al final del papel.
+
+**Decisión** (Marco, 05-12).
+1. Lo pasado, sin subrayar: sus enlaces de detalle en `--surface-focus-muted`, nada más. Enmienda ADR-344 § 2.
+2. El botón de chat abre una pantalla con el chat principal (el del equipo) y pestañas para cambiar de chat: «Equipo» y,
+   si existe, la conversación con la sala. El hilo con la sala deja el papel. Enmienda ADR-344 § 8.
+
+**Cómo se revierte.** ADR-344 § 2 vuelve a subrayar; el commit de las pestañas sobre la hoja del chat.
