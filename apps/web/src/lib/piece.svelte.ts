@@ -12,6 +12,7 @@
  * Hoy no hay tarjeta y cada ficha dice lo suyo.
  */
 import type { Snippet } from 'svelte';
+import type { VenueChat } from '$lib/chat-tabs';
 
 export interface PieceShared {
   /** El día de la tarjeta (AAAA-MM-DD). */
@@ -33,16 +34,24 @@ export interface PieceShared {
 export const piece = $state<{ current: PieceShared | null }>({ current: null });
 
 /**
- * Lo que la ficha abierta de una función que es hoy deja en el «Info» del
- * chat del equipo (ADR-344 § 8: en el móvil, las caras y «Equipo de este
- * bolo»), para la función `id`. Las acciones de la hoja son las de la
- * tarjeta, así que el chat que abre su botón es el de la tarjeta: lo lee de aquí.
+ * Lo que la ficha abierta de una función que es hoy deja al chat del equipo
+ * de la función `id`: en el móvil, las caras y «Equipo de este bolo» para su
+ * «Info» (ADR-344 § 8), y la conversación con la sala para su pestaña
+ * (ADR-345 § 2). Las acciones de la hoja son las de la tarjeta, así que el
+ * chat que abre su botón es el de la tarjeta: lo lee de aquí.
  */
-export const pieceInfo = $state<{ current: { id: string; info: Snippet } | null }>({ current: null });
+export const pieceInfo = $state<{ current: { id: string; info?: Snippet; venue?: VenueChat | null } | null }>({
+  current: null,
+});
 
 /** El «Info» que la ficha deja para el chat de la función `id`, si es esa. */
 export function pieceInfoFor(id: string | null | undefined): Snippet | undefined {
   return id && pieceInfo.current?.id === id ? pieceInfo.current.info : undefined;
+}
+
+/** La conversación con la sala que la ficha deja para el chat de la función `id`, si es esa. */
+export function pieceVenueFor(id: string | null | undefined): VenueChat | null {
+  return (id && pieceInfo.current?.id === id ? pieceInfo.current.venue : null) ?? null;
 }
 
 /** Lo que la tarjeta comparte con la ficha de `day` (la del día) o de la cosa `thing`; null si esa ficha no es la tarjeta. */

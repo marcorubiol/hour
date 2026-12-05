@@ -735,7 +735,8 @@
     const c = perf?.conversation;
     if (!c) return null;
     const name = c.organization?.name || c.person?.organization_name || c.person?.full_name || '';
-    return name ? { name, href: `/h/${workspaceSlug}/conversation/${encodeURIComponent(c.slug || c.id)}` } : null;
+    const key = c.slug || c.id;
+    return name ? { name, slug: key, href: `/h/${workspaceSlug}/conversation/${encodeURIComponent(key)}` } : null;
   });
 
   let title = $derived(
@@ -1160,11 +1161,14 @@
   /** The phone (and the narrow tablet) of a today ficha: one column, the doors docked. */
   let phoneLive = $derived(live && !wide.current);
   let teamInChat = $derived.by(() => phoneLive && Boolean(boardView?.bolo));
+  /** ADR-345 § 2: the chat of a today ficha has a tab for the venue's conversation, when there is one. */
+  let venueChat = $derived(live && withWhom ? { name: withWhom.name, slug: withWhom.slug } : null);
   /* The sheet's acts are the card's when it is Hoy's card (ADR-319): its
-     chat button opens the card's sheet, which reads the team from here. */
+     chat button opens the card's sheet, which reads the team (on the
+     phone) and the venue's conversation from here. */
   $effect(() => {
-    if (!teamInChat || !perf) return;
-    const shared = { id: perf.id, info: teamWho };
+    if (!live || !boardView?.bolo || !perf) return;
+    const shared = { id: perf.id, info: teamInChat ? teamWho : undefined, venue: venueChat };
     pieceInfo.current = shared;
     return () => {
       if (pieceInfo.current === shared) pieceInfo.current = null;
@@ -2831,15 +2835,8 @@
         </section>
         {/if}
 
-        {#if teamInChat && withWhom}
-          <!-- The room's thread keeps its door on the phone: the team's chat
-               sheet does not lead to it (ADR-344, open for Marco). -->
-          <div class="perf__team-card">
-            <div class="perf__team-chat perf__team-chat--alone">
-              <FichaTalk performanceId={null} venueName={perf!.venue?.name ?? perf!.venue_name ?? null} conversation={withWhom} {locale} />
-            </div>
-          </div>
-        {/if}
+        <!-- On the phone of a today ficha the venue's thread is a tab of the
+             chat (ADR-345 § 2): no row for it on the paper. -->
         {#if !phoneLive}
           <FichaDossier cells={dossierCells} bind:activeSection={activeDossier} {locale} />
         {/if}
@@ -3163,6 +3160,7 @@
     going={goingPeople}
     highlightMessageId={talkHighlight}
     info={teamInChat ? teamWho : undefined}
+    venue={venueChat}
     {locale}
   />
 {/if}
@@ -3688,9 +3686,6 @@
       padding: var(--space-xs) var(--space-m);
       border-block-start: var(--line-hairline) solid var(--border-color-light);
       background: color-mix(in oklch, var(--bg) 42%, var(--bg-ultra-light));
-    }
-    .perf__team-chat--alone {
-      border-block-start: 0;
     }
     /* ADR-344 § 8: in the chat's Info the team takes the panel's own margins. */
     :global(.group__info-section > .perf__team-head),

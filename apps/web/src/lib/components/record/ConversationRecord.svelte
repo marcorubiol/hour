@@ -117,9 +117,14 @@
     inPeek?: boolean;
     /** Beside the list: «Cerrar» in the head's own row (ADR-184). */
     onclose?: () => void;
+    /** In the team chat's sheet, its venue tab (ADR-345 § 2): only the
+        thread and its field; the tab already says who it is with. */
+    inSheet?: boolean;
   }
 
-  let { workspaceSlug, slug, inPeek = false, onclose }: Props = $props();
+  let { workspaceSlug, slug, inPeek = false, onclose, inSheet = false }: Props = $props();
+  /** Inside a scroller of its own (the vistazo, the sheet), not the page. */
+  let within = $derived(inPeek || inSheet);
   setRecordSpace(() => workspaceSlug);
   const t = tHere();
 
@@ -283,11 +288,11 @@
     if (!conv || placedFor === conv.id || !$eventsQuery.isSuccess || !(team || $teamQuery.isError)) return;
     if (!flowEl || !footEl) return;
     placedFor = conv.id;
-    const fromFeed = !inPeek && location.hash === '#team';
+    const fromFeed = !within && location.hash === '#team';
     if (fromFeed) composer?.focus('team');
     void tick().then(() => {
       const fresh = flowEl?.querySelector<HTMLElement>('[data-entry="new"]');
-      if (fresh && !fromFeed) scrollToEdge(fresh, 'start', inPeek);
+      if (fresh && !fromFeed) scrollToEdge(fresh, 'start', within);
       else toEnd();
     });
   });
@@ -345,7 +350,7 @@
       return;
     }
     last.style.scrollMarginBlockEnd = `${footEl.offsetHeight}px`;
-    scrollToEdge(last, 'end', inPeek);
+    scrollToEdge(last, 'end', within);
   }
 
   // ── Privada ──
@@ -396,7 +401,7 @@
   /** Desde una llamada apuntada (`nextStepHref`, H7): el siguiente paso, abierto. Una vez por llegada. */
   let nextAskedFor = '';
   $effect(() => {
-    if (!conv || inPeek || page.url.hash !== NEXT_STEP_HASH || nextAskedFor === page.url.href) return;
+    if (!conv || within || page.url.hash !== NEXT_STEP_HASH || nextAskedFor === page.url.href) return;
     nextAskedFor = page.url.href;
     nextOpen = true;
   });
@@ -579,7 +584,7 @@
 </script>
 
 <svelte:head>
-  {#if !inPeek}<title>{docTitle(title, t('conversations.conversation', locale))}</title>{/if}
+  {#if !within}<title>{docTitle(title, t('conversations.conversation', locale))}</title>{/if}
 </svelte:head>
 
 {#if $convQuery.isLoading || !conv}
@@ -620,7 +625,8 @@
     </span>
   {/snippet}
 
-  <section class="record conv chat" data-chat-open={inPeek ? undefined : ''} bind:clientWidth={chatW}>
+  <section class="record conv chat" class:chat--sheet={inSheet} data-chat-open={within ? undefined : ''} bind:clientWidth={chatW}>
+    {#if !inSheet}
     <!-- Con quién, en una fila: la vuelta, el nombre, sus contactos y el proyecto, los detalles y cerrar. -->
     <header class="chat__head">
       {#if !inPeek}
@@ -765,6 +771,7 @@
       </div>
     {/if}
     {#if askKind}<div class="chat__kindline">{@render kindAsk('line')}</div>{/if}
+    {/if}
 
     <div class="chat__body" class:chat__body--wide={wide}>
       <div class="chat__main">
@@ -912,7 +919,7 @@
         </div>
       </div>
 
-      {#if wide || detailsOpen}
+      {#if !inSheet && (wide || detailsOpen)}
         <!-- Los detalles: columna al lado, o encima del hilo hasta «Cerrar» o Esc. -->
         <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
         <aside
@@ -1097,6 +1104,33 @@
       /* What the shell leaves: its top bar (set on .shell, so read here), the
          page's own air above and under, the lens bar on a phone. */
       min-block-size: calc(100dvh - var(--header-height) - var(--space-l) - var(--space-xxl) - var(--shell-foot));
+    }
+
+    /* In the team chat's sheet (ADR-345 § 2): the thread runs in its own
+       scroll between the tabs and the field, which sits at the foot. */
+    .chat--sheet {
+      --thread-theirs-bg: var(--bg-light);
+      gap: 0;
+      block-size: 100%;
+      min-block-size: 0;
+    }
+    .chat--sheet .chat__body,
+    .chat--sheet .chat__main {
+      flex: 1;
+      grid-template-rows: minmax(0, 1fr);
+      min-block-size: 0;
+    }
+    .chat--sheet .flow {
+      min-block-size: 0;
+      padding-inline: var(--space-m);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .chat--sheet .chat__foot {
+      position: static;
+      padding-inline: var(--space-m);
+      padding-block-end: max(var(--space-s), env(safe-area-inset-bottom));
+      background: var(--dialog-paper);
     }
 
     /* ── Cabecera: una fila ── */
