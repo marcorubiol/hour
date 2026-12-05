@@ -22,7 +22,7 @@
  * `workspace_id` and the last persisted `version` there to avoid round-trips
  * on every save.
  *
- * Auth posture: the DO trusts that hour-web validated the user before
+ * Auth posture: the DO trusts that zerotour-web validated the user before
  * forwarding the request. workers_dev:false on this Worker prevents direct
  * external traffic. Defence in depth: the workspace_id used for snapshot
  * writes is fetched independently via `service_role`, not taken from
@@ -222,8 +222,8 @@ export class RoadsheetCollab extends WithYjs {
   override onCustomMessage(): void {}
 
   /**
-   * The internal door for hour-web (never reachable from outside:
-   * workers_dev is off and only hour-web holds the binding). It exists so a
+   * The internal door for zerotour-web (never reachable from outside:
+   * workers_dev is off and only zerotour-web holds the binding). It exists so a
    * server-side change to a running order goes THROUGH the doc, which manda:
    *
    *   GET  /schedule        → `{ slots }`, the order as the doc has it now
@@ -237,7 +237,7 @@ export class RoadsheetCollab extends WithYjs {
    *   POST /schedule/remove → `{ id }`, takes ONE moment out (its undo)
    *                           → `{ removed, materialized }`
    *
-   * The POST carries `x-hour-collab-user-id`, the person whose PATCH caused
+   * The POST carries `x-zerotour-collab-user-id`, the person whose PATCH caused
    * it; their write permission is re-checked here, and the rows are written
    * as them.
    */
@@ -255,7 +255,7 @@ export class RoadsheetCollab extends WithYjs {
       (path.endsWith('/schedule/hours') || path.endsWith('/schedule/put') || path.endsWith('/schedule/remove'));
     if (!isWrite) return json({ error: 'not_found' }, 404);
 
-    const userId = request.headers.get('x-hour-collab-user-id');
+    const userId = request.headers.get('x-zerotour-collab-user-id');
     if (!userId) return json({ error: 'missing_user' }, 400);
     if (!(await canUserWriteCollab(this.env, target, userId))) {
       return json({ error: 'forbidden' }, 403);

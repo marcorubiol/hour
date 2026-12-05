@@ -6,7 +6,7 @@ Comprueba desde `workerd` (el runtime real de Cloudflare Workers, en local con `
    - **Verificado en `workerd` contra iCloud real (22-11-2026):** `workerd` rechaza `MKCALENDAR`, pero **iCloud acepta `MKCOL` extendido (RFC 5689, `201 Created`)** junto con `PROPFIND` (`207`), `PUT` con `TZID` + `VALARM` (`201`/`204`, `ETag` cambia), `REPORT sync-collection` (`207`) y `DELETE`.
 2. Si iCloud devuelve/avanza `sync-token` en `REPORT sync-collection`: **sí** (`syncTokenPresent: true`, `syncTokenAdvanced: true`), con respaldo por comparación de `ETag` (`PROPFIND` Depth: 1) y `decodeURIComponent(href)` al emparejar.
 
-La prueba crea un calendario temporal `Hour · prueba fase 0`, escribe un evento con `TZID=Europe/Madrid` y `VALARM` (`-PT2H`), actualiza su `SEQUENCE`, lee el delta y **borra tanto el evento como el calendario temporal** al terminar.
+La prueba crea un calendario temporal `Zerø Tour · prueba fase 0`, escribe un evento con `TZID=Europe/Madrid` y `VALARM` (`-PT2H`), actualiza su `SEQUENCE`, lee el delta y **borra tanto el evento como el calendario temporal** al terminar.
 
 ## 1. Verificar el runtime local (sin credenciales)
 
@@ -21,7 +21,7 @@ Genera una **contraseña de app** en `account.apple.com` y guárdala en **uno** 
 ### Opción A · Keychain de macOS (recomendada)
 
 ```bash
-security add-generic-password -U -s hour-caldav-probe -a "tu@icloud.com" -w
+security add-generic-password -U -s zerotour-caldav-probe -a "tu@icloud.com" -w
 ICLOUD_APPLE_ID="tu@icloud.com" node scripts/caldav-probe/run.mjs
 ```
 

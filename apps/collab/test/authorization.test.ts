@@ -16,8 +16,8 @@ afterEach(() => {
 test('forwarded identity becomes durable connection state', () => {
   const request = new Request('https://internal.example', {
     headers: {
-      'x-hour-collab-user-id': 'user-1',
-      'x-hour-collab-expires-at': '200',
+      'x-zerotour-collab-user-id': 'user-1',
+      'x-zerotour-collab-expires-at': '200',
     },
   });
 

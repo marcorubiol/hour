@@ -117,13 +117,13 @@ jobs:
                           coalesce(sum(c.reltuples)::bigint, 0) as approx_rows
                      from pg_namespace n
                      left join pg_class c on c.relnamespace = n.oid
-                    where n.nspname like 'hour\_backup\_%'
+                    where n.nspname like 'zerotour\_backup\_%'
                     group by n.nspname order by n.nspname;"
 
           echo '### What each archive schema holds'
           run_sql "select n.nspname as schema, c.relname as table, c.reltuples::bigint as approx_rows
                      from pg_class c join pg_namespace n on n.oid = c.relnamespace
-                    where n.nspname like 'hour\_backup\_%' and c.relkind = 'r'
+                    where n.nspname like 'zerotour\_backup\_%' and c.relkind = 'r'
                     order by 1, 2;"
 
           echo '### Types in public that nothing living uses'

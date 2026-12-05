@@ -8,8 +8,8 @@ export interface CollabConnectionState {
 }
 
 export function connectionStateFromRequest(request: Request): CollabConnectionState | null {
-  const userId = request.headers.get('x-hour-collab-user-id');
-  const expiresAt = Number(request.headers.get('x-hour-collab-expires-at'));
+  const userId = request.headers.get('x-zerotour-collab-user-id');
+  const expiresAt = Number(request.headers.get('x-zerotour-collab-expires-at'));
   if (
     !userId ||
     !Number.isSafeInteger(expiresAt) ||

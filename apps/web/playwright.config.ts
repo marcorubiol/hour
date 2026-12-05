@@ -20,7 +20,7 @@ export const STORAGE_STATE = '.playwright/auth.json';
  * not local or the origin is production's. See tests/suite-target.ts.
  *
  * The one exception is the post-deploy smoke: `PW_PRODUCTION_SMOKE=1` with
- * `PW_BASE_URL=https://hour.zerosense.studio` runs `smoke.spec.ts` alone (one
+ * `PW_BASE_URL=https://app.zerotour.studio` runs `smoke.spec.ts` alone (one
  * login, then navigation only), with the production fixture credentials of
  * `.env.test`, and nothing else.
  */
@@ -114,7 +114,7 @@ export default defineConfig({
   /**
    * `vite dev`, not `vite preview`: preview has no `platform.env`, so no
    * Supabase. Wrangler's platform proxy reads ONLY `.env.suites.local`
-   * (`HOUR_DEV_ENV_FILE`, svelte.config.js): neither `.env` nor the
+   * (`ZEROTOUR_DEV_ENV_FILE`, svelte.config.js): neither `.env` nor the
    * production `vars` of wrangler.jsonc reach it. The CSP is built from the
    * same PUBLIC_SUPABASE_URL (loaded above into process.env), and Sentry
    * stays off. Not reused: a server already on the port may be pointed
@@ -128,7 +128,7 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 120_000,
         env: {
-          HOUR_DEV_ENV_FILE: SUITES_ENV_FILE,
+          ZEROTOUR_DEV_ENV_FILE: SUITES_ENV_FILE,
           PUBLIC_SENTRY_DSN: '',
           PUBLIC_SENTRY_ENV: 'e2e-local',
         },
