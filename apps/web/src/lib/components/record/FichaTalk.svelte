@@ -48,6 +48,8 @@
     conversation?: { name: string; href: string } | null;
     /** Opens TeamChatSheet in place (optionally jumping to a pinned message id). */
     onboard?: ((highlightMessageId?: string) => void) | null;
+    /** Opens TeamChatSheet on the venue's tab (ADR-345 § 2); without it the row links to the conversation. */
+    onvenue?: (() => void) | null;
     /** Fallback link when no in-place sheet is mounted. */
     boardHref?: string | null;
     locale: Locale;
@@ -62,6 +64,7 @@
     useProjectMark = false,
     conversation = null,
     onboard = null,
+    onvenue = null,
     boardHref = null,
     locale,
   }: Props = $props();
@@ -168,6 +171,17 @@
 {/snippet}
 
 {#if conversation || hasTeam}
+  {#snippet venueContent(name: string)}
+    <ChatMonogram {name} kind="theatre" />
+    <span class="talk__body">
+      <span class="talk__top">
+        <span class="talk__title">{t('ficha.talk_with_venue', locale, { venue: name })}</span>
+      </span>
+      <span class="talk__bottom">
+        <span class="talk__preview talk__preview--empty">{t('ficha.talk_external', locale)}</span>
+      </span>
+    </span>
+  {/snippet}
   <div class="talk-wrap" data-testid="ficha-talk">
     {#if visiblePinned.length > 0}
       <div class="talk-pinned" data-testid="ficha-pinned">
@@ -217,17 +231,15 @@
       {/if}
       {#if conversation}
         <li>
-          <a class="talk__row" href={conversation.href} data-testid="ficha-talk-conversation">
-            <ChatMonogram name={conversation.name} kind="theatre" />
-            <span class="talk__body">
-              <span class="talk__top">
-                <span class="talk__title">{t('ficha.talk_with_venue', locale, { venue: conversation.name })}</span>
-              </span>
-              <span class="talk__bottom">
-                <span class="talk__preview talk__preview--empty">{t('ficha.talk_external', locale)}</span>
-              </span>
-            </span>
-          </a>
+          {#if onvenue}
+            <button type="button" class="talk__row" data-testid="ficha-talk-conversation" onclick={() => onvenue()}>
+              {@render venueContent(conversation.name)}
+            </button>
+          {:else}
+            <a class="talk__row" href={conversation.href} data-testid="ficha-talk-conversation">
+              {@render venueContent(conversation.name)}
+            </a>
+          {/if}
         </li>
       {/if}
     </ul>

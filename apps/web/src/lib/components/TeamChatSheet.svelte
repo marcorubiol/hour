@@ -17,7 +17,7 @@
    * (abrir la hoja no la marca leída) y luego se queda, escondida, con su
    * borrador y su sitio. Sin conversación, no hay pestañas.
    */
-  import type { Snippet } from 'svelte';
+  import { untrack, type Snippet } from 'svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import BoloGroup from '$lib/components/BoloGroup.svelte';
   import type { GoingPerson } from '$lib/bolo-access';
@@ -40,6 +40,8 @@
     info?: Snippet;
     /** La conversación con la sala: con ella, las pestañas (ADR-345 § 2). */
     venue?: VenueChat | null;
+    /** La pestaña con la que se abre: la sala, si se entra por su fila (ADR-345 § 2). */
+    startTab?: ChatTab;
     locale: Locale;
   }
 
@@ -53,6 +55,7 @@
     highlightMessageId = null,
     info,
     venue = null,
+    startTab = 'team',
     locale,
   }: Props = $props();
 
@@ -62,9 +65,12 @@
   /** The venue's thread is read once it has been chosen, not before. */
   let venueSeen = $state(false);
   let tabEls = $state<Record<ChatTab, HTMLButtonElement | undefined>>({ team: undefined, venue: undefined });
-  // Every opening starts on the team's chat, the main one.
+  // Every opening starts on the team's chat, the main one, unless it came in by the venue's row.
   $effect(() => {
-    if (open) return;
+    if (open) {
+      if (startTab === 'venue' && venue) untrack(() => pick('venue'));
+      return;
+    }
     tab = 'team';
     venueSeen = false;
   });

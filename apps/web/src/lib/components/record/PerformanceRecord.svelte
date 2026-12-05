@@ -1518,8 +1518,12 @@
   let boardNew = $derived(boardUnread(boardView));
   let talkOpen = $state(false);
   let talkHighlight = $state<string | null>(null);
+  /** The venue's row opens the chat on its tab (ADR-345 § 2). */
+  let talkTab = $state<'team' | 'venue'>('team');
   $effect(() => {
-    if (!talkOpen) talkHighlight = null;
+    if (talkOpen) return;
+    talkHighlight = null;
+    talkTab = 'team';
   });
   /** «Compartir» (ADR-222): the road sheet's links, as a dialog over the pass. */
   let shareOpen = $state(false);
@@ -2828,6 +2832,7 @@
                 people={goingPeople}
                 conversation={withWhom}
                 onboard={boardView?.bolo ? (msgId) => { talkHighlight = msgId ?? null; talkOpen = true; } : null}
+                onvenue={venueChat && boardView?.bolo ? () => { talkTab = 'venue'; talkOpen = true; } : null}
                 {locale}
               />
             </div>
@@ -3161,6 +3166,7 @@
     highlightMessageId={talkHighlight}
     info={teamInChat ? teamWho : undefined}
     venue={venueChat}
+    startTab={talkTab}
     {locale}
   />
 {/if}
