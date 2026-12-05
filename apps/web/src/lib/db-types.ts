@@ -992,7 +992,7 @@ export type Database = {
           created_at: string
           credentials_ciphertext: string
           dirty: boolean
-          hour_calendar_id: string | null
+          managed_calendar_id: string | null
           id: string
           key_version: number
           last_error: string | null
@@ -1018,7 +1018,7 @@ export type Database = {
           created_at?: string
           credentials_ciphertext: string
           dirty?: boolean
-          hour_calendar_id?: string | null
+          managed_calendar_id?: string | null
           id?: string
           key_version?: number
           last_error?: string | null
@@ -1044,7 +1044,7 @@ export type Database = {
           created_at?: string
           credentials_ciphertext?: string
           dirty?: boolean
-          hour_calendar_id?: string | null
+          managed_calendar_id?: string | null
           id?: string
           key_version?: number
           last_error?: string | null
@@ -7789,7 +7789,7 @@ export type Database = {
           created_at: string
           credentials_ciphertext: string
           dirty: boolean
-          hour_calendar_id: string | null
+          managed_calendar_id: string | null
           id: string
           key_version: number
           last_error: string | null
@@ -7844,7 +7844,7 @@ export type Database = {
           created_at: string
           credentials_ciphertext: string
           dirty: boolean
-          hour_calendar_id: string | null
+          managed_calendar_id: string | null
           id: string
           key_version: number
           last_error: string | null
@@ -7874,7 +7874,7 @@ export type Database = {
           p_clear_dirty: boolean
           p_connection_id: string
           p_error: string
-          p_hour_calendar_id: string
+          p_managed_calendar_id: string
           p_status: string
           p_sync_cursor: string
         }
@@ -9832,7 +9832,7 @@ export type Database = {
           busy_calendar_ids: Json
           created_at: string
           dirty: boolean
-          hour_calendar_id: string
+          managed_calendar_id: string
           id: string
           last_error: string
           last_synced_at: string
@@ -12218,7 +12218,7 @@ export type Database = {
           p_available_calendars?: Json
           p_calendar_home_url?: string
           p_credentials_ciphertext: string
-          p_hour_calendar_id?: string
+          p_managed_calendar_id?: string
           p_key_version?: number
           p_principal_url?: string
           p_provider: string

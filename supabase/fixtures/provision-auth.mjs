@@ -72,7 +72,7 @@ async function ensureUser({ email, password, fullName }) {
     email,
     password,
     email_confirm: true,
-    user_metadata: { full_name: fullName, fixture: 'hour-staging' },
+    user_metadata: { full_name: fullName, fixture: 'zerotour-staging' },
   });
 
   if (existing) {
@@ -86,17 +86,17 @@ async function ensureUser({ email, password, fullName }) {
 
 for (const fixture of [
   {
-    email: 'playwright@hour.test',
+    email: 'playwright@zerotour.test',
     password: adminPassword,
     fullName: 'Playwright Staging Admin',
   },
   {
-    email: 'limited@hour.test',
+    email: 'limited@zerotour.test',
     password: limitedPassword,
     fullName: 'Limited Staging Performer',
   },
   {
-    email: 'external@hour.test',
+    email: 'external@zerotour.test',
     password: externalPassword,
     fullName: 'External Staging Invitee',
   },
