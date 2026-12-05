@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * GET /api/maps/hotel?workspace_id=uuid&q=Hotel+Margarit&city=Sevilla&lang=es
  * «BUSCAR HOTEL» (task 198): up to five hotels for the stay form, to fill
@@ -41,7 +42,6 @@ const TIMEOUT_MS = 5000;
 const GOOGLE_FIELDS = 'places.displayName,places.formattedAddress,places.internationalPhoneNumber,places.addressComponents';
 const GEOAPIFY_AUTOCOMPLETE_URL = `${GEOAPIFY_BASE}/v1/geocode/autocomplete`;
 const NOMINATIM_URL = 'https://nominatim.openstreetmap.org/search';
-const NOMINATIM_UA = 'Hour/1.0 (+https://hour.zerosense.studio)';
 
 type Provider = { id: HotelCandidate['source']; search: () => Promise<HotelCandidate[]> };
 
@@ -128,7 +128,7 @@ export const GET: RequestHandler = async ({ request, url, platform, locals }) =>
       search: async () => {
         const params = new URLSearchParams({ format: 'jsonv2', addressdetails: '1', extratags: '1', limit: String(LIMIT), q: textQuery });
         const data = await getJSON<unknown>(call, 'nominatim hotel', `${NOMINATIM_URL}?${params}`, {
-          headers: { 'user-agent': NOMINATIM_UA, 'accept-language': lang },
+          headers: { 'user-agent': `ZeroTour/1.0 (+${appOrigin(platform.env)})`, 'accept-language': lang },
         });
         return parseNominatimHotelResults(data);
       },

@@ -30,7 +30,7 @@ describe('stopName', () => {
 });
 
 describe('needsLookup', () => {
-  test('only the providers whose words Hour may not keep', () => {
+  test('only the providers whose words Zerø Tour may not keep', () => {
     expect(needsLookup(stop({ place_provider: 'google', place_ref: 'ChIJ1' }))).toBe(true);
     expect(needsLookup(stop({ place_provider: 'osm', place_ref: 'node/1' }))).toBe(false);
     expect(needsLookup(stop({ name: 'Bar' }))).toBe(false);

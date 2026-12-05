@@ -2,11 +2,11 @@
  * Importar contactos desde una hoja (tarea 138). Todo lo puro: leer la hoja
  * (CSV, TSV pegado, las filas de un .xlsx), proponer qué es cada columna,
  * convertir cada fila en un contacto, unir las repetidas, comparar con lo que
- * ya está en Hour y preparar las tandas para `import_contacts`.
+ * ya está en Zerø Tour y preparar las tandas para `import_contacts`.
  *
  * Una fila guarda contactos y nada más: una persona, su organización y el
  * vínculo entre ambas, o una sola de las dos. Nunca una conversación. Lo que
- * no tiene campo en Hour va a la nota privada de quien importa (ADR-093),
+ * no tiene campo en Zerø Tour va a la nota privada de quien importa (ADR-093),
  * como «Cabecera: valor».
  */
 
@@ -21,7 +21,7 @@ export const CONTACT_IMPORT_MAX_ROWS = 2000;
  */
 export const CONTACT_IMPORT_BATCH = 200;
 
-/** Lo que puede ser una columna en Hour. */
+/** Lo que puede ser una columna en Zerø Tour. */
 export const IMPORT_FIELDS = [
   'person_name',
   'first_name',
@@ -140,7 +140,7 @@ export function decodeText(buf: Uint8Array): string {
 // ── Las columnas ──────────────────────────────────────────────────────────
 
 /**
- * Qué propone Hour para cada columna: el campo que su cabecera nombra (la
+ * Qué propone Zerø Tour para cada columna: el campo que su cabecera nombra (la
  * primera que lo nombra; las siguientes van a la nota), «A la nota» si tiene
  * algún valor y «No importar» si está vacía. Perder datos de la hoja es peor
  * que una nota larga.
@@ -182,7 +182,7 @@ export function columnSample(sheet: Sheet, index: number, n = 3): string[] {
 export const ORG_KINDS = ['company', 'festival', 'theatre', 'presenter', 'agency', 'institution', 'solo', 'other'] as const;
 export type OrgKind = (typeof ORG_KINDS)[number];
 
-/** Palabras de tipo, sin acentos ni puntos, por tipo de Hour. */
+/** Palabras de tipo, sin acentos ni puntos, por tipo de Zerø Tour. */
 const KIND_WORDS: Record<OrgKind, readonly string[]> = {
   theatre: ['teatro', 'teatre', 'theatre', 'theater', 'sala', 'auditorio', 'auditori', 'auditorium', 'venue', 'espacio escenico', 'scene', 'salle', 'centro cultural', 'centre cultural', 'casa de cultura'],
   festival: ['festival', 'festivales', 'fira', 'feria', 'mostra', 'muestra', 'encuentro', 'trobada'],
@@ -197,7 +197,7 @@ const KIND_WORDS: Record<OrgKind, readonly string[]> = {
   other: ['otro', 'otra', 'otros', 'altre', 'altres', 'other', 'autre'],
 };
 
-/** El tipo de Hour de un texto de la hoja, o null si no se lee. */
+/** El tipo de Zerø Tour de un texto de la hoja, o null si no se lee. */
 export function kindFromText(text: string): OrgKind | null {
   const key = headerKey(text);
   if (!key) return null;
@@ -261,7 +261,7 @@ export interface ContactRow {
   note: string[];
   error: RowError | null;
   issues: RowIssue[];
-  /** El texto que no se ha podido leer como tipo de Hour. */
+  /** El texto que no se ha podido leer como tipo de Zerø Tour. */
   rawKind?: string;
 }
 
@@ -425,7 +425,7 @@ export function mergeRows(rows: readonly ContactRow[], orgHeader = ''): SheetCon
   return out;
 }
 
-// ── Lo que ya está en Hour ────────────────────────────────────────────────
+// ── Lo que ya está en Zerø Tour ────────────────────────────────────────────────
 
 /** Una persona que ya está (`contact_import_lookup`). */
 export interface KnownPerson {
@@ -458,7 +458,7 @@ export interface ImportLookup {
   organizations: KnownOrg[];
 }
 
-/** Lo que se pregunta a Hour: correos, nombres y organizaciones de la hoja. */
+/** Lo que se pregunta a Zerø Tour: correos, nombres y organizaciones de la hoja. */
 export function lookupRequest(contacts: readonly SheetContact[]): { emails: string[]; names: string[]; organizations: string[] } {
   const emails = new Set<string>();
   const names = new Set<string>();
@@ -475,18 +475,18 @@ export function lookupRequest(contacts: readonly SheetContact[]): { emails: stri
 /** Qué pasa con un contacto de la hoja. */
 export type ContactStatus = 'new' | 'fill' | 'same' | 'ask' | 'error';
 
-/** Un contacto ya comparado con Hour. */
+/** Un contacto ya comparado con Zerø Tour. */
 export interface PlannedContact extends SheetContact {
   status: ContactStatus;
-  /** La persona de Hour con el mismo correo (completa su ficha). */
+  /** La persona de Zerø Tour con el mismo correo (completa su ficha). */
   existing: KnownPerson | null;
   /** Con el mismo nombre y sin el mismo correo: se pregunta. */
   candidate: KnownPerson | null;
   /** Lo que la propuesta hace con la pregunta: la misma o otra persona. */
   proposal: 'same' | 'other' | null;
-  /** La organización de Hour con el mismo nombre. */
+  /** La organización de Zerø Tour con el mismo nombre. */
   knownOrg: KnownOrg | null;
-  /** Los campos de la persona que se completan (vacíos en Hour). */
+  /** Los campos de la persona que se completan (vacíos en Zerø Tour). */
   personFills: (keyof PersonPart)[];
   /** Los de la organización. */
   orgFills: (keyof OrgPart)[];
@@ -572,7 +572,7 @@ export interface ImportTally {
   ask: number;
   errors: number;
   notes: number;
-  /** Contactos que viajan a Hour. */
+  /** Contactos que viajan a Zerø Tour. */
   toImport: number;
 }
 
@@ -611,7 +611,7 @@ export interface ImportRowPayload {
   note?: string;
 }
 
-/** Las filas que entran, con lo decidido: «la misma» lleva la persona de Hour. */
+/** Las filas que entran, con lo decidido: «la misma» lleva la persona de Zerø Tour. */
 export function payloadRows(plan: readonly PlannedContact[], decisions: Readonly<Record<number, 'same' | 'other'>> = {}): ImportRowPayload[] {
   return plan
     .filter((c) => c.status !== 'error')

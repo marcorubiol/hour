@@ -21,7 +21,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 
 const NAME = 'ZZZ E2E Call';
-const PERSON_EMAIL = 'zzz-e2e-call@hour.test';
+const PERSON_EMAIL = 'zzz-e2e-call@zerotour.test';
 const PROJECT_LABEL = 'ZZZ e2e collab';
 
 type Live = { id: string; project_id: string; person: { email: string | null } | null };
@@ -61,7 +61,7 @@ async function clean(page: Page) {
 }
 
 async function openCallDialog(page: Page) {
-  await page.goto('/h/conversations');
+  await page.goto('/app/conversations');
   await waitForLoaded(page);
   await page.getByRole('button', { name: /^Add:/ }).click();
   await page.getByRole('menuitem', { name: 'Call' }).click();
@@ -76,7 +76,7 @@ test.describe('log a call from the lens head', () => {
 
   test('with a conversation: the call lands there, inbound, with its note', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     await clean(page);
     const projectId = await fixtureProjectId(page);
@@ -123,7 +123,7 @@ test.describe('log a call from the lens head', () => {
 
   test('without a conversation: asks the show, opens one, and Undo takes it back', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     // The person's dossier exists (the first test, or an earlier run); a
     // fresh one is born from a create + delete.

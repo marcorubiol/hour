@@ -20,7 +20,7 @@ import type { DnsRecord, MailDomainCheckStatus, MailSendingProvider } from '$lib
 export interface DomainIdentity {
   domain: string;
   mailFromSubdomain: string;
-  /** `hour-<espacio>`: el tenant y el configuration set del espacio en SES. */
+  /** `zerotour-<espacio>`: el tenant y el configuration set del espacio en SES. */
   tenantName: string | null;
   configurationSet: string | null;
 }

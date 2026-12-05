@@ -1,6 +1,6 @@
 /**
  * GET /api/conversation-tags: el vocabulario de etiquetas de conversación
- * (ADR-138 § 1). Las estándar de Hour y las propias de tus espacios, con los
+ * (ADR-138 § 1). Las estándar de Zerø Tour y las propias de tus espacios, con los
  * ajustes de cada espacio (renombrar, desactivar, ordenar). Son nombres, no
  * datos: la RLS se lo deja leer a cualquier miembro. Qué chips salen y en qué
  * orden lo decide `$lib/conversation-tags` (`scopeTags`, `workspaceTags`).

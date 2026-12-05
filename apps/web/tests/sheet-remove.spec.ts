@@ -67,7 +67,7 @@ test.describe('Taking things off in the sheet (30-11)', () => {
   let workspace: string | null = null;
 
   async function plant(page: Page, legs: boolean) {
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     const made = await api(page, 'POST', '/api/dates', {
       project_id: PROJECT,
       kind: 'travel_day',
@@ -108,7 +108,7 @@ test.describe('Taking things off in the sheet (30-11)', () => {
   }
 
   async function openSheet(page: Page) {
-    await page.goto(`/h/today?peek=date%2F${trip}`);
+    await page.goto(`/app/today?peek=date%2F${trip}`);
     await waitForLoaded(page);
     const peek = page.getByTestId('peek');
     await expect(peek).toBeVisible({ timeout: 20_000 });
@@ -118,7 +118,7 @@ test.describe('Taking things off in the sheet (30-11)', () => {
   test.afterEach(async ({ browser }) => {
     if (!trip) return;
     const { ctx, page } = await phone(browser);
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await api(page, 'DELETE', `/api/dates/${trip}`);
     await ctx.close();
     trip = null;

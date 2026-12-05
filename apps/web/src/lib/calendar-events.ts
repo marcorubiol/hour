@@ -122,7 +122,7 @@ export interface PersonalCalendarOptions {
 }
 
 const CRLF = '\r\n';
-const UID_HOST = 'hour.zerosense.studio';
+const UID_HOST = 'zerotour.studio';
 const SEP = ' · ';
 const DEFAULT_DURATION_MS = 2 * 3600_000;
 
@@ -290,9 +290,9 @@ export function performanceToEvent(
     .filter(Boolean)
     .join(', ');
 
-  const url = opts.origin && ws?.slug && p.slug ? `${opts.origin}/h/${ws.slug}/performance/${p.slug}` : null;
+  const url = opts.origin && ws?.slug && p.slug ? `${opts.origin}/app/${ws.slug}/performance/${p.slug}` : null;
   const descParts = momentLines(moments, tz, opts.locale);
-  if (url) descParts.push(calWord(opts.locale, 'in_hour', { url }));
+  if (url) descParts.push(calWord(opts.locale, 'in_app', { url }));
 
   const base: CalendarEvent = {
     uid: `perf-${p.id}@${UID_HOST}`,
@@ -331,13 +331,13 @@ export function dateToEvent(
 
   const location = [d.venue_name, d.city].filter(Boolean).join(', ');
   const day = d.all_day ? d.starts_at.slice(0, 10) : dayInZone(d.starts_at, tz);
-  const url = opts.origin && day ? `${opts.origin}/h/planner?view=day&d=${day}` : null;
+  const url = opts.origin && day ? `${opts.origin}/app/planner?view=day&d=${day}` : null;
 
   const descParts: string[] = [kindLabel];
   if (d.stages && d.stages.length > 0) {
     descParts.push(...stageDescLines(d.stages, tz, opts.locale));
   }
-  if (url) descParts.push(calWord(opts.locale, 'in_hour', { url }));
+  if (url) descParts.push(calWord(opts.locale, 'in_app', { url }));
 
   const isDayOff = d.kind === 'day_off';
   const base: CalendarEvent = {
@@ -464,7 +464,7 @@ export function buildSingleEventIcs(
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//hour//Calendar Sync//EN',
+    'PRODID:-//Zerø Tour//Calendar Sync//EN',
     'CALSCALE:GREGORIAN',
     ...renderVEventLines(event, dtstamp, opts),
     'END:VCALENDAR',
@@ -484,10 +484,10 @@ export function buildPersonalCalendar(
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//hour//Personal Calendar//EN',
+    'PRODID:-//Zerø Tour//Personal Calendar//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    'X-WR-CALNAME:hour',
+    'X-WR-CALNAME:Zerø Tour',
     'X-PUBLISHED-TTL:PT1H',
   ];
 

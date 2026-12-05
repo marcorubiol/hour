@@ -21,7 +21,7 @@ test.describe('the quick add keeps what was written (ADR-139 p3, p7)', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
   test('Esc keeps a draft that comes back; «Discard draft» empties it', async ({ page }) => {
-    await page.goto('/h/planner?view=month&scope=s:playwright');
+    await page.goto('/app/planner?view=month&scope=s:playwright');
     await waitForLoaded(page);
     await page.getByRole('button', { name: /date/i }).first().click();
 

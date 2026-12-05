@@ -40,7 +40,7 @@ const IdSchema = v.pipe(v.string(), v.uuid());
 
 /**
  * GET /api/conversations/:id — una conversación, por id o por slug (la ficha
- * llega por `/h/[workspace]/conversation/[slug]`; con slug, `?workspace=` es el
+ * llega por `/app/[workspace]/conversation/[slug]`; con slug, `?workspace=` es el
  * slug del espacio). RLS decide: privada de otro o sin permiso = 404.
  *
  * Lleva lo que la ficha puede ofrecer (ADR-124, `permisos.md` § 2 y § 8):

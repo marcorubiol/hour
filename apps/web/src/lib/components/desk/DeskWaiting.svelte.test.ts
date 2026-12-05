@@ -164,7 +164,7 @@ describe('Te espera: in-place filter pills', () => {
     expect(screen.getByText('Factura Vic')).toBeTruthy();
     expect(screen.queryByText('Teatro Arriaga')).toBeNull();
     const lensLink = screen.getByTestId('desk-pill-lens');
-    expect(lensLink.getAttribute('href')).toBe('/h/books');
+    expect(lensLink.getAttribute('href')).toBe('/app/books');
 
     // Clicking the active pill again clears the filter and restores the ranked view.
     await fireEvent.click(moneyPill);
@@ -182,7 +182,7 @@ describe('Te espera: in-place filter pills', () => {
     expect(screen.getByText('Teatro Arriaga')).toBeTruthy();
     expect(screen.getByText('Sala Beckett')).toBeTruthy();
     expect(screen.queryByText('Send rider')).toBeNull();
-    expect(screen.getByTestId('desk-pill-lens').getAttribute('href')).toBe('/h/conversations?turno=nuestro');
+    expect(screen.getByTestId('desk-pill-lens').getAttribute('href')).toBe('/app/conversations?turno=nuestro');
 
     await fireEvent.click(screen.getByRole('button', { name: 'See less' }));
     expect(screen.queryByText('Teatro Arriaga')).toBeNull();

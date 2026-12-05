@@ -160,7 +160,7 @@
   const viewerTz = viewerTimeZone();
   const queryClient = useQueryClient();
   const uid = $props.id();
-  const LAST_PROJECT_KEY = 'hour.quick-add.project';
+  const LAST_PROJECT_KEY = 'zerotour.quick-add.project';
 
   const todayIso = () => dayKeyInTz(new Date().toISOString(), viewerTz);
 

@@ -243,7 +243,7 @@ function addDays(day: string, count: number): string {
 
 /**
  * Observed collection terms per payer. Only fully covered invoices count,
- * and at least two samples are required before Hour claims a pattern.
+ * and at least two samples are required before Zerø Tour claims a pattern.
  */
 export function observedPayerTermsDays(
 	invoices: TermsInvoice[],

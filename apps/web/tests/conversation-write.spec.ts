@@ -54,7 +54,7 @@ let line: FixtureLine | null = null;
  */
 async function openConversation(page: Page) {
   expect(fixtureConversationId, 'the fixture conversation exists (beforeAll)').not.toBeNull();
-  await page.goto(`/h/playwright/conversation/${fixtureConversationId}`);
+  await page.goto(`/app/playwright/conversation/${fixtureConversationId}`);
   await waitForLoaded(page);
   await expect(relationMenu(page)).toBeVisible({ timeout: 15_000 });
 }
@@ -163,7 +163,7 @@ test.describe('conversation write, on its page', () => {
 
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     const projectId = await fixtureProjectId(page);
     const fixture = await fixtureLine(page);
     line = fixture;
@@ -173,7 +173,7 @@ test.describe('conversation write, on its page', () => {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           project_id,
-          person: { full_name: 'ZZZ E2E write fixture', email: 'zzz-e2e-write@hour.test' },
+          person: { full_name: 'ZZZ E2E write fixture', email: 'zzz-e2e-write@zerotour.test' },
         }),
       });
       if (res.ok) {
@@ -206,7 +206,7 @@ test.describe('conversation write, on its page', () => {
   test.afterAll(async ({ browser }) => {
     if (!fixtureConversationId) return;
     const page = await browser.newPage();
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await page.evaluate(
       (id) => fetch(`/api/conversations/${id}`, { method: 'DELETE' }).then(() => undefined),
       fixtureConversationId,

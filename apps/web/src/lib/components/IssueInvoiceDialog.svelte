@@ -16,7 +16,7 @@
    * own (save as PDF is one of its destinations).
    *
    * No «Emitir y mandar» yet: sending from a mailbox carries no attachment and
-   * Hour does not make the PDF on the server (ADR-271 § Pendiente).
+   * Zerø Tour does not make the PDF on the server (ADR-271 § Pendiente).
    */
 
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';

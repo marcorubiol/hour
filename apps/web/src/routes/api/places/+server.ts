@@ -11,7 +11,7 @@
  * reads ONE shard (the prefix of what was typed) and, for a code, the
  * airports; each file is kept in the isolate's memory once read. Nothing
  * leaves for a third party: the cities of a tour stay between the browser
- * and Hour.
+ * and Zerø Tour.
  *
  * `prefer` orders, never chooses: the countries the screen already knows
  * (the space's, the stage before) come first among equals.

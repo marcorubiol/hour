@@ -1,6 +1,6 @@
 /**
  * Desk feed (ADR-063/065/068/069/070 · converged design 2026-07-18; the
- * dashboard of ADR-117) — the pure builder behind /h/today's «Te espera».
+ * dashboard of ADR-117) — the pure builder behind /app/today's «Te espera».
  * FOUR concerns grouped in day buckets, in a FIXED within-day type order:
  *
  *     tasks → conversations → decisions → money
@@ -10,7 +10,7 @@
  * The agenda is the Planner's (ADR-117 § 2): the Desk no longer draws the
  * week's rehearsals and gigs; «Lo siguiente» carries the next one.
  *
- * The theorem (spec § /h/today): only TASKS are stored; every other row is a
+ * The theorem (spec § /app/today): only TASKS are stored; every other row is a
  * CALL computed from entity state — an overdue invoice → a "remind" call, a
  * conversation past its next action → a "reply" call — that DISAPPEARS when
  * the state changes. Nothing to tick, nothing to clean. So this module never
@@ -367,7 +367,7 @@ export function overdueInvoices(
 /** Where an invoice opens: its bolo in Cuentas, or the lens. */
 export function invoiceHref(inv: Pick<DeskInvoiceInput, 'lines'>): string {
   const bolo = inv.lines?.find((l) => l.bolo_id)?.bolo_id;
-  return bolo ? `/h/books#bolo-${bolo}` : '/h/books';
+  return bolo ? `/app/books#bolo-${bolo}` : '/app/books';
 }
 
 /**
@@ -386,7 +386,7 @@ export function chaseHrefs(
     const id = inv.lines?.find((l) => l.bolo_id)?.bolo_id;
     const b = id ? boloById.get(id) : undefined;
     const slug = b?.project ? slugById.get(b.project.workspace_id) : undefined;
-    if (b?.conversation_id && slug) out.set(inv.id, `/h/${slug}/conversation/${b.conversation_id}`);
+    if (b?.conversation_id && slug) out.set(inv.id, `/app/${slug}/conversation/${b.conversation_id}`);
   }
   return out;
 }
@@ -684,7 +684,7 @@ export interface Waiting {
   rows: DeskItem[];
   /** Everything that qualified, before the cut. */
   total: number;
-  /** What waits for you: what qualified minus Hour's own proposals (the title's count). */
+  /** What waits for you: what qualified minus Zerø Tour's own proposals (the title's count). */
   asking: number;
   overdue: number;
 }
@@ -704,7 +704,7 @@ export interface WaitingOptions {
   window?: WaitingWindow;
   /** Only these concerns (the Planner's margin: tasks and conversations). */
   concerns?: readonly DeskConcern[];
-  /** false leaves Hour's own proposals out (revive, AI tasks). */
+  /** false leaves Zerø Tour's own proposals out (revive, AI tasks). */
   proposals?: boolean;
 }
 
@@ -836,7 +836,7 @@ export function overviewReplies(
         projectId: r.project_id,
         projectName: projectNameById.get(r.project_id) ?? '',
         at: r.at,
-        href: ws ? `/h/${ws}/conversation/${r.id}` : null,
+        href: ws ? `/app/${ws}/conversation/${r.id}` : null,
         tagName: tagName(r.tags ?? []),
       };
     });

@@ -74,7 +74,7 @@ export type PlaceIndex = {
 };
 
 export type PlaceCandidate = {
-  /** A venue of the space (Hour's own `venue`), a place of the gazetteer, or
+  /** A venue of the space (Zerø Tour's own `venue`), a place of the gazetteer, or
       an airport. Venues come first: they are where the company is going. */
   kind: 'venue' | 'city' | 'airport';
   /** The city it names (for an airport, the city it serves). */

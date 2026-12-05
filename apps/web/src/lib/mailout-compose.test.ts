@@ -41,7 +41,7 @@ const ctx: ComposeContext = {
   venue_city: null,
 };
 
-const URL = 'https://hour.zerosense.studio/u/abc';
+const URL = 'https://app.zerotour.studio/u/abc';
 
 describe('campos', () => {
   test('rellena {nombre}, {sala} y {ciudad} en asunto y cuerpo', () => {
@@ -159,7 +159,7 @@ describe('cabeceras y enlaces', () => {
       'List-Unsubscribe': `<${URL}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     });
-    expect(unsubscribeUrl('https://hour.zerosense.studio/', 'tok')).toBe('https://hour.zerosense.studio/u/tok');
+    expect(unsubscribeUrl('https://app.zerotour.studio/', 'tok')).toBe('https://app.zerotour.studio/u/tok');
   });
 
   test('el HTML lleva el mismo texto que la versión plana, escapado y con enlaces', () => {
@@ -271,7 +271,7 @@ describe('invitaciones (ADR-173 § 10)', () => {
 
   test('las dos ramas visten la misma plantilla (ADR-172)', () => {
     const template = {
-      logo: { url: 'https://hour.zerosense.studio/m/ws/x/logo.png', alt: 'MüK', width: null, height: null },
+      logo: { url: 'https://app.zerotour.studio/m/ws/x/logo.png', alt: 'MüK', width: null, height: null },
       image: null,
     };
     for (const c of [invitation, subscriber]) {

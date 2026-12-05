@@ -21,7 +21,7 @@
     // Capture explicitly because click handlers don't bubble through
     // SvelteKit's handleError. captureException always works.
     const err = new Error(
-      `Hour client smoke ${new Date().toISOString()}`,
+      `Zerø Tour client smoke ${new Date().toISOString()}`,
     );
     Sentry.captureException(err);
     lastResult = `Captured client error: "${err.message}"`;
@@ -41,7 +41,7 @@
     // Bubbles all the way up to handleError → handleErrorWithSentry.
     setTimeout(() => {
       throw new Error(
-        `Hour uncaught client smoke ${new Date().toISOString()}`,
+        `Zerø Tour uncaught client smoke ${new Date().toISOString()}`,
       );
     }, 0);
     lastResult = 'Uncaught error scheduled (check console + Sentry).';
@@ -49,7 +49,7 @@
 </script>
 
 <svelte:head>
-  <title>Sentry smoke — hour</title>
+  <title>Sentry smoke · Zerø Tour</title>
 </svelte:head>
 
 {#if allowed}

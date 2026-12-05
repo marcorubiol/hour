@@ -3,7 +3,7 @@
  * quién, la huella de cada mensaje y la propuesta de dónde va cada tanda.
  *
  * Todo lo de aquí corre en el dispositivo sobre el export ya leído
- * (`$lib/whatsapp-export`): a Hour sólo viaja lo que se confirma.
+ * (`$lib/whatsapp-export`): a Zerø Tour sólo viaja lo que se confirma.
  *
  * Las reglas son las del ADR-188, en orden:
  *   1. tanda: los mensajes a menos de 3 horas van juntos (se coloca la tanda);
@@ -122,7 +122,7 @@ export interface AuthorMatch {
 /**
  * Casa un autor del export con una persona del espacio: por número si es un
  * número, si no por nombre (igual, o todas las palabras del export dentro del
- * nombre de Hour, con una sola persona que encaje).
+ * nombre de Zerø Tour, con una sola persona que encaje).
  */
 export function matchAuthor(label: string, persons: ImportPerson[]): AuthorMatch {
   if (looksLikePhone(label)) {
@@ -310,7 +310,7 @@ export interface PreparedMessage extends ExportMessage {
 export interface PlannedBurst {
   index: number;
   messages: PreparedMessage[];
-  /** Mensajes nuevos (no estaban ya en Hour). */
+  /** Mensajes nuevos (no estaban ya en Zerø Tour). */
   fresh: number;
   proposal: Proposal;
   site: Site;

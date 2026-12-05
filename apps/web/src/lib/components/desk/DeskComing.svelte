@@ -214,7 +214,7 @@
 <section class="dband coming" aria-labelledby="desk-coming-h" data-help-step="desk-coming">
   <div class="coming__head">
     <BlockHead title={t('desk.band_coming', locale)} titleId="desk-coming-h">
-      {#if planner && settled && !errored}<a class="block-head__act coming__head-door" href="/h/planner" data-testid="desk-coming-head-planner"
+      {#if planner && settled && !errored}<a class="block-head__act coming__head-door" href="/app/planner" data-testid="desk-coming-head-planner"
           >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
         >{/if}
     </BlockHead>
@@ -311,7 +311,7 @@
         {/each}
         {#if planner}
           <li class="coming__cell coming__cell--door" data-r3={tiles.length % 3} data-r2={tiles.length % 2}>
-            <a class="tile tile--end" class:tile--door={wide} href="/h/planner" data-testid="desk-tile-planner"
+            <a class="tile tile--end" class:tile--door={wide} href="/app/planner" data-testid="desk-tile-planner"
               >{t('lens.planner', locale)} <span aria-hidden="true">→</span></a
             >
           </li>
@@ -329,7 +329,7 @@
           {#if open.rest > 0}
             <p class="coming__line" data-testid="desk-coming-open">
               <span class="missing-dot missing-dot--s" aria-hidden="true"></span><span
-                >{restWords}{#if planner}{' · '}<a class="coming__see" href="/h/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
+                >{restWords}{#if planner}{' · '}<a class="coming__see" href="/app/planner?view=agenda">{t('desk.open_see', locale)}</a>{/if}</span
               >
             </p>
           {/if}

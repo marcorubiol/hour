@@ -225,7 +225,7 @@ describe('performanceSlip', () => {
   });
 
   test('href resolves through the workspace slug map, and is null without a slug', () => {
-    expect(performanceSlip(gig(), CTX).href).toBe('/h/muk-cia/performance/terrassa-18');
+    expect(performanceSlip(gig(), CTX).href).toBe('/app/muk-cia/performance/terrassa-18');
     expect(performanceSlip(gig({ slug: null }), CTX).href).toBeNull();
   });
 
@@ -233,7 +233,7 @@ describe('performanceSlip', () => {
     // A guest of a bolo reads the performance and not its project (RLS).
     const guest = gig({ project: null, workspace_id: 'ws1' });
     expect(perfWorkspaceId(guest)).toBe('ws1');
-    expect(performanceSlip(guest, CTX).href).toBe('/h/muk-cia/performance/terrassa-18');
+    expect(performanceSlip(guest, CTX).href).toBe('/app/muk-cia/performance/terrassa-18');
     // Neither the project nor the row: nowhere to go.
     expect(performanceSlip(gig({ project: null, workspace_id: null }), CTX).href).toBeNull();
   });

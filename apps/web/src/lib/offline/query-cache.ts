@@ -49,7 +49,7 @@ export const MAX_SECONDARY_ENTRIES = 150;
  * changes screens, styles or texts leaves it alone and the cache survives.
  * When in doubt, bump it: the cost is one slow open per device.
  */
-export const CACHE_SCHEMA = 64;
+export const CACHE_SCHEMA = 65;
 
 /** Query prefixes needed to paint Hoy immediately on open. Everything else
  *  lives in `query_entries` and hydrates right behind Hoy. */
@@ -178,7 +178,7 @@ export function setQueryCacheStore(s: QueryCacheStore | null): void {
  * page opts in: an E2E reload must still prove what the server kept, not
  * what this device remembers. `tests/device-cache.spec.ts` opts in.
  */
-export const E2E_OPT_IN_KEY = 'hour.e2e.device-cache';
+export const E2E_OPT_IN_KEY = 'zerotour.e2e.device-cache';
 export function automatedWithoutOptIn(): boolean {
   if (typeof navigator === 'undefined' || !navigator.webdriver) return false;
   try {
@@ -202,7 +202,7 @@ function withTimeout<T>(p: Promise<T>, ms: number, fallback: T): Promise<T> {
 
 /**
  * The record on this device if it is still good for this schema and age; a
- * bad one is wiped. Read once per tab (the root page and the /h frame share
+ * bad one is wiped. Read once per tab (the root page and the /app frame share
  * it). Never throws: a broken store is an empty one.
  */
 export function readQueryCache(now = Date.now()): Promise<PersistedQueryCache | undefined> {
@@ -493,7 +493,7 @@ export function restoredFromDevice(): boolean {
   return restoredThisOpen;
 }
 
-const RECOVERED_KEY = 'hour.device-cache.recovered';
+const RECOVERED_KEY = 'zerotour.device-cache.recovered';
 
 /**
  * The frame's error boundary caught a crash. If this open painted from the

@@ -1,5 +1,5 @@
 /**
- * What the caller's role in each workspace lets the frame of /h offer (comms
+ * What the caller's role in each workspace lets the frame of /app offer (comms
  * carril 2, fase 3; plan 2026-10-22 § 3.4). The data never depends on this:
  * RLS decides what is read, and the RPC what is written. This only stops the
  * screen from offering a door that would answer 403.

@@ -176,7 +176,7 @@
 
   function hrefOf(workspaceId: string, id: string): string | null {
     const slug = ($workspacesQuery.data?.items ?? []).find((w) => w.id === workspaceId)?.slug;
-    return slug ? `/h/${slug}/conversation/${id}` : null;
+    return slug ? `/app/${slug}/conversation/${id}` : null;
   }
 
   function refresh(id: string) {

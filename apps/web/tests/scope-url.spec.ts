@@ -12,7 +12,7 @@ import { waitForLoaded } from './loaded';
  * only as the navigation trigger. These three flows pin that behavior:
  * inbound scoped link → clear; a saved scope applied from the palette →
  * clear (the originally failing sequence); and a scoped link to the front
- * door (/h).
+ * door (/app).
  *
  * Fixture-owned data only: the seeded saved scope mixes the `playwright`
  * space token with its own project — never a real user's project ids.
@@ -41,7 +41,7 @@ async function clearScope(page: Page) {
 }
 
 test('Everything clears ?scope= from the URL after opening a scoped link', async ({ page }) => {
-  await page.goto(`/h/today?scope=${FIXTURE_SPACE_TOKEN}`);
+  await page.goto(`/app/today?scope=${FIXTURE_SPACE_TOKEN}`);
   await waitForLoaded(page);
 
   // The scope pill names the scope once the caches resolve and the token applies.
@@ -61,20 +61,20 @@ test('a recent scope applied from the palette, then the selector’s All, cleans
   await page.addInitScript(
     ([space, project]) => {
       localStorage.setItem(
-        'hour_scopes',
+        'zt_scopes',
         JSON.stringify({
           saved: [],
           recent: [{ name: 'E2E scope', tokens: [space, project] }],
         }),
       );
-      localStorage.removeItem('hour_pins');
+      localStorage.removeItem('zerotour_pins');
     },
     [FIXTURE_SPACE_TOKEN, FIXTURE_PROJECT_TOKEN],
   );
 
-  // 1. Enter by the front door: /h is the Desk (ADR-137).
-  await page.goto('/h');
-  await page.waitForURL(/\/h\/today/, { timeout: 10000 });
+  // 1. Enter by the front door: /app is the Desk (ADR-137).
+  await page.goto('/app');
+  await page.waitForURL(/\/app\/today/, { timeout: 10000 });
   await waitForLoaded(page);
 
   // 2. The field opens the palette: its first rows are the recent scopes.
@@ -100,9 +100,9 @@ test('a recent scope applied from the palette, then the selector’s All, cleans
 });
 
 test('a scoped link to the front door keeps its scope on the Desk, and Everything cleans it', async ({ page }) => {
-  await page.goto(`/h?scope=${FIXTURE_SPACE_TOKEN}`);
-  // /h forwards with its query (ADR-137): the scope arrives on the Desk.
-  await page.waitForURL(/\/h\/today\?scope=s:playwright/, { timeout: 10000 });
+  await page.goto(`/app?scope=${FIXTURE_SPACE_TOKEN}`);
+  // /app forwards with its query (ADR-137): the scope arrives on the Desk.
+  await page.waitForURL(/\/app\/today\?scope=s:playwright/, { timeout: 10000 });
   await waitForLoaded(page);
   await expect(scopedPill(page)).toBeVisible();
 
@@ -114,7 +114,7 @@ test('a scoped link to the front door keeps its scope on the Desk, and Everythin
 });
 
 test('Conversations is a scoped lens and keeps its canonical scoped URL', async ({ page }) => {
-  await page.goto(`/h/conversations?scope=${FIXTURE_SPACE_TOKEN}`);
+  await page.goto(`/app/conversations?scope=${FIXTURE_SPACE_TOKEN}`);
   await waitForLoaded(page);
 
   await expect(scopedPill(page)).toBeVisible();
@@ -122,13 +122,13 @@ test('Conversations is a scoped lens and keeps its canonical scoped URL', async 
     'aria-current',
     'page',
   );
-  await expect(page).toHaveURL(/\/h\/conversations\?scope=s:playwright$/);
+  await expect(page).toHaveURL(/\/app\/conversations\?scope=s:playwright$/);
 });
 
 test('a scope change on a person opened from Conversations lands back on Conversations', async ({ page }) => {
   // Drop 11-10: off a lens route a scope click went to Desk, so leaving the
   // list for a person and changing the scope threw you out of Conversations.
-  await page.goto(`/h/conversations?etiqueta=sales&scope=${FIXTURE_SPACE_TOKEN}`);
+  await page.goto(`/app/conversations?etiqueta=sales&scope=${FIXTURE_SPACE_TOKEN}`);
   await waitForLoaded(page);
   await expect(page.locator('[data-testid="conversation-row"]').first()).toBeVisible();
 
@@ -147,11 +147,11 @@ test('a scope change on a person opened from Conversations lands back on Convers
     return list.items.find((i) => i.person?.slug && i.organization?.slug)?.organization?.slug ?? null;
   });
   expect(org, 'a fixture conversation with a contact').toBeTruthy();
-  await page.goto(`/h/playwright/organization/${encodeURIComponent(org!)}`);
+  await page.goto(`/app/playwright/organization/${encodeURIComponent(org!)}`);
   await waitForLoaded(page);
   // From a record's page the contact's link opens the person's page, not the vistazo.
   await page.getByTestId('organization-contacts').locator('a.organization__row-name').first().click();
-  await page.waitForURL(/\/h\/[^/]+\/person\//);
+  await page.waitForURL(/\/app\/[^/]+\/person\//);
   await waitForLoaded(page);
 
   // Off a lens the field is still there (ADR-202 § 12): the scope changes
@@ -160,7 +160,7 @@ test('a scope change on a person opened from Conversations lands back on Convers
   const search = searchDialog(page);
   await search.getByRole('textbox').fill('playwright');
   await search.getByRole('button', { name: /^Show only .*playwright/i }).first().click();
-  await page.waitForURL(/\/h\/conversations/, { timeout: 10000 });
+  await page.waitForURL(/\/app\/conversations/, { timeout: 10000 });
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Conversations', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -178,23 +178,23 @@ for (const [lens, token] of [
   ['planner', FIXTURE_SPACE_TOKEN],
   ['books', FIXTURE_PROJECT_TOKEN],
 ] as const) {
-  test(`a saved scope survives a full load of /h/${lens}: it paints, and the URL takes the scope`, async ({ page }) => {
+  test(`a saved scope survives a full load of /app/${lens}: it paints, and the URL takes the scope`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript((pin) => {
       // Only the first load: the next one must read what the app saved.
       if (sessionStorage.getItem('e2e-pins-seeded')) return;
-      localStorage.setItem('hour_pins', JSON.stringify([pin]));
+      localStorage.setItem('zerotour_pins', JSON.stringify([pin]));
       sessionStorage.setItem('e2e-pins-seeded', '1');
     }, token);
 
-    await page.goto(`/h/${lens}`);
+    await page.goto(`/app/${lens}`);
     await waitForLoaded(page);
     await expect(scopedPill(page), 'the scope pill names the saved scope').toBeVisible();
     await expect(page).toHaveURL(/[?&]scope=/);
 
     // Again with a bare address, as a new tab or the installed app opens it.
-    await page.goto(`/h/${lens}`);
+    await page.goto(`/app/${lens}`);
     await waitForLoaded(page);
     await expect(scopedPill(page)).toBeVisible();
     await expect(page).toHaveURL(/[?&]scope=/);
@@ -212,7 +212,7 @@ for (const width of [1440, 390] as const) {
     test.use({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone, isMobile: phone });
 
     test(`the selector opens its menu and gives the focus back (${width})`, async ({ page }) => {
-      await page.goto(`/h/planner?scope=${FIXTURE_SPACE_TOKEN},${FIXTURE_PROJECT_TOKEN}`);
+      await page.goto(`/app/planner?scope=${FIXTURE_SPACE_TOKEN},${FIXTURE_PROJECT_TOKEN}`);
       await waitForLoaded(page);
 
       const pick = picker(page);
@@ -242,8 +242,8 @@ for (const width of [1440, 390] as const) {
   });
 }
 
-// ADR-220: the home lives at /h/today; the address it had sends you there, query kept.
-test('/h/desk redirects to /h/today and keeps the scope', async ({ page }) => {
-  await page.goto('/h/desk?scope=s:playwright');
-  await page.waitForURL(/\/h\/today\?scope=s:playwright/, { timeout: 10000 });
+// ADR-220: the home lives at /app/today; the address it had sends you there, query kept.
+test('/app/desk redirects to /app/today and keeps the scope', async ({ page }) => {
+  await page.goto('/app/desk?scope=s:playwright');
+  await page.waitForURL(/\/app\/today\?scope=s:playwright/, { timeout: 10000 });
 });

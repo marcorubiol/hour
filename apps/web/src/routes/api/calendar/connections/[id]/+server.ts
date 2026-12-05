@@ -1,6 +1,6 @@
 /**
  * PATCH  /api/calendar/connections/:id — update alarm_mode or busy_calendar_ids.
- * DELETE /api/calendar/connections/:id — delete remote «Hour» calendar, revoke
+ * DELETE /api/calendar/connections/:id — delete remote «Zerø Tour» calendar, revoke
  *   token (Google) and remove connection, links, busy intervals & proposals.
  */
 

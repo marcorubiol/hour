@@ -2,7 +2,7 @@
   /**
    * Dev-only workbench (`/dev/cards`) — renders every Hoy card state, the
    * open sheet (`Peek` + `Ficha`), the minimal departure time chooser, and
-   * «Lo que viene» using Hour's REAL components and tokens.
+   * «Lo que viene» using Zerø Tour's REAL components and tokens.
    */
   import { dev, browser } from '$app/environment';
   import { goto } from '$app/navigation';
@@ -55,7 +55,7 @@
     if (!dev) goto('/', { replaceState: true });
   });
 
-  // Provide the shell creation context so DeskDay mounts outside `/h`.
+  // Provide the shell creation context so DeskDay mounts outside `/app`.
   provideCreation();
 
   // Sandboxed QueryClient: pre-seeded with realistic responses and no live fetches.
@@ -493,7 +493,7 @@
 </script>
 
 <svelte:head>
-  <title>Tarjetas — hour</title>
+  <title>Tarjetas · Zerø Tour</title>
 </svelte:head>
 
 {#if dev}

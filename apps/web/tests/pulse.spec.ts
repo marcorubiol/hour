@@ -19,7 +19,7 @@ const EMAIL = process.env.PW_TEST_EMAIL ?? '';
 const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
 
 /** Every lens carries the shell, and therefore the pulse (Hoy included). */
-const LENSES = ['/h/today', '/h/planner', '/h/conversations', '/h/books'];
+const LENSES = ['/app/today', '/app/planner', '/app/conversations', '/app/books'];
 
 async function pulseBox(page: Page) {
   return page.evaluate(() => {
@@ -54,7 +54,7 @@ test.describe('the rail pulse (ADR-096)', () => {
     await page.route('**/api/performances**', (r) => (blocked ? r.abort() : r.continue()));
     await page.route('**/api/dates**', (r) => (blocked ? r.abort() : r.continue()));
 
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await expect(page.locator('.pulse')).toBeVisible({ timeout: 20_000 });
     await page.waitForTimeout(2500);
     const empty = await pulseBox(page);
@@ -79,7 +79,7 @@ test.describe('the rail pulse (ADR-096)', () => {
     // A performance has a page; a date does not, and the rail cannot open the
     // planner's edit dialog from another lens — so it addresses the DAY that
     // holds it. Either way the row is a link, never a dead end.
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await expect(page.locator('.pulse')).toBeVisible({ timeout: 20_000 });
     await expect
       .poll(async () => (await pulseBox(page))?.text ?? '', { timeout: 20_000 })
@@ -89,16 +89,16 @@ test.describe('the rail pulse (ADR-096)', () => {
     if ((await slip.count()) === 0) test.skip(true, 'nothing ahead for this fixture');
     const href = await slip.first().getAttribute('href');
     expect(href, 'the next thing is not reachable').toBeTruthy();
-    expect(href!).toMatch(/^\/h\/(?:[\w-]+\/performance\/[\w-]+|planner\?view=day&d=\d{4}-\d{2}-\d{2}|[\w/-]+\?(?:[^#]*&)?peek=date(?:\/|%2F)[0-9a-f-]{36})$/);
+    expect(href!).toMatch(/^\/app\/(?:[\w-]+\/performance\/[\w-]+|planner\?view=day&d=\d{4}-\d{2}-\d{2}|[\w/-]+\?(?:[^#]*&)?peek=date(?:\/|%2F)[0-9a-f-]{36})$/);
 
     await slip.first().click();
     // A performance opens in the vistazo over this lens (ADR-139 p1); a day is the Planner.
     if (/\/performance\/|peek=date/.test(href!)) await expect(page.getByTestId('peek')).toBeVisible({ timeout: 20_000 });
-    else await expect(page).toHaveURL(/\/h\/planner/, { timeout: 20_000 });
+    else await expect(page).toHaveURL(/\/app\/planner/, { timeout: 20_000 });
   });
 
   test('IT SPEAKS THE PLANNER’S CLOCK, AND NEVER A RAW KEY', async ({ page }) => {
-    await page.goto('/h/planner');
+    await page.goto('/app/planner');
     await expect(page.locator('.pulse')).toBeVisible({ timeout: 20_000 });
     await expect
       .poll(async () => (await pulseBox(page))?.text ?? '', { timeout: 20_000 })

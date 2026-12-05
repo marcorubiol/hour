@@ -16,7 +16,7 @@
 import { type DBSchema, type IDBPDatabase, openDB } from 'idb';
 import type { PersistedQueryCache, PersistedQueryEntry, QueryCacheStore } from './query-cache';
 
-export const DB_NAME = 'hour-offline';
+export const DB_NAME = 'zerotour-offline';
 export const DB_VERSION = 3;
 
 /** The one key of `query_cache`: a device holds one user's boot cache + meta. */
@@ -44,7 +44,7 @@ export interface QueuedWrite {
   retries: number;
 }
 
-interface HourOfflineDB extends DBSchema {
+interface ZeroTourOfflineDB extends DBSchema {
   query_cache: {
     key: string;
     value: PersistedQueryCache;
@@ -63,7 +63,7 @@ interface HourOfflineDB extends DBSchema {
   };
 }
 
-let dbPromise: Promise<IDBPDatabase<HourOfflineDB>> | null = null;
+let dbPromise: Promise<IDBPDatabase<ZeroTourOfflineDB>> | null = null;
 
 /**
  * Open the schema without using it. Triggers `upgrade` so v1 stores exist
@@ -79,12 +79,12 @@ export function prewarmDB(): void {
  * Lazy singleton — first caller opens (and runs upgrade if needed); later
  * callers reuse the same connection. Browser-only; throws on the server.
  */
-export function getDB(): Promise<IDBPDatabase<HourOfflineDB>> {
+export function getDB(): Promise<IDBPDatabase<ZeroTourOfflineDB>> {
   if (typeof indexedDB === 'undefined') {
     throw new Error('getDB() requires a browser environment.');
   }
   if (!dbPromise) {
-    dbPromise = openDB<HourOfflineDB>(DB_NAME, DB_VERSION, {
+    dbPromise = openDB<ZeroTourOfflineDB>(DB_NAME, DB_VERSION, {
       upgrade(db, oldVersion) {
         // Initial schema (v1). Its `read_cache` (per-URL reads) was never
         // written to; v2 replaces it with `query_cache`.

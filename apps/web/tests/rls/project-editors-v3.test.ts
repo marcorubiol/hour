@@ -25,7 +25,7 @@ import {
  * sin su arreglo.
  *
  * Dos miembros que no son admin: el limitado (`member` de `playwright`) y
- * `external@hour.test`, que entra como `member` por invitación al empezar y
+ * `external@zerotour.test`, que entra como `member` por invitación al empezar y
  * sale al acabar. Cada caso deja a los dos como `member` y sin membresías en
  * el espectáculo ZZZ, su línea y su bolo.
  */
@@ -126,7 +126,7 @@ describe.skipIf(!envReady() || !limitedEnvReady() || !externalEnvReady())('quié
     workspaceId = ws.rows[0]!.id;
     limitedRole = (await workspaceRow(limitedId))!;
 
-    // external@hour.test enters the space as a member (left over from a cut run: out first).
+    // external@zerotour.test enters the space as a member (left over from a cut run: out first).
     const left = await workspaceRow(extId);
     if (left) await pgRpc('revoke_workspace_member', admin, { p_membership_id: left });
     const inv = await pgRpc<{ token: string }[]>('create_workspace_invitation', admin, {

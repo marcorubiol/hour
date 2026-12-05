@@ -8,7 +8,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 /**
  * E2E: «Import chat» (128, ADR-189), the WhatsApp «Export chat» brought into
- * Hour.
+ * Zerø Tour.
  *
  * THE SUITE OWNS ITS ROW (see conversation-write.spec.ts): a fixture person
  * in the `playwright` workspace, project zzz-e2e-collab, created and
@@ -29,7 +29,7 @@ const SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
  */
 
 const NAME = 'ZZZ E2E WhatsApp';
-const PERSON_EMAIL = 'zzz-e2e-whatsapp@hour.test';
+const PERSON_EMAIL = 'zzz-e2e-whatsapp@zerotour.test';
 const ME = 'ZZZ Me';
 
 type Live = { id: string; person: { email: string | null } | null };
@@ -118,7 +118,7 @@ function exportText(mark: string): string {
  * huellas nuevas y «Import (3)» otra vez (rojo del 2026-11-08).
  */
 async function openSheet(page: Page, text: string) {
-  await page.goto('/h/conversations?importar');
+  await page.goto('/app/conversations?importar');
   await waitForLoaded(page);
   const dialog = page.locator('dialog[open]');
   await expect(dialog.getByTestId('wa-import-drop')).toBeVisible({ timeout: 20_000 });
@@ -140,7 +140,7 @@ test.describe('import a WhatsApp chat', () => {
 
   test('imports into the only candidate, says it is imported, and a second import adds nothing', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     await clean(page);
     const projectId = await fixtureProjectId(page);
@@ -187,13 +187,13 @@ test.describe('import a WhatsApp chat', () => {
       const when = evs[0]?.occurred_at ?? '';
       expect(Math.abs(Date.parse(when) - Date.now())).toBeLessThan(2 * 3_600_000);
 
-      await page.goto(`/h/playwright/conversation/${created}`);
+      await page.goto(`/app/playwright/conversation/${created}`);
       await expect(page.getByTestId('thread-logged').filter({ hasText: `${mark}: do you have dates in May?` })).toContainText('imported');
       await expect(page.getByTestId('thread-attachments').filter({ hasText: `Rider-${mark}.pdf` })).toContainText('Document');
 
       // The same file again: everything is already there.
       const again = await openSheet(page, text);
-      await expect(again.getByTestId('wa-import-known')).toContainText('Already in hour: 3');
+      await expect(again.getByTestId('wa-import-known')).toContainText('Already in Zerø Tour: 3');
       await expect(again.getByText('Nothing new')).toBeVisible();
       await expect(again.getByRole('button', { name: 'Import (0)' })).toBeDisabled();
     } finally {
@@ -204,7 +204,7 @@ test.describe('import a WhatsApp chat', () => {
 
   test('Undo writes nothing', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     await clean(page);
     const projectId = await fixtureProjectId(page);

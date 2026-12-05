@@ -53,7 +53,7 @@ const sheet = async () => {
 
 const preview = async () => {
   const res = await invitationPOST({
-    request: new Request('https://hour.test/api/invitations', {
+    request: new Request('https://zerotour.test/api/invitations', {
       method: 'POST',
       headers: { 'content-type': 'application/json', authorization: 'Bearer jwt' },
       body: JSON.stringify({ token: TOKEN }),

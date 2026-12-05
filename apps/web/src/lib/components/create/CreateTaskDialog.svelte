@@ -5,7 +5,7 @@
    * re-implemented here: the composer owns the POST and the caches; this
    * only closes on a create and says it with «Deshacer» (ADR-139 p7).
    *
-   * Mounted once by the /h shell, opened through the creation store. The
+   * Mounted once by the /app shell, opened through the creation store. The
    * parent comes from the pinned scope (`scopeTaskTarget`), as on Hoy.
    */
   import { useQueryClient } from '@tanstack/svelte-query';

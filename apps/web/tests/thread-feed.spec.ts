@@ -46,7 +46,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?$/, { timeout: 60_000 });
+  await page.waitForURL(/\/app\/today\/?$/, { timeout: 60_000 });
 }
 
 test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134)', () => {
@@ -141,7 +141,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     test.setTimeout(90_000);
     // La vista Equipo es el chip `team` (ADR-134). `?view=threads` ya no
     // redirige: ADR-165 § 4 quitó esa redirección, así que se entra directo.
-    await page.goto('/h/conversations?etiqueta=team');
+    await page.goto('/app/conversations?etiqueta=team');
     await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Conversations' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -151,15 +151,15 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     await expect(page.locator('.conversations__chip[data-chip="hablando"]')).toHaveText(/^Talking/);
 
     // Desk enseña lo nuevo del equipo y enlaza a la vista Equipo.
-    await page.goto('/h/today?scope=s:playwright');
+    await page.goto('/app/today?scope=s:playwright');
     const changed = page.getByTestId('desk-changed');
     await unfold(page, 'desk-changed-fold');
     await expect(changed).toContainText(VENUE, { timeout: 30_000 });
     // Su enlace lleva a la lente en el chip que comparten sus novedades
     // (ADR-138 fase 3): Equipo si solo hay hilos, Todas si hay de todo.
     const toLens = changed.getByTestId('desk-to-conversations');
-    await expect(toLens).toHaveAttribute('href', /^\/h\/conversations(\?etiqueta=team)?$/);
-    await page.goto('/h/conversations?etiqueta=team');
+    await expect(toLens).toHaveAttribute('href', /^\/app\/conversations(\?etiqueta=team)?$/);
+    await page.goto('/app/conversations?etiqueta=team');
 
     const rows = page.getByTestId('feed-row');
     await expect(rows.first()).toBeVisible({ timeout: 30_000 });
@@ -175,13 +175,13 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     await expect(page.locator('.cfeed__note')).toBeVisible();
 
     // Buscar cruza las etapas (ADR-261): la conversación sale; los hilos de los bolos son de Equipo, no de una etapa.
-    await page.goto(`/h/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
+    await page.goto(`/app/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
     const conv = page.getByTestId('conversation-list').getByTestId('conversation-row').filter({ hasText: CONV });
     await expect(conv).toHaveCount(1, { timeout: 30_000 });
     await expect(conv.locator('.chat__unread')).toHaveCount(0);
     await expect(page.getByTestId('feed-row').filter({ hasText: NEW_BODY })).toHaveCount(0);
 
-    await page.goto('/h/conversations?etiqueta=team');
+    await page.goto('/app/conversations?etiqueta=team');
     await expect(top).toContainText(NEW_BODY, { timeout: 30_000 });
 
     // Se abre como grupo al lado (ADR-176, BoloGroup del carril de la ficha) y a la vista se marca leído.
@@ -199,7 +199,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
 
     // De vuelta, la fila ya no dice «nuevos».
 
-    await page.goto('/h/conversations?etiqueta=team&scope=s:playwright');
+    await page.goto('/app/conversations?etiqueta=team&scope=s:playwright');
     const again = page.getByTestId('feed-row').filter({ hasText: VENUE }).filter({ hasText: NEW_BODY });
     await expect(again).toBeVisible({ timeout: 30_000 });
     await expect(again.locator('.chat__unread')).toHaveCount(0);
@@ -222,12 +222,12 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     const theirs = one(res.data).id;
     try {
       await page.setViewportSize({ width: 1024, height: 800 });
-      await page.goto(`/h/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
+      await page.goto(`/app/conversations?scope=s:playwright&q=${encodeURIComponent(RUN)}`);
       const row = page.getByTestId('conversation-row').filter({ hasText: CONV });
       await expect(row).toBeVisible({ timeout: 30_000 });
       await expect(row.locator('.chat__unread')).toBeVisible();
       await row.locator('a.chat__title').click();
-      await page.waitForURL(new RegExp(`/h/playwright/conversation/${conversationId}#team$`));
+      await page.waitForURL(new RegExp(`/app/playwright/conversation/${conversationId}#team$`));
       // The thread opens with «Equipo» chosen in the field (punto 110, ADR-184), the notes in the thread.
       const thread = page.getByTestId('conversation-thread');
       await expect(thread.locator('.msg--note', { hasText: THEIR_BODY })).toBeVisible({ timeout: 30_000 });
@@ -245,7 +245,7 @@ test.describe('Conversaciones › Equipo: los hilos del equipo (ADR-116, ADR-134
     try {
       const page = await context.newPage();
       await signIn(page, LIMITED_EMAIL!, LIMITED_PASSWORD!);
-      await page.goto('/h/conversations?etiqueta=team');
+      await page.goto('/app/conversations?etiqueta=team');
       const rows = page.getByTestId('feed-row');
       await expect(rows.filter({ hasText: NEW_BODY })).toHaveCount(1, { timeout: 30_000 });
       await expect(page.getByText(DINERS_BODY)).toHaveCount(0);

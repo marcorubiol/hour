@@ -23,7 +23,7 @@
    * Sin realtime: se recarga al volver a la pestaña y cada 30 s; lo nuevo se
    * marca leído al llegar al pie.
    *
-   * Una pantalla, tres marcos: su página (`/h/[workspace]/group/[performanceId]`,
+   * Una pantalla, tres marcos: su página (`/app/[workspace]/group/[performanceId]`,
    * con la cabecera de ficha de todas, `RecordHead`, tarea 132), el segundo
    * panel de la lista de chats (`peek`) y la hoja sobre la ficha o Hoy
    * (`sheet`, TeamChatSheet): cabecera fija, mensajes que corren y el
@@ -205,14 +205,14 @@
   /** A chat's head: the group's name first («Equipo · Sala»), an archive by its facet. */
   let chatTitle = $derived(archiveThread ? name : [name, place].filter(Boolean).join(' · '));
   // The function's own space (the API reads it), not the one in the address.
-  let boardHref = $derived(first?.slug ? `/h/${board?.workspace_slug ?? workspaceSlug}/performance/${first.slug}` : null);
+  let boardHref = $derived(first?.slug ? `/app/${board?.workspace_slug ?? workspaceSlug}/performance/${first.slug}` : null);
   /** Sin la barra de lentes en el móvil, siempre hay vuelta: la lista, la ficha o Hoy. */
   let back = $derived(
     lensOn('conversations')
       ? { href: conversationsListHref(), label: t('thread.back_list', locale) }
       : boardHref
         ? { href: boardHref, label: t('thread.open_bolo', locale) }
-        : { href: '/h', label: t('thread.back_home', locale) },
+        : { href: '/app', label: t('thread.back_home', locale) },
   );
 
   // The record head's address (tarea 132). A guest of the space (here
@@ -227,7 +227,7 @@
     const ws = ($workspacesQuery.data?.items ?? []).find((w) => w.slug === slug);
     const space = spaceCrumb(ws?.name, slug);
     const out: Crumb[] = [isGuestIn(ws) ? { ...space, href: undefined } : space];
-    if (project) out.push({ label: project.name, href: `/h/${slug}/project/${project.slug}/` });
+    if (project) out.push({ label: project.name, href: `/app/${slug}/project/${project.slug}/` });
     if (board?.bolo) out.push({ label: [t('peek.crumb_bolo', locale), days].filter(Boolean).join(' '), href: boardHref ?? undefined });
     out.push({ label: name });
     return out;

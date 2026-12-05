@@ -47,7 +47,7 @@ describe('startState: lo hecho enlaza a lo creado', () => {
     expect(startState(empty, 'abc')).toEqual({ project: null, contacts: null, date: null, team: null });
   });
   it('el equipo enlaza al reparto del proyecto de esa persona', () => {
-    expect(startState(full, 'abc').team).toEqual({ name: 'Anouk', href: '/h/abc/project/la-mudanza/#team' });
+    expect(startState(full, 'abc').team).toEqual({ name: 'Anouk', href: '/app/abc/project/la-mudanza/#team' });
     expect(startState({ ...empty, team: { name: 'Anouk', project_slug: null } }, 'abc').team).toEqual({
       name: 'Anouk',
       href: null,
@@ -55,21 +55,21 @@ describe('startState: lo hecho enlaza a lo creado', () => {
   });
   it('espectáculo, conversación y función, cada uno a su página', () => {
     const s = startState(full, 'abc');
-    expect(s.project).toEqual({ id: 'p1', name: 'La mudanza', href: '/h/abc/project/la-mudanza/' });
-    expect(s.contacts).toEqual({ name: 'Teatre Lliure', href: '/h/abc/conversation/c1' });
-    expect(s.date).toEqual({ name: 'Girona', href: '/h/abc/performance/girona-1' });
+    expect(s.project).toEqual({ id: 'p1', name: 'La mudanza', href: '/app/abc/project/la-mudanza/' });
+    expect(s.contacts).toEqual({ name: 'Teatre Lliure', href: '/app/abc/conversation/c1' });
+    expect(s.date).toEqual({ name: 'Girona', href: '/app/abc/performance/girona-1' });
   });
   it('un contacto suelto va a su ficha; una organización, a la suya', () => {
     expect(startState({ ...empty, contact: { kind: 'person', slug: 'ana', name: 'Ana' } }, 'abc').contacts?.href).toBe(
-      '/h/abc/person/ana/',
+      '/app/abc/person/ana/',
     );
     expect(
       startState({ ...empty, contact: { kind: 'organization', slug: 'grec', name: 'Grec' } }, 'abc').contacts?.href,
-    ).toBe('/h/abc/organization/grec');
+    ).toBe('/app/abc/organization/grec');
   });
   it('una fecha que no es función abre su día en el Planificador', () => {
     const s = startState({ ...empty, date: { kind: 'date', name: 'Ensayo', day: '2026-11-20' } }, 'abc');
-    expect(s.date?.href).toBe('/h/planner?view=day&d=2026-11-20');
+    expect(s.date?.href).toBe('/app/planner?view=day&d=2026-11-20');
   });
 });
 
@@ -113,7 +113,7 @@ describe('el equipo: cuelga del proyecto', () => {
     expect(rows.find((r) => r.step === 'team')).toMatchObject({ status: 'done', blocked: false });
   });
   it('su puerta es el reparto de la ficha del primer proyecto, o ninguna', () => {
-    expect(teamDoor(startState(full, 'abc'))).toBe('/h/abc/project/la-mudanza/#team');
+    expect(teamDoor(startState(full, 'abc'))).toBe('/app/abc/project/la-mudanza/#team');
     expect(teamDoor(startState(empty, 'abc'))).toBeNull();
   });
 });

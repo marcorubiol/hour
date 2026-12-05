@@ -108,7 +108,7 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
 
   test('la Agenda dice el paso en el margen del día abierto, y la conversación no entra en la rejilla', async ({ page }) => {
     test.setTimeout(60_000);
-    await open(page, `/h/planner?view=agenda&d=${day}&scope=s:playwright`);
+    await open(page, `/app/planner?view=agenda&d=${day}&scope=s:playwright`);
     const theDay = openDay(page, day);
     await expect(theDay).toBeVisible({ timeout: 15_000 });
     const steps = theDay.getByTestId('planner-steps');
@@ -131,7 +131,7 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
 
   test('el Día lo dice en su pie, y la línea abre la conversación', async ({ page }) => {
     test.setTimeout(60_000);
-    await open(page, `/h/planner?view=day&d=${day}&scope=s:playwright`);
+    await open(page, `/app/planner?view=day&d=${day}&scope=s:playwright`);
     // The Day opens in place, in its card (ADR-251): its foot says it.
     const steps = page.locator(`[data-testid="day-open"][data-day="${day}"]`).getByTestId('planner-steps');
     await expect(steps).toContainText(VENUE, { timeout: 15_000 });
@@ -143,21 +143,21 @@ test.describe('el margen del Planner (ADR-138 § 6)', () => {
 
   test('el Mes ya no cuenta pasos: son de la Agenda y de Hoy (tarea 165)', async ({ page }) => {
     test.setTimeout(60_000);
-    await open(page, `/h/planner?view=month&ym=${day.slice(0, 7)}&scope=s:playwright`);
+    await open(page, `/app/planner?view=month&ym=${day.slice(0, 7)}&scope=s:playwright`);
     await expect(page.locator(`.cal__day[data-day="${day}"]`)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('month-steps')).toHaveCount(0);
   });
 
   test('desde la conversación, «Ver en el Planner» abre la Agenda con el proyecto fijado', async ({ page }) => {
     test.setTimeout(60_000);
-    await open(page, `/h/playwright/conversation/${convId}`);
+    await open(page, `/app/playwright/conversation/${convId}`);
     // The link lives in the conversation's details (ADR-184): a column beside the thread on a
     // wide record, or opened over it with «Details» in the head.
     const details = page.getByTestId('conversation-who');
     await expect(details.or(page.getByTestId('record-details'))).toBeVisible({ timeout: 30_000 });
     if (await details.isVisible()) await details.click();
     const link = page.getByTestId('conversation-planner');
-    await expect(link).toHaveAttribute('href', `/h/planner?view=agenda&scope=p:${projectId}`);
+    await expect(link).toHaveAttribute('href', `/app/planner?view=agenda&scope=p:${projectId}`);
     await link.click();
     // A client navigation into a Planner not loaded yet in this page: the
     // address changes only when its code and load have arrived, which against

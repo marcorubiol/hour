@@ -35,7 +35,7 @@ describe('Here follows the browser permission (ADR-314)', () => {
     await settle();
     expect(h.askable).toBe(false);
     expect(h.on).toBe(true);
-    expect(localStorage.getItem('hour.location')).toBeNull();
+    expect(localStorage.getItem('zerotour.location')).toBeNull();
   });
 
   test('denied: no question and not on', async () => {
@@ -47,7 +47,7 @@ describe('Here follows the browser permission (ADR-314)', () => {
     expect(h.denied).toBe(true);
   });
 
-  test('prompt: Hour asks its question, once the browser has said so', async () => {
+  test('prompt: Zerø Tour asks its question, once the browser has said so', async () => {
     const { perms } = fakePerms('prompt');
     const h = new Here(perms);
     expect(h.askable).toBe(false);
@@ -68,8 +68,8 @@ describe('Here follows the browser permission (ADR-314)', () => {
     expect(h.askable).toBe(true);
   });
 
-  test('an explicit «No» in Hour stays, even with the browser granting', async () => {
-    localStorage.setItem('hour.location', 'no');
+  test('an explicit «No» in Zerø Tour stays, even with the browser granting', async () => {
+    localStorage.setItem('zerotour.location', 'no');
     const { perms } = fakePerms('granted');
     const h = new Here(perms);
     await settle();

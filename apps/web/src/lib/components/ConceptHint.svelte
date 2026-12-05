@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * ConceptHint: la «i» pegada a una palabra de Hour (ayuda contextual,
+   * ConceptHint: la «i» pegada a una palabra de Zerø Tour (ayuda contextual,
    * enfoque A). Un toque, un clic, Enter o Espacio la abren; tocar fuera,
    * Escape o volver a pulsarla la cierran. No se guarda nunca: está siempre.
    *

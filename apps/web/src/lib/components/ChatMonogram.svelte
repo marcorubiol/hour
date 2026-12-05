@@ -15,7 +15,7 @@
    * La forma nunca va sola: quien lo aloja pone la palabra al lado («sala ·
    * Girona»). Decorativo: el nombre ya está al lado, así que va oculto al
    * lector. Su tamaño es `--chat-mono` (tokens.css); quien lo aloja puede
-   * cambiarlo. Los trazos son los de la `h·` (`HourMark`): monolínea, 1,6 en 24.
+   * cambiarlo. Los trazos son los de la `h·` (`SystemMark`): monolínea, 1,6 en 24.
    */
   import Avatar from '$lib/components/Avatar.svelte';
 

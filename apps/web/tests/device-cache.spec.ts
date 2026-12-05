@@ -22,12 +22,12 @@ test.use({ storageState: { cookies: [], origins: [] } });
 
 type Record = { sub: string; queries: number; workspaces: string[] } | null;
 
-/** The device record, as the app keeps it (`hour-offline` › `query_cache`). */
+/** The device record, as the app keeps it (`zerotour-offline` › `query_cache`). */
 function readRecord(page: Page): Promise<Record> {
   return page.evaluate(
     () =>
       new Promise<Record>((resolve) => {
-        const open = indexedDB.open('hour-offline');
+        const open = indexedDB.open('zerotour-offline');
         open.onerror = () => resolve(null);
         open.onsuccess = () => {
           const db = open.result;
@@ -80,7 +80,7 @@ async function login(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?$/);
+  await page.waitForURL(/\/app\/today\/?$/);
 }
 
 async function loaded(page: Page, timeout?: number) {
@@ -98,7 +98,7 @@ test.describe('device cache', () => {
   test('paints before the probe, is wiped on logout, never crosses users', async ({ context, page }) => {
     await context.addInitScript(() => {
       try {
-        localStorage.setItem('hour.e2e.device-cache', 'on');
+        localStorage.setItem('zerotour.e2e.device-cache', 'on');
       } catch {
         /* no storage: the spec fails below, loudly */
       }
@@ -117,7 +117,7 @@ test.describe('device cache', () => {
       await route.continue();
       probeAnswered = true;
     });
-    await reopened.goto('/h/today');
+    await reopened.goto('/app/today');
     await loaded(reopened, 5_000);
     expect(probeAnswered, 'the content painted before the session probe answered').toBe(false);
     await reopened.close();
@@ -127,8 +127,8 @@ test.describe('device cache', () => {
     await page.getByRole('button', { name: 'Sign out' }).click();
     await page.waitForURL(/\/login\/?$/);
     expect(await readRecord(page)).toBeNull();
-    // Without a cache and without a session, /h goes to the login.
-    await page.goto('/h/today');
+    // Without a cache and without a session, /app goes to the login.
+    await page.goto('/app/today');
     await page.waitForURL(/\/login\/?$/);
 
     // A second user on the same browser: only their own data is kept.

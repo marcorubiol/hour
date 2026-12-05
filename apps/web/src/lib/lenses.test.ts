@@ -43,27 +43,27 @@ describe('lensOn', () => {
 
 describe('routedLensOf (ADR-140)', () => {
   it('reads the four lens routes, with or without the slash', () => {
-    expect(routedLensOf('/h/today')).toBe('desk');
+    expect(routedLensOf('/app/today')).toBe('desk');
     // The address it had redirects (ADR-220): it is no lens route.
-    expect(routedLensOf('/h/desk')).toBeNull();
-    expect(routedLensOf('/h/planner/')).toBe('planner');
-    expect(routedLensOf('/h/conversations')).toBe('conversations');
-    expect(routedLensOf('/h/books')).toBe('books');
+    expect(routedLensOf('/app/desk')).toBeNull();
+    expect(routedLensOf('/app/planner/')).toBe('planner');
+    expect(routedLensOf('/app/conversations')).toBe('conversations');
+    expect(routedLensOf('/app/books')).toBe('books');
   });
 
   it('is no lens on a record, a space, Settings or the door', () => {
-    expect(routedLensOf('/h')).toBeNull();
-    expect(routedLensOf('/h/muk-cia/')).toBeNull();
-    expect(routedLensOf('/h/muk-cia/performance/x')).toBeNull();
-    expect(routedLensOf('/h/muk-cia/settings')).toBeNull();
-    expect(routedLensOf('/h/muk-cia/planner')).toBeNull();
+    expect(routedLensOf('/app')).toBeNull();
+    expect(routedLensOf('/app/muk-cia/')).toBeNull();
+    expect(routedLensOf('/app/muk-cia/performance/x')).toBeNull();
+    expect(routedLensOf('/app/muk-cia/settings')).toBeNull();
+    expect(routedLensOf('/app/muk-cia/planner')).toBeNull();
   });
 });
 
 describe('lensHref (ADR-220)', () => {
-  it('is the lens name, except the home, which lives at /h/today', () => {
-    expect(lensHref('desk')).toBe('/h/today');
-    expect(lensHref('planner')).toBe('/h/planner');
+  it('is the lens name, except the home, which lives at /app/today', () => {
+    expect(lensHref('desk')).toBe('/app/today');
+    expect(lensHref('planner')).toBe('/app/planner');
     expect(routedLensOf(lensHref('desk'))).toBe('desk');
   });
 });

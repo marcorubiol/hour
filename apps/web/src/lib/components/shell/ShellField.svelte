@@ -63,7 +63,7 @@
 
 <style>
   /* The field's frame: a rounded box on the page's raised paper. Its height
-     is the frame's (`--shell-field-size`, the /h layout), its width the
+     is the frame's (`--shell-field-size`, the /app layout), its width the
      cell's. One line, always: what does not fit ellipsizes. */
   .field {
     --field-glass: 0.875rem;

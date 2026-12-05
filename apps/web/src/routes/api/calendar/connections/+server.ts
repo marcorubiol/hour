@@ -31,7 +31,7 @@ export interface CalendarConnectionPublic {
   id: string;
   provider: 'icloud' | 'google';
   account_email: string;
-  hour_calendar_id: string | null;
+  managed_calendar_id: string | null;
   busy_calendar_ids: string[];
   available_calendars: RemoteCalendar[];
   alarm_mode: 'none' | 'day_before' | '2h_before';
@@ -118,7 +118,7 @@ export const POST: RequestHandler = async ({ request, platform, locals }) => {
       p_credentials_ciphertext: sealed,
       p_key_version: CALENDAR_KEY_VERSION,
       p_alarm_mode: alarm_mode,
-      p_hour_calendar_id: discovery.hourCalendarId,
+      p_managed_calendar_id: discovery.managedCalendarId,
       p_principal_url: discovery.principalUrl ?? null,
       p_calendar_home_url: discovery.calendarHomeUrl ?? null,
       p_available_calendars: discovery.availableCalendars,

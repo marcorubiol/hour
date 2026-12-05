@@ -62,7 +62,7 @@ export async function decryptCalendarSecret(key: CryptoKey, sealed: string, aad:
 }
 
 export function calendarCredentialAad(userId: string, provider: string, accountEmail: string): string {
-  return `hour-calendar:${userId}:${provider}:${accountEmail.trim().toLowerCase()}`;
+  return `zerotour-calendar:${userId}:${provider}:${accountEmail.trim().toLowerCase()}`;
 }
 
 export async function sha256Hex(value: string): Promise<string> {
@@ -71,12 +71,12 @@ export async function sha256Hex(value: string): Promise<string> {
 }
 
 export async function sealCalendarJson(key: CryptoKey, value: unknown, purpose: string): Promise<string> {
-  return encryptCalendarSecret(key, JSON.stringify(value), `hour-calendar-seal:${purpose}`);
+  return encryptCalendarSecret(key, JSON.stringify(value), `zerotour-calendar-seal:${purpose}`);
 }
 
 export async function openCalendarJson<T>(key: CryptoKey, sealed: string, purpose: string): Promise<T | null> {
   try {
-    return JSON.parse(await decryptCalendarSecret(key, sealed, `hour-calendar-seal:${purpose}`)) as T;
+    return JSON.parse(await decryptCalendarSecret(key, sealed, `zerotour-calendar-seal:${purpose}`)) as T;
   } catch {
     return null;
   }

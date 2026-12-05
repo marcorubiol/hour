@@ -68,7 +68,7 @@ export function chatWho(
  * punto 6: «la fila de los demás sitios como la del chat»): Conversaciones,
  * «Te espera» de Hoy, la ficha de la sala y la del proyecto leen la misma
  * regla. `last` es el último correo, mensaje o llamada con dirección y no
- * automático (el del turno): lo que Hour apunta solo («Planificador: función
+ * automático (el del turno): lo que Zerø Tour apunta solo («Planificador: función
  * confirmada») nunca es lo último que se dijo.
  */
 export interface ChatSource {

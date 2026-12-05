@@ -82,8 +82,8 @@ describe('the confirmation email, per language (plan § 6.2)', () => {
   ] as const;
 
   test.each(cases)('%s: subject, link and list in text and HTML', (language, subject, tail) => {
-    const link = confirmUrl('https://hour.zerosense.studio', TOKEN);
-    const mail = composeConfirmation(ctx({ language }), link, 'https://hour.zerosense.studio');
+    const link = confirmUrl('https://app.zerotour.studio', TOKEN);
+    const mail = composeConfirmation(ctx({ language }), link, 'https://app.zerotour.studio');
     expect(mail.subject).toBe(subject);
     expect(mail.text).toContain(link);
     expect(mail.text).toContain('Estrenos en Cataluña');
@@ -94,14 +94,14 @@ describe('the confirmation email, per language (plan § 6.2)', () => {
   });
 
   test('the HTML wears the company logo (ADR-172), absolute; without it, no header image', () => {
-    const withLogo = composeConfirmation(ctx(), 'https://x/c/t', 'https://hour.zerosense.studio');
-    expect(withLogo.html).toContain('src="https://hour.zerosense.studio/m/ws/w1/logo/abc-480x128.png"');
-    const without = composeConfirmation(ctx({ logo_url: null }), 'https://x/c/t', 'https://hour.zerosense.studio');
+    const withLogo = composeConfirmation(ctx(), 'https://x/c/t', 'https://app.zerotour.studio');
+    expect(withLogo.html).toContain('src="https://app.zerotour.studio/m/ws/w1/logo/abc-480x128.png"');
+    const without = composeConfirmation(ctx({ logo_url: null }), 'https://x/c/t', 'https://app.zerotour.studio');
     expect(without.html).not.toContain('<img');
   });
 
   test('the link is /c/<token> on the app origin', () => {
-    expect(confirmUrl('https://hour.zerosense.studio/', TOKEN)).toBe(`https://hour.zerosense.studio/c/${TOKEN}`);
+    expect(confirmUrl('https://app.zerotour.studio/', TOKEN)).toBe(`https://app.zerotour.studio/c/${TOKEN}`);
   });
 });
 
@@ -122,7 +122,7 @@ describe('sending the confirmation', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0].from).toBe('hola@publico.muk.example');
     expect(sent[0].to).toBe('bounce@simulator.amazonses.com');
-    expect(sent[0].text).toContain(`https://hour.zerosense.studio/c/${TOKEN}`);
+    expect(sent[0].text).toContain(`https://app.zerotour.studio/c/${TOKEN}`);
     expect(calls.map((c) => c.rpc)).toEqual(['audience_confirmation_context', 'audience_confirmation_sent', 'mailout_record_event']);
     expect(calls[1].body).toEqual({ p_subscription_id: 's1', p_provider_message_id: 'sim-1' });
     expect(calls[2].body.p_payload).toMatchObject({ provider_message_id: 'sim-1', type: 'bounce', bounce_type: 'Permanent' });

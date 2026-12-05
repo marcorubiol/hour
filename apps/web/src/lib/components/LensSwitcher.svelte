@@ -2,7 +2,7 @@
   /**
    * LensSwitcher: Today · Planner · Conversations · Books (ADR-065/067/075),
    * mounted ONCE, in the shell's frame (ADR-140). The same object on every
-   * page of /h, so it never moves: on a desktop it opens the top bar; on a
+   * page of /app, so it never moves: on a desktop it opens the top bar; on a
    * phone it is the bar at the foot of the screen, the four words.
    *
    * What it marks:
@@ -85,7 +85,7 @@
 
 <nav class="lensswitch-wrap" aria-label={t('lens.nav_aria', locale)} data-testid="lens-nav">
   <a
-    href="/h/today"
+    href="/app/today"
     class="lensswitch__home"
     class:is-on={active === 'desk'}
     aria-current={active === 'desk' ? 'page' : undefined}
@@ -102,7 +102,7 @@
   <div class="lensswitch">
     {#each VIEW_AS as v (v.id)}
       <a
-        href="/h/{v.id}"
+        href="/app/{v.id}"
         aria-current={active === v.id ? 'page' : undefined}
         aria-describedby={active === v.id ? 'lens-again' : undefined}
         title={active === v.id ? again : undefined}

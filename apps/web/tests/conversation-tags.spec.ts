@@ -25,7 +25,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * Solo contra un origen desplegado con 20261020160000.
  */
 const ORG = 'ZZZ E2E Press';
-const LENS = '/h/conversations?scope=s:playwright';
+const LENS = '/app/conversations?scope=s:playwright';
 
 async function sweep(page: Page) {
   await page.evaluate(async (org) => {

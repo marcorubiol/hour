@@ -88,7 +88,7 @@ interface PaymentNews {
 }
 
 /**
- * A payment recorded since the last visit is the one money event Hour can
+ * A payment recorded since the last visit is the one money event Zerø Tour can
  * read as news without a history (ADR-133): the row is append-only, with its
  * own `created_at`. It is named by its deal (the bolo it hangs from, or the
  * one its invoice bills), in the deal's currency. A status change has no

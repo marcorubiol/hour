@@ -2,10 +2,10 @@
   /**
    * «Importar chat» (tarea 128, ADR-189): el «Exportar chat» de WhatsApp,
    * .zip o .txt, desde la cabecera de Conversaciones o el atajo «Mandar a
-   * Hour» del iPhone (`?importar`).
+   * Zerø Tour» del iPhone (`?importar`).
    *
    * 1. Soltar o elegir el archivo. Se lee aquí (`$lib/whatsapp-export`); a
-   *    Hour sólo viajan las huellas para saber qué ya está, y al final lo que
+   *    Zerø Tour sólo viajan las huellas para saber qué ya está, y al final lo que
    *    se confirma.
    * 2. Quién es quién: cada autor con su persona (por número, luego por
    *    nombre), y cuál eres tú. Un grupo se ata a un bolo, a una conversación
@@ -139,7 +139,7 @@
     if (!workspaceId && workspaces.length > 0) workspaceId = workspaces[0].id;
   });
 
-  // ── Lo que Hour sabe ────────────────────────────────────────────────────
+  // ── Lo que Zerø Tour sabe ────────────────────────────────────────────────────
   let ctx = $state<ImportContext | null>(null);
   let ctxError = $state(false);
   $effect(() => {
@@ -174,7 +174,7 @@
   let bindKind = $state<'bolo' | 'conversation' | 'none'>('none');
   let bindId = $state('');
 
-  // Al llegar lo que Hour sabe: lo recordado manda, si no, número y nombre.
+  // Al llegar lo que Zerø Tour sabe: lo recordado manda, si no, número y nombre.
   let seeded = '';
   $effect(() => {
     const p = parsed;

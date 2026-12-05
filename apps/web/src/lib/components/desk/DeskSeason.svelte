@@ -63,7 +63,7 @@
 
   <div class="doors" class:doors--horizontal={horizontal}>
     {#if planner}
-    <a class="door" href="/h/planner" data-testid="door-planner">
+    <a class="door" href="/app/planner" data-testid="door-planner">
       <span class="door__lens">{t('lens.planner', locale)}<i>{t('desk.door_planner_window', locale)}</i></span>
       {#if planner.errored}
         <span class="door__n stat door__n--na">{DASH}</span><span class="door__txt">{t('desk.door_error', locale)}</span>
@@ -97,7 +97,7 @@
            the Board's «1 opción» read as the same count disagreeing, and they
            are two: deals of Difusión in the season here, functions on hold in
            every lane there. -->
-      <a class="door" href="/h/conversations?view=envios" data-testid="door-conversations">
+      <a class="door" href="/app/conversations?view=envios" data-testid="door-conversations">
         <span class="door__lens">{t('lens.conversations', locale)}<i>{t('conversations.view_sales', locale)} · {seasonLabel}</i></span>
         {#if conversations.errored}
           <span class="door__n stat door__n--na">{DASH}</span><span class="door__txt">{t('desk.door_error', locale)}</span>
@@ -116,7 +116,7 @@
     {/if}
 
     {#if money}
-      <a class="door" href="/h/books" data-testid="door-books">
+      <a class="door" href="/app/books" data-testid="door-books">
         <span class="door__lens">{t('lens.money', locale)}</span>
         {#if money.errored}
           <span class="door__n stat door__n--na">{DASH}</span><span class="door__txt">{t('desk.door_error', locale)}</span>

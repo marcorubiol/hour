@@ -2,8 +2,8 @@
  * The stops as the screens read them (ADR-293).
  *
  * `placeDisplayQuery`: the fresh words of the stops on screen whose provider
- * Hour may not keep them for (Google's),
- * for the session only (`persist: false`): Google's terms do not let Hour
+ * Zerø Tour may not keep them for (Google's),
+ * for the session only (`persist: false`): Google's terms do not let Zerø Tour
  * keep them on the device. `dayStopsQuery`: the stops without a leg (a
  * performance's, your own day's); only ids and the person's words, so the
  * device may keep them.

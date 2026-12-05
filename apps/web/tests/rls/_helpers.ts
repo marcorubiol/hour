@@ -2,7 +2,7 @@
  * RLS regression suite — shared helpers.
  *
  * These tests hit the LOCAL Supabase (Docker; never the production
- * `hour-phase0`: tests/suite-target.ts aborts) as a real authenticated
+ * `zerotour-dev`: tests/suite-target.ts aborts) as a real authenticated
  * user (or as anon) and assert what PostgREST returns AFTER all RLS
  * policies have applied. They are intentionally NOT unit tests — they're
  * integration tests against a real Postgres + PostgREST + GoTrue. Run via
@@ -27,7 +27,7 @@ const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
 const LIMITED_EMAIL = process.env.PW_LIMITED_EMAIL;
 const LIMITED_PASSWORD = process.env.PW_LIMITED_PASSWORD;
-const EXTERNAL_EMAIL = process.env.PW_EXTERNAL_EMAIL ?? 'external@hour.test';
+const EXTERNAL_EMAIL = process.env.PW_EXTERNAL_EMAIL ?? 'external@zerotour.test';
 const EXTERNAL_PASSWORD = process.env.PW_EXTERNAL_PASSWORD ?? LIMITED_PASSWORD;
 
 export function envReady(): boolean {

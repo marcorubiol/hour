@@ -83,7 +83,7 @@
        place, top left, the same word as the vistazo's. It steps back to where
        you were; with nothing behind (a pasted link) it goes to Hoy. Drawn on
        a phone only (base.css) and never inside a vistazo, which has its own. -->
-  <a class="record-head__back" href="/h/today" data-peek="off" data-testid="record-back" onclick={backThroughHistory}
+  <a class="record-head__back" href="/app/today" data-peek="off" data-testid="record-back" onclick={backThroughHistory}
     >{t('ui.back', locale)}</a
   >
   {#if crumbs.length > 0}

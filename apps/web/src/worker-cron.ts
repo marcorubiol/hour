@@ -49,7 +49,7 @@ export async function scheduled(
     // Sin clave de servicio no hay cola que vaciar (local, preview).
     if (!env.SUPABASE_SERVICE_ROLE_KEY) return;
     ctx.waitUntil(runMailoutQueue(env).then(() => undefined, logFailure('mailout_queue_failed')));
-    // ADR-241: Hour → calendario al minuto para conexiones marcadas `dirty` (por tandas).
+    // ADR-241: Zerø Tour → calendario al minuto para conexiones marcadas `dirty` (por tandas).
     if (env.CALENDAR_TOKEN_KEY) {
       ctx.waitUntil(
         runCalendarSync(env, { dirtyOnly: true, limit: 3 }).then(
@@ -74,7 +74,7 @@ export async function scheduled(
   }
   ctx.waitUntil(runMailSync(env).then(() => undefined, logFailure('mail_sync_failed')));
   ctx.waitUntil(runDomainRecheck(env).then(() => undefined, logFailure('mail_domain_recheck_failed')));
-  // ADR-241: Calendario → Hour cada 10 minutos (iCloud + respaldo de Google y renovación watch).
+  // ADR-241: Calendario → Zerø Tour cada 10 minutos (iCloud + respaldo de Google y renovación watch).
   if (env.SUPABASE_SERVICE_ROLE_KEY && env.CALENDAR_TOKEN_KEY) {
     ctx.waitUntil(
       runCalendarSync(env, { dirtyOnly: false, limit: 3 }).then(

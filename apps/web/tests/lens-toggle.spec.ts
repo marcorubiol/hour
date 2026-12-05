@@ -53,22 +53,22 @@ test.describe('Lenses per space (ADR-132)', () => {
 
   test.beforeAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     id = await wsId(page);
     await page.close();
   });
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await setLensesOff(page, id, []);
     await page.close();
   });
 
   test('a lens off leaves the switcher, the Desk and ⌘K', async ({ page }) => {
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await setLensesOff(page, id, ['planner', 'books']);
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await waitForLoaded(page);
 
     const nav = page.getByRole('navigation', { name: 'Sections' });
@@ -80,7 +80,7 @@ test.describe('Lenses per space (ADR-132)', () => {
     await expect(page.getByTestId('door-conversations')).toBeVisible();
     await expect(page.getByTestId('door-planner')).toHaveCount(0);
     await expect(page.getByTestId('door-books')).toHaveCount(0);
-    await expect(page.locator('main a[href^="/h/planner"], main a[href^="/h/books"]')).toHaveCount(0);
+    await expect(page.locator('main a[href^="/app/planner"], main a[href^="/app/books"]')).toHaveCount(0);
 
     // A written day is a way into the Planner: none while it is off.
     await page.keyboard.press('Meta+k');
@@ -92,7 +92,7 @@ test.describe('Lenses per space (ADR-132)', () => {
 
     // Back on: everything returns.
     await setLensesOff(page, id, []);
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await waitForLoaded(page);
     await expect(nav.getByRole('link', { name: 'Planner' })).toBeVisible();
     await expect(page.getByTestId('door-planner')).toBeVisible();
@@ -103,9 +103,9 @@ test.describe('Lenses per space (ADR-132)', () => {
   });
 
   test('by URL, the lens says it is off and who turns it on', async ({ page }) => {
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await setLensesOff(page, id, ['books']);
-    await page.goto(`/h/books${SCOPE}`);
+    await page.goto(`/app/books${SCOPE}`);
     await waitForLoaded(page);
 
     const off = page.getByTestId('lens-off');
@@ -114,17 +114,17 @@ test.describe('Lenses per space (ADR-132)', () => {
     // The fixture administers the space: the way to Settings, not a name.
     await expect(off.getByRole('link', { name: 'Turn it on in Settings' })).toHaveAttribute(
       'href',
-      '/h/playwright/settings?section=lenses',
+      '/app/playwright/settings?section=lenses',
     );
     // The lens draws nothing of its own (no ledger), and the data is still there.
     await expect(page.locator('#mny-ledger')).toHaveCount(0);
-    await expect(page).toHaveTitle(/^Books · hour$/);
+    await expect(page).toHaveTitle(/^Books · Zerø Tour$/);
   });
 
   test('Settings turns a lens back on', async ({ page }) => {
-    await page.goto(`/h/today${SCOPE}`);
+    await page.goto(`/app/today${SCOPE}`);
     await setLensesOff(page, id, ['books']);
-    await page.goto('/h/playwright/settings?section=lenses');
+    await page.goto('/app/playwright/settings?section=lenses');
     const group = page.getByTestId('settings-lenses');
     const books = group.getByTestId('lens-toggle-books');
     await expect(books).toHaveAttribute('aria-checked', 'false');
@@ -132,7 +132,7 @@ test.describe('Lenses per space (ADR-132)', () => {
     await books.click();
     await expect(books).toHaveAttribute('aria-checked', 'true');
 
-    await page.goto(`/h/books${SCOPE}`);
+    await page.goto(`/app/books${SCOPE}`);
     await waitForLoaded(page);
     await expect(page.getByTestId('lens-off')).toHaveCount(0);
     await expect(page.locator('#mny-ledger')).toBeVisible();

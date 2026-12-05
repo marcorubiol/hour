@@ -37,7 +37,7 @@ import {
  * Deja las filas como las encontró. Va rojo contra un origen sin
  * `20261013100000`.
  */
-const PAYER_EMAIL = 'zzz-rls-payer-private@hour.test';
+const PAYER_EMAIL = 'zzz-rls-payer-private@zerotour.test';
 const PAYER_NAME = 'ZZZ RLS Payer Private';
 
 interface ConversationRow {

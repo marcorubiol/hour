@@ -3,7 +3,7 @@
    * El formulario público de una lista (plan 2026-11-01-audience § 3.2): el
    * nombre y el logo de la compañía, la lista, correo, nombre, la casilla del
    * consentimiento sin marcar con el texto de la lista, la de la edad, la
-   * primera capa de información y la política. Sin marca de Hour. Funciona sin
+   * primera capa de información y la política. Sin marca de Zerø Tour. Funciona sin
    * JavaScript (un <form> contra la acción por defecto). `embed`: la misma
    * página para un iframe, sin margen alrededor y con los enlaces en otra
    * pestaña.

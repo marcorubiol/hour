@@ -73,7 +73,7 @@ describe('lensWarmReads: what the frame asks before the first tap', () => {
 
 describe('lensWarmReads: Conversaciones opens on the stage its figures pick', () => {
   // What the lens's page builds with nothing in its address (`filters` in
-  // routes/h/conversations/+page.svelte): the warm-up must land on its key.
+  // routes/app/conversations/+page.svelte): the warm-up must land on its key.
   const pageFilters = (etapa: Stage, lineIds: string[] = []) => ({
     projectIds: base.filterIds.projectIds,
     workspaceIds: base.filterIds.workspaceIds,

@@ -100,7 +100,7 @@
       day: p.performed_at,
       // The venue is the page: the row is named by what plays there.
       title: p.project?.name ?? dayLabel(p.performed_at),
-      href: p.slug ? `/h/${workspaceSlug}/performance/${encodeURIComponent(p.slug)}` : null,
+      href: p.slug ? `/app/${workspaceSlug}/performance/${encodeURIComponent(p.slug)}` : null,
       note: p.conversation?.organization?.name ?? null,
       status: p.status,
     };
@@ -169,7 +169,7 @@
         {#if programmer}
           <span data-testid="venue-programmer"
             >{t('venue.programmed_by_fact', locale)}
-            <a class="lenshead__frag" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(programmer.slug)}`}>{programmer.name}</a></span
+            <a class="lenshead__frag" href={`/app/${workspaceSlug}/organization/${encodeURIComponent(programmer.slug)}`}>{programmer.name}</a></span
           >
         {:else if canEdit}
           <span><button type="button" class="fact-act" onclick={edit}>{t('venue.programmed_by_add', locale)}</button></span>
@@ -177,7 +177,7 @@
         {#each organizations as o (o.slug)}
           <span
             >{t('perf.with', locale)}
-            <a class="lenshead__frag" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(o.slug)}`}>{o.name}</a></span
+            <a class="lenshead__frag" href={`/app/${workspaceSlug}/organization/${encodeURIComponent(o.slug)}`}>{o.name}</a></span
           >
         {/each}
       {/snippet}

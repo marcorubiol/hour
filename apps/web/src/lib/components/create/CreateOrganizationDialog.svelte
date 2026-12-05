@@ -7,7 +7,7 @@
    * (`create_workspace_organization`), then its file. A name the space
    * already has opens that one instead of making a second.
    *
-   * Mounted once by the /h shell, opened through the creation store.
+   * Mounted once by the /app shell, opened through the creation store.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { goto } from '$app/navigation';
@@ -69,7 +69,7 @@
     );
     const ws = workspaces.find((w) => w.id === org.workspace_id)?.slug;
     open = false;
-    if (ws) await goto(`/h/${ws}/organization/${org.slug}`);
+    if (ws) await goto(`/app/${ws}/organization/${org.slug}`);
   }
 
   const create = createMutation({

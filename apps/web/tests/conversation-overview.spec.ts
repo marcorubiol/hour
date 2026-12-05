@@ -88,7 +88,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
 
   test('te toca: Hablando cuenta, lleva el punto, filtra la lista y su cifra es la de las filas', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     // La temporada en etapas (ADR-261): se entra en Hablando, y la etapa con algo que te toca lleva un punto.
     const talking = page.locator('.conversations__chip[data-chip="hablando"]');
     await expect(talking.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
@@ -118,7 +118,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
 
   test('esperando: la que no contesta está ahí; la segunda ronda es un enlace que cruza las etapas y se quita', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     // Les escribimos y nunca contestaron: Esperando (ADR-261).
     const waiting = page.locator('.conversations__chip[data-chip="esperando"]');
     await expect(waiting.locator('.conversations__chip-n')).toBeVisible({ timeout: 30_000 });
@@ -136,7 +136,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
 
     // La segunda ronda: la temperatura ya no está en «Filtrar» (la dice la etapa), pero su enlace
     // (el de Hoy) sigue filtrando, cruza las etapas y cada fila nombra la suya.
-    await page.goto('/h/conversations?etiqueta=sales&temp=ronda');
+    await page.goto('/app/conversations?etiqueta=sales&temp=ronda');
     await page.locator('.conversations__search').click();
     await page.locator('.conversations__search').getByRole('searchbox').fill(COLD);
     await expect(row).toHaveCount(1, { timeout: 30_000 });
@@ -158,7 +158,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
 
   test('ya está: un toque la saca de nos toca, se deshace, y el cómo queda en el hilo', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/conversations?etiqueta=sales&turno=nuestro');
+    await page.goto('/app/conversations?etiqueta=sales&turno=nuestro');
     // En reposo el buscador es su lupa (157): se abre al tomar el foco.
     await page.locator('.conversations__search').click();
     await page.locator('.conversations__search').getByRole('searchbox').fill(WARM);
@@ -206,7 +206,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
 
   test('un tramo de la temporada, en Envíos, abre Conversaciones filtrada por esa relación', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/conversations?view=envios');
+    await page.goto('/app/conversations?view=envios');
     const season = page.getByTestId('block-season');
     await expect(season).toBeVisible({ timeout: 30_000 });
     await season.locator('.season__item').first().click();
@@ -219,7 +219,7 @@ test.describe('Te toca y Se enfría en Conversaciones (ADR-117, ADR-176)', () =>
   test('en el móvil, Envíos: la temporada encima de la lista, alineadas y sin scroll lateral', async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/h/conversations?view=envios');
+    await page.goto('/app/conversations?view=envios');
     const season = page.getByTestId('block-season');
     const list = page.getByTestId('mailout-list');
     await expect(season).toBeVisible({ timeout: 30_000 });

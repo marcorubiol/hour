@@ -86,7 +86,7 @@ test.describe('audience invitation (simulated)', () => {
 
   test('list → import → invitation to a list and a conversation → delivered → record', async ({ page }) => {
     test.setTimeout(180_000);
-    await page.goto('/h/conversations?view=envios');
+    await page.goto('/app/conversations?view=envios');
     await waitForLoaded(page);
 
     const workspaces = await api<{ items: { id: string; slug: string }[] }>(page, 'GET', '/api/workspaces');
@@ -108,7 +108,7 @@ test.describe('audience invitation (simulated)', () => {
 
     try {
       // ── Público, en la ficha del espectáculo (ADR-269): «Nueva lista» ──
-      await page.goto('/h/playwright/project/zzz-e2e-collab#publico');
+      await page.goto('/app/playwright/project/zzz-e2e-collab#publico');
       await waitForLoaded(page);
       const panel = page.getByTestId('audience-panel');
       await expect(panel).toBeVisible({ timeout: 15_000 });
@@ -117,7 +117,7 @@ test.describe('audience invitation (simulated)', () => {
       await dialog.getByLabel(/List name|Nombre de la lista|Nom de la llista|Nom de la liste/).fill(LIST);
       if (await dialog.getByRole('combobox').count()) await dialog.getByRole('combobox').selectOption(workspaceId);
       await dialog.getByRole('button', { name: /Create list|Crear la lista|Crear la llista|Créer la liste/ }).click();
-      await page.waitForURL(/\/h\/playwright\/audience\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+      await page.waitForURL(/\/app\/playwright\/audience\/[0-9a-f-]{36}$/, { timeout: 15_000 });
       audienceId = page.url().split('/').pop()!;
       const screen = page.getByTestId('audience-list');
       await expect(screen).toContainText(LIST);
@@ -155,7 +155,7 @@ test.describe('audience invitation (simulated)', () => {
 
       // ── Escribir una invitación con la lista ──
       await screen.getByRole('button', { name: /Write an invitation|Escribir una invitación|Escriure una invitació|Écrire une invitation/ }).click();
-      await page.waitForURL(/\/h\/playwright\/mailout\/[0-9a-f-]{36}$/, { timeout: 15_000 });
+      await page.waitForURL(/\/app\/playwright\/mailout\/[0-9a-f-]{36}$/, { timeout: 15_000 });
       const mailoutUrl = page.url();
       mailoutId = mailoutUrl.split('/').pop()!;
       const mo = page.getByTestId('mailout');
@@ -195,14 +195,14 @@ test.describe('audience invitation (simulated)', () => {
       await expect(page.getByTestId('mailout-recipients').locator('[data-state="delivered"]')).toHaveCount(1);
 
       // ── `delivered` en la ficha de la persona de la lista ──
-      await page.goto(`/h/playwright/audience/${audienceId}`);
+      await page.goto(`/app/playwright/audience/${audienceId}`);
       await page.getByTestId('audience-people').getByRole('button', { name: new RegExp(SUBSCRIBER.replace(/[.+]/g, '\\$&')) }).click();
       await expect(page.getByTestId('audience-person-invitations').locator('[data-state="delivered"]')).toHaveCount(1, {
         timeout: 15_000,
       });
 
       // ── El correo, en el registro de la conversación, «de la invitación» ──
-      await page.goto(`/h/playwright/conversation/${conversationId}`);
+      await page.goto(`/app/playwright/conversation/${conversationId}`);
       const link = page.getByTestId('event-mailout');
       await expect(link).toBeVisible({ timeout: 15_000 });
       // The subject is the line's text; the link only says «open the mailout».

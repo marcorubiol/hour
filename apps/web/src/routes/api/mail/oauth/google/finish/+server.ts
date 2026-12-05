@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * POST /api/mail/oauth/google/finish — cierra la conexión, ya con sesión.
  *
@@ -39,7 +40,7 @@ export const POST: RequestHandler = async ({ request, url, cookies, platform }) 
       ...creds,
       code: flow.c,
       verifier: flow.v,
-      redirectUri: `${url.origin}/api/mail/oauth/google/callback`,
+      redirectUri: `${appOrigin(platform?.env)}/api/mail/oauth/google/callback`,
     });
   } catch {
     return jsonNoStore({ error: 'exchange_failed' }, 502);

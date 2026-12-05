@@ -3,12 +3,12 @@
  *
  * The JWT lives in httpOnly cookies now, so the client can't decode it —
  * identity comes from GET /api/auth/session once per boot and lives here.
- * Every former `localStorage.getItem('hour_jwt')` presence-gate and every
+ * Every former `localStorage.getItem('zerotour_jwt')` presence-gate and every
  * client-side JWT decode (account menu, greeting, settings, presence
  * labels, note authorship) reads this instead.
  *
  * One implementation, one boot probe: `ensureSession()` memoizes the
- * in-flight fetch so the root gate, the /h layout gate and the login
+ * in-flight fetch so the root gate, the /app layout gate and the login
  * bounce all share a single request.
  *
  * And one renewal at a time (2026-10-24). The probe, `/api/auth/token` and
@@ -22,7 +22,7 @@
  * in the browser: tokens and expiries are module memory, gone with the tab.
  *
  * The user (not secret: what the probe returns) does outlive the tab, inside
- * the device query cache (ADR-144): the /h frame paints with it while the
+ * the device query cache (ADR-144): the /app frame paints with it while the
  * probe is on the wire (`adoptCachedUser`), and the probe has the last word
  * (`probeOutcome`). Every way out of a session wipes that cache with it.
  */

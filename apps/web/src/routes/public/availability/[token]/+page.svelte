@@ -37,7 +37,7 @@
 
   type Response = { availability: PublicAvailability };
 
-  /** An anonymous reader: the browser's language if Hour speaks it. */
+  /** An anonymous reader: the browser's language if Zerø Tour speaks it. */
   const locale = appLocale();
   const tag = LOCALE_TAG[locale];
 

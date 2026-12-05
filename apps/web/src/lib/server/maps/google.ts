@@ -47,7 +47,7 @@ export function googleKey(env: unknown): string | null {
   return typeof k === 'string' && k.trim() ? k.trim() : null;
 }
 
-/** A place as Places Text Search answers it (the fields Hour asks). */
+/** A place as Places Text Search answers it (the fields Zerø Tour asks). */
 export interface GooglePlace {
   id: string;
   displayName?: { text?: string } | null;
@@ -80,7 +80,7 @@ async function post<T>(call: MapsCall, key: string, kind: MapsKind, url: string,
   });
 }
 
-/** Google's places in Hour's words; the routing summaries give the minutes. */
+/** Google's places in Zerø Tour's words; the routing summaries give the minutes. */
 export function googleHits(found: SearchAnswer, near: 'near' | 'route', routeSec?: number | null): PlaceHit[] {
   return found.places.map((p, i) => {
     const legs = found.routingSummaries[i]?.legs ?? [];

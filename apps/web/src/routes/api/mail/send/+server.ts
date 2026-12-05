@@ -1,5 +1,5 @@
 /**
- * POST /api/mail/send — escribir o responder a un contacto desde Hour, por un
+ * POST /api/mail/send — escribir o responder a un contacto desde Zerø Tour, por un
  * buzón conectado. Body: { conversation_id, account_id, subject, body,
  * reply_to_event_id? }. El destinatario no viaja: es el contacto de la
  * conversación (`mail_send_authorize`). Lo enviado queda en el registro.

@@ -103,8 +103,8 @@ describe('GET /api/conversations/overview', () => {
   it('draws the panel without reading any mailout', async () => {
     const io = stub((path) => (path === 'rpc/conversations_bolos' ? [] : []));
     const res = await overviewGET({
-      request: new Request('https://hour.test/api/conversations/overview', { headers: { authorization: 'Bearer jwt' } }),
-      url: new URL('https://hour.test/api/conversations/overview'),
+      request: new Request('https://zerotour.test/api/conversations/overview', { headers: { authorization: 'Bearer jwt' } }),
+      url: new URL('https://zerotour.test/api/conversations/overview'),
       platform: { env },
       locals: { requestId: 't' },
     } as unknown as Parameters<typeof overviewGET>[0]);

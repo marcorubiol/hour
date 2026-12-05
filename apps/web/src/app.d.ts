@@ -29,10 +29,11 @@ declare global {
   interface Env {
     MEDIA: R2Bucket;
     ASSETS: Fetcher;
+    PUBLIC_APP_ORIGIN?: string;
     PUBLIC_SUPABASE_URL: string;
     PUBLIC_SUPABASE_ANON_KEY: string;
     /**
-     * DO namespace hosted in the `hour-collab` Worker (script_name binding).
+     * DO namespace hosted in the `zerotour-collab` Worker (script_name binding).
      * Used by /api/collab/[target_table]/[target_id]/+server.ts to forward
      * authenticated WebSocket upgrades to the per-document RoadsheetCollab
      * Durable Object.
@@ -89,7 +90,7 @@ declare global {
     MAPS_ROUTE_PROVIDER?: string;
     /**
      * El tiempo de Hoy (216, ADR-335): MET Norway no pide clave, pide un
-     * User-Agent que identifique la app. Lleva el sitio de Hour; con esta
+     * User-Agent que identifique la app. Lleva el sitio de Zerø Tour; con esta
      * variable (no secreta) añade un contacto genérico del proyecto, nunca
      * uno personal. Sólo la lee $lib/server/weather.ts.
      */

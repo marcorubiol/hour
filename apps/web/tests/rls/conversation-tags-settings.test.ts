@@ -19,7 +19,7 @@ import {
  * migración: fija lo que ya da 20261020160000 a la pantalla nueva.
  *
  * - el admin crea una propia, la renombra, renombra una estándar en su
- *   espacio (y vuelve al nombre de Hour), desactiva y reactiva, y ordena;
+ *   espacio (y vuelve al nombre de Zerø Tour), desactiva y reactiva, y ordena;
  * - desactivar no borra las asignaciones, y no deja ponerla;
  * - quien no es admin no crea, no renombra ni toca los ajustes;
  * - una propia de otro espacio no se ve ni se toca, ni con un ajuste del
@@ -176,13 +176,13 @@ describe.skipIf(!envReady() || !limitedEnvReady())('conversation tags in setting
     expect(k.status).toBeGreaterThanOrEqual(400);
   });
 
-  test('the admin renames a standard tag in the space, orders it and goes back to Hour’s name', async () => {
+  test('the admin renames a standard tag in the space, orders it and goes back to Zerø Tour’s name', async () => {
     const renamed = await writeSetting(admin, press, { label: 'Medios', sort: 5 });
     expect(renamed.status).toBeLessThan(300);
     expect(await settingOf(admin, press)).toMatchObject({ label: 'Medios', sort: 5 });
     // A member reads it (the chips do).
     expect((await settingOf(limited, press))?.label).toBe('Medios');
-    // The standard row itself is Hour’s: nobody renames it.
+    // The standard row itself is Zerø Tour’s: nobody renames it.
     const std = await pgPatch<Tag>('conversation_tag', admin, { label: 'Nope' }, new URLSearchParams({ id: `eq.${press}` }));
     expect(std.rows).toEqual([]);
 

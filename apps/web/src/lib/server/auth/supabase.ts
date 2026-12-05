@@ -1,5 +1,5 @@
 /**
- * The provider behind Hour's auth interface: Supabase Auth (GoTrue) over its
+ * The provider behind Zerø Tour's auth interface: Supabase Auth (GoTrue) over its
  * REST API, `/auth/v1`. This is the only file of the app that talks to it
  * (ADR-318, guarded by `auth-guard.test.ts`); a different provider replaces
  * this file and keeps the shapes of `./types.ts`.
@@ -18,7 +18,7 @@ import type {
   UpdatePasswordResult,
 } from './types';
 
-/** Supabase's user object, as far as Hour reads it. */
+/** Supabase's user object, as far as Zerø Tour reads it. */
 interface SupabaseAuthUser {
   id: string;
   email?: string | null;

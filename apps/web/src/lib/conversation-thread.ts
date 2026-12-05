@@ -34,7 +34,7 @@ export interface ThreadEvent {
   subject?: string | null;
   mailout_id?: string | null;
   mailout_note?: string | null;
-  /** Quien lo apuntó o lo envió desde Hour; null si lo trajo la sincronización. */
+  /** Quien lo apuntó o lo envió desde Zerø Tour; null si lo trajo la sincronización. */
   created_by?: string | null;
 }
 
@@ -55,7 +55,7 @@ export type ThreadEntry<E extends ThreadEvent> =
   | { kind: 'new'; key: string; count: number }
   /** Un silencio de una semana o más entre dos entradas: «2 semanas». */
   | { kind: 'gap'; key: string; days: number }
-  /** Un correo sincronizado o enviado desde Hour: entero, con su asunto y el original. */
+  /** Un correo sincronizado o enviado desde Zerø Tour: entero, con su asunto y el original. */
   | ({ kind: 'mail'; key: string; event: E; showSubject: boolean; long: boolean } & Placed)
   /** Lo que salió con un envío (ADR-115): una línea que lleva a Envíos. */
   | ({ kind: 'mailout'; key: string; event: E } & Placed)

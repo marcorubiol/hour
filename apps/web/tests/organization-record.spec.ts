@@ -25,7 +25,7 @@ test.describe('organization record', () => {
   test('the venue title opens its record, with its conversations and fiscal data', async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     await waitForLoaded(page);
 
     const sweep = () =>
@@ -59,7 +59,7 @@ test.describe('organization record', () => {
       }, ORG);
       expect(found?.organization?.slug).toBeTruthy();
 
-      await page.goto(`/h/playwright/conversation/${found!.id}`);
+      await page.goto(`/app/playwright/conversation/${found!.id}`);
       await waitForLoaded(page);
       await expect(page.getByTestId('conversation-thread')).toBeVisible();
       const title = page.locator('h1 a.chat__titlelink');
@@ -67,7 +67,7 @@ test.describe('organization record', () => {
       await title.click();
 
       // 2. La ficha de la organización.
-      await expect(page).toHaveURL(new RegExp(`/h/playwright/organization/${found!.organization!.slug}$`));
+      await expect(page).toHaveURL(new RegExp(`/app/playwright/organization/${found!.organization!.slug}$`));
       const record = page.getByTestId('organization-record');
       await expect(record.locator('h1')).toContainText(ORG);
       // ADR-177 § 4: una fila por proyecto, que es el chat con ella.
@@ -75,7 +75,7 @@ test.describe('organization record', () => {
       await expect(projectRow.getByRole('link', { name: PROJECT, exact: true })).toBeVisible({ timeout: 10_000 });
       await expect(projectRow.getByRole('link', { name: PROJECT, exact: true })).toHaveAttribute(
         'href',
-        `/h/playwright/conversation/${found!.id}`,
+        `/app/playwright/conversation/${found!.id}`,
       );
 
       // 3. La lectura: por id igual que por slug; sin espacio, 400.

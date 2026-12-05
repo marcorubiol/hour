@@ -589,7 +589,7 @@ export function performanceSlip(p: PerformanceEvent, ctx: SlipContext): Slip {
     country: cc ? cc.toUpperCase() : null,
     time,
     project: p.project,
-    href: p.slug && perfWorkspaceId(p) ? `/h/${ws}/performance/${p.slug}` : null,
+    href: p.slug && perfWorkspaceId(p) ? `/app/${ws}/performance/${p.slug}` : null,
     title: time
       ? time.secondary
         ? `${base} · ${time.primary} (${ctx.viewerTimeLabel ? ctx.viewerTimeLabel(time.secondary) : `${time.secondary} yours`})`

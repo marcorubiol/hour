@@ -278,7 +278,7 @@ describe('address queries (minimisation)', () => {
 });
 
 describe('signature', () => {
-  test('Hour signature goes under the standard delimiter; none, nothing added', () => {
+  test('Zerø Tour signature goes under the standard delimiter; none, nothing added', () => {
     expect(withSignature('Hola.\n\n', 'Anouk\nMüK Cia')).toBe('Hola.\n\n-- \nAnouk\nMüK Cia');
     expect(withSignature('Hola.', '  ')).toBe('Hola.');
     expect(withSignature('Hola.', null)).toBe('Hola.');
@@ -294,7 +294,7 @@ describe('signature', () => {
     company_signature: null,
   };
 
-  test('Hour proposes one per person and company, with what exists', () => {
+  test('Zerø Tour proposes one per person and company, with what exists', () => {
     expect(proposedSignature(parts, 'personal')).toBe('Anouk Martí\nDistribució, MüK Cia\nmukcia.com · +34 600 000 000');
     expect(proposedSignature(parts, 'workspace')).toBe('MüK Cia\nmukcia.com · +34 600 000 000');
     const bare = { ...parts, title: null, company_website: null, company_phone: '  ' };
@@ -320,7 +320,7 @@ describe('outgoing message', () => {
       toName: 'Inés Valcárcel',
       subject: 'Re: Gira · Pradillo\r\nBcc: evil@x.test',
       body: 'Hola, Inés:\nTe paso el rider.',
-      messageId: '<id@hour.test>',
+      messageId: '<id@zerotour.test>',
       inReplyTo: '<abc@pradillo.test>',
       references: '<abc@pradillo.test>',
     });
@@ -346,7 +346,7 @@ describe('outgoing message', () => {
       to: 'ines@pradillo.test',
       subject: 's',
       body: 'b',
-      messageId: '<id@hour.test>',
+      messageId: '<id@zerotour.test>',
     });
     const head = new TextDecoder()
       .decode(Uint8Array.from(atob(raw.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)))

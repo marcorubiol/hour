@@ -35,7 +35,7 @@ const RANDOM_UUID = '00000000-0000-4000-8000-000000000000';
 // between create and cleanup would leave the triple live, so beforeAll
 // recovers it (see below). RUN_TAG only disambiguates the throwaway gig.
 const RUN_TAG = `${Date.now().toString(36)}`;
-const FIXTURE_EMAIL = `zzz-rls-lifecycle@hour.test`;
+const FIXTURE_EMAIL = `zzz-rls-lifecycle@zerotour.test`;
 const FIXTURE_NAME = 'ZZZ RLS Lifecycle Fixture';
 
 describe.skipIf(!envReady())('RLS — ADR-051/052 write-path RPCs', () => {

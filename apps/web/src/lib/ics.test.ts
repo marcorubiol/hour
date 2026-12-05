@@ -69,8 +69,8 @@ describe('buildCalendar', () => {
     const ics = buildCalendar(baseFeed(), NOW);
     expect(ics.startsWith('BEGIN:VCALENDAR\r\n')).toBe(true);
     expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true);
-    expect(ics).toContain('X-WR-CALNAME:MüK Cia · hour');
-    expect(ics).toContain('PRODID:-//hour//Calendar Feed//EN');
+    expect(ics).toContain('X-WR-CALNAME:MüK Cia · Zerø Tour');
+    expect(ics).toContain('PRODID:-//Zerø Tour//Calendar Feed//EN');
   });
 
   it('renders a timed performance with venue location and 2h fallback end', () => {
@@ -104,7 +104,7 @@ describe('buildCalendar', () => {
       }),
       NOW,
     );
-    expect(ics).toContain('UID:perf-0197f000-0000-7000-8000-000000000001@hour.zerosense.studio');
+    expect(ics).toContain('UID:perf-0197f000-0000-7000-8000-000000000001@zerotour.studio');
     expect(ics).toContain('DTSTART:20260912T190000Z');
     expect(ics).toContain('DTEND:20260912T210000Z'); // start + 2h fallback
     expect(ics).toContain('SUMMARY:MaMeMi · Teatre X');
@@ -209,7 +209,7 @@ describe('buildCalendar', () => {
       }),
       NOW,
     );
-    expect(ics).toContain('UID:date-d1@hour.zerosense.studio');
+    expect(ics).toContain('UID:date-d1@zerotour.studio');
     expect(ics).toContain('SUMMARY:MaMeMi · travel day');
     expect(ics).toContain('STATUS:TENTATIVE');
     // Multi-day all-day: DTEND exclusive = last day + 1.
@@ -248,7 +248,7 @@ function perf(overrides: Partial<CalendarFeed['performances'][number]> = {}): Ca
 }
 
 describe('legible descriptions (ADR-162)', () => {
-  const ORIGIN = 'https://hour.zerosense.studio';
+  const ORIGIN = 'https://app.zerotour.studio';
 
   it('says the running order in the feed language, with the Planner clock in the venue zone', () => {
     const ics = buildCalendar(baseFeed({ performances: [perf()] }), NOW, { locale: 'es', origin: ORIGIN });
@@ -258,9 +258,9 @@ describe('legible descriptions (ADR-162)', () => {
       'función 21h',
       'desmontaje 23h',
       'fin 0h30',
-      `En hour: ${ORIGIN}/h/muk-cia/performance/teatre-x-2026-03-14`,
+      `En Zerø Tour: ${ORIGIN}/app/muk-cia/performance/teatre-x-2026-03-14`,
     ]);
-    expect(ics).toContain(`URL:${ORIGIN}/h/muk-cia/performance/teatre-x-2026-03-14`);
+    expect(ics).toContain(`URL:${ORIGIN}/app/muk-cia/performance/teatre-x-2026-03-14`);
   });
 
   it('never says the raw status nor an ISO instant, and keeps money states out', () => {
@@ -326,7 +326,7 @@ describe('legible descriptions (ADR-162)', () => {
   it('a performance without slug has no link', () => {
     const ics = buildCalendar(baseFeed({ performances: [perf({ slug: null })] }), NOW, { locale: 'en', origin: ORIGIN });
     expect(ics).not.toContain('URL:');
-    expect(description(ics)).not.toContain('In hour');
+    expect(description(ics)).not.toContain('In Zerø Tour');
   });
 
   it('a date says its kind in the language, the hold, and links to its day in the Planner', () => {
@@ -355,12 +355,12 @@ describe('legible descriptions (ADR-162)', () => {
     // 23h30 UTC is already the 11th in Madrid.
     expect(description(ics).split('\n')).toEqual([
       'día de viaje · opción',
-      `En hour: ${ORIGIN}/h/planner?view=day&d=2026-09-11`,
+      `En Zerø Tour: ${ORIGIN}/app/planner?view=day&d=2026-09-11`,
     ]);
     expect(ics).not.toMatch(/—/);
   });
 
-  it('a trip says its stages in their order, each hour on its own clock (71b)', () => {
+  it('a trip says its stages in their order, each Zerø Tour on its own clock (71b)', () => {
     const stage = {
       from_place: null,
       to_place: null,

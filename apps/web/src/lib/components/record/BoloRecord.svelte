@@ -15,7 +15,7 @@
    * words («vencida hace 3 días»). No bubbles: an invoice is a line of what
    * happened, not a message. Then what went out (expenses). Money is written
    * in Cuentas (ADR-043), so each «Falta» verb, and «Apuntar cobro · no sale
-   * de Hour» under the history, go there, to the row, with its dialog open
+   * de Zerø Tour» under the history, go there, to the row, with its dialog open
    * (`act=`); the one exception is the contract (ADR-163): its steps are
    * marked right here, on its line of the history.
    *
@@ -279,7 +279,7 @@
     return 'id' in e ? `${e.kind}:${e.id}` : e.kind;
   }
   // «Apuntar cobro»: money is written in Cuentas (ADR-043), and it does not
-  // leave Hour (it is a note of what came in, not a message to the venue).
+  // leave Zerø Tour (it is a note of what came in, not a message to the venue).
   let canRecordPayment = $derived(
     lensOn('books') && !!bolo && bolo.status !== 'cancelled' && !!money && money.fee !== null && money.collect !== 'full',
   );
@@ -289,7 +289,7 @@
     const out: Crumb[] = [];
     if (workspaceSlug) out.push(spaceCrumb(space?.name, workspaceSlug));
     if (bolo?.project && workspaceSlug) {
-      out.push({ label: bolo.project.name, href: `/h/${workspaceSlug}/project/${bolo.project.slug}/` });
+      out.push({ label: bolo.project.name, href: `/app/${workspaceSlug}/project/${bolo.project.slug}/` });
     }
     out.push({ label: t('peek.crumb_bolo', locale) });
     return out;
@@ -333,7 +333,7 @@
     lensOn('books') && !!bolo && !!money && !money.doc && money.contracted && (space?.invoicing_mode ?? 'legal') !== 'off',
   );
   let conversationHref = $derived(
-    bolo?.conversation_id && workspaceSlug ? `/h/${workspaceSlug}/conversation/${bolo.conversation_id}` : null,
+    bolo?.conversation_id && workspaceSlug ? `/app/${workspaceSlug}/conversation/${bolo.conversation_id}` : null,
   );
 
   // ── Falta: Cuentas' «Pide atención», each verb to the row in Cuentas ───
@@ -475,7 +475,7 @@
     {:else if e.kind === 'function'}
       <span
         >{t('bolo.ev_function', locale)}{#if e.place}{' · '}{#if e.slug && workspaceSlug}<a
-              class="hit" href={`/h/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
+              class="hit" href={`/app/${workspaceSlug}/performance/${e.slug}`}>{e.place}</a
             >{:else}{e.place}{/if}{/if}</span
       >
       <StateBadge label={performanceStatusLabel(e.status, locale)} tone={boloStatusTone(e.status)} />
@@ -524,7 +524,7 @@
       {#if payer}
         <p class="ficha-row">
           <span class="ficha-row__label">{t('organization.payer', locale)}</span>
-          <a class="hit" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a>
+          <a class="hit" href={`/app/${workspaceSlug}/organization/${encodeURIComponent(payer.slug)}`}>{payer.name}</a>
         </p>
       {/if}
     </section>

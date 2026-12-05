@@ -100,7 +100,7 @@ describe.skipIf(!envReady() || !limitedEnvReady() || !SERVICE)(
       const r = await pgRpc<ConversationRow>('create_conversation', admin, {
         p_project_id: project,
         p_full_name: `ZZZ RLS Select Once ${label} ${RUN} ${n}`,
-        p_email: `zzz-rls-select-once-${label}-${RUN}-${n}@hour.test`,
+        p_email: `zzz-rls-select-once-${label}-${RUN}-${n}@zerotour.test`,
       });
       expect(r.status, r.error).toBe(200);
       const row = one(r.data)!;

@@ -1,7 +1,7 @@
 /**
  * Realtime — Svelte 5 wrapper around @supabase/realtime-js (D-PRE-06).
  *
- * Mount in `/h/[workspace]/+layout.svelte`:
+ * Mount in `/app/[workspace]/+layout.svelte`:
  *
  *     <script>
  *       import { onDestroy } from 'svelte';

@@ -1,5 +1,5 @@
 /**
- * El país de una parte fiscal como código ISO 3166-1 alfa-2. Hour guarda el
+ * El país de una parte fiscal como código ISO 3166-1 alfa-2. Zerø Tour guarda el
  * país de una identidad fiscal como texto libre («Espanya», «France», «ES»):
  * la factura electrónica (Facturae, UBL) y la regla del IVA europeo piden el
  * código. Lo que no se reconoce vuelve null; nunca se inventa.

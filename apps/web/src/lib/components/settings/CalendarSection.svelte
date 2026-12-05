@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   /**
    * Ajustes › Calendario (ADR-241 Fases 1-5).
    *
@@ -56,7 +58,7 @@
     id: string;
     provider: 'icloud' | 'google';
     account_email: string;
-    hour_calendar_id: string | null;
+    managed_calendar_id: string | null;
     busy_calendar_ids: string[];
     available_calendars: RemoteCalendar[];
     alarm_mode: CalendarAlarmMode;
@@ -281,7 +283,7 @@
 
   // Phase 1 .ics feed mutations
   function feedUrl(token: string, scheme: 'https' | 'webcal' = 'https'): string {
-    const base = `${location.origin}/api/public/my-calendar/${token}?lang=${encodeURIComponent(locale)}`;
+    const base = `${appOrigin(publicEnv)}/api/public/my-calendar/${token}?lang=${encodeURIComponent(locale)}`;
     return scheme === 'webcal' ? base.replace(/^https?:/, 'webcal:') : base;
   }
 

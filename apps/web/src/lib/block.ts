@@ -1,5 +1,5 @@
 /**
- * Multi-day block — the day RULE (ADR-084 §1, design "Hour Block Create").
+ * Multi-day block — the day RULE (ADR-084 §1, design "Zerø Tour Block Create").
  *
  * A block is never enumerated by hand. You give a span (`from`–`to`) and a
  * weekday rule ("weekdays only", "Tue + Thu"), and the rule does the work:

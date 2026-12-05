@@ -2,7 +2,7 @@
  * The scope's door. What you see is said and changed by the selector at the
  * top of the frame (S10, ADR-281, `ScopePicker`; it replaced the tag inside
  * the field of ADR-202 § 12). What the scope does (the palette as a filter,
- * the names of its tokens, clear) lives in the /h layout, which owns the
+ * the names of its tokens, clear) lives in the /app layout, which owns the
  * pins' companions (the nav caches); the layout hands it down here, so
  * nothing reaches into the shell. Hoy's «N más hoy fuera de…» borrows
  * `clear` (ADR-202 § 14).
@@ -30,7 +30,7 @@ export function provideScopeDoor(door: ScopeDoor): void {
   setContext(KEY, door);
 }
 
-/** Undefined off the /h shell (no palette, no door). */
+/** Undefined off the /app shell (no palette, no door). */
 export function scopeDoor(): ScopeDoor | undefined {
   return getContext<ScopeDoor | undefined>(KEY);
 }

@@ -6,8 +6,8 @@ const WS = '22222222-2222-4222-8222-222222222222';
 
 function event(env: Record<string, unknown> = {}) {
   return {
-    request: new Request(`https://hour.test/api/maps/place?workspace_id=${WS}&refs=google:ChIJ1&lang=es`, { headers: { authorization: `Bearer ${JWT}` } }),
-    url: new URL(`https://hour.test/api/maps/place?workspace_id=${WS}&refs=google:ChIJ1&lang=es`),
+    request: new Request(`https://zerotour.test/api/maps/place?workspace_id=${WS}&refs=google:ChIJ1&lang=es`, { headers: { authorization: `Bearer ${JWT}` } }),
+    url: new URL(`https://zerotour.test/api/maps/place?workspace_id=${WS}&refs=google:ChIJ1&lang=es`),
     platform: { env: { PUBLIC_SUPABASE_URL: 'https://x.supabase.co', PUBLIC_SUPABASE_ANON_KEY: 'anon', GOOGLE_MAPS_SERVER_KEY: 'k', SUPABASE_SERVICE_ROLE_KEY: 'svc', ...env } },
     locals: { requestId: 'r' },
   } as unknown as Parameters<typeof GET>[0];

@@ -19,7 +19,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 const KEY = 'zzz_e2e_tag';
 const NAME = 'ZZZ E2E tag';
-const SETTINGS = '/h/playwright/settings?section=tags';
+const SETTINGS = '/app/playwright/settings?section=tags';
 
 const row = (page: Page) => page.locator(`[data-testid="settings-tags"] [data-tag="${KEY}"]`);
 const toggle = (page: Page) => page.getByTestId(`tag-active-${KEY}`);
@@ -34,7 +34,7 @@ async function setActive(page: Page, on: boolean) {
 
 /**
  * Ajustes no tiene raíz `aria-busy` (waitForLoaded): se espera a la sección,
- * con una etiqueta de Hour ya dibujada.
+ * con una etiqueta de Zerø Tour ya dibujada.
  */
 async function settingsLoaded(page: Page) {
   await expect(page.locator('[data-testid="settings-tags"] [data-tag="sales"]')).toBeVisible({ timeout: 15_000 });
@@ -46,7 +46,7 @@ async function settingsLoaded(page: Page) {
  */
 async function tagOptionsOfTheLens(page: Page) {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Conversations', exact: true }).click();
-  await expect(page).toHaveURL(/\/h\/conversations/);
+  await expect(page).toHaveURL(/\/app\/conversations/);
   await waitForLoaded(page);
   await page.locator('.conversations__filter-open').click();
   const sheet = page.getByRole('dialog', { name: 'Filter' });

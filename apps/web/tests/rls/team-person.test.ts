@@ -82,7 +82,7 @@ describe.skipIf(!envReady())('RLS — create_workspace_person (ADR-107)', () => 
   });
 
   test('the same email in the workspace returns the existing dossier', async () => {
-    const email = `zzz-team-${tail()}@hour.test`;
+    const email = `zzz-team-${tail()}@zerotour.test`;
     const first = await pgRpc<Dossier>('create_workspace_person', adminJwt, {
       p_workspace_id: workspaceId,
       p_full_name: 'Zzz Dedupe One',
@@ -181,9 +181,9 @@ describe.skipIf(!envReady())('RLS — create_workspace_person (ADR-107)', () => 
     const taken = await pgRpc<Dossier>('create_workspace_person', adminJwt, {
       p_workspace_id: workspaceId,
       p_full_name: 'Zzz Taken',
-      p_email: `zzz-taken-${tail()}@hour.test`,
+      p_email: `zzz-taken-${tail()}@zerotour.test`,
     });
-    const email = `zzz-edit-${tail()}@hour.test`;
+    const email = `zzz-edit-${tail()}@zerotour.test`;
     const upd = await pgRpc<Dossier>('update_workspace_person', adminJwt, {
       p_workspace_id: workspaceId,
       p_person_id: created.data!.person_id,
@@ -314,7 +314,7 @@ describe.skipIf(!envReady() || !externalEnvReady() || !process.env.SUPABASE_SERV
         const res = await pgRpc('invite_workspace_person', jwt, {
           p_workspace_id: workspaceId,
           p_person_id: dossier.data!.person_id,
-          p_email: `zzz-${tail()}@hour.test`,
+          p_email: `zzz-${tail()}@zerotour.test`,
         });
         expect(res.status).toBe(403);
       }
@@ -405,7 +405,7 @@ describe.skipIf(!envReady() || !externalEnvReady() || !process.env.SUPABASE_SERV
       const again = await pgRpc('invite_workspace_person', adminJwt, {
         p_workspace_id: workspaceId,
         p_person_id: after,
-        p_email: `zzz-${tail()}@hour.test`,
+        p_email: `zzz-${tail()}@zerotour.test`,
       });
       expect(again.status).toBe(400);
     });

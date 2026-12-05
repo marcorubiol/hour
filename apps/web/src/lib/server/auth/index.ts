@@ -1,5 +1,5 @@
 /**
- * HOUR'S AUTH INTERFACE (ADR-318). The app asks this module, and only this
+ * ZERØ TOUR'S AUTH INTERFACE (ADR-318). The app asks this module, and only this
  * module, for anything about who is signed in: the session, the user and
  * the token's subject, sign-in, sign-up, sign-out, refresh and password
  * recovery. The provider (Supabase Auth today) lives behind it in

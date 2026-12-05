@@ -1,13 +1,13 @@
 /**
- * WHERE THE PHONE IS, ONLY WHILE HOUR IS OPEN (ADR-297). One question for
+ * WHERE THE PHONE IS, ONLY WHILE ZERØ TOUR IS OPEN (ADR-297). One question for
  * everything (the departure and «Comer»), asked once and explained; the
- * answer is kept on this device (`hour.location`), the positions never are:
+ * answer is kept on this device (`zerotour.location`), the positions never are:
  * each one lives in memory for the comparison and «Cerca de aquí», and goes.
  * Nothing in the background: no `watchPosition`, no service worker; a fix is
  * asked when a screen that needs it is open and visible.
  *
  * The browser's own permission is followed too (ADR-314): already granted,
- * Hour does not ask and counts it as the yes; denied, it does not ask; only
+ * Zerø Tour does not ask and counts it as the yes; denied, it does not ask; only
  * «prompt», or a browser that cannot tell, leaves the question.
  */
 
@@ -27,7 +27,7 @@ function readConsent(): Consent {
 }
 
 export class Here {
-  /** The answer given in Hour, kept on this device. */
+  /** The answer given in Zerø Tour, kept on this device. */
   consent = $state<Consent>(readConsent());
   /** What the browser says (Permissions API), live; null where it cannot tell. */
   perm = $state<Permission>(null);
@@ -54,7 +54,7 @@ export class Here {
     if (p) this.denied = p === 'denied';
   }
 
-  /** The answer that counts: Hour's, or the browser's grant standing in for it. */
+  /** The answer that counts: Zerø Tour's, or the browser's grant standing in for it. */
   get answered(): Consent {
     return consentWith(this.consent, this.perm);
   }
@@ -63,7 +63,7 @@ export class Here {
     return browser && typeof navigator !== 'undefined' && 'geolocation' in navigator;
   }
 
-  /** Hour may still ask its one question. */
+  /** Zerø Tour may still ask its one question. */
   get askable(): boolean {
     return !this.checking && mayAsk(this.answered, { api: this.api, denied: this.denied });
   }

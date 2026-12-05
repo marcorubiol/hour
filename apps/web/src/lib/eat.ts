@@ -31,7 +31,7 @@ export interface OpeningPeriod {
   close?: OpeningPoint | null;
 }
 
-/** A place found by a provider, in Hour's words (`$lib/server/maps`, ADR-294). */
+/** A place found by a provider, in Zerø Tour's words (`$lib/server/maps`, ADR-294). */
 export interface PlaceHit {
   provider: string;
   /** The place's id at its provider (Geoapify's `place_id`, Google's). */

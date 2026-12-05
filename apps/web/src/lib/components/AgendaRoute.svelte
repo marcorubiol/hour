@@ -820,7 +820,7 @@
         margin-block-start: 1.2em;
       }
     }
-    /* «sin reparto» is said whole (Hour does not abbreviate): it is the last
+    /* «sin reparto» is said whole (Zerø Tour does not abbreviate): it is the last
        line, and its word reads on into the words' column, at the names'
        height (its own of the two on a phone, so it never runs into the name
        before it), a step in from its line (revisión 228, H11). */

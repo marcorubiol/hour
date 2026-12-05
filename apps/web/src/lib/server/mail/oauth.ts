@@ -3,7 +3,7 @@
  *
  *   start    (GET, con sesión)  → cookie sellada con estado + PKCE → proveedor
  *   callback (GET, SIN sesión)  → comprueba el estado, sella el código y vuelve
- *                                 a Ajustes con una navegación iniciada por Hour
+ *                                 a Ajustes con una navegación iniciada por Zerø Tour
  *   finish   (POST, con sesión) → canjea el código, cifra el refresh token y
  *                                 conecta el buzón con el JWT de la persona
  *
@@ -17,7 +17,7 @@ import type { Cookies } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { openJson, sealJson } from './crypto';
 
-const OAUTH_COOKIE = 'hour_mail_oauth';
+const OAUTH_COOKIE = 'zt_mail_oauth';
 const COOKIE_PATH = '/api/mail/oauth';
 const TTL_SEC = 600;
 
@@ -32,7 +32,7 @@ interface OAuthFlowState {
   w: string;
   /** user id que empezó */
   u: string;
-  /** ruta de vuelta (relativa, dentro de /h/) */
+  /** ruta de vuelta (relativa, dentro de /app/) */
   r: string;
   /** caduca (ms) */
   e: number;
@@ -40,9 +40,9 @@ interface OAuthFlowState {
   c?: string;
 }
 
-/** Solo rutas propias bajo /h/: nada de redirecciones abiertas. */
-export function safeReturnPath(raw: string | null | undefined, fallback = '/h'): string {
-  if (!raw || !raw.startsWith('/h/') || raw.startsWith('//') || /[\r\n\\]/.test(raw)) return fallback;
+/** Solo rutas propias bajo /app/: nada de redirecciones abiertas. */
+export function safeReturnPath(raw: string | null | undefined, fallback = '/app'): string {
+  if (!raw || !raw.startsWith('/app/') || raw.startsWith('//') || /[\r\n\\]/.test(raw)) return fallback;
   return raw;
 }
 
@@ -76,11 +76,11 @@ export function clearFlow(cookies: Cookies): void {
 
 export const FLOW_TTL_MS = TTL_SEC * 1000;
 
-/** El callback devuelve esta página: una navegación iniciada por Hour, no por Google. */
+/** El callback devuelve esta página: una navegación iniciada por Zerø Tour, no por Google. */
 export function bounceHtml(path: string): Response {
   const safe = path.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}"><title>hour</title><a href="${safe}">hour</a>`,
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}"><title>Zerø Tour</title><a href="${safe}">Zerø Tour</a>`,
     {
       status: 200,
       headers: {

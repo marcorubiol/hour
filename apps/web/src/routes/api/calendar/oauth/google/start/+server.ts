@@ -1,5 +1,6 @@
+import { appOrigin } from '$lib/app-origin';
 /**
- * GET /api/calendar/oauth/google/start?alarm_mode=none&return=/h/…
+ * GET /api/calendar/oauth/google/start?alarm_mode=none&return=/app/…
  *
  * Starts Google Calendar OAuth with separate consent & minimal Calendar scopes
  * (ADR-241 Fase 5). Independent from Mailboxes OAuth.
@@ -46,7 +47,7 @@ export const GET: RequestHandler = async ({ request, url, cookies, platform }) =
 
   const authUrl = googleCalendarAuthUrl({
     clientId: env.GOOGLE_OAUTH_CLIENT_ID,
-    redirectUri: `${url.origin}/api/calendar/oauth/google/callback`,
+    redirectUri: `${appOrigin(platform?.env)}/api/calendar/oauth/google/callback`,
     state,
     codeChallenge: challenge,
   });

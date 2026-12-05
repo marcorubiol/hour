@@ -48,9 +48,9 @@ function event(url: string, body: unknown, auth = true) {
 }
 
 const org = (b: unknown, auth = true) =>
-  postOrganization(event('https://hour.test/api/organizations', b, auth) as unknown as Parameters<typeof postOrganization>[0]);
+  postOrganization(event('https://zerotour.test/api/organizations', b, auth) as unknown as Parameters<typeof postOrganization>[0]);
 const person = (b: unknown) =>
-  postPerson(event('https://hour.test/api/persons', b) as unknown as Parameters<typeof postPerson>[0]);
+  postPerson(event('https://zerotour.test/api/persons', b) as unknown as Parameters<typeof postPerson>[0]);
 
 const orgRow = { id: ORG, workspace_id: WS, slug: 'mercat-de-les-flors', name: 'Mercat de les Flors', notes: 'x' };
 const personRow = { workspace_id: WS, person_id: PERSON, slug: 'anna-puig', full_name: 'Anna Puig', email: null, phone: null, title: null, organization_id: null };
@@ -147,7 +147,7 @@ describe('POST /api/persons with an organization', () => {
 describe('GET /api/organizations/can-create', () => {
   const probe = () =>
     canCreate({
-      request: new Request('https://hour.test/api/organizations/can-create', { headers: { authorization: 'Bearer jwt' } }),
+      request: new Request('https://zerotour.test/api/organizations/can-create', { headers: { authorization: 'Bearer jwt' } }),
       platform: { env },
     } as unknown as Parameters<typeof canCreate>[0]);
 

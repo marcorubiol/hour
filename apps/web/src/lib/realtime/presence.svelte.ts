@@ -4,7 +4,7 @@
  * "who's here" state in-memory on the realtime server (no DB writes, no RLS).
  *
  * Lifecycle:
- *   - Constructed in `/h/[workspace]/+layout.svelte` once the workspace is
+ *   - Constructed in `/app/[workspace]/+layout.svelte` once the workspace is
  *     known. Subscribes to `workspace:{id}:presence`, tracks self, listens
  *     to sync/join/leave events.
  *   - `dispose()` releases the channel. Call from the layout's onDestroy.
@@ -94,7 +94,7 @@ export function providePresence(workspaceId: string): PresenceStore {
 export function usePresence(): PresenceStore {
   const store = getContext<PresenceStore | undefined>(KEY);
   if (!store) {
-    throw new Error('usePresence: no PresenceStore in context — call providePresence in /h/[workspace]/+layout.svelte first.');
+    throw new Error('usePresence: no PresenceStore in context — call providePresence in /app/[workspace]/+layout.svelte first.');
   }
   return store;
 }

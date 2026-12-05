@@ -55,7 +55,7 @@ test.describe('The hour gap in the sheet (ADR-319)', () => {
   let trip: string | null = null;
 
   test.beforeEach(async ({ page }) => {
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     const made = await api(page, 'POST', '/api/dates', {
       project_id: PROJECT,
       kind: 'travel_day',
@@ -100,7 +100,7 @@ test.describe('The hour gap in the sheet (ADR-319)', () => {
       const page = await ctx.newPage();
       const press = (l: ReturnType<Page['locator']>) => (phone ? l.tap() : l.click());
       await page.clock.setFixedTime(new Date(local('07:00')));
-      await page.goto(`/h/today?peek=date%2F${trip}`);
+      await page.goto(`/app/today?peek=date%2F${trip}`);
       await waitForLoaded(page);
       const peek = page.getByTestId('peek');
       await expect(peek).toBeVisible({ timeout: 20_000 });

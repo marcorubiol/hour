@@ -63,13 +63,13 @@
   if (browser) trackStylesheets();
   onNavigate(() => stylesheetsSettled());
 
-  // The boot skeleton (app.html): the /h frame takes it away when it has
+  // The boot skeleton (app.html): the /app frame takes it away when it has
   // something to draw; a landing anywhere else (the login, a public page)
   // takes it away at once. Never longer than `BOOT_MAX_MS` either way.
   if (browser) bootDeadline();
   afterNavigate(({ to }) => {
     const path = to?.url.pathname ?? '';
-    if (path !== '/' && path !== '/h' && !path.startsWith('/h/')) bootDone();
+    if (path !== '/' && path !== '/app' && !path.startsWith('/app/')) bootDone();
   });
 
   // Offline scaffold — register SW + open the IndexedDB schema. Both are

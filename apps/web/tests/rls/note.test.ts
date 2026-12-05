@@ -22,7 +22,7 @@
  *     note. The limited fixture has no such grant and must still read its own.
  *
  * NOTE: this file goes red until `20260731120000_note_absorbs_person_note` is
- * applied to production — the RLS suite runs against live `hour-phase0`.
+ * applied to production — the RLS suite runs against live `zerotour-dev`.
  *
  * Fixture discipline (ADR-052): everything lives in the caller's own
  * `playwright` workspace, is `ZZZ`-prefixed and is soft-deleted in cleanup.

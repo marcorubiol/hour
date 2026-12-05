@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * La confirmación de un alta (plan 2026-11-01-audience § 3.3): una frase y
-   * un botón; «Hecho» o «Enlace caducado». Sin marca de Hour. Funciona sin
+   * un botón; «Hecho» o «Enlace caducado». Sin marca de Zerø Tour. Funciona sin
    * JavaScript.
    */
   import { t } from '$lib/i18n';

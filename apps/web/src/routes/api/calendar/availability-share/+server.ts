@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * La disponibilidad compartible de quien llama (tarea 200).
  *
@@ -53,7 +54,7 @@ export const GET: RequestHandler = async ({ request, platform, locals, url }) =>
   try {
     const { data } = await pgPostRpc<ShareRow>(r.env, 'get_my_availability_share', r.jwt, {});
     const row = data.find(Boolean) ?? null;
-    return jsonNoStore({ share: row ? toAvailabilityShare(row, url.origin) : null });
+    return jsonNoStore({ share: row ? toAvailabilityShare(row, appOrigin(platform?.env)) : null });
   } catch (err) {
     return pgErrorResponse(err, { route: `GET ${ROUTE}`, requestId: locals.requestId }, { codes: SHARE_CODES });
   }
@@ -77,7 +78,7 @@ export const POST: RequestHandler = async ({ request, platform, locals, url }) =
     });
     const row = data.find(Boolean);
     if (!row) return jsonNoStore({ error: 'create_failed' }, 502);
-    return jsonNoStore({ share: toAvailabilityShare(row, url.origin) }, 201);
+    return jsonNoStore({ share: toAvailabilityShare(row, appOrigin(platform?.env)) }, 201);
   } catch (err) {
     return pgErrorResponse(err, { route: `POST ${ROUTE}`, requestId: locals.requestId }, { codes: SHARE_CODES });
   }
@@ -101,7 +102,7 @@ export const PATCH: RequestHandler = async ({ request, platform, locals, url }) 
     });
     const row = data.find(Boolean);
     if (!row) return jsonNoStore({ error: 'not_found' }, 404);
-    return jsonNoStore({ share: toAvailabilityShare(row, url.origin) });
+    return jsonNoStore({ share: toAvailabilityShare(row, appOrigin(platform?.env)) });
   } catch (err) {
     return pgErrorResponse(err, { route: `PATCH ${ROUTE}`, requestId: locals.requestId }, { codes: SHARE_CODES });
   }

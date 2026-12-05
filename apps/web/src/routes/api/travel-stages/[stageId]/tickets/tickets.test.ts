@@ -11,7 +11,7 @@ function event(uploadedBy: string | null) {
   return {
     head,
     event: {
-      request: new Request(`https://hour.test/api/travel-stages/${STAGE}/tickets`, {
+      request: new Request(`https://zerotour.test/api/travel-stages/${STAGE}/tickets`, {
         method: 'POST',
         headers: { authorization: `Bearer ${JWT}`, 'content-type': 'application/json' },
         body: JSON.stringify({ url: URL_, person_id: null }),

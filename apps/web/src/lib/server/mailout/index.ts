@@ -10,6 +10,7 @@
  * llama a las RPC de máquina de db.ts; el resto va con el JWT de la persona.
  */
 
+import { appOrigin } from '../../app-origin';
 import type { MailSendingProvider } from '$lib/mailout';
 import { MailoutNotConfiguredError, type DomainStatus, type SendingProvider } from './provider';
 import { simulatorProvider } from './simulator';
@@ -17,6 +18,7 @@ import { sesMissing, sesProvider, type SesEnv } from './ses';
 import { serviceRpc } from './db';
 
 export interface MailoutEnv extends SesEnv {
+  PUBLIC_APP_ORIGIN?: string;
   PUBLIC_SUPABASE_URL: string;
   PUBLIC_SUPABASE_ANON_KEY: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
@@ -63,7 +65,7 @@ export async function recordDomainStatus(
 
 /** El origen de los enlaces de baja: el de producción, salvo en local. */
 export function mailoutLinkOrigin(env: Partial<MailoutEnv> | null | undefined): string {
-  return env?.MAILOUT_LINK_ORIGIN || 'https://hour.zerosense.studio';
+  return env?.MAILOUT_LINK_ORIGIN?.replace(/\/+$/, '') || appOrigin(env);
 }
 
 export { MailoutNotConfiguredError };

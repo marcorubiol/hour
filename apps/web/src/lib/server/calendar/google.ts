@@ -2,7 +2,7 @@
  * Google Calendar API v3 adapter (ADR-241 Fase 5).
  *
  * Permisos mínimos (consentimiento propio separado de Buzones/Gmail):
- *   · `calendar.app.created`: crear el calendario secundario «Hour» y gestionar
+ *   · `calendar.app.created`: crear el calendario secundario «Zerø Tour» y gestionar
  *     solo los eventos dentro de él (nunca toca el calendario principal).
  *   · `calendar.freebusy`: leer solo disponibilidad (ocupado/libre) sin títulos
  *     ni lugares (Fase 3).
@@ -41,7 +41,7 @@ const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const USERINFO_URL = 'https://www.googleapis.com/oauth2/v2/userinfo';
 const API = 'https://www.googleapis.com/calendar/v3';
-const HOUR_CALENDAR_NAME = 'hour';
+const CALENDAR_NAME = 'Zerø Tour';
 
 export function googleCalendarAuthUrl(opts: {
   clientId: string;
@@ -145,7 +145,7 @@ function addDaysIso(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Translate Hour's neutral `CalendarEvent` into Google Calendar API v3 event JSON. */
+/** Translate Zerø Tour's neutral `CalendarEvent` into Google Calendar API v3 event JSON. */
 export function eventToGoogleBody(e: CalendarEvent): Record<string, unknown> {
   const body: Record<string, unknown> = {
     summary: e.summary,
@@ -155,15 +155,15 @@ export function eventToGoogleBody(e: CalendarEvent): Record<string, unknown> {
     transparency: e.transparency === 'TRANSPARENT' ? 'transparent' : 'opaque',
     extendedProperties: {
       private: {
-        hourUid: e.uid,
-        hourEntityKind: e.entityKind,
-        hourEntityId: e.entityId,
+        ztUid: e.uid,
+        ztEntityKind: e.entityKind,
+        ztEntityId: e.entityId,
       },
     },
   };
 
   if (e.url) {
-    body.source = { title: 'hour', url: e.url };
+    body.source = { title: 'Zerø Tour', url: e.url };
   }
 
   if (e.startUtc) {
@@ -192,7 +192,7 @@ export function googleCalendarAdapter(
     clientSecret: string;
     refreshToken: string;
     initialAccessToken?: string;
-    hourCalendarId?: string | null;
+    managedCalendarId?: string | null;
   },
 ): CalendarAdapter {
   let cachedToken = opts.initialAccessToken ?? null;
@@ -228,9 +228,9 @@ export function googleCalendarAdapter(
 
     async ensureCalendar(): Promise<DiscoveryResult> {
       const availableCalendars: RemoteCalendar[] = [];
-      let hourCalendarId = opts.hourCalendarId ?? null;
-      let hourExists = false;
-      let hourNeedsRename = false;
+      let managedCalendarId = opts.managedCalendarId ?? null;
+      let managedExists = false;
+      let managedNeedsRename = false;
 
       try {
         const list = await call<{
@@ -239,12 +239,12 @@ export function googleCalendarAdapter(
         for (const item of list.items ?? []) {
           if (item.deleted) continue;
           if (
-            (hourCalendarId && item.id === hourCalendarId) ||
-            item.summary?.trim().toLowerCase() === HOUR_CALENDAR_NAME
+            (managedCalendarId && item.id === managedCalendarId) ||
+            item.summary?.trim().toLowerCase() === CALENDAR_NAME.toLowerCase()
           ) {
-            hourCalendarId = item.id;
-            hourExists = true;
-            if (item.summary?.trim() !== HOUR_CALENDAR_NAME) hourNeedsRename = true;
+            managedCalendarId = item.id;
+            managedExists = true;
+            if (item.summary?.trim() !== CALENDAR_NAME) managedNeedsRename = true;
           } else if (item.summary) {
             availableCalendars.push({
               id: item.id,
@@ -256,35 +256,35 @@ export function googleCalendarAdapter(
         }
       } catch (err) {
         if (err instanceof CalendarAuthError) throw err;
-        // If calendarlist.readonly wasn't granted, still verify/create hour calendar.
+        // If calendarlist.readonly wasn't granted, still verify/create the managed calendar.
       }
 
-      if (hourExists && hourNeedsRename && hourCalendarId) {
+      if (managedExists && managedNeedsRename && managedCalendarId) {
         try {
-          await call(`/calendars/${encodeURIComponent(hourCalendarId)}`, {
+          await call(`/calendars/${encodeURIComponent(managedCalendarId)}`, {
             method: 'PATCH',
-            body: JSON.stringify({ summary: HOUR_CALENDAR_NAME }),
+            body: JSON.stringify({ summary: CALENDAR_NAME }),
           });
         } catch {
           // Non-fatal: sync continues even if rename fails.
         }
       }
 
-      if (!hourExists) {
+      if (!managedExists) {
         const created = await call<{ id: string }>('/calendars', {
           method: 'POST',
           body: JSON.stringify({
-            summary: HOUR_CALENDAR_NAME,
-            description: 'hour · calendario gestionado automáticamente',
+            summary: CALENDAR_NAME,
+            description: 'Zerø Tour · calendario gestionado automáticamente',
           }),
         });
-        hourCalendarId = created.id;
+        managedCalendarId = created.id;
       }
 
-      return { hourCalendarId: hourCalendarId!, availableCalendars };
+      return { managedCalendarId: managedCalendarId!, availableCalendars };
     },
 
-    async listHourEvents(hourCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }> {
+    async listManagedEvents(managedCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }> {
       const items: RemoteEventSummary[] = [];
       let pageToken: string | undefined;
       let syncCursor: string | null = null;
@@ -300,15 +300,15 @@ export function googleCalendarAdapter(
           items?: Array<{
             id: string;
             etag?: string;
-            extendedProperties?: { private?: { hourUid?: string } };
+            extendedProperties?: { private?: { ztUid?: string } };
           }>;
           nextPageToken?: string;
           nextSyncToken?: string;
-        }>(`/calendars/${encodeURIComponent(hourCalendarId)}/events?${q}`);
+        }>(`/calendars/${encodeURIComponent(managedCalendarId)}/events?${q}`);
 
         for (const ev of r.items ?? []) {
           items.push({
-            uid: ev.extendedProperties?.private?.hourUid ?? null,
+            uid: ev.extendedProperties?.private?.ztUid ?? null,
             remoteId: ev.id,
             etag: ev.etag ? ev.etag.replace(/^"|"$/g, '') : null,
           });
@@ -321,14 +321,14 @@ export function googleCalendarAdapter(
       return { items, syncCursor };
     },
 
-    async getEventTiming(hourCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null> {
+    async getEventTiming(managedCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null> {
       try {
         const ev = await call<{
           status?: string;
           etag?: string;
           start?: { dateTime?: string; date?: string };
           end?: { dateTime?: string; date?: string };
-        }>(`/calendars/${encodeURIComponent(hourCalendarId)}/events/${encodeURIComponent(remoteId)}`);
+        }>(`/calendars/${encodeURIComponent(managedCalendarId)}/events/${encodeURIComponent(remoteId)}`);
         if (ev.status === 'cancelled') return null;
         if (ev.start?.date) {
           return {
@@ -354,12 +354,12 @@ export function googleCalendarAdapter(
     },
 
     async putEvent(
-      hourCalendarId: string,
+      managedCalendarId: string,
       event: CalendarEvent,
       existing: { remoteId: string; etag: string | null } | null,
     ): Promise<{ remoteId: string; etag: string | null }> {
       const body = JSON.stringify(eventToGoogleBody(event));
-      const calEnc = encodeURIComponent(hourCalendarId);
+      const calEnc = encodeURIComponent(managedCalendarId);
       if (existing?.remoteId) {
         try {
           const updated = await call<{ id: string; etag?: string }>(
@@ -381,10 +381,10 @@ export function googleCalendarAdapter(
       return { remoteId: created.id, etag: created.etag ? created.etag.replace(/^"|"$/g, '') : null };
     },
 
-    async deleteEvent(hourCalendarId: string, remoteId: string): Promise<void> {
+    async deleteEvent(managedCalendarId: string, remoteId: string): Promise<void> {
       try {
         await call(
-          `/calendars/${encodeURIComponent(hourCalendarId)}/events/${encodeURIComponent(remoteId)}`,
+          `/calendars/${encodeURIComponent(managedCalendarId)}/events/${encodeURIComponent(remoteId)}`,
           { method: 'DELETE' },
         );
       } catch (err) {
@@ -393,9 +393,9 @@ export function googleCalendarAdapter(
       }
     },
 
-    async deleteHourCalendar(hourCalendarId: string): Promise<void> {
+    async deleteManagedCalendar(managedCalendarId: string): Promise<void> {
       try {
-        await call(`/calendars/${encodeURIComponent(hourCalendarId)}`, { method: 'DELETE' });
+        await call(`/calendars/${encodeURIComponent(managedCalendarId)}`, { method: 'DELETE' });
       } catch (err) {
         if (err instanceof CalendarProviderError && (err.status === 404 || err.status === 410)) return;
         throw err;
@@ -433,13 +433,13 @@ export function googleCalendarAdapter(
       return out;
     },
 
-    async ensureWatch(hourCalendarId: string, webhookUrl: string): Promise<WatchRegistration | null> {
+    async ensureWatch(managedCalendarId: string, webhookUrl: string): Promise<WatchRegistration | null> {
       const channelId = crypto.randomUUID();
       const rawToken = randomCalendarToken(24);
       const tokenHash = await sha256Hex(rawToken);
       try {
         const res = await call<{ id: string; resourceId: string; expiration?: string }>(
-          `/calendars/${encodeURIComponent(hourCalendarId)}/events/watch`,
+          `/calendars/${encodeURIComponent(managedCalendarId)}/events/watch`,
           {
             method: 'POST',
             body: JSON.stringify({

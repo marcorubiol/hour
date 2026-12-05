@@ -23,7 +23,7 @@ export function startQueryOptions(workspaceId: string | null | undefined, enable
 }
 
 /** The spaces this device knows to be in use (`startInUse`): their list is never asked again. */
-const IN_USE_KEY = 'hour.start.in-use';
+const IN_USE_KEY = 'zerotour.start.in-use';
 
 function inUseIds(): string[] {
   try {

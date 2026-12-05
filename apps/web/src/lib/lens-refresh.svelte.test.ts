@@ -27,33 +27,33 @@ describe('lensTap: touching the lens on screen (ADR-340 § 2)', () => {
 });
 
 describe('the door: what is open over a lens (233, second round)', () => {
-  const at = (path: string) => new URL(`https://hour.test${path}`);
+  const at = (path: string) => new URL(`https://zerotour.test${path}`);
   it('a bare lens, or one under a scope, is at its door', () => {
-    expect(addressDoor('desk', at('/h/today'))).toBeNull();
-    expect(addressDoor('books', at('/h/books?scope=s:cia'))).toBeNull();
+    expect(addressDoor('desk', at('/app/today'))).toBeNull();
+    expect(addressDoor('books', at('/app/books?scope=s:cia'))).toBeNull();
   });
   it('the Planner’s chosen drawing and its dials are its door: touching the lens never changes the drawing', () => {
-    expect(addressDoor('planner', at('/h/planner?view=agenda'))).toBeNull();
-    expect(addressDoor('planner', at('/h/planner?view=board&lanes=person&scope=s:cia'))).toBeNull();
-    expect(addressDoor('planner', at('/h/planner?view=month&ym=2026-12&d=2026-12-19'))).toBeNull();
+    expect(addressDoor('planner', at('/app/planner?view=agenda'))).toBeNull();
+    expect(addressDoor('planner', at('/app/planner?view=board&lanes=person&scope=s:cia'))).toBeNull();
+    expect(addressDoor('planner', at('/app/planner?view=month&ym=2026-12&d=2026-12-19'))).toBeNull();
   });
   it('anything else in the address is open over the door, and the door keeps the scope', () => {
-    expect(addressDoor('conversations', at('/h/conversations?view=envios&scope=s:cia'))).toBe('/h/conversations?scope=s%3Acia');
-    expect(addressDoor('books', at('/h/books?peek=bolo/1'))).toBe('/h/books');
-    expect(addressDoor('planner', at('/h/planner?view=agenda&peek=date/1'))).toBe('/h/planner?view=agenda');
+    expect(addressDoor('conversations', at('/app/conversations?view=envios&scope=s:cia'))).toBe('/app/conversations?scope=s%3Acia');
+    expect(addressDoor('books', at('/app/books?peek=bolo/1'))).toBe('/app/books');
+    expect(addressDoor('planner', at('/app/planner?view=agenda&peek=date/1'))).toBe('/app/planner?view=agenda');
   });
   it('what the page holds open (a day in place) closes before the address is looked at', () => {
     const back = vi.fn();
     let open = true;
     const stop = holdDoor({ away: () => open, back });
     const go = vi.fn();
-    doorBack('planner', at('/h/planner?view=agenda&d=2026-12-19'), go)?.();
+    doorBack('planner', at('/app/planner?view=agenda&d=2026-12-19'), go)?.();
     expect(back).toHaveBeenCalledOnce();
     open = false;
-    expect(doorBack('planner', at('/h/planner?view=agenda'), go)).toBeNull();
+    expect(doorBack('planner', at('/app/planner?view=agenda'), go)).toBeNull();
     stop();
-    doorBack('conversations', at('/h/conversations?view=envios'), go)?.();
-    expect(go).toHaveBeenCalledWith('/h/conversations');
+    doorBack('conversations', at('/app/conversations?view=envios'), go)?.();
+    expect(go).toHaveBeenCalledWith('/app/conversations');
   });
 });
 

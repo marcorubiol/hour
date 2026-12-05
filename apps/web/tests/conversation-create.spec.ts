@@ -15,7 +15,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 
 const FIXTURE_NAME = 'ZZZ E2E Contact';
-const FIXTURE_EMAIL = 'zzz-e2e-contact@hour.test';
+const FIXTURE_EMAIL = 'zzz-e2e-contact@zerotour.test';
 
 test.describe('contact capture', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
@@ -25,7 +25,7 @@ test.describe('contact capture', () => {
   }) => {
     test.setTimeout(90_000);
 
-    await page.goto('/h/conversations'); // ADR-067: lens is space-less + cross-space
+    await page.goto('/app/conversations'); // ADR-067: lens is space-less + cross-space
     await waitForLoaded(page);
     await expect(page.getByRole('button', { name: /^Add:/ })).toBeVisible();
 

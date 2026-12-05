@@ -1,7 +1,7 @@
 /**
  * «Volver» on a record's whole page (ADR-228, fase 3 de ADR-223): back goes
  * where you were, not to a fixed place. The app counts its own link
- * navigations since the document loaded (`noteNavigation`, fed by the /h
+ * navigations since the document loaded (`noteNavigation`, fed by the /app
  * layout): above 0 there is an entry under this one that is the app's (the
  * lens you came from). With none (a pasted link, a new tab, a reload) it
  * falls to the fallback, Hoy. `history.state`'s index is no help: SvelteKit

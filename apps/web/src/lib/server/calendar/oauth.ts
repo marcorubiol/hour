@@ -8,7 +8,7 @@ import { dev } from '$app/environment';
 import { openCalendarJson, sealCalendarJson } from './crypto';
 import type { CalendarAlarmMode } from '../../calendar-events';
 
-const OAUTH_COOKIE = 'hour_calendar_oauth';
+const OAUTH_COOKIE = 'zt_calendar_oauth';
 const COOKIE_PATH = '/api/calendar/oauth';
 const TTL_SEC = 600;
 
@@ -24,8 +24,8 @@ export interface CalendarOAuthState {
 
 export const CALENDAR_FLOW_TTL_MS = TTL_SEC * 1000;
 
-export function safeCalendarReturnPath(raw: string | null | undefined, fallback = '/h'): string {
-  if (!raw || !raw.startsWith('/h/') || raw.startsWith('//') || /[\r\n\\]/.test(raw)) return fallback;
+export function safeCalendarReturnPath(raw: string | null | undefined, fallback = '/app'): string {
+  if (!raw || !raw.startsWith('/app/') || raw.startsWith('//') || /[\r\n\\]/.test(raw)) return fallback;
   return raw;
 }
 
@@ -60,7 +60,7 @@ export function clearCalendarFlow(cookies: Cookies): void {
 export function calendarBounceHtml(path: string): Response {
   const safe = path.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return new Response(
-    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}"><title>hour</title><a href="${safe}">hour</a>`,
+    `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}"><title>Zerø Tour</title><a href="${safe}">Zerø Tour</a>`,
     {
       status: 200,
       headers: {

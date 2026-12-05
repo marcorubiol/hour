@@ -24,7 +24,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 const NAME = `E2E Bulk ${RUN}`;
-const LENS = '/h/conversations?scope=s:playwright&etiqueta=sales';
+const LENS = '/app/conversations?scope=s:playwright&etiqueta=sales';
 
 type Helpers = typeof import('./rls/_helpers');
 const one = <T>(d: T | T[] | null): T => (Array.isArray(d) ? d[0] : d)!;
@@ -77,7 +77,7 @@ test.describe('bulk actions on the selection', () => {
   }
 
   test('under Press: selection without «Write to»; Esc leaves it', async ({ page }) => {
-    await page.goto('/h/conversations?scope=s:playwright&etiqueta=press');
+    await page.goto('/app/conversations?scope=s:playwright&etiqueta=press');
     await waitForLoaded(page);
     await page.getByRole('button', { name: /^Select$/ }).click();
     await expect(page.getByRole('toolbar', { name: 'Actions on the selection' })).toBeVisible();

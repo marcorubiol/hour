@@ -29,7 +29,7 @@ import {
  *
  * Fixture: `playwright`, proyecto `zzz-e2e-collab`. Nunca toca `muk-cia`. La
  * propia `zzz_rls_facets` se reutiliza entre pasadas (no hay DELETE en
- * `facet`); los ajustes estándar vuelven al fijo (nombre de Hour, encendida,
+ * `facet`); los ajustes estándar vuelven al fijo (nombre de Zerø Tour, encendida,
  * sin orden) al empezar y al acabar.
  */
 const KEY = 'zzz_rls_facets';
@@ -59,7 +59,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('workspace facets in settings
   let own: Facet;
   let diners: string;
   let tecnica: string;
-  /** Ajuste fijo de una estándar en la fixture: el nombre de Hour, encendida, sin orden propio. */
+  /** Ajuste fijo de una estándar en la fixture: el nombre de Zerø Tour, encendida, sin orden propio. */
   const DEFAULT_SETTING = { label: null, active: true, sort: null };
   let limitedAccess: ProjectAccess | null = null;
 
@@ -189,7 +189,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('workspace facets in settings
     expect((await settingOf(limited, tecnica))?.label).toBe('Tècnica de sala');
     const std = await pgPatch<Facet>('facet', admin, { label: 'Nope' }, new URLSearchParams({ id: `eq.${tecnica}` }));
     expect(std.rows).toEqual([]);
-    // Where a standard facet exists is Hour's table: nobody moves it.
+    // Where a standard facet exists is Zerø Tour's table: nobody moves it.
     const lvl = await pgPost('facet_level', admin, { facet_id: tecnica, level: 'performance' });
     expect(lvl.status).toBeGreaterThanOrEqual(400);
   });

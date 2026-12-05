@@ -39,7 +39,7 @@
   let multi = $derived(new Set((data?.items ?? []).map((a) => a.workspace_id)).size > 1 || editable.length > 1);
 
   function href(workspaceId: string, path: string): string {
-    return `/h/${byId.get(workspaceId)?.slug ?? ''}/${path}`;
+    return `/app/${byId.get(workspaceId)?.slug ?? ''}/${path}`;
   }
 
   // ── Apuntar a alguien (tarea 101) ─────────────────────────────────────
@@ -72,7 +72,7 @@
       }),
     onSuccess: (r) => {
       newOpen = false;
-      if (r) void goto(`/h/${r.workspace_slug}/audience/${r.id}`);
+      if (r) void goto(`/app/${r.workspace_slug}/audience/${r.id}`);
     },
     onError: (err) =>
       addToast({ tone: 'danger', title: t('audience.not_saved', locale), message: err instanceof Error ? err.message : '' }),

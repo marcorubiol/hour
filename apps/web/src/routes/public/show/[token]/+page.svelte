@@ -18,7 +18,7 @@
 
   let token = $derived(page.params.token ?? '');
 
-  /** An anonymous reader: the browser's language if Hour speaks it, else English. */
+  /** An anonymous reader: the browser's language if Zerø Tour speaks it, else English. */
   const locale = appLocale();
   const today = localDayISO();
   const when = (iso: string) => localeDayMonthNear(localDayISO(new Date(iso)), today, LOCALE_TAG[locale]);

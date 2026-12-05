@@ -1,13 +1,13 @@
 <script lang="ts">
   /**
-   * Space portada — the `/h/[workspace]/` surface (ADR-062 edit surface #1;
+   * Space portada — the `/app/[workspace]/` surface (ADR-062 edit surface #1;
    * portada-only since 2026-07-17): space masthead (kicker · name · about,
    * with its edit) over its projects and their lines. The figures and the
    * «Próximos 7 días» agenda went with § 70 (the ADR that amends ADR-154
    * § 11-12): Hoy and the lenses already say both.
    *
    * This used to double as the cross-space home digest; that surface died
-   * when the hall landed (`/h`, now the Desk itself, ADR-137) and the
+   * when the hall landed (`/app`, now the Desk itself, ADR-137) and the
    * manual pin UI (card PIN chips, ScopeStrip) was removed — scopes are
    * built in the left rail and ⌘K only. The pins STORE remains the scope
    * engine; this page just no longer grows UI for it.
@@ -49,7 +49,7 @@
   import { isGuestIn, writesSpaceIn } from '$lib/workspace-role';
 
   interface Props {
-    /** The space this portada is about (the /h/[slug]/ segment). */
+    /** The space this portada is about (the /app/[slug]/ segment). */
     workspaceSlug?: string;
   }
   let { workspaceSlug = '' }: Props = $props();
@@ -152,7 +152,7 @@
   );
 
   // Masthead kicker: the home base, a real field (ADR-062). The discipline
-  // left with tarea 135: the trade in Ajustes is what says how Hour speaks.
+  // left with tarea 135: the trade in Ajustes is what says how Zerø Tour speaks.
   let spaceKicker = $derived(currentWorkspace?.city ?? '');
 
   // The space is the root of its records: its address is the kind alone,

@@ -1,6 +1,7 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * POST /api/calendar/oauth/google/finish — exchanges authorization code with
- * active Hour session, creates the secondary «Hour» calendar, seals the refresh
+ * active Zerø Tour session, creates the secondary «Zerø Tour» calendar, seals the refresh
  * token with `CALENDAR_TOKEN_KEY`, and kicks off the first sync pass.
  */
 
@@ -46,7 +47,7 @@ export const POST: RequestHandler = async ({ request, url, cookies, platform }) 
       ...creds,
       code: flow.c,
       verifier: flow.v,
-      redirectUri: `${url.origin}/api/calendar/oauth/google/callback`,
+      redirectUri: `${appOrigin(platform?.env)}/api/calendar/oauth/google/callback`,
     });
   } catch {
     return jsonNoStore({ error: 'exchange_failed' }, 502);
@@ -81,7 +82,7 @@ export const POST: RequestHandler = async ({ request, url, cookies, platform }) 
       p_credentials_ciphertext: sealed,
       p_key_version: CALENDAR_KEY_VERSION,
       p_alarm_mode: flow.a,
-      p_hour_calendar_id: discovery.hourCalendarId,
+      p_managed_calendar_id: discovery.managedCalendarId,
       p_available_calendars: discovery.availableCalendars,
     });
     const connectionId = data[0];

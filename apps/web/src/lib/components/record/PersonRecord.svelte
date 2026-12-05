@@ -379,7 +379,7 @@
     },
   });
 
-  // ── Invite to Hour from the file (ADR-107) ──────────────────────────
+  // ── Invite to Zerø Tour from the file (ADR-107) ──────────────────────────
   // The invitation names this dossier: accepting it joins the account to
   // it, so the cast, the notes and the rest stay where they are.
   let inviteOpen = $state(false);
@@ -461,7 +461,7 @@
   function showPerson(personSlug: string) {
     if (personSlug === slug) return;
     if (inPeek) openPeek({ kind: 'person', ws: workspaceSlug, slug: personSlug });
-    else void goto(`/h/${workspaceSlug}/person/${encodeURIComponent(personSlug)}`, { replaceState: true });
+    else void goto(`/app/${workspaceSlug}/person/${encodeURIComponent(personSlug)}`, { replaceState: true });
   }
 
   async function undoMerge(mergeId: string, name: string) {
@@ -559,7 +559,7 @@
         id: `step_${m.conversationId}`,
         text: who ? t('record.missing_step_due_of', locale, { who }) : t('record.missing_step_due', locale),
         meta: relativeContactDate(m.day, locale),
-        verbs: [{ label: t('record.verb_open', locale), href: `/h/${workspaceSlug}/conversation/${c.id}` }],
+        verbs: [{ label: t('record.verb_open', locale), href: `/app/${workspaceSlug}/conversation/${c.id}` }],
       };
     })];
   });
@@ -593,7 +593,7 @@
       {#snippet facts()}
         {#if file!.person.title}<span>{file!.person.title}</span>{/if}
         {#if file!.person.organization}
-          <a class="person__org" href={`/h/${workspaceSlug}/organization/${encodeURIComponent(file!.person.organization.slug)}`}
+          <a class="person__org" href={`/app/${workspaceSlug}/organization/${encodeURIComponent(file!.person.organization.slug)}`}
             >{file!.person.organization.name}</a
           >
         {:else if file!.person.organization_name}<span class="person__org">{file!.person.organization_name}</span>{/if}
@@ -650,7 +650,7 @@
             <li>
               <StateBadge label={relationLabel(e.relation, locale)} tone={relationTone(e.relation)} />
               <span class="person__row-main">
-                <a class="person__row-link" href={`/h/${workspaceSlug}/conversation/${e.id}`}
+                <a class="person__row-link" href={`/app/${workspaceSlug}/conversation/${e.id}`}
                   >{e.project?.name ?? '—'}{#if e.organization} · {e.organization.name}{/if}</a
                 >
                 {#if e.next_action_note}
@@ -779,7 +779,7 @@
 
 <Dialog bind:open={editOpen} title={t('person.edit_title', locale, { name: file?.person.full_name ?? '' })} size="s">
   {#if file}
-    <!-- Their face, only here (ADR-327): by hand, or one Hour found and you chose (ADR-330); never set alone. -->
+    <!-- Their face, only here (ADR-327): by hand, or one Zerø Tour found and you chose (ADR-330); never set alone. -->
     <FacePick
       src={file.person.face_url}
       name={file.person.full_name}

@@ -106,7 +106,7 @@
 
   function href(m: MailoutRow): string | undefined {
     const ws = workspaceSlugById.get(m.workspace_id);
-    return ws ? `/h/${ws}/mailout/${m.id}` : undefined;
+    return ws ? `/app/${ws}/mailout/${m.id}` : undefined;
   }
 
   /** A quién: N destinatarios, o la lista y sus profesionales. */

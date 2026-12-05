@@ -9,16 +9,16 @@ async function login(page: Page) {
   await page.locator('input[type=password]').fill(PASSWORD!);
   await page.getByRole('button', { name: /sign in/i }).click();
   // ADR-137: sign-in lands on the Desk.
-  await page.waitForURL(/\/h\/today\/?$/);
+  await page.waitForURL(/\/app\/today\/?$/);
   // The Desk names the tab: the Hall used to keep the login's «Sign in» (ADR-130 § 5).
-  await expect(page).toHaveTitle(/^[^·—]+ · hour$/);
+  await expect(page).toHaveTitle(/^[^·—]+ · Zerø Tour$/);
 }
 
 async function sessionCookies(context: BrowserContext) {
   const cookies = await context.cookies();
   return {
-    access: cookies.find((cookie) => cookie.name === 'hour_at'),
-    refresh: cookies.find((cookie) => cookie.name === 'hour_rt'),
+    access: cookies.find((cookie) => cookie.name === 'zt_at'),
+    refresh: cookies.find((cookie) => cookie.name === 'zt_rt'),
   };
 }
 
@@ -35,11 +35,11 @@ test.describe('httpOnly session', () => {
       expect(cookie?.secure).toBe(true);
       expect(cookie?.sameSite).toBe('Strict');
     }
-    expect(await page.evaluate(() => localStorage.getItem('hour_jwt'))).toBeNull();
+    expect(await page.evaluate(() => localStorage.getItem('zt_jwt'))).toBeNull();
 
     // Lose only the short-lived access cookie. The session probe must use
     // the scoped refresh cookie and restore a complete session silently.
-    await context.clearCookies({ name: 'hour_at' });
+    await context.clearCookies({ name: 'zt_at' });
     const recovered = await page.request.get('/api/auth/session');
     expect(recovered.status()).toBe(200);
     expect((await recovered.json()).user.email).toBe(EMAIL);

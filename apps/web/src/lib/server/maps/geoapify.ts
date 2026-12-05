@@ -3,7 +3,7 @@
  * file that reads `GEOAPIFY_API_KEY` (a Wrangler secret, never public).
  * Geoapify documents the `x-api-key` header for its POST and the `apiKey`
  * parameter for its GETs: each goes the documented way, and no error line
- * of Hour's carries a URL.
+ * of Zerø Tour's carries a URL.
  *
  * - Near a point: `GET /v2/places`, `catering.restaurant` in a circle,
  *   nearest first (`bias=proximity`). 1 credit per 20 results.
@@ -36,7 +36,7 @@ export const CORRIDOR_BUFFER = 2000;
 /** The stretch of road searched: ±15 % of the way around the meal. */
 export const CORRIDOR_HALF = 0.15;
 
-/** A feature of the Places API (the properties Hour reads). */
+/** A feature of the Places API (the properties Zerø Tour reads). */
 export interface GeoapifyFeature {
   type?: string;
   properties: {
@@ -119,7 +119,7 @@ export function geoapifySearch(key: string): SearchProvider {
     geoTtl: GEO_TTL,
     ttl: GEOAPIFY_TTL,
     // Few places in OpenStreetMap say `diet:vegetarian` (2.6 % in Spain): a
-    // strict filter would leave nothing. Hour ranks them first instead.
+    // strict filter would leave nothing. Zerø Tour ranks them first instead.
     vegFilter: false,
     strictVeg: false,
     async near(call: MapsCall, q: NearQuery) {

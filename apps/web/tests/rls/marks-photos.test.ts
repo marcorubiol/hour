@@ -1,6 +1,6 @@
 /**
  * RLS — fotos y símbolo de las marcas (ADR-327, `20261202180000_marks_photos`):
- *   1. `user_profile.avatar_url`: solo tu fila, y solo la ruta de Hour de TU cara.
+ *   1. `user_profile.avatar_url`: solo tu fila, y solo la ruta de Zerø Tour de TU cara.
  *   2. `workspace_person.face_url` por `set_workspace_person_face`: quien edita el
  *      dossier y lo lee; nadie de otro espacio; un miembro que no lee el contacto
  *      (sin Converses) no la cambia; una ruta de otro espacio, rechazada.
@@ -106,7 +106,7 @@ describe.skipIf(!envReady())('RLS — fotos y símbolo de las marcas (ADR-327)',
     const conv = await pgRpc<{ id: string }>('create_conversation', admin, {
       p_project_id: projectId,
       p_full_name: `ZZZ Face Contact ${RUN}`,
-      p_email: `zzz-face-${RUN}@hour.test`,
+      p_email: `zzz-face-${RUN}@zerotour.test`,
     });
     expect(conv.status, conv.error).toBe(200);
     convId = one(conv.data)!.id;
@@ -127,7 +127,7 @@ describe.skipIf(!envReady())('RLS — fotos y símbolo de las marcas (ADR-327)',
   });
 
   // ── 1 · tu foto ──────────────────────────────────────────────────────────
-  test('you set your own face, only as the Hour path of your own id', async () => {
+  test('you set your own face, only as the Zerø Tour path of your own id', async () => {
     const mine = `/api/files/u/${adminSub}/face/${SHA}.jpg`;
     const ok = await pgPatch<{ avatar_url: string | null }>(
       'user_profile',

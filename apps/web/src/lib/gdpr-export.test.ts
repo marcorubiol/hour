@@ -18,6 +18,6 @@ describe('gdpr-export helpers', () => {
   });
 
   test('builds deterministic YYYY-MM-DD filename', () => {
-    expect(gdprExportFilename(new Date('2026-12-02T10:30:00Z'))).toBe('hour-data-export-2026-12-02.json');
+    expect(gdprExportFilename(new Date('2026-12-02T10:30:00Z'))).toBe('zerotour-data-export-2026-12-02.json');
   });
 });

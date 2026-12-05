@@ -70,7 +70,7 @@ export function chipHref(chip: LensChip, params: URLSearchParams): string {
   for (const k of PANEL_PARAMS) next.delete(k);
   if (chip !== ALL) next.set('etiqueta', chip);
   const qs = next.toString();
-  return `/h/conversations${qs ? `?${qs}` : ''}`;
+  return `/app/conversations${qs ? `?${qs}` : ''}`;
 }
 
 /** El envío en bloque es un añadido de venta (ADR-138 § 7: a prensa, más adelante). */
@@ -134,7 +134,7 @@ export interface TagVocabulary {
 export interface WorkspaceTag {
   id: string;
   key: string;
-  /** El nombre puesto por el espacio, o null para la palabra de Hour. */
+  /** El nombre puesto por el espacio, o null para la palabra de Zerø Tour. */
   label: string | null;
   labels: Record<string, string>;
   sort: number;
@@ -162,7 +162,7 @@ export function workspaceTags(vocab: TagVocabulary, workspaceId: string): Worksp
 /**
  * Las etiquetas de los chips para unos espacios: las activas en alguno, por
  * clave, en orden. El nombre del espacio solo si todos los que la usan dicen
- * lo mismo; si no, la palabra de Hour (como el oficio, `tradeOf`).
+ * lo mismo; si no, la palabra de Zerø Tour (como el oficio, `tradeOf`).
  */
 export function scopeTags(vocab: TagVocabulary, workspaceIds: readonly string[]): WorkspaceTag[] {
   const byKey = new Map<string, WorkspaceTag[]>();
@@ -184,7 +184,7 @@ export function tagIdIn(vocab: TagVocabulary, workspaceId: string, key: string):
 
 /**
  * El nombre de una etiqueta: el del espacio en tu idioma, el suyo, o la
- * palabra de Hour, en `voice` si se pasa (el oficio del espacio elegido en
+ * palabra de Zerø Tour, en `voice` si se pasa (el oficio del espacio elegido en
  * un alta, tarea 142) y si no en la voz de la pantalla.
  */
 export function tagLabel(tag: Pick<WorkspaceTag, 'key' | 'label' | 'labels'>, locale: Locale, voice?: Voice): string {
@@ -286,7 +286,7 @@ export function newTagProblem(label: string, taken: Iterable<string>): TagKeyPro
 export interface SettingsTag {
   id: string;
   key: string;
-  /** Estándar de Hour (se renombra en el espacio) o propia (lleva su nombre). */
+  /** Estándar de Zerø Tour (se renombra en el espacio) o propia (lleva su nombre). */
   standard: boolean;
   /** El nombre del espacio: el renombre de una estándar, o el de una propia. */
   label: string | null;

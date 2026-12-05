@@ -37,7 +37,7 @@ const upstream = (() => {
   const params = new URLSearchParams({
     sentry_version: '7',
     sentry_key: sentryKey,
-    sentry_client: 'hour-tunnel/1.0',
+    sentry_client: 'zerotour-tunnel/1.0',
   });
   return {
     url: `https://${url.hostname}/api/${projectId}/envelope/?${params}`,

@@ -8,7 +8,7 @@ describe('isReservedWorkspaceSlug', () => {
     expect(isReservedWorkspaceSlug('login')).toBe(true);
   });
 
-  it('matches Hour product vocabulary', () => {
+  it('matches Zerø Tour product vocabulary', () => {
     expect(isReservedWorkspaceSlug('gig')).toBe(true);
     expect(isReservedWorkspaceSlug('conversation')).toBe(true);
     expect(isReservedWorkspaceSlug('roadsheet')).toBe(true);

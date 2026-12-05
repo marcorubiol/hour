@@ -31,8 +31,8 @@ import {
 // Un sufijo por pasada, como en directory-privacy: nombres fijos chocan (409)
 // con lo que deja una pasada cortada.
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const THEIRS = { name: `ZZZ RLS Guard Theirs ${RUN}`, email: `zzz-rls-guard-theirs-${RUN}@hour.test`, org: `ZZZ RLS Guard Sala Theirs ${RUN}` };
-const MINE = { name: `ZZZ RLS Guard Mine ${RUN}`, email: `zzz-rls-guard-mine-${RUN}@hour.test`, org: `ZZZ RLS Guard Sala Mine ${RUN}` };
+const THEIRS = { name: `ZZZ RLS Guard Theirs ${RUN}`, email: `zzz-rls-guard-theirs-${RUN}@zerotour.test`, org: `ZZZ RLS Guard Sala Theirs ${RUN}` };
+const MINE = { name: `ZZZ RLS Guard Mine ${RUN}`, email: `zzz-rls-guard-mine-${RUN}@zerotour.test`, org: `ZZZ RLS Guard Sala Mine ${RUN}` };
 
 interface ConversationRow {
   id: string;

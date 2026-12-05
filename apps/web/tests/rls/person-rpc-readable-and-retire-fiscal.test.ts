@@ -70,7 +70,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())(
       const conv = await pgRpc<{ id: string }>('create_conversation', admin, {
         p_project_id: projectId,
         p_full_name: `ZZZ Private Contact ${RUN}`,
-        p_email: `zzz-priv-149-${RUN}@hour.test`,
+        p_email: `zzz-priv-149-${RUN}@zerotour.test`,
         p_organization_name: `ZZZ Private Org ${RUN}`,
       });
       expect(conv.status, conv.error).toBe(200);
@@ -105,7 +105,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())(
         p_workspace_id: workspaceId,
         p_person_id: privatePersonId,
         p_full_name: `ZZZ Hijacked ${RUN}`,
-        p_email: `zzz-hijack-${RUN}@hour.test`,
+        p_email: `zzz-hijack-${RUN}@zerotour.test`,
       });
       expect(upd.status).toBe(403);
 
@@ -121,7 +121,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())(
         p_workspace_id: workspaceId,
         p_person_id: privatePersonId,
         p_full_name: `ZZZ Private Contact Updated ${RUN}`,
-        p_email: `zzz-priv-149-${RUN}@hour.test`,
+        p_email: `zzz-priv-149-${RUN}@zerotour.test`,
       });
       expect(adminUpd.status, adminUpd.error).toBe(200);
       expect(one(adminUpd.data)?.full_name).toBe(`ZZZ Private Contact Updated ${RUN}`);

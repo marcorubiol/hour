@@ -1,5 +1,5 @@
 /**
- * Caras sugeridas (ADR-330, tarea 204 segunda parte): Hour busca la cara de
+ * Caras sugeridas (ADR-330, tarea 204 segunda parte): Zerø Tour busca la cara de
  * una persona de fuera en Brave Search y Marco elige una, o ninguna.
  *
  * Nada de aquí se guarda: los términos de Brave no dejan guardar resultados

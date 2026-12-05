@@ -66,7 +66,7 @@ describe('ConversationComposer', () => {
 
     await fireEvent.click(screen.getByTestId('composer-to-team'));
     await settle();
-    expect(reads()).toBe('Laia Puig no lo ve. Se queda en hour, para el equipo.');
+    expect(reads()).toBe('Laia Puig no lo ve. Se queda en Zerø Tour, para el equipo.');
     expect(screen.getByTestId('thread-composer').classList.contains('composer--team')).toBe(true);
     expect(screen.getByRole('button', { name: 'Guardar para el equipo' })).toBeTruthy();
 
@@ -128,7 +128,7 @@ describe('ConversationComposer', () => {
     await settle();
     await fireEvent.click(screen.getByTestId('composer-to-team'));
     await settle();
-    expect(reads()).toBe('Laia Puig y Jordi Sastre no lo ven. Se queda en hour, para el equipo.');
+    expect(reads()).toBe('Laia Puig y Jordi Sastre no lo ven. Se queda en Zerø Tour, para el equipo.');
     const field = screen.getByRole('textbox');
     expect(field.getAttribute('aria-describedby')).toContain(screen.getByTestId('composer-reads').id);
   });
@@ -138,7 +138,7 @@ describe('ConversationComposer', () => {
     await settle();
     expect(pressed('composer-to-log')).toBe('true');
     expect(pressed('composer-to-team')).toBe('false');
-    expect(reads()).toBe('No sale de hour: queda apuntado en la conversación, para quien la ve.');
+    expect(reads()).toBe('No sale de Zerø Tour: queda apuntado en la conversación, para quien la ve.');
     const toggle = screen.getByTestId('composer-log-toggle');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
     await fireEvent.click(toggle);

@@ -1,5 +1,6 @@
+import { appOrigin } from '$lib/app-origin';
 /**
- * GET /api/mail/oauth/google/start?scope=personal|workspace&workspace_id=…&return=/h/…
+ * GET /api/mail/oauth/google/start?scope=personal|workspace&workspace_id=…&return=/app/…
  *
  * Empieza la conexión de un buzón de Google (ADR-099). Navegación de página
  * completa desde Ajustes, con sesión. El permiso real (miembro para el
@@ -57,7 +58,7 @@ export const GET: RequestHandler = async ({ request, url, cookies, platform }) =
     303,
     googleAuthUrl({
       clientId: env!.GOOGLE_OAUTH_CLIENT_ID!,
-      redirectUri: `${url.origin}/api/mail/oauth/google/callback`,
+      redirectUri: `${appOrigin(platform?.env)}/api/mail/oauth/google/callback`,
       state,
       codeChallenge: challenge,
     }),

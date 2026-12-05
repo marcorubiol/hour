@@ -85,7 +85,7 @@ test.describe('«llego tarde» from his own road sheet (121 B)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await waitForLoaded(page);
     const wss = await api(page, 'GET', '/api/workspaces');
     const ws = (wss.json?.items as { id: string; slug: string }[]).find((w) => w.slug === 'playwright');
@@ -102,7 +102,7 @@ test.describe('«llego tarde» from his own road sheet (121 B)', () => {
     made.perf = idOf(perf, 'performance');
     expect(made.perf).toBeTruthy();
 
-    const jwt = decodeURIComponent((await page.context().cookies()).find((c) => c.name === 'hour_at')!.value);
+    const jwt = decodeURIComponent((await page.context().cookies()).find((c) => c.name === 'zt_at')!.value);
     // A load-in two hours ahead, on a whole minute: the moment he is late to.
     made.loadIn = new Date(Math.ceil((Date.now() + 2 * 3_600_000) / 60_000) * 60_000).toISOString();
     const slots = await rest(jwt, 'rpc/replace_schedule_slots', {
@@ -138,7 +138,7 @@ test.describe('«llego tarde» from his own road sheet (121 B)', () => {
 
   test.afterAll(async ({ browser }) => {
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     for (const s of [made.personal, made.role]) {
       if (made.perf && s) await api(page, 'DELETE', `/api/performances/${made.perf}/roadsheet/shares/${s.id}?ws=playwright`);
     }
@@ -191,7 +191,7 @@ test.describe('«llego tarde» from his own road sheet (121 B)', () => {
     browser,
   }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await waitForLoaded(page);
     const band = page.getByTestId('late-band');
     const item = band.locator('li').filter({ hasText: PERSON });

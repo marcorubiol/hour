@@ -32,7 +32,7 @@ import { envReady, limitedEnvReady, login, pgGet, pgRpc, requireEnv, requireLimi
  */
 const RUN = Date.now().toString(36);
 const NOWHERE = '00000000-0000-4000-8000-000000000000';
-const FIXTURE_EMAIL = 'zzz-rls-whatsapp@hour.test';
+const FIXTURE_EMAIL = 'zzz-rls-whatsapp@zerotour.test';
 const FIXTURE_NAME = 'ZZZ RLS WhatsApp Fixture';
 
 /**

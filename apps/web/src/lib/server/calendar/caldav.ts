@@ -5,10 +5,10 @@
  * Basado en los hallazgos verificados en Fase 0 sobre `workerd`:
  *   · `fetch()` con `redirect: 'manual'` reenviando Basic auth en saltos
  *     `*.icloud.com` (evita que Fetch borre `Authorization` al cambiar de host).
- *   · `MKCOL` extendido (RFC 5689) para crear el calendario «Hour» (`workerd`
+ *   · `MKCOL` extendido (RFC 5689) para crear el calendario «Zerø Tour» (`workerd`
  *     rechaza `MKCALENDAR`, e iCloud responde `201 Created` a `MKCOL`).
  *   · `PROPFIND` Depth: 1 con `getetag` + `decodeURIComponent(href)` para listar
- *     eventos del calendario «Hour» con total fiabilidad.
+ *     eventos del calendario «Zerø Tour» con total fiabilidad.
  *   · `REPORT calendar-query` con `time-range` sobre los calendarios externos
  *     elegidos (Fase 3) + `parseIcsTimings` / `expandTimingToBusy` (nunca se
  *     leen ni guardan títulos ni lugares).
@@ -31,7 +31,7 @@ import {
 } from './types';
 
 const ICLOUD_ROOT = 'https://caldav.icloud.com/';
-const HOUR_CALENDAR_NAME = 'hour';
+const CALENDAR_NAME = 'Zerø Tour';
 const XML_CT = { 'content-type': 'application/xml; charset=utf-8' };
 
 export interface CalDavCredentials {
@@ -123,7 +123,7 @@ async function davRequest(
       method: opts.method,
       headers: {
         authorization: auth,
-        'user-agent': 'Hour-Calendar-Sync/1.0',
+        'user-agent': 'ZeroTour-Calendar-Sync/1.0',
         ...opts.headers,
       },
       body: opts.body,
@@ -159,7 +159,7 @@ async function davRequest(
 export function caldavAdapter(
   fetchFn: FetchFn,
   creds: CalDavCredentials,
-  cached?: { principalUrl?: string | null; calendarHomeUrl?: string | null; hourCalendarId?: string | null },
+  cached?: { principalUrl?: string | null; calendarHomeUrl?: string | null; managedCalendarId?: string | null },
 ): CalendarAdapter {
   const rootUrl = creds.serverUrl || ICLOUD_ROOT;
   const auth = basicAuth(creds.appleId.trim(), creds.appPassword.trim());
@@ -216,9 +216,9 @@ export function caldavAdapter(
       });
       if (!list.ok) throw new CalendarProviderError(list.status, 'caldav_list_calendars_failed');
 
-      let hourCalendarId = cached?.hourCalendarId ?? null;
-      let hourFound = false;
-      let hourNeedsRename = false;
+      let managedCalendarId = cached?.managedCalendarId ?? null;
+      let managedFound = false;
+      let managedNeedsRename = false;
       const availableCalendars: RemoteCalendar[] = [];
 
       for (const block of extractResponses(list.text)) {
@@ -235,25 +235,25 @@ export function caldavAdapter(
         const name = extractTextTag(block, 'displayname') || '';
         const color = extractTextTag(block, 'calendar-color');
 
-        if ((hourCalendarId && fullUrl === hourCalendarId) || name.trim().toLowerCase() === HOUR_CALENDAR_NAME) {
-          hourCalendarId = fullUrl;
-          hourFound = true;
-          if (name.trim() !== HOUR_CALENDAR_NAME) hourNeedsRename = true;
+        if ((managedCalendarId && fullUrl === managedCalendarId) || name.trim().toLowerCase() === CALENDAR_NAME.toLowerCase()) {
+          managedCalendarId = fullUrl;
+          managedFound = true;
+          if (name.trim() !== CALENDAR_NAME) managedNeedsRename = true;
         } else if (name.trim()) {
           availableCalendars.push({ id: fullUrl, name: name.trim(), color });
         }
       }
 
-      if (hourFound && hourNeedsRename && hourCalendarId) {
-        // Best-effort PROPPATCH to normalize legacy «Hour» displayname to lowercase «hour».
+      if (managedFound && managedNeedsRename && managedCalendarId) {
+        // Best-effort PROPPATCH to keep the managed calendar display name current.
         try {
-          await davRequest(fetchFn, hourCalendarId, auth, {
+          await davRequest(fetchFn, managedCalendarId, auth, {
             method: 'PROPPATCH',
             headers: XML_CT,
             body:
               '<?xml version="1.0" encoding="utf-8"?>' +
               '<d:propertyupdate xmlns:d="DAV:"><d:set><d:prop>' +
-              `<d:displayname>${HOUR_CALENDAR_NAME}</d:displayname>` +
+              `<d:displayname>${CALENDAR_NAME}</d:displayname>` +
               '</d:prop></d:set></d:propertyupdate>',
           });
         } catch {
@@ -261,8 +261,8 @@ export function caldavAdapter(
         }
       }
 
-      if (!hourFound) {
-        const slug = `hour-${crypto.randomUUID().slice(0, 8)}/`;
+      if (!managedFound) {
+        const slug = `zerotour-${crypto.randomUUID().slice(0, 8)}/`;
         const targetUrl = new URL(slug, homeUrl).toString();
         // RFC 5689 Extended MKCOL — verified in Phase 0 against workerd + caldav.icloud.com.
         const created = await davRequest(fetchFn, targetUrl, auth, {
@@ -273,24 +273,24 @@ export function caldavAdapter(
             '<d:mkcol xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
             '<d:set><d:prop>' +
             '<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>' +
-            `<d:displayname>${HOUR_CALENDAR_NAME}</d:displayname>` +
+            `<d:displayname>${CALENDAR_NAME}</d:displayname>` +
             '<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>' +
             '</d:prop></d:set></d:mkcol>',
         });
         if (!created.ok) throw new CalendarProviderError(created.status, 'caldav_mkcol_failed');
-        hourCalendarId = targetUrl;
+        managedCalendarId = targetUrl;
       }
 
       return {
-        hourCalendarId: hourCalendarId!,
+        managedCalendarId: managedCalendarId!,
         principalUrl,
         calendarHomeUrl: homeUrl,
         availableCalendars,
       };
     },
 
-    async listHourEvents(hourCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }> {
-      const res = await davRequest(fetchFn, hourCalendarId, auth, {
+    async listManagedEvents(managedCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }> {
+      const res = await davRequest(fetchFn, managedCalendarId, auth, {
         method: 'PROPFIND',
         headers: { ...XML_CT, depth: '1' },
         body:
@@ -304,7 +304,7 @@ export function caldavAdapter(
 
       const items: RemoteEventSummary[] = [];
       let syncCursor: string | null = null;
-      const baseNormalized = hourCalendarId.endsWith('/') ? hourCalendarId : `${hourCalendarId}/`;
+      const baseNormalized = managedCalendarId.endsWith('/') ? managedCalendarId : `${managedCalendarId}/`;
 
       for (const block of extractResponses(res.text)) {
         const href = extractTextTag(block, 'href');
@@ -323,7 +323,7 @@ export function caldavAdapter(
       return { items, syncCursor };
     },
 
-    async getEventTiming(_hourCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null> {
+    async getEventTiming(_managedCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null> {
       const res = await davRequest(fetchFn, remoteId, auth, { method: 'GET' });
       if (res.status === 404) return null;
       if (!res.ok) throw new CalendarProviderError(res.status, 'caldav_get_event_failed');
@@ -338,12 +338,12 @@ export function caldavAdapter(
     },
 
     async putEvent(
-      hourCalendarId: string,
+      managedCalendarId: string,
       event: CalendarEvent,
       existing: { remoteId: string; etag: string | null } | null,
       now: Date,
     ): Promise<{ remoteId: string; etag: string | null }> {
-      const base = hourCalendarId.endsWith('/') ? hourCalendarId : `${hourCalendarId}/`;
+      const base = managedCalendarId.endsWith('/') ? managedCalendarId : `${managedCalendarId}/`;
       const targetUrl = existing?.remoteId || new URL(`${encodeURIComponent(event.uid)}.ics`, base).toString();
       const ics = buildSingleEventIcs(event, now, { useLocalTz: true });
       const res = await davRequest(fetchFn, targetUrl, auth, {
@@ -355,15 +355,15 @@ export function caldavAdapter(
       return { remoteId: targetUrl, etag: res.etag };
     },
 
-    async deleteEvent(_hourCalendarId: string, remoteId: string): Promise<void> {
+    async deleteEvent(_managedCalendarId: string, remoteId: string): Promise<void> {
       const res = await davRequest(fetchFn, remoteId, auth, { method: 'DELETE' });
       if (res.status !== 404 && !res.ok) {
         throw new CalendarProviderError(res.status, 'caldav_delete_event_failed');
       }
     },
 
-    async deleteHourCalendar(hourCalendarId: string): Promise<void> {
-      const res = await davRequest(fetchFn, hourCalendarId, auth, { method: 'DELETE' });
+    async deleteManagedCalendar(managedCalendarId: string): Promise<void> {
+      const res = await davRequest(fetchFn, managedCalendarId, auth, { method: 'DELETE' });
       if (res.status !== 404 && !res.ok) {
         throw new CalendarProviderError(res.status, 'caldav_delete_calendar_failed');
       }

@@ -136,7 +136,7 @@ export type LeaveAlert = { kind: 'now' } | { kind: 'soon'; minutes: number } | n
 /**
  * THE ACTIVE NOTICE (Neon on G3): an hour said days before does not warn;
  * on the day the card says «sal en 15 min» in the half hour before, «sal
- * ya» for twenty minutes from the hour (Hour cannot know you left: longer
+ * ya» for twenty minutes from the hour (Zerø Tour cannot know you left: longer
  * would nag whoever is already driving). Nothing once arrived.
  */
 export function leaveAlert(leaveMs: number, arriveMs: number, nowMs: number): LeaveAlert {

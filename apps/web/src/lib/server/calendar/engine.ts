@@ -3,17 +3,17 @@
  *
  * Mismo motor para Apple Calendar (CalDAV) y Google Calendar (API v3):
  *   1. Descifra las credenciales con `CALENDAR_TOKEN_KEY` y AAD atado a la fila.
- *   2. Asegura el calendario «Hour» y refresca la lista de calendarios externos.
+ *   2. Asegura el calendario «Zerø Tour» y refresca la lista de calendarios externos.
  *   3. Proyecta los eventos de la persona (`buildPersonalEvents`, idéntico al `.ics`).
- *   4. Compara contra `calendar_event_link` + estado remoto real en «Hour»:
+ *   4. Compara contra `calendar_event_link` + estado remoto real en «Zerø Tour»:
  *      · Nuevo o borrado en remoto → crear (`putEvent`), guardar link.
- *      · Huella cambiada en Hour → actualizar (`putEvent`, sube `sequence`).
- *      · Eliminado/cancelado/«no puedo» en Hour → borrar en remoto (`deleteEvent`).
- *      · Editado en remoto (ETag distinto, huella de Hour igual):
+ *      · Huella cambiada en Zerø Tour → actualizar (`putEvent`, sube `sequence`).
+ *      · Eliminado/cancelado/«no puedo» en Zerø Tour → borrar en remoto (`deleteEvent`).
+ *      · Editado en remoto (ETag distinto, huella de Zerø Tour igual):
  *          - Si es una **fecha** (`date-*`) y cambiaron sus horas → crear/actualizar
  *            propuesta en «Te espera» (`calendar_change_proposal`, Fase 4) sin pisarla
  *            hasta que la persona pulse Aplicar o Descartar.
- *          - Si es una **función** (`perf-*`) o no aplica propuesta → Hour gana y
+ *          - Si es una **función** (`perf-*`) o no aplica propuesta → Zerø Tour gana y
  *            repone el evento original.
  *   5. Fase 3: lee ocupado de `busy_calendar_ids` (-7 días a +180 días, nunca
  *      títulos ni lugares) y reemplaza `calendar_busy`.
@@ -43,7 +43,7 @@ import {
 const BUSY_BACK_MS = 7 * 86_400_000;
 const BUSY_AHEAD_MS = 180 * 86_400_000;
 const WATCH_RENEW_MARGIN_MS = 24 * 3600_000;
-const DEFAULT_ORIGIN = 'https://hour.zerosense.studio';
+import { appOrigin } from '../../app-origin';
 
 export interface CalendarSyncResult {
   connectionId: string;
@@ -114,7 +114,7 @@ export async function syncConnection(
     await deps.db.finish(conn.id, {
       status: 'paused',
       syncCursor: null,
-      hourCalendarId: null,
+      managedCalendarId: null,
       availableCalendars: null,
       error: 'credentials_unreadable',
       clearDirty: false,
@@ -130,7 +130,7 @@ export async function syncConnection(
     await deps.db.finish(conn.id, {
       status: 'paused',
       syncCursor: null,
-      hourCalendarId: null,
+      managedCalendarId: null,
       availableCalendars: null,
       error: msg,
       clearDirty: false,
@@ -140,12 +140,12 @@ export async function syncConnection(
 
   try {
     const discovery = await adapter.ensureCalendar();
-    const hourCalendarId = discovery.hourCalendarId;
+    const managedCalendarId = discovery.managedCalendarId;
 
     const [payload, links, remoteList] = await Promise.all([
       deps.db.userPayload(conn.user_id, conn.alarm_mode),
       deps.db.links(conn.id),
-      adapter.listHourEvents(hourCalendarId),
+      adapter.listManagedEvents(managedCalendarId),
     ]);
 
     const events = buildPersonalEvents(payload, {
@@ -171,10 +171,10 @@ export async function syncConnection(
       const fp = await eventFingerprint(event);
       const timing = eventTimingKey(event);
 
-      // Case 1: missing remotely (first write or user deleted an Hour event → restore it!)
+      // Case 1: missing remotely (first write or user deleted an Zerø Tour event → restore it!)
       if (!link || !remote) {
         const seq = link ? link.sequence + 1 : 0;
-        const written = await adapter.putEvent(hourCalendarId, { ...event, sequence: seq }, remote, now);
+        const written = await adapter.putEvent(managedCalendarId, { ...event, sequence: seq }, remote, now);
         await deps.db.upsertLink({
           connectionId: conn.id,
           uid: event.uid,
@@ -192,10 +192,10 @@ export async function syncConnection(
         continue;
       }
 
-      // Case 2: Hour changed (fingerprint differs) → Hour wins and overwrites remote.
+      // Case 2: Zerø Tour changed (fingerprint differs) → Zerø Tour wins and overwrites remote.
       if (link.fingerprint !== fp) {
         const seq = link.sequence + 1;
-        const written = await adapter.putEvent(hourCalendarId, { ...event, sequence: seq }, remote, now);
+        const written = await adapter.putEvent(managedCalendarId, { ...event, sequence: seq }, remote, now);
         await deps.db.upsertLink({
           connectionId: conn.id,
           uid: event.uid,
@@ -213,12 +213,12 @@ export async function syncConnection(
         continue;
       }
 
-      // Case 3: Hour did NOT change, but remote ETag changed (user edited in Apple/Google!).
+      // Case 3: Zerø Tour did NOT change, but remote ETag changed (user edited in Apple/Google!).
       if (remote.etag && link.remote_etag && remote.etag !== link.remote_etag) {
         // Fase 4: for dates (rehearsals, travel, etc.; NEVER performances), check if time moved
         // and surface a proposal in «Te espera» instead of silently overwriting.
         if (event.entityKind === 'date') {
-          const remoteTiming = await adapter.getEventTiming(hourCalendarId, remote.remoteId);
+          const remoteTiming = await adapter.getEventTiming(managedCalendarId, remote.remoteId);
           if (remoteTiming && timingsDiffer(link, remoteTiming)) {
             const createdProposal = await deps.db.upsertProposal({
               connectionId: conn.id,
@@ -234,9 +234,9 @@ export async function syncConnection(
             }
           }
         }
-        // Performances (or users without edit permission): Hour wins and restores its version.
+        // Performances (or users without edit permission): Zerø Tour wins and restores its version.
         const seq = link.sequence + 1;
-        const written = await adapter.putEvent(hourCalendarId, { ...event, sequence: seq }, remote, now);
+        const written = await adapter.putEvent(managedCalendarId, { ...event, sequence: seq }, remote, now);
         await deps.db.upsertLink({
           connectionId: conn.id,
           uid: event.uid,
@@ -254,11 +254,11 @@ export async function syncConnection(
       }
     }
 
-    // Delete Hour-managed events that are no longer in the user's feed (cancelled, not_going, removed).
-    // Never touch events created manually by the user inside «Hour» (not in `calendar_event_link`).
+    // Delete Managed events that are no longer in the user's feed (cancelled, not_going, removed).
+    // Never touch events created manually by the user inside «Zerø Tour» (not in `calendar_event_link`).
     for (const link of links) {
       if (desiredUids.has(link.uid)) continue;
-      await adapter.deleteEvent(hourCalendarId, link.remote_id);
+      await adapter.deleteEvent(managedCalendarId, link.remote_id);
       await deps.db.deleteLink(conn.id, link.uid);
       counts.deleted++;
     }
@@ -275,7 +275,7 @@ export async function syncConnection(
       const expMs = conn.watch_expires_at ? Date.parse(conn.watch_expires_at) : 0;
       if (!conn.watch_channel_id || expMs - now.getTime() < WATCH_RENEW_MARGIN_MS) {
         const watch = await adapter.ensureWatch(
-          hourCalendarId,
+          managedCalendarId,
           `${deps.origin}/api/calendar/google/webhook`,
         );
         if (watch) await deps.db.saveWatch(conn.id, watch);
@@ -285,7 +285,7 @@ export async function syncConnection(
     await deps.db.finish(conn.id, {
       status: 'ok',
       syncCursor: remoteList.syncCursor,
-      hourCalendarId,
+      managedCalendarId,
       availableCalendars: discovery.availableCalendars,
       error: null,
       clearDirty: true,
@@ -297,7 +297,7 @@ export async function syncConnection(
       await deps.db.finish(conn.id, {
         status: 'paused',
         syncCursor: null,
-        hourCalendarId: null,
+        managedCalendarId: null,
         availableCalendars: null,
         error: 'auth_failed',
         clearDirty: false,
@@ -308,7 +308,7 @@ export async function syncConnection(
     await deps.db.finish(conn.id, {
       status: 'ok',
       syncCursor: null,
-      hourCalendarId: null,
+      managedCalendarId: null,
       availableCalendars: null,
       error: msg,
       clearDirty: false,
@@ -321,7 +321,7 @@ async function liveDeps(env: CalendarSyncEnv, fetchFn: FetchFn = fetch): Promise
   if (!calendarSyncConfigured(env)) return null;
   const key = await importCalendarKey(env.CALENDAR_TOKEN_KEY);
   const db = serviceCalendarDb(env, fetchFn);
-  const origin = env.PUBLIC_APP_ORIGIN || DEFAULT_ORIGIN;
+  const origin = appOrigin(env);
 
   return {
     db,
@@ -333,7 +333,7 @@ async function liveDeps(env: CalendarSyncEnv, fetchFn: FetchFn = fetch): Promise
         return caldavAdapter(fetchFn, creds, {
           principalUrl: conn.principal_url,
           calendarHomeUrl: conn.calendar_home_url,
-          hourCalendarId: conn.hour_calendar_id,
+          managedCalendarId: conn.managed_calendar_id,
         });
       }
       if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET) {
@@ -344,14 +344,14 @@ async function liveDeps(env: CalendarSyncEnv, fetchFn: FetchFn = fetch): Promise
         clientId: env.GOOGLE_OAUTH_CLIENT_ID,
         clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET,
         refreshToken,
-        hourCalendarId: conn.hour_calendar_id,
+        managedCalendarId: conn.managed_calendar_id,
       });
     },
   };
 }
 
 /**
- * Disconnect: deletes the remote «Hour» calendar, revokes OAuth token (Google),
+ * Disconnect: deletes the remote «Zerø Tour» calendar, revokes OAuth token (Google),
  * and deletes the connection row (cascading links, busy times, and proposals).
  */
 export async function disconnectCalendarConnection(
@@ -374,8 +374,8 @@ export async function disconnectCalendarConnection(
       calendarCredentialAad(conn.user_id, conn.provider, conn.account_email),
     );
     const adapter = deps.makeAdapter(conn, plain);
-    if (conn.hour_calendar_id) {
-      await adapter.deleteHourCalendar(conn.hour_calendar_id);
+    if (conn.managed_calendar_id) {
+      await adapter.deleteManagedCalendar(conn.managed_calendar_id);
       remoteDeleted = true;
     }
     if (adapter.revoke) await adapter.revoke();

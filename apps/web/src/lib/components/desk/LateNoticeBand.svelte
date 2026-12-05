@@ -7,7 +7,7 @@
    * the collab doc), «Llamar» and «Visto». Nothing to show, nothing drawn.
    *
    * Like band 1 it ignores the scope: a late technician is today's, whatever
-   * the sidebar narrows. Without push in Hour (ADR-183), this band and the
+   * the sidebar narrows. Without push in Zerø Tour (ADR-183), this band and the
    * line in the bolo group are where production hears it, so it reads again
    * every 30 s.
    */

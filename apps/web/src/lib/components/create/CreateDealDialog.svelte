@@ -4,7 +4,7 @@
    * existing gigs; this is how a deal is recorded going forward (its
    * functions are scheduled later in the Planner).
    *
-   * Mounted once by the /h shell, opened through the creation store (163):
+   * Mounted once by the /app shell, opened through the creation store (163):
    * Cuentas' button and `?new_bolo=` lend their project; ⌘K, the scope's.
    * Outside Cuentas it asks what Cuentas gave: the project, among all.
    */

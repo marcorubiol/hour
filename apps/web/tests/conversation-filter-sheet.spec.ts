@@ -21,9 +21,9 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * row skips rather than fails.
  */
 
-const LIST = '/h/conversations?etiqueta=sales&scope=s:playwright';
+const LIST = '/app/conversations?etiqueta=sales&scope=s:playwright';
 // Without a tag: since ADR-176 the tag is one of the sheet's filters, so `etiqueta=sales` is already «1 on».
-const PLAIN = '/h/conversations?scope=s:playwright';
+const PLAIN = '/app/conversations?scope=s:playwright';
 
 async function readOnly(page: Page) {
   await page.route('**/api/**', (route) => {
@@ -93,7 +93,7 @@ test.describe('Difusión on a phone', () => {
     await row.scrollIntoViewIfNeeded();
     const at = (await row.boundingBox())!;
     await page.mouse.click(at.x + 40, at.y + at.height - 8);
-    await page.waitForURL(/\/h\/[^/]+\/conversation\/[^/?#]+$/, { timeout: 15_000 });
+    await page.waitForURL(/\/app\/[^/]+\/conversation\/[^/?#]+$/, { timeout: 15_000 });
     await expect(page.getByTestId('peek')).toBeHidden();
   });
 

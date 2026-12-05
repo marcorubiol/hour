@@ -108,7 +108,7 @@
                 </td>
                 <td class="lcal__cell-link">
                   {#if p.slug}
-                    <a class="link-arrow" href={`/h/${workspaceSlug}/performance/${p.slug}`}>{t('line.open', locale)}</a>
+                    <a class="link-arrow" href={`/app/${workspaceSlug}/performance/${p.slug}`}>{t('line.open', locale)}</a>
                   {/if}
                 </td>
               </tr>

@@ -9,10 +9,10 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * E2E — collaborative notes over Yjs (ADR-025, Phase 0.2 collab half).
  *
  * Needs the REAL Worker runtime: the RoadsheetCollab DO lives in
- * hour-collab and is bound cross-worker, which vite preview cannot
+ * zerotour-collab and is bound cross-worker, which vite preview cannot
  * emulate — run with PW_BASE_URL pointing at a deployment:
  *
- *   PW_BASE_URL=https://hour.zerosense.studio pnpm exec playwright test tests/collab.spec.ts
+ *   PW_BASE_URL=https://app.zerotour.studio pnpm exec playwright test tests/collab.spec.ts
  *
  * Fixtures: everything lives in the test user's OWN `playwright`
  * workspace (its JWT claim points there, so claim-bound inserts work):
@@ -162,8 +162,8 @@ test.describe('collaborative notes (Yjs over the RoadsheetCollab DO)', () => {
     test.setTimeout(120_000);
     const marker = `e2e-${Date.now()}`;
 
-    const a = await openAsClient(browser, '/h/playwright/performance/zzz-e2e-1');
-    const b = await openAsClient(browser, '/h/playwright/performance/zzz-e2e-1');
+    const a = await openAsClient(browser, '/app/playwright/performance/zzz-e2e-1');
+    const b = await openAsClient(browser, '/app/playwright/performance/zzz-e2e-1');
 
     await expect(notesBox(a)).toBeVisible();
     await expect(notesBox(b)).toBeVisible();
@@ -227,7 +227,7 @@ test.describe('collaborative notes (Yjs over the RoadsheetCollab DO)', () => {
       .toContain(marker);
 
     // Target isolation: the sibling performance's doc never sees the marker.
-    await b.goto('/h/playwright/performance/zzz-e2e-2');
+    await b.goto('/app/playwright/performance/zzz-e2e-2');
     await waitForLoaded(b);
     await expect(notesBox(b)).toBeVisible();
     await expect(b.locator('.ynotes')).toHaveAttribute('data-collab-status', 'live', {
@@ -246,7 +246,7 @@ test.describe('collaborative notes (Yjs over the RoadsheetCollab DO)', () => {
     test.setTimeout(120_000);
     // A word of its own per run, so the fixture's leftovers never match.
     const marker = `zzz ro ${Date.now().toString(36)}`;
-    const path = '/h/playwright/performance/zzz-e2e-2';
+    const path = '/app/playwright/performance/zzz-e2e-2';
     const rowsSay = (page: Page) =>
       page.evaluate(
         async ({ perfId, word }) => {
@@ -299,7 +299,7 @@ test.describe('collaborative notes (Yjs over the RoadsheetCollab DO)', () => {
   });
 
   test('a PATCH cannot write the running order around the doc', async ({ page }) => {
-    await page.goto('/h/planner');
+    await page.goto('/app/planner');
     await waitForLoaded(page);
     const result = await page.evaluate(async (perfId) => {
       const res = await fetch(`/api/performances/${perfId}`, {

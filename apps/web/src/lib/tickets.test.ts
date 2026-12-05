@@ -89,12 +89,12 @@ describe('pocketWants', () => {
 
 describe('pocketDrops with what is visible', () => {
   const now = Date.parse('2026-11-28T10:00:00Z');
-  const e = (url: string, day: string): PocketEntry => ({ url: `https://hour.test${url}`, day, at: now - 3_600_000, bytes: 10 });
+  const e = (url: string, day: string): PocketEntry => ({ url: `https://zerotour.test${url}`, day, at: now - 3_600_000, bytes: 10 });
   it('drops a ticket up to tomorrow that is no longer visible; keeps later days', () => {
     const visible = new Set(['/a']);
     expect(pocketDrops([e('/a', '2026-11-28'), e('/b', '2026-11-29'), e('/c', '2026-12-04'), e('/d', '')], '2026-11-28', now, 1e9, visible)).toEqual([
-      'https://hour.test/b',
-      'https://hour.test/d',
+      'https://zerotour.test/b',
+      'https://zerotour.test/d',
     ]);
   });
   it('visibleTickets gathers the paths', () => {

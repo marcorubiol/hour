@@ -38,7 +38,7 @@ test.describe('person merge from an invitation', () => {
     const stamp = Date.now();
     const name = `E2E Unmerged ${stamp}`;
 
-    await page.goto('/h/planner');
+    await page.goto('/app/planner');
     await waitForLoaded(page);
     const wsId = await workspaceId(page);
 
@@ -72,7 +72,7 @@ test.describe('person merge from an invitation', () => {
 
     try {
       // ── «Falta» on the invited file ──────────────────────────────────
-      await page.goto(`/h/${WORKSPACE}/person/${dossier.slug}`);
+      await page.goto(`/app/${WORKSPACE}/person/${dossier.slug}`);
       await waitForLoaded(page);
       await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
       const missing = page.locator('[data-missing="unmerged_invitation"]');
@@ -95,7 +95,7 @@ test.describe('person merge from an invitation', () => {
       // ── Settings: the recent merge, and its undo ─────────────────────
       // Settings carries no aria-busy root, so waitForLoaded would wait
       // forever: the row's own expect is the wait.
-      await page.goto(`/h/${WORKSPACE}/settings?section=workspaces`);
+      await page.goto(`/app/${WORKSPACE}/settings?section=workspaces`);
       const recent = page.getByTestId('settings-recent-merge').filter({ hasText: name });
       await expect(recent).toHaveCount(1);
       await expect(page.getByTestId('settings-unmerged').filter({ hasText: name })).toHaveCount(0);
@@ -105,7 +105,7 @@ test.describe('person merge from an invitation', () => {
       // Undone means «not the same person»: it does not ask again.
       await expect(page.getByTestId('settings-unmerged').filter({ hasText: name })).toHaveCount(0);
 
-      await page.goto(`/h/${WORKSPACE}/person/${dossier.slug}`);
+      await page.goto(`/app/${WORKSPACE}/person/${dossier.slug}`);
       await waitForLoaded(page);
       await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
       await expect(page.locator('[data-missing="unmerged_invitation"]')).toHaveCount(0);

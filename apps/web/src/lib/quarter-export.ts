@@ -307,5 +307,5 @@ export function quarterCsv(data: QuarterData, labels: QuarterCsvLabels): string 
 }
 
 export function quarterFileName({ year, q }: Quarter): string {
-  return `hour-${year}-T${q}.csv`;
+  return `zerotour-${year}-T${q}.csv`;
 }

@@ -2,7 +2,7 @@
  * GET /api/conversations/:id/events/:eventId/original/attachments/:partId —
  * un adjunto del correo, bajado del buzón en el momento (punto 111). Siempre
  * como descarga (`attachment`, `nosniff`, CSP `sandbox`): un HTML o un SVG
- * adjunto nunca se pinta en el origen de Hour. Mismo permiso que el original.
+ * adjunto nunca se pinta en el origen de Zerø Tour. Mismo permiso que el original.
  */
 
 import type { RequestHandler } from './$types';

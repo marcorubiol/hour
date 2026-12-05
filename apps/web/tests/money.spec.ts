@@ -7,7 +7,7 @@ const LIMITED_EMAIL = process.env.PW_LIMITED_EMAIL;
 const LIMITED_PASSWORD = process.env.PW_LIMITED_PASSWORD;
 
 /**
- * E2E: Cuentas (`/h/books`) as a dashboard (ADR-117, ADR-119).
+ * E2E: Cuentas (`/app/books`) as a dashboard (ADR-117, ADR-119).
  *
  * THE SPEC OWNS ITS ROWS. It works in the `playwright` space, project
  * `zzz-e2e-collab`, on two deals it finds by name or creates once and then
@@ -79,7 +79,7 @@ test.describe('Cuentas', () => {
 
   test('a function done without invoice asks to be invoiced; the filter is the figure', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     const { projectId, boloId } = await ownBolo(page, RADAR, 1000);
 
@@ -149,7 +149,7 @@ test.describe('Cuentas', () => {
       if (req.method() === 'POST') marked.push((req.postDataJSON() as { key: string }).key);
       await route.fulfill({ json: { seen: {} } });
     });
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     await ownBolo(page, RADAR, 1000);
     await page.reload();
@@ -166,7 +166,7 @@ test.describe('Cuentas', () => {
 
   test('the bolo is its history: what happened above the line of today, what is coming below', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     const { projectId, boloId } = await ownBolo(page, RADAR, 1000);
 
@@ -190,7 +190,7 @@ test.describe('Cuentas', () => {
     );
 
     try {
-      await page.goto(`/h/today?peek=bolo/${projectId}/${boloId}`);
+      await page.goto(`/app/today?peek=bolo/${projectId}/${boloId}`);
       await waitForLoaded(page);
       const history = page.getByTestId('bolo-history');
       await expect(history).toBeVisible({ timeout: 15_000 });
@@ -208,12 +208,12 @@ test.describe('Cuentas', () => {
       expect(kinds.lastIndexOf('function')).toBeGreaterThan(at('today'));
       expect(at('contract_unsent')).toBeGreaterThan(at('today'));
 
-      // No bubbles, no «send»: recording a payment says it stays in Hour,
+      // No bubbles, no «send»: recording a payment says it stays in Zerø Tour,
       // and goes to Cuentas with its dialog open.
       const write = page.getByTestId('bolo-record-payment');
       await expect(page.getByTestId('bolo-record-payment-note')).toContainText('nobody is told');
       await write.getByRole('link', { name: 'Paid' }).click();
-      await expect(page).toHaveURL(/\/h\/books/);
+      await expect(page).toHaveURL(/\/app\/books/);
       await expect(page.locator('dialog[open]').getByLabel('Amount')).toBeVisible({ timeout: 15_000 });
       await expect(page).not.toHaveURL(/act=/);
       await page.locator('dialog[open]').getByRole('button', { name: 'Cancel' }).click();
@@ -226,10 +226,10 @@ test.describe('Cuentas', () => {
 
   test('other income (K4): logged against the show, counted in «What is left», undone', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     // Pinned to the spec's project: the dialog hangs the income there by default.
-    await page.goto(`/h/books?scope=p:${await projectIdOf(page)}`);
+    await page.goto(`/app/books?scope=p:${await projectIdOf(page)}`);
     await waitForLoaded(page);
     const card = page.locator('.card[data-card="result"]');
     await expect(card).toBeVisible();
@@ -253,9 +253,9 @@ test.describe('Cuentas', () => {
 
   test('«Remove» an other income (review B6): it leaves at once, «Undo» brings it back, and it goes for good', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
-    await page.goto(`/h/books?scope=p:${await projectIdOf(page)}`);
+    await page.goto(`/app/books?scope=p:${await projectIdOf(page)}`);
     await waitForLoaded(page);
     const card = page.locator('.card[data-card="result"]');
     await card.getByRole('button', { name: '+ income' }).click();
@@ -283,7 +283,7 @@ test.describe('Cuentas', () => {
 
   test('«Paid» gives back what one person advanced (K5), and «Undo» owes it again', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     const { boloId } = await ownBolo(page, RADAR, 1000);
     const projectId = await projectIdOf(page);
@@ -295,7 +295,7 @@ test.describe('Cuentas', () => {
         const pr = await fetch('/api/persons', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ workspace_id: workspaceId, full_name: 'ZZZ e2e advance', email: 'zzz-e2e-advance@hour.test' }),
+          body: JSON.stringify({ workspace_id: workspaceId, full_name: 'ZZZ e2e advance', email: 'zzz-e2e-advance@zerotour.test' }),
         });
         if (!pr.ok) throw new Error(`create person ${pr.status}`);
         const personId = ((await pr.json()) as { person: { person_id: string } }).person.person_id;
@@ -328,12 +328,12 @@ test.describe('Cuentas', () => {
 
   test('a «Falta» verb from the bolo vistazo lands with its dialog open (`act=`)', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     // Confirmed with no fee: «Pide atención» says «no fee», and its verb is the fee dialog.
     const { boloId } = await ownBolo(page, FEE, null);
 
-    await page.goto(`/h/books?act=no_fee#bolo-${boloId}`);
+    await page.goto(`/app/books?act=no_fee#bolo-${boloId}`);
     await waitForLoaded(page);
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByLabel('Amount')).toBeVisible();
@@ -345,7 +345,7 @@ test.describe('Cuentas', () => {
 
   test('fee set → persists across a reload → clear', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     const { boloId } = await ownBolo(page, FEE, null);
     await page.reload();
@@ -383,9 +383,9 @@ test.describe('Cuentas without read:money', () => {
     await page.locator('input[type=email]').fill(LIMITED_EMAIL!);
     await page.locator('input[type=password]').fill(LIMITED_PASSWORD!);
     await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/h\/today\/?$/, { timeout: 60_000 });
+    await page.waitForURL(/\/app\/today\/?$/, { timeout: 60_000 });
 
-    await page.goto('/h/planner');
+    await page.goto('/app/planner');
     await waitForLoaded(page);
     const tabs = page.locator('.lensswitch');
     await expect(tabs.getByRole('link', { name: 'Planner' })).toBeVisible();
@@ -393,7 +393,7 @@ test.describe('Cuentas without read:money', () => {
     // ADR-124, ADR-134, ADR-137: without Converses in any project there is no Venues
     // view, but the lens stays for its Team view: no add, no import.
     await expect(tabs.getByRole('link', { name: 'Conversations' })).toBeVisible();
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     // The list's chips (ADR-176): only Team, active; no All, and no «Filter» with nothing to filter.
     const chips = page.locator('.conversations__chips');
@@ -403,13 +403,13 @@ test.describe('Cuentas without read:money', () => {
     await expect(page.getByRole('button', { name: /^Add:/ })).toHaveCount(0);
 
     // The Desk follows the same flags: neither door is drawn (ADR-124, ADR-127 § 7).
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await waitForLoaded(page);
     await expect(page.getByTestId('door-planner')).toBeVisible();
     await expect(page.getByTestId('door-conversations')).toHaveCount(0);
     await expect(page.getByTestId('door-books')).toHaveCount(0);
 
-    await page.goto('/h/books');
+    await page.goto('/app/books');
     await waitForLoaded(page);
     await expect(page.getByTestId('money-no-access')).toBeVisible();
     await expect(page.locator('.fig')).toHaveCount(0);

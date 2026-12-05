@@ -5,7 +5,7 @@
    * dos con la misma pieza. Nada pone una cara solo.
    *
    * `suggest` (solo un contacto sin cara, ADR-330): «Buscar su cara» pide
-   * candidatas a Hour y las enseña como propuestas (`Proposal`); tocar una la
+   * candidatas a Zerø Tour y las enseña como propuestas (`Proposal`); tocar una la
    * guarda por el mismo `endpoint`. Sin clave de Brave en el servidor, el
    * gesto no aparece.
    *

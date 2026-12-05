@@ -1,6 +1,6 @@
 /**
  * Imágenes públicas de un espacio en R2 (ADR-172): el logo de la compañía y la
- * imagen del espectáculo de un envío. Es el primer fichero que Hour sube a
+ * imagen del espectáculo de un envío. Es el primer fichero que Zerø Tour sube a
  * `MEDIA` (hasta hoy solo guardaba el nomenclátor de lugares).
  *
  * Solo lo que tiene que verse desde un correo, y por eso público: todo vive

@@ -1,6 +1,6 @@
 <script lang="ts" module>
   /** Remembered on the device: the explanation was read once (ADR-297's way). Nothing else is kept. */
-  const SEEN_KEY = 'hour.sun-camera';
+  const SEEN_KEY = 'zerotour.sun-camera';
 
   export function cameraExplained(): boolean {
     try {

@@ -260,7 +260,7 @@
   let gapped = $derived(Boolean(isTrip && row && $stages.isSuccess && needsHour({ ...row, stages: $stages.data.stages }, tripTz)));
   let tdepAsk = $state(false);
   let tdepLead = $state<TripLead | null>(null);
-  let chooserId = $derived(`sheet-hour-${id}`);
+  let chooserId = $derived(`sheet-zerotour-${id}`);
   let whenText = $derived.by(() => {
     if (!info) return '';
     const tag = LOCALE_TAG[locale];
@@ -531,7 +531,7 @@
           project={row.project ? { slug: row.project.slug, name: row.project.name, accent: row.project.accent ?? null, initials: row.project.initials ?? null } : null}
           venueName={row.venue_name ?? null}
           onboard={(msgId) => { talkHighlight = msgId ?? null; talkOpen = true; }}
-          boardHref={`/h/${workspaceSlug}/performance/${row.performance_id}#board`}
+          boardHref={`/app/${workspaceSlug}/performance/${row.performance_id}#board`}
           {locale}
         />
       {/if}
@@ -548,7 +548,7 @@
           <span class="ficha-row__label">{t('peek.date_of_performance', locale)}</span>
           <span></span>
           <span class="ficha-row__act">
-            <a class="fact-act hit" href={`/h/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)} ›</a>
+            <a class="fact-act hit" href={`/app/${workspaceSlug}/performance/${row.performance_id}`}>{t('peek.see_performance', locale)} ›</a>
           </span>
         </p>
       {/if}

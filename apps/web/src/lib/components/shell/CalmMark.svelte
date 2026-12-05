@@ -4,7 +4,7 @@
    * helps most and nobody knew what it was until they pressed it. Now a small
    * button that says «Calma»: an outline when it is off, filled when it is
    * on. Its behaviour does not change. One home for it: the phone's top bar
-   * and the desktop rail both draw this. The `c` key toggles it too (the /h
+   * and the desktop rail both draw this. The `c` key toggles it too (the /app
    * layout).
    * Its box is a contract (ADR-303): the frame that draws it says its height
    * and shape (`--calm-size`, `--calm-radius`, `--calm-pad`); the rail keeps

@@ -184,7 +184,7 @@ describe('repeated in the sheet', () => {
   });
 });
 
-describe('against Hour', () => {
+describe('against Zerø Tour', () => {
   const merged = mergeRows(readRows(sheet, mapping), 'Organización');
   const lookup: ImportLookup = {
     persons: [
@@ -232,7 +232,7 @@ describe('against Hour', () => {
   const plan = planContacts(merged, lookup);
   const by = (name: string) => plan.find((c) => (c.person?.full_name ?? c.org?.name) === name)!;
 
-  test('asks Hour for the emails, names and organizations of the sheet', () => {
+  test('asks Zerø Tour for the emails, names and organizations of the sheet', () => {
     const req = lookupRequest(merged);
     expect(req.emails).toEqual(expect.arrayContaining(['marta@example.org', 'irene@example.org']));
     expect(req.organizations).toContain('Ayuntamiento de Ejemplo');

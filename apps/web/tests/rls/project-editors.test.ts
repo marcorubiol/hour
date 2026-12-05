@@ -41,7 +41,7 @@ import {
  * mismo si no existe que si no se puede; sin INSERT ni UPDATE directos de
  * `project`.
  *
- * Fixtures: `playwright@hour.test` es owner de `playwright`; el limitado es
+ * Fixtures: `playwright@zerotour.test` es owner de `playwright`; el limitado es
  * `member`. Cada bloque crea su espectáculo ZZZ y lo borra (blando) al final;
  * el rol del limitado vuelve a `member`.
  */
@@ -321,7 +321,7 @@ describe.skipIf(!envReady() || !limitedEnvReady())('quién edita un espectáculo
     }
     const inv = await pgRpc('create_workspace_invitation', admin, {
       p_workspace_id: workspaceId,
-      p_email: `zzz-rls-editors-${RUN}@hour.test`,
+      p_email: `zzz-rls-editors-${RUN}@zerotour.test`,
       p_role: 'guest',
       p_project_id: projectId,
       p_project_role_code: 'performer',

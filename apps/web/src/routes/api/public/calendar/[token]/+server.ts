@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * GET /api/public/calendar/:token — the subscribable ICS feed (ADR-054).
  * No auth: the token IS the capability (128+ bits, unguessable,
@@ -11,7 +12,7 @@
  * is the hint inside the payload).
  *
  * Language (ADR-162): the link carries it (`?lang=es`, `&trade=music`), set by
- * whoever copied it from Hour; else the caller's Accept-Language; else
+ * whoever copied it from Zerø Tour; else the caller's Accept-Language; else
  * English. The workspace has no language of its own to read.
  */
 
@@ -50,13 +51,13 @@ export const GET: RequestHandler = async ({ params, platform, url, request }) =>
     const ics = buildCalendar(feed, new Date(), {
       locale: feedLocale(url, request.headers.get('accept-language')),
       trade: feedTrade(url),
-      origin: url.origin,
+      origin: appOrigin(platform?.env),
     });
     return new Response(ics, {
       status: 200,
       headers: {
         'content-type': 'text/calendar; charset=utf-8',
-        'content-disposition': `inline; filename="${feed.workspace?.slug ?? 'hour'}.ics"`,
+        'content-disposition': `inline; filename="${feed.workspace?.slug ?? 'zerotour'}.ics"`,
         'cache-control': 'no-store',
       },
     });

@@ -40,7 +40,7 @@
 
   interface Props {
     filters: ConversationFilters;
-    /** e.g. `/h/muk-cia/person` — when set, names link to the person file. */
+    /** e.g. `/app/muk-cia/person` — when set, names link to the person file. */
     personBase?: string;
     /** Cross-space lenses resolve the dossier from each conversation's workspace. */
     personHref?: (item: ConversationItem) => string | null;
@@ -180,7 +180,7 @@
     return personHref?.(item) ?? (personBase ? `${personBase}/${item.person.slug}` : null);
   }
 
-  /** La ficha vive en el mismo espacio que el dossier: /h/<ws>/conversation/<id>. */
+  /** La ficha vive en el mismo espacio que el dossier: /app/<ws>/conversation/<id>. */
   function conversationPath(item: ConversationItem): string | null {
     const direct = conversationHref?.(item);
     if (direct) return direct;

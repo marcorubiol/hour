@@ -34,7 +34,7 @@ import {
  */
 const RUN = Date.now().toString(36);
 const NOWHERE = '00000000-0000-4000-8000-000000000000';
-const FIXTURE_EMAIL = 'zzz-rls-event@hour.test';
+const FIXTURE_EMAIL = 'zzz-rls-event@zerotour.test';
 const FIXTURE_NAME = 'ZZZ RLS Event Fixture';
 const DAY = 86_400_000;
 

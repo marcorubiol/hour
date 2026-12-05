@@ -79,7 +79,7 @@
       }),
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
-      if (r) void goto(`/h/${r.workspace_slug ?? workspaceSlug}/mailout/${r.id}`);
+      if (r) void goto(`/app/${r.workspace_slug ?? workspaceSlug}/mailout/${r.id}`);
     },
     onError: (err) =>
       addToast({
@@ -112,7 +112,7 @@
         <ul class="paud__rows">
           {#each invitations as m (m.id)}
             <li class="paud__row">
-              <a href={`/h/${workspaceSlug}/mailout/${m.id}`}>{m.subject || t('mailout.untitled', locale)}</a>
+              <a href={`/app/${workspaceSlug}/mailout/${m.id}`}>{m.subject || t('mailout.untitled', locale)}</a>
               <span class="paud__meta"
                 >{m.queued_at ? dayMonth(m.queued_at) : t(`mailout.s_${m.status}`, locale)} · {who(m)}{#if m.figures && m.figures.unsubscribed > 0}
                   · {t(m.figures.unsubscribed === 1 ? 'envios.unsub_one' : 'envios.unsub', locale, { n: m.figures.unsubscribed })}{/if}</span

@@ -6,7 +6,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 /**
  * E2E · facetas del espacio en Ajustes (comms carril 2, fase 4).
  *
- * 1. Las de Hour salen con dónde existen, y «Tècnica» como nombre nuevo no
+ * 1. Las de Zerø Tour salen con dónde existen, y «Tècnica» como nombre nuevo no
  *    se crea: su clave es `tecnica`, la de una estándar. («Technical» daría
  *    `technical`, que sí se crearía: la clave sale del nombre, no del idioma.)
  * 2. `zzz_e2e_facet` («ZZZ E2E facet»): se crea la primera vez con el nivel
@@ -22,12 +22,12 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 const KEY = 'zzz_e2e_facet';
 const NAME = 'ZZZ E2E facet';
-const SETTINGS = '/h/playwright/settings?section=facets';
+const SETTINGS = '/app/playwright/settings?section=facets';
 
 const section = (page: Page) => page.getByTestId('settings-facets');
 const row = (page: Page) => section(page).locator(`.facetset[data-facet="${KEY}"]`);
 
-/** Ajustes no tiene raíz `aria-busy`: se espera a la sección, con una faceta de Hour ya dibujada. */
+/** Ajustes no tiene raíz `aria-busy`: se espera a la sección, con una faceta de Zerø Tour ya dibujada. */
 async function settingsLoaded(page: Page) {
   await expect(section(page).locator('.facetset[data-facet="tecnica"]')).toBeVisible({ timeout: 15_000 });
 }
@@ -64,7 +64,7 @@ async function resetOwn(page: Page) {
 test.describe('workspace facets in settings', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
 
-  test('Hour’s facets, an own one with its levels, renamed in place, and the packages', async ({ page }) => {
+  test('Zerø Tour’s facets, an own one with its levels, renamed in place, and the packages', async ({ page }) => {
     test.setTimeout(120_000);
     await page.goto(SETTINGS);
     await settingsLoaded(page);
@@ -109,7 +109,7 @@ test.describe('workspace facets in settings', () => {
       await expect(row(page).locator('.set-row__label')).toHaveText(NAME);
 
       // 3. The packages, read only, on their own page.
-      await page.goto('/h/playwright/settings?section=facet-packages');
+      await page.goto('/app/playwright/settings?section=facet-packages');
       const presets = page.getByTestId('settings-facets-presets');
       await expect(presets.locator('[data-preset="minim"]')).toContainText('No topic');
       await expect(presets.locator('[data-preset="equip"]')).toContainText('Technical sees');

@@ -3,7 +3,7 @@
  * name, behind one interface, so a search lane can plug another (an
  * OpenStreetMap one, or a cheaper one) without touching the stops.
  *
- *   storable  may Hour keep the place's name, address and point with the
+ *   storable  may Zerø Tour keep the place's name, address and point with the
  *             stop? Google: no (only its id, its terms); OSM: yes (ODbL,
  *             with attribution).
  *   lookup    the fresh words of places whose words are not kept, asked when
