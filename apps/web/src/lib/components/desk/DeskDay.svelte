@@ -39,7 +39,7 @@
   import { createQuery, keepPreviousData, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
   import Button from '$lib/components/Button.svelte';
-  import SlideAct from '$lib/components/SlideAct.svelte';
+  import { lazy } from '$lib/lazy.svelte';
   import IdentityMark from '$lib/components/IdentityMark.svelte';
   import { marksInform } from '$lib/utils/identity';
   import MapLink from '$lib/components/MapLink.svelte';
@@ -50,17 +50,14 @@
   import { momentWordKey, perfWorkspaceId, type DateEvent, type PerformanceEvent, type ProjectLite, type SlipContext, type SlipKind } from '$lib/month-events';
   import { legRoute, primaryTripMode, stagePlace } from '$lib/travel-stage';
   import TripLeg from '$lib/components/TripLeg.svelte';
-  import TripDeparture, { type TripLead } from '$lib/components/TripDeparture.svelte';
+  import type { TripLead } from '$lib/components/TripDeparture.svelte';
   import { piece, pieceInfoFor, pieceVenueFor } from '$lib/piece.svelte';
   import { here } from '$lib/here.svelte';
-  import TripTickets from '$lib/components/TripTickets.svelte';
   import { legTakesTicket } from '$lib/tickets';
   import { deviceCacheActive } from '$lib/offline/query-cache';
-  import RoadsheetLate from '$lib/components/RoadsheetLate.svelte';
   import { fetchJSON, mutateJSON } from '$lib/api';
   import { floorFive, leaveAlert, leaveRefresh, leaveWritten, legEnd, nextRoadLeg, type Leave } from '$lib/leave';
   import { askLiked, placeHref, placeName, placesFor, type CompanyPlace, fromOsm } from '$lib/company-place';
-  import TripStops from '$lib/components/TripStops.svelte';
   import { dayStops } from '$lib/travel-stop';
   import { dayStopsQuery } from '$lib/travel-stop-feed';
   import { seenNames } from '$lib/place-names.svelte';
@@ -81,7 +78,6 @@
   import { peekHref } from '$lib/peek';
   import { holdPast, soleThing } from '$lib/day-things';
   import Phrase from '$lib/components/Phrase.svelte';
-  import HoldDecide from '$lib/components/HoldDecide.svelte';
   import { addToast } from '$lib/components/Toast.svelte';
   import { closeLocalSheet, localSheetOpen, openLocalSheet } from '$lib/peek.svelte';
   import { cardPrefsKey, resolveCardPrefs, type CardPrefsResponse } from '$lib/card-prefs';
@@ -944,6 +940,31 @@
   /** Which of the day's trips asks the location now (`TripDeparture`). */
   let locAsk = $state<Record<string, boolean>>({});
   let locAskShown = $derived(viewingToday && here.askable && dayTrips.some((d) => locAsk[d.trip.id]));
+  const slideActComp = lazy(() => import('$lib/components/SlideAct.svelte'));
+  const tripDepartureComp = lazy(() => import('$lib/components/TripDeparture.svelte'));
+  const tripTicketsComp = lazy(() => import('$lib/components/TripTickets.svelte'));
+  const tripStopsComp = lazy(() => import('$lib/components/TripStops.svelte'));
+  const roadsheetLateComp = lazy(() => import('$lib/components/RoadsheetLate.svelte'));
+  const holdDecideComp = lazy(() => import('$lib/components/HoldDecide.svelte'));
+  let hasStagePoint = $derived(Boolean(agenda?.points.some((p) => p.what.of === 'stage' && p.what.stage.id)));
+  $effect(() => {
+    if (tripLead) void slideActComp.load();
+  });
+  $effect(() => {
+    if (viewingToday && dayTrips.length > 0) void tripDepartureComp.load();
+  });
+  $effect(() => {
+    if (show.travel && hasStagePoint) void tripTicketsComp.load();
+  });
+  $effect(() => {
+    if (show.travel && (todayStops.length > 0 || hasStagePoint)) void tripStopsComp.load();
+  });
+  $effect(() => {
+    if (viewingToday && lateShown && late && actionPerf) void roadsheetLateComp.load();
+  });
+  $effect(() => {
+    if (pastHold) void holdDecideComp.load();
+  });
   let Eat = $state<typeof import('$lib/components/EatSheet.svelte').default | null>(null);
   /* «COMER» IN THE SHEET (ADR-307): the same surface as a ficha, grown from
      the button, closed by a swipe, the ×, Esc or Back. */
@@ -1253,7 +1274,8 @@
     {@const d = p.ref.row as DateEvent}
     {@const goers = peopleOf({ commitments: d.commitments }).personIds}
     {@const ws = d.project?.workspace_id ?? null}
-    <TripTickets
+    {#if tripTicketsComp.component}
+    <tripTicketsComp.component
       stageId={p.what.stage.id}
       tickets={p.what.stage.tickets}
       {me}
@@ -1266,8 +1288,11 @@
       removable="own"
       {locale}
     />
+    {/if}
     <!-- ADR-293: its stops, under its tickets: «Parada: Casa Pepe · la puso Anouk». -->
-    <TripStops stops={p.what.stage.stops} workspaceId={ws} names={teamNames} {me} edits={producesIn(ws)} tz={p.tz} {viewerTz} city={p.what.stage.to_city} {locale} />
+    {#if tripStopsComp.component}
+    <tripStopsComp.component stops={p.what.stage.stops} workspaceId={ws} names={teamNames} {me} edits={producesIn(ws)} tz={p.tz} {viewerTz} city={p.what.stage.to_city} {locale} />
+    {/if}
   {/if}
 {/snippet}
 
@@ -1379,9 +1404,9 @@
       {/if}
     </nav>
   {/if}
-  {#if tripLead}
+  {#if tripLead && slideActComp.component}
     <div class="piece__lead-act" data-testid={at === 'card' ? 'desk-lead' : 'sheet-lead'}>
-      <SlideAct label={tripLead.word} hint={tripLead.hint} disabled={tripLead.busy} onconfirm={tripLead.run} testid={at === 'card' ? 'trip-departure-now' : 'sheet-departure-now'} />
+      <slideActComp.component label={tripLead.word} hint={tripLead.hint} disabled={tripLead.busy} onconfirm={tripLead.run} testid={at === 'card' ? 'trip-departure-now' : 'sheet-departure-now'} />
     </div>
   {/if}
 {/snippet}
@@ -1603,12 +1628,13 @@
 
       <!-- 2 · What touches now: an option past its deadline, decided here;
            «Sales a las…», «¿A qué hora salís?» / «Salimos ahora», «Llego tarde». -->
-      {#if pastHold}
-        {#key pastHold.id}<HoldDecide id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
+      {#if pastHold && holdDecideComp.component}
+        {#key pastHold.id}<holdDecideComp.component id={pastHold.id} status={pastHold.status} {locale} variant="piece" onsaved={holdSaved} onfailed={holdFailed} />{/key}
       {/if}
       {#if viewingToday}
+      {#if tripDepartureComp.component}
       {#each dayTrips as d (d.trip.id)}
-        <TripDeparture
+        <tripDepartureComp.component
           trip={d.trip}
           tz={d.tz}
           {viewerTz}
@@ -1623,11 +1649,12 @@
           }}
         />
       {/each}
-      {#if lateShown && late && actionPerf}
+      {/if}
+      {#if lateShown && late && actionPerf && roadsheetLateComp.component}
         <!-- H3: «Llego tarde», the sheet's own piece, for who goes. A «+ Gasto»
              of the day (another lane) sits in the actions row above. -->
         <div class="piece__late" data-testid="desk-late">
-          <RoadsheetLate
+          <roadsheetLateComp.component
             performanceId={actionPerf.id}
             {late}
             moments={sheet?.schedule?.moments ?? []}
@@ -1649,10 +1676,10 @@
            company or the bolo turns them on (`$lib/card-prefs`, task 183). -->
       {#if show.travel}
       {#if focus.what.of === 'stage' && agenda.points.length <= 1}<div class="piece__tickets piece__tickets--lead">{@render legTickets(focus)}</div>{/if}
-      {#if todayStops.length > 0}
+      {#if todayStops.length > 0 && tripStopsComp.component}
         <!-- ADR-293: the day's stops without a leg (the show's, your own). -->
         <div class="piece__tickets piece__tickets--lead" data-testid="desk-day-stops">
-          <TripStops
+          <tripStopsComp.component
             stops={todayStops}
             workspaceId={eatSpace}
             names={teamNames}

@@ -66,6 +66,13 @@ export const BOOTSTRAP_TIMEOUT_MS = 4_500;
 
 let inFlight: Promise<boolean> | null = null;
 
+function consumeEarlyBootstrap(today: string): Promise<{ ok: true; res: Response } | { ok: false }> | null {
+  if (typeof window === 'undefined' || !window.__ztEarlyBootstrap) return null;
+  const early = window.__ztEarlyBootstrap;
+  delete window.__ztEarlyBootstrap;
+  return early.today === today ? early.promise : null;
+}
+
 /**
  * Fetch `/api/bootstrap` once per cold boot and seed the QueryClient.
  * Never throws: if unavailable or slower than `timeoutMs`, aborts and lets
@@ -82,6 +89,23 @@ export function hydrateFromBootstrap(
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
+      const early = consumeEarlyBootstrap(today);
+      if (early) {
+        const raced = await Promise.race([
+          early,
+          new Promise<'timeout'>((resolve) => {
+            controller.signal.addEventListener('abort', () => resolve('timeout'), { once: true });
+          }),
+        ]);
+        if (raced === 'timeout') return false;
+        if (raced.ok && raced.res.ok) {
+          const payload = (await raced.res.json()) as BootstrapResponse;
+          applyBootstrapPayload(client, payload, { today, datesFrom });
+          return true;
+        }
+        // Early fetch returned non-OK (e.g. 401 before /api/auth/session refreshed
+        // an expired access cookie): fall through to fetchJSON with the live session.
+      }
       const qs = new URLSearchParams({ today, dates_from: datesFrom });
       const payload = await fetchJSON<BootstrapResponse>(`/api/bootstrap?${qs}`, controller.signal);
       applyBootstrapPayload(client, payload, { today, datesFrom });

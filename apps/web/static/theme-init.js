@@ -51,10 +51,58 @@
       mode === 'dark' ||
       (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) root.setAttribute('data-mode', 'dark');
-    // An app open (the home-screen icon lands on `/`, a reload on /app): the
-    // boot skeleton shows until the frame has something to draw ($lib/boot).
+  } catch (e) {}
+  // An app open (the home-screen icon lands on `/` or `/app/today`, a reload
+  // on /app): the boot skeleton shows until the frame has something to draw
+  // ($lib/boot), and the session/bootstrap reads start immediately in
+  // parallel with downloading the JS/CSS/i18n bundles instead of waiting for
+  // hydration. Kept in its own try block so blocked storage or missing
+  // matchMedia never skips the skeleton or early fetches.
+  try {
     var path = location.pathname;
-    if (path === '/' || path === '/app' || path.indexOf('/app/') === 0) root.setAttribute('data-boot', '');
+    var isApp = path === '/' || path === '/app' || path.indexOf('/app/') === 0;
+    if (isApp) {
+      document.documentElement.setAttribute('data-boot', '');
+      if (typeof fetch === 'function') {
+        window.__ztEarlySession = fetch('/api/auth/session', { credentials: 'same-origin' }).then(
+          function (r) {
+            return { ok: true, res: r };
+          },
+          function () {
+            return { ok: false };
+          },
+        );
+        var landsOnHoy = path === '/' || path === '/app' || path === '/app/today' || path.indexOf('/app/today/') === 0;
+        var expectedSchema = '__ZT_CACHE_SCHEMA__';
+        var savedSchema = null;
+        try {
+          savedSchema = localStorage.getItem('zerotour_cache_schema');
+        } catch (e) {}
+        var isCold = !savedSchema || (expectedSchema.indexOf('__') !== 0 && savedSchema !== expectedSchema);
+        if (landsOnHoy && isCold) {
+          var now = new Date();
+          var y = now.getFullYear();
+          var m = String(now.getMonth() + 1).padStart(2, '0');
+          var d = String(now.getDate()).padStart(2, '0');
+          var today = y + '-' + m + '-' + d;
+          var datesFrom = new Date(Date.UTC(y, now.getMonth(), now.getDate() - 14)).toISOString().slice(0, 10);
+          window.__ztEarlyBootstrap = {
+            today: today,
+            datesFrom: datesFrom,
+            promise: fetch('/api/bootstrap?today=' + today + '&dates_from=' + datesFrom, {
+              credentials: 'same-origin',
+            }).then(
+              function (r) {
+                return { ok: true, res: r };
+              },
+              function () {
+                return { ok: false };
+              },
+            ),
+          };
+        }
+      }
+    }
   } catch (e) {}
 })();
 

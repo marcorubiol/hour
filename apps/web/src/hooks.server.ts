@@ -5,10 +5,12 @@ import {
 } from '@sentry/sveltekit';
 import { sequence } from '@sveltejs/kit/hooks';
 import type { Handle, HandleServerError } from '@sveltejs/kit';
-import { dev } from '$app/environment';
+import { building, dev } from '$app/environment';
 import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_ENV } from '$env/static/public';
+import { LOCALE_COOKIE, requestLocale } from '$lib/i18n';
 import { scrubSentryEvent } from '$lib/sentry-scrub';
 import { applyFrameHeaders } from '$lib/server/frame';
+import { LOCALE_CHUNKS, THEME_INIT_INLINE } from 'virtual:boot-assets';
 
 /**
  * `initCloudflareSentryHandle` is the Workers-runtime-correct equivalent of
@@ -76,7 +78,33 @@ const requestContext: Handle = async ({ event, resolve }) => {
     }
   }
 
-  const response = await resolve(event);
+  const locale = requestLocale(event.cookies.get(LOCALE_COOKIE), event.request.headers.get('accept-language'));
+  const localeChunk = !building ? LOCALE_CHUNKS[locale] : undefined;
+  const shouldTransform = !building && Boolean(THEME_INIT_INLINE || localeChunk);
+
+  const response = await resolve(
+    event,
+    shouldTransform
+      ? {
+          transformPageChunk: ({ html }) => {
+            let out = html;
+            if (THEME_INIT_INLINE) {
+              const nonceMatch = out.match(/<script nonce="([^"]+)">/);
+              if (nonceMatch) {
+                out = out.replace(
+                  /<script src="[^"]*theme-init\.js"><\/script>/,
+                  () => `<script nonce="${nonceMatch[1]}">${THEME_INIT_INLINE}</script>`,
+                );
+              }
+            }
+            if (localeChunk) {
+              out = out.replace('</head>', () => `\t\t<link rel="modulepreload" href="${localeChunk}">\n\t</head>`);
+            }
+            return out;
+          },
+        }
+      : undefined,
+  );
 
   // 101 = WebSocket upgrade (collab) — its headers are immutable and the
   // security headers are meaningless there anyway. Other passthrough
@@ -84,6 +112,11 @@ const requestContext: Handle = async ({ event, resolve }) => {
   if (response.status === 101) return response;
   try {
     response.headers.set('x-request-id', event.locals.requestId);
+    if (localeChunk && response.headers.get('content-type')?.includes('text/html')) {
+      const existingLink = response.headers.get('link');
+      const localeLink = `<${localeChunk}>; rel="modulepreload"; nopush`;
+      response.headers.set('link', existingLink ? `${existingLink}, ${localeLink}` : localeLink);
+    }
     // El formulario del público para iframe es la única ruta enmarcable ($lib/server/frame).
     applyFrameHeaders(event.url.pathname, response.headers, SECURITY_HEADERS);
   } catch {

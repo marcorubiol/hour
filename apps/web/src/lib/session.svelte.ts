@@ -84,9 +84,30 @@ function forgetRenewal(): void {
   token = null;
 }
 
+function consumeEarlySession(): Promise<{ ok: true; res: Response } | { ok: false }> | null {
+  if (typeof window === 'undefined' || !window.__ztEarlySession) return null;
+  const early = window.__ztEarlySession;
+  delete window.__ztEarlySession;
+  return early;
+}
+
+function clearEarlyBoot(): void {
+  if (typeof window === 'undefined') return;
+  delete window.__ztEarlySession;
+  delete window.__ztEarlyBootstrap;
+}
+
 async function fetchSession(): Promise<SessionUser | null> {
   try {
-    const res = await fetch('/api/auth/session');
+    const early = consumeEarlySession();
+    let res: Response;
+    if (early) {
+      const settled = await early;
+      if (!settled.ok) throw new Error('network');
+      res = settled.res;
+    } else {
+      res = await fetch('/api/auth/session');
+    }
     if (res.ok) {
       const body = (await res.json()) as { user: SessionUser | null; expiresAt?: number };
       session.user = body.user;
@@ -137,6 +158,7 @@ export function adoptCachedUser(user: SessionUser): void {
  * device cache stays only if it is this user's: await before showing data.
  */
 export function setSessionUser(user: SessionUser | null): Promise<void> {
+  clearEarlyBoot();
   forgetRenewal();
   session.user = user;
   session.ready = true;
@@ -149,6 +171,7 @@ export function setSessionUser(user: SessionUser | null): Promise<void> {
 
 /** The session is over (logout, or refused): it takes the device cache with it. */
 export function clearSession(): Promise<void> {
+  clearEarlyBoot();
   forgetRenewal();
   session.user = null;
   session.ready = true;

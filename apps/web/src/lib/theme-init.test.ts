@@ -69,3 +69,69 @@ describe("theme-init: the dressing-room screen is dark from the first paint (214
     expect(document.documentElement.hasAttribute("data-surface")).toBe(false);
   });
 });
+
+describe("theme-init: early T=0 boot fetches", () => {
+  const makeStorage = (initial: Record<string, string> = {}) => {
+    const map = new Map(Object.entries(initial));
+    return {
+      getItem: (k: string) => (map.has(k) ? map.get(k)! : null),
+      setItem: (k: string, v: string) => void map.set(k, String(v)),
+      removeItem: (k: string) => void map.delete(k),
+      clear: () => map.clear(),
+    };
+  };
+
+  const runAt = (pathname: string, schemaHint: string | null, expectedSchema = "65") => {
+    const store = makeStorage(schemaHint !== null ? { zerotour_cache_schema: schemaHint } : {});
+    vi.stubGlobal("localStorage", store);
+    Object.defineProperty(window, "localStorage", { value: store, configurable: true });
+    delete window.__ztEarlySession;
+    delete window.__ztEarlyBootstrap;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo | URL) => {
+        calls.push(String(input));
+        return Promise.resolve(new Response("{}", { status: 200 }));
+      }),
+    );
+    Object.defineProperty(window, "location", {
+      value: { ...window.location, pathname, search: "", reload: vi.fn() },
+      configurable: true,
+    });
+    new Function(source.replace("__ZT_CACHE_SCHEMA__", expectedSchema))();
+    return calls;
+  };
+
+  it("starts both /api/auth/session and /api/bootstrap on a cold /app/today open", () => {
+    try {
+      const calls = runAt("/app/today", null);
+      expect(calls[0]).toBe("/api/auth/session");
+      expect(calls[1]).toMatch(/^\/api\/bootstrap\?today=\d{4}-\d{2}-\d{2}&dates_from=\d{4}-\d{2}-\d{2}$/);
+      expect(window.__ztEarlySession).toBeDefined();
+      expect(window.__ztEarlyBootstrap).toBeDefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("starts only /api/auth/session on a warm /app/today open with matching schema hint", () => {
+    try {
+      const calls = runAt("/app/today", "65", "65");
+      expect(calls).toEqual(["/api/auth/session"]);
+      expect(window.__ztEarlySession).toBeDefined();
+      expect(window.__ztEarlyBootstrap).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("starts neither on /login or public pages", () => {
+    try {
+      expect(runAt("/login", null)).toEqual([]);
+      expect(runAt("/public/roadsheet/abc", null)).toEqual([]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

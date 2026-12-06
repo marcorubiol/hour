@@ -32,7 +32,6 @@
   import type { Snippet } from 'svelte';
   import { onDestroy, onMount, untrack } from 'svelte';
   import { ownedStore } from '$lib/owned-store.svelte';
-  import SettingsNav from '$lib/components/SettingsNav.svelte';
   import BrandMark from '$lib/components/BrandMark.svelte';
   import AccountMenu from '$lib/components/shell/AccountMenu.svelte';
   import ShellField from '$lib/components/shell/ShellField.svelte';
@@ -177,10 +176,9 @@
       const todayIso = dayKeyInTz(new Date().toISOString(), viewerTimeZone());
       const hydrated = await hydrateFromBootstrap(shellQueryClient, todayIso);
       if (hydrated) {
-        // Persist the boot snapshot right away instead of waiting for the 1 s
-        // write throttle: Hoy paints immediately from the bootstrap cache, so
-        // a quick app switch or tab close would otherwise lose it.
-        await Promise.race([deviceCache.flush(), new Promise<void>((r) => setTimeout(r, 150))]);
+        // Persist the boot snapshot right away in the background instead of
+        // waiting for the 1 s write throttle or holding Hoy's mount on IDB.
+        void deviceCache.flush();
       }
     }
     authChecked = true;
@@ -472,6 +470,10 @@
   });
 
   let inSettings = $derived(/^\/app\/[^/]+\/settings(\b|\/|$)/.test(page.url.pathname));
+  const settingsNav = lazy(() => import('$lib/components/SettingsNav.svelte'));
+  $effect(() => {
+    if (inSettings) void settingsNav.load();
+  });
 
   // Which routed lens (if any) the current URL is showing. ADR-067: lens
   // routes are space-less — the space segment appears only on entity URLs.
@@ -1015,9 +1017,9 @@
       <scopeRail.component {clockNow} {clockTime} {inSettings} />
     {/if}
 
-    {#if inSettings}
+    {#if inSettings && settingsNav.component}
       <aside class="shell__settings-nav">
-        <SettingsNav />
+        <settingsNav.component />
       </aside>
     {/if}
 

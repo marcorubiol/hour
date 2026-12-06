@@ -28,7 +28,6 @@
   import { backInPeek, closePeek, currentPeek, openPeek, peekBack, peekClosed, peekSheet } from '$lib/peek.svelte';
   import { appLocale, LOCALE_TAG, t } from '$lib/i18n';
   import { formatDay } from '$lib/datetime';
-  import Peek from './Peek.svelte';
   import { lazy } from '$lib/lazy.svelte';
   import { MediaQuery } from 'svelte/reactivity';
   import { MOBILE_QUERY } from '$lib/breakpoints';
@@ -47,8 +46,9 @@
   let lastShown: PeekTarget | null = null;
   let shown = $derived.by(() => (target ? (lastShown = target) : lastShown));
 
-  // The records are each a page of their own, and Hoy paints without any:
-  // each kind's code arrives the first time a peek of it opens ($lib/lazy).
+  // Neither the sheet chrome nor any record is needed to paint Hoy on boot:
+  // load Peek.svelte and the target record on first open ($lib/lazy).
+  const peekShell = lazy(() => import('./Peek.svelte'));
   const records = {
     day: lazy(() => import('$lib/components/record/DayRecord.svelte')),
     date: lazy(() => import('$lib/components/record/DateRecord.svelte')),
@@ -60,7 +60,10 @@
     venue: lazy(() => import('$lib/components/record/VenueRecord.svelte')),
   };
   $effect(() => {
-    if (target) void records[target.kind].load();
+    if (target) {
+      void peekShell.load();
+      void records[target.kind].load();
+    }
   });
   // An address that arrives with a peek of what needs the whole screen (a
   // conversation pasted from a desktop): on a phone that thing opens its
@@ -171,7 +174,8 @@
   });
 </script>
 
-<Peek
+{#if peekShell.component}
+<peekShell.component
   open={Boolean(target)}
   {label}
   {where}
@@ -205,4 +209,5 @@
       {/if}
     {/if}
   {/key}
-</Peek>
+</peekShell.component>
+{/if}

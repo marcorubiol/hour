@@ -85,4 +85,57 @@ describe('bootstrap-client', () => {
     expect(await hydrateFromBootstrap(client, '2026-11-20', 4_500)).toBe(true);
     expect(client.getQueryData(['workspaces'])).toEqual({ items: [{ id: 'w1', slug: 'muk' }] });
   });
+
+  it('consumes a matching early T=0 bootstrap response without calling fetchJSON', async () => {
+    const win = globalThis as unknown as { window?: Window };
+    const prev = win.window;
+    const fakeWin = {} as Window;
+    fakeWin.__ztEarlyBootstrap = {
+      today: '2026-11-20',
+      datesFrom: '2026-11-06',
+      promise: Promise.resolve({
+        ok: true as const,
+        res: new Response(JSON.stringify({ workspaces: { items: [{ id: 'w-early', slug: 'early' }] } }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      }),
+    };
+    win.window = fakeWin;
+    try {
+      const client = new QueryClient();
+      expect(await hydrateFromBootstrap(client, '2026-11-20', 4_500)).toBe(true);
+      expect(fetchJSON).not.toHaveBeenCalled();
+      expect(client.getQueryData(['workspaces'])).toEqual({ items: [{ id: 'w-early', slug: 'early' }] });
+      expect(fakeWin.__ztEarlyBootstrap).toBeUndefined();
+    } finally {
+      win.window = prev;
+    }
+  });
+
+  it('falls back to fetchJSON when the early T=0 bootstrap returned 401', async () => {
+    const win = globalThis as unknown as { window?: Window };
+    const prev = win.window;
+    const fakeWin = {} as Window;
+    fakeWin.__ztEarlyBootstrap = {
+      today: '2026-11-20',
+      datesFrom: '2026-11-06',
+      promise: Promise.resolve({
+        ok: true as const,
+        res: new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }),
+      }),
+    };
+    win.window = fakeWin;
+    vi.mocked(fetchJSON).mockResolvedValueOnce({
+      workspaces: { items: [{ id: 'w-retry', slug: 'retry' }] },
+    });
+    try {
+      const client = new QueryClient();
+      expect(await hydrateFromBootstrap(client, '2026-11-20', 4_500)).toBe(true);
+      expect(fetchJSON).toHaveBeenCalledTimes(1);
+      expect(client.getQueryData(['workspaces'])).toEqual({ items: [{ id: 'w-retry', slug: 'retry' }] });
+    } finally {
+      win.window = prev;
+    }
+  });
 });

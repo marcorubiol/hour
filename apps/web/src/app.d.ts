@@ -111,6 +111,15 @@ declare global {
     /** ISO timestamp of the build. */
     builtAt: string;
   };
+
+  interface Window {
+    __ztEarlySession?: Promise<{ ok: true; res: Response } | { ok: false }>;
+    __ztEarlyBootstrap?: {
+      today: string;
+      datesFrom: string;
+      promise: Promise<{ ok: true; res: Response } | { ok: false }>;
+    };
+  }
 }
 
 export {};

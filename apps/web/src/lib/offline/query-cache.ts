@@ -40,6 +40,25 @@ export const RESTORE_TIMEOUT_MS = 1_500;
  *  bounded even during heavy week-long browsing across many records. */
 export const MAX_SECONDARY_ENTRIES = 150;
 
+/** Non-secret synchronous hint for theme-init.js so cold opens start /api/bootstrap at T=0. */
+const CACHE_SCHEMA_HINT_KEY = 'zerotour_cache_schema';
+
+function markCacheSchemaHint(): void {
+  try {
+    localStorage.setItem(CACHE_SCHEMA_HINT_KEY, String(CACHE_SCHEMA));
+  } catch {
+    /* private mode or SSR */
+  }
+}
+
+function clearCacheSchemaHint(): void {
+  try {
+    localStorage.removeItem(CACHE_SCHEMA_HINT_KEY);
+  } catch {
+    /* private mode or SSR */
+  }
+}
+
 /**
  * The version of the shape of what this cache keeps. BUMP IT BY HAND, in the
  * same commit, whenever a change alters the data a query stores: a response's
@@ -216,9 +235,11 @@ export function readQueryCache(now = Date.now()): Promise<PersistedQueryCache | 
     );
     if (!record) return undefined;
     if (record.schema !== CACHE_SCHEMA || now - record.savedAt > MAX_AGE_MS || !record.user?.sub) {
+      clearCacheSchemaHint();
       await s.clear().catch(() => {});
       return undefined;
     }
+    markCacheSchemaHint();
     return record;
   })();
   return recordRead;
@@ -385,6 +406,7 @@ async function flushDirtyQueries(
     };
     try {
       await s.set(record);
+      markCacheSchemaHint();
     } catch {
       // Full or private-mode store.
     }
@@ -434,6 +456,7 @@ export async function writeQueryCache(client: QueryClient, user: SessionUser | n
   };
   try {
     await s.set(record);
+    markCacheSchemaHint();
     if (s.putEntries && epoch === startedAt) {
       const secondary = dehydrate(client, {
         shouldDehydrateQuery: (q) => shouldPersistQuery(q, now) && !isBootQueryKey(q.queryKey),
@@ -467,6 +490,7 @@ export async function wipeQueryCache(): Promise<void> {
   restoredScope = null;
   restoredThisOpen = false;
   recordRead = Promise.resolve(undefined);
+  clearCacheSchemaHint();
   bound?.clear();
   const s = await defaultStore().catch(() => null);
   await s?.clear().catch(() => {});

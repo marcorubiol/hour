@@ -244,4 +244,17 @@ describe('probe outcome (device cache, ADR-144)', () => {
     await read;
     expect(count('/api/thing')).toBe(1);
   });
+
+  test('ensureSession consumes an early T=0 session fetch without firing a second request', async () => {
+    route(() => json({ user, expiresAt: Date.now() + HOUR }));
+    window.__ztEarlySession = Promise.resolve({
+      ok: true as const,
+      res: json({ user, expiresAt: Date.now() + HOUR }),
+    });
+    const s = await load();
+    const resolved = await s.ensureSession();
+    expect(resolved).toEqual(user);
+    expect(count('/api/auth/session')).toBe(0);
+    expect(window.__ztEarlySession).toBeUndefined();
+  });
 });

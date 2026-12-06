@@ -41,15 +41,13 @@
   import StartList from '$lib/components/desk/StartList.svelte';
   import { startTarget, type StartPhase } from '$lib/first-day';
   import DeskDay from '$lib/components/desk/DeskDay.svelte';
-  import TourStrip from '$lib/components/desk/TourStrip.svelte';
   import { TOUR_REACH, tourBolosToClose, tourDayShown, tourMarks, tourStrip, type TourLine, type TourStripDay } from '$lib/tour-strip';
   import { seasonRecord, seasonRecordDue, seasonToRecord } from '$lib/season-record';
   import { peekHref } from '$lib/peek';
   import DeskComing from '$lib/components/desk/DeskComing.svelte';
   import DeskWaiting from '$lib/components/desk/DeskWaiting.svelte';
-  import DeskUnplaced, { type UnplacedNote } from '$lib/components/desk/DeskUnplaced.svelte';
+  import type { UnplacedNote } from '$lib/components/desk/DeskUnplaced.svelte';
   import LateNoticeBand from '$lib/components/desk/LateNoticeBand.svelte';
-  import DeskCloseBolo from '$lib/components/desk/DeskCloseBolo.svelte';
   import { booksHref } from '$lib/bolo-pick';
   import { COMING_COUNT_CAP, comingLimit, comingOpen, comingTiles, composerSpace, hollowCount, nextAfterToday, outsideToday, piecePerformance, scopePulseInput, bolosToClose, CLOSE_BOLO_DAYS, tomorrowInPiece, visibleComingTiles, waitingRowCount, workQuiet } from '$lib/hoy';
   import { MediaQuery } from 'svelte/reactivity';
@@ -542,11 +540,23 @@
   const phone = new MediaQuery(MOBILE_QUERY, false);
   const deskChangedComp = lazy(() => import('$lib/components/desk/DeskChanged.svelte'));
   const deskSeasonComp = lazy(() => import('$lib/components/desk/DeskSeason.svelte'));
+  const tourStripComp = lazy(() => import('$lib/components/desk/TourStrip.svelte'));
+  const closeBoloComp = lazy(() => import('$lib/components/desk/DeskCloseBolo.svelte'));
+  const unplacedComp = lazy(() => import('$lib/components/desk/DeskUnplaced.svelte'));
   $effect(() => {
     if (!phone.current) {
       void deskChangedComp.load();
       void deskSeasonComp.load();
     }
+  });
+  $effect(() => {
+    if (tour) void tourStripComp.load();
+  });
+  $effect(() => {
+    if (closeBolo?.bolo.project && closeBolo.money.fee !== null) void closeBoloComp.load();
+  });
+  $effect(() => {
+    if (!calm.on && unplacedNotes.length > 0) void unplacedComp.load();
   });
   /** From 64rem the Desk is the pass's grid: the day at the left, the reading column at the right. */
   const wide = new MediaQuery(WIDE_QUERY, false);
@@ -1572,8 +1582,8 @@
   <div class="desk__grid">
     <div class="desk__col desk__col--pass">
       <div class="slot slot--next" data-slot="day" data-help-step="desk-next">
-        {#if tour}
-          <TourStrip
+        {#if tour && tourStripComp.component}
+          <tourStripComp.component
             strip={tour}
             onselect={(iso) => (selectedTourDay = iso)}
             steps={tourSteps}
@@ -1635,10 +1645,10 @@
         />
         {/if}
       </div>
-      {#if closeBolo?.bolo.project && closeBolo.money.fee !== null}
+      {#if closeBolo?.bolo.project && closeBolo.money.fee !== null && closeBoloComp.component}
         {@const closePlace = closeBolo.bolo.city || closeBolo.bolo.venue_name || closeBolo.bolo.project.name}
         <div class="desk__slot" data-slot="day">
-        <DeskCloseBolo
+        <closeBoloComp.component
           place={closePlace}
           amount={fmtCurrency(
             closeBolo.money.doc?.status === 'draft' ? Number(closeBolo.money.doc.total) : closeBolo.money.fee,
@@ -1711,9 +1721,9 @@
         />
       </div>
       {/if}
-      {#if !calm.on && unplacedNotes.length > 0}
+      {#if !calm.on && unplacedNotes.length > 0 && unplacedComp.component}
         <div class="desk__slot" data-slot="unplaced">
-          <DeskUnplaced
+          <unplacedComp.component
             items={unplacedNotes}
             {today}
             spaceLabel={unplacedSpaceLabel}

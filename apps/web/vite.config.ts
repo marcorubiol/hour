@@ -1,7 +1,9 @@
 import { execSync } from 'node:child_process';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { sentrySvelteKit } from '@sentry/sveltekit';
 import { sveltekit } from '@sveltejs/kit/vite';
-import { loadEnv, type ResolvedConfig } from 'vite';
+import { loadEnv, transformWithEsbuild, type ResolvedConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
@@ -47,6 +49,39 @@ function buildStamp() {
 // the test runner free of build-time hooks.
 /** Set in `configResolved`: the transform above touches only the client build. */
 let clientBuild = false;
+/** Set in `configResolved`: used by `virtual:boot-assets` during the SSR build pass. */
+let ssrBuild = false;
+let projectRoot = process.cwd();
+
+const BOOT_ASSETS_VIRTUAL = 'virtual:boot-assets';
+const BOOT_ASSETS_RESOLVED = '\0' + BOOT_ASSETS_VIRTUAL;
+const LOCALE_CHUNKS_SENTINEL = '__ZT_LOCALE_CHUNKS__';
+
+function readCacheSchema(root: string): string {
+  try {
+    const src = readFileSync(join(root, 'src/lib/offline/query-cache.ts'), 'utf8');
+    const match = src.match(/export const CACHE_SCHEMA\s*=\s*(\d+)/);
+    return match?.[1] ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function readLocaleChunks(root: string): Record<string, string> {
+  const manifestPath = join(root, '.svelte-kit/output/client/.vite/manifest.json');
+  if (!existsSync(manifestPath)) return {};
+  try {
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as Record<string, { file?: string }>;
+    const out: Record<string, string> = {};
+    for (const loc of ['ca', 'es', 'en', 'fr']) {
+      const file = manifest[`src/lib/i18n/${loc}.json`]?.file;
+      if (file) out[loc] = '/' + file.replace(/^\/+/, '');
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -81,15 +116,66 @@ export default defineConfig(({ mode }) => {
         },
         configResolved(resolved: ResolvedConfig) {
           clientBuild = !resolved.build.ssr && resolved.command === 'build';
+          ssrBuild = Boolean(resolved.build.ssr) && resolved.command === 'build';
+          projectRoot = resolved.root;
           if (resolved.build.ssr) return;
           const out = resolved.build.rollupOptions.output;
+          // 36 kB floor consolidates tiny shared modules so mobile Safari and
+          // the SW pay ~25-35 requests instead of ~80 on Hoy without bloating
+          // brotli size (larger chunks compress better; @templatical stays
+          // excluded via moduleSideEffects above).
           if (Array.isArray(out)) {
-            for (const o of out) o.experimentalMinChunkSize = 12_000;
+            for (const o of out) o.experimentalMinChunkSize = 36_000;
           } else if (out) {
-            out.experimentalMinChunkSize = 12_000;
+            out.experimentalMinChunkSize = 36_000;
           } else {
-            resolved.build.rollupOptions.output = { experimentalMinChunkSize: 12_000 };
+            resolved.build.rollupOptions.output = { experimentalMinChunkSize: 36_000 };
           }
+        },
+      },
+      // Exposes minified `theme-init.js` (for nonce-inlining in hooks.server.ts
+      // so cold opens never stall behind Link preloads for a render-blocking
+      // external script) and the built locale chunk URLs (for early
+      // `<link rel="modulepreload">` of the active dictionary).
+      {
+        name: 'zerotour-boot-assets',
+        resolveId(id: string) {
+          if (id === BOOT_ASSETS_VIRTUAL) return BOOT_ASSETS_RESOLVED;
+          return null;
+        },
+        async load(id: string) {
+          if (id !== BOOT_ASSETS_RESOLVED) return null;
+          if (process.env.VITEST || !ssrBuild) {
+            return 'export const THEME_INIT_INLINE = "";\nexport const LOCALE_CHUNKS = {};\n';
+          }
+          const rawTheme = readFileSync(join(projectRoot, 'static/theme-init.js'), 'utf8');
+          const schema = readCacheSchema(projectRoot);
+          const withSchema = schema ? rawTheme.replace('__ZT_CACHE_SCHEMA__', schema) : rawTheme;
+          const minified = await transformWithEsbuild(withSchema, 'theme-init.js', {
+            minify: true,
+            target: 'es2018',
+          });
+          const inlineSafe = minified.code.trim().replace(/<\/script/gi, '<\\/script');
+          // SvelteKit builds SSR before client, so the client manifest does not
+          // exist yet here. Emit a sentinel that `writeBundle` of the client
+          // pass patches with the exact fresh locale chunk URLs before the
+          // Cloudflare adapter packages `_worker.js`.
+          return (
+            `export const THEME_INIT_INLINE = ${JSON.stringify(inlineSafe)};\n` +
+            `const __rawLocales = ${JSON.stringify(LOCALE_CHUNKS_SENTINEL)};\n` +
+            `export const LOCALE_CHUNKS = __rawLocales.startsWith('{') ? JSON.parse(__rawLocales) : {};\n`
+          );
+        },
+        writeBundle() {
+          if (!clientBuild) return;
+          const chunks = readLocaleChunks(projectRoot);
+          if (Object.keys(chunks).length === 0) return;
+          const hooksPath = join(projectRoot, '.svelte-kit/output/server/entries/hooks.server.js');
+          if (!existsSync(hooksPath)) return;
+          const current = readFileSync(hooksPath, 'utf8');
+          const needle = JSON.stringify(LOCALE_CHUNKS_SENTINEL);
+          if (!current.includes(needle)) return;
+          writeFileSync(hooksPath, current.replace(needle, () => JSON.stringify(JSON.stringify(chunks))));
         },
       },
       !process.env.VITEST &&
@@ -136,47 +222,19 @@ export default defineConfig(({ mode }) => {
             enabled: false,
             type: 'module',
           },
-          manifest: {
-            name: 'Zerø Tour',
-            short_name: 'Zerø Tour',
-            description: 'Gestión de compañías de artes en vivo: todo junto, hora a hora.',
-            lang: 'es',
-            theme_color: '#f7f5ef',
-            // The launch screen: the colour of the page and the boot skeleton.
-            background_color: '#f7f5ef',
-            display: 'standalone',
-            start_url: '/app/today',
-            scope: '/',
-            icons: [
-              {
-                src: '/icon.svg',
-                sizes: 'any',
-                type: 'image/svg+xml',
-                purpose: 'any',
-              },
-            ],
-          },
+          // Use static/manifest.webmanifest as the single source of truth (keeps
+          // all PNG + SVG icons and avoids duplicate precache entries).
+          manifest: false,
           workbox: {
             skipWaiting: true,
             clientsClaim: true,
             cleanupOutdatedCaches: true,
-            // A SHORT PRECACHE (19-11). It used to be every js/css/png of the
-            // build: 443 files, 7 MB, each fetched with a cache-busting
-            // revision, so the install never reused what the page had just
-            // downloaded. Measured against production: after 15 s on a fast
-            // line the SW was still installing (52 of 443) and controlled
-            // nothing; on a phone, every deploy restarted that download
-            // alongside the open, which sat on a blank screen. Now only the
-            // icons and the manifest are precached; the app's code is cached
-            // as it is used (the `_app/immutable` rule below), so the SW
-            // installs in a moment and a second open reads its code from the
-            // device. Offline still works for what has been opened before.
-            //
-            // theme-init.js too (19-11): it is the synchronous <script> at the
-            // top of app.html's <head>, so the page paints nothing until it
-            // arrives. Not precached, every open fetched it from the network
-            // (measured 130-718 ms on a slow line) before anything else.
-            globPatterns: ['*.{svg,png,webmanifest}', 'theme-init.js'],
+            // A SHORT PRECACHE (19-11). Only the tiny SVG mark, manifest, and
+            // fallback theme-init.js (for /offline) are precached on SW install;
+            // large PNG icons and app code are cached on demand so first-open
+            // SW install finishes almost instantly without competing for mobile
+            // bandwidth.
+            globPatterns: ['icon.svg', 'manifest.webmanifest', 'theme-init.js'],
             // NO navigateFallback. In generateSW mode Workbox's
             // NavigationRoute serves the fallback for EVERY navigation
             // (precache-first), not just offline ones — with an active SW
@@ -249,14 +307,21 @@ export default defineConfig(({ mode }) => {
                 handler: 'StaleWhileRevalidate',
                 options: {
                   cacheName: 'shell',
+                  // /app/* routes are client-rendered (ssr = false): query params
+                  // like ?scope= never change the HTML shell.
+                  matchOptions: { ignoreSearch: true },
                   plugins: [
                     {
                       // The page just saved for the next open: fetch now the
-                      // code it starts with, into the cache CacheFirst reads.
+                      // code it starts with (from BOTH the HTML body and the
+                      // Link preload header, including the active locale chunk),
+                      // into the cache CacheFirst reads.
                       cacheDidUpdate: async ({ newResponse }: { newResponse: Response }) => {
                         try {
                           const html = await newResponse.clone().text();
-                          const urls = Array.from(new Set(html.match(/\/_app\/immutable\/[^"'\s)]+\.(?:js|css)/g) || []));
+                          const link = newResponse.headers.get('link') || '';
+                          const found = `${html}\n${link}`.match(/\/_app\/immutable\/[^"'\s)>]+\.(?:js|css)/g) || [];
+                          const urls = Array.from(new Set(found));
                           const cache = await caches.open('app-immutable');
                           await Promise.all(
                             urls.map(async (u) => {
