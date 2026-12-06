@@ -5,6 +5,12 @@
   "name": "zerotour-web",
   "compatibility_date": "2025-02-14",
   "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    {
+      "pattern": "appzerotour.zerosense.studio",
+      "custom_domain": true
+    }
+  ],
 
   // Smart Placement — Cloudflare picks a colo close to Supabase (eu-central-1
   // / Frankfurt) instead of the user's edge, reducing the Worker→Postgres
