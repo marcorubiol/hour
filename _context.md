@@ -31,37 +31,14 @@ aprueba, el sistema ejecuta y deja auditoría. UI manual e IA leen y escriben lo
 fixtures. Sin billing ni self-service. Modelo ya multi-workspace y multi-account. La beta externa espera a cerrar lo
 de Phase 0.9 en `_tasks.md`. Pricing orientativo, no decidido.
 
-## Identidad y corte (ADR-346, 2026-12-05)
+## Producción (verificado 2026-12-06, corte ADR-346 completado)
 
-Esta rama prepara el renombrado a **Zerø Tour**; no ha migrado ni desplegado producción. El corte lo ejecuta el
-coordinador con `build/runbooks/rebrand-zero-tour.md`, después de integrar y pasar la puerta local.
-
-- Código nuevo: rutas autenticadas `/app/`, Worker `zerotour-web`, Durable Object `zerotour-collab`, R2
-  `zerotour-media` y `zerotour-backups`; paquete/repositorio destino `zero-tour`.
-- `PUBLIC_APP_ORIGIN` centraliza los enlaces: provisional `https://appzerotour.zerosense.studio`, definitivo
-  `https://app.zerotour.studio`. Los UID de calendario siempre usan `zerotour.studio`.
-- No hay compatibilidad con las rutas, cookies, cachés ni AAD anteriores. Marco desconecta las integraciones con el
-  código anterior y vuelve a conectar buzones y calendarios tras el corte. El isotipo `ø` es provisional.
-- El contrato de caché de esta rama es `CACHE_SCHEMA` 65 (antes, 64). La migración nueva renombra
-  `calendar_connection.managed_calendar_id`, actualiza las RPC y los prefijos operativos; las migraciones pasadas
-  permanecen intactas.
-
-## Última evidencia de producción anterior al corte
-
-Datos **registrados por las sesiones anteriores**, no comprobados por este carril. No prueban que el nuevo nombre,
-Workers, buckets ni dominio estén activos. Antes de desplegar: comprobar `/health/live`,
-`gh run list --workflow=production-migrate.yml` y el historial vivo de migraciones.
-
-- Web: SHA `8ca12e3e`, `dirty:false`, builtAt 2026-12-05T05:55Z, versión `5974681b`; humo 2/2. ADR-345 entregado.
-- Supabase: ref `lqlyorlccnniybezugme`, región `eu-central-1`, Pro/Micro desde el 30-11. Última migración registrada:
-  `20261204192946_workflow_guards_relax`; backup 47413860964, plan 47413993849, apply 47414541586, confirmación
-  47415301303. RLS de aquella pasada: 812 verdes.
-- Despliegue manual desde árbol limpio: `pnpm --filter collab run deploy`, después
-  `pnpm --filter web run deploy`. La integración automática de Workers Builds estaba desactivada; verificar que
-  siga así al crear los Workers nuevos. Sentry necesita sus variables públicas al construir el bundle.
-- Las migraciones de producción van por `production-migrate.yml` (backup, plan, apply con `--include-all`). Al
-  redefinir una RPC se conserva su firma exacta; cambiar un nombre de parámetro requiere eliminar antes la firma
-  anterior. Nunca crear una sobrecarga accidental.
+- Web `https://appzerotour.zerosense.studio`, Worker `zerotour-web` (versión `360167ec-5c0c-4a69-9baa-46542eb0a7d2`, crons `*/10 * * * *` y `* * * * *`), DO `zerotour-collab` (versión `7513be47-f117-4602-a2d0-41595a7ff815`). `/health/live`: SHA **`cb19a94c`**, `dirty:false`, builtAt `2026-12-06T05:31:09Z`; `/health/ready`: `supabase: ok`. `CACHE_SCHEMA` 65. Antiguo Worker `hour-web` borrado; `hour-collab`, `hour-media` y `hour-backups` se retiran tras 24 a 72 h de observación.
+- R2: `zerotour-media` (2.860/2.860 objetos migrados desde `hour-media` sin errores) y `zerotour-backups` (EU, verificado con backup `47612233371`).
+- Supabase `zerotour-prod` · ref `lqlyorlccnniybezugme` · `eu-central-1` · Pro/Micro. Última migración aplicada: `20261205174657_rebrand_zero_tour` (backup `47612233371`, plan `47612590849`, apply `47613181164`; CI `rls`, `web` y `collab` en verde en PR #131).
+- Pendiente para Marco tras el corte: cargar los 8 secretos Wrangler en `zerotour-collab` y `zerotour-web`, actualizar callbacks de Google Cloud OAuth y reconectar buzones/calendarios; al comprar `zerotour.studio`, cambiar `PUBLIC_APP_ORIGIN` y el `custom_domain` en `apps/web/wrangler.jsonc` a `app.zerotour.studio`.
+- Despliegue manual desde árbol limpio: `pnpm --filter collab run deploy`, después `pnpm --filter web run deploy`. Workers Builds sigue desconectado. Sentry lee sus variables públicas de `apps/web/.env` al construir el bundle.
+- Las migraciones de producción van por `production-migrate.yml` (backup, plan, apply con `--include-all`). Al redefinir una RPC se conserva su firma exacta; cambiar un nombre de parámetro requiere eliminar antes la firma anterior. Nunca crear una sobrecarga accidental.
 - No hay base hospedada de pruebas desde el 30-11. `staging.yml` y `restore-drill.yml` no tienen destino hasta crear
   y configurar uno nuevo. El histórico de entregas vive en `CHANGELOG.md`; despliegues anteriores, en
   `_notes/context-history.md`.
