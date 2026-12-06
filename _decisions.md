@@ -11445,3 +11445,14 @@ sin el gate de la operación.
 2. **Símbolo unificado «Trayecto» (`static/icon.svg` y `SystemMark`, clase `.zmark`):** el mismo dibujo exacto (`M5.4 15Q9.8 3.9 14.2 8.8` a `stroke-width="2.4"` + punto separado `cx="17.6" cy="15" r="2.25"`) sirve en la loseta PWA sobre `#2A2E7C` (arco en `#F4F5FC` y destino en `#A8B3F2`, `viewBox="0 0 24 24"`) y recortado sin caja en `SystemMark` (`viewBox="3.5 3.6 17.2 15"`, `currentColor`). Hereda el gesto de arco cortado en el aire y punto sobre el suelo de la antigua `h·` sin ser una letra (reservadas en ADR-324), no usa caja circular ni cuadrada (ADR-177), deja `2.6 px` libres incluso a `12 px` y funciona a una sola tinta en Blanco y negro (regla 23).
 
 **Cómo se revierte.** Revertir los commits de `BrandMark`, `SystemMark`, `Proposal`, `build/design-system.md` y los iconos estáticos; sin cambios de base de datos ni de `CACHE_SCHEMA`.
+
+
+## [2026-12-06] ADR-348 · El diseño de la ficha de función se activa siempre, no solo el día de hoy (enmienda ADR-344 y ADR-345 § 2)
+
+**Contexto.** ADR-344 y ADR-345 § 2 limitaron la cabecera fija entera, «+ Añadir» al pie, las cuatro puertas fijadas en la barra inferior del móvil (Hoja, Sala, Papeles, Dinero), el equipo dentro del «Info» del chat en móvil y las pestañas del chat («Equipo» / «Con <Sala>») a funciones cuya fecha era hoy (`gigMode`). Al abrir cualquier otra función en el teléfono, el usuario veía el diseño anterior y no el nuevo. Marco (06-12): «Debe activarse siempre».
+
+**Decisión.**
+1. En `PerformanceRecord.svelte`, el marco estructural de la ficha abierta en hoja (`inPeek`) se activa para toda función, sea hoy, futura o pasada: `pinned={inPeek}`, `footAdd={inPeek}` en `RunningOrder`, las cuatro puertas fijadas abajo en móvil (`phoneSheet = inPeek && !wide.current`), «Equipo de este bolo» en el Info del chat cuando hay bolo en móvil (`teamInChat`) y la pestaña «Con <Sala>» (`venueChat`) siempre que exista conversación con la sala (también al abrir la fila «Con <Sala>» en escritorio).
+2. Lo estrictamente vivo del día (`live = gigMode && inPeek`) sigue restringido al día de la función: parada de ahora en grande con raíl que se llena, cuenta atrás «en N min» sobre la siguiente parada (y limpieza de `eye` en la cabecera para no duplicarla) y apertura desplazada a la parada de ahora.
+
+**Cómo se revierte.** Volver a condicionar `pinned`, `footAdd`, `phoneSheet`, `venueChat` y `pieceInfo` a `live` en `PerformanceRecord.svelte` y quitar `footAdd` de `RunningOrder.svelte`; sin cambios de base de datos ni de `CACHE_SCHEMA`.

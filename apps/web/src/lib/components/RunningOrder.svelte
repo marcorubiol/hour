@@ -138,6 +138,9 @@
         «en N min», and «+ Añadir» goes to the foot. Now and next are the
         agenda's (`$lib/ficha-now`), the same answer as Hoy's rail. */
     today?: boolean;
+    /** `stops`: keep «+ Añadir» at the foot of the plan, beside «+ Añadir
+        vuelta» (ADR-344 § 7, ADR-348: always on in the performance sheet). */
+    footAdd?: boolean;
     /** `today`: whether the screen's amber is this order's «en N min». Given
         by Hoy's card when the ficha is that card (its amber moves here);
         null: the order claims it itself (`urgentClaim`). */
@@ -174,6 +177,7 @@
     readonly = false,
     next,
     today = false,
+    footAdd = false,
     amber = null,
     surface = 'paper',
     focusSlot = null,
@@ -361,6 +365,8 @@
   let liveNow = $derived(
     today && stops && dayOf(clock.toISOString(), tz) === dayIso ? orderNow(order, { id, day: dayIso, tz }, clock) : null,
   );
+  /** Whether «+ Añadir» sits at the foot of the plan instead of the header bar (ADR-344 § 7, ADR-348). */
+  let addAtFoot = $derived(stops && (footAdd || Boolean(liveNow)));
   /** The row the ficha opens on: what is on now, else the next one; none after the day. */
   let focusRow = $derived(liveNow ? (liveNow.current ?? liveNow.next) : null);
   /** «en N min» turns amber within the pre-call window, for a call (Hoy's rule, ADR-146 v2). */
@@ -846,7 +852,7 @@
 </script>
 
 {#snippet quietAdd(foot = false)}
-  {#if canEdit && stops && !adding && foot === Boolean(liveNow)}
+  {#if canEdit && stops && !adding && foot === addAtFoot}
     <span class="hours__row--add ro__add">
       <button
         type="button"
@@ -1291,8 +1297,8 @@
         {/each}
       {/if}
     </ol>
-    {#if liveNow && canEdit && !adding}
-      <!-- ADR-344 § 7: on the day, «+ Añadir» at the foot of the plan, beside «+ Añadir vuelta». -->
+    {#if addAtFoot && canEdit && !adding}
+      <!-- ADR-344 § 7 + ADR-348: «+ Añadir» at the foot of the plan, beside «+ Añadir vuelta». -->
       <div class="ro__foot">
         {#if bookendBottom}<div class="ro__bookend">{@render bookendBottom()}</div>{/if}
         {@render quietAdd(true)}

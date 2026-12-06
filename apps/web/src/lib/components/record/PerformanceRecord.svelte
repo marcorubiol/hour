@@ -1152,22 +1152,24 @@
      acts are the ones you need there, big: the load-in dock, the hotel,
      the venue's call and the team. */
   let gigMode = $derived(Boolean(perf && perf.status !== 'cancelled' && perf.performed_at.slice(0, 10) === today));
-  /* ADR-344: the ficha of a performance that is today opens on the stop of
-     now, its head fixed and whole, the four doors docked on the phone. Only
-     this one; every other ficha stays as it is. */
+  /* ADR-344 + ADR-345 + ADR-348: el diseño unificado de la ficha en hoja
+     (`inPeek`) se activa siempre —cabecera fija entera, «+ Añadir» al pie, las
+     cuatro puertas fijadas abajo en el móvil, el equipo en el Info del chat y
+     las pestañas «Equipo» / «Con <Sala>». Lo vivo del día (`live`: parada de
+     ahora en grande, raíl que se llena y cuenta atrás «en N min» en la
+     siguiente) sigue activo solo cuando la función es hoy (`gigMode`). */
   let live = $derived(gigMode && inPeek);
-  /** On the phone of a today ficha, the faces and «Equipo de este bolo» live in the chat's Info (§ 8). */
+  /** En móvil y tableta estrecha: una columna, las cuatro puertas abajo y el equipo en el chat. */
   const wide = new MediaQuery(WIDE_QUERY, true);
-  /** The phone (and the narrow tablet) of a today ficha: one column, the doors docked. */
-  let phoneLive = $derived(live && !wide.current);
-  let teamInChat = $derived.by(() => phoneLive && Boolean(boardView?.bolo));
-  /** ADR-345 § 2: the chat of a today ficha has a tab for the venue's conversation, when there is one. */
-  let venueChat = $derived(live && withWhom ? { name: withWhom.name, slug: withWhom.slug } : null);
+  let phoneSheet = $derived(inPeek && !wide.current);
+  let teamInChat = $derived.by(() => phoneSheet && Boolean(boardView?.bolo));
+  /** ADR-345 § 2 + ADR-348: el chat lleva pestaña para la conversación con la sala cuando existe. */
+  let venueChat = $derived(inPeek && withWhom ? { name: withWhom.name, slug: withWhom.slug } : null);
   /* The sheet's acts are the card's when it is Hoy's card (ADR-319): its
      chat button opens the card's sheet, which reads the team (on the
      phone) and the venue's conversation from here. */
   $effect(() => {
-    if (!live || !boardView?.bolo || !perf) return;
+    if (!inPeek || !boardView?.bolo || !perf) return;
     const shared = { id: perf.id, info: teamInChat ? teamWho : undefined, venue: venueChat };
     pieceInfo.current = shared;
     return () => {
@@ -2538,6 +2540,7 @@
           title={t(effectiveStart ? 'pass.day_title' : 'pass.day_title_open', locale)}
           extras={dayExtras}
           today={live}
+          footAdd={inPeek}
           amber={card ? card.urgent : null}
           onstart={(at) => (orderStart = at)}
           onstarts={(ats) => (orderStarts = ats)}
@@ -2840,9 +2843,9 @@
         </section>
         {/if}
 
-        <!-- On the phone of a today ficha the venue's thread is a tab of the
-             chat (ADR-345 § 2): no row for it on the paper. -->
-        {#if !phoneLive}
+        <!-- On the phone the venue's thread is a tab of the chat
+             (ADR-345 § 2, ADR-348): no row for it on the paper. -->
+        {#if !phoneSheet}
           <FichaDossier cells={dossierCells} bind:activeSection={activeDossier} {locale} />
         {/if}
       {/if}
@@ -2867,8 +2870,8 @@
         subline={fichaSubline}
         timeline={fichaTimeline}
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
-        pinned={live}
-        dock={phoneLive ? fichaDoors : undefined}
+        pinned={inPeek}
+        dock={phoneSheet ? fichaDoors : undefined}
         dossier={fichaDossier}
       />
       {#if perf!.workspace_id && perf!.id}
