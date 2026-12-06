@@ -1,6 +1,12 @@
 <script lang="ts">
   /**
-   * Isotipo de oficio de Zerø Tour: ruta en S entre dos hitos (matriz Zerø Sense).
+   * SystemMark: marca interna de propuesta de Zerø Tour («/· Pulso Zerø», ADR-347).
+   *
+   * El tajo a -45 deg de /Tour acompañado del punto de destino en la base:
+   * señala en toda la app lo que Zerø Tour pone delante y aun no es tuyo
+   * (horarios fantasma, tipo de organizacion, salida, alojamiento sugerido).
+   * Sin caja circular ni cuadrada y sin letras para no colisionar con el
+   * sistema de marcas de identidad (ADR-177, ADR-324, ADR-326).
    */
   interface Props {
     size?: number;
@@ -13,18 +19,17 @@
   class="zmark {className}"
   width={size}
   height={size}
-  viewBox="0 0 24 24"
+  viewBox="0 0 16 16"
   fill="none"
   aria-hidden="true"
 >
   <path
-    d="M6.2 17.2 C 6.2 8.2, 17.8 15.8, 17.8 6.8"
+    d="M2.5 13L11.5 4"
     stroke="currentColor"
-    stroke-width="2.4"
+    stroke-width="2"
     stroke-linecap="round"
   />
-  <circle cx="6.2" cy="17.2" r="2.7" fill="currentColor" />
-  <circle cx="17.8" cy="6.8" r="2.5" stroke="currentColor" stroke-width="2.1" />
+  <circle cx="12.2" cy="11.8" r="1.9" fill="currentColor" />
 </svg>
 
 <style>

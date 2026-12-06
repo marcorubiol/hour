@@ -82,8 +82,7 @@ la segunda línea. Mientras haces algo, la hora grande es hasta cuándo («→ 1
   segunda línea; si es la prisa de la pantalla, en ámbar y con un paso de peso («Salid en 20 min»). Ni pastilla ni
   «Salís a las…» debajo. La hoja dice la misma etiqueta que la tarjeta.
 
-El isotipo de sistema es provisional (ADR-346): `SystemMark`, clase `.zmark`, símbolo `ø` monolínea.
-El nombre de marca es «Zerø Tour» en Newsreader italic; el diseño definitivo del isotipo va aparte.
+La marca de cabecera (`BrandMark`, ADR-347) es «/Tour» en Outfit Regular 400 con el tajo inicial a -45 deg en `--brand`; el icono de aplicacion es la ruta en S entre dos hitos sobre Pizarra Indigo (`#2A2E7C`). La marca interna de propuesta (`SystemMark`, clase `.zmark`) es `/·` Pulso Zerø sobre `16x16` (tajo a -45 deg + punto en la base).
 
 ### 7. Las marcas: letras lo nuestro, caras la gente, dibujos las organizaciones. DECIDIDO (ADR-324, ADR-327 y ADR-330; antes S7, ADR-286)
 
@@ -108,8 +107,8 @@ El nombre de marca es «Zerø Tour» en Newsreader italic; el diseño definitivo
 - **Cuadrado = organización de fuera** (`ChatMonogram`): gris, con el dibujo de su tipo (`organization.kind`: sala,
   festival, programadora, institución, agencia, otra compañía; sin tipo, la casa). Un dibujo por tipo, no por
   organización. Sin logos.
-- **Sin caja = Zerø Tour:** la `ø` en azul de propuesta (ADR-322). **Lo que Zerø Tour propone es una pieza** (`Proposal`,
-  ADR-326): azul de propuesta, la `ø` delante, solo lo propuesto («ø Festival») y nunca «Aplicar»; tocarla la aplica,
+- **Sin caja = Zerø Tour:** `/·` (`SystemMark`, ADR-347; antes ADR-322) en azul de propuesta. **Lo que Zerø Tour propone es una pieza** (`Proposal`,
+  ADR-326): azul de propuesta, `/·` delante, solo lo propuesto («/· Festival») y nunca «Aplicar»; tocarla la aplica,
   y su nombre accesible dice «Propuesta de Zerø Tour: … Aplicar».
 
 **El tono es del espectáculo y de nada más.** Ni la compañía ni la gente tienen tono; un día de una compañía en la
@@ -296,7 +295,7 @@ su carga ni su prueba.
 | Prisa | ámbar | falta algo y tiene prisa, también lo vencido. **Una vez por pantalla** | `--signal-urgent*`, `--missing-ink` |
 | Choque | rojo | dos cosas a la vez. Solo eso | `--signal-clash*` |
 | Fallo | rojo | lo del sistema: un campo que no guarda, una carga que falla, borrar | `--signal-error*` |
-| Propuesto | azul suave | lo que Zerø Tour pone delante y aún no es tuyo; con la `ø`, en `Proposal` (ADR-326). Solo eso: lo que ha escrito la persona va en tinta, y un botón que abre un formulario es un botón del sistema | `--suggest-*` |
+| Propuesto | azul suave | lo que Zerø Tour pone delante y aún no es tuyo; con `/·` (`SystemMark`), en `Proposal` (ADR-326, ADR-347). Solo eso: lo que ha escrito la persona va en tinta, y un botón que abre un formulario es un botón del sistema | `--suggest-*` |
 | Equipo | sin color | privado, no urgente: candado y borde discontinuo | `--signal-team-*`, `--thread-team-*` |
 | Hecho | gris | lo cerrado, cancelado o cobrado se apaga | tono `faint` |
 

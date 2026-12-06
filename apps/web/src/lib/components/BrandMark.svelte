@@ -5,7 +5,6 @@
    */
 
   import { appLocale, t } from '$lib/i18n';
-  import SystemMark from '$lib/components/SystemMark.svelte';
 
   type Size = 's' | 'm' | 'l';
 
@@ -36,7 +35,23 @@
 
 {#snippet inner()}
   {#if compact}
-    <SystemMark size={markSize} class="brand__glyph" />
+    <svg
+      class="brand__glyph"
+      width={markSize}
+      height={markSize}
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M6.2 17.2 C 6.2 8.2, 17.8 15.8, 17.8 6.8"
+        stroke="currentColor"
+        stroke-width="2.4"
+        stroke-linecap="round"
+      />
+      <circle cx="6.2" cy="17.2" r="2.7" fill="currentColor" />
+      <circle cx="17.8" cy="6.8" r="2.5" stroke="currentColor" stroke-width="2.1" />
+    </svg>
   {:else}
     <svg
       class="brand__slash"
@@ -80,7 +95,8 @@
     line-height: 1;
   }
 
-  .brand__slash {
+  .brand__slash,
+  .brand__glyph {
     color: var(--brand);
     flex: none;
   }

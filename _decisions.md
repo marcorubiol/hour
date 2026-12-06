@@ -11434,3 +11434,14 @@ URLs de proveedores, tenants SES ni usuarios hospedados. El coordinador verifica
 columna/RPC y el AAD son incompatibles. Detener escrituras y preparar una corrección hacia delante o un rollback
 coordinado de schema, Workers, dominios e integraciones; conservar el backup previo y no restaurar ni borrar datos
 sin el gate de la operación.
+
+
+## [2026-12-06] ADR-347 · Identidad definitiva `/Tour` y marca interna `/·` Pulso Zerø (enmienda ADR-322 § 4, ADR-326 § 1 y ADR-346 § 6)
+
+**Contexto.** Cerrada la matriz de marca de la familia Zerø Sense (`ø Sense` exclusivo de la casa matriz + wordmarks `/Palabra` en Outfit Regular 400 + iconos geométricos de oficio), Zerø Tour necesitaba además resolver el uso interno de la marca a `12 px` y `14 px` (`Proposal` y búsqueda de alojamiento en `StayBlock`), donde el aro hueco del icono de ruta a `24x24` se ciega y dos círculos colisionan con las paradas `○` y `●` de la escaleta.
+
+**Decisión.**
+1. **Cabecera e icono (`BrandMark` y `static/icon.svg`):** el wordmark visible pasa a **`/Tour`** en Outfit Regular 400 (`--font-brand`) con el tajo inicial a `-45 deg` en `--brand` (Pizarra Índigo `#2A2E7C` / `oklch(35% 0.13 275)`), sin alterar la jerarquía tipográfica editorial interna (Newsreader, Inter, JetBrains Mono). El icono PWA y el modo compacto de `BrandMark` dibujan el isotipo de ruta en S entre dos hitos.
+2. **Marca interna de propuesta (`SystemMark`, clase `.zmark`):** se desacopla del icono de aplicación y adopta **`/·` Pulso Zerø** sobre `viewBox="0 0 16 16"` (`M2.5 13L11.5 4` a `stroke-width="2"` + círculo macizo `cx="12.2" cy="11.8" r="1.9"` en `currentColor`). Hereda el tajo a `-45 deg` de `/Tour` y el punto de pulso en la base de la antigua `h·` (ADR-322 § 4): no usa contenedor circular ni cuadrado (ADR-177), no usa letras (reservadas a espectáculos y compañías en ADR-324), mantiene `2.5 px` de aire limpio a `12 px` y funciona sin color en Blanco y negro (regla 23) sin confundirse con una barra de puntuación (`/ 18h30`) ni con paradas de escaleta.
+
+**Cómo se revierte.** Revertir los commits de `BrandMark`, `SystemMark`, `Proposal`, `build/design-system.md` y los iconos estáticos; sin cambios de base de datos ni de `CACHE_SCHEMA`.
