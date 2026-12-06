@@ -5,11 +5,11 @@
    * azul con el logo nuestro sin la palabra aplicar»).
    *
    * Contrato:
-   * - Se ve solo lo propuesto, con «/·» (`SystemMark`) delante: «/· Festival»,
-   *   «/· 18h30». Nunca «Aplicar», «Usar este horario» ni otro verbo de aceptar.
+   * - Se ve solo lo propuesto, con el simbolo `SystemMark` («Trayecto») delante:
+   *   nunca «Aplicar», «Usar este horario» ni otro verbo de aceptar.
    * - La propuesta entera es el botón: tocarla la aplica (`onclick`).
    * - El nombre accesible lo dice entero («Propuesta de Zerø Tour: Festival.
-   *   Aplicar»): la marca `/·` es decorativa y sin el verbo un lector de pantalla no
+   *   Aplicar»): `SystemMark` es decorativo y sin el verbo un lector de pantalla no
    *   sabría qué hace. `what` es la propuesta en palabras; `children`, si hace
    *   falta, lo que se ve (una hora grande y su porqué, un hotel y su calle).
    * - `tone`: `paper` sobre papel; `focus` sobre la tarjeta oscura del día.

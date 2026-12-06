@@ -18,7 +18,7 @@
    * THE HOTEL OF A DAY (H2, ADR-270 · Propuesta 1 + structured detail chips):
    *   - Unified search-or-type hotel input (no duplicate Buscar + Hotel fields,
    *     no native browser validation popup). Typing queries `/api/maps/hotel`
-   *     (extensible to Booking/Airbnb providers) and shows blue `/·` proposals;
+   *     (extensible to Booking/Airbnb providers) and shows blue `Proposal` items;
    *     picking one collapses address/city/phone into a verified compact card.
    *   - Unified Airbnb-style date strip («Entrada → Salida», both clickable as
    *     date pickers) synced bidirectionally with the «− 1 noche +» stepper.

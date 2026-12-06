@@ -1,12 +1,12 @@
 <script lang="ts">
   /**
-   * SystemMark: marca interna de propuesta de Zerø Tour («/· Pulso Zerø», ADR-347).
+   * SystemMark: simbolo «Trayecto» de Zerø Tour (ADR-347).
    *
-   * El tajo a -45 deg de /Tour acompañado del punto de destino en la base:
-   * señala en toda la app lo que Zerø Tour pone delante y aun no es tuyo
-   * (horarios fantasma, tipo de organizacion, salida, alojamiento sugerido).
-   * Sin caja circular ni cuadrada y sin letras para no colisionar con el
-   * sistema de marcas de identidad (ADR-177, ADR-324, ADR-326).
+   * Mismo dibujo que `static/icon.svg` (el arco de salto de bolo a bolo que se
+   * corta en el aire y el punto separado esperando en tierra), recortado sin
+   * loseta para marcar a 12 px y 14 px lo que Zerø Tour propone (`Proposal` y
+   * busqueda de alojamiento en `StayBlock`). Sin caja circular ni cuadrada y
+   * sin letras (ADR-177, ADR-324, ADR-326).
    */
   interface Props {
     size?: number;
@@ -19,17 +19,17 @@
   class="zmark {className}"
   width={size}
   height={size}
-  viewBox="0 0 16 16"
+  viewBox="3.5 3.6 17.2 15"
   fill="none"
   aria-hidden="true"
 >
   <path
-    d="M2.5 13L11.5 4"
+    d="M5.4 15Q9.8 3.9 14.2 8.8"
     stroke="currentColor"
-    stroke-width="2"
+    stroke-width="2.4"
     stroke-linecap="round"
   />
-  <circle cx="12.2" cy="11.8" r="1.9" fill="currentColor" />
+  <circle cx="17.6" cy="15" r="2.25" fill="currentColor" />
 </svg>
 
 <style>

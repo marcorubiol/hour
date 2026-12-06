@@ -5,7 +5,7 @@
    * and `/dev/cards`. Never invents hours:
    * - Without route + arrival deadline: one serene hairline time entry in
    *   Newsreader display serif with live parsed confirmation (`Poner 9h30`).
-   * - With route + arrival deadline: one 1-tap `Proposal` (ADR-326, ADR-347: `/·`,
+   * - With route + arrival deadline: one 1-tap `Proposal` (ADR-326, ADR-347: `SystemMark`,
    *   no verb) with the proposed hour as the single display figure, followed
    *   by a quiet «Otra hora» field below.
    */

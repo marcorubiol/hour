@@ -1,6 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512" role="img" aria-label="Zerø Tour">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512" fill="none" role="img" aria-label="Zerø Tour">
   <rect width="24" height="24" rx="5.4" fill="#2A2E7C" />
-  <path d="M6.5 17 C 9 8.8, 13.5 14.8, 15.6 8.8" fill="none" stroke="#F4F5FC" stroke-width="2.3" stroke-linecap="round" />
-  <circle cx="6.5" cy="17" r="2.8" fill="#A8B3F2" />
-  <circle cx="17.5" cy="7" r="2.6" fill="none" stroke="#F4F5FC" stroke-width="2.2" />
+  <path d="M5.4 15Q9.8 3.9 14.2 8.8" stroke="#F4F5FC" stroke-width="2.4" stroke-linecap="round" />
+  <circle cx="17.6" cy="15" r="2.25" fill="#A8B3F2" />
 </svg>
