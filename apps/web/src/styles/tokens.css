@@ -555,6 +555,7 @@
     /* TYPOGRAPHY                                                     */
     /* ============================================================ */
 
+    --font-brand: "Outfit", var(--font-sans);
     --font-display: "Newsreader", Georgia, "Times New Roman", serif;
     --font-sans:
       "Inter", -apple-system, system-ui, "Segoe UI", Roboto, "Helvetica Neue",

@@ -77,7 +77,7 @@
     var fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
     fonts.href =
-      'https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Inter:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap';
+      'https://fonts.googleapis.com/css2?family=Outfit:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..600&family=Inter:wght@400..600&family=JetBrains+Mono:wght@400;500&display=swap';
     document.head.appendChild(fonts);
   } catch (e) {}
 })();

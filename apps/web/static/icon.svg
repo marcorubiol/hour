@@ -1,15 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <style>
-    .bg { fill: #f7f5ef; }
-    .fg { color: #232631; }
-    @media (prefers-color-scheme: dark) {
-      .bg { fill: #232631; }
-      .fg { color: #f7f5ef; }
-    }
-  </style>
-  <rect class="bg" width="512" height="512" rx="112" />
-  <g class="fg" transform="translate(64 64) scale(24)" fill="none" stroke="currentColor" stroke-width="1.7">
-    <ellipse cx="8" cy="8" rx="4.4" ry="5.1" />
-    <path d="M3.3 13.3 12.7 2.7" stroke-linecap="round" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="512" height="512" role="img" aria-label="Zerø Tour">
+  <rect width="24" height="24" rx="5.4" fill="#2A2E7C" />
+  <path d="M6.5 17 C 9 8.8, 13.5 14.8, 15.6 8.8" fill="none" stroke="#F4F5FC" stroke-width="2.3" stroke-linecap="round" />
+  <circle cx="6.5" cy="17" r="2.8" fill="#A8B3F2" />
+  <circle cx="17.5" cy="7" r="2.6" fill="none" stroke="#F4F5FC" stroke-width="2.2" />
 </svg>

@@ -1,10 +1,7 @@
 <script lang="ts">
   /**
-   * BrandMark — Zerø Tour's mark (ø provisional) + Newsreader italic wordmark.
-   *
-   * In compact mode (collapsed sidebar) renders the ø mark alone.
-   * If `href` is set the mark renders as a link; otherwise it's a
-   * plain inline element.
+   * BrandMark: wordmark /Tour (Outfit Regular 400 + diagonal a -45 deg en --brand)
+   * e isotipo de ruta en modo compacto (rail plegado).
    */
 
   import { appLocale, t } from '$lib/i18n';
@@ -15,7 +12,7 @@
   interface Props {
     href?: string;
     size?: Size;
-    /** Renders the ø mark alone — for collapsed sidebar rails. */
+    /** Renders the route mark alone for collapsed sidebar rails. */
     compact?: boolean;
     ariaLabel?: string;
   }
@@ -28,6 +25,8 @@
   }: Props = $props();
 
   let markSize = $derived(size === 'l' ? 28 : size === 'm' ? 22 : 18);
+  let slashW = $derived(size === 'l' ? 16 : size === 'm' ? 13 : 11);
+  let slashH = $derived(size === 'l' ? 19 : size === 'm' ? 16 : 13);
   let classes = $derived(
     ['brand', `brand--${size}`, compact && 'brand--compact']
       .filter(Boolean)
@@ -36,8 +35,29 @@
 </script>
 
 {#snippet inner()}
-  <SystemMark size={markSize} class="brand__glyph" />
-  {#if !compact}<span>Zerø Tour</span>{/if}
+  {#if compact}
+    <SystemMark size={markSize} class="brand__glyph" />
+  {:else}
+    <svg
+      class="brand__slash"
+      width={slashW}
+      height={slashH}
+      viewBox="0 0 15 18"
+      fill="none"
+      aria-hidden="true"
+    >
+      <line
+        x1="1.5"
+        y1="15.5"
+        x2="13.5"
+        y2="3.5"
+        stroke="currentColor"
+        stroke-width="2.5"
+        stroke-linecap="round"
+      />
+    </svg>
+    <span>Tour</span>
+  {/if}
 {/snippet}
 
 {#if href}
@@ -53,11 +73,16 @@
     gap: var(--space-2xs);
     color: var(--text-color);
     text-decoration: none;
-    font-family: var(--font-display);
-    font-style: italic;
+    font-family: var(--font-brand);
+    font-style: normal;
     font-weight: 400;
-    letter-spacing: var(--heading-letter-spacing);
+    letter-spacing: 0;
     line-height: 1;
+  }
+
+  .brand__slash {
+    color: var(--brand);
+    flex: none;
   }
 
   .brand--s {
