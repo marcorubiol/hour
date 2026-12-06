@@ -8,15 +8,15 @@
  *     su contenido como texto.
  *   · Atributos: por lista; ningún `on*`. Los enlaces, `http(s)` o `mailto`
  *     ya decodificados y sin espacios ni controles; las imágenes, solo las de
- *     Hour (`/m/ws/<espacio>/mail/<sha>-<ancho>x<alto>.<ext>`, ADR-172).
+ *     Zerø Tour (`/m/ws/<espacio>/mail/<sha>-<ancho>x<alto>.<ext>`, ADR-172).
  *   · CSS, en hojas y en `style=`: un pequeño analizador propio (reglas,
  *     `@media`, declaraciones). Selectores: solo las clases que escriben MJML
  *     y Templatical (`mj-…`, `tpl-…`), y `a` para el color de los enlaces;
  *     nada de tipos, combinadores ni `:last-child`, así que una hoja no llega
- *     al pie (el reset de MJML lo pone Hour). Propiedades: las que emite MJML
+ *     al pie (el reset de MJML lo pone Zerø Tour). Propiedades: las que emite MJML
  *     para la paleta, cada una con sus valores acotados (márgenes y rellenos no
  *     negativos y con tope, `outline` solo `none`, bordes, alturas y anchos con
- *     tope, `mso-*` por lista exacta). Funciones: solo `url()` de Hour y
+ *     tope, `mso-*` por lista exacta). Funciones: solo `url()` de Zerø Tour y
  *     `rgb()`; comillas solo en `url()` y en nombres de fuente; ningún `//`
  *     fuera de `url()`; ningún `<` en la salida.
  *   · Comentarios: solo los condicionales de Outlook de MJML, con lo de
@@ -34,8 +34,8 @@
 import { parseDocument } from 'htmlparser2';
 import type { ChildNode, Element } from 'domhandler';
 
-/** Una imagen de envío de Hour (`<sha>-<ancho>x<alto>.<ext>`); con espacio, solo las de ese espacio. */
-export function isHourMailImage(src: string, workspaceId?: string | null): boolean {
+/** Una imagen de envío de Zerø Tour (`<sha>-<ancho>x<alto>.<ext>`); con espacio, solo las de ese espacio. */
+export function isManagedMailImage(src: string, workspaceId?: string | null): boolean {
   const m = /^\/m\/ws\/([0-9a-f-]{36})\/mail\/[0-9a-f]{8,64}-\d{1,5}x\d{1,5}\.(?:png|jpe?g)$/.exec(src);
   return Boolean(m) && (!workspaceId || m![1] === workspaceId);
 }
@@ -87,11 +87,11 @@ const CONTROLS = new RegExp(
   'g',
 );
 
-/** `href`: http(s) o mailto; también una imagen de Hour (se hace absoluta al montar). */
+/** `href`: http(s) o mailto; también una imagen de Zerø Tour (se hace absoluta al montar). */
 function safeHref(raw: string, workspaceId: string | null): string | null {
   const url = compact(raw);
   if (/^https?:\/\/[^\s<>"]+$/i.test(url) || /^mailto:[^\s<>"]+$/i.test(url)) return raw.trim();
-  return isHourMailImage(url, workspaceId) ? url : null;
+  return isManagedMailImage(url, workspaceId) ? url : null;
 }
 
 // ── CSS: lista blanca de propiedades y de valores ──────────────────────────
@@ -161,10 +161,10 @@ const each =
     toks.length >= 1 && toks.length <= maxCount && toks.every(ok);
 const word = (...words: string[]): Check => each(oneOf(...words), 1);
 
-const hourUrl = (tok: string, workspaceId: string | null): boolean => {
+const managedImageUrl = (tok: string, workspaceId: string | null): boolean => {
   if (!/^url\(/i.test(tok)) return false;
   const urls = urlsOf(tok);
-  return urls !== null && urls.length === 1 && isHourMailImage(urls[0].trim(), workspaceId);
+  return urls !== null && urls.length === 1 && isManagedMailImage(urls[0].trim(), workspaceId);
 };
 
 const margin = each((t) => t === 'auto' || len(t, SPACING));
@@ -192,8 +192,8 @@ const CHECKS: Record<string, Check> = {
   'background-color': each(isColor, 1),
   background: (toks, ws) =>
     toks.length <= 8 &&
-    toks.every((t) => isColor(t) || hourUrl(t, ws) || POSITION(t) || REPEAT(t) || oneOf('cover', 'contain', 'auto')(t) || t === '/' || len(t, SIZE)),
-  'background-image': (toks, ws) => toks.length === 1 && (toks[0] === 'none' || hourUrl(toks[0], ws)),
+    toks.every((t) => isColor(t) || managedImageUrl(t, ws) || POSITION(t) || REPEAT(t) || oneOf('cover', 'contain', 'auto')(t) || t === '/' || len(t, SIZE)),
+  'background-image': (toks, ws) => toks.length === 1 && (toks[0] === 'none' || managedImageUrl(toks[0], ws)),
   'background-position': each((t) => POSITION(t) || len(t, SIZE), 2),
   'background-repeat': each(REPEAT, 1),
   'background-size': each((t) => oneOf('cover', 'contain', 'auto')(t) || len(t, SIZE), 2),
@@ -273,7 +273,7 @@ function cleanDecl(decl: string, workspaceId: string | null): string | null {
   const check = CHECKS[prop];
   const toks = tokens(value);
   if (!check || !toks) return null;
-  // Functions: only url() of Hour and rgb()/rgba(); quotes only inside url(); no `//` outside it.
+  // Functions: only url() of Zerø Tour and rgb()/rgba(); quotes only inside url(); no `//` outside it.
   for (const t of toks) {
     // A url() token is that and nothing more: no text glued after its parenthesis.
     if (/^url\(/i.test(t)) {
@@ -319,7 +319,7 @@ function closing(css: string, open: number): number {
  * The selectors a design's sheet may use: the classes MJML and Templatical
  * write (`mj-…`, `tpl-…`, `moz-text-html`), nothing else. No element types,
  * no combinators over them, no `:last-child`: the sheet cannot reach the
- * footer. MJML's own reset (`body`, `p`, `img`, `table, td`) Hour puts back
+ * footer. MJML's own reset (`body`, `p`, `img`, `table, td`) Zerø Tour puts back
  * itself (`MJML_RESET`, `mail-design.ts`).
  */
 const SELECTOR_PART = [
@@ -446,7 +446,7 @@ function commentsHold(kept: Kept[]): boolean {
 // ── Escribir el árbol ──────────────────────────────────────────────────────
 
 export interface SanitizeOptions {
-  /** Al guardar: las imágenes, solo de este espacio. Al montar, cualquiera de Hour. */
+  /** Al guardar: las imágenes, solo de este espacio. Al montar, cualquiera de Zerø Tour. */
   workspaceId?: string | null;
 }
 
@@ -474,15 +474,15 @@ export function sanitizeMailHtml(html: string, opts: SanitizeOptions = {}): stri
         if (href) out.push(`href="${escapeAttr(href)}"`);
       } else if (name === 'src' || name === 'background') {
         const src = compact(value);
-        if (isHourMailImage(src, ws)) out.push(`${name}="${escapeAttr(src)}"`);
+        if (isManagedMailImage(src, ws)) out.push(`${name}="${escapeAttr(src)}"`);
       } else if (name === 'target') {
         if (el.name === 'a' && value === '_blank') out.push('target="_blank" rel="noopener"');
       } else if (name === 'style') {
         const css = cleanInline(value, ws);
         if (css) out.push(`style="${escapeAttr(css)}"`);
       } else if (name === 'class') {
-        // The footer's classes are Hour's (`hour-…`): the design cannot wear them.
-        const cls = value.split(/\s+/).filter((c) => c && !/^hour-/i.test(c) && /^[a-zA-Z0-9_-]+$/.test(c));
+        // The footer's classes are Zerø Tour's (`zerotour-…`): the design cannot wear them.
+        const cls = value.split(/\s+/).filter((c) => c && !/^zerotour-/i.test(c) && /^[a-zA-Z0-9_-]+$/.test(c));
         if (cls.length) out.push(`class="${escapeAttr(cls.join(' '))}"`);
       } else if (name === 'type') {
         if (el.name === 'style' && /^text\/css$/i.test(value.trim())) out.push('type="text/css"');
@@ -582,7 +582,7 @@ export function sanitizeMailHtml(html: string, opts: SanitizeOptions = {}): stri
             write(el.children, out, inHead);
             break;
           }
-          if (name === 'img' && !isHourMailImage(compact(el.attribs.src ?? ''), ws)) break;
+          if (name === 'img' && !isManagedMailImage(compact(el.attribs.src ?? ''), ws)) break;
           out.push(`<${name}${attrsOf(el)}>`);
           if (!VOID.has(name)) {
             write(el.children, out, inHead);

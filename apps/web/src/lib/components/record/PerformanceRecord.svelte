@@ -7,7 +7,7 @@
    * (venue, schedule, jsonb, crew, cast, dates, assets, programmer).
    * The road sheet sub-view (ADR-023) links from the header.
    *
-   * One record, two frames (ADR-139 p1 A): the page `/h/<space>/performance/
+   * One record, two frames (ADR-139 p1 A): the page `/app/<space>/performance/
    * <slug>` and the vistazo over a lens draw THIS component, so «abrir
    * completa» lands on the same head, facts, «Falta» and blocks.
    *
@@ -534,7 +534,7 @@
         performance_id: perf!.id,
       }),
     onSuccess: (r) => {
-      if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
+      if (r) void goto(`/app/${r.workspace_slug}/mailout/${r.id}`);
     },
     onError: (err) =>
       addToast({
@@ -591,11 +591,11 @@
       isGuestIn($wsQuery.data?.items.find((w) => w.slug === workspaceSlug)) ? { ...space, href: undefined } : space,
     ];
     if (perf?.project) {
-      out.push({ label: perf.project.name, href: `/h/${workspaceSlug}/project/${perf.project.slug}/` });
+      out.push({ label: perf.project.name, href: `/app/${workspaceSlug}/project/${perf.project.slug}/` });
       if (perf.line) {
         out.push({
           label: perf.line.name,
-          href: `/h/${workspaceSlug}/project/${perf.project.slug}/line/${perf.line.slug}`,
+          href: `/app/${workspaceSlug}/project/${perf.project.slug}/line/${perf.line.slug}`,
         });
       }
     }
@@ -625,7 +625,7 @@
       // Calendar se llama Planner desde ADR-088; la ruta vieja solo vive como
       // redirect del servidor, y desde aquí costaba una recarga entera.
       if (inPeek) closePeek();
-      else await goto('/h/planner');
+      else await goto('/app/planner');
     },
     onError: (err) => {
       addToast({
@@ -725,7 +725,7 @@
   // The title is the venue: when it is a venue of the space, it links to its
   // record (ADR-164 § 1); its id while it has no slug (the route reads both).
   let titleHref = $derived(
-    perf?.venue ? `/h/${workspaceSlug}/venue/${encodeURIComponent(perf.venue.slug ?? perf.venue.id)}` : null,
+    perf?.venue ? `/app/${workspaceSlug}/venue/${encodeURIComponent(perf.venue.slug ?? perf.venue.id)}` : null,
   );
 
   // «Con <organización>»: who the deal is with, a fact of the head that opens
@@ -736,7 +736,7 @@
     if (!c) return null;
     const name = c.organization?.name || c.person?.organization_name || c.person?.full_name || '';
     const key = c.slug || c.id;
-    return name ? { name, slug: key, href: `/h/${workspaceSlug}/conversation/${encodeURIComponent(key)}` } : null;
+    return name ? { name, slug: key, href: `/app/${workspaceSlug}/conversation/${encodeURIComponent(key)}` } : null;
   });
 
   let title = $derived(
@@ -1454,7 +1454,7 @@
   /** The project's own list already asks for the hotel («Reservar l'hotel»): the stub does not ask twice. */
   let projectHotelThing = $derived([...manualReading.open, ...manualReading.closed].some((m) => isHotelThing(m.name)));
   /* THE NIGHT ON DEMAND (Marco, 01-12): the night is a stop of the line only
-     when a stay touches the day or someone asked to write one; Hour does not
+     when a stay touches the day or someone asked to write one; Zerø Tour does not
      assume you sleep away. The draft belongs to one performance: moving to
      the next one folds it. */
   let stayDraftFor = $state<string | null>(null);
@@ -1962,7 +1962,7 @@
 <article class="record perf" class:perf--peek={inPeek} aria-busy={loading}>
   {#if offlineUnsaved}
     <p class="perf__pocket perf__pocket--miss" role="status" data-testid="perf-pocket-miss">{t('pocket.not_saved', locale)}</p>
-    <p class="perf__pocket-back"><a class="link-arrow hit" href="/h/today" onclick={backThroughHistory}>{t('perf.back', locale)}</a></p>
+    <p class="perf__pocket-back"><a class="link-arrow hit" href="/app/today" onclick={backThroughHistory}>{t('perf.back', locale)}</a></p>
   {:else if loading || ($query.isError && !perf)}
     <RecordState
       {loading}
@@ -1970,7 +1970,7 @@
       missingText={t('perf.not_found', locale)}
       failedText={t('perf.load_error', locale)}
       onretry={() => void $query.refetch()}
-      back={{ href: '/h/today', label: t('perf.back', locale), history: true }}
+      back={{ href: '/app/today', label: t('perf.back', locale), history: true }}
       {locale}
     />
   {:else if perf}
@@ -2093,7 +2093,7 @@
         <ul class="perf__other-trips" role="list" aria-label={t('pass.trips_other_days', locale)} data-testid="perf-other-trips">
           {#each asideTrips as item (item.trip.id)}
             <li class="perf__other-trip">
-              <a class="perf__other-trip-link" href={`/h/planner?peek=date/${item.trip.id}`}>
+              <a class="perf__other-trip-link" href={`/app/planner?peek=date/${item.trip.id}`}>
                 {tripLineLabel(item.trip, item.day)}
               </a>
               {#if item.trip.link_source === 'suggested'}
@@ -2147,7 +2147,7 @@
               tz={tr.tz ?? dayTz}
               {viewerTz}
               {locale}
-              href={`/h/planner?peek=date/${tr.id}`}
+              href={`/app/planner?peek=date/${tr.id}`}
               route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
               tickets={{
                 me: myPerson,
@@ -2411,7 +2411,7 @@
       {#each outboundAsideTrips as item (item.trip.id)}
         <span class="perf__bookend-item perf__bookend-item--done">
           <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-          <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
+          <a class="perf__bookend-link" href={`/app/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
           {#if item.trip.link_source === 'suggested' && canBindTrips}
             <Proposal
               what={t('trip.bolo_confirm', locale)}
@@ -2450,7 +2450,7 @@
       {#each returnAsideTrips as item (item.trip.id)}
         <span class="perf__bookend-item perf__bookend-item--done">
           <svg class="perf__bookend-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M20 20v-7a4 4 0 0 0-4-4H4" /></svg>
-          <a class="perf__bookend-link" href={`/h/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
+          <a class="perf__bookend-link" href={`/app/planner?peek=date/${item.trip.id}`}>{tripLineLabel(item.trip, item.day)}</a>
           {#if item.trip.link_source === 'suggested' && canBindTrips}
             <Proposal
               what={t('trip.bolo_confirm', locale)}
@@ -2491,7 +2491,7 @@
                 tz={tr.tz ?? dayTz}
                 {viewerTz}
                 {locale}
-                href={`/h/planner?peek=date/${tr.id}`}
+                href={`/app/planner?peek=date/${tr.id}`}
                 route={[tr.origin_city, tr.destination_city].filter(Boolean).join(' → ') || null}
                 tickets={{
                   me: myPerson,
@@ -2577,7 +2577,7 @@
             ? t(trip.kind === 'depart' ? 'pass.stop_depart' : 'pass.stop_arrive', locale, { place: trip.place })
             : t(trip.kind === 'depart' ? 'pass.stop_depart_bare' : 'pass.stop_arrive_bare', locale)}</span
         >
-        <a class="hours__n perf__stop-link" href={`/h/planner?peek=date/${trip.tripId}`}>{t('pass.stop_trip', locale)}</a>
+        <a class="hours__n perf__stop-link" href={`/app/planner?peek=date/${trip.tripId}`}>{t('pass.stop_trip', locale)}</a>
       {/if}
     {/snippet}
 
@@ -3044,7 +3044,7 @@
             ? t(trip.kind === 'depart' ? 'pass.stop_depart' : 'pass.stop_arrive', locale, { place: trip.place })
             : t(trip.kind === 'depart' ? 'pass.stop_depart_bare' : 'pass.stop_arrive_bare', locale)}</span
         >
-        <a class="hours__n perf__stop-link" href={`/h/planner?peek=date/${trip.tripId}`}>{t('pass.stop_trip', locale)}</a>
+        <a class="hours__n perf__stop-link" href={`/app/planner?peek=date/${trip.tripId}`}>{t('pass.stop_trip', locale)}</a>
       {/if}
     {/snippet}
 

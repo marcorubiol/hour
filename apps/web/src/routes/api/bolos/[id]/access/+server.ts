@@ -1,10 +1,11 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * El acceso al bolo (comms carril 2, fase 2): quién tiene paquete, qué
  * invitaciones esperan, invitar, revocar y mover la fecha.
  *
  *   GET    → `bolo_access` (sin dinero; 404 si quien llama no está en el bolo).
  *   POST   → `create_bolo_invitation` (Mínim o Equip; el techo del delegante
- *            lo decide la RPC). Devuelve el enlace para copiar: Hour no envía
+ *            lo decide la RPC). Devuelve el enlace para copiar: Zerø Tour no envía
  *            correos de invitación (las de espacio tampoco), el token viaja en
  *            el fragmento como en `/api/workspaces/[id]/access`.
  *   PATCH  → `set_membership_expiry` (null = sin fecha).
@@ -102,7 +103,7 @@ export const POST: RequestHandler = async ({ request, params, platform, locals, 
           ...invitation,
           token: undefined,
           // El fragmento deja la capacidad fuera de HTTP, CDN y Sentry.
-          invite_url: `${url.origin}/invite#${invitation.token}`,
+          invite_url: `${appOrigin(platform?.env)}/invite#${invitation.token}`,
         },
       },
       201,

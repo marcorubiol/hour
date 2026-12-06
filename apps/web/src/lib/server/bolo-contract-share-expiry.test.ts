@@ -48,13 +48,13 @@ function event(url: string, method: string, body: unknown, params: Record<string
 
 const callBolo = (body: unknown) =>
   boloPATCH(
-    event(`https://hour.test/api/money/bolos/${BOLO}`, 'PATCH', body, { id: BOLO }) as unknown as Parameters<
+    event(`https://zerotour.test/api/money/bolos/${BOLO}`, 'PATCH', body, { id: BOLO }) as unknown as Parameters<
       typeof boloPATCH
     >[0],
   );
 const callShare = (body: unknown) =>
   sharePATCH(
-    event(`https://hour.test/api/performances/p/roadsheet/shares/${SHARE}?ws=w`, 'PATCH', body, {
+    event(`https://zerotour.test/api/performances/p/roadsheet/shares/${SHARE}?ws=w`, 'PATCH', body, {
       key: 'p',
       id: SHARE,
     }) as unknown as Parameters<typeof sharePATCH>[0],
@@ -135,7 +135,7 @@ describe('PATCH …/roadsheet/shares/[id] { last_day }', () => {
   it('the list carries expires_at', async () => {
     stub((path) => (path === 'rpc/list_roadsheet_shares' ? { body: [row] } : { body: [{ id: PERF }] }));
     const res = await sharesGET(
-      event(`https://hour.test/api/performances/${PERF}/roadsheet/shares?ws=w`, 'GET', undefined, {
+      event(`https://zerotour.test/api/performances/${PERF}/roadsheet/shares?ws=w`, 'GET', undefined, {
         key: PERF,
       }) as unknown as Parameters<typeof sharesGET>[0],
     );

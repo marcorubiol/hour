@@ -112,7 +112,7 @@ export function serviceCalendarDb(
         p_connection_id: connectionId,
         p_status: a.status,
         p_sync_cursor: a.syncCursor,
-        p_hour_calendar_id: a.hourCalendarId,
+        p_managed_calendar_id: a.managedCalendarId,
         p_available_calendars: a.availableCalendars,
         p_error: a.error,
         p_clear_dirty: a.clearDirty,

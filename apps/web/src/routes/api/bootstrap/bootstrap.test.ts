@@ -29,7 +29,7 @@ afterEach(() => {
 
 describe('GET /api/bootstrap', () => {
   it('returns 401 when missing authorization', async () => {
-    const res = await GET(makeEvent('https://hour.test/api/bootstrap', null));
+    const res = await GET(makeEvent('https://zerotour.test/api/bootstrap', null));
     expect(res.status).toBe(401);
   });
 
@@ -53,7 +53,7 @@ describe('GET /api/bootstrap', () => {
       throw new Error(`unexpected fetch: ${url}`);
     });
 
-    const res = await GET(makeEvent('https://hour.test/api/bootstrap?today=2026-11-20&dates_from=2026-11-06'));
+    const res = await GET(makeEvent('https://zerotour.test/api/bootstrap?today=2026-11-20&dates_from=2026-11-06'));
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('no-store');
     const body = (await res.json()) as Record<string, unknown>;
@@ -74,7 +74,7 @@ describe('GET /api/bootstrap', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(
       async () => new Response(JSON.stringify({ message: 'JWT expired' }), { status: 401 }),
     );
-    const res = await GET(makeEvent('https://hour.test/api/bootstrap?today=2026-11-20'));
+    const res = await GET(makeEvent('https://zerotour.test/api/bootstrap?today=2026-11-20'));
     expect(res.status).toBe(401);
   });
 });

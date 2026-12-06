@@ -8,7 +8,10 @@ leer los `AGENTS.md`.
 
 ## Carriles
 
-Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill `coordinador`, ficha en § Producto):
+Las rutas de checkout bajo `~/Developer/zero-tour` son el destino del corte de identidad (ADR-346). Hasta mover el
+repositorio, usar la ruta efectiva de `git rev-parse --show-toplevel` y la ficha de carril entregada al arrancar.
+
+Lo propio de Zerø Tour para la skill `carriles` (la sesión principal lleva la skill `coordinador`, ficha en § Producto):
 - **Cola de trabajo:** `_tasks.md` es la única cola activa y no se duplica; el coordinador la lee y la actualiza, no la
   sustituye. Decisiones en `_decisions.md`; estado general en `_context.md`.
 - **Estado de coordinación:** `build/coordination/` (en `.gitignore`: este repo es público, el estado no va a git).
@@ -17,14 +20,14 @@ Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill 
 - **Carriles:** máximo 3 en paralelo; dos que tocan el mismo fichero van uno detrás de otro.
 - **Rama principal:** `main` es producción; sólo el coordinador integra y empuja. Los carriles trabajan en
   `claude/<nombre>`.
-- **Las suites no corren contra producción** (Marco, 30-11: ese día agotaron el Disk IO de `hour-phase0` y lo
+- **Las suites no corren contra producción** (Marco, 30-11: ese día agotaron el Disk IO de `lqlyorlccnniybezugme` y lo
   tumbaron). RLS y E2E van contra la Supabase local de las suites (`pnpm test:db`, `_context.md § Cómo se corren las
   suites`), el E2E con `vite dev`; `apps/web/tests/suite-target.ts` aborta si apuntan a otra base o al origen de
   producción. Contra producción solo corre el humo de solo lectura tras desplegar (`PW_PRODUCTION_SMOKE=1`). No quitar
   ni rodear esa guarda.
-- **Entornos que se bloquean:** una sola sesión a la vez contra `hour-suites` (cada `pnpm test:db` la rehace) y contra
+- **Entornos que se bloquean:** una sola sesión a la vez contra `zerotour-suites` (cada `pnpm test:db` la rehace) y contra
   producción (el humo).
-- **Checkout principal:** `/Users/marcorubiol/Developer/hour`.
+- **Checkout principal:** `/Users/marcorubiol/Developer/zero-tour`.
 - **Puerta** (verde antes de integrar y empujar): `pnpm --filter web check` 0/0 y `pnpm --filter web test:unit`;
   si toca schema o permisos, `pnpm --filter web test:rls` (local tras `pnpm test:db`, y el job `rls` del CI); si toca
   pantalla, el E2E de lo que toca contra `vite dev` y la Supabase local, y tras el deploy a producción, el humo. Una migración a producción sigue su gate propio (`_tasks.md § 34`: backup, staging si es destructiva,
@@ -43,14 +46,14 @@ Lo propio de Hour para la skill `carriles` (la sesión principal lleva la skill 
 
 ## Producto
 - Skill: coordinador al día con: 2026-11-01.1.
-- Checkout principal: `/Users/marcorubiol/Developer/hour`
-- Estado: `/Users/marcorubiol/Developer/hour/build/coordination/STATUS.md`
+- Checkout principal: `/Users/marcorubiol/Developer/zero-tour`
+- Estado: `/Users/marcorubiol/Developer/zero-tour/build/coordination/STATUS.md`
 - Roadmap: `_tasks.md` · CHANGELOG: `CHANGELOG.md` (raíz, por meses) · Tareas: `_tasks.md`
-- Versión: Hour no tiene versiones; un destino es una sección de `_tasks.md` («AHORA», «Producto — después», un `§`) y
+- Versión: Zerø Tour no tiene versiones; un destino es una sección de `_tasks.md` («AHORA», «Producto — después», un `§`) y
   el tamaño se mide en carriles.
 - Autonomía: la de la regla 3; un bug se integra después de que Marco valide su línea.
 - Drop: https://claude.ai/artifact/31K3hLooqc7ak2JujNNHS7 · tipos: `bug` (roto), `x` (interfaz confusa o mejorable),
-  `idea` · Mesa: proyectos/hour (https://claude.ai/artifact/NsscS7X5U6ixvvFB8Fmnmj)
+  `idea` · Mesa: proyectos/zero-tour (https://claude.ai/artifact/NsscS7X5U6ixvvFB8Fmnmj)
 - Diferencias: no hay `ROADMAP.md` (Marco, 2026-10-09): el roadmap y la lista de tareas son el mismo `_tasks.md`, que
   el Drop publica como `roadmap.md`; lo aparcado vive en sus secciones de después, no en «Sin versión». Un commit que
   solo toca la cola o el CHANGELOG va directo a `main` con push en el mismo paso. Lo cerrado de la cola está en

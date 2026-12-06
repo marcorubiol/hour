@@ -1,5 +1,5 @@
 /**
- * THE PHONE GUARD (ADR-248). Marco uses Hour every day on an iPhone, and the
+ * THE PHONE GUARD (ADR-248). Marco uses Zerø Tour every day on an iPhone, and the
  * small things that went wrong there (Safari zooming into the login, a
  * «Close» that read as «closed», a strip cut by the screen's edge, pills,
  * a day that opened something else) came back after each fix because no
@@ -22,7 +22,7 @@ const EMAIL = process.env.PW_TEST_EMAIL ?? '';
 const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
 // The fixture's space; a local run against another dataset names its own (PW_SCOPE).
 const SCOPE = `scope=${process.env.PW_SCOPE ?? 's:playwright'}`;
-const LENSES = ['/h/today', '/h/planner', '/h/conversations', '/h/books'];
+const LENSES = ['/app/today', '/app/planner', '/app/conversations', '/app/books'];
 
 /** What is wrong with the page on a phone, in words (empty = nothing). */
 async function phoneFaults(page: Page): Promise<string[]> {
@@ -123,12 +123,12 @@ test.describe('The phone (ADR-248)', () => {
   // S11 (ADR-287): the records and the vistazos, found from the lenses so the
   // fixture's own rows are the ones measured.
   const RECORDS: { name: string; from: string; link: RegExp }[] = [
-    { name: 'a performance', from: '/h/planner?view=agenda', link: /\/performance\// },
-    { name: 'a conversation', from: '/h/conversations', link: /\/conversation\// },
-    { name: 'an organization', from: '/h/conversations', link: /\/organization\// },
-    { name: 'a show', from: '/h/books', link: /\/project\/[^/?]+$/ },
-    { name: 'a line', from: '/h/books', link: /\/line\// },
-    { name: 'a vistazo', from: '/h/planner?view=agenda', link: /[?&]peek=/ },
+    { name: 'a performance', from: '/app/planner?view=agenda', link: /\/performance\// },
+    { name: 'a conversation', from: '/app/conversations', link: /\/conversation\// },
+    { name: 'an organization', from: '/app/conversations', link: /\/organization\// },
+    { name: 'a show', from: '/app/books', link: /\/project\/[^/?]+$/ },
+    { name: 'a line', from: '/app/books', link: /\/line\// },
+    { name: 'a vistazo', from: '/app/planner?view=agenda', link: /[?&]peek=/ },
   ];
   for (const r of RECORDS) {
     test(`${r.name} fits a phone and every control takes a finger`, async ({ page }) => {
@@ -146,19 +146,19 @@ test.describe('The phone (ADR-248)', () => {
   }
 
   test('in «Coming up» the date opens the Day and each thing its own pase (04-12)', async ({ page }) => {
-    await page.goto(`/h/today?${SCOPE}`);
+    await page.goto(`/app/today?${SCOPE}`);
     await waitForLoaded(page);
     const tiles = page.getByTestId('desk-tile');
     if ((await tiles.count()) === 0) return;
     await expect(tiles.first()).not.toHaveAttribute('href', /./);
-    await expect(tiles.first().getByTestId('desk-tile-day')).toHaveAttribute('href', /^\/h\/planner\?view=day&d=\d{4}-\d{2}-\d{2}$/);
+    await expect(tiles.first().getByTestId('desk-tile-day')).toHaveAttribute('href', /^\/app\/planner\?view=day&d=\d{4}-\d{2}-\d{2}$/);
     const row = tiles.first().getByTestId('desk-tile-row').first();
     if ((await row.count()) === 0) return;
-    await expect(row).not.toHaveAttribute('href', /\/h\/planner\?view=day/);
+    await expect(row).not.toHaveAttribute('href', /\/app\/planner\?view=day/);
   });
 
   test('what you see: rows drawn at 44, none on another, the chosen one in view and focused (ADR-313)', async ({ page }) => {
-    await page.goto(`/h/today?${SCOPE}`);
+    await page.goto(`/app/today?${SCOPE}`);
     await waitForLoaded(page);
     await page.locator('.shell__isle').getByRole('button', { name: /^What you see: / }).click();
     const menu = page.locator('.menu:has(.pick__row)');
@@ -183,7 +183,7 @@ test.describe('The phone (ADR-248)', () => {
 
   test('a date opens in place: no Day screen and no Back (ADR-249)', async ({ page }) => {
     const day = new Date().toISOString().slice(0, 10);
-    await page.goto(`/h/planner?view=day&d=${day}&${SCOPE}`);
+    await page.goto(`/app/planner?view=day&d=${day}&${SCOPE}`);
     await waitForLoaded(page);
     // The person's own drawing (Agenda or Month), with that day open in it.
     await expect(page).toHaveURL(/view=(agenda|month)/);

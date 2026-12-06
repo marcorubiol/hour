@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * POST /api/auth/recover — «¿Olvidaste la contraseña?» (tarea 132).
  *
@@ -42,7 +43,7 @@ export const POST: RequestHandler = async ({ request, platform, url }) => {
     return jsonNoStore({ status: 'sent' }, 202);
   }
 
-  const result = await requestRecovery(env, parsed.output.email, `${url.origin}/login?mode=reset`);
+  const result = await requestRecovery(env, parsed.output.email, `${appOrigin(platform?.env)}/login?mode=reset`);
   if (!result.ok) {
     return jsonNoStore(
       { error: result.reason === 'rate_limited' ? 'rate_limited' : 'auth_unavailable' },

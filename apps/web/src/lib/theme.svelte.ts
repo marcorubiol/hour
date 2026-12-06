@@ -18,7 +18,7 @@
  *   data-theme="X"        (absent when theme === 'editorial-sobrio')
  *   data-mode="dark"      (absent when resolved mode is light)
  *
- * Persistence: two localStorage keys (`hour_theme`, `hour_mode`).
+ * Persistence: two localStorage keys (`zerotour_theme`, `zerotour_mode`).
  * First-paint flip is done by the inline script in app.html — this
  * module keeps the store reactive after that.
  *
@@ -32,9 +32,9 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type ThemeId = 'editorial-sobrio' | 'monocromo' | 'punk' | 'teatro' | 'custom' | 'stress';
 type ResolvedMode = 'light' | 'dark';
 
-const MODE_KEY = 'hour_mode';
-const THEME_KEY = 'hour_theme';
-const HUE_KEY = 'hour_theme_hue';
+const MODE_KEY = 'zerotour_mode';
+const THEME_KEY = 'zerotour_theme';
+const HUE_KEY = 'zerotour_theme_hue';
 export const DEFAULT_THEME: ThemeId = 'editorial-sobrio';
 export const DEFAULT_THEME_HUE = 275;
 

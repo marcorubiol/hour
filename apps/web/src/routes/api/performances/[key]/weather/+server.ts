@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * GET /api/performances/:id/weather → `{ outdoor, hours }` (216, ADR-335).
  *
@@ -59,7 +60,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     if (!(await outdoorFor(row, platform.env))) return json(none);
     const place = await placeOf(row, { platform, jwt, lang });
     if (!place.point) return json({ ...none, outdoor: true });
-    const hours = await forecast({ fetch, cache: workerCache(platform), contact: platform.env.MET_NORWAY_CONTACT }, place.point, now);
+    const hours = await forecast({ fetch, cache: workerCache(platform), contact: platform.env.MET_NORWAY_CONTACT, origin: appOrigin(platform.env) }, place.point, now);
     return json({ outdoor: true, hours } satisfies PerformanceWeather);
   } catch (err) {
     return pgErrorResponse(err, { route: 'GET /api/performances/[key]/weather', requestId: locals.requestId }, { passUpstream: [401, 403] });

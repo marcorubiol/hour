@@ -30,8 +30,8 @@ import {
  * Cada pasada deja las filas como las encontró (borradas), así que la
  * siguiente también recupera. Va rojo contra un origen sin `20261011500000`.
  */
-const OTHER_EMAIL = 'zzz-rls-revive-other@hour.test';
-const SETTING_EMAIL = 'zzz-rls-revive-setting@hour.test';
+const OTHER_EMAIL = 'zzz-rls-revive-other@zerotour.test';
+const SETTING_EMAIL = 'zzz-rls-revive-setting@zerotour.test';
 
 interface ConversationRow {
   id: string;

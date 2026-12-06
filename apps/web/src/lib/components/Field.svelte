@@ -15,7 +15,7 @@
    * An error lives HERE, under its value (ADR-139 p7): never the browser's
    * bubble, never a toast in a corner. `error` is the form's own word; a
    * native constraint (`required`, `type="email"`, `min`) that fails on
-   * submit is caught here too, its bubble cancelled, and said in Hour's
+   * submit is caught here too, its bubble cancelled, and said in Zerø Tour's
    * voice under the field, with the caret taken to the first one. Typing
    * clears it.
    *
@@ -66,7 +66,7 @@
 
   const locale = appLocale();
 
-  /** A native constraint that failed on submit, in Hour's words. */
+  /** A native constraint that failed on submit, in Zerø Tour's words. */
   let nativeError = $state<string | null>(null);
   let shownError = $derived(error ?? nativeError ?? undefined);
   let hasMessage = $derived(Boolean(shownError || helper || message));

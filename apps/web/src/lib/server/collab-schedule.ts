@@ -70,7 +70,7 @@ export async function rezoneScheduleInDoc(
 
   const write = await stub.fetch('https://collab.internal/schedule/hours', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    headers: { 'content-type': 'application/json', 'x-zerotour-collab-user-id': userId },
     body: JSON.stringify({ updates }),
   });
   if (!write.ok) throw new Error(`collab schedule hours: ${write.status}`);
@@ -116,7 +116,7 @@ export async function moveMomentInDoc(
   };
   const write = await stub.fetch('https://collab.internal/schedule/hours', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    headers: { 'content-type': 'application/json', 'x-zerotour-collab-user-id': userId },
     body: JSON.stringify({ updates: [update] }),
   });
   if (!write.ok) throw new Error(`collab schedule hours: ${write.status}`);
@@ -170,7 +170,7 @@ export async function putMomentInDoc(
 ): Promise<{ result: 'updated' | 'moved' | 'inserted'; materialized: boolean }> {
   const write = await stubFor(ns, target, id).fetch('https://collab.internal/schedule/put', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    headers: { 'content-type': 'application/json', 'x-zerotour-collab-user-id': userId },
     body: JSON.stringify({ moment, index }),
   });
   if (!write.ok) throw new Error(`collab schedule put: ${write.status}`);
@@ -187,7 +187,7 @@ export async function removeMomentInDoc(
 ): Promise<{ removed: number; materialized: boolean }> {
   const write = await stubFor(ns, target, id).fetch('https://collab.internal/schedule/remove', {
     method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-hour-collab-user-id': userId },
+    headers: { 'content-type': 'application/json', 'x-zerotour-collab-user-id': userId },
     body: JSON.stringify({ id: slotId }),
   });
   if (!write.ok) throw new Error(`collab schedule remove: ${write.status}`);

@@ -7,7 +7,7 @@
  * sentido, las dos primeras del nombre («El Periódico», EP). Una palabra, su primera letra; los signos no cuentan.
  */
 
-/** Palabras vacías de los cuatro idiomas de Hour (es, ca, en, fr); `l'` y `d'` se quitan delante de la palabra. */
+/** Palabras vacías de los cuatro idiomas de Zerø Tour (es, ca, en, fr); `l'` y `d'` se quitan delante de la palabra. */
 const STOP = new Set([
   'de', 'del', 'la', 'las', 'los', 'el', 'lo', 'y', 'e', 'en', 'a', 'al', 'un', 'una',
   'les', 'els', 'i', 'per', 'amb', 'dels', 'als', 'na', 'en',

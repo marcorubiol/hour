@@ -5,7 +5,7 @@ const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 /**
- * E2E: «Import contacts» (138), a sheet of contacts brought into Hour.
+ * E2E: «Import contacts» (138), a sheet of contacts brought into Zerø Tour.
  *
  * THE SPEC OWNS ITS ROWS: two people and their organization, invented
  * (`example.org`) and marked with this run, in the `playwright` workspace.
@@ -68,7 +68,7 @@ test.describe('import contacts from a sheet', () => {
       `${pau};${org};zzz-pau-${mark}@example.org;`,
     ].join('\n');
 
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
     const workspaceId = await playwrightWorkspaceId(page);
     let importId: string | null = null;
@@ -85,10 +85,10 @@ test.describe('import contacts from a sheet', () => {
       await dialog.getByRole('button', { name: 'Continue' }).click();
 
       const columns = dialog.getByTestId('contact-import-columns');
-      await expect(columns.getByLabel('«Name» in hour')).toHaveValue('person_name');
-      await expect(columns.getByLabel('«Organization» in hour')).toHaveValue('org_name');
-      await expect(columns.getByLabel('«Email» in hour')).toHaveValue('email');
-      await expect(columns.getByLabel('«Zone» in hour')).toHaveValue('note');
+      await expect(columns.getByLabel('«Name» in Zerø Tour')).toHaveValue('person_name');
+      await expect(columns.getByLabel('«Organization» in Zerø Tour')).toHaveValue('org_name');
+      await expect(columns.getByLabel('«Email» in Zerø Tour')).toHaveValue('email');
+      await expect(columns.getByLabel('«Zone» in Zerø Tour')).toHaveValue('note');
       await dialog.getByRole('button', { name: 'Continue' }).click();
 
       const tally = dialog.getByTestId('contact-import-tally');

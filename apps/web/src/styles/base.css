@@ -1,5 +1,5 @@
 /*
-  Hour — Base stylesheet
+  Zerø Tour — Base stylesheet
   ACSS-style: defaults at semantic selector level (low specificity via :where()),
   utility classes for context shifts, components only declare what's specific.
 */
@@ -2725,7 +2725,7 @@
     min-inline-size: var(--record-label-inline);
   }
 
-  /* Mail card — one email as Hour shows it: a soft box with its From/To
+  /* Mail card — one email as Zerø Tour shows it: a soft box with its From/To
      lines (the conversation file's record, the mailout preview). */
   .mail-card {
     display: flex;

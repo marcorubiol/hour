@@ -275,7 +275,7 @@ describe('the browser permission (ADR-314)', () => {
     expect(permissionFrom('weird')).toBeNull();
     expect(permissionFrom(undefined)).toBeNull();
   });
-  test('granted answers the question; an explicit no in Hour stays', () => {
+  test('granted answers the question; an explicit no in Zerø Tour stays', () => {
     expect(consentWith('unknown', 'granted')).toBe('yes');
     expect(consentWith('no', 'granted')).toBe('no');
     expect(consentWith('unknown', 'prompt')).toBe('unknown');

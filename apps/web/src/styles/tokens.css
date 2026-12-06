@@ -1,5 +1,5 @@
 /*
-  Hour — Design tokens
+  Zerø Tour — Design tokens
   Three categories of color (philosophy.md):
   - Base hues:    --primary, --base, --neutral (palette + 7 shades + hover)
   - Status:       --info, --success, --warning, --danger (palette + shades)
@@ -332,7 +332,7 @@
        · clash ....... red: two things at once. Only a clash.
        · error ....... red too, but it is the system's, not the plan's: a
                        field that will not save, a failed load, a delete.
-       · proposed .... soft blue: what Hour puts in front of you (--suggest-*).
+       · proposed .... soft blue: what Zerø Tour puts in front of you (--suggest-*).
        · team ........ no colour: a lock and a dashed edge. Private, not urgent. */
     --signal-urgent: var(--warning);
     --signal-urgent-strong: var(--warning-dark);
@@ -372,14 +372,14 @@
        will open beside it (ADR-209 § 6), the margin sits there meanwhile. */
     --agenda-measure: 46rem;
 
-    /* SUGGESTED — what Hour puts in front of you that is not yours yet: the
+    /* SUGGESTED — what Zerø Tour puts in front of you that is not yours yet: the
        next thing's card, a proposal, a «¿vas?». A semantic tone on --info,
        never an identity hue (--accent-*: a project with that hue would read
-       as «Hour proposes this»). Derived, so dark follows --info. */
+       as «Zerø Tour proposes this»). Derived, so dark follows --info. */
     --suggest-ink: var(--info-dark);
     --suggest-edge: color-mix(in oklch, var(--info) 30%, var(--border-color-light));
     --suggest-wash: color-mix(in oklab, var(--info) 6%, var(--bg-ultra-light));
-    /* The same «Propuesto» drawn ON the filled piece (the hour Hour
+    /* The same «Propuesto» drawn ON the filled piece (the hour Zerø Tour
        proposes, as the piece's big action): the soft blue mixed into it. */
     --suggest-on-focus: color-mix(in oklch, var(--info) 38%, var(--surface-focus));
 
@@ -1244,7 +1244,7 @@
   /* Activate dark with `<html data-mode="dark">`. Combine with any  */
   /* theme: `<html data-theme="presenter" data-mode="dark">`.        */
 
-  /* On a phone the sections are a bar at the foot of every /h page
+  /* On a phone the sections are a bar at the foot of every /app page
      (LensSwitcher), and the thumb's island sits on it (ADR-305): the page,
      its toasts and its sticky bars give both room.
      An open conversation is a chat at full screen, without the bar
@@ -1618,7 +1618,7 @@
   /* ============================================================ */
   /* Everything exaggerated at once, so that whatever does NOT       */
   /* change on screen is a value a component still owns. Activate   */
-  /* with `localStorage.hour_theme = 'stress'` (theme-init.js reads */
+  /* with `localStorage.zerotour_theme = 'stress'` (theme-init.js reads */
   /* it) or `<html data-theme="stress">`. Redefines contextuals and */
   /* the scales only; a component is never touched. The surfaces   */
   /* are set explicitly, as dark mode does, because a dark --base  */

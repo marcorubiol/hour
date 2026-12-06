@@ -39,7 +39,7 @@
  * then draws an empty evening has printed «free» off an `unknown`, the one
  * thing $lib/people forbids in as many words. So the pulse takes the
  * three-state `PersonAttribution` and keeps what it cannot rule out
- * (ADR-147: Hour no longer guesses who goes):
+ * (ADR-147: Zerø Tour no longer guesses who goes):
  *
  *   explicit      — a roster or your own «voy» says you are on it.
  *   unattributed  — nobody named: the company's date of your project.

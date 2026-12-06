@@ -3,7 +3,7 @@
  * producción.
  *
  * POR QUÉ (Marco, 2026-11-30): las suites corrían contra la base de
- * producción (`hour-phase0`). Llenaban la auditoría y ese día agotaron el
+ * producción (`zerotour-dev`). Llenaban la auditoría y ese día agotaron el
  * presupuesto de Disk IO del plan Free y tumbaron producción. Desde entonces
  * corren contra la Supabase LOCAL de Docker, aquí y en CI: RLS directamente,
  * y el E2E contra `vite dev` apuntado a esa base.
@@ -87,7 +87,7 @@ export function isProductionOrigin(url: string | undefined): boolean {
   if (!url) return false;
   try {
     const host = new URL(url).hostname;
-    return host === 'hour.zerosense.studio' || /^hour-web\.[^.]+\.workers\.dev$/.test(host);
+    return host === 'app.zerotour.studio' || /^zerotour-web\.[^.]+\.workers\.dev$/.test(host);
   } catch {
     return false;
   }

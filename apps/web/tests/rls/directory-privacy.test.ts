@@ -41,10 +41,10 @@ import {
 // puede tener dos conversaciones vivas en el proyecto, así que nombres fijos
 // chocan (409) con lo que deja una pasada que se cortó a medias.
 const RUN = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-const SHARED = { name: `ZZZ RLS Dir Shared ${RUN}`, email: `zzz-rls-dir-shared-${RUN}@hour.test`, org: `ZZZ RLS Dir Sala Shared ${RUN}` };
-const PRIVATE = { name: `ZZZ RLS Dir Private ${RUN}`, email: `zzz-rls-dir-private-${RUN}@hour.test`, org: `ZZZ RLS Dir Sala Private ${RUN}` };
-const CAST = { name: `ZZZ RLS Dir Cast ${RUN}`, email: `zzz-rls-dir-cast-${RUN}@hour.test` };
-const TEAM = { name: `ZZZ RLS Dir Team ${RUN}`, email: `zzz-rls-dir-team-${RUN}@hour.test` };
+const SHARED = { name: `ZZZ RLS Dir Shared ${RUN}`, email: `zzz-rls-dir-shared-${RUN}@zerotour.test`, org: `ZZZ RLS Dir Sala Shared ${RUN}` };
+const PRIVATE = { name: `ZZZ RLS Dir Private ${RUN}`, email: `zzz-rls-dir-private-${RUN}@zerotour.test`, org: `ZZZ RLS Dir Sala Private ${RUN}` };
+const CAST = { name: `ZZZ RLS Dir Cast ${RUN}`, email: `zzz-rls-dir-cast-${RUN}@zerotour.test` };
+const TEAM = { name: `ZZZ RLS Dir Team ${RUN}`, email: `zzz-rls-dir-team-${RUN}@zerotour.test` };
 
 interface ConversationRow {
   id: string;

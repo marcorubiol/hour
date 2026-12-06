@@ -1,7 +1,7 @@
 /**
  * GET /api/person-merges/resolve?ids=uuid,uuid — a qué persona apunta hoy
  * cada id fusionado (`resolve_merged_persons`, plan 2026-10-22 § 6.2). Lo
- * pide el marco de `/h` para reescribir los pins `pe:<id>` que viven en el
+ * pide el marco de `/app` para reescribir los pins `pe:<id>` que viven en el
  * navegador. Solo dice lo que quien llama ya ve: la ficha que se quedó.
  *
  * Responde `{ into: { [dropId]: keepId } }`. Sin la migración de la fase 3,

@@ -95,8 +95,8 @@
           ? p.bolo?.project?.id
             ? booksHref(p.bolo.project.id, { boloId: p.bolo.id })
             : p.bolo
-              ? `/h/books#bolo-${p.bolo.id}`
-              : '/h/books'
+              ? `/app/books#bolo-${p.bolo.id}`
+              : '/app/books'
           : null,
       };
     }
@@ -116,7 +116,7 @@
       return {
         text: t('desk.changed_reply', locale, { name: c.row.title }),
         kind: [t('desk.changed_kind_reply', locale), otherTagsName(c.row.tags, tagNames, locale)].filter(Boolean).join(' · '),
-        href: ws ? `/h/${ws}/conversation/${c.row.id}` : null,
+        href: ws ? `/app/${ws}/conversation/${c.row.id}` : null,
       };
     }
     const ws = workspaceSlugById.get(c.mailout.workspace_id);
@@ -124,7 +124,7 @@
       text: t('desk.changed_mailout', locale, { subject: c.mailout.subject || t('overview.no_subject', locale) }),
       kind: t('desk.changed_kind_mailout', locale),
       // The send itself, as «Abrir el envío» in the lens.
-      href: ws ? `/h/${ws}/mailout/${c.mailout.id}` : lensOn('conversations') ? '/h/conversations' : null,
+      href: ws ? `/app/${ws}/mailout/${c.mailout.id}` : lensOn('conversations') ? '/app/conversations' : null,
     };
   }
 </script>

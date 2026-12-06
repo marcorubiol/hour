@@ -1,6 +1,6 @@
 /**
  * POST /api/calendar/proposals/:id/dismiss — dismiss a remote date change so
- * Hour restores its original timing on the next sync pass (ADR-241 Fase 4).
+ * Zerø Tour restores its original timing on the next sync pass (ADR-241 Fase 4).
  */
 
 import type { RequestHandler } from './$types';

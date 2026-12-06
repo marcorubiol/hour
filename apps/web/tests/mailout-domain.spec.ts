@@ -41,7 +41,7 @@ test.describe('sending domain (simulated)', () => {
     const domain = `envios-e2e-${Date.now().toString(36)}.example.test`;
 
     // Ajustes no tiene raíz `aria-busy` (waitForLoaded): se espera a la sección.
-    await page.goto('/h/playwright/settings?section=mail');
+    await page.goto('/app/playwright/settings?section=mail');
     await expect(page.getByTestId('mailout-domain')).toBeVisible({ timeout: 15_000 });
     const ws = await workspaceId(page);
     await removeDomains(page, ws);

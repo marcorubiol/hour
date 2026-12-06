@@ -56,7 +56,7 @@ export interface TargetMeta {
 
 /**
  * Fetch the workspace_id (FK for collab_snapshot) + current notes text of
- * `(targetTable, targetId)` in one round-trip. Caller in hour-web has
+ * `(targetTable, targetId)` in one round-trip. Caller in zerotour-web has
  * already validated user membership via RLS; here we use the secret key
  * because the DO has no user JWT.
  *

@@ -7,7 +7,7 @@ const STAGE_A = '11111111-1111-4111-8111-111111111111';
 const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37]);
 
 function event(workspace: string, use: string, query: string, put = vi.fn()) {
-  const url = `https://hour.test/api/files/ws/${workspace}/${use}${query}`;
+  const url = `https://zerotour.test/api/files/ws/${workspace}/${use}${query}`;
   return {
     event: {
       request: new Request(url, { method: 'POST', headers: { authorization: `Bearer ${JWT}`, 'content-type': 'application/pdf' }, body: PDF }),

@@ -326,8 +326,8 @@ describe('«de qué se habla» (ADR-116)', () => {
   };
 
   test('un bolo abre el tablón de su función; una conversación, su hilo del equipo', () => {
-    expect(feedHref(bolo, 'muk')).toBe('/h/muk/performance/beckett-14-nov#board');
-    expect(feedHref(conv, 'muk')).toBe('/h/muk/conversation/c1#team');
+    expect(feedHref(bolo, 'muk')).toBe('/app/muk/performance/beckett-14-nov#board');
+    expect(feedHref(conv, 'muk')).toBe('/app/muk/conversation/c1#team');
   });
 
   test('sin espacio conocido, o un bolo sin funciones vivas, no hay enlace', () => {
@@ -336,8 +336,8 @@ describe('«de qué se habla» (ADR-116)', () => {
   });
 
   test('un hilo de bolo abre solo, como grupo: su función y su faceta (General sin hilo)', () => {
-    expect(groupHref({ ...bolo, facet_id: null }, 'muk')).toBe('/h/muk/group/p1');
-    expect(groupHref({ ...bolo, facet_id: 'f1' }, 'muk')).toBe('/h/muk/group/p1?hilo=f1');
+    expect(groupHref({ ...bolo, facet_id: null }, 'muk')).toBe('/app/muk/group/p1');
+    expect(groupHref({ ...bolo, facet_id: 'f1' }, 'muk')).toBe('/app/muk/group/p1?hilo=f1');
     expect(groupHref({ ...conv, facet_id: null }, 'muk')).toBeNull();
     expect(groupHref({ ...bolo, facet_id: null, bolo: { ...bolo.bolo, performance_id: null } }, 'muk')).toBeNull();
   });

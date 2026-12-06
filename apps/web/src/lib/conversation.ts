@@ -135,11 +135,11 @@ export type ConversationEventItem = Pick<
   'id' | 'conversation_id' | 'occurred_at' | 'recorded_at' | 'kind' | 'source' | 'direction' | 'body'
 > &
   EventMailFields & {
-    /** Quien lo apuntó o lo envió desde Hour; null si lo trajo la sincronización. */
+    /** Quien lo apuntó o lo envió desde Zerø Tour; null si lo trajo la sincronización. */
     created_by?: string | null;
     /** Un mensaje: por qué app (ADR-186). */
     via?: MessageApp | null;
-    /** Un mensaje importado de un chat (ADR-189): quién lo escribió, como se llama en Hour o en el chat. */
+    /** Un mensaje importado de un chat (ADR-189): quién lo escribió, como se llama en Zerø Tour o en el chat. */
     sender?: string | null;
     /** Sus adjuntos, por nombre (no se suben). */
     attachments?: { type: string; name?: string | null }[];

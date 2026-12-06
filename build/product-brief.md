@@ -1,13 +1,13 @@
-# Hour en una página: qué es, cómo trabaja una compañía y qué enseña la tarjeta
+# Zerø Tour en una página: qué es, cómo trabaja una compañía y qué enseña la tarjeta
 
-> Briefing de producto para quien diseña o construye sin conocer Hour (otra persona, otro agente, un revisor). Dice
+> Briefing de producto para quien diseña o construye sin conocer Zerø Tour (otra persona, otro agente, un revisor). Dice
 > qué hay y para quién, no cómo se dibuja: el modelo técnico está en `structure-model.md`, el sistema visual en
 > `design-system.md`, las decisiones en `../_decisions.md`. Escrito el 2026-11-30 con Marco; si el producto cambia, se
 > actualiza aquí.
 
 ## La app
 
-Hour es una herramienta para compañías pequeñas y medianas de artes en vivo (teatro, circo, danza, música) que viven de
+Zerø Tour es una herramienta para compañías pequeñas y medianas de artes en vivo (teatro, circo, danza, música) que viven de
 gira. La usa el equipo (dirección, producción, técnicos, intérpretes) sobre todo en el móvil, con una mano, de pie en una
 furgoneta o en una sala, con prisa. **La primera versión que va a salir está pensada para personas con TDAH** (Marco,
 2026-11-30): una cosa principal por pantalla, lo siguiente siempre a la vista, lo que falta se resuelve de un toque sin
@@ -58,7 +58,7 @@ Lo que cada compañía enseña en la resumida se podrá elegir (p. ej. «el hote
 
 ## Dirección visual: varias maneras de ver lo mismo (Marco, 2026-11-30)
 
-Cuando todo funcione, Hour tendrá al menos cinco maneras de ver la información: la estándar y fina, una muy punk, una
+Cuando todo funcione, Zerø Tour tendrá al menos cinco maneras de ver la información: la estándar y fina, una muy punk, una
 especial en blanco y negro, otras especiales, y una custom en la que cada persona cambia su color principal. Por eso
 todo lo que se construye tiene que poder cambiar solo redefiniendo tokens (`build/design-system.md`, guarda de tokens):
 un tema que no se pueda decir sin tocar un componente es una regla mal escrita.

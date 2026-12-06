@@ -31,8 +31,8 @@ const VIEWS = [
 type View = (typeof VIEWS)[number];
 
 async function openView(page: Page, v: View) {
-  await page.addInitScript((fold) => localStorage.setItem('hour:planner:agenda-folded', fold), v.fold);
-  await page.goto(`/h/planner?${v.query}&scope=s:playwright`);
+  await page.addInitScript((fold) => localStorage.setItem('zerotour:planner:agenda-folded', fold), v.fold);
+  await page.goto(`/app/planner?${v.query}&scope=s:playwright`);
   await waitForLoaded(page);
 }
 
@@ -183,7 +183,7 @@ test.describe('the months before arrive by themselves (ADR-340 § 1)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     made = await plantAgenda(page);
     for (const back of [40, 70]) {
       const day = new Date(Date.now() - back * 86_400_000).toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
@@ -211,7 +211,7 @@ test.describe('the months before arrive by themselves (ADR-340 § 1)', () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     for (const id of pastIds.splice(0)) await page.request.delete(`/api/dates/${id}`);
     await clearAgenda(page, made);
     await page.close();

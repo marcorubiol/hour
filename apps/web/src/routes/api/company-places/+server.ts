@@ -8,7 +8,7 @@
  * and link in `display` when the key is there (Place Details, cached 30 min
  * in the Worker, never stored; the client keeps it for the session only), so
  * a read costs Google only the few places it shows. A place from
- * OpenStreetMap (ADR-294) carries its own name and address (ODbL lets Hour
+ * OpenStreetMap (ADR-294) carries its own name and address (ODbL lets Zerø Tour
  * keep them). `maps` says whether a search provider is configured, so
  * «Comer» knows what to offer.
  *

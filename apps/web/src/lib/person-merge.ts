@@ -104,7 +104,7 @@ export function fieldsPayload(
   return out;
 }
 
-/** El email que deja de traer correo a Hour (el buzón empareja por uno solo). */
+/** El email que deja de traer correo a Zerø Tour (el buzón empareja por uno solo). */
 export function lostEmail(p: Pick<MergePreview, 'keep' | 'drop'>, choices: MergeChoices): string | null {
   if (!p.keep || blank(p.keep.email) || blank(p.drop.email) || same(p.keep.email!, p.drop.email!)) {
     return null;

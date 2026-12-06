@@ -190,7 +190,7 @@ describe('buildDeskFeed — tasks, AI, money', () => {
     const money = withMoney.flatMap((b) => b.runs).filter((r) => r.concern === 'money');
     expect(money).toHaveLength(1);
     expect(money[0].items).toHaveLength(1);
-    expect(money[0].items[0]).toMatchObject({ href: '/h/books#bolo-b1', amount: 1800 });
+    expect(money[0].items[0]).toMatchObject({ href: '/app/books#bolo-b1', amount: 1800 });
 
     const noMoney = buildDeskFeed(EMPTY, NOW, 'en');
     expect(noMoney.flatMap((b) => b.runs).some((r) => r.concern === 'money')).toBe(false);
@@ -224,15 +224,15 @@ describe('buildDeskFeed — tasks, AI, money', () => {
       bolos,
       new Map([['w1', 'cia']]),
     );
-    expect(hrefs.get('withConv')).toBe('/h/cia/conversation/c1');
+    expect(hrefs.get('withConv')).toBe('/app/cia/conversation/c1');
     expect(hrefs.has('noConv')).toBe(false);
     const feed = buildDeskFeed({ ...EMPTY, invoices: [invoice('withConv')], chaseHrefs: hrefs }, NOW, 'en');
     const row = feed.flatMap((b) => b.runs).flatMap((r) => r.items)[0]!;
-    expect(row).toMatchObject({ verbKey: 'remind', href: '/h/cia/conversation/c1' });
+    expect(row).toMatchObject({ verbKey: 'remind', href: '/app/cia/conversation/c1' });
   });
 
   it('an invoice with no bolo opens the lens', () => {
-    expect(invoiceHref({ lines: [{ bolo_id: null }] })).toBe('/h/books');
+    expect(invoiceHref({ lines: [{ bolo_id: null }] })).toBe('/app/books');
   });
 
   it('a task with only «desde» that has surfaced is today, never overdue, and has no when', () => {
@@ -254,8 +254,8 @@ describe('buildDeskFeed — tasks, AI, money', () => {
         conversations: [conv('c1', { next_action_at: actionAt(4) }), conv('c3', { next_action_at: actionAt(4) })],
         tasks: [],
         replies: [
-          { id: 'c1', title: 'Teatre de Salt', projectId: 'p1', projectName: 'MaMeMi', at: `${isoDay(-3)}T09:00:00Z`, href: '/h/w/conversation/c1' },
-          { id: 'c2', title: 'Teatro Central', projectId: 'p1', projectName: 'MaMeMi', at: `${isoDay(-1)}T09:00:00Z`, href: '/h/w/conversation/c2' },
+          { id: 'c1', title: 'Teatre de Salt', projectId: 'p1', projectName: 'MaMeMi', at: `${isoDay(-3)}T09:00:00Z`, href: '/app/w/conversation/c1' },
+          { id: 'c2', title: 'Teatro Central', projectId: 'p1', projectName: 'MaMeMi', at: `${isoDay(-1)}T09:00:00Z`, href: '/app/w/conversation/c2' },
         ],
       },
       NOW,
@@ -263,7 +263,7 @@ describe('buildDeskFeed — tasks, AI, money', () => {
     );
     const rows = feed.flatMap((b) => b.runs).flatMap((r) => r.items);
     expect(rows.map((r) => r.id)).toEqual(['reply-c2', 'reply-c1', 'conv-c3']);
-    expect(rows[0]).toMatchObject({ verbKey: 'reply', href: '/h/w/conversation/c2', day: isoDay(-1), overdue: false });
+    expect(rows[0]).toMatchObject({ verbKey: 'reply', href: '/app/w/conversation/c2', day: isoDay(-1), overdue: false });
     expect(rows[1]).toMatchObject({ day: isoDay(-3) });
     // Both wait now, the longest-waiting first; neither counts as late.
     const w = rankWaiting(feed, NOW);
@@ -299,7 +299,7 @@ describe('buildDeskFeed — revive on quiet days', () => {
     );
     const revive = quiet.flatMap((b) => b.runs).flatMap((r) => r.items).filter((i) => i.verbKey === 'revive');
     expect(revive).toHaveLength(1);
-    // Hour's suggestion does not count as what waits for you.
+    // Zerø Tour's suggestion does not count as what waits for you.
     expect(rankWaiting(quiet, NOW)).toMatchObject({ asking: 0 });
     expect(revive[0]).toMatchObject({ isProposal: true, subject: 'CC Brugge' });
 
@@ -425,7 +425,7 @@ describe('buildDeskFeed — the Planner’s decisions wait too (ADR-149)', () =>
     a: 'Kursaal',
     b: 'Apolo',
     projectName: 'MaMeMi',
-    href: '/h/planner?view=day',
+    href: '/app/planner?view=day',
     ...o,
   });
 
@@ -438,7 +438,7 @@ describe('buildDeskFeed — the Planner’s decisions wait too (ADR-149)', () =>
     expect(row.verbKey).toBe('decide');
     expect(row.subject).toBe('Kursaal o Apolo');
     expect(row.overdue).toBe(true);
-    expect(row.href).toBe('/h/planner?view=day');
+    expect(row.href).toBe('/app/planner?view=day');
     expect(w.overdue).toBe(1);
   });
 
@@ -487,7 +487,7 @@ describe('buildDeskFeed — «Te han convocado» (ADR-235)', () => {
         conversations: [],
         tasks: [],
         convocations: [
-          { id: 'perf1', subject: 'Girona · vie 24 jul, 20h30', projectId: 'p1', projectName: 'MaMeMi', workspaceId: 'w1', href: '/h/x/perf1' },
+          { id: 'perf1', subject: 'Girona · vie 24 jul, 20h30', projectId: 'p1', projectName: 'MaMeMi', workspaceId: 'w1', href: '/app/x/perf1' },
         ],
       },
       NOW,
@@ -500,6 +500,6 @@ describe('buildDeskFeed — «Te han convocado» (ADR-235)', () => {
     expect(row.convocation).toBe('perf1');
     expect(row.day).toBe(isoDay(0));
     expect(row.overdue).toBe(false);
-    expect(row.href).toBe('/h/x/perf1');
+    expect(row.href).toBe('/app/x/perf1');
   });
 });

@@ -10,7 +10,7 @@
    * network, a file kept opens from the pocket (the service worker answers
    * its address; where there is none, the page draws the photo or hands the
    * PDF over as a download); a file not kept says so, calmly, and never
-   * leaves Hour for a broken tab. A file kept shows a small check,
+   * leaves Zerø Tour for a broken tab. A file kept shows a small check,
    * «guardado para sin red».
    *
    * Whoever goes adds their own; whoever edits the trip (`production`) picks

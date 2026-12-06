@@ -1,5 +1,5 @@
 /**
- * THE MAPS PROVIDERS, AS HOUR SEES THEM (ADR-294). Two jobs, each behind
+ * THE MAPS PROVIDERS, AS ZERØ TOUR SEES THEM (ADR-294). Two jobs, each behind
  * its own small interface so the configuration picks who does it:
  *
  * - SEARCH (`SearchProvider`): places to eat near a point, or along a road,
@@ -8,7 +8,7 @@
  * - ROUTES (`RouteProvider`): a car's trip time for a departure, with
  *   traffic. TomTom by default; Google Routes if a key is ever set.
  *
- * A provider answers in Hour's words (`PlaceHit`, `RouteHit`); what it
+ * A provider answers in Zerø Tour's words (`PlaceHit`, `RouteHit`); what it
  * costs is guarded outside it, the same for all: a quota ticket per call
  * (`take`, monthly per space in SQL) and the Worker's cache.
  *
@@ -70,7 +70,7 @@ export interface SearchProvider {
   ttl: number;
   /** How long a located address may be kept (seconds). */
   geoTtl: number;
-  /** It filters vegetarian places itself (else Hour filters what came, and the switch costs no call). */
+  /** It filters vegetarian places itself (else Zerø Tour filters what came, and the switch costs no call). */
   vegFilter: boolean;
   /** Its «vegetarian» field is well filled: asked, only the ones that say so (Google). */
   strictVeg: boolean;

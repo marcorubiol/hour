@@ -18,5 +18,5 @@ export type Crumb = {
 
 /** The first crumb of every record inside a space: its name, lowercase, with its dot. */
 export function spaceCrumb(name: string | null | undefined, slug: string): Crumb {
-  return { label: spaceName(name || slug), href: `/h/${slug}/`, accent: accentVar(slug) };
+  return { label: spaceName(name || slug), href: `/app/${slug}/`, accent: accentVar(slug) };
 }

@@ -815,7 +815,7 @@ function plannerViewToken(v: string | null | undefined): PlannerView | null {
  * bar on arrival, like every other door between lenses.
  */
 export function plannerDayHref(view: 'day' | 'agenda', day: string): string {
-  return `/h/planner?view=${view}&d=${day}`;
+  return `/app/planner?view=${view}&d=${day}`;
 }
 
 /**
@@ -828,7 +828,7 @@ export function plannerDayHref(view: 'day' | 'agenda', day: string): string {
  */
 export function conversationPlannerHref(projectId: string, days: readonly string[], todayIso: string): string {
   const first = days.filter((d) => d >= todayIso).sort()[0];
-  return `/h/planner?view=agenda${first ? `&d=${first}` : ''}&scope=p:${projectId}`;
+  return `/app/planner?view=agenda${first ? `&d=${first}` : ''}&scope=p:${projectId}`;
 }
 
 /**
@@ -1048,5 +1048,5 @@ export function statusWord(status: string, locale: Locale): string {
  * arrival), in whatever drawing the person opens it in.
  */
 export function linePlannerHref(lineId: string): string {
-  return `/h/planner?scope=l:${lineId}`;
+  return `/app/planner?scope=l:${lineId}`;
 }

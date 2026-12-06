@@ -156,8 +156,8 @@ describe('what each chip offers', () => {
 
 describe('links', () => {
   it('a chip keeps the scope and drops the panel filters', () => {
-    expect(chipHref('press', q('scope=s:x&turno=nuestro&etiqueta=sales'))).toBe('/h/conversations?scope=s%3Ax&etiqueta=press');
-    expect(chipHref(ALL, q('etiqueta=press&relacion=talking'))).toBe('/h/conversations');
+    expect(chipHref('press', q('scope=s:x&turno=nuestro&etiqueta=sales'))).toBe('/app/conversations?scope=s%3Ax&etiqueta=press');
+    expect(chipHref(ALL, q('etiqueta=press&relacion=talking'))).toBe('/app/conversations');
   });
 });
 

@@ -130,7 +130,7 @@ const CreateSchema = v.object({
   conversation_id: v.optional(v.nullable(v.pipe(v.string(), v.uuid()))),
   /**
    * Dónde nace el trato. Antes no se aceptaba y la RPC ponía `confirmed` por
-   * defecto, así que Hour no sabía registrar una negociación — solo un trato
+   * defecto, así que Zerø Tour no sabía registrar una negociación — solo un trato
    * ya cerrado (ADR-087, 20260829140000). El default pasa a `proposed`: lo
    * normal es que un bolo empiece siendo una conversación.
    * La lista la sujeta también la base; esto da el 400 antes de la red.

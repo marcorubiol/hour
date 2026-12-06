@@ -42,7 +42,7 @@
 
   const locale = appLocale();
   const queryClient = useQueryClient();
-  // The shell's pins (absent outside `/h`, e.g. in a component test).
+  // The shell's pins (absent outside `/app`, e.g. in a component test).
   const pins = usePins() as ReturnType<typeof usePins> | undefined;
   const scopes = useScopes() as ReturnType<typeof useScopes> | undefined;
 
@@ -66,7 +66,7 @@
     })),
   );
   let orgRecent = $derived(($orgMerges.data?.recent ?? []).filter((m) => undoOpen(m.merged_at)));
-  const orgHref = (slug: string) => `/h/${workspace.slug}/organization/${encodeURIComponent(slug)}`;
+  const orgHref = (slug: string) => `/app/${workspace.slug}/organization/${encodeURIComponent(slug)}`;
 
   async function undoOrg(id: string, name: string) {
     try {
@@ -106,7 +106,7 @@
   let unmerged = $derived($merges.data?.unmerged ?? []);
   let recent = $derived(($merges.data?.recent ?? []).filter((m) => undoOpen(m.merged_at)));
 
-  const personHref = (slug: string) => `/h/${workspace.slug}/person/${encodeURIComponent(slug)}`;
+  const personHref = (slug: string) => `/app/${workspace.slug}/person/${encodeURIComponent(slug)}`;
 
   // ── Unir: the dialog of phase 2, with both files chosen ────────────────
   let dialogOpen = $state(false);

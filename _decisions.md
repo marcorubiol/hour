@@ -11399,3 +11399,38 @@ desde la hoja del chat, así que se quedó como fila al final del papel.
    si existe, la conversación con la sala. El hilo con la sala deja el papel. Enmienda ADR-344 § 8.
 
 **Cómo se revierte.** ADR-344 § 2 vuelve a subrayar; el commit de las pestañas sobre la hoja del chat.
+
+
+## [2026-12-05] ADR-346 · Hour pasa a Zerø Tour con un corte limpio
+
+**Contexto.** Marco aprobó el renombrado completo de Hour a **Zerø Tour** el 05-12. El producto está en uso interno;
+se prefiere un solo contrato operativo a conservar compatibilidad de rutas, sesiones, almacenamiento e integraciones.
+La ejecución en producción es un paso del coordinador, separado de preparar y verificar la rama.
+
+**Decisión.**
+1. Marca visible «Zerø Tour». Paquete y repositorio destino `zero-tour`; Workers `zerotour-web`, `zerotour-collab` y
+   `zerotour-caldav-probe`; R2 `zerotour-media` y `zerotour-backups`; Supabase local `zerotour-dev` y `zerotour-suites`.
+   La ref de Supabase Cloud no cambia por el renombrado.
+2. El árbol autenticado `/h/` pasa a `/app/`, sin redirects ni fallback del prefijo anterior. Se actualizan enlaces,
+   emails, calendarios, manifest, shell del service worker, arranque y pruebas.
+3. `PUBLIC_APP_ORIGIN` declara el origen vivo: provisional `https://appzerotour.zerosense.studio`, definitivo
+   `https://app.zerotour.studio`. Mailout permite `MAILOUT_LINK_ORIGIN`, con fallback a esa variable y al origen
+   definitivo. El namespace de UID ICS/CalDAV es siempre `zerotour.studio`, independiente del hostname de la app.
+4. Sesiones `zt_*`; almacenamiento, IndexedDB, cachés, headers internos y AAD bajo `zerotour`. Sin lectura dual.
+   Marco desconecta buzones y calendarios con el código anterior y los vuelve a conectar tras el corte. La forma
+   persistida del dispositivo cambia y `CACHE_SCHEMA` sube una unidad (64 a 65).
+5. Una migración nueva renombra `calendar_connection.hour_calendar_id` a `managed_calendar_id`, actualiza las RPC,
+   el GUC de fusión, los prefijos de envíos/público y los datos/textos vivos. Al cambiar parámetros de RPC se elimina
+   antes su firma exacta anterior para no crear sobrecargas. Migraciones aplicadas, ADR y CHANGELOG anteriores y
+   `build/archive/` siguen intactos.
+6. `HourMark` pasa a `SystemMark` (`.zmark`), símbolo monolínea `ø` provisional y PNG PWA regenerados del SVG.
+   `BrandMark` muestra «Zerø Tour» en Newsreader italic. El isotipo definitivo se diseña por separado: no bloquea el corte.
+
+**Ejecución.** `build/runbooks/rebrand-zero-tour.md`: puerta local, backup, recursos y secretos nuevos, plan, apply,
+deploy agrupado collab/web y humo de solo lectura. El cambio no renombra automáticamente Workers, buckets, secretos,
+URLs de proveedores, tenants SES ni usuarios hospedados. El coordinador verifica y deja evidencia de cada paso.
+
+**Cómo se revierte.** Antes del corte, revertir los commits de identidad. Después, no volver solo el Worker: la
+columna/RPC y el AAD son incompatibles. Detener escrituras y preparar una corrección hacia delante o un rollback
+coordinado de schema, Workers, dominios e integraciones; conservar el backup previo y no restaurar ni borrar datos
+sin el gate de la operación.

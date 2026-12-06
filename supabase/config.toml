@@ -2,7 +2,7 @@
 # https://supabase.com/docs/guides/local-development/cli/config
 # A string used to distinguish different Supabase projects on the same host. Defaults to the
 # working directory name when running `supabase init`.
-project_id = "hour-phase0"
+project_id = "zerotour-dev"
 
 [api]
 enabled = true
@@ -387,7 +387,7 @@ deno_version = 2
 
 [analytics]
 # The local log collector mounts the Docker socket and is incompatible with
-# Colima's macOS socket path. Hour's schema/app verification does not depend on
+# Colima's macOS socket path. Zerø Tour's schema/app verification does not depend on
 # local Logflare, so keep it off to make `supabase start` reproducible here.
 enabled = false
 port = 54327

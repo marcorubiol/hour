@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   /**
    * Candidate dates poll dialog (Doodle/When2meet integrated + revocable public link).
    *
@@ -172,7 +174,7 @@
     try {
       const res = await mutateJSON<{ public_token: string }>('POST', `/api/polls/${pollId}/link`, {});
       if (!res?.public_token) return;
-      const url = `${location.origin}${publicPollPath(res.public_token)}`;
+      const url = `${appOrigin(publicEnv)}${publicPollPath(res.public_token)}`;
       freshLinks = { ...freshLinks, [pollId]: url };
       await queryClient.invalidateQueries({ queryKey: ['polls'] });
       const copied = await copyText(url);
@@ -284,7 +286,7 @@
       });
       await queryClient.invalidateQueries({ queryKey: ['polls'] });
       if (res?.public_token && res.poll?.id) {
-        const url = `${location.origin}${publicPollPath(res.public_token)}`;
+        const url = `${appOrigin(publicEnv)}${publicPollPath(res.public_token)}`;
         freshLinks = { ...freshLinks, [res.poll.id]: url };
         const copied = await copyText(url);
         addToast({

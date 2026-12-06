@@ -1,6 +1,6 @@
 /**
  * GET /api/maps/place?workspace_id=uuid&refs=google:ChIJ…,…&lang=es — the
- * fresh name, address and link of the places on screen whose words Hour may
+ * fresh name, address and link of the places on screen whose words Zerø Tour may
  * not keep (ADR-293): today, Google's (only the `place_id` is kept, its
  * terms). Each provider answers its own (`$lib/server/place-providers`);
  * Google's through Place Details, cached 30 min in the Worker, a quota ticket

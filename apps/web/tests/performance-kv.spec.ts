@@ -24,7 +24,7 @@ test.describe('performance production lines', () => {
 
   test('add → reload → edit → remove a hospitality line', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/playwright/performance/zzz-e2e-1');
+    await page.goto('/app/playwright/performance/zzz-e2e-1');
     await waitForLoaded(page);
     await openDetails(page);
 

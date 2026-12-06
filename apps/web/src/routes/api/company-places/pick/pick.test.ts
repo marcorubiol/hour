@@ -7,7 +7,7 @@ const base = { workspace_id: WS, day: '2026-11-28', visit_at: '2026-11-28T13:00:
 
 function event(body: unknown) {
   return {
-    request: new Request('https://hour.test/api/company-places/pick', {
+    request: new Request('https://zerotour.test/api/company-places/pick', {
       method: 'POST',
       headers: { authorization: `Bearer ${JWT}`, 'content-type': 'application/json' },
       body: JSON.stringify(body),

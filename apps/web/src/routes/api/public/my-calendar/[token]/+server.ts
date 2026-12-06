@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * GET /api/public/my-calendar/:token — personal cross-workspace `.ics` feed
  * (ADR-241 Fase 1).
@@ -42,13 +43,13 @@ export const GET: RequestHandler = async ({ params, platform, url, request }) =>
 
     const ics = buildPersonalCalendar(feed, new Date(), {
       locale: feedLocale(url, feed.locale, request.headers.get('accept-language')),
-      origin: url.origin,
+      origin: appOrigin(platform?.env),
     });
     return new Response(ics, {
       status: 200,
       headers: {
         'content-type': 'text/calendar; charset=utf-8',
-        'content-disposition': 'inline; filename="hour.ics"',
+        'content-disposition': 'inline; filename="zerotour.ics"',
         'cache-control': 'no-store',
       },
     });

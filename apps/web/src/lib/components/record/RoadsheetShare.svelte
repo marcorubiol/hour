@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   import { crewRoleWord } from '$lib/crew-role';
   /**
    * The sharing of a performance's road sheet (ADR-047, ADR-163, ADR-183):
@@ -226,7 +228,7 @@
 
   async function copyShare(share: Pick<Share, 'token' | 'role'>): Promise<void> {
     addToast(
-      (await copyText(`${location.origin}${publicSheetPath(share.token, share.role)}`))
+      (await copyText(`${appOrigin(publicEnv)}${publicSheetPath(share.token, share.role)}`))
         ? { tone: 'success', message: t('roadsheet.link_copied', locale) }
         : { tone: 'danger', message: t('roadsheet.link_copy_failed', locale) },
     );

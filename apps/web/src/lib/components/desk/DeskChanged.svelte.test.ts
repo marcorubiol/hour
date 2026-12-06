@@ -71,8 +71,8 @@ describe('DeskChanged', () => {
 
     const links = screen.getAllByRole('link');
     const hrefs = links.map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain('/h/books?scope=p:proj-1#bolo-bolo-1');
-    expect(hrefs).toContain('/h/books?scope=p:proj-2#bolo-bolo-2');
-    expect(hrefs).toContain('/h/books?scope=p:proj-3#bolo-bolo-3');
+    expect(hrefs).toContain('/app/books?scope=p:proj-1#bolo-bolo-1');
+    expect(hrefs).toContain('/app/books?scope=p:proj-2#bolo-bolo-2');
+    expect(hrefs).toContain('/app/books?scope=p:proj-3#bolo-bolo-3');
   });
 });

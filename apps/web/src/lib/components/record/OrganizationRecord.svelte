@@ -132,7 +132,7 @@
         );
         return {
           key: c.id,
-          href: `/h/${workspaceSlug}/conversation/${c.id}`,
+          href: `/app/${workspaceSlug}/conversation/${c.id}`,
           title: c.project?.name ?? t('conversations.conversation', locale),
           mark: c.project
             ? { kind: 'project' as const, accent: accentVarFor(c.project), initials: c.project.initials }
@@ -149,7 +149,7 @@
                 {
                   locale,
                   voice: tradeFor(workspaceSlug),
-                  href: b.performance_slug ? `/h/${workspaceSlug}/performance/${b.performance_slug}` : null,
+                  href: b.performance_slug ? `/app/${workspaceSlug}/performance/${b.performance_slug}` : null,
                   // The room, when it is not the organization's own name.
                   where: b.venue_name && b.venue_name !== orgName ? b.venue_name : null,
                 },
@@ -208,7 +208,7 @@
           ? t('organization.missing_step_due_in', locale, { project })
           : t('record.missing_step_due', locale),
         meta: relativeContactDate(m.day, locale),
-        verbs: [{ label: t('record.verb_open', locale), href: `/h/${workspaceSlug}/conversation/${m.conversationId}` }],
+        verbs: [{ label: t('record.verb_open', locale), href: `/app/${workspaceSlug}/conversation/${m.conversationId}` }],
       };
     });
   });
@@ -351,7 +351,7 @@
   function showOrg(orgSlug: string) {
     if (orgSlug === slug) return;
     if (inPeek) openPeek({ kind: 'organization', ws: workspaceSlug, slug: orgSlug });
-    else void goto(`/h/${workspaceSlug}/organization/${encodeURIComponent(orgSlug)}`, { replaceState: true });
+    else void goto(`/app/${workspaceSlug}/organization/${encodeURIComponent(orgSlug)}`, { replaceState: true });
   }
 
   async function undoMerge(mergeId: string, name: string) {
@@ -481,7 +481,7 @@
         <ul class="organization__rows" role="list">
           {#each file.venues as v (v.id)}
             <li>
-              <a class="organization__row-name" href={`/h/${workspaceSlug}/venue/${encodeURIComponent(v.slug ?? v.id)}`}>{v.name}</a>
+              <a class="organization__row-name" href={`/app/${workspaceSlug}/venue/${encodeURIComponent(v.slug ?? v.id)}`}>{v.name}</a>
               <span class="organization__row-main">{v.city ?? ''}</span>
             </li>
           {/each}
@@ -495,7 +495,7 @@
         <ul class="organization__rows" role="list" data-testid="organization-contacts">
           {#each contacts as c (c.personId)}
             <li class:organization__gone={c.until !== null}>
-              <a class="organization__row-name" href={`/h/${workspaceSlug}/person/${encodeURIComponent(c.slug)}`}>{c.name}</a>
+              <a class="organization__row-name" href={`/app/${workspaceSlug}/person/${encodeURIComponent(c.slug)}`}>{c.name}</a>
               <span class="organization__row-main">
                 {c.role ?? ''}{#if c.until}{c.role ? ' · ' : ''}{t('organization.contact_until', locale, { date: dayMonthYear(c.until) })}{/if}
               </span>

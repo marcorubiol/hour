@@ -170,7 +170,7 @@ export function boardLines(
     return { key: personKey(id), kind: 'person', id, name: fullName(id), word: '', project: null, ids: h?.ids ?? new Set(), days: sortedDays(h?.days) };
   });
   /* A PERSON BY THEIR FIRST NAME, as a company says it, unless two lines
-     share it: then both by their whole name (never an initial, Hour does
+     share it: then both by their whole name (never an initial, Zerø Tour does
      not abbreviate; what does not fit fades). */
   const first = (n: string) => n.trim().split(/\s+/)[0] ?? n;
   const count = new Map<string, number>();

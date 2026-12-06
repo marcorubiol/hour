@@ -4,7 +4,7 @@
 > construir (`_tasks.md`, «Rediseño de la lista de Conversations», drop 13-10, y la línea de dashboards que lo absorbe).
 > Fuentes: `_context.md`; `build/structure-model.md`; `_decisions.md` ADR-102, 115, 117, 118, 120, 124, 126, 128, 134,
 > 135, 138, 139, 140; `build/plans/2026-10-19-conversations-tags.md`; `apps/web/src` y `supabase/migrations/` en
-> `origin/main` (`ad7a9cc6`): `routes/h/conversations/+page.svelte`, `ConversationTable.svelte`,
+> `origin/main` (`ad7a9cc6`): `routes/app/conversations/+page.svelte`, `ConversationTable.svelte`,
 > `ConversationFeed.svelte`, `FeedLine.svelte`, `ConversationOverview.svelte`, `routes/api/conversations/+server.ts`,
 > `$lib/server/conversation-overview.ts`, `$lib/calm.ts`, `20261021100000_conversation_feed.sql`,
 > `20261020100000_conversation_relation.sql`; revisiones fuera de git `build/coordination/review-conversations/`
@@ -45,7 +45,7 @@ de fondo, más que cualquier columna.
 ciudad de la persona, si no la de la organización) · `Estado` (la relación derivada; menú con «no esta vez» y «apuntar
 contacto») · `Turno` («te toca · hace 2 días», «seguimiento · 24 oct», «les toca · …») · `Último contacto` (abre el
 historial) · `Próximo paso` (fecha y nota; abre el diálogo). Encima, un conmutador «Por conversación · Por contacto»
-guardado en `localStorage` (`hour:conversations:view`), que agrupa por persona.
+guardado en `localStorage` (`zerotour:conversations:view`), que agrupa por persona.
 
 ### 1.3 Lo que la lista no tiene
 

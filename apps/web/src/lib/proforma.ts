@@ -187,7 +187,7 @@ export function issuerFixHref(doc: Pick<ProformaDocument, 'issuer' | 'workspace_
   if (!doc.workspace_slug || doc.status !== 'draft') return null;
   if (doc.issuer.state === 'hidden') return null;
   if (doc.issuer.state === 'ok' && missingFields(doc.issuer).length === 0) return null;
-  return `/h/${encodeURIComponent(doc.workspace_slug)}/settings?section=space#fiscal`;
+  return `/app/${encodeURIComponent(doc.workspace_slug)}/settings?section=space#fiscal`;
 }
 
 /** Taxes in the order the document keeps them. */
@@ -245,7 +245,7 @@ export function partyCountry(party: Pick<ProformaParty, 'fiscal'>, fallback: str
  * The client is a business in ANOTHER EU country: the invoice goes without
  * Spanish VAT and with the reverse-charge mention (art. 69.Uno.1 LIVA, art.
  * 196 Directive 2006/112/EC), and both VAT IDs print. False when either
- * country is unknown: Hour never guesses a tax regime.
+ * country is unknown: Zerø Tour never guesses a tax regime.
  */
 export function isIntraEu(doc: Pick<ProformaDocument, 'issuer' | 'payer' | 'country'>): boolean {
   const from = partyCountry(doc.issuer, doc.country);

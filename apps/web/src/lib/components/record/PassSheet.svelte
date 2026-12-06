@@ -59,7 +59,7 @@
     late?: Snippet;
     /** The visually hidden h1. Off where the page already has one (the operator's head). */
     heading?: boolean;
-    /** The reader's language: whoever is looking (operator) or the browser's if Hour speaks it. */
+    /** The reader's language: whoever is looking (operator) or the browser's if Zerø Tour speaks it. */
     locale?: Locale;
   } = $props();
 

@@ -24,14 +24,14 @@ import {
  * - conversación privada: solo te la marcas a ti, y quien la marcó la sigue
  *   viendo; con el ajuste del espacio en «privadas», una nueva nace privada de
  *   quien la crea, y solo un admin cambia ese ajuste;
- * - la firma de Hour de un buzón la edita quien lo gestiona.
+ * - la firma de Zerø Tour de un buzón la edita quien lo gestiona.
  *
  * El texto cifrado de las pruebas es falso (`v1.zzz.zzz`): nunca se descifra.
  * Fixture: `playwright`, conversación propia en `zzz-difusion`. Nunca toca
  * `muk-cia`. Va rojo contra un origen sin `20261011200000`.
  */
 const FAKE_SEALED = 'v1.zzzzzzzzzzzzzzzz.zzzzzzzzzzzzzzzzzzzz';
-const FIXTURE_EMAIL = 'zzz-rls-mail@hour.test';
+const FIXTURE_EMAIL = 'zzz-rls-mail@zerotour.test';
 const NOWHERE = '00000000-0000-4000-8000-000000000000';
 
 const one = <T>(data: T | T[] | null): T | undefined =>
@@ -81,7 +81,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
       p_workspace_id: workspaceId,
       p_scope: 'personal',
       p_provider: 'google',
-      p_address: 'zzz@hour.test',
+      p_address: 'zzz@zerotour.test',
       p_refresh_token_ciphertext: FAKE_SEALED,
     });
     expect(c.status).toBeGreaterThanOrEqual(400);
@@ -92,7 +92,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
       p_workspace_id: workspaceId,
       p_scope: 'personal',
       p_provider: 'google',
-      p_address: 'ZZZ-RLS-Personal@hour.test',
+      p_address: 'ZZZ-RLS-Personal@zerotour.test',
       p_refresh_token_ciphertext: FAKE_SEALED,
     });
     expect(c.status).toBe(200);
@@ -101,7 +101,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
       p_workspace_id: workspaceId,
       p_scope: 'personal',
       p_provider: 'google',
-      p_address: 'zzz-rls-personal@hour.test',
+      p_address: 'zzz-rls-personal@zerotour.test',
       p_refresh_token_ciphertext: FAKE_SEALED,
     });
     expect(String(again.data)).toBe(personalId);
@@ -111,7 +111,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
       jwt,
       new URLSearchParams({ select: 'id,address,owner_user_id', id: `eq.${personalId}` }),
     );
-    expect(r.rows[0]).toMatchObject({ address: 'zzz-rls-personal@hour.test', owner_user_id: me });
+    expect(r.rows[0]).toMatchObject({ address: 'zzz-rls-personal@zerotour.test', owner_user_id: me });
   });
 
   test('the encrypted token, the cursor and the lease do not exist for authenticated', async () => {
@@ -126,7 +126,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
       workspace_id: workspaceId,
       scope: 'workspace',
       provider: 'google',
-      address: 'zzz-direct@hour.test',
+      address: 'zzz-direct@zerotour.test',
       refresh_token_ciphertext: FAKE_SEALED,
     });
     expect(ins.status).toBeGreaterThanOrEqual(400);
@@ -171,7 +171,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
         p_workspace_id: workspaceId,
         p_scope: 'workspace',
         p_provider: 'google',
-        p_address: 'zzz-rls-shared@hour.test',
+        p_address: 'zzz-rls-shared@zerotour.test',
         p_refresh_token_ciphertext: FAKE_SEALED,
       });
       expect(shared.status).toBe(403);
@@ -228,7 +228,7 @@ describe.skipIf(!envReady())('mail_account and private conversations (ADR-099)',
     expect(back.rows[0]?.private_to).toBeNull();
   });
 
-  test('the Hour signature of a mailbox: its manager sets it, nobody else', async () => {
+  test('the Zerø Tour signature of a mailbox: its manager sets it, nobody else', async () => {
     const ok = await pgRpc('set_mail_signature', jwt, { p_account_id: personalId, p_signature: ' ZZZ firma ' });
     expect(ok.status).toBeLessThan(300);
     const r = await pgGet<{ signature: string }>('mail_account', jwt, new URLSearchParams({ select: 'signature', id: `eq.${personalId}` }));

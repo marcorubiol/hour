@@ -47,7 +47,7 @@
 
   let token = $derived(page.params.token ?? '');
 
-  /** An anonymous reader: the browser's language if Hour speaks it (ca, es,
+  /** An anonymous reader: the browser's language if Zerø Tour speaks it (ca, es,
       en, fr), else English. That is exactly `appLocale()`. */
   const locale = appLocale();
 

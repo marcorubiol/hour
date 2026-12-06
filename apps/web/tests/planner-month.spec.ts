@@ -22,7 +22,7 @@ const PROJECT = '019f21d2-7482-77e6-9ad9-27d881cff305';
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Madrid' });
 
 async function open(page: Page, query = '') {
-  await page.goto(`/h/planner?scope=${SPACE}${query}`);
+  await page.goto(`/app/planner?scope=${SPACE}${query}`);
   await waitForLoaded(page);
 }
 
@@ -145,14 +145,14 @@ test.describe('the month (ADR-209)', () => {
   });
 
   test('«WHO’S OUT» IS OFF UNTIL ASKED, AND REMEMBERED ON THE DEVICE (tarea 165)', async ({ page }) => {
-    await page.addInitScript(() => localStorage.removeItem('hour:planner:who-out'));
+    await page.addInitScript(() => localStorage.removeItem('zerotour:planner:who-out'));
     await open(page, '&view=month');
     const who = page.getByTestId('month-who-out');
     await expect(who).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('month-bar-absence')).toHaveCount(0);
     await who.click();
     await expect(who).toHaveAttribute('aria-pressed', 'true');
-    expect(await page.evaluate(() => localStorage.getItem('hour:planner:who-out'))).toBe('on');
+    expect(await page.evaluate(() => localStorage.getItem('zerotour:planner:who-out'))).toBe('on');
     await who.click();
     await expect(who).toHaveAttribute('aria-pressed', 'false');
     await expect(page.getByTestId('month-bar-absence')).toHaveCount(0);

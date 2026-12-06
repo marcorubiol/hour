@@ -80,7 +80,7 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
 
   test('apuntar a mano → confirmación al simulador → también apuntada → añadir a un borrador', async ({ page }) => {
     test.setTimeout(120_000);
-    await page.goto('/h/conversations?view=envios');
+    await page.goto('/app/conversations?view=envios');
     await waitForLoaded(page);
 
     const workspaces = await api<{ items: { id: string; slug: string }[] }>(page, 'GET', '/api/workspaces');
@@ -97,7 +97,7 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
       lists.push(listB);
 
       // ── 101 en la página de la lista: «Apuntar a alguien» ──
-      await page.goto(`/h/playwright/audience/${listA}`);
+      await page.goto(`/app/playwright/audience/${listA}`);
       await expect(page.getByTestId('audience-list')).toContainText(LIST_A, { timeout: 15_000 });
       await page.getByRole('button', { name: /Add someone|Apuntar a alguien|Apuntar algú|Inscrire quelqu'un/ }).click();
       const add = page.getByRole('dialog');
@@ -122,7 +122,7 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
       expect(again.data.outcome).toBe('recent');
 
       // ── 101 desde Público, en la ficha del espectáculo (ADR-269): «Apuntar» en la fila de la otra lista ──
-      await page.goto('/h/playwright/project/zzz-e2e-collab#publico');
+      await page.goto('/app/playwright/project/zzz-e2e-collab#publico');
       await waitForLoaded(page);
       const panel = page.getByTestId('audience-panel');
       await panel
@@ -134,7 +134,7 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
       await expect(page.getByRole('dialog')).toBeHidden({ timeout: 15_000 });
 
       // ── 103: «También está apuntada a» en su ficha de la lista A ──
-      await page.goto(`/h/playwright/audience/${listA}`);
+      await page.goto(`/app/playwright/audience/${listA}`);
       await page.getByTestId('audience-people').getByRole('button', { name: new RegExp(PERSON.replace(/[.+]/g, '\\$&')) }).click();
       const also = page.getByRole('dialog').getByTestId('audience-also');
       await expect(also).toContainText(LIST_B, { timeout: 15_000 });
@@ -151,7 +151,7 @@ test.describe('audience: by hand and existing drafts (simulated)', () => {
       await expect(option).toHaveCount(1, { timeout: 15_000 });
       await option.check({ force: true });
       await page.getByRole('dialog').getByRole('button', { name: /Add the list|Añadir la lista|Afegir la llista|Ajouter la liste/ }).click();
-      await page.waitForURL(new RegExp(`/h/playwright/mailout/${mailoutId}$`), { timeout: 15_000 });
+      await page.waitForURL(new RegExp(`/app/playwright/mailout/${mailoutId}$`), { timeout: 15_000 });
       const detail = await api<{ mailout: { audience_id: string | null } }>(page, 'GET', `/api/mailout/${mailoutId}`);
       expect(detail.data.mailout.audience_id).toBe(listA);
     } finally {

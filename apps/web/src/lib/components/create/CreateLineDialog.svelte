@@ -120,7 +120,7 @@
       const projSlug = projects.find((p) => p.id === line.project_id)?.slug;
       close();
       if (wsSlug && projSlug && line.slug) {
-        await goto(`/h/${wsSlug}/project/${projSlug}/line/${line.slug}`);
+        await goto(`/app/${wsSlug}/project/${projSlug}/line/${line.slug}`);
       }
     },
     onError: (err) => {

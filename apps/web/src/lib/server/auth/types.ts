@@ -1,5 +1,5 @@
 /**
- * The shapes of Hour's auth interface (ADR-318). Nothing here names the
+ * The shapes of Zerø Tour's auth interface (ADR-318). Nothing here names the
  * provider: a route sees a `SessionUser` and a `TokenGrant`, never the
  * provider's own user object (Supabase's `user_metadata` stays in
  * `./supabase.ts`).

@@ -35,7 +35,7 @@ export function stepsDueBand(
       id: `step_${m.conversationId}`,
       text: who ? t('record.missing_step_due_of', locale, { who }) : t('record.missing_step_due', locale),
       meta: relativeContactDate(m.day, locale),
-      verbs: [{ label: t('record.verb_open', locale), href: `/h/${opts.workspaceSlug}/conversation/${m.conversationId}` }],
+      verbs: [{ label: t('record.verb_open', locale), href: `/app/${opts.workspaceSlug}/conversation/${m.conversationId}` }],
     };
   });
 }

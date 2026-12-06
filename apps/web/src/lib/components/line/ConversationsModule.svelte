@@ -208,7 +208,7 @@
       }),
     onSuccess: (r) => {
       void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
-      if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
+      if (r) void goto(`/app/${r.workspace_slug}/mailout/${r.id}`);
     },
     onError: (err) => {
       addToast({
@@ -230,7 +230,7 @@
       void queryClient.invalidateQueries({ queryKey: ['mailout-list'] });
       const n = (r?.left_out?.firm ?? 0) + (r?.left_out?.not_now ?? 0);
       if (n > 0) addToast({ tone: 'info', message: t(n === 1 ? 'mailout.left_out_one' : 'mailout.left_out', locale, { n }) });
-      if (r) void goto(`/h/${r.workspace_slug}/mailout/${r.id}`);
+      if (r) void goto(`/app/${r.workspace_slug}/mailout/${r.id}`);
     },
     onError: (err) => {
       addToast({
@@ -276,8 +276,8 @@
       onpage={(p) => (listPage = p)}
       onexit={leavePicking}
       onchange={refresh}
-      personBase={`/h/${workspaceSlug}/person`}
-      conversationHref={(item) => `/h/${workspaceSlug}/conversation/${item.id}`}
+      personBase={`/app/${workspaceSlug}/person`}
+      conversationHref={(item) => `/app/${workspaceSlug}/conversation/${item.id}`}
     />
     {#if picking}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->

@@ -6,7 +6,7 @@
    * has yet is made with them. POST /api/persons (`create_workspace_person`,
    * ADR-107: the same email in the space is the same person), then their file.
    *
-   * Mounted once by the /h shell, opened through the creation store.
+   * Mounted once by the /app shell, opened through the creation store.
    */
   import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
   import { ownedStore } from '$lib/owned-store.svelte';
@@ -118,7 +118,7 @@
       if (!organized) addToast({ tone: 'warning', message: t('directory.person_unorganized', locale) });
       const ws = workspaces.find((w) => w.id === person.workspace_id)?.slug;
       open = false;
-      if (ws) await goto(`/h/${ws}/person/${person.slug}`);
+      if (ws) await goto(`/app/${ws}/person/${person.slug}`);
     },
     onError: (err) => {
       addToast({

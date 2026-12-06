@@ -56,8 +56,8 @@ describe('defaultCreateDay', () => {
 
 describe('plannerDayHref', () => {
   it('names the view and the day', () => {
-    expect(plannerDayHref('agenda', '2026-10-14')).toBe('/h/planner?view=agenda&d=2026-10-14');
-    expect(plannerDayHref('day', '2026-10-14')).toBe('/h/planner?view=day&d=2026-10-14');
+    expect(plannerDayHref('agenda', '2026-10-14')).toBe('/app/planner?view=agenda&d=2026-10-14');
+    expect(plannerDayHref('day', '2026-10-14')).toBe('/app/planner?view=day&d=2026-10-14');
   });
 });
 
@@ -1456,6 +1456,6 @@ describe('dueOption (ADR-165 § 2)', () => {
 
 describe('linePlannerHref (tarea 135)', () => {
   it('opens the Planner pinned to the line, by its id', () => {
-    expect(linePlannerHref('l1')).toBe('/h/planner?scope=l:l1');
+    expect(linePlannerHref('l1')).toBe('/app/planner?scope=l:l1');
   });
 });

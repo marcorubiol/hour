@@ -4,9 +4,9 @@
  * ADR-100 § 6, ADR-104, ADR-105).
  *
  * Tres cosas en una pantalla, con el molde de las etiquetas (ADR-138 fase 4):
- * - el vocabulario: las estándar de Hour y las propias, renombrar, apagar,
+ * - el vocabulario: las estándar de Zerø Tour y las propias, renombrar, apagar,
  *   ordenar, crear una propia con los niveles donde existe;
- * - qué da cada paquete (Mínim, Equip, Coordinació, Direcció): fijo de Hour,
+ * - qué da cada paquete (Mínim, Equip, Coordinació, Direcció): fijo de Zerø Tour,
  *   solo se lee;
  * - los ajustes por persona: la faceta que una membresía tiene de más o de
  *   menos que su paquete, dada a mano (`set_membership_facet`).
@@ -99,7 +99,7 @@ export interface FacetsPayload {
 export interface SettingsFacet {
   id: string;
   key: string;
-  /** De Hour (se renombra en el espacio) o propia (lleva su nombre). */
+  /** De Zerø Tour (se renombra en el espacio) o propia (lleva su nombre). */
   standard: boolean;
   label: string | null;
   labels: Record<string, string>;
@@ -135,7 +135,7 @@ export function settingsFacets(
     .sort((a, b) => a.sort - b.sort || a.key.localeCompare(b.key));
 }
 
-/** El nombre de una faceta: el del espacio en tu idioma, el suyo, o la palabra de Hour. */
+/** El nombre de una faceta: el del espacio en tu idioma, el suyo, o la palabra de Zerø Tour. */
 export function facetLabel(f: Pick<SettingsFacet, 'key' | 'label' | 'labels'>, locale: Locale): string {
   return facetName({ facet_key: f.key, label: f.label, labels: f.labels }, locale);
 }
@@ -185,7 +185,7 @@ export interface PresetSummary {
   facets: { facet: SettingsFacet; verb: AccessVerb }[];
 }
 
-/** Los paquetes de Hour sobre las facetas estándar del espacio, en su orden. */
+/** Los paquetes de Zerø Tour sobre las facetas estándar del espacio, en su orden. */
 export function presetSummaries(
   presets: readonly PresetRow[],
   presetFacets: readonly PresetFacetRow[],

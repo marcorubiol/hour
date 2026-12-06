@@ -130,12 +130,12 @@ test.describe('sheet mirror', () => {
 
   test('the venue shows the project with its bolo and fee; the project mirrors it', async ({ page }) => {
     test.setTimeout(90_000);
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     const owned = await ownRows(page);
-    const href = `/h/playwright/conversation/${owned.conversationId}`;
+    const href = `/app/playwright/conversation/${owned.conversationId}`;
 
     // 1. The organization's record.
-    await page.goto(`/h/playwright/organization/${encodeURIComponent(owned.orgSlug)}`);
+    await page.goto(`/app/playwright/organization/${encodeURIComponent(owned.orgSlug)}`);
     await waitForLoaded(page);
     const projectRow = page.getByTestId('organization-projects').getByTestId('mirror-row').filter({ hasText: PROJECT });
     await expect(projectRow).toHaveCount(1, { timeout: 15_000 });
@@ -166,7 +166,7 @@ test.describe('sheet mirror', () => {
     await step(today);
     try {
       // 2. The project's record, its mirror.
-      await page.goto(`/h/playwright/project/${PROJECT_SLUG}`);
+      await page.goto(`/app/playwright/project/${PROJECT_SLUG}`);
       await waitForLoaded(page);
       const salaRow = page.getByTestId('project-bolos').getByTestId('mirror-row').filter({ hasText: SALA });
       await expect(salaRow).toHaveCount(1, { timeout: 15_000 });
@@ -179,7 +179,7 @@ test.describe('sheet mirror', () => {
       await expect(chatRow).toContainText(NOTE);
 
       // 3. Hoy: the «Te espera» row is the chat row, the verb on its left.
-      await page.goto('/h/today');
+      await page.goto('/app/today');
       await waitForLoaded(page);
       const waits = page.locator('section.waits');
       const seeAll = waits.getByRole('button', { name: /^See all by day/ });

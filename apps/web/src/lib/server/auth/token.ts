@@ -1,5 +1,5 @@
 /**
- * Reading Hour's access token. The token is a JWT whose `sub` is the user
+ * Reading Zerø Tour's access token. The token is a JWT whose `sub` is the user
  * id: true of Supabase Auth today and of any replacement, because PostgREST
  * and RLS read the same claim (ADR-318).
  */

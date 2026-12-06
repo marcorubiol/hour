@@ -63,8 +63,8 @@ describe('paletteFindRows', () => {
       base,
     );
     expect(rows.contacts).toEqual([
-      { kind: 'contact', token: 'f:person:w1:p1', name: 'Ana Pi', path: 'Sala Beckett', href: '/h/testing/person/ana-pi/' },
-      { kind: 'contact', token: 'f:person:w1:p2', name: 'Bo', path: '', href: '/h/testing/person/bo/' },
+      { kind: 'contact', token: 'f:person:w1:p1', name: 'Ana Pi', path: 'Sala Beckett', href: '/app/testing/person/ana-pi/' },
+      { kind: 'contact', token: 'f:person:w1:p2', name: 'Bo', path: '', href: '/app/testing/person/bo/' },
     ]);
   });
 
@@ -92,11 +92,11 @@ describe('paletteFindRows', () => {
       base,
     );
     expect(rows.organizations.map((r) => r.href)).toEqual([
-      '/h/testing/organization/sala-beckett',
-      '/h/testing/organization/sala-russafa',
-      '/h/testing/organization/sala-co',
+      '/app/testing/organization/sala-beckett',
+      '/app/testing/organization/sala-russafa',
+      '/app/testing/organization/sala-co',
     ]);
-    expect(rows.conversations.map((r) => r.href)).toEqual(['/h/testing/conversation/c1', '/h/testing/conversation/c2']);
+    expect(rows.conversations.map((r) => r.href)).toEqual(['/app/testing/conversation/c1', '/app/testing/conversation/c2']);
   });
 
   test('una conversación sin título no se lista; con proyecto, lo lleva', () => {
@@ -122,7 +122,7 @@ describe('paletteFindRows', () => {
       }),
       { ...base, workspaces: [W1, W2] },
     );
-    expect(rows.contacts.map((r) => [r.name, r.path, r.href])).toEqual([['A', 'mük cia', '/h/muk-cia/person/a/']]);
+    expect(rows.contacts.map((r) => [r.name, r.path, r.href])).toEqual([['A', 'mük cia', '/app/muk-cia/person/a/']]);
   });
 
   test('una sala abre su ficha, por slug o, sin él, por id', () => {
@@ -136,8 +136,8 @@ describe('paletteFindRows', () => {
       base,
     );
     expect(rows.venues).toEqual([
-      { kind: 'venue', token: 'f:venue:v1', name: 'Auditori', path: 'Girona', href: '/h/testing/venue/auditori' },
-      { kind: 'venue', token: 'f:venue:v2', name: 'Nau', path: '', href: '/h/testing/venue/v2' },
+      { kind: 'venue', token: 'f:venue:v1', name: 'Auditori', path: 'Girona', href: '/app/testing/venue/auditori' },
+      { kind: 'venue', token: 'f:venue:v2', name: 'Nau', path: '', href: '/app/testing/venue/v2' },
     ]);
   });
 
@@ -158,7 +158,7 @@ describe('paletteFindRows', () => {
         token: 'f:perf:p1',
         name: 'Auditori',
         path: 'd2026-11-14 · Obra',
-        href: '/h/testing/performance/girona-1',
+        href: '/app/testing/performance/girona-1',
       },
     ]);
   });

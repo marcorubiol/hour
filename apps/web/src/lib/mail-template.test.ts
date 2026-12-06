@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { imageSize, mailHtml, mailTemplate, mailUrl, NO_TEMPLATE, type MailParts } from './mail-template';
 
-const ORIGIN = 'https://hour.test';
+const ORIGIN = 'https://zerotour.test';
 const WS = '20000000-0000-4000-8000-000000000001';
 const LOGO = `/m/ws/${WS}/logo/${'a'.repeat(32)}-480x120.png`;
 const IMAGE = `/m/ws/${WS}/mail/${'b'.repeat(32)}-1200x800.jpg`;
@@ -11,7 +11,7 @@ const parts: MailParts = {
   subject: 'MaMeMi per a Teatre de Salt',
   body: 'Hola, Laia:\n\nUs escrivim per MaMeMi.\nEns parlem?',
   signature: 'MüK Cia\nmamemi.cat',
-  footer: ['MüK Cia · Barcelona', 'Baixa: https://hour.test/u/tok Un clic.'],
+  footer: ['MüK Cia · Barcelona', 'Baixa: https://zerotour.test/u/tok Un clic.'],
 };
 
 const row = {
@@ -61,7 +61,7 @@ describe('la caja del correo', () => {
 
   test('lleva el mismo texto que la versión plana: cuerpo, firma y pie, en orden', () => {
     const text = visibleText(mailHtml(parts, mailTemplate(row, ORIGIN)));
-    const order = ['Hola, Laia:', 'Us escrivim per MaMeMi.', 'Ens parlem?', 'MüK Cia\nmamemi.cat', 'MüK Cia · Barcelona', 'Baixa: https://hour.test/u/tok Un clic.'];
+    const order = ['Hola, Laia:', 'Us escrivim per MaMeMi.', 'Ens parlem?', 'MüK Cia\nmamemi.cat', 'MüK Cia · Barcelona', 'Baixa: https://zerotour.test/u/tok Un clic.'];
     let at = 0;
     for (const piece of order) {
       const i = text.indexOf(piece, at);
@@ -150,7 +150,7 @@ describe('escapes', () => {
     expect(html).not.toContain('"><x');
   });
 
-  test('solo http(s) o rutas de Hour; nada de javascript: ni data:', () => {
+  test('solo http(s) o rutas de Zerø Tour; nada de javascript: ni data:', () => {
     expect(mailUrl('javascript:alert(1)', ORIGIN)).toBeNull();
     expect(mailUrl('data:image/png;base64,AAAA', ORIGIN)).toBeNull();
     expect(mailUrl('//evil.test/x.png', ORIGIN)).toBeNull();
@@ -163,7 +163,7 @@ describe('escapes', () => {
 });
 
 describe('tamaño en el nombre', () => {
-  test('lee el tamaño de una imagen de Hour; sin él, null', () => {
+  test('lee el tamaño de una imagen de Zerø Tour; sin él, null', () => {
     expect(imageSize(IMAGE)).toEqual({ width: 1200, height: 800 });
     expect(imageSize('https://cdn.test/foto.jpg')).toBeNull();
     expect(imageSize(`/m/ws/x/mail/a-0x10.jpg`)).toBeNull();

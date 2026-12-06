@@ -5,10 +5,10 @@
  * or conversations they have no membership in, and that anonymous (no JWT)
  * requests return zero rows regardless. This is the most load-bearing
  * test in the suite — if it ever turns red, the multi-tenant promise of
- * Hour is broken.
+ * Zerø Tour is broken.
  *
  * Fixtures used (no test data created):
- *   - User `playwright@hour.test`:
+ *   - User `playwright@zerotour.test`:
  *     - membership (workspace level): owner of `playwright` ONLY. Until § 31
  *       (2026-10) it was also admin of `muk-cia` and `marco-rubiol`, which
  *       hold real data; its difusión set now lives in `playwright`

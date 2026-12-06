@@ -15,9 +15,9 @@ import { HELP_SEEN } from './help-seen';
 
 const EMAIL = process.env.PW_TEST_EMAIL ?? '';
 const PASSWORD = process.env.PW_TEST_PASSWORD ?? '';
-const DESK = '/h/today?scope=s:playwright';
-const PLANNER = '/h/planner?scope=s:playwright';
-const CONVERSATIONS = '/h/conversations?scope=s:playwright';
+const DESK = '/app/today?scope=s:playwright';
+const PLANNER = '/app/planner?scope=s:playwright';
+const CONVERSATIONS = '/app/conversations?scope=s:playwright';
 
 async function resetHelp(page: Page) {
   const status = await page.evaluate(async () => (await fetch('/api/me/help', { method: 'DELETE' })).status);

@@ -21,7 +21,7 @@
     <span class="also__lead">{t('audience.also', locale)}</span>
     {#each items as a, i (a.audience_id)}
       <span class="also__item">
-        <a href={`/h/${workspaceSlug}/audience/${a.audience_id}`}>{a.name}</a>{#if a.status === 'pending'}
+        <a href={`/app/${workspaceSlug}/audience/${a.audience_id}`}>{a.name}</a>{#if a.status === 'pending'}
           <span class="also__state">({t('audience.also_pending', locale)})</span>{/if}{i < items.length - 1 ? ',' : ''}
       </span>
     {/each}

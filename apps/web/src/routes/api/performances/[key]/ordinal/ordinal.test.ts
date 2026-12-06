@@ -8,7 +8,7 @@ const ID = '0b0b0b0b-0000-4000-8000-000000000047';
 function event() {
   const headers = new Headers({ authorization: `Bearer ${JWT}` });
   return {
-    request: new Request(`https://hour.test/api/performances/${ID}/ordinal`, { headers }),
+    request: new Request(`https://zerotour.test/api/performances/${ID}/ordinal`, { headers }),
     params: { key: ID },
     platform: { env: ENV },
     locals: { requestId: 'req-1' },

@@ -1,6 +1,6 @@
-# Hour — Supabase staging and restore drill
+# Zerø Tour — Supabase staging and restore drill
 
-> **Sin destino desde el 2026-11-30:** `hour-staging` se borró ese día. Los dos workflows siguen en el repo por si
+> **Sin destino desde el 2026-11-30:** el staging hospedado anterior se borró ese día. Los dos workflows siguen en el repo por si
 > vuelve a hacer falta una base hospedada; las suites ya no la necesitan (corren contra una Supabase local,
 > `build/setup.md § 6`).
 
@@ -39,8 +39,8 @@ Create the GitHub environment `staging` and configure:
 | secret | `STAGING_SUPABASE_SERVICE_ROLE_KEY` | staging service-role/secret key |
 | secret | `STAGING_PW_TEST_PASSWORD` | strong synthetic admin password |
 | secret | `STAGING_PW_LIMITED_PASSWORD` | strong synthetic limited password |
-| secret | `RESTORE_PW_TEST_PASSWORD` | password of restored `playwright@hour.test` |
-| secret | `RESTORE_PW_LIMITED_PASSWORD` | password of restored `limited@hour.test` |
+| secret | `RESTORE_PW_TEST_PASSWORD` | password of restored `playwright@zerotour.test` |
+| secret | `RESTORE_PW_LIMITED_PASSWORD` | password of restored `limited@zerotour.test` |
 
 The existing repository secrets `SUPABASE_DB_URL`, `R2_ACCESS_KEY_ID`,
 `R2_SECRET_ACCESS_KEY` and `R2_ENDPOINT` remain the production source and
@@ -115,16 +115,16 @@ below was run.
 These two run records are historical block-1 evidence (114/114 at their exact
 commits). New runs use the expanded 120/120 contract.
 
-Target: `hour-staging`, ref `slccyknqpgmzhyiyclsq`, region `eu-west-1`.
+Historical target (deleted, not a current environment): ref `slccyknqpgmzhyiyclsq`, region `eu-west-1`.
 
 The baseline workflow passed first in
-[run 29761298044](https://github.com/marcorubiol/hour/actions/runs/29761298044):
+[run 29761298044](https://github.com/marcorubiol/zero-tour/actions/runs/29761298044):
 commit `84056f8`, destructive rebuild from committed migrations, Auth Admin
 provisioning, deterministic fixtures, exact fixture shape, RLS 114/114, app
 build and critical-route smoke 2/2. Total duration: 1 minute 56 seconds.
 
 The production-backup restore passed in
-[run 29761775037](https://github.com/marcorubiol/hour/actions/runs/29761775037):
+[run 29761775037](https://github.com/marcorubiol/zero-tour/actions/runs/29761775037):
 
 - source stamp: `2026-07-20T16-01-18Z`;
 - commit: `3d5e2418c2dbe1abe16cc22db8ff2c5f61bc56de`;

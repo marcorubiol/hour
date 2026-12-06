@@ -43,9 +43,9 @@ export function lensOn(lens: Lens): boolean {
   return lens === 'desk' || on.has(lens);
 }
 
-/** A lens's address: its own name, except the home, which lives at /h/today (ADR-220). */
+/** A lens's address: its own name, except the home, which lives at /app/today (ADR-220). */
 export function lensHref(lens: Lens): string {
-  return `/h/${lens === 'desk' ? 'today' : lens}`;
+  return `/app/${lens === 'desk' ? 'today' : lens}`;
 }
 
 /**
@@ -55,8 +55,8 @@ export function lensHref(lens: Lens): string {
  * never disagree on «am I in a section».
  */
 export function routedLensOf(pathname: string): Lens | null {
-  // The home's address is /h/today (ADR-220); its lens keeps the name `desk`.
-  const m = pathname.match(/^\/h\/(today|planner|conversations|books)\/?$/);
+  // The home's address is /app/today (ADR-220); its lens keeps the name `desk`.
+  const m = pathname.match(/^\/app\/(today|planner|conversations|books)\/?$/);
   if (!m) return null;
   return m[1] === 'today' ? 'desk' : (m[1] as Lens);
 }

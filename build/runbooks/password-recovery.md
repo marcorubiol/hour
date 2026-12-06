@@ -20,11 +20,11 @@
 
 ## Configuración en el panel (una vez, Marco)
 
-Proyecto `hour-phase0`, Authentication:
+Proyecto `lqlyorlccnniybezugme`, Authentication:
 
-1. **URL Configuration → Redirect URLs**: añadir `https://hour.zerosense.studio/login*` (y el origen de
+1. **URL Configuration → Redirect URLs**: añadir `https://appzerotour.zerosense.studio/login*` (y el origen de
    `workers.dev` si se usa). Sin esto Supabase ignora el `redirect_to` y manda el enlace a la *Site URL*.
-   Comprobar también que la *Site URL* es `https://hour.zerosense.studio`.
+   Comprobar también que la *Site URL* es `https://appzerotour.zerosense.studio`.
 2. **Email Templates → Reset Password** (recomendado): el enlace del cuerpo pasa a
    ```html
    <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery">Poner una contraseña nueva</a>

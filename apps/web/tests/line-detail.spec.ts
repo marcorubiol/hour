@@ -23,7 +23,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 
 const LINE_NAME = 'ZZZ E2E Modules';
 const CONTACT_NAME = 'ZZZ E2E Line Contact';
-const CONTACT_EMAIL = 'zzz-e2e-line-contact@hour.test';
+const CONTACT_EMAIL = 'zzz-e2e-line-contact@zerotour.test';
 
 /**
  * The session arrives from the shared storageState (tests/auth.setup.ts), so
@@ -34,7 +34,7 @@ const CONTACT_EMAIL = 'zzz-e2e-line-contact@hour.test';
 async function openApp(page: Page) {
   // ADR-067: the Desk is space-less. Any real page will do — this only has
   // to give the context an origin.
-  await page.goto('/h/today');
+  await page.goto('/app/today');
 }
 
 type LineRow = { id: string; slug: string | null; name: string };
@@ -76,7 +76,7 @@ test.describe('line detail: the kind\'s modules', () => {
       await dialog.getByRole('button', { name: /create/i }).click();
       await page.waitForURL(/\/line\//, { timeout: 15_000 });
     } else {
-      await page.goto(`/h/playwright/project/zzz-e2e-collab/line/${line.slug ?? line.id}`);
+      await page.goto(`/app/playwright/project/zzz-e2e-collab/line/${line.slug ?? line.id}`);
       await waitForLoaded(page);
     }
 
@@ -101,7 +101,7 @@ test.describe('line detail: the kind\'s modules', () => {
     await openApp(page);
     const line = await findFixtureLine(page);
     expect(line).not.toBeNull();
-    await page.goto(`/h/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
+    await page.goto(`/app/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
 
     // Crash recovery: soft-delete a leftover fixture conversation.
     await page.evaluate(async ({ email, lineId }) => {
@@ -131,7 +131,7 @@ test.describe('line detail: the kind\'s modules', () => {
     await expect(page.locator('#mod-conversations')).toContainText(CONTACT_NAME, { timeout: 10_000 });
     const missing = page.getByTestId('record-missing');
     await expect(missing).toContainText('Next step overdue', { timeout: 10_000 });
-    await expect(missing.getByRole('link', { name: 'open' }).first()).toHaveAttribute('href', /\/h\/playwright\/conversation\//);
+    await expect(missing.getByRole('link', { name: 'open' }).first()).toHaveAttribute('href', /\/app\/playwright\/conversation\//);
 
     // Verify the line assignment through the API, then self-clean.
     const check = await page.evaluate(async ({ email, lineId }) => {
@@ -160,7 +160,7 @@ test.describe('line detail: the kind\'s modules', () => {
     const line = await findFixtureLine(page);
     expect(line).not.toBeNull();
 
-    await page.goto(`/h/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
+    await page.goto(`/app/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
 
     // Materials: register a link, see the row, remove it.
     await page

@@ -1,18 +1,18 @@
-# Hour — rollback runbook
+# Zerø Tour — rollback runbook
 
 ## Scope
 
-Use this when a production deploy of `hour-web` breaks login, routing, API responses, or core UI.
+Use this when a production deploy of `zerotour-web` breaks login, routing, API responses, or core UI.
 
 ## Cloudflare Worker rollback
 
-1. Open Cloudflare Dashboard → Workers & Pages → `hour-web` → Deployments.
+1. Open Cloudflare Dashboard → Workers & Pages → `zerotour-web` → Deployments.
 2. Identify the last known-good deployment by timestamp and version metadata.
 3. Click **Rollback** on that deployment.
 4. Verify:
-   - `https://hour.zerosense.studio/login` loads.
+   - `https://appzerotour.zerosense.studio/login` loads.
    - Login succeeds for Marco.
-   - `/h/conversations` lists conversations.
+   - `/app/conversations` lists conversations.
    - `/api/conversations` returns 401 without JWT and 200 with valid JWT.
 5. Create a follow-up issue/todo with the failed deployment timestamp, Sentry event links, and suspected commit.
 
@@ -29,7 +29,7 @@ If a deploy includes DB changes:
 
 ## Backup freshness check
 
-Before risky schema work, confirm the latest Supabase dump exists in R2 `hour-backups` and is recent enough for the operation.
+Before risky schema work, confirm the latest Supabase dump exists in R2 `zerotour-backups` and is recent enough for the operation.
 
 ## Owner
 

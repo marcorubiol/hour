@@ -11,7 +11,7 @@
  *   a person reads.
  * - A plain number (`Intl.NumberFormat` without a currency): kilometres, a
  *   file's size.
- * - The texts that leave Hour for someone outside, in their language (a
+ * - The texts that leave Zerø Tour for someone outside, in their language (a
  *   mailout, a quoted mail), and the parser of a typed date.
  */
 import { readFileSync, readdirSync } from 'node:fs';
@@ -39,7 +39,7 @@ const HOMES = new Map<string, string>([
   ['lib/datetime.ts', 'the formats of a day, an hour, a month and the clock'],
   ['lib/zone-format.ts', 'the cached zone formatters the day math reads'],
   ['lib/money.ts', 'the money format'],
-  ['lib/mailout-compose.ts', 'a mailout leaves Hour in its reader’s language'],
+  ['lib/mailout-compose.ts', 'a mailout leaves Zerø Tour in its reader’s language'],
   ['lib/mail.ts', 'a quoted mail keeps the date line of its own language'],
   ['lib/day-query.ts', 'reads a typed date: parsing, not writing'],
 ]);

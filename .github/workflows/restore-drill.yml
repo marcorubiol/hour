@@ -1,6 +1,6 @@
-# SIN DESTINO desde el 2026-11-30: `hour-staging` se borró ese día (Supabase
+# SIN DESTINO desde el 2026-11-30: `zerotour-staging` se borró ese día (Supabase
 # Pro, tras agotar el Disk IO del plan Free) y no hay otra base hospedada de
-# pruebas. Las suites corren contra la Supabase local `hour-suites`
+# pruebas. Las suites corren contra la Supabase local `zerotour-suites`
 # (`pnpm test:db`, _context.md § Cómo se corren las suites). Solo se lanza a
 # mano (workflow_dispatch) y su primera guarda falla sin `STAGING_*`; se queda
 # como receta para cuando vuelva a haber una base de staging (_tasks.md § 195).
@@ -39,16 +39,16 @@ jobs:
       PUBLIC_SUPABASE_URL: ${{ vars.STAGING_SUPABASE_URL }}
       PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.STAGING_SUPABASE_ANON_KEY }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.STAGING_SUPABASE_SERVICE_ROLE_KEY }}
-      PW_TEST_EMAIL: playwright@hour.test
+      PW_TEST_EMAIL: playwright@zerotour.test
       PW_TEST_PASSWORD: ${{ secrets.RESTORE_PW_TEST_PASSWORD }}
-      PW_LIMITED_EMAIL: limited@hour.test
+      PW_LIMITED_EMAIL: limited@zerotour.test
       PW_LIMITED_PASSWORD: ${{ secrets.RESTORE_PW_LIMITED_PASSWORD }}
       SYNTHETIC_PW_TEST_PASSWORD: ${{ secrets.STAGING_PW_TEST_PASSWORD }}
       SYNTHETIC_PW_LIMITED_PASSWORD: ${{ secrets.STAGING_PW_LIMITED_PASSWORD }}
       R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
-      R2_BUCKET: hour-backups
+      R2_BUCKET: zerotour-backups
       PUBLIC_SENTRY_DSN: ''
       PUBLIC_SENTRY_ENV: staging-restore-drill
     steps:
@@ -75,7 +75,7 @@ jobs:
           done
           if [ ${#missing[@]} -ne 0 ]; then
             echo "Missing restore configuration: ${missing[*]}" >&2
-            echo 'hour-staging was deleted on 2026-11-30: there is no staging target until a new one is created and its STAGING_* secrets set.' >&2
+            echo 'zerotour-staging was deleted on 2026-11-30: there is no staging target until a new one is created and its STAGING_* secrets set.' >&2
             exit 1
           fi
           if [ "$STAGING_DB_URL" = "$PRODUCTION_DB_URL" ] \
@@ -185,7 +185,7 @@ jobs:
         run: |
           runtime_config="$RUNNER_TEMP/wrangler.staging.jsonc"
           node scripts/write-wrangler-runtime-config.mjs "$runtime_config"
-          echo "HOUR_WRANGLER_CONFIG_PATH=$runtime_config" >> "$GITHUB_ENV"
+          echo "ZEROTOUR_WRANGLER_CONFIG_PATH=$runtime_config" >> "$GITHUB_ENV"
 
       - name: Build the app against restored staging
         run: pnpm --filter web build

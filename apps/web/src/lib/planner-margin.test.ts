@@ -131,7 +131,7 @@ describe('the Planner margin — «Te espera» bounded to the view (ADR-138 § 6
     expect(rows[0]).toMatchObject({ verbKey: 'followup', conversationId: 'back' });
   });
 
-  it('leaves out money, the anytime tail and Hour’s own proposals', () => {
+  it('leaves out money, the anytime tail and Zerø Tour’s own proposals', () => {
     const ids = margin(-30, 30).rows.map((r) => r.id);
     expect(ids).not.toContain('inv-i');
     expect(ids).not.toContain('task-loose');
@@ -177,7 +177,7 @@ describe('overviewReplies — the «te toca» rows, one reading for Desk and Pla
       { id: 'c2', reason: 'follow_up', title: 'Otra', workspace_id: 'w1', project_id: 'p1', at: actionAt(0) },
     ];
     expect(overviewReplies(rows, new Map([['w1', 'muk']]), new Map([['p1', 'MaMeMi']]))).toEqual([
-      { id: 'c1', title: 'Sala', projectId: 'p1', projectName: 'MaMeMi', at: actionAt(0), href: '/h/muk/conversation/c1', tagName: null },
+      { id: 'c1', title: 'Sala', projectId: 'p1', projectName: 'MaMeMi', at: actionAt(0), href: '/app/muk/conversation/c1', tagName: null },
     ]);
   });
 
@@ -191,11 +191,11 @@ describe('overviewReplies — the «te toca» rows, one reading for Desk and Pla
 describe('conversationPlannerHref — «Ver en el Planner»', () => {
   it('opens the Agenda on the first day ahead, with the project pinned', () => {
     expect(conversationPlannerHref('p1', ['2026-09-01', '2026-07-20', '2026-07-25'], '2026-07-17')).toBe(
-      '/h/planner?view=agenda&d=2026-07-20&scope=p:p1',
+      '/app/planner?view=agenda&d=2026-07-20&scope=p:p1',
     );
   });
   it('with nothing ahead, the book opens on today', () => {
-    expect(conversationPlannerHref('p1', ['2026-03-01'], '2026-07-17')).toBe('/h/planner?view=agenda&scope=p:p1');
-    expect(conversationPlannerHref('p1', [], '2026-07-17')).toBe('/h/planner?view=agenda&scope=p:p1');
+    expect(conversationPlannerHref('p1', ['2026-03-01'], '2026-07-17')).toBe('/app/planner?view=agenda&scope=p:p1');
+    expect(conversationPlannerHref('p1', [], '2026-07-17')).toBe('/app/planner?view=agenda&scope=p:p1');
   });
 });

@@ -6,7 +6,7 @@
  * contra iCloud (o contra el mock local en `--mock`):
  *   1. PROPFIND / → current-user-principal
  *   2. PROPFIND principal → calendar-home-set
- *   3. MKCALENDAR → crea calendario temporal «Hour · prueba fase 0»
+ *   3. MKCALENDAR → crea calendario temporal «Zerø Tour · prueba fase 0»
  *   4. PUT → escribe VEVENT con TZID=Europe/Madrid, VALARM (-PT2H), SEQUENCE:0
  *   5. REPORT sync-collection (sin token) → comprueba si devuelve sync-token
  *   6. PUT (SEQUENCE:1) + REPORT sync-collection (con sync-token) → delta real
@@ -51,20 +51,20 @@ function resolveUrl(base, href) {
   return new URL(href, base).toString();
 }
 
-function buildProbeIcs(uid, sequence) {
+function buildProbeIcs(uid, sequence, origin) {
   const now = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Hour//CalDAV Phase0 Probe//EN',
+    'PRODID:-//Zerø Tour//CalDAV Phase0 Probe//EN',
     'BEGIN:VEVENT',
     `UID:${uid}`,
     `DTSTAMP:${now}`,
     'DTSTART;TZID=Europe/Madrid:20261215T160000',
     'DTEND;TZID=Europe/Madrid:20261215T220000',
-    `SUMMARY:Hour · Prueba fase 0 (seq ${sequence})`,
+    `SUMMARY:Zerø Tour · Prueba fase 0 (seq ${sequence})`,
     'LOCATION:Teatre de prova\\, Barcelona',
-    'DESCRIPTION:carga 16h\\nfunción 20h\\nEn Hour: https://hour.zerosense.studio',
+    `DESCRIPTION:carga 16h\\nfunción 20h\\nEn Zerø Tour: ${origin}`,
     'STATUS:CONFIRMED',
     'TRANSP:OPAQUE',
     `SEQUENCE:${sequence}`,
@@ -72,7 +72,7 @@ function buildProbeIcs(uid, sequence) {
     'BEGIN:VALARM',
     'ACTION:DISPLAY',
     'TRIGGER:-PT2H',
-    'DESCRIPTION:Hour · Prueba fase 0',
+    'DESCRIPTION:Zerø Tour · Prueba fase 0',
     'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
@@ -90,7 +90,7 @@ async function dav(url, { method, auth, headers = {}, body }) {
       method,
       headers: {
         authorization: auth,
-        'user-agent': 'Hour-CalDAV-Probe/0.1',
+        'user-agent': 'ZeroTour-CalDAV-Probe/0.1',
         ...headers,
       },
       body,
@@ -140,7 +140,8 @@ async function dav(url, { method, auth, headers = {}, body }) {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
+    const origin = env.PUBLIC_APP_ORIGIN || 'https://app.zerotour.studio';
     const url = new URL(request.url);
     if (request.method === 'GET' && url.pathname === '/health') {
       return Response.json({ ok: true, runtime: 'workerd' });
@@ -171,8 +172,8 @@ export default {
 
     const auth = basicAuth(appleId, appPassword);
     const steps = [];
-    const probeSlug = `hour-probe-${crypto.randomUUID().slice(0, 8)}`;
-    const uid = `${probeSlug}@hour.zerosense.studio`;
+    const probeSlug = `zerotour-probe-${crypto.randomUUID().slice(0, 8)}`;
+    const uid = `${probeSlug}@zerotour.studio`;
     let calendarUrl = null;
     let eventUrl = null;
 
@@ -236,7 +237,7 @@ export default {
             '<?xml version="1.0" encoding="utf-8"?>' +
             '<c:mkcalendar xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
             '<d:set><d:prop>' +
-            '<d:displayname>Hour · prueba fase 0</d:displayname>' +
+            '<d:displayname>Zerø Tour · prueba fase 0</d:displayname>' +
             '<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>' +
             '</d:prop></d:set></c:mkcalendar>',
         });
@@ -259,7 +260,7 @@ export default {
             '<d:mkcol xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">' +
             '<d:set><d:prop>' +
             '<d:resourcetype><d:collection/><c:calendar/></d:resourcetype>' +
-            '<d:displayname>Hour · prueba fase 0</d:displayname>' +
+            '<d:displayname>Zerø Tour · prueba fase 0</d:displayname>' +
             '<c:supported-calendar-component-set><c:comp name="VEVENT"/></c:supported-calendar-component-set>' +
             '</d:prop></d:set></d:mkcol>',
         });
@@ -276,7 +277,7 @@ export default {
         method: 'PUT',
         auth,
         headers: { 'content-type': 'text/calendar; charset=utf-8', 'if-none-match': '*' },
-        body: buildProbeIcs(uid, 0),
+        body: buildProbeIcs(uid, 0, origin),
       });
       record('4_put_event', p4, { hasEtag: Boolean(p4.etag) });
       if (!p4.ok) {
@@ -312,7 +313,7 @@ export default {
           'content-type': 'text/calendar; charset=utf-8',
           ...(p4.etag ? { 'if-match': p4.etag } : {}),
         },
-        body: buildProbeIcs(uid, 1),
+        body: buildProbeIcs(uid, 1, origin),
       });
       record('6a_put_update', p6Put, { etagChanged: Boolean(p6Put.etag && p6Put.etag !== p4.etag) });
 

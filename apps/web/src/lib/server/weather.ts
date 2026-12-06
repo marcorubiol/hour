@@ -16,11 +16,12 @@
  * 4 decimals; a 429 means slow down at once; a 203 means the version is
  * deprecated. The line credits MET Norway and links its licence.
  */
+import { DEFAULT_APP_ORIGIN } from '../app-origin';
 import type { WeatherHour } from '$lib/weather';
 
 export const MET_FORECAST = 'https://api.met.no/weatherapi/locationforecast/2.0/complete';
 /** Who asks (their TOS): the app and its site; a contact when the Worker has one (`MET_NORWAY_CONTACT`). */
-export const metAgent = (contact?: string | null) => `Hour/1.0 https://hour.zerosense.studio${contact?.trim() ? ` ${contact.trim()}` : ''}`;
+export const metAgent = (contact?: string | null, origin = DEFAULT_APP_ORIGIN) => `ZeroTour/1.0 ${origin}${contact?.trim() ? ` ${contact.trim()}` : ''}`;
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -123,7 +124,7 @@ export interface Kept {
   nextAt: number;
 }
 
-const keyOf = (p: Point) => new Request(`https://weather-cache.hour.internal/met/${p.lat.toFixed(2)}/${p.lng.toFixed(2)}`);
+const keyOf = (p: Point) => new Request(`https://weather-cache.zerotour.internal/met/${p.lat.toFixed(2)}/${p.lng.toFixed(2)}`);
 
 async function read(cache: Cache | null, req: Request): Promise<Kept | null> {
   if (!cache) return null;
@@ -152,7 +153,7 @@ async function keep(cache: Cache | null, req: Request, k: Kept): Promise<void> {
  * the line says nothing rather than something wrong. The log says the
  * status only, never the point.
  */
-export async function forecast(o: { fetch: typeof fetch; cache: Cache | null; contact?: string | null }, point: Point, nowMs: number): Promise<WeatherHour[] | null> {
+export async function forecast(o: { fetch: typeof fetch; cache: Cache | null; contact?: string | null; origin?: string }, point: Point, nowMs: number): Promise<WeatherHour[] | null> {
   const p = roundPoint(point);
   const req = keyOf(p);
   const kept = await read(o.cache, req);
@@ -162,7 +163,7 @@ export async function forecast(o: { fetch: typeof fetch; cache: Cache | null; co
   const fetchFn = o.fetch;
   try {
     const res = await fetchFn(forecastUrl(p), {
-      headers: { 'user-agent': metAgent(o.contact), accept: 'application/json', ...(kept?.lastModified ? { 'if-modified-since': kept.lastModified } : {}) },
+      headers: { 'user-agent': metAgent(o.contact, o.origin), accept: 'application/json', ...(kept?.lastModified ? { 'if-modified-since': kept.lastModified } : {}) },
       signal: AbortSignal.timeout(MET_TIMEOUT),
     });
     if (res.status === 304 && kept) {

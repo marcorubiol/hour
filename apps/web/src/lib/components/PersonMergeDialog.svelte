@@ -21,7 +21,7 @@
    *   Email           [ ines@sala…  | ines@correo…     ]
    *   Pasa a «Inés Ortega»: 2 papeles de reparto · 1 conversación.
    *   Si las dos están en lo mismo, se queda una.
-   *   ines@correo… deja de traer correo a Hour.
+   *   ines@correo… deja de traer correo a Zerø Tour.
    *   Se puede deshacer durante 30 días.            [Cancelar] [Fusionar]
    *
    * La vista previa es `preview_person_merge`: los recuentos son lo que la

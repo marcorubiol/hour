@@ -7,7 +7,7 @@ import { waitForLoaded } from './loaded';
  *
  * Lo que fija, con dos logins de verdad:
  *   - el admin, en la ficha de una función, invita al bolo desde «Añadir a
- *     alguien» con Mínimo y se lleva el enlace (Hour no envía el correo); la
+ *     alguien» con Mínimo y se lleva el enlace (Zerø Tour no envía el correo); la
  *     invitación sale pendiente bajo el tablón;
  *   - la fixture limitada abre el enlace: la página dice el bolo, la función
  *     donde entra y hasta cuándo; al aceptar aterriza en la ficha de esa
@@ -42,7 +42,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?$/, { timeout: 60_000 });
+  await page.waitForURL(/\/app\/today\/?$/, { timeout: 60_000 });
 }
 
 test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
@@ -112,7 +112,7 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
 
   test('el admin invita al bolo y se lleva el enlace', async ({ page }) => {
     test.setTimeout(60_000);
-    await page.goto(`/h/playwright/performance/${perf!.slug}`);
+    await page.goto(`/app/playwright/performance/${perf!.slug}`);
     await waitForLoaded(page);
     // El hilo del equipo y su acceso viven en la hoja de «Hablar» (Task 201).
     await page.getByTestId('pass-talk').click();
@@ -155,7 +155,7 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
     await expect(card).toContainText('12');
 
     await card.locator('.invitation-card__accept').click();
-    await page.waitForURL(new RegExp(`/h/playwright/performance/${perf!.slug}`), { timeout: 30_000 });
+    await page.waitForURL(new RegExp(`/app/playwright/performance/${perf!.slug}`), { timeout: 30_000 });
     await waitForLoaded(page);
     await expect(page.locator('dialog[open] [data-testid="bolo-group"]')).toBeVisible();
     await context.close();
@@ -164,7 +164,7 @@ test.describe('el acceso al bolo (comms carril 2, fase 2)', () => {
   test('el admin la ve con su paquete y la quita del bolo', async ({ page }) => {
     test.setTimeout(60_000);
     test.skip(!inviteUrl, 'needs the previous tests');
-    await page.goto(`/h/playwright/performance/${perf!.slug}`);
+    await page.goto(`/app/playwright/performance/${perf!.slug}`);
     await waitForLoaded(page);
     await page.getByTestId('pass-talk').click();
     const group = page.locator('dialog[open] [data-testid="bolo-group"]');

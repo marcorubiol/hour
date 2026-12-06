@@ -32,7 +32,7 @@ function baseConn(overrides: Partial<CalendarConnectionRow> = {}): CalendarConne
     account_email: 'marco@example.test',
     credentials_ciphertext: '',
     key_version: 1,
-    hour_calendar_id: 'https://caldav.icloud.com/123/calendars/hour/',
+    managed_calendar_id: 'https://caldav.icloud.com/123/calendars/zerotour/',
     principal_url: 'https://caldav.icloud.com/123/principal/',
     calendar_home_url: 'https://caldav.icloud.com/123/calendars/',
     sync_cursor: null,
@@ -151,7 +151,7 @@ describe('google calendar adapter helpers (Fase 5)', () => {
   it('builds minimal consent URL and maps neutral CalendarEvent to Google JSON', () => {
     const url = googleCalendarAuthUrl({
       clientId: 'cid',
-      redirectUri: 'https://hour.zerosense.studio/api/calendar/oauth/google/callback',
+      redirectUri: 'https://app.zerotour.studio/api/calendar/oauth/google/callback',
       state: 'st',
       codeChallenge: 'cc',
     });
@@ -162,13 +162,13 @@ describe('google calendar adapter helpers (Fase 5)', () => {
     expect(hasCalendarScopes('https://www.googleapis.com/auth/calendar.app.created')).toBe(true);
     expect(hasCalendarScopes('https://www.googleapis.com/auth/userinfo.email')).toBe(false);
 
-    const [ev] = buildPersonalEvents(sampleFeed(), { locale: 'es', origin: 'https://hour.zerosense.studio', alarm: '2h_before' });
+    const [ev] = buildPersonalEvents(sampleFeed(), { locale: 'es', origin: 'https://app.zerotour.studio', alarm: '2h_before' });
     const g = eventToGoogleBody(ev);
     expect(g.summary).toBe('MaMeMi · Teatre X · 20h');
     expect(g.status).toBe('confirmed');
     expect(g.transparency).toBe('opaque');
     expect((g.reminders as { overrides: Array<{ minutes: number }> }).overrides[0].minutes).toBe(120);
-    expect((g.extendedProperties as { private: { hourUid: string } }).private.hourUid).toBe(ev.uid);
+    expect((g.extendedProperties as { private: { ztUid: string } }).private.ztUid).toBe(ev.uid);
   });
 });
 
@@ -222,7 +222,7 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     return { db, links, proposals, busyStored, getFinish: () => lastFinish };
   }
 
-  it('creates events, skips unchanged on second pass, restores deleted Hour event, and proposes moved date (Fase 4)', async () => {
+  it('creates events, skips unchanged on second pass, restores deleted Zerø Tour event, and proposes moved date (Fase 4)', async () => {
     const key = await testKey();
     const conn = baseConn();
     conn.credentials_ciphertext = await encryptCalendarSecret(
@@ -237,13 +237,13 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     const adapter: CalendarAdapter = {
       provider: 'icloud',
       ensureCalendar: async () => ({
-        hourCalendarId: conn.hour_calendar_id!,
+        managedCalendarId: conn.managed_calendar_id!,
         availableCalendars: conn.available_calendars,
       }),
-      listHourEvents: async () => ({
+      listManagedEvents: async () => ({
         items: [
           ...[...remoteStore.entries()].map(([remoteId, r]) => ({ uid: r.uid, remoteId, etag: r.etag })),
-          // Manual event created by the user inside «Hour» — Hour must NEVER delete it!
+          // Manual event created by the user inside «Zerø Tour» — Zerø Tour must NEVER delete it!
           { uid: 'user-manual@apple', remoteId: 'remote-manual', etag: 'e-manual' },
         ],
         syncCursor: 'tok-1',
@@ -267,7 +267,7 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
       deleteEvent: vi.fn(async (_cal, remoteId) => {
         remoteStore.delete(remoteId);
       }),
-      deleteHourCalendar: vi.fn(async () => {}),
+      deleteManagedCalendar: vi.fn(async () => {}),
       fetchBusy: async () => [
         {
           starts_at: '2026-12-12T00:00:00.000Z',
@@ -282,7 +282,7 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     const deps: CalendarEngineDeps = {
       db: mem.db,
       key,
-      origin: 'https://hour.zerosense.studio',
+      origin: 'https://app.zerotour.studio',
       makeAdapter: () => adapter,
       now: () => new Date('2026-11-22T23:00:00Z'),
     };
@@ -303,8 +303,8 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     expect(r2.proposals).toBe(0);
 
     // Pass 3: user deletes the performance in Apple Calendar AND moves the rehearsal to 17h
-    const perfUid = 'perf-0197f000-0000-7000-8000-000000000001@hour.zerosense.studio';
-    const dateUid = 'date-0197f000-0000-7000-8000-000000000002@hour.zerosense.studio';
+    const perfUid = 'perf-0197f000-0000-7000-8000-000000000001@zerotour.studio';
+    const dateUid = 'date-0197f000-0000-7000-8000-000000000002@zerotour.studio';
     remoteStore.delete(`remote-${perfUid}`);
     remoteStore.set(`remote-${dateUid}`, {
       uid: dateUid,
@@ -336,17 +336,17 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     const deps: CalendarEngineDeps = {
       db: mem.db,
       key,
-      origin: 'https://hour.zerosense.studio',
+      origin: 'https://app.zerotour.studio',
       makeAdapter: () => ({
         provider: 'icloud',
         ensureCalendar: async () => {
           throw new CalendarAuthError('caldav_auth_401');
         },
-        listHourEvents: async () => ({ items: [], syncCursor: null }),
+        listManagedEvents: async () => ({ items: [], syncCursor: null }),
         getEventTiming: async () => null,
         putEvent: async () => ({ remoteId: '', etag: null }),
         deleteEvent: async () => {},
-        deleteHourCalendar: async () => {},
+        deleteManagedCalendar: async () => {},
         fetchBusy: async () => [],
       }),
     };
@@ -357,7 +357,7 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     expect(mem.getFinish()?.status).toBe('paused');
   });
 
-  it('auto-renames legacy capitalized «Hour» calendars to lowercase «hour» in CalDAV and Google', async () => {
+  it('auto-renames mis-cased «zerø tour» calendars to the current brand in CalDAV and Google', async () => {
     const davMethods: Array<{ method: string; url: string; body: string }> = [];
     const davFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
@@ -367,9 +367,9 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
       if (method === 'PROPFIND') {
         return new Response(
           `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
-            <d:response><d:href>/123/calendars/hour-abc/</d:href><d:propstat><d:prop>
+            <d:response><d:href>/123/calendars/zerotour-abc/</d:href><d:propstat><d:prop>
               <d:resourcetype><d:collection/><c:calendar/></d:resourcetype>
-              <d:displayname>Hour</d:displayname>
+              <d:displayname>zerø tour</d:displayname>
             </d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
           </d:multistatus>`,
           { status: 207 },
@@ -381,11 +381,11 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
     const dav = caldavAdapter(davFetch, { appleId: 'a@b.c', appPassword: 'pw' }, {
       principalUrl: 'https://p01-caldav.icloud.com/123/principal/',
       calendarHomeUrl: 'https://p01-caldav.icloud.com/123/calendars/',
-      hourCalendarId: 'https://p01-caldav.icloud.com/123/calendars/hour-abc/',
+      managedCalendarId: 'https://p01-caldav.icloud.com/123/calendars/zerotour-abc/',
     });
     const davRes = await dav.ensureCalendar();
-    expect(davRes.hourCalendarId).toBe('https://p01-caldav.icloud.com/123/calendars/hour-abc/');
-    expect(davMethods.some((m) => m.method === 'PROPPATCH' && m.body.includes('<d:displayname>hour</d:displayname>'))).toBe(true);
+    expect(davRes.managedCalendarId).toBe('https://p01-caldav.icloud.com/123/calendars/zerotour-abc/');
+    expect(davMethods.some((m) => m.method === 'PROPPATCH' && m.body.includes('<d:displayname>Zerø Tour</d:displayname>'))).toBe(true);
 
     const gCalls: Array<{ method: string; url: string; body: string }> = [];
     const gFetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -397,19 +397,19 @@ describe('syncConnection engine (Fases 2, 3, 4)', () => {
         return new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 });
       }
       if (url.includes('/calendarList')) {
-        return new Response(JSON.stringify({ items: [{ id: 'cal-hour-1', summary: 'Hour' }] }), { status: 200 });
+        return new Response(JSON.stringify({ items: [{ id: 'cal-zerotour-1', summary: 'zerø tour' }] }), { status: 200 });
       }
-      return new Response(JSON.stringify({ id: 'cal-hour-1', summary: 'hour' }), { status: 200 });
+      return new Response(JSON.stringify({ id: 'cal-zerotour-1', summary: 'zerø tour' }), { status: 200 });
     });
 
     const g = googleCalendarAdapter(gFetch, {
       clientId: 'cid',
       clientSecret: 'csec',
       refreshToken: 'rtok',
-      hourCalendarId: 'cal-hour-1',
+      managedCalendarId: 'cal-zerotour-1',
     });
     const gRes = await g.ensureCalendar();
-    expect(gRes.hourCalendarId).toBe('cal-hour-1');
-    expect(gCalls.some((c) => c.method === 'PATCH' && c.body.includes('"summary":"hour"'))).toBe(true);
+    expect(gRes.managedCalendarId).toBe('cal-zerotour-1');
+    expect(gCalls.some((c) => c.method === 'PATCH' && c.body.includes('"summary":"Zerø Tour"'))).toBe(true);
   });
 });

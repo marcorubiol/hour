@@ -1,6 +1,6 @@
 <script lang="ts">
   /**
-   * The project's cast — the first surface in Hour that can WRITE a roster.
+   * The project's cast — the first surface in Zerø Tour that can WRITE a roster.
    *
    * Until this existed the roster was read-only across the whole product:
    * `/api/lines/[id]/people` was GET-only and nothing touched `cast_member`,

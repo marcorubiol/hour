@@ -4,9 +4,9 @@ import { clientSentryMode } from '$lib/public-route';
 
 describe('the public audience form', () => {
   test('?lang= wins when it is one of ours; otherwise the browser', () => {
-    expect(requestedLocale(new URL('https://h/x?lang=ca'), 'en-GB')).toBe('ca');
-    expect(requestedLocale(new URL('https://h/x?lang=de'), 'fr-FR,fr')).toBe('fr');
-    expect(requestedLocale(new URL('https://h/x'), null)).toBeTruthy();
+    expect(requestedLocale(new URL('https://app/x?lang=ca'), 'en-GB')).toBe('ca');
+    expect(requestedLocale(new URL('https://app/x?lang=de'), 'fr-FR,fr')).toBe('fr');
+    expect(requestedLocale(new URL('https://app/x'), null)).toBeTruthy();
   });
 
   test('the framing page kept as proof is an http(s) URL of at most 2,048 characters', () => {
@@ -17,10 +17,10 @@ describe('the public audience form', () => {
   });
 
   test('the framing page is the Referer only when it comes from another site', () => {
-    const own = new URL('https://hour.zerosense.studio/public/audience/x/embed');
+    const own = new URL('https://app.zerotour.studio/public/audience/x/embed');
     expect(framingPage('https://muk.example/agenda', own)).toBe('https://muk.example/agenda');
     expect(framingPage('https://muk.example/', own)).toBe('https://muk.example/');
-    expect(framingPage('https://hour.zerosense.studio/public/audience/x/embed?lang=ca', own)).toBeNull();
+    expect(framingPage('https://app.zerotour.studio/public/audience/x/embed?lang=ca', own)).toBeNull();
     expect(framingPage(null, own)).toBeNull();
   });
 });
@@ -31,6 +31,6 @@ describe('client Sentry on public pages (ADR-175)', () => {
     expect(clientSentryMode(`/c/${'b'.repeat(64)}`)).toBe('no-replay');
     expect(clientSentryMode(`/u/${'c'.repeat(48)}`)).toBe('no-replay');
     expect(clientSentryMode(`/public/audience/${'a'.repeat(32)}`)).toBe('full');
-    expect(clientSentryMode('/h/conversations')).toBe('full');
+    expect(clientSentryMode('/app/conversations')).toBe('full');
   });
 });

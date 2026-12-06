@@ -246,4 +246,4 @@ export function ahoraRoadsheetRole(myRole: string | null | undefined): 'full' | 
 
 /** Where Ahora, a screen until ADR-202 § 5, remembered the day it was left
     open. Read by nobody now: `/` clears it, and the app opens on Hoy. */
-export const AHORA_KEY = 'hour.ahora';
+export const AHORA_KEY = 'zerotour.ahora';

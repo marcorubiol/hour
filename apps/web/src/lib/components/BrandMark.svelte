@@ -1,21 +1,21 @@
 <script lang="ts">
   /**
-   * BrandMark — Hour's mark (`h·` Pulso) + Newsreader italic wordmark.
+   * BrandMark — Zerø Tour's mark (ø provisional) + Newsreader italic wordmark.
    *
-   * In compact mode (collapsed sidebar) renders the `h·` mark alone.
+   * In compact mode (collapsed sidebar) renders the ø mark alone.
    * If `href` is set the mark renders as a link; otherwise it's a
    * plain inline element.
    */
 
   import { appLocale, t } from '$lib/i18n';
-  import HourMark from '$lib/components/HourMark.svelte';
+  import SystemMark from '$lib/components/SystemMark.svelte';
 
   type Size = 's' | 'm' | 'l';
 
   interface Props {
     href?: string;
     size?: Size;
-    /** Renders the `h·` mark alone — for collapsed sidebar rails. */
+    /** Renders the ø mark alone — for collapsed sidebar rails. */
     compact?: boolean;
     ariaLabel?: string;
   }
@@ -36,8 +36,8 @@
 </script>
 
 {#snippet inner()}
-  <HourMark size={markSize} class="brand__glyph" />
-  {#if !compact}<span>hour</span>{/if}
+  <SystemMark size={markSize} class="brand__glyph" />
+  {#if !compact}<span>Zerø Tour</span>{/if}
 {/snippet}
 
 {#if href}

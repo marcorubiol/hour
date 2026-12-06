@@ -34,7 +34,7 @@ import { getContext, setContext } from 'svelte';
 import { rewritePersonTokens } from '$lib/person-merge';
 
 const KEY = Symbol('pins');
-const STORAGE_KEY = 'hour_pins';
+const STORAGE_KEY = 'zerotour_pins';
 
 export type PinKind = 'space' | 'project' | 'line' | 'person';
 type ParsedPin = { kind: PinKind; key: string };

@@ -14,7 +14,7 @@ const WORDS: Record<CalendarLocale, Record<string, string>> = {
   es: {
     option_suffix: 'opción',
     pending_suffix: 'por contestar',
-    in_hour: 'En hour: {url}',
+    in_app: 'En Zerø Tour: {url}',
     perf_label: 'Función',
     arrives: 'llega {time}',
     kind_load_in: 'carga',
@@ -42,7 +42,7 @@ const WORDS: Record<CalendarLocale, Record<string, string>> = {
   en: {
     option_suffix: 'hold',
     pending_suffix: 'to reply',
-    in_hour: 'In hour: {url}',
+    in_app: 'In Zerø Tour: {url}',
     perf_label: 'Performance',
     arrives: 'arrives {time}',
     kind_load_in: 'load-in',
@@ -70,7 +70,7 @@ const WORDS: Record<CalendarLocale, Record<string, string>> = {
   ca: {
     option_suffix: 'opció',
     pending_suffix: 'per contestar',
-    in_hour: 'A hour: {url}',
+    in_app: 'A Zerø Tour: {url}',
     perf_label: 'Funció',
     arrives: 'arriba {time}',
     kind_load_in: 'càrrega',
@@ -98,7 +98,7 @@ const WORDS: Record<CalendarLocale, Record<string, string>> = {
   fr: {
     option_suffix: 'option',
     pending_suffix: 'à confirmer',
-    in_hour: 'Dans hour : {url}',
+    in_app: 'Dans Zerø Tour : {url}',
     perf_label: 'Représentation',
     arrives: 'arrivée {time}',
     kind_load_in: 'montage',
@@ -180,7 +180,7 @@ export function dayInZone(iso: string, timeZone: string): string {
   return p ? `${p.year}-${p.month}-${p.day}` : d.toISOString().slice(0, 10);
 }
 
-/** Hour's Planner clock (`20h`, `9h30`) in `timeZone`. */
+/** Zerø Tour's Planner clock (`20h`, `9h30`) in `timeZone`. */
 export function calClockText(iso: string, timeZone: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';

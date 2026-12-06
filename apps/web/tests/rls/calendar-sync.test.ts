@@ -40,11 +40,11 @@ describe.skipIf(!envReady())('RLS — calendar sync (ADR-241 Fases 2-5)', () => 
     // 2. Create a test iCloud connection via RPC (dummy ciphertext).
     const up = await pgRpc<string>('upsert_my_calendar_connection', jwt, {
       p_provider: 'icloud',
-      p_account_email: 'rls-probe@hour.test',
+      p_account_email: 'rls-probe@zerotour.test',
       p_credentials_ciphertext: 'v1.dummyiv.dummyct',
       p_key_version: 1,
       p_alarm_mode: '2h_before',
-      p_hour_calendar_id: 'https://caldav.icloud.com/test/hour/',
+      p_managed_calendar_id: 'https://caldav.icloud.com/test/zerotour/',
       p_available_calendars: [{ id: 'cal-1', name: 'Personal' }],
     });
     expect(up.status).toBe(200);

@@ -1,5 +1,5 @@
 /**
- * Planner engine — the derived layer of /h/planner, out of the page so a
+ * Planner engine — the derived layer of /app/planner, out of the page so a
  * second drawing (the season overview, ADR-117) can read the same answers.
  *
  * `createPlannerEngine` turns the rows the page already narrowed (scope +

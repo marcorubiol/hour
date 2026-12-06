@@ -39,7 +39,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const late = (body: unknown, token = TOKEN, kv?: unknown) =>
   latePOST({
-    request: new Request(`https://hour.test/api/public/roadsheet/${token}/late`, {
+    request: new Request(`https://zerotour.test/api/public/roadsheet/${token}/late`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': '1.2.3.4' },
       body: JSON.stringify(body),
@@ -96,12 +96,12 @@ describe('POST /api/public/roadsheet/:token/late', () => {
 describe('POST /api/performances/:key/roadsheet/shares { person_id }', () => {
   const create = (body: unknown) =>
     sharesPOST({
-      request: new Request(`https://hour.test/api/performances/${PERF}/roadsheet/shares`, {
+      request: new Request(`https://zerotour.test/api/performances/${PERF}/roadsheet/shares`, {
         method: 'POST',
         headers: { authorization: 'Bearer jwt', 'content-type': 'application/json' },
         body: JSON.stringify(body),
       }),
-      url: new URL(`https://hour.test/api/performances/${PERF}/roadsheet/shares`),
+      url: new URL(`https://zerotour.test/api/performances/${PERF}/roadsheet/shares`),
       params: { key: PERF },
       platform: { env },
       locals: { requestId: 't' },

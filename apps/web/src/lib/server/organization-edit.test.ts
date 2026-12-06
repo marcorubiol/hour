@@ -47,7 +47,7 @@ function stub(status: number, answer: unknown) {
 
 function call(body: unknown, { id = ORG, auth = true }: { id?: string; auth?: boolean } = {}) {
   return PATCH({
-    request: new Request(`https://hour.test/api/organizations/${id}`, {
+    request: new Request(`https://zerotour.test/api/organizations/${id}`, {
       method: 'PATCH',
       headers: auth ? { authorization: 'Bearer jwt', 'content-type': 'application/json' } : {},
       body: JSON.stringify(body),

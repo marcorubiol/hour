@@ -1,4 +1,4 @@
-# Hour — reproducible database baseline
+# Zerø Tour — reproducible database baseline
 
 ## Contract
 
@@ -60,9 +60,9 @@ catalog fingerprints. These categories matched:
 The raw `pg_dump` diff contains only PostgreSQL formatting/order noise after
 normalization; its semantic catalog state is equal.
 
-The hosted acceptance gate also passed on 2026-07-20 against `hour-staging`
+The hosted acceptance gate also passed on 2026-07-20 against the former hosted staging project
 (`slccyknqpgmzhyiyclsq`, `eu-west-1`): GitHub Actions
-[run 29761298044](https://github.com/marcorubiol/hour/actions/runs/29761298044)
+[run 29761298044](https://github.com/marcorubiol/zero-tour/actions/runs/29761298044)
 rebuilt the project from the committed migrations, provisioned Auth through
 the Admin API, loaded synthetic fixtures, passed RLS 114/114, built the app and
 passed the critical-route smoke 2/2. Commit assessed: `84056f8`; duration:

@@ -6,10 +6,10 @@
  *     correos que coinciden. `gmail.metadata` sería menos, pero Google prohíbe
  *     `q` con ese permiso y no da cuerpos: obligaría a bajar las cabeceras de
  *     TODO el buzón para emparejar, que es justo lo que no queremos (punto 3).
- *   · `gmail.send`: enviar desde Hour por el buzón conectado.
- * Nada de `gmail.modify` ni `mail.google.com`: Hour no marca, no mueve, no borra.
+ *   · `gmail.send`: enviar desde Zerø Tour por el buzón conectado.
+ * Nada de `gmail.modify` ni `mail.google.com`: Zerø Tour no marca, no mueve, no borra.
  *
- * Minimización: Hour nunca lista el buzón entero. Pregunta a Gmail por las
+ * Minimización: Zerø Tour nunca lista el buzón entero. Pregunta a Gmail por las
  * direcciones de sus contactos (`q` con `{from: to: cc:}`) y solo baja el cuerpo
  * de lo que Gmail devuelve. El `historyId` sirve de detector de cambios y de
  * cursor; los ids de mensaje que trae no se abren.

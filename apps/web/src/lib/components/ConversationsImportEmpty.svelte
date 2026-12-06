@@ -2,12 +2,12 @@
   /**
    * ConversationsImportEmpty: what Conversations says the first time, when
    * the scope has no conversation at all. It states, it does not instruct
-   * (ADR-154: «Trae tu agenda.» asked for something Hour cannot do; tarea 130). One home for the
+   * (ADR-154: «Trae tu agenda.» asked for something Zerø Tour cannot do; tarea 130). One home for the
    * table (a view by tag) and the feed (Todas): an empty that only a filter
    * or a search makes says «nothing matches» instead, each in its own place.
    * It speaks in the voice of every other empty (EmptyLine, ADR-139 § 2).
    * No «import your spreadsheet» after it: there is no import (ADR-161 § 5,
-   * ADR-154 § 16), and a screen does not promise what Hour does not do.
+   * ADR-154 § 16), and a screen does not promise what Zerø Tour does not do.
    *
    * The door that does exist closes the line (tarea 137, the empties that
    * teach): «Añadir conversación», the lens's own dialog, for whoever

@@ -84,12 +84,12 @@ export interface MailAdapter {
 }
 
 /**
- * El emparejado (ADR-099 punto 3): qué contactos de Hour aparecen en un
+ * El emparejado (ADR-099 punto 3): qué contactos de Zerø Tour aparecen en un
  * correo y en qué sentido va. Coincidencia exacta de dirección, sin mayúsculas.
  *
  *  · Lo envió el buzón (From es el buzón) → `outbound`; los contactos son los
- *    destinatarios (To y Cc) que están en Hour.
- *  · Lo envió otro → `inbound` si el remitente es un contacto de Hour; si el
+ *    destinatarios (To y Cc) que están en Zerø Tour.
+ *  · Lo envió otro → `inbound` si el remitente es un contacto de Zerø Tour; si el
  *    remitente no lo es (alguien que pone en copia a un contacto), no entra:
  *    no es una conversación con ese contacto.
  *  · Un borrador no entra.

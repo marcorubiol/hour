@@ -36,7 +36,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?$/, { timeout: 60_000 });
+  await page.waitForURL(/\/app\/today\/?$/, { timeout: 60_000 });
 }
 
 test.describe('el tablón del bolo (ADR-106)', () => {
@@ -109,7 +109,7 @@ test.describe('el tablón del bolo (ADR-106)', () => {
     const page = await context.newPage();
     await signIn(page, LIMITED_EMAIL!, LIMITED_PASSWORD!);
 
-    await page.goto(`/h/playwright/performance/${perfs[0].slug}`);
+    await page.goto(`/app/playwright/performance/${perfs[0].slug}`);
     await waitForLoaded(page);
     // «Hablar» abre el hilo único del equipo como hoja, sin salir de la ficha (Task 201).
     await page.getByTestId('pass-talk').click();
@@ -149,7 +149,7 @@ test.describe('el tablón del bolo (ADR-106)', () => {
   test('el admin, desde la función hermana, lo ve nuevo en el mismo hilo', async ({ page }) => {
     test.setTimeout(60_000);
     test.skip(!messageId, 'needs the message of the previous test');
-    await page.goto(`/h/playwright/performance/${perfs[1].slug}`);
+    await page.goto(`/app/playwright/performance/${perfs[1].slug}`);
     await waitForLoaded(page);
     // «Hablar» dice cuántos nuevos hay antes de abrirlo.
     await expect(page.getByTestId('pass-talk-count')).toBeVisible({ timeout: 15_000 });

@@ -10,7 +10,7 @@
 </script>
 
 <svelte:head>
-  <title>Playground — hour</title>
+  <title>Playground · Zerø Tour</title>
 </svelte:head>
 
 {#if dev}

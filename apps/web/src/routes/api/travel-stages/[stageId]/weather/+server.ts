@@ -1,3 +1,4 @@
+import { appOrigin } from '$lib/app-origin';
 /**
  * GET /api/travel-stages/:id/weather → `{ from, to }` (216, ADR-335).
  *
@@ -50,7 +51,7 @@ export const GET: RequestHandler = async ({ request, params, platform, locals, u
     const ends = weatherEnds(stage);
     const where = async (end: Point | string | null) => (typeof end === 'string' ? ((await locateFirst(setup, [end], lang))?.point ?? null) : end);
     const [a, b] = await Promise.all([where(ends.from), where(ends.to)]);
-    const o = { fetch, cache, contact: platform.env.MET_NORWAY_CONTACT };
+    const o = { fetch, cache, contact: platform.env.MET_NORWAY_CONTACT, origin: appOrigin(platform.env) };
     const [from, to] = await Promise.all([a ? forecast(o, a, now) : null, b ? forecast(o, b, now) : null]);
     return json({ from, to } satisfies StageWeather);
   } catch (err) {

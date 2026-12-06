@@ -24,7 +24,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  * `muk-cia`. Solo contra un origen desplegado con 20261011800000.
  */
 const ORG = 'ZZZ E2E Venue';
-const CONTACT = { full_name: 'ZZZ E2E Venue Contact', email: 'zzz-e2e-venue@hour.test' };
+const CONTACT = { full_name: 'ZZZ E2E Venue Contact', email: 'zzz-e2e-venue@zerotour.test' };
 
 test.describe('conversation with the venue', () => {
   test.skip(!EMAIL || !PASSWORD, 'Set PW_TEST_EMAIL / PW_TEST_PASSWORD.');
@@ -32,7 +32,7 @@ test.describe('conversation with the venue', () => {
   test('create by organization, 409 names it, search, contacts, person file', async ({ page }) => {
     test.setTimeout(120_000);
 
-    await page.goto('/h/conversations?etiqueta=sales');
+    await page.goto('/app/conversations?etiqueta=sales');
     await waitForLoaded(page);
 
     const sweep = () =>
@@ -60,7 +60,7 @@ test.describe('conversation with the venue', () => {
     // At desktop width the file opens in the pane beside the list (ADR-176), not the vistazo.
     await expect(page).toHaveURL(/abierta=playwright(%2F|\/)/);
     await expect(page.getByTestId('conversation-pane').locator('h1')).toContainText(ORG, { timeout: 15_000 });
-    await page.goto('/h/conversations');
+    await page.goto('/app/conversations');
     await waitForLoaded(page);
 
     // 2. El alta: Organización primero, con las del espacio para autocompletar.

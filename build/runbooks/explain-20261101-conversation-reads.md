@@ -1,6 +1,7 @@
 # EXPLAIN: las dos lecturas de conversaciones de 1,7 s (2026-11-01)
 
-Las corre Marco, o el gate de `_tasks.md § 34` con su OK, en el SQL editor de `hour-phase0`. Solo leen. Cada bloque va
+Las corre Marco, o el gate de `_tasks.md § 34` con su OK, contra la Supabase local de las suites, `zerotour-suites`. Solo leen.
+No correr mediciones de carga contra producción. Cada bloque va
 dentro de una transacción que acaba en `ROLLBACK`.
 
 Qué se quiere saber: dónde se van los unos 1,7 s de servidor de `GET /api/conversations?limit=100&lean=1` (Hoy, el
@@ -23,10 +24,10 @@ lo que sigue explica por qué.
 
 ## Preparación de cada bloque
 
-El usuario de las mediciones es el del E2E (`playwright@hour.test`). Su id sale de:
+El usuario de las mediciones es el del E2E (`playwright@zerotour.test`). Su id sale de:
 
 ```sql
-SELECT id FROM auth.users WHERE email = 'playwright@hour.test';
+SELECT id FROM auth.users WHERE email = 'playwright@zerotour.test';
 ```
 
 Cada bloque empieza así, con ese id en `<SUB>`:

@@ -27,7 +27,7 @@ const LINE_NAME = 'ZZZ E2E Modules';
 
 /** Give the context an origin before in-page fetches (ADR-067: Desk is space-less). */
 async function openApp(page: Page) {
-  await page.goto('/h/today?scope=s:playwright');
+  await page.goto('/app/today?scope=s:playwright');
 }
 
 async function playwrightWsId(page: Page): Promise<string | null> {
@@ -151,7 +151,7 @@ test.describe('tasks — Desk feed + line module', () => {
     const wsId = await playwrightWsId(page);
     await sweepTasks(page, wsId!);
 
-    await page.goto(`/h/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
+    await page.goto(`/app/playwright/project/zzz-e2e-collab/line/${line!.slug ?? line!.id}`);
     await waitForLoaded(page);
     await expect(page.getByRole('heading', { name: LINE_NAME })).toBeVisible();
 

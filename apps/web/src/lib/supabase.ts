@@ -9,6 +9,7 @@
  */
 
 export interface SupabaseEnv {
+  PUBLIC_APP_ORIGIN?: string;
   PUBLIC_SUPABASE_URL: string;
   PUBLIC_SUPABASE_ANON_KEY: string;
 }

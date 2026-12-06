@@ -84,7 +84,7 @@
       {#each rows as r (r.item.id)}
         <li data-testid="project-conversation">
           <ChatRow
-            href={`/h/${workspaceSlug}/conversation/${r.item.id}`}
+            href={`/app/${workspaceSlug}/conversation/${r.item.id}`}
             title={r.title}
             shape={r.chat.shape}
             kind={r.chat.kind}
@@ -103,7 +103,7 @@
 
     {#if total > items.length && lensOn('conversations')}
       <footer class="rel-stub__footer">
-        <a class="link-arrow" href={projectId ? `/h/conversations?scope=p:${projectId}` : '/h/conversations'}>
+        <a class="link-arrow" href={projectId ? `/app/conversations?scope=p:${projectId}` : '/app/conversations'}>
           {t('perf.rel_view_all', locale, { n: total })}
         </a>
       </footer>

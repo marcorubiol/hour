@@ -39,7 +39,7 @@ describe('parseOpeningHours', () => {
 
   it('reads «open»; a holiday rule or an open end is unknown, never «open» (review 3)', () => {
     expect(openAt(parseOpeningHours('Mo-Fr 13:00-16:00 open'), 0, at('2026-12-02T14:00'))).toBe(true);
-    // 25-12 at 14h in Madrid: the tag says closed on holidays, Hour cannot tell which day is one.
+    // 25-12 at 14h in Madrid: the tag says closed on holidays, Zerø Tour cannot tell which day is one.
     expect(openAt(parseOpeningHours('Mo-Su 13:00-16:00; PH off'), null, at('2026-12-25T13:00'), 'Europe/Madrid')).toBeNull();
     expect(parseOpeningHours('Mo-Fr,PH 12:00-15:00')).toBeNull();
     expect(parseOpeningHours('Fr 18:00+')).toBeNull();

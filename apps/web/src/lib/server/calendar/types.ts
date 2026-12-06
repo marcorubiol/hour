@@ -54,7 +54,7 @@ export interface CalendarConnectionRow {
   account_email: string;
   credentials_ciphertext: string;
   key_version: number;
-  hour_calendar_id: string | null;
+  managed_calendar_id: string | null;
   principal_url: string | null;
   calendar_home_url: string | null;
   sync_cursor: string | null;
@@ -86,7 +86,7 @@ export interface CalendarEventLinkRow {
 }
 
 export interface RemoteEventSummary {
-  /** Hour UID if known (from href or extendedProperties). */
+  /** Zerø Tour UID if known (from href or extendedProperties). */
   uid: string | null;
   remoteId: string;
   etag: string | null;
@@ -107,7 +107,7 @@ export interface BusyInterval {
 }
 
 export interface DiscoveryResult {
-  hourCalendarId: string;
+  managedCalendarId: string;
   principalUrl?: string | null;
   calendarHomeUrl?: string | null;
   availableCalendars: RemoteCalendar[];
@@ -139,27 +139,27 @@ export class CalendarProviderError extends Error {
 
 export interface CalendarAdapter {
   readonly provider: CalendarProvider;
-  /** Discover or create the «Hour» calendar and list external calendars for Fase 3. */
+  /** Discover or create the «Zerø Tour» calendar and list external calendars for Fase 3. */
   ensureCalendar(): Promise<DiscoveryResult>;
-  /** List remote events currently inside the «Hour» calendar. */
-  listHourEvents(hourCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }>;
+  /** List remote events currently inside the «Zerø Tour» calendar. */
+  listManagedEvents(managedCalendarId: string): Promise<{ items: RemoteEventSummary[]; syncCursor: string | null }>;
   /** Read timing of one remote event (used only for Fase 4 date-change proposals). */
-  getEventTiming(hourCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null>;
-  /** Create or update one Hour event in the «Hour» calendar. */
+  getEventTiming(managedCalendarId: string, remoteId: string): Promise<RemoteEventTiming | null>;
+  /** Create or update one Zerø Tour event in the «Zerø Tour» calendar. */
   putEvent(
-    hourCalendarId: string,
+    managedCalendarId: string,
     event: CalendarEvent,
     existing: { remoteId: string; etag: string | null } | null,
     now: Date,
   ): Promise<{ remoteId: string; etag: string | null }>;
-  /** Delete one event from the «Hour» calendar. */
-  deleteEvent(hourCalendarId: string, remoteId: string): Promise<void>;
-  /** Delete the entire «Hour» calendar on disconnect. */
-  deleteHourCalendar(hourCalendarId: string): Promise<void>;
-  /** Fetch busy intervals from selected non-Hour calendars (NO titles, NO locations). */
+  /** Delete one event from the «Zerø Tour» calendar. */
+  deleteEvent(managedCalendarId: string, remoteId: string): Promise<void>;
+  /** Delete the entire «Zerø Tour» calendar on disconnect. */
+  deleteManagedCalendar(managedCalendarId: string): Promise<void>;
+  /** Fetch busy intervals from selected non-Zerø Tour calendars (NO titles, NO locations). */
   fetchBusy(calendarIds: string[], from: Date, to: Date): Promise<BusyInterval[]>;
   /** Optional: ensure push watch channel (Google Fase 5). */
-  ensureWatch?(hourCalendarId: string, webhookUrl: string): Promise<WatchRegistration | null>;
+  ensureWatch?(managedCalendarId: string, webhookUrl: string): Promise<WatchRegistration | null>;
   /** Optional: revoke OAuth token on disconnect (Google Fase 5). */
   revoke?(): Promise<void>;
 }
@@ -198,7 +198,7 @@ export interface CalendarSyncDb {
     args: {
       status: 'ok' | 'paused';
       syncCursor: string | null;
-      hourCalendarId: string | null;
+      managedCalendarId: string | null;
       availableCalendars: RemoteCalendar[] | null;
       error: string | null;
       clearDirty: boolean;

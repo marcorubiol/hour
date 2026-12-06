@@ -10,8 +10,8 @@ import * as v from 'valibot';
 const identity = {
   domain: 'mamemi.example',
   mailFromSubdomain: 'bounce',
-  tenantName: 'hour-ws',
-  configurationSet: 'hour-ws',
+  tenantName: 'zerotour-ws',
+  configurationSet: 'zerotour-ws',
 };
 
 describe('buildDomainRecords', () => {

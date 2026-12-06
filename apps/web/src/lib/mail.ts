@@ -36,7 +36,7 @@ export interface MailAccountsResponse {
   signatures: Record<MailAccountScope, string>;
 }
 
-/** The longest body a mail sent from Hour takes. */
+/** The longest body a mail sent from Zerø Tour takes. */
 export const MAIL_BODY_MAX = 20000;
 
 export const MailSendSchema = v.object({
@@ -111,7 +111,7 @@ export function insertBlock(
   return { text: `${head}${after && !after.startsWith('\n') ? '\n' : ''}${after}`, caret: head.length };
 }
 
-/** El cuerpo con la firma de Hour al pie, tras el separador estándar «-- ». */
+/** El cuerpo con la firma de Zerø Tour al pie, tras el separador estándar «-- ». */
 export function withSignature(body: string, signature: string | null | undefined): string {
   const sig = (signature ?? '').trim();
   return sig ? `${body.replace(/\s+$/, '')}\n\n-- \n${sig}` : body;
@@ -182,7 +182,7 @@ export function replyQuote(
 /**
  * La firma es de la persona en cada compañía; el buzón común firma con la de
  * la compañía (ADR-099, añadido). Lo que devuelve `my_mail_signature`: las dos
- * firmas guardadas (null = la propuesta de Hour) y las piezas de la propuesta.
+ * firmas guardadas (null = la propuesta de Zerø Tour) y las piezas de la propuesta.
  */
 export interface SignatureParts {
   full_name: string | null;
@@ -200,7 +200,7 @@ export function displayWebsite(url: string | null | undefined): string {
 }
 
 /**
- * La firma que propone Hour, con lo que exista. La de la persona: nombre, su
+ * La firma que propone Zerø Tour, con lo que exista. La de la persona: nombre, su
  * rol en esa compañía junto a la compañía, y la web y el teléfono de la
  * compañía. La de la compañía: lo mismo sin la persona.
  */

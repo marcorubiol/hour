@@ -93,7 +93,7 @@
 <script lang="ts">
   /**
    * SettingsNav — sidebar nav for Settings. Renders in place of <Plaza />
-   * when the user is in /h/[ws]/settings/, from 1024 up; under it the shell
+   * when the user is in /app/[ws]/settings/, from 1024 up; under it the shell
    * hides it and the page shows the same sections as a dropdown
    * (SettingsSectionSelect).
    *
@@ -120,7 +120,7 @@
   );
 
   function hrefFor(id: SectionId): string {
-    return `/h/${workspaceSlug}/settings?section=${id}`;
+    return `/app/${workspaceSlug}/settings?section=${id}`;
   }
 </script>
 

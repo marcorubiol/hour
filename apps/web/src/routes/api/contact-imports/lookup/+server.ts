@@ -1,5 +1,5 @@
 /**
- * POST /api/contact-imports/lookup (138): qué hay ya en Hour de una hoja que
+ * POST /api/contact-imports/lookup (138): qué hay ya en Zerø Tour de una hoja que
  * se está revisando. Body `{ workspace_id, emails, names, organizations }`;
  * devuelve las personas con alguno de esos correos o nombres y las
  * organizaciones con alguno de esos nombres, sólo entre lo que quien llama

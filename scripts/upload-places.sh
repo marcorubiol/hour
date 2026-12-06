@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uploads the places index (built by scripts/build-places.mjs into
-# .cache/places/) to R2: the MEDIA bucket of hour-web (`hour-media`, see
+# .cache/places/) to R2: the MEDIA bucket of zerotour-web (`zerotour-media`, see
 # apps/web/wrangler.jsonc), under places/v1/, where /api/places reads it.
 #
 #   scripts/upload-places.sh            # to the REMOTE bucket (production)
@@ -11,12 +11,12 @@
 # at a time. A new build with a different shape gets a new prefix (v2) and a
 # deploy that reads it, so a half-finished upload never serves mixed files.
 #
-# Requires wrangler logged in to the Hour account (`wrangler whoami`).
+# Requires wrangler logged in to the Zerø Tour account (`wrangler whoami`).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SRC="$ROOT/.cache/places"
-BUCKET="hour-media"
+BUCKET="zerotour-media"
 PREFIX="places/v1"
 MODE="--remote"
 [[ "${1:-}" == "--local" ]] && MODE="--local"

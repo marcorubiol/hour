@@ -19,7 +19,7 @@ test.describe('public road sheet link', () => {
   test('create → anonymous open → revoke → dead', async ({ page, browser }) => {
     test.setTimeout(90_000);
 
-    await page.goto('/h/playwright/performance/zzz-e2e-1');
+    await page.goto('/app/playwright/performance/zzz-e2e-1');
     await waitForLoaded(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
@@ -105,9 +105,9 @@ test.describe('public road sheet link', () => {
   });
 
   test('the old road sheet page lands on the pass with «Compartir» open', async ({ page }) => {
-    await page.goto('/h/playwright/performance/zzz-e2e-1/roadsheet');
+    await page.goto('/app/playwright/performance/zzz-e2e-1/roadsheet');
     await waitForLoaded(page);
-    await expect(page).toHaveURL(/\/h\/playwright\/performance\/zzz-e2e-1\?share=1/);
+    await expect(page).toHaveURL(/\/app\/playwright\/performance\/zzz-e2e-1\?share=1/);
     await expect(page.locator('dialog[open]').getByTestId('roadsheet-role-venue')).toBeVisible({
       timeout: 15_000,
     });

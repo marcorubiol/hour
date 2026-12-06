@@ -12,7 +12,7 @@
    *   the fan is in their eyes. The knob turns them; so do the two buttons.
    * - The hour: a slider that moves the sun, and the day's moments as
    *   buttons that take it there.
-   * - What Hour proposes (`Proposal`): the nearest turn that leaves the sun
+   * - What Zerø Tour proposes (`Proposal`): the nearest turn that leaves the sun
    *   at one side all through. By the name of its wind when the wind
    *   changes, else as the turn it is. Never on a start time nobody gave.
    *
@@ -229,7 +229,7 @@
   });
 
   /**
-   * What Hour proposes: the nearest turn that leaves the low sun at one side.
+   * What Zerø Tour proposes: the nearest turn that leaves the low sun at one side.
    * It follows the plan as it turns (hiding it at each step made everything
    * under it jump), and says nothing on a start time nobody gave.
    */
@@ -576,7 +576,7 @@
               oninput={(e) => (picked = Number(e.currentTarget.value))}
               data-testid="sun-hour"
             />
-            <output class="sun__hour-at">{hm(atMs)}</output>
+            <output class="sun__zerotour-at">{hm(atMs)}</output>
           </label>
           <div class="sun__moments" role="group" aria-label={t('sun.moments', locale)}>
             {#each marks as m (m.key)}
@@ -873,7 +873,7 @@
       accent-color: var(--sun);
     }
 
-    .sun__hour-at {
+    .sun__zerotour-at {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
     }

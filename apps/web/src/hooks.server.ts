@@ -45,8 +45,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-frame-options': 'DENY',
-  // Geolocation only for Hour itself, never a frame (ADR-297: the departure and «Comer» with the person's yes).
-  // The camera only under /h/ (applyFrameHeaders opens it there, 217b, ADR-328): never on a public page.
+  // Geolocation only for Zerø Tour itself, never a frame (ADR-297: the departure and «Comer» with the person's yes).
+  // The camera only under /app/ (applyFrameHeaders opens it there, 217b, ADR-328): never on a public page.
   'permissions-policy': 'camera=(), microphone=(), geolocation=(self)',
   'cross-origin-opener-policy': 'same-origin',
   ...(dev ? {} : { 'strict-transport-security': 'max-age=15552000' }),
@@ -121,53 +121,53 @@ const legacyVocabRedirects: Handle = async ({ event, resolve }) => {
     );
   }
 
-  // Page routes /h/[ws]/room/[slug]/... → /h/[ws]/project/[slug]/...
-  const roomPageMatch = path.match(/^(\/h\/[^/]+)\/room(\/.*)?$/);
+  // Page routes /app/[ws]/room/[slug]/... → /app/[ws]/project/[slug]/...
+  const roomPageMatch = path.match(/^(\/app\/[^/]+)\/room(\/.*)?$/);
   if (roomPageMatch) {
     const dest = new URL(roomPageMatch[1] + '/project' + (roomPageMatch[2] ?? ''), event.url);
     dest.search = event.url.search;
     return Response.redirect(dest.toString(), 301);
   }
 
-  // Page routes /h/[ws]/gig/[slug]/... → /h/[ws]/performance/[slug]/...
-  const gigPageMatch = path.match(/^(\/h\/[^/]+)\/gig(\/.*)?$/);
+  // Page routes /app/[ws]/gig/[slug]/... → /app/[ws]/performance/[slug]/...
+  const gigPageMatch = path.match(/^(\/app\/[^/]+)\/gig(\/.*)?$/);
   if (gigPageMatch) {
     const dest = new URL(gigPageMatch[1] + '/performance' + (gigPageMatch[2] ?? ''), event.url);
     dest.search = event.url.search;
     return Response.redirect(dest.toString(), 301);
   }
 
-  // Lens rename (ADR-065): /h/[ws]/agenda → the Desk, space-less since ADR-067.
-  if (/^\/h\/[^/]+\/agenda\/?$/.test(path)) {
-    const dest = new URL('/h/today', event.url);
+  // Lens rename (ADR-065): /app/[ws]/agenda → the Desk, space-less since ADR-067.
+  if (/^\/app\/[^/]+\/agenda\/?$/.test(path)) {
+    const dest = new URL('/app/today', event.url);
     dest.search = event.url.search;
     return Response.redirect(dest.toString(), 301);
   }
 
-  // The home's address says what it is (ADR-220): /h/desk → /h/today, query
-  // kept. Client-side: routes/h/desk/+page.ts.
-  if (/^\/h\/desk\/?$/.test(path)) {
-    const dest = new URL('/h/today', event.url);
+  // The home's address says what it is (ADR-220): /app/desk → /app/today, query
+  // kept. Client-side: routes/app/desk/+page.ts.
+  if (/^\/app\/desk\/?$/.test(path)) {
+    const dest = new URL('/app/today', event.url);
     dest.search = event.url.search;
     return Response.redirect(dest.toString(), 301);
   }
 
   // La hoja de ruta del operador vive en «Compartir», dentro del pase (ADR-230):
-  // /h/[ws]/performance/[slug]/roadsheet → el pase con `?share=1`, que abre el
-  // diálogo. Client-side: routes/h/[workspace]/performance/[slug]/roadsheet/+page.ts.
-  const roadsheetPageMatch = path.match(/^(\/h\/[^/]+\/performance\/[^/]+)\/roadsheet\/?$/);
+  // /app/[ws]/performance/[slug]/roadsheet → el pase con `?share=1`, que abre el
+  // diálogo. Client-side: routes/app/[workspace]/performance/[slug]/roadsheet/+page.ts.
+  const roadsheetPageMatch = path.match(/^(\/app\/[^/]+\/performance\/[^/]+)\/roadsheet\/?$/);
   if (roadsheetPageMatch) {
     const dest = new URL(roadsheetPageMatch[1], event.url);
     dest.search = '?share=1';
     return Response.redirect(dest.toString(), 301);
   }
 
-  // One front door (ADR-137): /h was the Hall, a page before the Desk. It is
-  // the Desk now; /h stays as the entry everyone already links to (login,
+  // One front door (ADR-137): /app was the Hall, a page before the Desk. It is
+  // the Desk now; /app stays as the entry everyone already links to (login,
   // bookmarks, the mail OAuth bounce), query kept. 302, not 301: it is the
-  // app's front door, not a renamed route. Client-side: routes/h/+page.ts.
-  if (/^\/h\/?$/.test(path)) {
-    const dest = new URL('/h/today', event.url);
+  // app's front door, not a renamed route. Client-side: routes/app/+page.ts.
+  if (/^\/app\/?$/.test(path)) {
+    const dest = new URL('/app/today', event.url);
     dest.search = event.url.search;
     return Response.redirect(dest.toString(), 302);
   }

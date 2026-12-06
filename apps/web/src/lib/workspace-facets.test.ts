@@ -48,12 +48,12 @@ const PRESET_FACETS: PresetFacetRow[] = [
 describe('settingsFacets', () => {
   const list = settingsFacets(FACETS, SETTINGS, WS);
 
-  it("keeps Hour's and the space's own, never another space's", () => {
+  it("keeps Zerø Tour's and the space's own, never another space's", () => {
     expect(list.map((f) => f.key)).not.toContain('altre');
     expect(list.find((f) => f.key === 'vestuari')).toMatchObject({ standard: false, label: 'Vestuari' });
   });
 
-  it("orders by the space's sort over Hour's, and reads the space's setting only", () => {
+  it("orders by the space's sort over Zerø Tour's, and reads the space's setting only", () => {
     expect(list.map((f) => f.key)).toEqual(['diners', 'tecnica', 'comidas', 'vestuari']);
     expect(list.find((f) => f.key === 'tecnica')).toMatchObject({ active: true, label: null });
     expect(list.find((f) => f.key === 'diners')?.active).toBe(false);

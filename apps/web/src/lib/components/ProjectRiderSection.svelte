@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { env as publicEnv } from '$env/dynamic/public';
+  import { appOrigin } from '$lib/app-origin';
   /**
    * ProjectRiderSection — the show's master rider and its public sheet
    * (tarea 199), on the project's record:
@@ -148,7 +150,7 @@
   let sContact = $state('');
 
   let shareUrl = $derived(
-    share && typeof location !== 'undefined' ? `${location.origin}/public/show/${share.token}` : '',
+    share && typeof location !== 'undefined' ? `${appOrigin(publicEnv)}/public/show/${share.token}` : '',
   );
 
   function openShareEdit() {

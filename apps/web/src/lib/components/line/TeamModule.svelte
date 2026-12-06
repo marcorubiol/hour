@@ -151,7 +151,7 @@
                 <li>
                   <span class="ppl__row-main">
                     {#if c.person?.slug}
-                      <a href={`/h/${workspaceSlug}/person/${c.person.slug}`}>{c.person.full_name}</a>
+                      <a href={`/app/${workspaceSlug}/person/${c.person.slug}`}>{c.person.full_name}</a>
                     {:else}
                       {c.person?.full_name ?? '—'}
                     {/if}
@@ -183,7 +183,7 @@
                 <li>
                   <span class="ppl__row-main">
                     {#if c.person?.slug}
-                      <a href={`/h/${workspaceSlug}/person/${c.person.slug}`}>{c.person.full_name}</a>
+                      <a href={`/app/${workspaceSlug}/person/${c.person.slug}`}>{c.person.full_name}</a>
                     {:else}
                       {c.person?.full_name ?? '—'}
                     {/if}
@@ -205,7 +205,7 @@
                     {#if c.performance.slug}
                       <a
                         class="ppl__row-perf"
-                        href={`/h/${workspaceSlug}/performance/${c.performance.slug}`}
+                        href={`/app/${workspaceSlug}/performance/${c.performance.slug}`}
                       >
                         {c.performance.venue_name ?? c.performance.city ?? '—'}
                         · {dayLabel(c.performance.performed_at)}

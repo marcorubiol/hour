@@ -86,7 +86,7 @@ const URL_KEYS = ['url', 'http.url', 'url.full', 'url.path', 'url.query', 'http.
  * beforeSendTransaction on the client (ADR-157): a transaction is for
  * timings, so it carries the route and the timings and nothing that names a
  * person, a space or a record. The page URL becomes the route pattern
- * (`/h/[workspace]/…`, the transaction's name); every span keeps its op and
+ * (`/app/[workspace]/…`, the transaction's name); every span keeps its op and
  * its times, and its URL is cut to a shape: no query, no ids, no slugs.
  * Measurements (LCP, FCP, TTFB, CLS, `hoy.content`) are numbers and stay.
  */

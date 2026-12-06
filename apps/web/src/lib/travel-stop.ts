@@ -47,7 +47,7 @@ export const DAY_STOP_SELECT = `${STOP_SELECT},performance_id,day`;
 /** Where «Apuntar» left it: on the leg, on the day's performance, on your own day. */
 export type StopWhere = 'leg' | 'day' | 'mine';
 
-/** Providers whose words Hour may not keep: only the id, the words asked when shown. */
+/** Providers whose words Zerø Tour may not keep: only the id, the words asked when shown. */
 export const ID_ONLY_PROVIDERS: ReadonlySet<string> = new Set(['google']);
 
 /** A provider and its id, as one key: «google:ChIJ…», «osm:node/123». */

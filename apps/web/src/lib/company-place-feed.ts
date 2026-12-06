@@ -2,7 +2,7 @@
  * The company's places as the screens read them (G2, ADR-276): one cache key
  * for Hoy, «Comer» and the performance's record. Kept for the session only
  * (`persist: false`): a Google place carries its fresh name from Google,
- * which Google's terms do not let Hour keep on the device.
+ * which Google's terms do not let Zerø Tour keep on the device.
  */
 
 import { fetchJSON } from './api';
@@ -10,7 +10,7 @@ import { contextParams, type CompanyPlace, type PlaceContext } from './company-p
 
 export interface CompanyPlacesAnswer {
   items: CompanyPlace[];
-  /** Google Maps is configured on the server: «Comer» searches inside Hour. */
+  /** Google Maps is configured on the server: «Comer» searches inside Zerø Tour. */
   maps: boolean;
 }
 
@@ -58,7 +58,7 @@ export function hasPlaceContext(ctx: PlaceContext): boolean {
    device remembers its last one («Comer», `noteVisit`), and Hoy asks with no
    context only while that question can be asked. A visit chosen on another
    device is asked there, or here on a day with a place. */
-const VISIT_KEY = 'hour.places.visit';
+const VISIT_KEY = 'zerotour.places.visit';
 const VISIT_ASKED_MS = 2 * 86_400_000;
 
 export function noteVisit(at: string): void {

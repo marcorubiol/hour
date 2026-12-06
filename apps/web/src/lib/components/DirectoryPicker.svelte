@@ -361,7 +361,7 @@
 
   <p class="dir__credit">
     {t('directory.credit', locale)}
-    <a href="/h/legal" target="_blank" rel="noopener">{t('directory.sources_link', locale)}</a>
+    <a href="/app/legal" target="_blank" rel="noopener">{t('directory.sources_link', locale)}</a>
   </p>
 </section>
 

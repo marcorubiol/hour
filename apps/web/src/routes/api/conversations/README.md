@@ -1,6 +1,6 @@
 # `GET /api/conversations`
 
-SvelteKit `+server.ts` endpoint that runs on the `hour-web` Cloudflare Worker.
+SvelteKit `+server.ts` endpoint that runs on the `zerotour-web` Cloudflare Worker.
 Thin PostgREST wrapper — RLS + the `current_workspace_id` JWT claim are the
 privilege boundary, not the Worker.
 

@@ -29,7 +29,7 @@
   try {
     var root = document.documentElement;
     // Token themes (tarea 192): five user themes plus the hidden crash test `stress`.
-    var theme = localStorage.getItem('hour_theme');
+    var theme = localStorage.getItem('zerotour_theme');
     if (
       theme === 'monocromo' ||
       theme === 'punk' ||
@@ -39,22 +39,22 @@
     ) {
       root.setAttribute('data-theme', theme);
       if (theme === 'custom') {
-        var hue = Number(localStorage.getItem('hour_theme_hue'));
+        var hue = Number(localStorage.getItem('zerotour_theme_hue'));
         if (isFinite(hue)) root.style.setProperty('--theme-hue', String(((Math.round(hue) % 360) + 360) % 360));
       }
     } else if (theme) {
-      localStorage.removeItem('hour_theme');
+      localStorage.removeItem('zerotour_theme');
     }
-    var saved = localStorage.getItem('hour_mode');
+    var saved = localStorage.getItem('zerotour_mode');
     var mode = saved === 'light' || saved === 'dark' ? saved : 'system';
     var dark =
       mode === 'dark' ||
       (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
     if (dark) root.setAttribute('data-mode', 'dark');
-    // An app open (the home-screen icon lands on `/`, a reload on /h): the
+    // An app open (the home-screen icon lands on `/`, a reload on /app): the
     // boot skeleton shows until the frame has something to draw ($lib/boot).
     var path = location.pathname;
-    if (path === '/' || path === '/h' || path.indexOf('/h/') === 0) root.setAttribute('data-boot', '');
+    if (path === '/' || path === '/app' || path.indexOf('/app/') === 0) root.setAttribute('data-boot', '');
   } catch (e) {}
 })();
 
@@ -84,7 +84,7 @@
 
 // A stale page reloads itself (20-11-2026, «la aplicación no me abre»).
 //
-// The service worker serves an app open (`/`, `/h…`) from the page it saved
+// The service worker serves an app open (`/`, `/app…`) from the page it saved
 // last time and fetches the new one behind it (stale-while-revalidate). That
 // saved page was fetched in the background, so the code it names was never
 // downloaded; after another deploy those hashed files are gone from the
@@ -92,7 +92,7 @@
 // to load, reload once: by then the service worker holds the current page.
 // At most once every 30 s, so an offline open does not loop.
 (function () {
-  var KEY = 'hour_stale_reload';
+  var KEY = 'zerotour_stale_reload';
   function moduleFailed(reason) {
     var m = String((reason && (reason.message || reason)) || '');
     return /dynamically imported module|Importing a module script failed|_app\/immutable/i.test(m);

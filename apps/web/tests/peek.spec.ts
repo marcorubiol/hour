@@ -48,7 +48,7 @@ test.describe('the sheet (ADR-300)', () => {
   test('a performance opens over the lens, by address, and closes back to it', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
     const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
@@ -60,7 +60,7 @@ test.describe('the sheet (ADR-300)', () => {
     await expect(page.getByRole('dialog', { name: /performance/i })).toBeVisible();
     await expect(peek.locator('h1')).toBeVisible({ timeout: 15_000 });
     // The lens is still there, under it, with its own query.
-    await expect(page).toHaveURL(/\/h\/planner\?.*scope=s(%3A|:)playwright.*peek=performance/);
+    await expect(page).toHaveURL(/\/app\/planner\?.*scope=s(%3A|:)playwright.*peek=performance/);
 
     // A reload is a shared link: it opens the same thing.
     await page.reload();
@@ -71,14 +71,14 @@ test.describe('the sheet (ADR-300)', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('peek')).toBeHidden();
     await expect(page).not.toHaveURL(/peek=/);
-    await expect(page).toHaveURL(/\/h\/planner/);
+    await expect(page).toHaveURL(/\/app\/planner/);
   });
 
   test('Back after closing opens it again, stays in the sheet (no «Open in full»), and right paper column scrolls', async ({ page }) => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 740 });
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
     const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
@@ -110,7 +110,7 @@ test.describe('the sheet (ADR-300)', () => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1280, height: 800 });
     await readOnly(page);
-    await page.goto('/h/conversations?etiqueta=sales&scope=s:playwright');
+    await page.goto('/app/conversations?etiqueta=sales&scope=s:playwright');
     await waitForLoaded(page);
     const link = page.locator('main [data-testid="conversation-row"]').first().locator('a.chat__title');
     if ((await link.count()) === 0) test.skip(true, 'no conversation in the fixture space');
@@ -120,7 +120,7 @@ test.describe('the sheet (ADR-300)', () => {
     await expect(pane.locator('h1')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('peek')).toBeHidden();
     // The lens keeps its query; the address says which one is open.
-    await expect(page).toHaveURL(/\/h\/conversations\?.*scope=s(%3A|:)playwright.*abierta=playwright(%2F|\/)/);
+    await expect(page).toHaveURL(/\/app\/conversations\?.*scope=s(%3A|:)playwright.*abierta=playwright(%2F|\/)/);
     await expect(link).toHaveAttribute('aria-current', 'true');
 
     // A reload is a shared link: the same one opens beside the list.
@@ -145,14 +145,14 @@ test.describe('the sheet (ADR-300)', () => {
     test.setTimeout(60_000);
     await page.setViewportSize({ width: 1024, height: 800 });
     await readOnly(page);
-    await page.goto('/h/conversations?etiqueta=sales&scope=s:playwright');
+    await page.goto('/app/conversations?etiqueta=sales&scope=s:playwright');
     await waitForLoaded(page);
     await expect(page.getByTestId('conversation-pane')).toHaveCount(0);
     const link = page.locator('main [data-testid="conversation-row"]').first().locator('a.chat__title');
     if ((await link.count()) === 0) test.skip(true, 'no conversation in the fixture space');
     await expect(link).toHaveAttribute('data-peek', 'off');
     await link.click();
-    await page.waitForURL(/\/h\/[^/]+\/conversation\/[^/?#]+$/);
+    await page.waitForURL(/\/app\/[^/]+\/conversation\/[^/?#]+$/);
     await expect(page.getByTestId('peek')).toBeHidden();
     await waitForLoaded(page);
     await expect(page.locator('main h1')).toBeVisible();
@@ -161,7 +161,7 @@ test.describe('the sheet (ADR-300)', () => {
   test('a date has no page, and opens in the sheet from the Planner', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // A date has no page of its own: a trip's line opens its sheet; another date, its box in the open day.
     const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
@@ -201,7 +201,7 @@ test.describe('the sheet (ADR-300)', () => {
   test('another record from inside replaces the first: one way back by name, one gesture to the lens', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
     if ((await slip.count()) === 0) test.skip(true, 'no date ahead in the fixture space');
@@ -238,7 +238,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
   test('a date rises to almost the top; × and the system Back close it', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // On a phone a trip's line opens its sheet; another date, its box in the open day.
     const slip = (await dateDoor(page)) ?? page.locator('main button.slip').first();
@@ -269,7 +269,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
   test('a performance opens in the sheet too, not its page (ADR-300)', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
     const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();
@@ -277,7 +277,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await link.click();
     const peek = page.getByTestId('peek');
     await expect(peek).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(/\/h\/planner\?.*peek=performance/);
+    await expect(page).toHaveURL(/\/app\/planner\?.*peek=performance/);
     // The sheet is the record on a phone: no second door to its page.
     await expect(peek.getByTestId('peek-full')).toHaveCount(0);
   });
@@ -285,14 +285,14 @@ test.describe('the sheet on a phone (ADR-300)', () => {
   test('an address with a performance in it opens the sheet, not the page', async ({ page }) => {
     test.setTimeout(60_000);
     await readOnly(page);
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     const href = (await (await openDayWith(page, 'a[href*="/performance/"]'))?.getAttribute('href').catch(() => null)) ?? null;
-    const m = href ? /\/h\/([^/]+)\/performance\/([^/?#]+)/.exec(href) : null;
+    const m = href ? /\/app\/([^/]+)\/performance\/([^/?#]+)/.exec(href) : null;
     if (!m) test.skip(true, 'no performance ahead in the fixture space');
-    await page.goto(`/h/today?scope=s:playwright&peek=performance/${m![1]}/${m![2]}`);
+    await page.goto(`/app/today?scope=s:playwright&peek=performance/${m![1]}/${m![2]}`);
     await expect(page.getByTestId('peek')).toBeVisible({ timeout: 15_000 });
-    await expect(page).toHaveURL(/\/h\/today\?/);
+    await expect(page).toHaveURL(/\/app\/today\?/);
   });
 
   test('closed while it still loads: nothing left half-done, the focus back on what was touched', async ({ page }) => {
@@ -303,7 +303,7 @@ test.describe('the sheet on a phone (ADR-300)', () => {
     await readOnly(page);
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     await waitForLoaded(page);
     // The Agenda's records are in the open day (ADR-332 § 4): a row opens it.
     const link = (await openDayWith(page, 'a[href*="/performance/"]')) ?? page.locator('main a[href*="/performance/"]').first();

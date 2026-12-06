@@ -56,7 +56,7 @@ async function digest(input: string): Promise<string> {
  */
 export async function cached<T>(cache: Cache | null | undefined, parts: readonly unknown[], ttl: number, fn: () => Promise<T>): Promise<T> {
   if (!cache || ttl <= 0) return fn();
-  const req = new Request(`https://maps-cache.hour.internal/${await digest(JSON.stringify(parts))}`);
+  const req = new Request(`https://maps-cache.zerotour.internal/${await digest(JSON.stringify(parts))}`);
   try {
     const hit = await cache.match(req);
     if (hit) return (await hit.json()) as T;

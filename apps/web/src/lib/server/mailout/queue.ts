@@ -102,7 +102,7 @@ function serviceQueueDb(env: Partial<MailoutEnv>, fetchFn: typeof fetch = fetch)
  * Correos por pasada. Cada correo son de 1 a 4 subpeticiones (servicio,
  * registro y hasta dos eventos) y la pasada 2 más (tomar y montar): con 10 se
  * queda por debajo de las 50 del plan Free de Workers (suposición: no se ha
- * mirado el plan de Hour; con Paid se puede subir).
+ * mirado el plan de Zerø Tour; con Paid se puede subir).
  */
 const MAILOUT_BATCH = 10;
 

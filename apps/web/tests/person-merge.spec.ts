@@ -56,7 +56,7 @@ test.describe('person merge', () => {
     const dropEmail = `merge-drop-${stamp}@example.test`;
     const noteBody = `merge-note-${stamp}`;
 
-    await page.goto('/h/planner');
+    await page.goto('/app/planner');
     await waitForLoaded(page);
     const wsId = await workspaceId(page);
     // The older one stays by default: create it first.
@@ -75,7 +75,7 @@ test.describe('person merge', () => {
     );
 
     try {
-      await page.goto(`/h/${WORKSPACE}/person/${keep.slug}`);
+      await page.goto(`/app/${WORKSPACE}/person/${keep.slug}`);
       await waitForLoaded(page);
       await expect(page.getByRole('heading', { name: keepName, level: 1 })).toBeVisible();
 
@@ -89,9 +89,9 @@ test.describe('person merge', () => {
       // The preview: what moves (the caller's own note), what is chosen.
       await expect(dlg.getByTestId('merge-moves')).toContainText(`Moves to “${keepName}”: 1 of your notes.`);
       await expect(dlg.getByText(`${dropName} goes`)).toBeVisible();
-      await expect(dlg.getByText(`${dropEmail} stops bringing mail into hour.`)).toBeVisible();
+      await expect(dlg.getByText(`${dropEmail} stops bringing mail into Zerø Tour.`)).toBeVisible();
       await dlg.getByRole('radio', { name: dropEmail }).check();
-      await expect(dlg.getByText(`${keepEmail} stops bringing mail into hour.`)).toBeVisible();
+      await expect(dlg.getByText(`${keepEmail} stops bringing mail into Zerø Tour.`)).toBeVisible();
       await expect(dlg.getByText('It can be undone for 30 days.')).toBeVisible();
 
       await dlg.getByRole('button', { name: 'Merge', exact: true }).click();
@@ -105,7 +105,7 @@ test.describe('person merge', () => {
       await expect(line).toContainText(`Merged with ${dropName}`);
 
       // The old address opens the file that stays.
-      await page.goto(`/h/${WORKSPACE}/person/${drop.slug}`);
+      await page.goto(`/app/${WORKSPACE}/person/${drop.slug}`);
       await page.waitForURL(new RegExp(`/person/${keep.slug}$`));
       await expect(page.getByRole('heading', { name: keepName, level: 1 })).toBeVisible();
 
@@ -115,7 +115,7 @@ test.describe('person merge', () => {
       await expect(page.getByTestId('person-merged')).toHaveCount(0);
       await expect(page.getByRole('link', { name: keepEmail })).toBeVisible();
 
-      await page.goto(`/h/${WORKSPACE}/person/${drop.slug}`);
+      await page.goto(`/app/${WORKSPACE}/person/${drop.slug}`);
       await waitForLoaded(page);
       await expect(page.getByRole('heading', { name: dropName, level: 1 })).toBeVisible();
       await expect(page.getByText(noteBody, { exact: true })).toBeVisible();

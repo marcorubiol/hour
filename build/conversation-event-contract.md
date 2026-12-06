@@ -18,7 +18,7 @@ WhatsApp. Es el límite entre Conversations v1.5 y el log de conversación de S2
   evento; una redacción por privacidad conserva la envolvente y elimina el
   contenido mediante un camino administrativo auditado.
 - `occurred_at` dice cuándo ocurrió la interacción; `recorded_at` dice cuándo
-  llegó a Hour. No se sustituye uno por el otro.
+  llegó a Zerø Tour. No se sustituye uno por el otro.
 - La procedencia externa es idempotente: cuando existe `external_ref`, el par
   `(workspace_id, source, external_ref)` es único.
 - Solo los eventos que representan contacto real actualizan
@@ -32,7 +32,7 @@ WhatsApp. Es el límite entre Conversations v1.5 y el log de conversación de S2
 
 | Campo | Contrato |
 |---|---|
-| `id` | UUID v7, generado por Hour. |
+| `id` | UUID v7, generado por Zerø Tour. |
 | `workspace_id` | UUID derivado de `conversation`. |
 | `conversation_id` | UUID obligatorio. |
 | `occurred_at` | `timestamptz` obligatorio. |

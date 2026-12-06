@@ -5,8 +5,8 @@ import EmptyLine from './EmptyLine.svelte';
 
 describe('RecordHead', () => {
   const crumbs = [
-    { label: 'mük cia', href: '/h/muk-cia/', accent: 'var(--accent-3)' },
-    { label: 'Sirena', href: '/h/muk-cia/project/sirena/' },
+    { label: 'mük cia', href: '/app/muk-cia/', accent: 'var(--accent-3)' },
+    { label: 'Sirena', href: '/app/muk-cia/project/sirena/' },
     { label: 'Función' },
   ];
 
@@ -39,7 +39,7 @@ describe('RecordHead', () => {
     const { container } = render(RecordHead, { crumbs, title: 'Teatre Municipal de Girona' });
     const nav = container.querySelector('nav.record-head__crumbs')!;
     const links = nav.querySelectorAll('a');
-    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/h/muk-cia/', '/h/muk-cia/project/sirena/']);
+    expect([...links].map((a) => a.getAttribute('href'))).toEqual(['/app/muk-cia/', '/app/muk-cia/project/sirena/']);
     const here = nav.querySelector('[aria-current="page"]')!;
     expect(here.textContent).toBe('Función');
     expect(nav.querySelectorAll('.record-head__dot')).toHaveLength(1);
@@ -51,7 +51,7 @@ describe('RecordHead', () => {
       crumbs,
       title: 'x',
       tools: [
-        { label: 'Compartir la hoja de ruta', href: '/h/muk-cia/performance/x?share=1' },
+        { label: 'Compartir la hoja de ruta', href: '/app/muk-cia/performance/x?share=1' },
         { label: 'Editar', onclick: () => edited++ },
       ],
     });
@@ -59,7 +59,7 @@ describe('RecordHead', () => {
     const drawn = [...tools.querySelectorAll('a, button')];
     expect(drawn.map((el) => el.textContent?.trim())).toEqual(['Compartir la hoja de ruta', 'Editar']);
     for (const el of drawn) expect(el.className).toMatch(/btn--secondary.*btn--xs|btn--secondary btn--xs/);
-    expect(drawn[0].getAttribute('href')).toBe('/h/muk-cia/performance/x?share=1');
+    expect(drawn[0].getAttribute('href')).toBe('/app/muk-cia/performance/x?share=1');
     (drawn[1] as HTMLButtonElement).click();
     expect(edited).toBe(1);
   });

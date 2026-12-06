@@ -7,7 +7,7 @@
  * raw fetch, same philosophy.
  *
  * Lifecycle:
- *   - One client per browser tab. Owned by `/h/[workspace]/+layout.svelte`
+ *   - One client per browser tab. Owned by `/app/[workspace]/+layout.svelte`
  *     via setContext (mirrors lens.svelte.ts / selection.svelte.ts).
  *   - Construction triggers `connect()` so the WebSocket opens immediately;
  *     individual channels join lazily on `.subscribe()`.
@@ -159,7 +159,7 @@ export function provideRealtime(env: RealtimeEnv, auth: RealtimeAuth): RealtimeH
 export function useRealtime(): RealtimeHandle {
   const handle = getContext<RealtimeHandle | undefined>(KEY);
   if (!handle) {
-    throw new Error('useRealtime: no RealtimeHandle in context — call provideRealtime in /h/[workspace]/+layout.svelte first.');
+    throw new Error('useRealtime: no RealtimeHandle in context — call provideRealtime in /app/[workspace]/+layout.svelte first.');
   }
   return handle;
 }

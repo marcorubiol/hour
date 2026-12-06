@@ -17,14 +17,14 @@
  *     correo y con el reloj de la sala (o el del espacio, si no tiene). La
  *     pantalla ofrece `{fecha}` y `{hora}` solo en una invitación.
  *   · Firma: la de la compañía (el remitente es la compañía, ADR-110 § 3): la
- *     guardada o la que propone Hour, como el buzón común (ADR-099).
+ *     guardada o la que propone Zerø Tour, como el buzón común (ADR-099).
  *   · Pie (no se puede quitar): quién escribe, por qué le llega según su base,
  *     la baja en un clic y la política de privacidad si la hay. En el idioma
  *     del correo, no en el de la pantalla.
  *   · Idioma del correo (104, Marco 2026-11-03): el de la suscripción de una
  *     persona del público (en el que se dio de alta o entró importada); el del
  *     envío para un profesional o si la fila no lo trae. Cambia lo que pone
- *     Hour (pie, baja, `{nombre}` de un equipo, fecha, `lang` del HTML); el
+ *     Zerø Tour (pie, baja, `{nombre}` de un equipo, fecha, `lang` del HTML); el
  *     asunto y el cuerpo los escribe quien envía y no se traducen.
  *   · Cabeceras de baja de RFC 8058.
  * Al historial de la conversación va el cuerpo con los campos y la firma, sin
@@ -36,7 +36,7 @@
  *
  * Una invitación diseñada (ADR-190) lleva en la plantilla el HTML de su
  * diseño: el correo es ese HTML, con los campos puestos (escapados) y el pie
- * de Hour al final. Su texto plano es el `body`, que el servidor deriva del
+ * de Zerø Tour al final. Su texto plano es el `body`, que el servidor deriva del
  * diseño al guardarlo; sin firma ni bloque de la función (el diseño dice lo
  * suyo), y con la compañía siempre en el pie.
  */
@@ -382,7 +382,7 @@ export function performanceTime(at: string | null, timeZone: string | null, lang
   }
 }
 
-/** La firma de la compañía: la guardada, o la que propone Hour. */
+/** La firma de la compañía: la guardada, o la que propone Zerø Tour. */
 function companySignature(ctx: ComposeContext): string {
   return (
     ctx.company_signature?.trim() ||
@@ -403,7 +403,7 @@ function companySignature(ctx: ComposeContext): string {
 
 /**
  * La base que la pantalla propone al apuntar la de una dirección. Nunca `sector`:
- * esa la declara quien envía y Hour no la propone (ADR-174).
+ * esa la declara quien envía y Zerø Tour no la propone (ADR-174).
  */
 export function suggestedBasis(addressKind: 'contact' | 'organization' | null): MailBasisKind {
   return addressKind === 'organization' ? 'generic' : 'relationship';
@@ -532,7 +532,7 @@ export function composeMailout(
   const body = fillFields(draft.body.trim(), values, nameless);
   if (design) {
     // The designed invitation (ADR-190): its HTML with the fields filled in,
-    // escaped, plus Hour's footer; the text is the body derived from it.
+    // escaped, plus Zerø Tour's footer; the text is the body derived from it.
     const footer = footerLines(ctx, language, unsubscribeUrl, true);
     const escaped = Object.fromEntries(
       Object.entries(values).map(([k, v]) => [k, v === null ? null : escapeHtml(v)]),

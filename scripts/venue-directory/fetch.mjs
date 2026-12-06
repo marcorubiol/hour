@@ -41,7 +41,7 @@ const flag = (name) => args.find((a) => a.startsWith(`--${name}=`))?.split('=')[
 const RAW = path.resolve(flag('raw') ?? '.cache/venue-directory/raw');
 /** `--only=wikidata` (or a folder: basilic, gencat, cyl, madrid, eiel, geonames) re-fetches just that. */
 const ONLY = flag('only');
-const UA = 'HourVenueDirectory/0.1 (+https://hour.zerosense.studio; marcorubiol@gmail.com)';
+const UA = `ZeroTourVenueDirectory/0.1 (+${process.env.PUBLIC_APP_ORIGIN || 'https://app.zerotour.studio'}; marcorubiol@gmail.com)`;
 
 export const DOWNLOADS = [
   {

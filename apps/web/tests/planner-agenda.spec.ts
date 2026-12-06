@@ -22,7 +22,7 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
  */
 
 async function agenda(page: Page) {
-  await page.goto('/h/planner?view=agenda&scope=s:playwright');
+  await page.goto('/app/planner?view=agenda&scope=s:playwright');
   await waitForLoaded(page);
 }
 
@@ -34,7 +34,7 @@ test.describe('the agenda (ADR-211)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     made = await plantAgenda(page);
     await page.close();
   });
@@ -42,7 +42,7 @@ test.describe('the agenda (ADR-211)', () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await clearAgenda(page, made);
     await page.close();
   });
@@ -94,7 +94,7 @@ test.describe('the agenda (ADR-211)', () => {
       if (fail) return route.abort();
       return route.continue();
     });
-    await page.goto('/h/planner?view=agenda&scope=s:playwright');
+    await page.goto('/app/planner?view=agenda&scope=s:playwright');
     // The loading is said in words: the line above the rows keeps its place
     // (and its `role="status"`) whether it is loading or not (ADR-340 § 1).
     const loadingSaid = page.locator('.ag [role="status"]').filter({ hasText: /loading…|cargando…|carregant…|chargement…/ });

@@ -8,8 +8,8 @@
 ## What shipped in code (ADR-061)
 
 - **httpOnly cookie sessions.** Login/refresh/logout/session/token run
-  server-side (`/api/auth/*`); the JWT lives in `hour_at` (httpOnly,
-  Secure, SameSite=Strict, TTL = token expiry) + `hour_rt` (refresh,
+  server-side (`/api/auth/*`); the JWT lives in `zt_at` (httpOnly,
+  Secure, SameSite=Strict, TTL = token expiry) + `zt_rt` (refresh,
   Path=/api/auth, 60d, rotated each use). `$lib/api.ts` does 401 → refresh
   → retry → bounce. The only JWT that reaches JS is the ≤1 h access token,
   via `/api/auth/token`, for the two cross-origin consumers (Supabase
@@ -40,7 +40,7 @@ Cloudflare's authenticated dashboard was checked on 2026-07-20 and reports
 `RL wp-login.php — 5/10s/IP, 10s ban (fleet)` occupies that slot. It protects a
 separate fleet surface and must not be removed or silently broadened.
 
-Hour therefore uses two independent controls at the login endpoint:
+Zerø Tour therefore uses two independent controls at the login endpoint:
 
 - **Cloudflare Workers Rate Limiting binding** `LOGIN_RATE_LIMIT` — 10 calls
   per 60 seconds per source IP (`namespace_id=2026072001`). It uses
@@ -53,8 +53,9 @@ Hour therefore uses two independent controls at the login endpoint:
 
 Both must admit the request. A native-service error fails open for login
 availability, after which the independent KV gate still runs. The custom
-domain was also verified through the Cloudflare API on 2026-07-20:
-`hour.zerosense.studio` is proxied (`proxied=true`).
+domain must be attached and checked during the identity cutover:
+`PUBLIC_APP_ORIGIN` points to `https://appzerotour.zerosense.studio` initially.
+The verification from 2026-07-20 covered the previous hostname only.
 
 If the zone is upgraded or its WAF slot is freed later, add the dedicated
 `POST /api/auth/login` 10/5-minute WAF rule as an additional outer layer; it
@@ -100,7 +101,7 @@ Two guards, both in the repo:
 - **The build stamp** (`buildStamp()` in `apps/web/vite.config.ts`) bakes the
   SHA into the bundle. Ask production what it runs:
   ```
-  curl -s https://hour.zerosense.studio/health/live
+  curl -s https://appzerotour.zerosense.studio/health/live
   # {"ok":true,"version":{"sha":"<git-sha>","dirty":false,"builtAt":"…"}}
   ```
   `dirty: true` means that build came from an uncommitted tree — the SHA alone
@@ -110,10 +111,10 @@ Two guards, both in the repo:
 docs are a claim; the stamp is the fact.
 
 ### 3. Post-deploy smoke (do every time)
-- `curl -s https://hour.zerosense.studio/health/ready` → `{"ok":true,...}`.
+- `curl -s https://appzerotour.zerosense.studio/health/ready` → `{"ok":true,...}`.
 - Sign in through the UI. Confirm in DevTools → Application → Cookies:
-  `hour_at` + `hour_rt` present, both **HttpOnly** ✓ **Secure** ✓
-  **SameSite=Strict** ✓. Confirm `localStorage` has NO `hour_jwt`.
+  `zt_at` + `zt_rt` present, both **HttpOnly** ✓ **Secure** ✓
+  **SameSite=Strict** ✓. Confirm `localStorage` has NO `zt_jwt`.
 - Confirm response headers carry `content-security-policy` +
   `x-content-type-options: nosniff` + `x-request-id`.
 - Open a collaborative note (line/performance/project) → it connects
@@ -131,8 +132,8 @@ docs are a claim; the stamp is the fact.
   fee isolation, guest directories and collab reauthorization.
 
 ## External dependencies and later work
-- Full E2E remains a production/manual gate; the staging workflow runs RLS,
-  build and critical-route smoke with isolated secrets.
+- RLS and E2E run locally against `zerotour-suites`; production only gets the
+  explicitly enabled, read-only smoke. See `../../_context.md`.
 - Leaked-password protection requires Supabase Pro. Its priority is decided in
   `_tasks.md`; this runbook does not silently defer it.
 - Transactional invite email delivery and Sentry source-map token rotation.

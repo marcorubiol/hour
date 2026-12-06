@@ -23,7 +23,7 @@ const CONTACT = 'ZZZ E2E Acq Contact';
 
 /** Create (or revive) the suite's conversation on the fixture line; its contact's file. */
 async function contactFile(page: Page) {
-  await page.goto('/h/today');
+  await page.goto('/app/today');
   const line = await fixtureLine(page);
   const id = await page.evaluate(
     async ({ project_id, line_id, sala, contact }) => {
@@ -34,7 +34,7 @@ async function contactFile(page: Page) {
           project_id,
           line_id,
           organization: { name: sala },
-          person: { full_name: contact, email: 'zzz-e2e-acq@hour.test' },
+          person: { full_name: contact, email: 'zzz-e2e-acq@zerotour.test' },
         }),
       });
       if (res.ok) return ((await res.json()) as { conversation: { id: string } }).conversation.id;
@@ -60,7 +60,7 @@ async function contactFile(page: Page) {
     return list.items.find((i) => i.id === cid)?.person?.slug ?? null;
   }, { line_id: line.id, cid: id });
   if (!slug) throw new Error('the fixture contact has no file');
-  return { href: `/h/playwright/person/${slug}`, id };
+  return { href: `/app/playwright/person/${slug}`, id };
 }
 
 test.describe('«lo conozco»', () => {

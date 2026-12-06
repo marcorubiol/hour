@@ -7,7 +7,7 @@
    * `workspace`: la de la compañía, con su web y su teléfono. La
    * edita un admin; los demás la ven. Con ella firma el buzón común.
    *
-   * Hour siempre propone una con lo que exista; guardada vacía o igual que la
+   * Zerø Tour siempre propone una con lo que exista; guardada vacía o igual que la
    * propuesta es la propuesta (null), que sigue al día si cambian los datos.
    *
    * Un solo modelo, en sitio (ADR-139 p7): la web, el teléfono y la firma se

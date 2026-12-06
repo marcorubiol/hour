@@ -9,7 +9,7 @@
  * `MAPS_SEARCH_PROVIDER` (`geoapify` | `google` | `none`) and
  * `MAPS_ROUTE_PROVIDER` (`tomtom` | `google` | `none`) pick one when more
  * than one key is there; without them, the first with a key in that order.
- * Without any key: nothing to search inside Hour, «Comer» opens the map app
+ * Without any key: nothing to search inside Zerø Tour, «Comer» opens the map app
  * and «Sales a las…» says the written hour «sin tráfico», as before.
  */
 

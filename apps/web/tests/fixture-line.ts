@@ -47,5 +47,5 @@ export async function fixtureLine(page: Page): Promise<FixtureLine> {
 }
 
 export function fixtureLineHref(line: FixtureLine): string {
-  return `/h/playwright/project/zzz-e2e-collab/line/${line.slug ?? line.id}`;
+  return `/app/playwright/project/zzz-e2e-collab/line/${line.slug ?? line.id}`;
 }

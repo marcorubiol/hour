@@ -31,7 +31,7 @@ for (const width of WIDTHS) {
   test(`settings at ${width}px: no section scrolls sideways`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     for (const section of SECTIONS) {
-      await page.goto(`/h/playwright/settings?section=${section}`);
+      await page.goto(`/app/playwright/settings?section=${section}`);
       await settled(page, section);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -42,7 +42,7 @@ for (const width of WIDTHS) {
 
   test(`settings at ${width}px: one way to the sections`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.goto('/h/playwright/settings?section=profile');
+    await page.goto('/app/playwright/settings?section=profile');
     await settled(page, 'profile');
     const nav = page.getByRole('navigation', { name: /settings sections|secciones de ajustes|seccions dels ajustos|sections des paramètres/i });
     const picker = page.getByRole('main').getByRole('combobox', { name: /^(section|sección|secció)$/i });

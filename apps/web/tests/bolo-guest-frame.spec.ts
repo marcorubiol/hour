@@ -2,10 +2,10 @@ import { test, expect, type Page } from '@playwright/test';
 import { waitForLoaded } from './loaded';
 
 /**
- * Comms carril 2, fase 3: el marco de /h para un guest de un solo bolo
+ * Comms carril 2, fase 3: el marco de /app para un guest de un solo bolo
  * (plan build/plans/2026-10-22-comms-threads-facets.md § 3.3 y § 3.4).
  *
- * El guest es `external@hour.test`: sin acceso a `playwright` y dueño de su
+ * El guest es `external@zerotour.test`: sin acceso a `playwright` y dueño de su
  * propio espacio personal (el que deja el alta), como lo será cualquier
  * técnico de verdad. El spec lo invita a un bolo suyo de `zzz-e2e-collab`
  * con Equip, acepta por la RPC con su JWT y mira el marco con el espacio de la
@@ -26,7 +26,7 @@ import { waitForLoaded } from './loaded';
 
 const EMAIL = process.env.PW_TEST_EMAIL;
 const PASSWORD = process.env.PW_TEST_PASSWORD;
-const GUEST_EMAIL = process.env.PW_EXTERNAL_EMAIL ?? 'external@hour.test';
+const GUEST_EMAIL = process.env.PW_EXTERNAL_EMAIL ?? 'external@zerotour.test';
 const GUEST_PASSWORD = process.env.PW_EXTERNAL_PASSWORD ?? process.env.PW_LIMITED_PASSWORD;
 
 const RUN = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
@@ -40,7 +40,7 @@ async function signIn(page: Page, email: string, password: string) {
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/\/h\/today\/?/, { timeout: 60_000 });
+  await page.waitForURL(/\/app\/today\/?/, { timeout: 60_000 });
 }
 
 /** In three days: a row of «Después» (not the far line, within 14), never the card (ADR-153). */
@@ -153,7 +153,7 @@ test.describe('el marco de un guest de un solo bolo (comms carril 2, fase 3)', (
     await signIn(page, GUEST_EMAIL, GUEST_PASSWORD!);
 
     // ── Hoy, con el espacio de la compañía en el ámbito ──
-    await page.goto(`/h/today?${SCOPE}`);
+    await page.goto(`/app/today?${SCOPE}`);
     await waitForLoaded(page);
     const nav = page.getByTestId('lens-nav');
     await expect(nav).not.toContainText(/cuentas|comptes|books|money/i);
@@ -180,13 +180,13 @@ test.describe('el marco de un guest de un solo bolo (comms carril 2, fase 3)', (
     await expect(page.locator('.ynotes')).toHaveCount(0);
 
     // ── el Planificador: su función, ninguna puerta de crear ──
-    await page.goto(`/h/planner?${SCOPE}`);
+    await page.goto(`/app/planner?${SCOPE}`);
     await waitForLoaded(page);
     await expect(page.getByRole('main')).toContainText(venue.slice(0, 12));
     await expect(page.locator('.cal__add')).toHaveCount(0);
 
     // ── ⌘K: ninguna fila de crear con la compañía en el ámbito ──
-    await page.goto(`/h/today?${SCOPE}`);
+    await page.goto(`/app/today?${SCOPE}`);
     await waitForLoaded(page);
     await page.locator('.field__open').locator('visible=true').click();
     await page.keyboard.type('tarea comprar');
@@ -198,7 +198,7 @@ test.describe('el marco de un guest de un solo bolo (comms carril 2, fase 3)', (
 
     // ── Ajustes de la compañía: solo lo suyo, su perfil y su calendario ──
     // (PERSONAL_SECTIONS: el calendario personal es de cada persona, ADR-241).
-    await page.goto('/h/playwright/settings?section=lenses');
+    await page.goto('/app/playwright/settings?section=lenses');
     const sections = page.locator('.set-nav__item');
     await expect(sections).toHaveCount(2);
     await expect(sections.nth(0)).toHaveAttribute('href', /section=profile/);

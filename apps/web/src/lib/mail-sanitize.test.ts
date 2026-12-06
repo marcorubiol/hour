@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { parseDocument } from 'htmlparser2';
 import type { Element } from 'domhandler';
-import { isHourMailImage, sanitizeMailHtml } from './mail-sanitize';
+import { isManagedMailImage, sanitizeMailHtml } from './mail-sanitize';
 import { designedHtml, prepareDesign } from './mail-design';
 import mjml from './fixtures/designed-mjml.html?raw';
 
@@ -47,10 +47,10 @@ describe('los casos de la revisión de seguridad (2026-11-08)', () => {
     expect(san('<a href="mailto:hola@mukcia.com">x</a>')).toContain('href="mailto:hola@mukcia.com"');
   });
 
-  test('las imágenes, solo de Hour y de este espacio', () => {
+  test('las imágenes, solo de Zerø Tour y de este espacio', () => {
     expect(san(`<img src="/m/ws/${WS}/mail/a1a1a1a1-1x1.jpg" alt="a">`)).toContain(`src="/m/ws/${WS}/mail/a1a1a1a1-1x1.jpg"`);
     expect(san('<img src="/m/ws/99999999-2222-3333-4444-555555555555/mail/a1a1a1a1-1x1.jpg">')).not.toContain('<img');
-    expect(isHourMailImage('/m/ws/99999999-2222-3333-4444-555555555555/mail/a1a1a1a1-1x1.jpg')).toBe(true);
+    expect(isManagedMailImage('/m/ws/99999999-2222-3333-4444-555555555555/mail/a1a1a1a1-1x1.jpg')).toBe(true);
   });
 
   test('CSS: sin comentarios ni barras que partan url( o @import, sin position', () => {
@@ -89,12 +89,12 @@ describe('la segunda verificación (2026-11-08, t1.mts)', () => {
     ['<body> dentro de una cadena CSS', '<style>.x{content:"<body>"}</style><p>a</p>', /content/],
     ['propiedades que esconden', '<style>p{max-height:0!important;overflow:hidden!important;text-indent:-9999px} .r{zoom:.01;transform:scale(0);clip:rect(0 0 0 0);filter:opacity(0);visibility:hidden;opacity:0}</style>', /max-height|overflow|text-indent|zoom|transform|clip|filter|visibility|opacity/],
     ['href a una imagen de otro espacio', `<a href="/m/ws/${OTHER}/mail/c3c3c3c3-1x1.png">x</a>`, new RegExp(OTHER)],
-    ['nombre de imagen que no es de Hour', `<img src="/m/ws/${WS}/mail/..">`, /<img/],
+    ['nombre de imagen que no es de Zerø Tour', `<img src="/m/ws/${WS}/mail/..">`, /<img/],
     ['condicionales anidados para colar un script', '<!--[if mso]><table width="1"><![endif]--><!--[if mso]>--><script>alert(1)</script><!--<![endif]-->', /<!--|script/],
     ['@import partido con barra', `<style>@im\\port url(https://e.com/x.css); @import"https://e.com/y.css"; @IMPORT 'z';</style>`, /import|e\.com/],
     ['url() escapado', '<style>.a{background:u\\72l(https://evil.com/x)}</style>', /evil/],
     ['fondo de body con comillas mezcladas', `<body style="background:url(&quot;https://evil.com/b'.png&quot;)"><p>x</p></body>`, /evil/],
-    ['clase del pie en el diseño', '<p class="hour-foot-faint">x</p><style>.hour-foot-faint{color:#fff}</style>', /hour-/],
+    ['clase del pie en el diseño', '<p class="zerotour-foot-faint">x</p><style>.zerotour-foot-faint{color:#fff}</style>', /zerotour-/],
   ];
   test.each(cases)('%s', (_name, dirty, bad) => {
     expect(tags(dirty)).not.toMatch(bad);
@@ -239,7 +239,7 @@ describe('el pie no se puede esconder (ADR-190)', () => {
     expect(out).not.toMatch(/max-height|overflow|zoom|text-indent/);
   });
 
-  test('cada elemento del pie lleva fijado en línea lo que lo puede encoger, y clases hour-', () => {
+  test('cada elemento del pie lleva fijado en línea lo que lo puede encoger, y clases zerotour-', () => {
     const out = designedHtml(san('<p>x</p>'), footer);
     const foot = out.slice(out.lastIndexOf('<table role="presentation" width="100%"'));
     const link = /<a [^>]*>/.exec(foot)![0];
@@ -247,7 +247,7 @@ describe('el pie no se puede esconder (ADR-190)', () => {
       expect(link).toContain(pin);
     }
     expect(foot).toContain('background-color:#ffffff!important');
-    expect(foot).toContain('class="hour-foot-faint"');
+    expect(foot).toContain('class="zerotour-foot-faint"');
     expect(foot).not.toContain('class="m-faint"');
   });
 
@@ -263,7 +263,7 @@ describe('el pie no se puede esconder (ADR-190)', () => {
     expect(foot).toMatch(/border-top:1px solid #e2e2e2!important[^"]*border-left:0!important/);
   });
 
-  test('el reset de MJML lo pone Hour, el primero en la cabecera', () => {
+  test('el reset de MJML lo pone Zerø Tour, el primero en la cabecera', () => {
     const out = designedHtml(san('<p>x</p>'), footer);
     expect(out).toMatch(/<head><style type="text\/css">#outlook a\{padding:0\}body\{margin:0/);
   });

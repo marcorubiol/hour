@@ -633,7 +633,7 @@
       return;
     }
     const { kind, key } = parsePin(r.token);
-    if (kind === 'space') void goto(`/h/${key}/`);
+    if (kind === 'space') void goto(`/app/${key}/`);
     else if (kind === 'project') {
       const p = projectIndex.find((x) => x.id === key);
       if (p) void goto(projectUrl(p));
@@ -641,7 +641,7 @@
       // The dossier is per workspace, so the path needs one: the first
       // workspace this person was found in (see `people`).
       const p = people.find((x) => x.person_id === key);
-      if (p?.workspaceSlug && p.slug) void goto(`/h/${p.workspaceSlug}/person/${p.slug}/`);
+      if (p?.workspaceSlug && p.slug) void goto(`/app/${p.workspaceSlug}/person/${p.slug}/`);
     } else {
       const l = lineIndex.find((x) => x.id === key);
       if (l) void goto(lineUrl(l));
@@ -793,7 +793,7 @@
     });
   });
 
-  // Escape closes. ⌘K itself lives in the shell (/h/+layout), which loads
+  // Escape closes. ⌘K itself lives in the shell (/app/+layout), which loads
   // this palette the first time it opens. The key is spent here: over the
   // sheet (⌘K with a sheet open) the browser would otherwise pass the close request on to
   // the sheet once this dialog has left.

@@ -8,14 +8,8 @@
     }
   </style>
   <rect class="bg" width="512" height="512" rx="112" />
-  <g class="fg" transform="translate(56.8 67.6) scale(24)">
-    <path
-      d="M4 2.2v11.3M4 9.1a3.9 3.9 0 0 1 7.5-1.6"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linecap="round"
-    />
-    <circle cx="11.9" cy="12" r="1.55" fill="currentColor" />
+  <g class="fg" transform="translate(64 64) scale(24)" fill="none" stroke="currentColor" stroke-width="1.7">
+    <ellipse cx="8" cy="8" rx="4.4" ry="5.1" />
+    <path d="M3.3 13.3 12.7 2.7" stroke-linecap="round" />
   </g>
 </svg>

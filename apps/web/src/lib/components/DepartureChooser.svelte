@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * DEPARTURE TIME CHOOSER (`DepartureChooser`):
-   * Hour's editorial time selector, shared between `TripDeparture`'s popover
+   * Zerø Tour's editorial time selector, shared between `TripDeparture`'s popover
    * and `/dev/cards`. Never invents hours:
    * - Without route + arrival deadline: one serene hairline time entry in
    *   Newsreader display serif with live parsed confirmation (`Poner 9h30`).
@@ -108,7 +108,7 @@
 
   <form class="dch__form" class:dch__form--secondary={hasRec} onsubmit={handleSubmit} novalidate>
     <label for={inputId} class="dch__label" class:visually-hidden={hideLabel && !hasRec}>
-      {t(hasRec ? 'departure.other_hour' : 'departure.label', locale)}
+      {t(hasRec ? 'departure.other_app' : 'departure.label', locale)}
     </label>
     <div class="dch__row" class:dch__row--invalid={invalid}>
       <!-- svelte-ignore a11y_autofocus -->
@@ -169,7 +169,7 @@
       gap: var(--space-s);
     }
 
-    /* Data metadata eyebrows stay in Hour's margin voice (Rule 11). */
+    /* Data metadata eyebrows stay in Zerø Tour's margin voice (Rule 11). */
     .dch__eye {
       display: block;
       font-family: var(--font-mono);
@@ -278,7 +278,7 @@
       color-scheme: normal;
     }
 
-    /* Solo mode (no proposal): the time input itself takes Hour's serif voice. */
+    /* Solo mode (no proposal): the time input itself takes Zerø Tour's serif voice. */
     .dch__time--lead {
       font-family: var(--font-display);
       font-size: var(--text-xl);

@@ -165,7 +165,7 @@ export function booksHref(
   if (opts.newBolo) params.push(`new_bolo=${projectId}`);
   if (opts.act && opts.boloId) params.push(`act=${opts.act}`);
   const q = params.length ? `?${params.join('&')}` : '';
-  return `/h/books${q}${opts.boloId ? `#bolo-${opts.boloId}` : ''}`;
+  return `/app/books${q}${opts.boloId ? `#bolo-${opts.boloId}` : ''}`;
 }
 
 /** Lo que la sugerencia necesita de un bolo (`GET /api/money/bolos`). */

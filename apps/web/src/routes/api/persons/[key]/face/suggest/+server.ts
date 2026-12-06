@@ -1,5 +1,5 @@
 /**
- * Caras sugeridas (ADR-330, tarea 204 segunda parte). Hour propone, Marco
+ * Caras sugeridas (ADR-330, tarea 204 segunda parte). Zerø Tour propone, Marco
  * elige; nada se guarda solo y nada de Brave se guarda.
  *
  * GET  …/face/suggest?workspace_id= → { available } (¿hay clave de Brave?).

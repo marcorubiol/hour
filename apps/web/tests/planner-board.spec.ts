@@ -22,8 +22,8 @@ const PASSWORD = process.env.PW_TEST_PASSWORD;
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 };
 
 async function board(page: Page, extra = '&scope=s:playwright', whoOut: 'on' | 'off' = 'off') {
-  await page.addInitScript((v) => localStorage.setItem('hour:planner:who-out', v), whoOut);
-  await page.goto(`/h/planner?view=board${extra}`);
+  await page.addInitScript((v) => localStorage.setItem('zerotour:planner:who-out', v), whoOut);
+  await page.goto(`/app/planner?view=board${extra}`);
   await waitForLoaded(page);
   await expect(page.getByTestId('board-heads')).toBeVisible();
 }
@@ -40,7 +40,7 @@ test.describe('the board (ADR-336)', () => {
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     made = await plantAgenda(page);
     await page.close();
   });
@@ -48,7 +48,7 @@ test.describe('the board (ADR-336)', () => {
   test.afterAll(async ({ browser }) => {
     test.setTimeout(120_000);
     const page = await browser.newPage();
-    await page.goto('/h/today');
+    await page.goto('/app/today');
     await clearAgenda(page, made);
     await page.close();
   });
@@ -91,7 +91,7 @@ test.describe('the board (ADR-336)', () => {
   });
 
   test('ONE SHOW ON SCREEN OPENS BY PERSON, AND THE ADDRESS SAYS SO; A PERSON IS ONE LINE (ADR-336 § 3 and 4)', async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem('hour:calendar:group', 'scope'));
+    await page.addInitScript(() => localStorage.setItem('zerotour:calendar:group', 'scope'));
     await board(page, `&scope=p:${AGENDA_PROJECT}`);
     await expect(page).toHaveURL(/lanes=person/);
     await expect(page.locator('.cal__dial-v--on')).toHaveText(/^(Person|Persona)$/);
