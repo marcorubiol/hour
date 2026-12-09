@@ -1721,6 +1721,10 @@
   let visibleAttnItems = $derived(
     attnLocked ? rawAttnItems.filter((item) => attnSeenIds.has(item.id)) : rawAttnItems,
   );
+  /** Whether the warm paper below the dark card has anything to draw (on a
+      phone sheet with the team in the chat, no alerts and no open door, the
+      sheet stays focus-only without a blank white strip above the dock). */
+  let hasDossierPaper = $derived(Boolean(activeDossier || visibleAttnItems.length > 0 || !teamInChat || !phoneSheet));
 
   // Split other-day trips into chronological outbound (before show) vs return (after show).
   let outboundAsideTrips = $derived(
@@ -2872,12 +2876,12 @@
         acts={card?.acts ?? (footKeys.length > 0 || boardView?.bolo ? ownActs : undefined)}
         pinned={inPeek}
         dock={phoneSheet ? fichaDoors : undefined}
-        dossier={fichaDossier}
+        dossier={hasDossierPaper ? fichaDossier : undefined}
       />
       {#if perf!.workspace_id && perf!.id}
         <ExpenseDialog bind:open={directExpenseOpen} anchors={expenseAnchors} anchor={`performance:${perf!.id}`} lockAnchor />
       {/if}
-      {#if pocketLine}<p class="perf__pocket" data-testid="perf-pocket">{pocketLine}</p>{/if}
+      {#if pocketLine}<p class="perf__pocket" class:perf__pocket--focus={!hasDossierPaper} data-testid="perf-pocket">{pocketLine}</p>{/if}
       {#if canEdit && perf!.project}
         <PerformanceCopyDialog
           bind:open={copyOpen}
@@ -3288,6 +3292,11 @@
       margin: 0 0 var(--space-xs);
       font-size: var(--text-xs);
       color: var(--text-faint);
+    }
+    .perf__pocket--focus {
+      margin: 0;
+      padding: var(--space-xs) var(--space-xs) var(--space-s);
+      color: var(--surface-focus-faint);
     }
     .perf__pocket-back a {
       display: inline-flex;

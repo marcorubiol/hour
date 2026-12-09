@@ -73,7 +73,7 @@
   /* THE PIECE'S FRAME (ADR-319): a ficha leaves its acts here, fixed at the
      foot under the thumb, and optionally lets its own real header stick and
      condense on scroll (no duplicate text). */
-  const chrome = $state<PeekChrome>({ foot: null, dock: null, compact: null, stickyHead: false, more: null });
+  const chrome = $state<PeekChrome>({ foot: null, dock: null, compact: null, stickyHead: false, focusOnly: false, more: null });
   providePeekChrome(chrome);
   /** The title has gone up out of view: legacy compact bar for non-sticky callers. */
   let compactOn = $state(false);
@@ -345,6 +345,7 @@
     class="peek__sheet"
     class:peek__sheet--settling={settling}
     class:peek__sheet--sticky={Boolean(chrome.stickyHead)}
+    class:peek__sheet--focus-only={Boolean(chrome.focusOnly)}
     style:--peek-y={y === null ? null : `${y}px`}
     bind:this={sheetEl}
     data-testid="peek-sheet"
@@ -655,6 +656,23 @@
       --ficha-bleed-inline: var(--space-m);
       --ficha-bleed-top: 0rem;
       --ficha-head-pad-inline: var(--space-l);
+    }
+    /* When a fixed footer sits below the scrollport it already owns the
+       bottom safe-area inset; avoid a tall empty paper slab above it. */
+    .peek__sheet--sticky .peek__body:has(+ .peek__foot) {
+      padding-block-end: var(--space-l);
+    }
+    /* Without paper below the dark card (phone performance sheet with no
+       open door or alerts), keep the whole sheet on the focus surface so no
+       white gap opens between the schedule and the dock. */
+    .peek__sheet--sticky.peek__sheet--focus-only {
+      background: var(--surface-focus);
+    }
+    .peek__sheet--sticky.peek__sheet--focus-only .peek__body {
+      padding-block-end: env(safe-area-inset-bottom);
+    }
+    .peek__sheet--sticky.peek__sheet--focus-only .peek__body:has(+ .peek__foot) {
+      padding-block-end: 0;
     }
     .peek__sheet--sticky .peek__content {
       overflow-anchor: none;

@@ -14,6 +14,8 @@ export interface PeekChrome {
   compact: Snippet | null;
   /** La propia ficha fija y encoge su título al hacer scroll (sin duplicar texto). */
   stickyHead?: boolean;
+  /** Sin papel bajo la tarjeta oscura: toda la hoja sigue en superficie de foco. */
+  focusOnly?: boolean;
   /** Acciones secundarias (`···`) en la barra superior de la hoja. */
   more?: Snippet | null;
 }

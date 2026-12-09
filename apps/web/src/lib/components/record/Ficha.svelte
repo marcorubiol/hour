@@ -166,6 +166,13 @@
       chrome.stickyHead = false;
     };
   });
+  $effect(() => {
+    if (!chrome) return;
+    chrome.focusOnly = !hasPaper;
+    return () => {
+      chrome.focusOnly = false;
+    };
+  });
 </script>
 
 {#snippet markOf()}
@@ -234,6 +241,7 @@
   class:ficha--split={splitMode}
   class:ficha--in-peek={Boolean(chrome)}
   class:ficha--pinned={pinned}
+  class:ficha--focus-only={!hasPaper}
   aria-label={label}
   data-testid={testid}
 >
@@ -327,6 +335,9 @@
     }
     .ficha__card-body--hold {
       border-block-end: var(--line-hairline) dashed var(--surface-focus-rule);
+    }
+    .ficha--focus-only .ficha__card-body--hold {
+      border-block-end: 0;
     }
 
     /* INSIDE PEEK ON MOBILE: flatten `.ficha__card` & `.ficha__card-scroll`
